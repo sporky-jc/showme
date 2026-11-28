@@ -11,8 +11,9 @@ connects out: no port is opened on the VM, and nothing connects in.
   never a child's words.
 - It runs one model over everything waiting, then the next, so only one
   model is loaded at a time.
-- If it stops, or the VM goes down, sentences just wait. Anything it was
-  reading is handed out again after 15 minutes.
+- If it stops, or the VM goes down, sentences just wait. When it's stopped
+  on purpose, it gives back what it was reading, so that's handed out again
+  at once. If the VM just goes down, it's handed out again after 15 minutes.
 
 Nothing here runs until the owner runs these commands on the VM. Turning
 Scribbles on ("suggest" or "decide") is a separate step, the owner's call.
@@ -114,6 +115,8 @@ sudo docker rm -f ollama && sudo docker volume rm ollama   # the models too
 | `WORKER_NAME` | A name for this worker, for its claims | `vm` |
 | `OLLAMA_URL` | Where Ollama is | `http://127.0.0.1:11434` |
 | `SAFETY_MODEL`, `FIRST_MODEL`, `SECOND_MODEL` | The models | `llama-guard3:8b`, `gemma4:e4b`, `qwen3.5:9b` |
+| `QUESTION_TIMEOUT_MINUTES` | How long to wait for one answer | `5` |
+| `LOAD_TIMEOUT_MINUTES` | How long to wait for a model to load | `15` |
 
 ## Tests
 

@@ -184,3 +184,29 @@ describe("here are answers", () => {
     expect((await asWorker("/worker/answers", { answers: [welfare(line, { reader: "hosted" })] })).status).toBe(400);
   });
 });
+
+describe("I'm stopping", () => {
+  it("frees only this worker's claims, so its sentences can be read again at once", async () => {
+    const mine = await waiting();
+    const theirs = await waiting("The wind howled like a wolf.");
+    await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 1 });
+    await asWorker("/worker/work", { reader: "first", worker: "other", limit: 1 });
+
+    const res = await asWorker("/worker/release", { worker: "vm" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ released: 1 });
+
+    const claimOf = async (id: unknown) => (await ReviewLine.findById(id).lean())?.claims?.first?.worker;
+    const held = [await claimOf(mine.line._id), await claimOf(theirs.line._id)];
+    expect(held.filter(Boolean)).toEqual(["other"]);
+    // Freed: handed out again now, not in 15 minutes
+    const again = await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 5 });
+    expect(again.body.work).toHaveLength(1);
+  });
+
+  it("is behind the key, and takes only a worker's name", async () => {
+    expect((await asWorker("/worker/release", { worker: "vm" }, "x".repeat(40))).status).toBe(404);
+    expect((await asWorker("/worker/release", { worker: { $ne: "x" } })).status).toBe(400);
+    expect((await asWorker("/worker/release", { worker: "vm", reader: "first" })).status).toBe(400);
+  });
+});

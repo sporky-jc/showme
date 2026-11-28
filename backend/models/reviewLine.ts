@@ -224,6 +224,19 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
 export const recordFailure = (line: Id, reader: LineReader) =>
   ReviewLine.updateOne({ _id: idOf(line), state: "waiting" }, { $inc: { [failedField(reader)]: 1 }, $unset: { [claimField(reader)]: "" } });
 
+// The worker is stopping: free every claim it holds, so another worker
+// (or this one, restarted) can read those sentences now instead of in 15
+// minutes. Only the local readers: the hosted one is the backend's own.
+export const releaseClaims = async (worker: string) => {
+  let released = 0;
+  for (const reader of READERS) {
+    const claim = claimField(reader);
+    const result = await ReviewLine.updateMany({ state: "waiting", [`${claim}.worker`]: eq(worker) }, { $unset: { [claim]: "" } });
+    released += result.modifiedCount;
+  }
+  return released;
+};
+
 // The models and question versions in use now, per reader. Answers given
 // by any other model or question version don't count: the version is
 // read again.

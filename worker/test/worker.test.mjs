@@ -20,6 +20,13 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
   const calls = { posted: [], asked: [], workAsks: [], auth: [], loaded: [] };
   const queues = Object.fromEntries(Object.entries(work).map(([reader, batches]) => [reader, [...batches]]));
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+  // A slow model: never answers, until the worker's own timer gives up
+  // (AbortSignal.timeout's timer doesn't keep Node running: hold it open)
+  const hang = (signal) =>
+    new Promise((_, reject) => {
+      const open = setInterval(() => {}, 1000);
+      signal.addEventListener("abort", () => { clearInterval(open); reject(signal.reason); }, { once: true });
+    });
   const fetch = async (url, init = {}) => {
     if (new URL(url).origin === "https://backend.test") {
       if (backendDown) throw new TypeError("fetch failed");
@@ -28,6 +35,10 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
       if (url.endsWith("/worker/work")) {
         calls.workAsks.push(body);
         return json({ work: queues[body.reader]?.shift() ?? [] });
+      }
+      if (url.endsWith("/worker/release")) {
+        calls.released = body;
+        return json({ released: 2 });
       }
       if (url.endsWith("/worker/answers")) {
         calls.posted.push(body);
@@ -39,6 +50,7 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
       const body = JSON.parse(init.body);
       calls.loaded.push(body);
       const ok = loads(body.model);
+      if (ok === "hang") return hang(init.signal);
       if (ok === "timeout") throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
       return json({ done: true }, ok ? 200 : 500);
     }
@@ -46,6 +58,7 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
       const body = JSON.parse(init.body);
       calls.asked.push(body);
       const said = reply(body.model, body);
+      if (said === "hang") return hang(init.signal);
       if (said === "timeout") throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
       if (said === "error") return json({ error: "model failed" }, 500);
       return json({ choices: [{ message: { content: said } }] });
@@ -55,8 +68,9 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
   return { fetch, calls };
 };
 
-const worker = (f, logs = []) =>
+const worker = (f, logs = [], timeouts) =>
   createWorker({
+    timeouts,
     backend: "https://backend.test",
     key: KEY,
     name: "vm",
@@ -178,6 +192,15 @@ describe("when the backend is away, or the worker is stopped", () => {
   });
 });
 
+describe("stopping", () => {
+  it("frees its claims by its own name, with its key", async () => {
+    const f = fake();
+    assert.equal(await worker(f).release(), 2);
+    assert.deepEqual(f.calls.released, { worker: "vm" });
+    assert.equal(f.calls.auth.at(-1), `Bearer ${KEY}`);
+  });
+});
+
 describe("loading each model first", () => {
   it("loads a model once, with an empty prompt, before its first question, and only when it has work", async () => {
     const f = fake({ work: { first: [[item("L1")], [item("L2")]] } });
@@ -194,5 +217,29 @@ describe("loading each model first", () => {
     assert.deepEqual(f.calls.asked.map((a) => a.model), ["qwen3.5:9b"]);
     assert.ok(logs.some((l) => l.event === "model-not-loading" && l.reader === "first"));
     assert.ok(f.calls.posted.every((p) => p.failures.length === 0));
+  });
+});
+
+describe("a slow model, with the real timers", () => {
+  const SHORT = { question: 50, load: 50 };
+
+  it("gives up on an answer that takes too long, counts it against that sentence only, and reads the next", async () => {
+    let n = 0;
+    const f = fake({ work: { first: [[item("L1"), item("L2")]] }, reply: () => (++n === 2 ? "hang" : '{"concern":"no"}') });
+    const started = Date.now();
+    const done = await worker(f, [], SHORT).runReader("first", () => false);
+    assert.ok(Date.now() - started < 2000);
+    assert.equal(done, 2);
+    // L1 answered; L2's slow answer is a failed try, not an answer
+    assert.deepEqual(f.calls.posted.map((p) => [p.answers.length, p.failures.length]), [[1, 0], [0, 1]]);
+  });
+
+  it("gives up on a model that won't finish loading, and blames no sentence", async () => {
+    const logs = [];
+    const f = fake({ work: { first: [[item("L1")]] }, loads: () => "hang" });
+    const done = await worker(f, logs, SHORT).runReader("first", () => false);
+    assert.equal(done, 0);
+    assert.equal(f.calls.posted.length, 0);
+    assert.ok(logs.some((l) => l.event === "model-not-loading"));
   });
 });
