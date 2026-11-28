@@ -31,10 +31,20 @@ export const HOSTED_MODEL = CLOUDFLARE_WELFARE_MODEL;
 
 // The line's share of the free allowance over a rolling 24 hours (about 100
 // questions a day: providers/cloudflare.ts), the part of it kept for
-// worries, and what one child may use
+// worries (3 in 10), and what one child may use. The day's share and a
+// child's are settings, HOSTED_PER_DAY (1 to 1,000) and HOSTED_PER_KID (1
+// to 100), set per backend at deploy; anything else uses these.
 export const HOSTED_PER_DAY = 100;
 export const KEPT_FOR_WORRIES = 30;
 export const HOSTED_PER_KID = 5;
+const setting = (value: string | undefined, max: number, fallback: number) => {
+  const n = value && /^\d{1,4}$/.test(value) ? Number(value) : NaN;
+  return n >= 1 && n <= max ? n : fallback;
+};
+export const hostedLimits = (env: Record<string, string | undefined> = process.env) => {
+  const perDay = setting(env.HOSTED_PER_DAY, 1000, HOSTED_PER_DAY);
+  return { perDay, keptForWorries: Math.round((perDay * KEPT_FOR_WORRIES) / HOSTED_PER_DAY), perKid: setting(env.HOSTED_PER_KID, 100, HOSTED_PER_KID) };
+};
 // At most this many questions a run, and failed tries on one version
 // before it's left to wait out its time (a worry then reaches a teacher)
 export const HOSTED_PER_RUN = 10;
@@ -69,7 +79,7 @@ const rawOf = (body: unknown): string | undefined => {
 
 export const askHosted = async (
   settings: HostedSettings,
-  { now = new Date(), timeoutMs = HOSTED_TIMEOUT_MS } = {}
+  { now = new Date(), timeoutMs = HOSTED_TIMEOUT_MS, limits = hostedLimits() } = {}
 ): Promise<{ asked: number; saved: number; held: number; hidden: number; stopped?: HostedStop }> => {
   const waiting = await ReviewLine.find({ state: "waiting", "needs.reader": "hosted" }, { sentence: 1, showHash: 1, needs: 1, answers: 1, failedTries: 1, worryRaisedAt: 1, writingTieAt: 1, createdAt: 1 })
     .sort({ createdAt: 1 })
@@ -96,10 +106,10 @@ export const askHosted = async (
     const about = step.about;
     const question: Question = about === "worry" ? step.question : "checklist";
 
-    if (used >= HOSTED_PER_DAY) return { asked, saved, held, hidden, stopped: "allowance" };
-    if (about === "writing" && used >= HOSTED_PER_DAY - KEPT_FOR_WORRIES) continue;
+    if (used >= limits.perDay) return { asked, saved, held, hidden, stopped: "allowance" };
+    if (about === "writing" && used >= limits.perDay - limits.keptForWorries) continue;
     const kid = kidHash(sentence.GID);
-    if ((await hostedAskedSince(now, kid)) >= HOSTED_PER_KID) continue;
+    if ((await hostedAskedSince(now, kid)) >= limits.perKid) continue;
 
     // Contact details hidden; if any is still found, nothing is sent
     const show = hideContactDetails(sentence.show);

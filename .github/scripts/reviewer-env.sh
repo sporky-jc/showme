@@ -31,6 +31,13 @@
 #                           backend, so a staging key never works on production.
 #                           At least 32 letters, digits, _ or - (e.g. openssl
 #                           rand -hex 32). Unset: the worker's routes let nobody in
+#   HOSTED_PER_DAY          variable, optional: the review line's share of
+#                           the hosted model's free allowance over 24 hours,
+#                           1 to 1000 (backend/reviewer/hosted.ts); 100 when
+#                           unset. 3 in 10 of it is kept for worries
+#   HOSTED_PER_KID          variable, optional: how many of those one child's
+#                           sentences may use over 24 hours, 1 to 100; 5 when
+#                           unset
 #   SUGGESTIONS_FROM        variable, optional: which suggestions the Teacher
 #                           page's cards show by default, "old" (the old
 #                           reviewer's, the default) or "line" (the review
@@ -118,6 +125,16 @@ if [ -n "${WORKER_KEY:-}" ]; then
     echo "::warning::WORKER_KEY must be 32 to 200 letters, digits, _ or - (e.g. openssl rand -hex 32); the worker's routes let nobody in" >&2
   fi
 fi
+
+for name in HOSTED_PER_DAY HOSTED_PER_KID; do
+  if [ -n "${!name:-}" ]; then
+    if [[ "${!name}" =~ ^[0-9]{1,4}$ ]]; then
+      line "$name" "${!name}"
+    else
+      echo "::warning::$name must be a whole number; the default is used" >&2
+    fi
+  fi
+done
 
 if [ -n "${SUGGESTIONS_FROM:-}" ]; then
   if [[ "$SUGGESTIONS_FROM" =~ ^(old|line)$ ]]; then
