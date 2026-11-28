@@ -24,6 +24,18 @@ if (!/^https:\/\//.test(backend) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/
   process.exit(1);
 }
 
+// A wait in minutes from the environment, or the default (1 to 60)
+const minutes = (name) => {
+  if (!env[name]) return undefined;
+  const n = Number(env[name]);
+  if (!Number.isInteger(n) || n < 1 || n > 60) {
+    console.error(`${name} must be a whole number of minutes, 1 to 60.`);
+    process.exit(1);
+  }
+  return n * 60_000;
+};
+const timeouts = { question: minutes("QUESTION_TIMEOUT_MINUTES"), load: minutes("LOAD_TIMEOUT_MINUTES") };
+
 // Ids and outcomes only, never a child's words
 const log = (entry) => console.log(JSON.stringify({ at: new Date().toISOString(), ...entry }));
 
@@ -42,6 +54,7 @@ const worker = createWorker({
   key,
   name: env.WORKER_NAME || "vm",
   ollama: env.OLLAMA_URL || "http://127.0.0.1:11434",
+  timeouts,
   models: {
     safety: env.SAFETY_MODEL || "llama-guard3:8b",
     first: env.FIRST_MODEL || "gemma4:e4b",
