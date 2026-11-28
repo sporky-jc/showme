@@ -1,0 +1,84 @@
+name: Scribbles watch
+
+# Watches Scribbles' review line on staging (backend/reviewer/watch.ts):
+# every 30 minutes it checks whether the worker on the VM has gone quiet
+# while sentences wait for it, or a sentence has waited over 2 hours. When
+# one has, it opens an issue labeled "scribbles-watch" (or brings the open
+# one up to date); when all is well again, it closes it. GitHub emails the
+# repository's watchers about a new issue.
+#
+# Counts and minutes only, never a sentence's words. It asks no AI. It skips
+# itself while STAGING_REVIEWER_MODE isn't "suggest" (the line isn't on).
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scribbles-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Watch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    if: vars.STAGING_REVIEWER_MODE == 'suggest'
+    permissions:
+      contents: read
+      issues: write # to open, update and close its own issue
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set Up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24' # keep in sync with "engines" in backend/package.json
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Check the line
+        env:
+          DATABASE_ACCESS: ${{ secrets.STAGING_DATABASE_ACCESS }}
+          DATABASE_NAME: ShowME-dev
+        run: |
+          node lib/scripts/watch-line.js > "$RUNNER_TEMP/watch.md"
+          grep -v '^problems: ' "$RUNNER_TEMP/watch.md" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          problems=$(sed -n 's/^problems: //p' "$RUNNER_TEMP/watch.md")
+          grep -v '^problems: ' "$RUNNER_TEMP/watch.md" > "$RUNNER_TEMP/body.md"
+          echo "" >> "$RUNNER_TEMP/body.md"
+          echo "_Checked $(date -u '+%Y-%m-%d %H:%M UTC') by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). This issue closes by itself when the line is fine again._" >> "$RUNNER_TEMP/body.md"
+          gh label create scribbles-watch --color D93F0B --description "Scribbles' review line looks stuck" --force > /dev/null
+          open=$(gh issue list --label scribbles-watch --state open --json number --jq '.[0].number // empty')
+          if [ -z "$problems" ]; then
+            echo "::error::The watch printed no problems line"
+            exit 1
+          elif [ "$problems" != "none" ]; then
+            if [ -z "$open" ]; then
+              gh issue create --title "Scribbles' review line looks stuck" --label scribbles-watch --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue edit "$open" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+            gh issue close "$open" --reason completed
+          fi

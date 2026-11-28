@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import mongoose from "mongoose";
+import { CLAIM_MS, ReviewLine } from "../models/reviewLine.js";
+import { setReviewerPaused } from "../models/reviewerSwitch.js";
+import { watchLine, watchMarkdown } from "../reviewer/watch.js";
+
+// The watch on the review line (T13). Made-up lines only: no words at all.
+
+const NOW = new Date("2026-11-28T12:00:00Z");
+const minutesAgo = (n: number) => new Date(NOW.getTime() - n * 60_000);
+
+const line = (more: object = {}) =>
+  ReviewLine.create({ sentence: new mongoose.Types.ObjectId(), showHash: Math.random().toString(16).slice(2), createdAt: minutesAgo(5), ...more });
+const answered = (n: number) => ({ reader: "first", question: "welfare", model: "gemma4:e4b@abc", questionVersion: "v", answer: "no", at: minutesAgo(n) });
+
+describe("the watch", () => {
+  it("is fine when nothing waits", async () => {
+    expect(await watchLine(NOW)).toEqual({ paused: false, waiting: 0, waitingForWorker: 0, oldestWaitMin: null, workerLastSeenMin: null, problems: [] });
+  });
+
+  it("is fine while the worker answered lately", async () => {
+    await line({ needs: [{ reader: "second", question: "welfare" }] });
+    await line({ state: "decided", answers: [answered(10)] });
+    expect(await watchLine(NOW)).toMatchObject({ waitingForWorker: 1, workerLastSeenMin: 10, problems: [] });
+  });
+
+  it("counts a claim taken lately as seen: a slow model is still working", async () => {
+    await line({ needs: [{ reader: "first", question: "welfare" }], claims: { first: { worker: "vm", until: new Date(minutesAgo(4).getTime() + CLAIM_MS) } }, answers: [answered(90)] });
+    expect(await watchLine(NOW)).toMatchObject({ workerLastSeenMin: 4, problems: [] });
+  });
+
+  it("says the worker is quiet when sentences wait for it and it hasn't been seen for over 30 minutes, or ever", async () => {
+    await line({ needs: [{ reader: "safety", question: "safety" }] });
+    expect((await watchLine(NOW)).problems).toEqual(["worker-quiet"]);
+    await line({ state: "decided", answers: [answered(31)] });
+    expect(await watchLine(NOW)).toMatchObject({ workerLastSeenMin: 31, problems: ["worker-quiet"] });
+  });
+
+  it("doesn't blame the worker for what only the hosted model is waited on", async () => {
+    await line({ needs: [{ reader: "hosted", question: "welfare" }] });
+    expect(await watchLine(NOW)).toMatchObject({ waiting: 1, waitingForWorker: 0, problems: [] });
+  });
+
+  it("says a sentence waited too long after 2 hours, and ignores ones not waiting for an answer", async () => {
+    await line({ createdAt: minutesAgo(500) }); // waiting, needs nothing: the keeper's next step
+    await line({ state: "decided", createdAt: minutesAgo(500) });
+    await line({ needs: [{ reader: "hosted", question: "welfare" }], createdAt: minutesAgo(121) });
+    expect(await watchLine(NOW)).toMatchObject({ waiting: 1, oldestWaitMin: 121, problems: ["long-wait"] });
+  });
+
+  it("says nothing is wrong while Scribbles is paused", async () => {
+    await line({ needs: [{ reader: "first", question: "welfare" }], createdAt: minutesAgo(300) });
+    await setReviewerPaused(true);
+    expect(await watchLine(NOW)).toMatchObject({ paused: true, problems: [] });
+  });
+
+  it("writes counts and minutes only", async () => {
+    await line({ needs: [{ reader: "first", question: "welfare" }], createdAt: minutesAgo(150) });
+    const text = watchMarkdown(await watchLine(NOW));
+    expect(text).toContain("looks stuck");
+    expect(text).toContain("Oldest has waited: 2.5 h");
+    expect(text).toContain("Worker last seen: never");
+    expect(text).not.toMatch(/[0-9a-f]{24}/);
+  });
+});
