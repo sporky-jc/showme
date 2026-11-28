@@ -29,6 +29,10 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
         calls.workAsks.push(body);
         return json({ work: queues[body.reader]?.shift() ?? [] });
       }
+      if (url.endsWith("/worker/release")) {
+        calls.released = body;
+        return json({ released: 2 });
+      }
       if (url.endsWith("/worker/answers")) {
         calls.posted.push(body);
         return json({ results: body.answers.map(() => ({ result: "saved" })) });
@@ -175,6 +179,15 @@ describe("when the backend is away, or the worker is stopped", () => {
     const done = await worker(f).runOnce(() => stop);
     assert.equal(done, 1);
     assert.equal(f.calls.posted.length, 1);
+  });
+});
+
+describe("stopping", () => {
+  it("frees its claims by its own name, with its key", async () => {
+    const f = fake();
+    assert.equal(await worker(f).release(), 2);
+    assert.deepEqual(f.calls.released, { worker: "vm" });
+    assert.equal(f.calls.auth.at(-1), `Bearer ${KEY}`);
   });
 });
 

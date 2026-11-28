@@ -21,7 +21,7 @@ import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
 import { testLogin } from "../controllers/testLogin.js";
-import { getWork, postAnswers } from "../controllers/worker.js";
+import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
 import workerKey from "../middlewares/workerKey.js";
 import {
   getLikes,
@@ -120,6 +120,7 @@ router.patch("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, update
 // worker's key: no key set, and these answer as if they weren't there)
 router.post("/worker/work", workerRateLimit, workerKey, getWork);
 router.post("/worker/answers", workerRateLimit, workerKey, postAnswers);
+router.post("/worker/release", workerRateLimit, workerKey, releaseWork);
 
 router.get("/Collections", fetchApprovedSentences);
 

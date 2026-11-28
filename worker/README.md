@@ -11,8 +11,9 @@ connects out: no port is opened on the VM, and nothing connects in.
   never a child's words.
 - It runs one model over everything waiting, then the next, so only one
   model is loaded at a time.
-- If it stops, or the VM goes down, sentences just wait. Anything it was
-  reading is handed out again after 15 minutes.
+- If it stops, or the VM goes down, sentences just wait. When it's stopped
+  on purpose, it gives back what it was reading, so that's handed out again
+  at once. If the VM just goes down, it's handed out again after 15 minutes.
 
 Nothing here runs until the owner runs these commands on the VM. Turning
 Scribbles on ("suggest" or "decide") is a separate step, the owner's call.
