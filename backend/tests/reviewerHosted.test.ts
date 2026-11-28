@@ -3,7 +3,7 @@ import type { Types } from "mongoose";
 import { ReviewLine, hashShow, saveAnswer } from "../models/reviewLine.js";
 import { HostedUsage, kidHash } from "../models/hostedUsage.js";
 import { questionVersion } from "../reviewer/asks.js";
-import { HOSTED_PER_DAY, HOSTED_PER_KID, KEPT_FOR_WORRIES, askHosted } from "../reviewer/hosted.js";
+import { HOSTED_PER_DAY, HOSTED_PER_KID, KEPT_FOR_WORRIES, askHosted, hostedLimits } from "../reviewer/hosted.js";
 import { fillLine, stepLine } from "../reviewer/line.js";
 import { HIDDEN, hasContactDetails, hasPersonalDetails, hideContactDetails } from "../reviewer/rules.js";
 import { createSentence, createUser } from "./helpers.js";
@@ -159,6 +159,24 @@ describe("asking the hosted model", () => {
     await HostedUsage.insertMany(Array.from({ length: HOSTED_PER_KID }, () => ({ at: now, about: "worry", kid: kidHash(gid) })));
     const fetchMock = answering({ success: true, result: { response: { concern: "yes" } } });
     expect(await askHosted(SETTINGS, { now })).toEqual({ asked: 0, saved: 0, held: 0, hidden: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("takes the day's share and a child's from settings, and the default for anything else", () => {
+    expect(hostedLimits({})).toEqual({ perDay: 100, keptForWorries: 30, perKid: 5 });
+    expect(hostedLimits({ HOSTED_PER_DAY: "60", HOSTED_PER_KID: "3" })).toEqual({ perDay: 60, keptForWorries: 18, perKid: 3 });
+    for (const odd of ["0", "-5", "5.5", "1e3", " 50", "2000", "lots", ""]) {
+      expect(hostedLimits({ HOSTED_PER_DAY: odd, HOSTED_PER_KID: odd })).toEqual({ perDay: 100, keptForWorries: 30, perKid: 5 });
+    }
+  });
+
+  it("keeps within a smaller day's share when it's set", async () => {
+    await inLine("Clothes carpeted the floor like a soft, lumpy rug.", { firstWelfare: "yes" });
+    const now = new Date();
+    await HostedUsage.insertMany(Array.from({ length: 10 }, () => ({ at: now, about: "worry", kid: "someone" })));
+    const fetchMock = answering({ success: true, result: { response: { concern: "yes" } } });
+    const limits = hostedLimits({ HOSTED_PER_DAY: "10" });
+    expect(await askHosted(SETTINGS, { now, limits })).toMatchObject({ asked: 0, stopped: "allowance" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
