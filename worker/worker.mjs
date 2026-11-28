@@ -41,7 +41,11 @@ export class BackendError extends Error {}
 // most 10 minutes
 export const backoff = (failures) => Math.min(MAX_BACKOFF_MS, IDLE_MS * 2 ** Math.max(0, failures - 1));
 
-export const createWorker = ({ backend, key, name, ollama, models, fetch = globalThis.fetch, log = () => {} }) => {
+export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}, fetch = globalThis.fetch, log = () => {} }) => {
+  // How long to wait for one answer, and for a model to load (settings, so
+  // a test can use a slow fake model and a short wait)
+  const questionMs = timeouts.question ?? MODEL_TIMEOUT_MS;
+  const loadMs = timeouts.load ?? LOAD_TIMEOUT_MS;
   const backendCall = async (path, body) => {
     let res;
     try {
@@ -80,7 +84,7 @@ export const createWorker = ({ backend, key, name, ollama, models, fetch = globa
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ model, prompt: "", keep_alive: "15m" }),
-        signal: AbortSignal.timeout(LOAD_TIMEOUT_MS),
+        signal: AbortSignal.timeout(loadMs),
       });
       return res.ok;
     } catch {
@@ -96,7 +100,7 @@ export const createWorker = ({ backend, key, name, ollama, models, fetch = globa
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...request, model }),
-        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+        signal: AbortSignal.timeout(questionMs),
       });
       if (!res.ok) return null;
       const content = (await res.json())?.choices?.[0]?.message?.content;
