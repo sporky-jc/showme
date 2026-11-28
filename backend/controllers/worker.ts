@@ -11,13 +11,14 @@ import {
   claimWork,
   hashShow,
   recordFailure,
+  releaseClaims,
   saveAnswer,
 } from "../models/reviewLine.js";
 import { messageOf } from "../utils/errors.js";
 
 // The routes Scribbles' worker uses (tasks/scribbles-worker-spec.md, T9),
-// behind the worker's key (middlewares/workerKey.ts): "give me work" and
-// "here are answers". The worker only reads the local models: it never
+// behind the worker's key (middlewares/workerKey.ts): "give me work",
+// "here are answers" and "I'm stopping". The worker only reads the local models: it never
 // gets work for the hosted model, which the backend asks itself.
 //
 // A sentence is handed out as its line id, a hash of its words, and the
@@ -30,15 +31,18 @@ import { messageOf } from "../utils/errors.js";
 
 export const MAX_WORK = 20;
 
+const WorkerName = z.string().regex(/^[A-Za-z0-9-]{1,40}$/);
 const Id = z.string().refine((id) => mongoose.isValidObjectId(id), "not an id");
 const WorkRequest = z
   .object({
     reader: z.enum(READERS),
     // A name for the worker, for claims (letters, digits, dashes)
-    worker: z.string().regex(/^[A-Za-z0-9-]{1,40}$/),
+    worker: WorkerName,
     limit: z.number().int().min(1).max(MAX_WORK),
   })
   .strict();
+
+const ReleaseRequest = z.object({ worker: WorkerName }).strict();
 
 const Version = z.string().regex(/^[A-Za-z0-9.:@_/-]{1,120}$/);
 const AnswerItem = z
@@ -119,6 +123,19 @@ export const postAnswers = async (req: Request, res: Response) => {
     }
     for (const failure of parsed.data.failures) await recordFailure(failure.line, failure.reader);
     return res.json({ results });
+  } catch (error) {
+    res.locals.error = error;
+    return res.status(500).json({ message: messageOf(error) });
+  }
+};
+
+// The worker is stopping: free its claims so its sentences don't wait out
+// the 15 minutes
+export const releaseWork = async (req: Request, res: Response) => {
+  try {
+    const parsed = ReleaseRequest.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Send the worker's name." });
+    return res.json({ released: await releaseClaims(parsed.data.worker) });
   } catch (error) {
     res.locals.error = error;
     return res.status(500).json({ message: messageOf(error) });
