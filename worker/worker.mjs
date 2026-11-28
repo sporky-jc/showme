@@ -168,7 +168,11 @@ export const createWorker = ({ backend, key, name, ollama, models, fetch = globa
     return done;
   };
 
-  return { runOnce, runReader, modelVersion };
+  // Stopping: free this worker's claims, so its sentences don't wait out
+  // the 15 minutes; how many it freed
+  const release = async () => (await backendCall("/worker/release", { worker: name })).released;
+
+  return { runOnce, runReader, modelVersion, release };
 };
 
 // Runs until stopped: a pass, then a short rest when there was nothing to

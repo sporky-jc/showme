@@ -29,14 +29,6 @@ const log = (entry) => console.log(JSON.stringify({ at: new Date().toISOString()
 
 let stopping = false;
 const controller = new AbortController();
-for (const signal of ["SIGTERM", "SIGINT"]) {
-  process.on(signal, () => {
-    stopping = true;
-    controller.abort();
-    log({ event: "stopping" });
-  });
-}
-
 const worker = createWorker({
   backend,
   key,
@@ -50,10 +42,30 @@ const worker = createWorker({
   log,
 });
 
+// On stop, free the claims first (a model may be mid-answer for minutes,
+// longer than the system waits before it kills the worker), then leave.
+// The answer being worked on is dropped; its sentence is read again.
+// A second signal leaves at once.
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.on(signal, async () => {
+    if (stopping) process.exit(1);
+    stopping = true;
+    controller.abort();
+    log({ event: "stopping" });
+    try {
+      log({ event: "released", claims: await worker.release() });
+    } catch (error) {
+      log({ event: "release-failed", message: error?.message ?? "error" });
+    }
+    log({ event: "stopped" });
+    process.exit(0);
+  });
+}
+
 log({ event: "started" });
 await runForever(worker, {
   shouldStop: () => stopping,
   sleep: (ms) => wait(ms, undefined, { signal: controller.signal }).catch(() => {}),
   log,
 });
-log({ event: "stopped" });
+// It only ends when stopping: the handler above frees the claims and leaves
