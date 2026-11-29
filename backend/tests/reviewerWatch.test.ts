@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import mongoose from "mongoose";
 import { CLAIM_MS, ReviewLine } from "../models/reviewLine.js";
 import { setReviewerPaused } from "../models/reviewerSwitch.js";
-import { watchLine, watchMarkdown } from "../reviewer/watch.js";
+import { watchLine, watchLogEntry, watchMarkdown } from "../reviewer/watch.js";
 
 // The watch on the review line (T13). Made-up lines only: no words at all.
 
@@ -63,5 +63,18 @@ describe("the watch", () => {
     expect(text).toContain("Oldest has waited: 2.5 h");
     expect(text).toContain("Worker last seen: never");
     expect(text).not.toMatch(/[0-9a-f]{24}/);
+  });
+
+  it("writes one log line for the alerts: stuck or ok, with counts only", async () => {
+    expect(watchLogEntry(await watchLine(NOW))).toEqual({
+      level: "info",
+      message: "Scribbles watch: the review line is fine",
+      fields: { scribblesWatch: "ok", problems: [], waiting: 0, waitingForWorker: 0, oldestWaitMin: null, workerLastSeenMin: null },
+    });
+    await line({ needs: [{ reader: "safety", question: "safety" }] });
+    const stuck = watchLogEntry(await watchLine(NOW));
+    expect(stuck.level).toBe("warn");
+    expect(stuck.fields).toMatchObject({ scribblesWatch: "stuck", problems: ["worker-quiet"], waitingForWorker: 1 });
+    expect(stuck.message).toBe("Scribbles watch: the review line looks stuck (worker-quiet)");
   });
 });
