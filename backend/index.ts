@@ -10,6 +10,7 @@ import { connectWithRetry } from "./config/db.js";
 import { RUN_DEADLINE_MS as REVIEW_DEADLINE_MS, reviewWaitingSentences } from "./reviewer/queue.js";
 import { keepLine } from "./reviewer/line.js";
 import { askHosted } from "./reviewer/hosted.js";
+import { watchLine, watchLogEntry } from "./reviewer/watch.js";
 import { reviewerSetup } from "./reviewer/settings.js";
 import { tagApprovedSentences } from "./tagger/queue.js";
 import { taggerSetup } from "./tagger/settings.js";
@@ -46,7 +47,7 @@ export const apiv2 = onRequest(
   app
 );
 
-// Every 10 minutes: the sense tagger, then Scribbles the reviewer.
+// Every 10 minutes: the watch, the sense tagger, then Scribbles the reviewer.
 //
 // Scribbles the reviewer: suggestions for the sentences
 // waiting for the teacher (reviewer/queue.ts). It does nothing unless
@@ -66,7 +67,21 @@ export const reviewer = onSchedule(
     retryCount: 0,
   },
   async () => {
-    // The sense tagger first (tagger/queue.ts): highlights for approved
+    // The watch first (reviewer/watch.ts), on its own: one log line each
+    // run, which Google Cloud Monitoring alerts on
+    // (docs/scribbles-watch-alerts.md). Before anything else, so a failure
+    // later in this run can't stop it. Only where the review line runs.
+    if (reviewerSetup().mode === "suggest" && process.env.WORKER_KEY) {
+      try {
+        const { level, message, fields } = watchLogEntry(await watchLine());
+        logger[level](message, fields);
+      } catch {
+        // No line this run: two in a row missing raise the "watch stopped" alert
+        logger.warn("Scribbles watch couldn't check the review line");
+      }
+    }
+
+    // Then the sense tagger (tagger/queue.ts): highlights for approved
     // sentences, from two models that must agree. It runs whether or not
     // Scribbles is on, only while the owner's switch is on (Owner settings
     // on the Teacher page) and the Cloudflare keys are set, and starts no
