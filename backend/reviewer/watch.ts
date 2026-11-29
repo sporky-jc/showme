@@ -2,10 +2,12 @@ import { CLAIM_MS, ReviewLine } from "../models/reviewLine.js";
 import { readReviewerSwitch } from "../models/reviewerSwitch.js";
 import { READERS } from "./decide.js";
 
-// The watch (T13): is the review line stuck? Run every 30 minutes by the
-// "Scribbles watch" workflow, which opens an issue when it is and closes it
-// when it's fine again. Counts and minutes only: never a sentence's words
-// or who wrote it.
+// The watch (T13): is the review line stuck? The backend's 10-minute timer
+// checks each run and writes one log line (watchLogEntry, below), which
+// Google Cloud Monitoring emails the owner about (docs/scribbles-watch-
+// alerts.md). The "Scribbles watch" workflow runs the same check by hand
+// and keeps a GitHub issue. Counts and minutes only: never a sentence's
+// words or who wrote it.
 //
 //   worker-quiet  sentences wait for the VM's models, and the worker hasn't
 //                 asked for work or answered for WORKER_QUIET_MIN minutes
@@ -97,3 +99,21 @@ export const watchMarkdown = (report: WatchReport) =>
     `- Oldest has waited: ${minutes(report.oldestWaitMin)}`,
     `- Worker last seen: ${report.workerLastSeenMin === null ? "never" : `${minutes(report.workerLastSeenMin)} ago`}`,
   ].join("\n");
+
+// The log line the backend's 10-minute timer writes each run (index.ts).
+// Google Cloud Monitoring alerts on it (docs/scribbles-watch-alerts.md):
+// one alert when `scribblesWatch` is "stuck", and one when no line has
+// come for an hour (the timer itself, or the watch, stopped). Counts and
+// minutes only.
+export const watchLogEntry = (report: WatchReport) => ({
+  level: report.problems.length ? ("warn" as const) : ("info" as const),
+  message: report.problems.length ? `Scribbles watch: the review line looks stuck (${report.problems.join(", ")})` : "Scribbles watch: the review line is fine",
+  fields: {
+    scribblesWatch: report.problems.length ? ("stuck" as const) : ("ok" as const),
+    problems: report.problems,
+    waiting: report.waiting,
+    waitingForWorker: report.waitingForWorker,
+    oldestWaitMin: report.oldestWaitMin,
+    workerLastSeenMin: report.workerLastSeenMin,
+  },
+});
