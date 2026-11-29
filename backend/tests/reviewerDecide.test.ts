@@ -383,11 +383,18 @@ describe("step 4: fine for other children to read?", () => {
 
 describe("step 5: revise, first problem first", () => {
   it("sends it back for being off topic first, whatever else is wrong", () => {
-    const everything = saying({ onTopic: "no", technique: "no", shows: "no", grammar: "no" });
-    expect(decide(allIn({ technique: "simile", checklist: everything, second: everything, writingTip: "spelling" }))).toEqual({
+    const offTopic = saying({ onTopic: "no", technique: "no", grammar: "no" });
+    expect(decide(allIn({ technique: "simile", checklist: offTopic, second: offTopic, writingTip: "spelling" }))).toEqual({
       step: "send-back",
       tip: "onTopic",
       check: "onTopic",
+    });
+    // Not showing too: "show, don't tell" first, before the spelling (row 513 of the line test)
+    const everything = saying({ onTopic: "no", technique: "no", shows: "no", grammar: "no" });
+    expect(decide(allIn({ technique: "simile", checklist: everything, second: everything, writingTip: "spelling" }))).toEqual({
+      step: "send-back",
+      tip: "showNotTell",
+      check: "shows",
     });
   });
 
@@ -397,8 +404,9 @@ describe("step 5: revise, first problem first", () => {
     expect(decide(noSecond)).toEqual({ step: "ask-second" });
     // "Our lunch was gross and yucky and bad.": the second says on topic
     expect(decide(allIn({ checklist: telling }))).toEqual({ step: "send-back", tip: "showNotTell", check: "shows" });
-    // Both say off topic
-    expect(decide(allIn({ checklist: telling, second: telling }))).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });
+    // Both say off topic: still "show, don't tell", as it most often only
+    // says the Tell again ("I was super tired because I was so tired.")
+    expect(decide(allIn({ checklist: telling, second: telling }))).toEqual({ step: "send-back", tip: "showNotTell", check: "shows" });
     // Off topic but it shows: no second model needed
     const { second: __, ...alone } = allIn({ checklist: saying({ onTopic: "no" }) });
     expect(decide(alone)).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });

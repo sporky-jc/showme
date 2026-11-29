@@ -380,6 +380,10 @@ export const decide = (given: Facts): Step => {
       if (!second) return { step: "ask-second" };
       if (passes(check, second, facts)) continue;
     }
+    // Off topic and doesn't show, by both models: most often it only says
+    // the Tell again ("I was super tired because I was so tired."), so the
+    // tip is "show, don't tell" (the owner's choice)
+    if (check === "onTopic" && checklist.shows === "no") return { step: "send-back", tip: "showNotTell", check: "shows" };
     return { step: "send-back", tip: tipFor(check, checklist, facts), check };
   }
   if (facts.writingTip) return { step: "send-back", tip: facts.writingTip };
