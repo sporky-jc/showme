@@ -7,6 +7,7 @@ import { QUEUE_GROUPS, groupOf, groupPlace } from "./queueGroups";
 import ScribblesNote from "./ScribblesNote";
 import { SUGGESTION_PARTS } from "./suggestionParts";
 import AtAGlance from "./AtAGlance";
+import { fyiWhy } from "./fyiWhy";
 import ReviewerSwitch from "./ReviewerSwitch";
 import { renderWithApp } from "../test/testUtils";
 import type { Outcome } from "../test/testUtils";
@@ -107,6 +108,21 @@ describe("the parts under a card", () => {
       SUGGESTION_PARTS.splice(trail, 0, removed);
     }
   });
+});
+
+describe("why the teacher is told (FYI)", () => {
+  const tip = (id: string, text = "x") => ({ id, text }) as ScribblesSuggestion["tip"];
+  const worriedTrail = TRAIL.slice(2, 3);
+  it.each([
+    ["private details", suggestion({ verdict: "redo", tip: tip("privateDetails"), teacher: "worry" }), "It shares something private, like an address."],
+    ["private details a helper worried about", suggestion({ verdict: "redo", tip: tip("privateDetails"), teacher: "worry", trail: worriedTrail }), "It shares something private, like an address, and a helper was worried about it."],
+    ["unkind words", suggestion({ verdict: "redo", tip: KIND, teacher: "worry" }), "It may be unkind about someone."],
+    ["a trick", suggestion({ verdict: "redo", tip: tip("onTopic"), teacher: "worry", reasons: ["talks-to-reviewer"] }), "It may try to trick me."],
+    ["a worry not checked in time", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "worry", trail: worriedTrail }), "One of my helpers was worried about it, but I couldn't check it in time."],
+    ["words no model could read", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "review" }), "My helpers couldn't read it properly."],
+    ["a worry cleared as play", suggestion({ teacher: "review", trail: worriedTrail }), "My helpers were worried at first, then agreed it's play or a story."],
+    ["a split on the gallery", suggestion({ verdict: "redo", tip: KIND, teacher: "review" }), "My helpers didn't agree on it."],
+  ])("%s", (_, s, said) => expect(fyiWhy(s)).toBe(said));
 });
 
 describe("at a glance", () => {

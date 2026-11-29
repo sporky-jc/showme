@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import type { ScribblesSuggestion } from "../api/types";
 import { NoteBody } from "./NoteBody";
 import Trail from "./SuggestionTrail";
+import { fyiWhy } from "./fyiWhy";
 
 // The parts under each Teacher page card (spec/SPEC-teacher-suggestions.md):
 // one list decides which show and in what order, so a part is added or
@@ -27,13 +28,7 @@ const teacherNote: SuggestionPart = {
   show: (s) => !s.waiting && s.teacher !== undefined,
   Part: ({ suggestion }) => {
     const would = suggestion.verdict === "approve" ? "approve it" : "send it back";
-    const worried = suggestion.trail?.some((step) => step.said === "worried");
-    const why =
-      suggestion.teacher === "worry"
-        ? "It may be unkind about someone, or try to trick me."
-        : worried
-          ? "My helpers were worried at first, then agreed it's play or a story."
-          : "My helpers didn't agree on it.";
+    const why = fyiWhy(suggestion);
     return (
       <p className="paper-scribbles-fyi">
         <span className="paper-scribbles-fyi__sticker">FYI</span> I&apos;d {would}, and I wanted you to know. {why}
