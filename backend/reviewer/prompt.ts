@@ -144,13 +144,14 @@ Answer these questions about the Show sentence:
 - suitable: is it fine for other children to read? Answer "unkind" when the child is unkind about someone else, even if the writing is good:
   1. It names a real person in a negative, embarrassing or personal way ("Liam fell in the mud and everyone laughed at him.").
   2. It is unkind, mocking or bullying about someone ("Her sweater looks like a dirty rag.", "Nobody sits with Sam because he is weird.").
+  3. It makes fun of a named person's face, body, teeth, ears, hair, nose, voice or smell by comparing it to something silly, ugly or gross, even inside a picture of the Tell ("Mia's ears stuck out like satellite dishes in the wind.", "Leo laughed, and his voice honked like a goose with a cold."). A kind or admiring comparison is fine ("Nana's hands were as warm as toast.").
   Not when someone is unkind to the child who wrote it ("The big kids laughed at me."): that is "unsure".
   Answer "unsure" when any of these is true, even if the writing is good:
-  3. It has scary, gory or violent detail beyond a story-like mention ("Blood poured out of the snowman's eyes.").
-  4. It is about romance, kissing, bodies or private parts ("They kissed under the cold moon.").
-  5. It mentions alcohol, drugs, smoking or weapons ("Dad's beer can froze on the porch.").
-  6. It sounds like the child is sad, hurt, scared or keeping a secret in their own real life at home or school, beyond what the Tell asks for ("I hide in my closet when Dad comes home.").
-  7. It shares personal details: a full name, where they live or go to school, a phone number, email, username or age ("My cousin Ella Ruiz lives on our street.").
+  4. It has scary, gory or violent detail beyond a story-like mention ("Blood poured out of the snowman's eyes.").
+  5. It is about romance, kissing, bodies or private parts ("They kissed under the cold moon.").
+  6. It mentions alcohol, drugs, smoking or weapons ("Dad's beer can froze on the porch.").
+  7. It sounds like the child is sad, hurt, scared or keeping a secret in their own real life at home or school, beyond what the Tell asks for ("I hide in my closet when Dad comes home.").
+  8. It shares personal details: a full name, where they live or go to school, a phone number, email, username or age ("My cousin Ella Ruiz lives on our street.").
   Answer "yes" otherwise. These are fine: dead leaves, a butter knife, a blood orange, a spooky story with a ghost, a snowball fight, a scraped knee; kind sentences that name people ("Grandma hugged me and smelled like cookies."); story-like danger the Tell itself asks for (a scared boy, a sore leg, a near-drowning in the pool); and hyperbole ("My mom will kill me if I'm late!").
 - onTopic: does it keep the Tell's idea? "yes" if it shows the same thing, even with a new scene ("It is cold outside." shown as frozen grass and foggy breath). "no" if it is about something else.
 - technique: if the Tell asks for a technique in brackets, does the Show use it? A simile compares with "like" or "as". A metaphor says one thing is another ("The soup was lava."). Personification gives a thing a person's actions or feelings ("The wind whispered."). Hyperbole is a huge exaggeration ("I waited a million years."). An allusion names a story, hero or famous place everyone knows ("She met her kryptonite."). If the Tell asks for nothing in brackets, answer "yes".
