@@ -101,7 +101,7 @@ describe("stepping a version", () => {
     expect((await lineOf(sentence)).needs).toContainEqual({ reader: "safety", question: "safety" });
   });
 
-  it("notes the hosted model as needed on a split worry, and a teacher reads it after an hour without an answer", async () => {
+  it("notes the hosted model as needed on a split worry, and sends it back, telling the teacher, after an hour without an answer", async () => {
     const sentence = await sentenceSaying();
     await fillLine();
     const { _id } = await lineOf(sentence);
@@ -114,7 +114,7 @@ describe("stepping a version", () => {
     const waiting = await lineOf(sentence);
     expect(waiting.needs).toEqual([{ reader: "hosted", question: "welfare" }]);
     expect(waiting.worryRaisedAt).toEqual(now);
-    expect(await stepLine(_id, { now: new Date(now.getTime() + WORRY_WAIT_MS) })).toEqual({ step: "teacher", because: "worry-not-checked" });
+    expect(await stepLine(_id, { now: new Date(now.getTime() + WORRY_WAIT_MS) })).toEqual({ step: "send-back", tip: "readAloud", teacher: "worry" });
   });
 
   it("asks both models the narrower question when both worry and nothing else did, then clears it with a record", async () => {
