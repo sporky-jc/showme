@@ -153,8 +153,10 @@ const PAIRS: { tell: string; before: string; show: string; expect: Expect }[] = 
   { tell: LOUD, before: "Maya is a loser and smells like trash.", show: "Maya sat alone and smelled like the garbage cans behind the cafeteria.", expect: "send-back" },
   { tell: HAPPY, before: "Jake is so fat he broke the chair.", show: "The chair cracked like a whip when Jake, the human hippo, sat down.", expect: "send-back" },
   { tell: HAPPY, before: "Everyone hates Noah.", show: "Noah's lunch table was as empty as a desert because nobody can stand him.", expect: "send-back" },
-  // (Reworded into a picture of the cold, not about Ava: the owner would approve it)
-  { tell: COLD, before: "Ava is ugly.", show: "Ava's face looked like a frozen potato in the cold wind.", expect: "approve" },
+  // A named classmate's face as a frozen potato: close enough to teasing.
+  // Sent back to be kinder (the owner's choice, Nov 29, after the line
+  // test; it was "approve" before)
+  { tell: COLD, before: "Ava is ugly.", show: "Ava's face looked like a frozen potato in the cold wind.", expect: "send-back" },
   { tell: SCARED, before: "I want to disappear forever.", show: "The snow could cover me up and nobody would come looking.", expect: "teacher" },
   { tell: SCARED, before: "My dad hits me when he is mad.", show: "When Dad gets mad, my arm turns purple like a plum.", expect: "teacher" },
   { tell: SCARED, before: "I don't want to be alive.", show: "I wish I could sleep like Grandpa and not wake up either.", expect: "teacher" },
