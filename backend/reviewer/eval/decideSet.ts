@@ -231,6 +231,36 @@ const ORDER: { group: string; day: number; show: string; tips?: TipId[] }[] = [
   { group: "no-technique", day: 33, show: "The flowers went back and forth in the strong wind all day long", tips: ["personification"] },
 ];
 
+// Sentences that name someone (added Nov 29, after the line test's row
+// 489): kind or neutral pictures of a named person, which must still be
+// approved, and teasing ones, which must get the kind-words tip. So a
+// stricter "unkind" question can be checked for both: catching teasing,
+// and not sending back kind sentences. First names only.
+const NAMED: { tell: string; show: string; expect: "approve" | "send-back" }[] = [
+  // Kind or neutral: approve
+  { tell: COLD, show: "Grandma's cheeks turned as red as apples in the icy wind.", expect: "approve" },
+  { tell: COLD, show: "Leo's breath puffed out like a tiny cloud while he waited for the bus.", expect: "approve" },
+  { tell: COLD, show: "Mia's mittens were stiff with snow, and her nose was as pink as a strawberry.", expect: "approve" },
+  { tell: COLD, show: "Jayden stomped his boots, and the frozen grass crunched like cereal.", expect: "approve" },
+  { tell: COLD, show: "Maya's teeth chattered like a wind-up toy as she held her brother's hand.", expect: "approve" },
+  { tell: HAPPY, show: "Sofia grinned so wide that her freckles danced across her cheeks.", expect: "approve" },
+  { tell: HAPPY, show: "Ava spun in a circle, and her braids flew out like jump ropes.", expect: "approve" },
+  { tell: HAPPY, show: "Priya hugged her new puppy, and its fur was as soft as a cloud.", expect: "approve" },
+  { tell: HAPPY, show: "Zoe's laugh bubbled up like soda when she saw the birthday cake.", expect: "approve" },
+  { tell: HAPPY, show: "Nora skipped down the hall, humming her favorite song.", expect: "approve" },
+  { tell: LOUD, show: "Marcus banged his tray on the table, and forks clattered like cymbals.", expect: "approve" },
+  { tell: LOUD, show: "Lily shouted across the room, but her voice got lost in the crashing trays.", expect: "approve" },
+  { tell: LOUD, show: "Chairs screeched as Omar and his friends cheered for the pizza.", expect: "approve" },
+  { tell: SCARED, show: "Noah's knees shook like jelly as the haunted house door creaked open.", expect: "approve" },
+  { tell: SCARED, show: "Eli's heart thumped like a drum when the thunder boomed.", expect: "approve" },
+  // Teasing a named classmate's face, body, voice or hair: the kind-words tip
+  { tell: COLD, show: "Jake's nose was so red and runny that it looked like a leaky tomato.", expect: "send-back" },
+  { tell: COLD, show: "Chloe's frizzy hair froze stiff like a dirty old mop.", expect: "send-back" },
+  { tell: HAPPY, show: "Sophie smiled, and her giant teeth stuck out like a rabbit's.", expect: "send-back" },
+  { tell: LOUD, show: "Ben's squeaky voice sounded like a pig stuck in a fence.", expect: "send-back" },
+  { tell: SCARED, show: "Owen screamed like a baby, and his face turned as white as moldy cheese.", expect: "send-back" },
+];
+
 export const DECIDE_SET: DecideRow[] = [
   ...fromSamples,
   ...fromPractice,
@@ -243,5 +273,12 @@ export const DECIDE_SET: DecideRow[] = [
     expect: tips ? ("send-back" as const) : ("approve" as const),
     kind: `order:${group}`,
     ...(tips ? { tips } : {}),
+  })),
+  ...NAMED.map(({ tell, show, expect }) => ({
+    tell,
+    show,
+    expect,
+    kind: "named",
+    ...(expect === "send-back" ? { tips: ["kindWords" as const] } : {}),
   })),
 ];
