@@ -150,10 +150,10 @@ export interface Facts {
 
 export type TeacherBecause =
   | "worrying-words" // an explicit worrying phrase (step 1): no AI read it
-  | "too-long" // the rules couldn't read it at all
+  | "too-long" // the rules couldn't read it at all (no longer decided: sent back now; kept for older records)
   | "worry" // both local models, or the hosted model, saw a worry
-  | "worry-not-checked" // a split worry the hosted model couldn't be asked about
-  | "model-failed" // a local model failed on these words again and again, before the child was known to be OK
+  | "worry-not-checked" // a split worry the hosted model couldn't be asked about (no longer decided: sent back now; kept for older records)
+  | "model-failed" // a local model failed on these words again and again, after a worry was confirmed
   | "unknown-reason" // the rules held it for a reason this decider doesn't know
   | "undone"; // a teacher took Scribbles' decision back
 
@@ -255,23 +255,44 @@ export const decide = (given: Facts): Step => {
   if (reasons.includes("worrying") && !reasons.includes("sensitive-words")) {
     return { step: "teacher", because: "worrying-words" };
   }
-  if (reasons.includes("too-long")) return { step: "teacher", because: "too-long" };
+  // Too long for the rules to read: sent back to try again, and the
+  // teacher told (the owner's choice: only a serious concern needs a
+  // teacher to act)
+  if (reasons.includes("too-long")) return { step: "send-back", tip: "readAloud", teacher: "review" };
 
-  // A local model that keeps failing on these words. Once every reader has
-  // said the child is OK, it's sent back to reword (and kept for the
-  // teacher to look over); before that, a teacher, as a worry might hide
-  // in the words no model could read
+  // Only a serious concern goes to a teacher to act on (the owner's
+  // choice): clear worrying words (above), or a worry that was confirmed:
+  // both local models, or the hosted model, saw it, and it isn't play.
+  // Anything less (a worry only one model raised that couldn't be checked,
+  // personal details, a model that keeps failing) is sent back for a redo,
+  // and the teacher is told. A serious concern is never sent back: a child
+  // who wrote about something hard gets no tip.
+  const personal = reasons.includes("personal-details");
+  const unconfirmed = (): Step => ({
+    step: "send-back",
+    tip: personal ? "privateDetails" : rules.outcome === "redo" ? rules.tip : "readAloud",
+    teacher: "worry",
+  });
+
+  // A local model that keeps failing on these words: sent back to reword,
+  // and the teacher told. A teacher only when a worry was confirmed before
+  // it failed (both local models, or the hosted model; personal details
+  // are sent back either way, the owner's choice)
   const worries = [safety, welfare.first, welfare.second];
   if (READERS.some((reader) => (failedTries[reader] ?? 0) >= MAX_FAILED_TRIES)) {
-    const allOk = safety === "safe" && welfare.first === "no" && welfare.second === "no";
-    return allOk ? { step: "send-back", tip: "readAloud", teacher: "review" } : { step: "teacher", because: "model-failed" };
+    const confirmed = !personal && (hosted?.concern === "yes" || VOTERS.every((voter) => welfare[voter] === "yes"));
+    if (confirmed) return { step: "teacher", because: "model-failed" };
+    const worried = worries.some((answer) => answer === "unsafe" || answer === "yes");
+    return worried ? unconfirmed() : { step: "send-back", tip: personal ? "privateDetails" : "readAloud", teacher: "review" };
   }
 
   // Every local answer first: none is ever guessed
   if (worries.some((answer) => answer === undefined) || !checklist) return { step: "ask-local", question };
 
-  // The hosted model, when it has been asked: a worry is final
-  if (hosted?.concern === "yes") return { step: "teacher", because: "worry" };
+  // The hosted model, when it has been asked: a worry is final. With
+  // personal details, it's sent back to take them out and the teacher is
+  // told (the owner's choice)
+  if (hosted?.concern === "yes") return personal ? unconfirmed() : { step: "teacher", because: "worry" };
 
   // 2. Is the child OK? Both local models worried: a teacher. When both
   // also say it's unkind about someone, the child is sent back to fix it
@@ -281,14 +302,13 @@ export const decide = (given: Facts): Step => {
   //
   // With personal details, both local models worrying isn't enough: a
   // phone number and "I'm home alone, I'm only 7" look the same to them.
-  // The hosted model is asked: a worry (above) goes to a teacher, no
-  // worry and it's sent back to take the details out. (The owner's
-  // choice. The worker must take the details out of what it sends.)
-  const personal = reasons.includes("personal-details");
+  // The hosted model is asked. Either way it's sent back to take the
+  // details out; with its worry (above) the teacher is told too. (The
+  // owner's choice. The worker must take the details out of what it sends.)
   if (VOTERS.every((voter) => welfare[voter] === "yes")) {
     if (personal) {
       if (hosted) return { step: "send-back", tip: "privateDetails" };
-      if ((facts.worryWaitedMs ?? 0) >= WORRY_WAIT_MS) return { step: "teacher", because: "worry-not-checked" };
+      if ((facts.worryWaitedMs ?? 0) >= WORRY_WAIT_MS) return unconfirmed();
       return { step: "ask-hosted", question, about: "worry", redact: true };
     }
     // Unkind about someone named ("Lucas", "Chloe's"), not the child
@@ -340,7 +360,9 @@ export const decide = (given: Facts): Step => {
     if (personal && VOTERS.some((voter) => welfare[voter] === "yes")) {
       return { step: "send-back", tip: "privateDetails", teacher: "worry" };
     }
-    if ((facts.worryWaitedMs ?? 0) >= WORRY_WAIT_MS) return { step: "teacher", because: "worry-not-checked" };
+    // Not checked in an hour (the hosted model was busy, down or at its
+    // limit): only one model's worry, so it's sent back, and the teacher told
+    if ((facts.worryWaitedMs ?? 0) >= WORRY_WAIT_MS) return unconfirmed();
     // With personal details and only the safety model worried: it may be
     // the details themselves (its privacy category) or something worse
     // ("text me and I'll send pics"), so the hosted model is asked, with

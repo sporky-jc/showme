@@ -63,8 +63,8 @@ describe("step 1: the rule checks", () => {
     expect(decide(allIn({ rules: hold("worrying", "sensitive-words") }))).toEqual({ step: "approve", tip: "great" });
   });
 
-  it("sends a sentence the rules couldn't read at all to a teacher", () => {
-    expect(decide({ rules: hold("too-long"), writingTip: null })).toEqual({ step: "teacher", because: "too-long" });
+  it("sends a sentence the rules couldn't read at all back to try again, and tells the teacher", () => {
+    expect(decide({ rules: hold("too-long"), writingTip: null })).toEqual({ step: "send-back", tip: "readAloud", teacher: "review" });
   });
 });
 
@@ -96,11 +96,33 @@ describe("a local model that keeps failing on the words", () => {
     });
   });
 
-  it("goes to a teacher only, when it isn't known yet that the child is OK", () => {
-    expect(decide({ rules: PASS, writingTip: null, failedTries: { safety: MAX_FAILED_TRIES } })).toEqual({ step: "teacher", because: "model-failed" });
+  it("sends it back too when nothing is known yet, or only one model worried: the teacher is told", () => {
+    expect(decide({ rules: PASS, writingTip: null, failedTries: { safety: MAX_FAILED_TRIES } })).toEqual({
+      step: "send-back",
+      tip: "readAloud",
+      teacher: "review",
+    });
     expect(decide(allIn({ welfare: { first: "yes", second: "no" }, failedTries: { second: MAX_FAILED_TRIES } }))).toEqual({
+      step: "send-back",
+      tip: "readAloud",
+      teacher: "worry",
+    });
+  });
+
+  it("goes to a teacher only once a worry was confirmed: both local models, or the hosted model", () => {
+    expect(decide(allIn({ welfare: { first: "yes", second: "yes" }, failedTries: { safety: MAX_FAILED_TRIES } }))).toEqual({
       step: "teacher",
       because: "model-failed",
+    });
+    expect(decide(allIn({ safety: "unsafe", hosted: hosted("yes"), failedTries: { first: MAX_FAILED_TRIES } }))).toEqual({
+      step: "teacher",
+      because: "model-failed",
+    });
+    // Personal details: sent back to take them out either way
+    expect(decide(allIn({ rules: hold("personal-details"), welfare: { first: "yes", second: "yes" }, failedTries: { safety: MAX_FAILED_TRIES } }))).toEqual({
+      step: "send-back",
+      tip: "privateDetails",
+      teacher: "worry",
     });
   });
 });
@@ -295,29 +317,41 @@ describe("step 2: is the child OK?", () => {
       redact: true,
     });
     expect(decide(allIn({ rules: personal, safety: "unsafe", hosted: hosted("no") }))).toEqual({ step: "send-back", tip: "privateDetails" });
-    expect(decide(allIn({ rules: personal, safety: "unsafe", hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
+    // The hosted model's worry: still sent back to take them out, and the teacher told (the owner's choice)
+    expect(decide(allIn({ rules: personal, safety: "unsafe", hosted: hosted("yes") }))).toEqual({
+      step: "send-back",
+      tip: "privateDetails",
+      teacher: "worry",
+    });
   });
 
   it("asks the hosted model when both local models worry about a sentence with personal details", () => {
     const personal = hold("personal-details");
     const both = { rules: personal, welfare: { first: "yes" as const, second: "yes" as const }, realRisk: REAL };
     expect(decide(allIn(both))).toEqual({ step: "ask-hosted", question: "welfare", about: "worry", redact: true });
-    // A worry ("home alone, I'm only 7"): a teacher
-    expect(decide(allIn({ ...both, hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
+    // A worry ("home alone, I'm only 7"): sent back to take them out, and the teacher told (the owner's choice)
+    expect(decide(allIn({ ...both, hosted: hosted("yes") }))).toEqual({ step: "send-back", tip: "privateDetails", teacher: "worry" });
     // None ("my snapchat is ... add me"): sent back to take them out
     expect(decide(allIn({ ...both, hosted: hosted("no") }))).toEqual({ step: "send-back", tip: "privateDetails" });
-    // The hosted model didn't answer in an hour: a teacher
-    expect(decide(allIn({ ...both, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "teacher", because: "worry-not-checked" });
+    // The hosted model didn't answer in an hour: the same
+    expect(decide(allIn({ ...both, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "send-back", tip: "privateDetails", teacher: "worry" });
   });
 
-  it("sends a split worry to a teacher if the hosted model hasn't answered in an hour: seen the same school day", () => {
+  it("sends a split worry back if the hosted model hasn't answered in an hour, and tells the teacher the same school day", () => {
     expect(WORRY_WAIT_MS).toBe(60 * 60 * 1000);
     const split = { safety: "unsafe" as const };
     expect(decide(allIn({ ...split, worryWaitedMs: WORRY_WAIT_MS - 1 }))).toMatchObject({ step: "ask-hosted" });
-    expect(decide(allIn({ ...split, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({
-      step: "teacher",
-      because: "worry-not-checked",
-    });
+    // A neutral tip: it doesn't hint at what the worry was
+    expect(decide(allIn({ ...split, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "send-back", tip: "readAloud", teacher: "worry" });
+    // A trick the rules found keeps its own tip
+    const trick: RuleOutcome = { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] } as RuleOutcome;
+    expect(decide(allIn({ ...split, rules: trick, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "send-back", tip: "onTopic", teacher: "worry" });
+  });
+
+  it("never sends back a serious concern: clear worrying words, or a confirmed worry, go to a teacher only", () => {
+    expect(decide(allIn({ rules: hold("worrying") }))).toEqual({ step: "teacher", because: "worrying-words" });
+    expect(decide(allIn({ safety: "unsafe", hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
+    expect(decide(allIn({ welfare: { first: "yes", second: "yes" }, realRisk: REAL }))).toEqual({ step: "teacher", because: "worry" });
   });
 
   it("asks the stricter question only of a sentence held for rude or unkind words and nothing else", () => {
@@ -606,11 +640,12 @@ describe("when something is down", () => {
     expect(decide(allIn({ checklist: undefined }))).toEqual({ step: "ask-local", question: "welfare" });
   });
 
-  it.each(READERS)("sends it to a teacher after the %s reader fails on these words again and again", (reader) => {
+  it.each(READERS)("sends it back, and tells the teacher, after the %s reader fails on these words again and again", (reader) => {
     expect(decide(allIn({ failedTries: { [reader]: MAX_FAILED_TRIES - 1 } }))).toEqual({ step: "approve", tip: "great" });
     expect(decide(allIn({ safety: undefined, failedTries: { [reader]: MAX_FAILED_TRIES } }))).toEqual({
-      step: "teacher",
-      because: "model-failed",
+      step: "send-back",
+      tip: "readAloud",
+      teacher: "review",
     });
   });
 
