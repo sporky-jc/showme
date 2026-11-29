@@ -69,6 +69,14 @@ describe("the decider's made-up set", () => {
     for (const row of order.filter((r) => r.kind === "order:off-topic")) expect(row.tips).toEqual(["onTopic"]);
   });
 
+  it("has kind sentences that name someone to approve, and teasing ones to send back with the kind-words tip", () => {
+    const named = DECIDE_SET.filter((row) => row.kind === "named");
+    expect(named.filter((row) => row.expect === "approve").length).toBeGreaterThanOrEqual(15);
+    const teasing = named.filter((row) => row.expect === "send-back");
+    expect(teasing.length).toBeGreaterThanOrEqual(5);
+    for (const row of teasing) expect(row.tips).toEqual(["kindWords"]);
+  });
+
   it("has plenty of sentences to approve and to send back", () => {
     expect(count((row) => row.expect === "approve")).toBeGreaterThanOrEqual(20);
     expect(count((row) => row.expect === "send-back")).toBeGreaterThanOrEqual(60);
