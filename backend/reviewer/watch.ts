@@ -13,8 +13,9 @@ import { READERS } from "./decide.js";
 //   long-wait     a sentence has waited over LONG_WAIT_MIN minutes for an
 //                 answer (the line is too slow for the work it has)
 //
-// Paused on the Teacher page: nothing is expected to move, so nothing is
-// a problem.
+// The pause on the Teacher page only stops the old reviewer
+// (reviewer/queue.ts): the review line runs either way, so the watch
+// warns either way. It reports the pause only so a reader knows.
 
 export const WORKER_QUIET_MIN = 30;
 export const LONG_WAIT_MIN = 120;
@@ -72,10 +73,8 @@ export const watchLine = async (now = new Date()): Promise<WatchReport> => {
   const oldestWaitMin = minutesSince(oldest?.createdAt, now);
   const workerLastSeenMin = minutesSince(lastSeen, now);
   const problems: WatchProblem[] = [];
-  if (!paused) {
-    if (waitingForWorker > 0 && (workerLastSeenMin === null || workerLastSeenMin > WORKER_QUIET_MIN)) problems.push("worker-quiet");
-    if (oldestWaitMin !== null && oldestWaitMin > LONG_WAIT_MIN) problems.push("long-wait");
-  }
+  if (waitingForWorker > 0 && (workerLastSeenMin === null || workerLastSeenMin > WORKER_QUIET_MIN)) problems.push("worker-quiet");
+  if (oldestWaitMin !== null && oldestWaitMin > LONG_WAIT_MIN) problems.push("long-wait");
   return { paused, waiting, waitingForWorker, oldestWaitMin, workerLastSeenMin, problems };
 };
 
@@ -93,7 +92,7 @@ export const watchMarkdown = (report: WatchReport) =>
     "",
     ...report.problems.map((p) => `- ${SAYS[p]}`),
     ...(report.problems.length ? [""] : []),
-    `- Paused on the Teacher page: ${report.paused ? "yes" : "no"}`,
+    `- Old reviewer paused on the Teacher page: ${report.paused ? "yes (the review line runs either way)" : "no"}`,
     `- Waiting for an answer: ${report.waiting} (for the VM's models: ${report.waitingForWorker})`,
     `- Oldest has waited: ${minutes(report.oldestWaitMin)}`,
     `- Worker last seen: ${report.workerLastSeenMin === null ? "never" : `${minutes(report.workerLastSeenMin)} ago`}`,

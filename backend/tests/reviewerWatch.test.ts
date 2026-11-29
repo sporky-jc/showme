@@ -48,10 +48,12 @@ describe("the watch", () => {
     expect(await watchLine(NOW)).toMatchObject({ waiting: 1, oldestWaitMin: 121, problems: ["long-wait"] });
   });
 
-  it("says nothing is wrong while Scribbles is paused", async () => {
-    await line({ needs: [{ reader: "first", question: "welfare" }], createdAt: minutesAgo(300) });
+  it("still warns while the old reviewer is paused: the pause doesn't stop the review line", async () => {
+    // The VM went down overnight while Scribbles was paused on the Teacher page
+    await line({ needs: [{ reader: "first", question: "welfare" }], createdAt: minutesAgo(300), answers: [answered(240)] });
     await setReviewerPaused(true);
-    expect(await watchLine(NOW)).toMatchObject({ paused: true, problems: [] });
+    expect(await watchLine(NOW)).toMatchObject({ paused: true, workerLastSeenMin: 240, problems: ["worker-quiet", "long-wait"] });
+    expect(watchMarkdown(await watchLine(NOW))).toContain("Old reviewer paused on the Teacher page: yes (the review line runs either way)");
   });
 
   it("writes counts and minutes only", async () => {
