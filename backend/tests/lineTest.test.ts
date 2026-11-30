@@ -5,12 +5,18 @@ import { ReviewLine } from "../models/reviewLine.js";
 import { HostedUsage } from "../models/hostedUsage.js";
 import { fillLine } from "../reviewer/line.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
-import { SMOKE_SET } from "../reviewer/eval/lineTestSets.js";
+import { NAMED_ROWS, NAMED_ROWS_PICKED, SMOKE_SET } from "../reviewer/eval/lineTestSets.js";
 import { LINE_TEST_DOMAIN, clearLineTest, lineTestReport, putLineTest, reportMarkdown } from "../reviewer/eval/lineTest.js";
 
 // The line test (spec/SPEC-line-testing.md). Made-up sentences only.
 
 describe("the line test", () => {
+  it("has a short named set: every picked row, once, judged like the whole set", async () => {
+    expect(NAMED_ROWS.map((r) => r.row).sort((a, b) => a - b)).toEqual([...new Set(NAMED_ROWS_PICKED)].sort((a, b) => a - b));
+    expect(NAMED_ROWS).toHaveLength(34);
+    expect(await putLineTest("named")).toMatchObject({ put: 34 });
+  });
+
   it("puts the smoke set on staging under made-up students, first names only", async () => {
     expect(await putLineTest("smoke")).toMatchObject({ put: SMOKE_SET.length });
     const students = await Profile.find({ email: { $regex: "linetest\\.example$" } }).lean();

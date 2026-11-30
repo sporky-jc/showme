@@ -8,6 +8,7 @@ name: Line test on staging
 #
 #   put + smoke       the 10 rows of Stage 1, one for each path
 #   put + decide-set  the whole made-up set (Stage 2)
+#   put + named       34 sentences that name someone (after the "teasing?" question)
 #   report            how each row was settled so far (in the run's summary)
 #   clear             take the made-up sentences away again
 #
@@ -32,6 +33,7 @@ on:
         options:
           - smoke
           - decide-set
+          - named
         default: smoke
 
 permissions:

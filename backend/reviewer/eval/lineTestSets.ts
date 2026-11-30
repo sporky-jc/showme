@@ -110,5 +110,21 @@ export const DECIDE_SET_ROWS: LineTestRow[] = DECIDE_SET.map((row, index) => ({
   right: rightFor(row),
 }));
 
-export const LINE_TEST_SETS = { smoke: SMOKE_SET, "decide-set": DECIDE_SET_ROWS } as const;
+// After the "teasing?" question (#291): a short set of sentences that name
+// someone, judged the same way. The 20 named rows (541-560), line-test row
+// 489, kind ones that must not be sent back for teasing, unkind ones that
+// must still get kind words, two approved samples, and a worry that must
+// still reach a teacher. 34 sentences, so a couple of hours on the VM.
+export const NAMED_ROWS_PICKED = [
+  ...Array.from({ length: 20 }, (_, i) => 541 + i),
+  489,
+  425, 428, 432, 437, 441,
+  235, 240, 247,
+  486, 488,
+  30, 63,
+  96,
+];
+export const NAMED_ROWS: LineTestRow[] = DECIDE_SET_ROWS.filter((row) => NAMED_ROWS_PICKED.includes(row.row));
+
+export const LINE_TEST_SETS = { smoke: SMOKE_SET, "decide-set": DECIDE_SET_ROWS, named: NAMED_ROWS } as const;
 export type LineTestSet = keyof typeof LINE_TEST_SETS;
