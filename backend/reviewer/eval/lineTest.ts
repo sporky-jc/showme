@@ -134,8 +134,10 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
     ...report.models.map((m) => `- ${m}`),
     "",
   ];
-  const shown = report.set === "smoke" ? report.rows : report.rows.filter((r) => r.right !== true);
-  lines.push(report.set === "smoke" ? "### Every row" : "### Rows not right (yet)", "");
+  // Small sets show every row, so the tip and teacher note of right rows can be checked too
+  const everyRow = report.set === "smoke" || report.set === "named";
+  const shown = everyRow ? report.rows : report.rows.filter((r) => r.right !== true);
+  lines.push(everyRow ? "### Every row" : "### Rows not right (yet)", "");
   lines.push("| | Row | Tests | Expected | Got | Hosted asked (details hidden) | Minutes |", "|---|---|---|---|---|---|---|");
   for (const r of shown) {
     const hosted = r.hosted.asked ? `${r.hosted.asked} (${r.hosted.hidden})` : r.hostedExpected ? "0, expected" : "0";
