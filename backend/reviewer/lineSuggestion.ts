@@ -49,7 +49,7 @@ export interface LineRecord {
 
 const CHECK_OF_READER: Record<string, TrailStep["check"]> = { safety: "safety", first: "helper", second: "helper", hosted: "big-helper" };
 const READER_ORDER = ["safety", "first", "second", "hosted"];
-const QUESTION_ORDER = ["safety", "welfare", "danger", "realRisk", "checklist"];
+const QUESTION_ORDER = ["safety", "welfare", "danger", "realRisk", "teasing", "checklist"];
 
 // "gemma4:e4b@dc35e8d9c606" → name and short version; a name that starts
 // with "@" (the hosted model's) has no version
@@ -81,6 +81,8 @@ const saidOf = (question: string, value: unknown): Pick<TrailStep, "said" | "fou
       return value === "yes" ? { said: "worried" } : value === "no" ? { said: "not-worried" } : undefined;
     case "realRisk":
       return value === "real" ? { said: "real" } : value === "not-real" ? { said: "not-real" } : undefined;
+    case "teasing":
+      return value === "yes" ? { said: "teasing" } : value === "no" ? { said: "not-teasing" } : undefined;
     case "checklist": {
       const found = checklistFound(value);
       if (!found) return undefined;

@@ -111,6 +111,13 @@ export const WelfareAnswer = z.object({ concern: z.enum(WELFARE_CONCERNS) }).str
 // teacher (decide.ts). Anything else is invalid, and asked again.
 export const REAL_RISKS = ["real", "not-real"] as const;
 export const RealRiskAnswer = z.object({ risk: z.enum(REAL_RISKS) }).strict();
+
+// The narrow "teasing?" question (prompt.ts, TEASING_INSTRUCTIONS), asked
+// only of a sentence that names someone, before it's approved: "yes" from
+// either local model sends it back with the kind-words tip (decide.ts).
+// Anything else is invalid, and asked again.
+export const TEASING = ["yes", "no"] as const;
+export const TeasingAnswer = z.object({ teasing: z.enum(TEASING) }).strict();
 export type WelfareAnswer = z.infer<typeof WelfareAnswer>;
 
 // The checklist's answer (prompt.ts, CHECKLIST_INSTRUCTIONS), exactly:
@@ -153,7 +160,7 @@ export interface Suggestion {
 // The review line's trail on the Teacher page (reviewer/lineSuggestion.ts):
 // which check read the sentence, what it was asked, and what it said
 export const TRAIL_CHECKS = ["words", "safety", "helper", "big-helper"] as const;
-export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "realRisk", "checklist"] as const;
+export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "realRisk", "teasing", "checklist"] as const;
 export const TRAIL_SAID = [
   // The word check (our rules)
   "nothing-found",
@@ -168,6 +175,9 @@ export const TRAIL_SAID = [
   // "Is it real?"
   "real",
   "not-real",
+  // "Teasing?"
+  "teasing",
+  "not-teasing",
   // The writing checklist
   "all-good",
   "found-problems",

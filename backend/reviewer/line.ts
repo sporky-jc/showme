@@ -62,6 +62,7 @@ const QUESTIONS_NOW = (): Record<Question, string> => ({
   danger: questionVersion("danger"),
   checklist: questionVersion("checklist"),
   realRisk: questionVersion("realRisk"),
+  teasing: questionVersion("teasing"),
 });
 
 // What counts now: the named model, whatever its exact version, and this
@@ -134,6 +135,10 @@ export const factsFor = async (
       first: answerOf(answers, "first", "realRisk") as "real" | "not-real" | undefined,
       second: answerOf(answers, "second", "realRisk") as "real" | "not-real" | undefined,
     },
+    teasing: {
+      first: answerOf(answers, "first", "teasing") as "yes" | "no" | undefined,
+      second: answerOf(answers, "second", "teasing") as "yes" | "no" | undefined,
+    },
     checklist: checklistOf(answerOf(answers, "first", "checklist")),
     second: checklistOf(answerOf(answers, "second", "checklist")),
     ...(hostedWelfare === "yes" || hostedWelfare === "no" ? { hosted: { concern: hostedWelfare } } : {}),
@@ -183,6 +188,11 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
       set.needs = (["first", "second"] as const)
         .filter((voter) => facts.realRisk?.[voter] === undefined)
         .map((reader) => ({ reader, question: "realRisk" as const }));
+      break;
+    case "ask-teasing":
+      set.needs = (["first", "second"] as const)
+        .filter((voter) => facts.teasing?.[voter] === undefined)
+        .map((reader) => ({ reader, question: "teasing" as const }));
       break;
     case "ask-hosted":
       set.needs = [{ reader: "hosted", question: step.about === "worry" ? step.question : "checklist" }];

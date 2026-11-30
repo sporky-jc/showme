@@ -22,7 +22,7 @@ const sentenceSaying = async (show = GOOD, more = {}) => {
 const lineOf = async (sentence: { _id: Types.ObjectId }) => (await ReviewLine.findOne({ sentence: sentence._id, state: { $ne: "replaced" } }).lean())!;
 
 // A local model's answer to one question, as the worker posts it
-const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "checklist" | "realRisk", value: unknown, model: string = MODELS[reader]) => {
+const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "checklist" | "realRisk" | "teasing", value: unknown, model: string = MODELS[reader]) => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader, question, model, questionVersion: questionVersion(question), answer: value });
 };
@@ -134,6 +134,24 @@ describe("stepping a version", () => {
     await answer(sentence, "second", "realRisk", "not-real");
     await answer(sentence, "second", "checklist", CHECKLIST_OK);
     expect(await stepLine(_id)).toEqual({ step: "approve", tip: "great", teacher: "review" });
+  });
+
+  it("asks both models whether a sentence that names someone teases them, then sends it back to be kinder", async () => {
+    const sentence = await sentenceSaying("Ben laughed so hard that his voice squeaked like a mouse in a trap.");
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "no");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    expect(await stepLine(_id)).toEqual({ step: "ask-teasing" });
+    expect((await lineOf(sentence)).needs).toEqual([
+      { reader: "first", question: "teasing" },
+      { reader: "second", question: "teasing" },
+    ]);
+    await answer(sentence, "first", "teasing", "no");
+    await answer(sentence, "second", "teasing", "yes");
+    expect(await stepLine(_id)).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
   });
 
   it("takes a version out of line when the student edits it, or a teacher decides it meanwhile", async () => {

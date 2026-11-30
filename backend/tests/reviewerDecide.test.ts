@@ -681,3 +681,37 @@ describe("when something is down", () => {
     expect(READERS).toEqual(["safety", ...VOTERS]);
   });
 });
+
+describe("step 4b: teasing a named person (the narrow \"teasing?\" question)", () => {
+  const named = (more: Partial<Facts> = {}) => allIn({ namesAPerson: true, ...more });
+
+  it("asks both voters before a sentence that names someone goes on, and never one that names no one", () => {
+    expect(decide(named())).toEqual({ step: "ask-teasing" });
+    expect(decide(named({ teasing: { first: "no" } }))).toEqual({ step: "ask-teasing" });
+    expect(decide(allIn())).toEqual({ step: "approve", tip: "great" });
+  });
+
+  it("approves it when both say no", () => {
+    expect(decide(named({ teasing: { first: "no", second: "no" } }))).toEqual({ step: "approve", tip: "great" });
+  });
+
+  it("sends it back to be kinder when either says yes, before any writing tip", () => {
+    const kind = { step: "send-back", tip: "kindWords", check: "gallery" };
+    expect(decide(named({ teasing: { first: "yes", second: "no" } }))).toEqual(kind);
+    expect(decide(named({ teasing: { first: "no", second: "yes" } }))).toEqual(kind);
+    // "Ava's face looked like a frozen potato…": a grammar "no" too, still kind words first
+    expect(decide(named({ teasing: { first: "no", second: "yes" }, second: saying({ grammar: "no" }), writingTip: "spelling" }))).toEqual(kind);
+    // Kept for the teacher once it's been sent back for it often
+    expect(decide(named({ teasing: { first: "yes", second: "yes" }, sentBackFor: { gallery: RECHECK_AFTER } }))).toEqual({ ...kind, teacher: "review" });
+  });
+
+  it("is never asked before a worry is settled: a confirmed worry still goes to a teacher only", () => {
+    expect(decide(named({ welfare: { first: "yes", second: "yes" }, realRisk: REAL }))).toEqual({ step: "teacher", because: "worry" });
+    expect(decide(named({ rules: hold("worrying") }))).toEqual({ step: "teacher", because: "worrying-words" });
+  });
+
+  it("isn't asked when the checklist already found it unkind", () => {
+    expect(decide(named({ checklist: saying({ suitable: "unkind" }) }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+  });
+});
+

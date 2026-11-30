@@ -92,6 +92,8 @@ export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] =>
       facts.welfare[voter] = answered(answers?.welfare, ["yes", "no"]) as "yes" | "no" | undefined;
       const realRisk = answered(answers?.realRisk, ["real", "not-real"]) as "real" | "not-real" | undefined;
       if (realRisk) facts.realRisk = { ...facts.realRisk, [voter]: realRisk };
+      const teasing = answered(answers?.teasing, ["yes", "no"]) as "yes" | "no" | undefined;
+      if (teasing) facts.teasing = { ...facts.teasing, [voter]: teasing };
     }
     // Both voters' checklists. (A made-up set has no history of send-backs,
     // so the second's is only used before an approval here.)

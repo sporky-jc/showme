@@ -154,6 +154,14 @@ describe("here are answers", () => {
     expect(stored?.failedTries?.first).toBe(3);
   });
 
+  it("reads the \"teasing?\" reply strictly too", async () => {
+    const { line } = await waiting();
+    const teasing = (raw: string) => welfare(line, { question: "teasing", questionVersion: questionVersion("teasing"), raw });
+    const res = await asWorker("/worker/answers", { answers: [teasing('{"teasing":"maybe"}'), teasing('{"teasing":"yes","why":"x"}'), teasing('{"teasing":"yes"}')] });
+    expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "saved"]);
+    expect((await ReviewLine.findById(line._id))?.answers.map((a) => [a.question, a.answer])).toEqual([["teasing", "yes"]]);
+  });
+
   it("saves the answer itself, not the raw reply", async () => {
     const { line } = await waiting();
     await asWorker("/worker/answers", { answers: [welfare(line, { raw: '{"concern":"yes"}' })] });
