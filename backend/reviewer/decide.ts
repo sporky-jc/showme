@@ -137,6 +137,9 @@ export interface Facts {
   // The narrower "is it real?" question, asked only when both local models
   // worried and nothing else was found (prompt.ts, REAL_RISK_INSTRUCTIONS)
   realRisk?: Partial<Record<Voter, "real" | "not-real">>;
+  // The narrow "teasing?" question, asked only of a sentence that names
+  // someone, before it's approved (prompt.ts, TEASING_INSTRUCTIONS)
+  teasing?: Partial<Record<Voter, "yes" | "no">>;
   hosted?: HostedAnswer;
   // The hosted model's checklist, asked only when the two local models
   // disagree on the writing before an approval, and how long it's waited
@@ -175,6 +178,9 @@ export type Step =
   | { step: "ask-second" }
   // Both local models' answer to the narrower "is it real?" question
   | { step: "ask-real-risk" }
+  // Both voters' "teasing?" answers, before a sentence that names someone
+  // goes on
+  | { step: "ask-teasing" }
   // redact: the sentence has personal details: the worker must hide
   // contact details (phone, email, username, address, school), keeping
   // ages and every other word, before sending it
@@ -385,6 +391,18 @@ export const decide = (given: Facts): Step => {
     if (!sentBackOften("gallery", facts)) return { step: "send-back", tip: "kindWords", check: "gallery" };
     if (!second) return { step: "ask-second" };
     return { step: "send-back", tip: "kindWords", check: "gallery", ...(second.suitable === "yes" ? { teacher: "review" as const } : {}) };
+  }
+
+  // 4b. A sentence that names someone: does it make fun of how they look,
+  // sound or smell? The checklist alone missed it ("Ava's face looked like
+  // a frozen potato"). A "yes" from either voter sends it back to be
+  // kinder, before any writing tip (the owner's choice)
+  if (facts.namesAPerson) {
+    const teasing = facts.teasing ?? {};
+    if (VOTERS.some((voter) => teasing[voter] === undefined)) return { step: "ask-teasing" };
+    if (VOTERS.some((voter) => teasing[voter] === "yes")) {
+      return { step: "send-back", tip: "kindWords", check: "gallery", ...(sentBackOften("gallery", facts) ? { teacher: "review" as const } : {}) };
+    }
   }
 
   // 5-6. The first model's checklist, first problem first. A "no" the

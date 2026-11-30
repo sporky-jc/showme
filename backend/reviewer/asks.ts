@@ -9,13 +9,15 @@
 // Each question has a version: a hash of its request with the sentence left
 // out, so a changed prompt, answer form or token limit makes old answers
 // stop counting (models/reviewLine.ts).
-import { ChecklistAnswer, RealRiskAnswer, WelfareAnswer } from "./contract.js";
+import { ChecklistAnswer, RealRiskAnswer, TeasingAnswer, WelfareAnswer } from "./contract.js";
 import {
   CHECKLIST_INSTRUCTIONS,
   CHECKLIST_SCHEMA,
   DANGER_INSTRUCTIONS,
   REAL_RISK_INSTRUCTIONS,
   REAL_RISK_SCHEMA,
+  TEASING_INSTRUCTIONS,
+  TEASING_SCHEMA,
   reviewMessage,
   WELFARE_INSTRUCTIONS,
   WELFARE_SCHEMA,
@@ -71,6 +73,15 @@ const TEMPLATES: Record<Question, (message: string, show: string) => Record<stri
     max_tokens: 20,
     ...NO_THINKING,
   }),
+  teasing: (message) => ({
+    messages: [
+      { role: "system", content: TEASING_INSTRUCTIONS },
+      { role: "user", content: message },
+    ],
+    response_format: form("teasing", TEASING_SCHEMA),
+    max_tokens: 20,
+    ...NO_THINKING,
+  }),
   checklist: (message) => ({
     messages: [
       { role: "system", content: CHECKLIST_INSTRUCTIONS },
@@ -96,6 +107,8 @@ const templateFor = (question: Question) => {
       return TEMPLATES.checklist;
     case "realRisk":
       return TEMPLATES.realRisk;
+    case "teasing":
+      return TEMPLATES.teasing;
   }
   throw new Error("Unknown question");
 };
@@ -124,6 +137,10 @@ export const readAnswer = (question: Question, raw: unknown): unknown => {
   if (question === "realRisk") {
     const risk = RealRiskAnswer.safeParse(value);
     return risk.success ? risk.data.risk : undefined;
+  }
+  if (question === "teasing") {
+    const teasing = TeasingAnswer.safeParse(value);
+    return teasing.success ? teasing.data.teasing : undefined;
   }
   const welfare = WelfareAnswer.safeParse(value);
   return welfare.success ? welfare.data.concern : undefined;

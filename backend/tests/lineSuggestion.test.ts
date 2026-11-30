@@ -25,6 +25,15 @@ const LOCAL = [
 ];
 
 describe("a line record as a card's suggestion", () => {
+  it("shows the \"teasing?\" answers in the trail, and why it was sent back", () => {
+    const answers = [...LOCAL, answer("first", "teasing", "gemma4:e4b@dc35e8d9c606", "no"), answer("second", "teasing", "qwen3.5:9b@56671c2ab938", "yes")];
+    const { trail } = lineSuggestion(decided({ step: "send-back", tip: "kindWords", check: "gallery" }, answers), PASS);
+    expect(trail.filter((s) => s.question === "teasing").map((s) => [s.model, s.said])).toEqual([
+      ["gemma4:e4b", "not-teasing"],
+      ["qwen3.5:9b", "teasing"],
+    ]);
+  });
+
   it.each([
     ["approve", { step: "approve", tip: "great" }, { verdict: "approve", tip: "great", reasons: ["ai"] }],
     ["approve, with a note", { step: "approve", tip: "great", teacher: "review" }, { verdict: "approve", teacher: "review" }],

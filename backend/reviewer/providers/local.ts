@@ -15,6 +15,8 @@ import {
   DANGER_INSTRUCTIONS,
   REAL_RISK_INSTRUCTIONS,
   REAL_RISK_SCHEMA,
+  TEASING_INSTRUCTIONS,
+  TEASING_SCHEMA,
   REVIEW_INSTRUCTIONS,
   reviewMessage,
   WELFARE_INSTRUCTIONS,
@@ -123,6 +125,13 @@ const ask =
 export const localRealRisk = (settings: LocalSettings) => ({
   name: `local-real-risk:${settings.model}`,
   check: ask(settings, "risk", REAL_RISK_INSTRUCTIONS, REAL_RISK_SCHEMA, 20),
+});
+
+// The narrow "teasing?" question (prompt.ts), for a sentence that names
+// someone. Raw answer, checked by the caller (contract.ts: TeasingAnswer).
+export const localTeasing = (settings: LocalSettings) => ({
+  name: `local-teasing:${settings.model}`,
+  check: ask(settings, "teasing", TEASING_INSTRUCTIONS, TEASING_SCHEMA, 20),
 });
 
 export const localChecklist = (settings: LocalSettings) => ({

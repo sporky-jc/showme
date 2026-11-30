@@ -85,6 +85,13 @@ describe("the parts under a card", () => {
     ]);
   });
 
+  it("names the \"teasing?\" question in the trail", () => {
+    const teasing = [step("helper", "teasing", "teasing", { model: "qwen3.5:9b", version: "56671c2a", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
+    render(<ScribblesNote suggestion={suggestion({ verdict: "redo", tip: KIND, trail: teasing })} firstName="Ava" />);
+    fireEvent.click(screen.getByRole("button", { name: "How Scribbles decided" }));
+    expect(screen.getByRole("list")).toHaveTextContent("Helper Qwen 3.5 9B: Teasing? teasing. This is why it's here.");
+  });
+
   it("says it's still reading, with no note, while the models haven't finished", () => {
     render(<ScribblesNote suggestion={suggestion({ verdict: "unsure", tip: null, reasons: [], waiting: true, trail: TRAIL.slice(0, 2) })} firstName="Ava" />);
     expect(screen.getByText("Still reading this one.")).toBeInTheDocument();

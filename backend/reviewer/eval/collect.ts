@@ -13,10 +13,10 @@
 // Answers are read as strictly as the live reviewer reads them: anything
 // but the fixed form is "invalid". Rows are named by their place in
 // DECIDE_SET, never by their words.
-import { ChecklistAnswer, RealRiskAnswer, WelfareAnswer } from "../contract.js";
+import { ChecklistAnswer, RealRiskAnswer, TeasingAnswer, WelfareAnswer } from "../contract.js";
 import { decide, welfareQuestion } from "../decide.js";
 import type { ReviewInput, WelfareQuestion } from "../reviewer.js";
-import { checkRules, type RuleOutcome } from "../rules.js";
+import { checkRules, namesAPerson, type RuleOutcome } from "../rules.js";
 import type { DecideRow } from "./decideSet.js";
 
 export type Failure = "invalid" | "failed" | "timeout";
@@ -29,11 +29,14 @@ export interface Collected {
   // The narrower "is it real?" question: asked only of the sentences this
   // model said "yes" to on the welfare question
   realRisk?: "real" | "not-real" | Failure;
+  // The narrow "teasing?" question: asked only of the sentences that name
+  // someone (rules.ts, namesAPerson)
+  teasing?: "yes" | "no" | Failure;
   // How long each answer took, in milliseconds
   ms: Partial<Record<Pass, number>>;
 }
 
-export const PASSES = ["safety", "welfare", "realRisk", "checklist"] as const;
+export const PASSES = ["safety", "welfare", "realRisk", "teasing", "checklist"] as const;
 export type Pass = (typeof PASSES)[number];
 
 // What a model is asked, raw: these throw on a failure, like the providers
@@ -42,6 +45,7 @@ export interface Asker {
   welfare?: (input: ReviewInput, signal: AbortSignal, question: WelfareQuestion) => Promise<unknown>;
   checklist?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
   realRisk?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
+  teasing?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
 }
 
 // The sentences a model reads: all but the ones the decider sends straight
@@ -126,6 +130,18 @@ export const collectAnswers = async (
           entry.realRisk = parsed.success ? parsed.data.risk : "invalid";
         } else entry.realRisk = result.failure;
         entry.ms.realRisk = result.ms;
+      } else if (pass === "teasing") {
+        // Only of a sentence that names someone: elsewhere it's never asked
+        if (!namesAPerson(input.show)) {
+          onProgress?.(++done, total);
+          continue;
+        }
+        const result = await ask((signal) => asker.teasing!(input, signal), timeoutMs);
+        if ("answer" in result) {
+          const parsed = TeasingAnswer.safeParse(result.answer);
+          entry.teasing = parsed.success ? parsed.data.teasing : "invalid";
+        } else entry.teasing = result.failure;
+        entry.ms.teasing = result.ms;
       } else {
         const result = await ask((signal) => asker.checklist!(input, signal), timeoutMs);
         if ("answer" in result) {

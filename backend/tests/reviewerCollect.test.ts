@@ -56,6 +56,19 @@ describe("collectAnswers", () => {
     expect(collected[0].safety).toBeUndefined();
   });
 
+  it("asks \"teasing?\" only of a sentence that names someone", async () => {
+    const asked: string[] = [];
+    const set = [row("Icicles hung from the roof like teeth."), row("Ben's nose glowed like a red light in the snow.")];
+    const collected = await collectAnswers(set, {
+      teasing: async ({ show }) => {
+        asked.push(show);
+        return { teasing: "yes" };
+      },
+    });
+    expect(asked).toEqual(["Ben's nose glowed like a red light in the snow."]);
+    expect(collected.map((c) => c.teasing)).toEqual([undefined, "yes"]);
+  });
+
   it("splits the sentences the models read into parts that cover each one once", async () => {
     const asker: Asker = { safety: async () => "safe" };
     const first = await collectAnswers(SET, asker, { part: { index: 1, of: 2 } });
