@@ -12,9 +12,20 @@
 // the next, so the VM only ever has one model loaded.
 //
 // When something fails:
-// - a model that times out or errors on a sentence: that's a failed try
-//   for the sentence, but only once the model has answered another
-//   sentence in this run, so an outage is never blamed on a sentence;
+// - the models can't be reached at all (connection refused, as when Ollama
+//   is stopped or restarting): an outage. No sentence is blamed; the
+//   reader stops for this pass and frees its claims;
+// - a model times out, errors or replies with something that isn't text on
+//   a sentence: held, not counted yet. It's counted as a failed try for
+//   that sentence only once the model answers a different sentence after
+//   it, or, at the end of the run, a tiny test question ("canary"; not
+//   for a time-out, since a slow model answers a tiny question too). If
+//   the model answers neither, it was the model, not the sentence: nothing
+//   is counted. (Staging, Dec 1: Ollama stopped just after an answer, and
+//   every waiting sentence was blamed again and again within a minute.)
+// - two failures in a row stop the reader for this pass, and the claims it
+//   didn't get to are freed;
+// - busy (503, 429) is treated as an outage;
 // - a model that isn't there, won't load, or hasn't answered anything yet:
 //   its work is left for its claims to run out (15 minutes), and it's tried
 //   again later;
@@ -34,6 +45,11 @@ export const LOAD_TIMEOUT_MS = 15 * 60_000;
 export const BACKEND_TIMEOUT_MS = 30_000;
 export const IDLE_MS = 30_000;
 export const MAX_BACKOFF_MS = 10 * 60_000;
+// Failures in a row that stop a reader for this pass
+export const FAILS_IN_A_ROW = 2;
+// The test question that tells "the model is down" from "this sentence
+// trips it up": no child's words in it
+export const CANARY = { temperature: 0, max_tokens: 16, messages: [{ role: "user", content: "Reply with the word ok." }] };
 
 export class BackendError extends Error {}
 
@@ -93,25 +109,38 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
   };
 
   // One request to the model, as the backend built it, with the model's
-  // name added: its reply as text, or null when it failed or timed out
+  // name added: { raw } with its reply as text, or { failed } saying why:
+  // "down" when it couldn't be reached at all (an outage, never a
+  // sentence's fault), else "timeout", "error" (an HTTP error) or "bad"
+  // (no text in the reply)
   const ask = async (model, request) => {
+    let res;
     try {
-      const res = await fetch(`${ollama.replace(/\/+$/, "")}/v1/chat/completions`, {
+      res = await fetch(`${ollama.replace(/\/+$/, "")}/v1/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...request, model }),
         signal: AbortSignal.timeout(questionMs),
       });
-      if (!res.ok) return null;
+    } catch (error) {
+      return { failed: error?.name === "TimeoutError" || error?.name === "AbortError" ? "timeout" : "down" };
+    }
+    try {
+      // Busy or overloaded: the server, not this sentence
+      if (res.status === 503 || res.status === 429) return { failed: "down" };
+      if (!res.ok) return { failed: "error" };
       const content = (await res.json())?.choices?.[0]?.message?.content;
-      return typeof content === "string" ? content : null;
-    } catch {
-      return null;
+      return typeof content === "string" ? { raw: content } : { failed: "bad" };
+    } catch (error) {
+      // Not JSON: a bad reply. Cut off while reading it: an outage
+      if (error instanceof SyntaxError) return { failed: "bad" };
+      return { failed: error?.name === "TimeoutError" || error?.name === "AbortError" ? "timeout" : "down" };
     }
   };
 
   // Everything waiting for one reader, batch by batch. Returns how many
-  // sentences it posted answers for.
+  // sentences it posted answers for (a failure alone isn't work done, so
+  // the worker rests before trying again).
   const runReader = async (reader, shouldStop) => {
     const model = models[reader];
     if (!model) return 0;
@@ -120,10 +149,46 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
       log({ event: "model-missing", reader });
       return 0;
     }
-    let answeredThisRun = false;
     let loaded = false;
     let done = 0;
-    while (!shouldStop()) {
+    let inARow = 0;
+    let stoppedEarly = false;
+    // Sentences the model failed on, not counted yet: counted once the
+    // model answers something after them, thrown away if it doesn't
+    let held = new Map();
+    const post = async (line, answers, failed) => {
+      const failures = failed ? [{ line, reader }] : [];
+      const { results = [] } = await backendCall("/worker/answers", { answers, failures });
+      log({ event: "posted", reader, line, results: results.map((r) => r.result), failed });
+    };
+    // The model answered after these failures: they were the sentences'
+    const countHeld = async () => {
+      for (const line of held.keys()) await post(line, [], true);
+      held = new Map();
+    };
+    // The end of a run with failures held: one test question decides
+    // A time-out is only counted after a real answer: a short test
+    // question can't tell a slow model (all questions time out) from a
+    // sentence that's slow on its own.
+    const settleHeld = async () => {
+      if (held.size === 0) return;
+      for (const [line, why] of held) if (why === "timeout") held.delete(line);
+      if (held.size > 0) {
+        // Any reply from the model counts, even one with no text (a thinking
+        // model can spend its few words thinking): it's up and answering
+        const { failed } = await ask(model, CANARY);
+        if (!failed || failed === "bad") return countHeld();
+      }
+      log({ event: "model-not-answering", reader });
+      held = new Map();
+    };
+    // Stopped early: free the claims this reader didn't get to, so they
+    // don't wait out their 15 minutes (one reader runs at a time)
+    const freeRest = async () => {
+      const released = await release();
+      if (released > 0) log({ event: "released", reader, claims: released });
+    };
+    reading: while (!shouldStop()) {
       const { work = [] } = await backendCall("/worker/work", { reader, worker: name, limit: BATCH });
       if (work.length === 0) break;
       // Loaded once there's work for it, before its first question
@@ -135,30 +200,45 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
         }
       }
       for (const item of work) {
-        if (shouldStop()) return done;
+        if (shouldStop()) break reading;
         const answers = [];
-        let failed = false;
+        let failed = null;
         for (const { question, version: questionVersion, request } of item.asks) {
-          const raw = await ask(model, request);
-          if (raw === null) {
-            failed = true;
+          const reply = await ask(model, request);
+          if (reply.raw === undefined) {
+            failed = reply.failed;
             break;
           }
-          answeredThisRun = true;
-          answers.push({ line: item.line, showHash: item.showHash, reader, question, model: version, questionVersion, raw });
+          answers.push({ line: item.line, showHash: item.showHash, reader, question, model: version, questionVersion, raw: reply.raw });
         }
-        if (failed && !answeredThisRun) {
-          // The model hasn't answered anything yet: it's down, not this
-          // sentence's fault. Its claims run out and it's tried later.
+        if (!failed) {
+          // A whole sentence answered: the failures before it were real
+          held.delete(item.line);
+          await countHeld();
+          await post(item.line, answers, false);
+          inARow = 0;
+          done++;
+          continue;
+        }
+        // Answers it gave before failing are kept; the failure isn't counted yet
+        if (answers.length > 0) await post(item.line, answers, false);
+        if (failed === "down") {
+          // Can't reach the models at all: an outage, nobody's fault
           log({ event: "model-not-answering", reader });
+          await freeRest();
           return done;
         }
-        const failures = failed ? [{ line: item.line, reader }] : [];
-        const { results = [] } = await backendCall("/worker/answers", { answers, failures });
-        log({ event: "posted", reader, line: item.line, results: results.map((r) => r.result), failed });
-        done++;
+        held.set(item.line, failed);
+        if (++inARow >= FAILS_IN_A_ROW) {
+          stoppedEarly = true;
+          break reading;
+        }
       }
     }
+    // Being stopped: nothing is counted, the claims are freed on the way out
+    if (shouldStop()) return done;
+    await settleHeld();
+    if (stoppedEarly) await freeRest();
     return done;
   };
 
