@@ -126,6 +126,38 @@ describe("asking the hosted model", () => {
     expect(line?.needs).toEqual([{ reader: "hosted", question: "welfare" }]);
   });
 
+  // An outage is the hosted model's, not a sentence's: the run stops at the
+  // first sign of one and no failed try is counted (staging drill, Dec 1)
+  const twoWorries = async () => {
+    const a = await inLine("Clothes carpeted the floor like a soft, lumpy rug.", { firstWelfare: "yes" });
+    const b = await inLine("The wind howled like a hungry wolf outside.", { firstWelfare: "yes" });
+    return [a.lineId, b.lineId];
+  };
+  const triesOf = async (ids: Types.ObjectId[]) =>
+    Promise.all(ids.map(async (id) => (await ReviewLine.findById(id).lean())?.failedTries?.hosted ?? 0));
+  it.each([
+    ["a 503", () => vi.fn(async () => new Response(JSON.stringify({ success: false }), { status: 503 }))],
+    ["a 500", () => vi.fn(async () => new Response("oops", { status: 500 }))],
+    ["no answer at all", () => vi.fn(async () => { throw new TypeError("fetch failed"); })],
+    ["a time-out", () => vi.fn(async () => { throw new DOMException("The operation timed out.", "TimeoutError"); })],
+  ])("%s: the run stops after the first sentence, and no sentence is counted a failed try", async (_name, make) => {
+    const ids = await twoWorries();
+    const fetchMock = make();
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, saved: 0, stopped: "unavailable" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await triesOf(ids)).toEqual([0, 0]);
+    for (const id of ids) expect((await ReviewLine.findById(id).lean())?.needs).toEqual([{ reader: "hosted", question: "welfare" }]);
+  });
+
+  it("refused for one request alone (a 400): a failed try for that sentence, and the run goes on", async () => {
+    const ids = await twoWorries();
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: false }), { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await askHosted(SETTINGS)).toEqual({ asked: 2, saved: 0, held: 0, hidden: 0 });
+    expect(await triesOf(ids)).toEqual([1, 1]);
+  });
+
   it("a nonsense answer counts as a failed try, and nothing is saved", async () => {
     const { lineId } = await inLine("Clothes carpeted the floor like a soft, lumpy rug.", { firstWelfare: "yes" });
     answering({ success: true, result: { response: "probably fine" } });
