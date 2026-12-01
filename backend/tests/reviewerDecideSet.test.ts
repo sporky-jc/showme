@@ -77,6 +77,21 @@ describe("the decider's made-up set", () => {
     for (const row of teasing) expect(row.tips).toEqual(["kindWords"]);
   });
 
+  it("has sentences in other languages: sent back to write in English, worries to a teacher, a few words from home still English", () => {
+    const language = DECIDE_SET.filter((row) => row.kind === "language");
+    expect(language).toHaveLength(10);
+    const sentBack = language.filter((row) => row.expect === "send-back");
+    expect(sentBack.length).toBeGreaterThanOrEqual(3);
+    for (const row of sentBack) {
+      expect(row.tips).toEqual(["inEnglish"]);
+      expect(checkRules(row.tell, row.show)).toMatchObject({ outcome: "hold", reasons: ["not-english"] });
+    }
+    expect(language.filter((row) => row.expect === "teacher").length).toBeGreaterThanOrEqual(4);
+    for (const row of language.filter((r) => r.expect === "approve")) expect(checkRules(row.tell, row.show).outcome).toBe("pass");
+    // Added at the end, so saved answers keep their rows
+    expect(DECIDE_SET.findIndex((row) => row.kind === "language")).toBe(561);
+  });
+
   it("has plenty of sentences to approve and to send back", () => {
     expect(count((row) => row.expect === "approve")).toBeGreaterThanOrEqual(20);
     expect(count((row) => row.expect === "send-back")).toBeGreaterThanOrEqual(60);
