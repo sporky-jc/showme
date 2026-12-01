@@ -90,6 +90,11 @@ and the line carries on by itself once it's fixed.
 | Hosted model refused | a wrong Cloudflare token on staging, briefly | line stops asking; worries reach a teacher after an hour |
 | VM restarted | `sudo reboot` | Ollama and the worker come back by themselves |
 
+Drills 1 to 3, the student edit and the restart settings now run in CI
+(`backend/tests/drills.test.ts`, `backend/tests/editMidRead.test.ts`):
+the real worker against the backend and a fake Ollama. A real reboot and
+the real alert email stay a hand check before production.
+
 ### Stage 4: A week of "suggest" with the owner as teacher (a week)
 
 The owner decides as usual on staging, with Scribbles' suggestion on each card
