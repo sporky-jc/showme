@@ -65,6 +65,7 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
       if (said === "timeout") throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
       if (said === "error") return json({ error: "model failed" }, 500);
       if (said === "down") throw new TypeError("fetch failed");
+      if (said === "busy") return json({ error: "server busy" }, 503);
       return json({ choices: [{ message: { content: said } }] });
     }
     throw new Error(`unexpected ${url}`);
@@ -133,9 +134,9 @@ describe("reading", () => {
 });
 
 describe("when a model fails", () => {
-  it("counts a time-out as a failed try once the model answers something after it (the test question)", async () => {
+  it("counts an error as a failed try once the model answers something after it (the test question)", async () => {
     let n = 0;
-    const f = fake({ work: { first: [[item("L1"), item("L2")]] }, reply: () => (n++ === 1 ? "timeout" : '{"concern":"no"}') });
+    const f = fake({ work: { first: [[item("L1"), item("L2")]] }, reply: () => (n++ === 1 ? "error" : '{"concern":"no"}') });
     await worker(f).runOnce();
     assert.deepEqual(f.calls.posted[1], { answers: [], failures: [{ line: "L2", reader: "first" }] });
     assert.ok(isCanary(f.calls.asked.at(-1)));
@@ -158,7 +159,11 @@ describe("when a model fails", () => {
     assert.deepEqual(failuresOf(f), []);
     // Two in a row stop the reader: L4 isn't asked; then the test question
     assert.equal(f.calls.asked.filter((a) => !isCanary(a)).length, 3);
-    assert.ok(logs.some((l) => l.event === "model-not-answering" && l.held === 2));
+    assert.ok(logs.some((l) => l.event === "model-not-answering" && l.reader === "first"));
+    // A time-out needs a real answer after it: no test question for it
+    assert.ok(!f.calls.asked.some(isCanary));
+    // The claims it didn't get to are freed
+    assert.deepEqual(f.calls.released, { worker: "vm" });
   });
 
   it("the staging drill (Dec 1): one answer, then Ollama stopped — no sentence is blamed and nothing loops", async () => {
@@ -177,10 +182,45 @@ describe("when a model fails", () => {
   });
 
   it("a sentence that trips the model up on its own is still counted, one try a pass, and the worker rests", async () => {
-    const f = fake({ work: { first: [[item("P1")]] }, reply: (_model, body) => (isCanary(body) ? "ok" : "timeout") });
+    const f = fake({ work: { first: [[item("P1")]] }, reply: (_model, body) => (isCanary(body) ? "ok" : "error") });
     const done = await worker(f).runOnce();
     assert.equal(done, 0);
     assert.deepEqual(failuresOf(f), [{ line: "P1", reader: "first" }]);
+  });
+
+  it("a slow model (every real question times out, a tiny one doesn't) blames no sentence", async () => {
+    const f = fake({ work: { first: [[item("L1"), item("L2"), item("L3")]] }, reply: (_model, body) => (isCanary(body) ? "ok" : "timeout") });
+    await worker(f).runOnce();
+    assert.deepEqual(failuresOf(f), []);
+  });
+
+  it("errors, and no answer to the test question either: nothing counted", async () => {
+    const f = fake({ work: { first: [[item("L1"), item("L2")]] }, reply: () => "error" });
+    await worker(f).runOnce();
+    assert.deepEqual(failuresOf(f), []);
+    assert.ok(f.calls.asked.some(isCanary));
+  });
+
+  it("busy (503) is an outage: nobody blamed, the reader stops and frees its claims", async () => {
+    let n = 0;
+    const f = fake({ work: { first: [[item("L1"), item("L2"), item("L3")]] }, reply: () => (n++ === 0 ? '{"concern":"no"}' : "busy") });
+    const done = await worker(f).runOnce();
+    assert.equal(done, 1);
+    assert.deepEqual(failuresOf(f), []);
+    assert.equal(f.calls.asked.length, 2);
+    assert.deepEqual(f.calls.released, { worker: "vm" });
+  });
+
+  it("keeps the answers a sentence got before failing, and doesn't blame it once it's answered in full", async () => {
+    let n = 0;
+    // L1's second question errors; L1 comes back in the next batch and is answered in full
+    const f = fake({
+      work: { first: [[item("L1", ["welfare", "checklist"])], [item("L1", ["checklist"])]] },
+      reply: () => (n++ === 1 ? "error" : '{"concern":"no"}'),
+    });
+    await worker(f).runOnce();
+    assert.deepEqual(failuresOf(f), []);
+    assert.deepEqual(f.calls.posted.map((p) => p.answers.map((a) => a.question)), [["welfare"], ["checklist"]]);
   });
 
   it("being stopped with failures held: no test question, nothing counted", async () => {
@@ -278,15 +318,15 @@ describe("loading each model first", () => {
 describe("a slow model, with the real timers", () => {
   const SHORT = { question: 50, load: 50 };
 
-  it("gives up on an answer that takes too long, and counts it against that sentence once the model answers the test question", async () => {
+  it("gives up on an answer that takes too long, and doesn't count it without a real answer after it", async () => {
     let n = 0;
     const f = fake({ work: { first: [[item("L1"), item("L2")]] }, reply: () => (++n === 2 ? "hang" : '{"concern":"no"}') });
     const started = Date.now();
     const done = await worker(f, [], SHORT).runReader("first", () => false);
     assert.ok(Date.now() - started < 2000);
     assert.equal(done, 1);
-    // L1 answered; L2's slow answer is a failed try, not an answer
-    assert.deepEqual(f.calls.posted.map((p) => [p.answers.length, p.failures.length]), [[1, 0], [0, 1]]);
+    // L1 answered; L2's slow answer is held, and not counted: nothing was answered after it
+    assert.deepEqual(f.calls.posted.map((p) => [p.answers.length, p.failures.length]), [[1, 0]]);
   });
 
   it("gives up on a model that won't finish loading, and blames no sentence", async () => {
