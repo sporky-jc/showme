@@ -117,6 +117,16 @@ describe("claims", () => {
     expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(2);
   });
 
+  it("an answer saved while the version rests doesn't end the rest", async () => {
+    const line = await waitingFor();
+    await recordFailure(line._id, "first");
+    const saved = await saveAnswer({ line: line._id, showHash: hashShow(WORDS), reader: "first", question: "welfare", model: GEMMA, questionVersion: WELFARE, answer: "no" });
+    expect(saved).toBe("saved");
+    expect((await ReviewLine.findById(line._id).lean())?.claims?.first?.worker).toBe("_cool-down");
+    await recordFailure(line._id, "first");
+    expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(1);
+  });
+
   it("rests each reader separately", async () => {
     const line = await waitingFor();
     await recordFailure(line._id, "second");

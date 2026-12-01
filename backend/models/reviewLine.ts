@@ -223,17 +223,23 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
   const answered = { needs: { reader: eq(reader), question: eq(question) } };
   const saved = await ReviewLine.findOneAndUpdate(
     { ...version, answers: { $not: { $elemMatch: matchSame } } },
-    { $push: { answers: { ...same, answer, at: now } }, $pull: answered, $unset: { [claimField(reader)]: "" } }
+    { $push: { answers: { ...same, answer, at: now } }, $pull: answered }
   );
-  if (saved) return "saved";
+  if (saved) {
+    // The claim is freed, but not a rest after a failed try: that runs out
+    // by itself
+    const claim = claimField(reader);
+    await ReviewLine.updateOne({ _id: idOf(line), [`${claim}.worker`]: { $ne: COOL_DOWN } }, { $unset: { [claim]: "" } });
+    return "saved";
+  }
   const current = await ReviewLine.findOneAndUpdate(version, { $pull: answered });
   return current ? "duplicate" : "stale";
 };
 
-// A reader failed on these words: counted, and its claim freed. For a
-// local reader, the version then rests for COOL_DOWN_MS (a claim no worker
-// can take), and a failure while it rests doesn't count. The hosted reader
-// is the backend's own, asked every 10 minutes: counted as before.
+// A reader failed on these words: counted. For a local reader, its claim
+// becomes a rest of COOL_DOWN_MS (a claim no worker can take), and a
+// failure while it rests doesn't count. The hosted reader is the backend's
+// own, asked every 10 minutes: counted, and its claim freed, as before.
 export const recordFailure = (line: Id, reader: LineReader, now = new Date()) => {
   const claim = claimField(reader);
   if (reader === "hosted") {
