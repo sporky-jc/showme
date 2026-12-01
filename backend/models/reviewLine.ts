@@ -31,6 +31,15 @@ export const LINE_STATES = ["waiting", "decided", "replaced"] as const;
 // dies mid-batch never holds a sentence for long: it's handed out again
 export const CLAIM_MS = 15 * 60 * 1000;
 
+// After a local reader's failed try on a version, that version rests this
+// long before any worker may claim it again, and no other failure counts
+// meanwhile: so no worker bug, second worker or outage can use up a
+// sentence's tries in seconds (staging drill, Dec 1). The rest is held as
+// a claim under a name no worker can have (worker names are letters,
+// digits and dashes), so a worker stopping doesn't free it.
+export const COOL_DOWN_MS = 5 * 60 * 1000;
+export const COOL_DOWN = "_cool-down";
+
 // The version of a question: a hash of its exact instructions, so a
 // changed prompt makes the old answers stop counting
 export const versionOf = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16);
@@ -81,7 +90,8 @@ const reviewLineSchema = new mongoose.Schema({
   },
   answers: { type: [answerSchema], default: [] },
   // Failed tries per reader on these words (a try only counts if that
-  // model answered another sentence in the same run: the caller's job)
+  // model answered something after it: the worker's job; and at most one
+  // every COOL_DOWN_MS for a local reader: recordFailure's)
   failedTries: {
     safety: { type: Number, default: 0 },
     first: { type: Number, default: 0 },
@@ -220,15 +230,29 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
   return current ? "duplicate" : "stale";
 };
 
-// A reader failed on these words: counted, and its claim freed
-export const recordFailure = (line: Id, reader: LineReader) =>
-  ReviewLine.updateOne({ _id: idOf(line), state: "waiting" }, { $inc: { [failedField(reader)]: 1 }, $unset: { [claimField(reader)]: "" } });
+// A reader failed on these words: counted, and its claim freed. For a
+// local reader, the version then rests for COOL_DOWN_MS (a claim no worker
+// can take), and a failure while it rests doesn't count. The hosted reader
+// is the backend's own, asked every 10 minutes: counted as before.
+export const recordFailure = (line: Id, reader: LineReader, now = new Date()) => {
+  const claim = claimField(reader);
+  if (reader === "hosted") {
+    return ReviewLine.updateOne({ _id: idOf(line), state: "waiting" }, { $inc: { [failedField(reader)]: 1 }, $unset: { [claim]: "" } });
+  }
+  const notResting = { $or: [{ [`${claim}.worker`]: { $ne: COOL_DOWN } }, { [`${claim}.until`]: { $lte: now } }] };
+  return ReviewLine.updateOne(
+    { _id: idOf(line), state: "waiting", ...notResting },
+    { $inc: { [failedField(reader)]: 1 }, $set: { [claim]: { worker: COOL_DOWN, until: new Date(now.getTime() + COOL_DOWN_MS) } } }
+  );
+};
 
 // The worker is stopping: free every claim it holds, so another worker
 // (or this one, restarted) can read those sentences now instead of in 15
 // minutes. Only the local readers: the hosted one is the backend's own.
 export const releaseClaims = async (worker: string) => {
   let released = 0;
+  // A rest after a failed try is never a worker's to free
+  if (worker === COOL_DOWN) return released;
   for (const reader of READERS) {
     const claim = claimField(reader);
     const result = await ReviewLine.updateMany({ state: "waiting", [`${claim}.worker`]: eq(worker) }, { $unset: { [claim]: "" } });

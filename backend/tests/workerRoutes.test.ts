@@ -151,7 +151,8 @@ describe("here are answers", () => {
     expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "invalid"]);
     const stored = await ReviewLine.findById(line._id);
     expect(stored?.answers).toHaveLength(0);
-    expect(stored?.failedTries?.first).toBe(3);
+    // One failed try for the post, not one for each nonsense reply
+    expect(stored?.failedTries?.first).toBe(1);
   });
 
   it("reads the \"teasing?\" reply strictly too", async () => {

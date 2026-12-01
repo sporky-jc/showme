@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import mongoose from "mongoose";
-import { CLAIM_MS, ReviewLine } from "../models/reviewLine.js";
+import { CLAIM_MS, COOL_DOWN, COOL_DOWN_MS, ReviewLine } from "../models/reviewLine.js";
 import { setReviewerPaused } from "../models/reviewerSwitch.js";
 import { watchLine, watchLogEntry, watchMarkdown } from "../reviewer/watch.js";
 
@@ -27,6 +27,11 @@ describe("the watch", () => {
   it("counts a claim taken lately as seen: a slow model is still working", async () => {
     await line({ needs: [{ reader: "first", question: "welfare" }], claims: { first: { worker: "vm", until: new Date(minutesAgo(4).getTime() + CLAIM_MS) } }, answers: [answered(90)] });
     expect(await watchLine(NOW)).toMatchObject({ workerLastSeenMin: 4, problems: [] });
+  });
+
+  it("doesn't count a version resting after a failed try as the worker being seen", async () => {
+    await line({ needs: [{ reader: "first", question: "welfare" }], claims: { first: { worker: COOL_DOWN, until: new Date(NOW.getTime() + COOL_DOWN_MS) } }, answers: [answered(31)] });
+    expect(await watchLine(NOW)).toMatchObject({ workerLastSeenMin: 31, problems: ["worker-quiet"] });
   });
 
   it("says the worker is quiet when sentences wait for it and it hasn't been seen for over 30 minutes, or ever", async () => {
