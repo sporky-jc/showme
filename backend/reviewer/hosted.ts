@@ -10,8 +10,10 @@
 //   - Contact details are hidden first, ages kept (the owner's choice). If
 //     our own check still finds one after hiding, nothing is sent: the
 //     sentence waits, and a worry reaches a teacher after an hour.
-//   - Out of free Neurons, or a refused key: the run stops, and only the
-//     sentences that need the hosted model wait.
+//   - Out of free Neurons, a refused key, or the hosted model down, slow
+//     or busy (no answer, a time-out, a 5xx): the run stops, and only the
+//     sentences that need the hosted model wait. An outage is never counted
+//     against a sentence; only a reply not in the question's form is.
 //
 // Its answer is saved in the line like any reader's, and read strictly
 // (asks.ts). The decider takes it from there.
@@ -51,7 +53,7 @@ export const HOSTED_PER_RUN = 10;
 export const HOSTED_TRIES = 2;
 export const HOSTED_TIMEOUT_MS = 20_000;
 
-export type HostedStop = "allowance" | "out-of-neurons" | "credentials" | "model-gone";
+export type HostedStop = "allowance" | "out-of-neurons" | "credentials" | "model-gone" | "unavailable";
 
 export interface HostedSettings {
   accountId: string;
@@ -144,7 +146,13 @@ export const askHosted = async (
       if (status === 429) return { asked, saved, held, hidden, stopped: "out-of-neurons" };
       if (status === 401 || status === 403) return { asked, saved, held, hidden, stopped: "credentials" };
       if (error instanceof ProviderError && isModelGone(status, error.detail)) return { asked, saved, held, hidden, stopped: "model-gone" };
-      // Down, slow or busy: this one waits and is tried again next run
+      // Down, slow or busy (no answer, a time-out, a 5xx): an outage, not
+      // this sentence's fault. The run stops; it's tried again next run.
+      // (Its ask was already noted against the allowance above.)
+      const answeredBadly = (error instanceof ProviderError && error.invalid) || error instanceof SyntaxError;
+      if (!answeredBadly && (status === undefined || status >= 500)) return { asked, saved, held, hidden, stopped: "unavailable" };
+      // Refused for this request alone (another 4xx), or a reply not in
+      // the form asked for: a failed try for this sentence
       await recordFailure(line._id, "hosted");
     }
   }
