@@ -144,6 +144,13 @@ the next group that has them, or to `routine`.
 `fyi` becomes a "Look over" list of sentences Scribbles already approved
 or sent back with a note: same group, same look. Out of scope here.
 
+A must for that later spec: when Scribbles acts on a sentence by itself,
+it saves its decision in one write that only matches the exact words it
+decided on (the `show`, and the date it was saved), as a teacher's
+decision already does (`PATCH /Admin`). If the student edited it
+meanwhile, nothing changes, and the new words are read from the start.
+`backend/tests/editMidRead.test.ts` shows the race today.
+
 ## How the line's steps map to the card
 
 | Line's decision | Note | Parts |
