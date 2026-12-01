@@ -1,4 +1,4 @@
-import { CLAIM_MS, ReviewLine } from "../models/reviewLine.js";
+import { CLAIM_MS, COOL_DOWN, ReviewLine } from "../models/reviewLine.js";
 import { readReviewerSwitch } from "../models/reviewerSwitch.js";
 import { READERS } from "./decide.js";
 
@@ -58,7 +58,8 @@ export const watchLine = async (now = new Date()): Promise<WatchReport> => {
   ]);
   const claimed = await Promise.all(
     READERS.map((reader) =>
-      ReviewLine.findOne({ [`claims.${reader}.until`]: { $exists: true } }, { [`claims.${reader}.until`]: 1 })
+      // A version resting after a failed try isn't the worker being seen
+      ReviewLine.findOne({ [`claims.${reader}.until`]: { $exists: true }, [`claims.${reader}.worker`]: { $ne: COOL_DOWN } }, { [`claims.${reader}.until`]: 1 })
         .sort({ [`claims.${reader}.until`]: -1 })
         .lean<{ claims?: Record<string, { until: Date }> }>()
     )

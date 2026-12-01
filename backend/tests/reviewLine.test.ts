@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import mongoose from "mongoose";
 import {
   CLAIM_MS,
+  COOL_DOWN_MS,
   ReviewLine,
   claimWork,
   currentAnswers,
   enterLine,
   hashShow,
   recordFailure,
+  releaseClaims,
   saveAnswer,
   versionOf,
   type CurrentVersions,
@@ -94,12 +96,50 @@ describe("claims", () => {
     expect(await claimWork("first", "worker-a", 5)).toHaveLength(1);
   });
 
-  it("frees the claim when an answer or a failure comes in", async () => {
+  it("after a failed try, the version rests: no worker may claim it, and no other failure counts, until the rest is over", async () => {
+    const now = new Date("2026-12-01T00:14:05Z");
+    const later = (ms: number) => new Date(now.getTime() + ms);
     const line = await waitingFor();
-    await claimWork("first", "worker-a", 1);
+    await claimWork("first", "worker-a", 1, now);
+    await recordFailure(line._id, "first", now);
+    expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(1);
+    // The staging drill: the same failure posted again and again within a minute
+    for (let i = 1; i <= 20; i++) await recordFailure(line._id, "first", later(i * 2000));
+    expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(1);
+    expect(await claimWork("first", "worker-b", 1, later(60_000))).toEqual([]);
+    // A worker stopping doesn't end the rest
+    await releaseClaims("worker-a");
+    await releaseClaims("_cool-down");
+    expect(await claimWork("first", "worker-b", 1, later(60_000))).toEqual([]);
+    // Once it's over: handed out again, and a new failure counts
+    expect(await claimWork("first", "worker-b", 1, later(COOL_DOWN_MS))).toHaveLength(1);
+    await recordFailure(line._id, "first", later(COOL_DOWN_MS + 1000));
+    expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(2);
+  });
+
+  it("an answer saved while the version rests doesn't end the rest", async () => {
+    const line = await waitingFor();
+    await recordFailure(line._id, "first");
+    const saved = await saveAnswer({ line: line._id, showHash: hashShow(WORDS), reader: "first", question: "welfare", model: GEMMA, questionVersion: WELFARE, answer: "no" });
+    expect(saved).toBe("saved");
+    expect((await ReviewLine.findById(line._id).lean())?.claims?.first?.worker).toBe("_cool-down");
     await recordFailure(line._id, "first");
     expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(1);
+  });
+
+  it("rests each reader separately", async () => {
+    const line = await waitingFor();
+    await recordFailure(line._id, "second");
     expect(await claimWork("first", "worker-b", 1)).toHaveLength(1);
+  });
+
+  it("counts the hosted model's failures as before, with no rest (the backend asks it every 10 minutes)", async () => {
+    const line = await waitingFor();
+    await recordFailure(line._id, "hosted");
+    await recordFailure(line._id, "hosted");
+    const stored = await ReviewLine.findById(line._id).lean();
+    expect(stored?.failedTries?.hosted).toBe(2);
+    expect(stored?.claims?.hosted).toBeFalsy();
   });
 });
 
