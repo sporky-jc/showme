@@ -78,9 +78,10 @@ export const getWork = async (req: Request, res: Response) => {
     const { reader, worker, limit } = parsed.data;
     const work = [];
     for (const line of await claimWork(reader, worker, limit)) {
-      const sentence = await Sentence.findById(line.sentence, { tell: 1, show: 1 }).lean();
-      // Deleted or edited since it got in line: it's out of date
-      if (!sentence || hashShow(sentence.show) !== line.showHash) {
+      const sentence = await Sentence.findById(line.sentence, { tell: 1, show: 1, approved: 1, toRedo: 1 }).lean();
+      // Deleted, edited or decided by a teacher since it got in line: out
+      // of date, and never handed to a model (as the line keeper does)
+      if (!sentence || hashShow(sentence.show) !== line.showHash || sentence.approved || sentence.toRedo) {
         await ReviewLine.updateOne({ _id: line._id }, { $set: { state: "replaced" }, $unset: { [`claims.${reader}`]: "" } });
         continue;
       }

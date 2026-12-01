@@ -93,6 +93,16 @@ describe("give me work", () => {
     expect((await ReviewLine.findById(line._id))?.state).toBe("replaced");
   });
 
+  it.each([
+    ["approved", { approved: true }],
+    ["sent back", { toRedo: true }],
+  ])("never hands out a sentence a teacher has %s since it got in line", async (_name, decided) => {
+    const { sentence, line } = await waiting();
+    await Sentence.updateOne({ _id: sentence._id }, { $set: decided });
+    expect((await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 5 })).body.work).toEqual([]);
+    expect((await ReviewLine.findById(line._id).lean())?.state).toBe("replaced");
+  });
+
   it("never gives two workers asking at once the same sentence", async () => {
     for (let i = 0; i < 4; i++) await waiting(`Clothes carpeted the floor ${i}.`);
     const [a, b] = await Promise.all([
