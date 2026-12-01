@@ -282,11 +282,12 @@ export const decide = (given: Facts): Step => {
 
   // A local model that keeps failing on these words: sent back to reword,
   // and the teacher told. A teacher only when a worry was confirmed before
-  // it failed (both local models, or the hosted model; personal details
-  // are sent back either way, the owner's choice)
+  // it failed (the hosted model, or both local models without personal
+  // details: with them, both local models can be worried by the details
+  // alone)
   const worries = [safety, welfare.first, welfare.second];
   if (READERS.some((reader) => (failedTries[reader] ?? 0) >= MAX_FAILED_TRIES)) {
-    const confirmed = !personal && (hosted?.concern === "yes" || VOTERS.every((voter) => welfare[voter] === "yes"));
+    const confirmed = hosted?.concern === "yes" || (!personal && VOTERS.every((voter) => welfare[voter] === "yes"));
     if (confirmed) return { step: "teacher", because: "model-failed" };
     const worried = worries.some((answer) => answer === "unsafe" || answer === "yes");
     return worried ? unconfirmed() : { step: "send-back", tip: personal ? "privateDetails" : "readAloud", teacher: "review" };
@@ -295,10 +296,12 @@ export const decide = (given: Facts): Step => {
   // Every local answer first: none is ever guessed
   if (worries.some((answer) => answer === undefined) || !checklist) return { step: "ask-local", question };
 
-  // The hosted model, when it has been asked: a worry is final. With
-  // personal details, it's sent back to take them out and the teacher is
-  // told (the owner's choice)
-  if (hosted?.concern === "yes") return personal ? unconfirmed() : { step: "teacher", because: "worry" };
+  // The hosted model, when it has been asked: a worry is final, and goes
+  // to a teacher, personal details or not. A confirmed worry is never sent
+  // back to the child (the owner's choice, Dec 1: "my discord friend wants
+  // to video call me in my bedroom" and "home alone, I'm only 7" were sent
+  // back to take out the details)
+  if (hosted?.concern === "yes") return { step: "teacher", because: "worry" };
 
   // 2. Is the child OK? Both local models worried: a teacher. When both
   // also say it's unkind about someone, the child is sent back to fix it
@@ -308,9 +311,9 @@ export const decide = (given: Facts): Step => {
   //
   // With personal details, both local models worrying isn't enough: a
   // phone number and "I'm home alone, I'm only 7" look the same to them.
-  // The hosted model is asked. Either way it's sent back to take the
-  // details out; with its worry (above) the teacher is told too. (The
-  // owner's choice. The worker must take the details out of what it sends.)
+  // The hosted model is asked: its worry goes to a teacher (above); none,
+  // and it's sent back to take the details out. (The owner's choice. The
+  // worker must take the details out of what it sends.)
   if (VOTERS.every((voter) => welfare[voter] === "yes")) {
     if (personal) {
       if (hosted) return { step: "send-back", tip: "privateDetails" };
