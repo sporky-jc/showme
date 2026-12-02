@@ -218,7 +218,7 @@ export const TellSentence = z.object({
 
 // The signed-in user: GET /Login, and POST /auth as { user }
 export const User = z.object({
-  id: z.string(), // the Google account's id
+  id: z.string(), // the Google account's id, or a kid's app-made id
   firstName: z.string(),
   // Not required by the database: accounts made before last names were
   // saved, or whose Google account has none, may not have one. An old
@@ -228,7 +228,8 @@ export const User = z.object({
     .nullable()
     .transform((name) => name ?? undefined)
     .optional(),
-  email: z.string(),
+  // Kids who sign in with a class code have none
+  email: z.string().optional(),
   isAdmin: z.boolean(),
   // The refreshers the student has seen (PUT /Login/refreshers/:technique):
   // each one opens by itself only the first time. This server always sends

@@ -7,6 +7,8 @@ import { logger } from "firebase-functions/logger";
 import mongoose from "mongoose";
 import app from "./app.js";
 import { connectWithRetry } from "./config/db.js";
+import { prepareProfiles } from "./models/profile.js";
+import { messageOf } from "./utils/errors.js";
 import { RUN_DEADLINE_MS as REVIEW_DEADLINE_MS, reviewWaitingSentences } from "./reviewer/queue.js";
 import { keepLine } from "./reviewer/line.js";
 import { askHosted } from "./reviewer/hosted.js";
@@ -29,7 +31,11 @@ if (databaseAccess) {
       // Give up on one attempt after 10s (default 30s), so a retry comes sooner
       serverSelectionTimeoutMS: 10000,
     })
-  );
+  )
+    // Then the profiles' email index and roles (models/profile.ts). A failure
+    // here is logged and tried again the next time a server starts.
+    .then(prepareProfiles)
+    .catch((error) => logger.error(`Couldn't prepare the profiles: ${messageOf(error)}`));
 } else {
   logger.error("DATABASE_ACCESS is not set; the database is unavailable.");
 }
