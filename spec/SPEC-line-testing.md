@@ -95,21 +95,61 @@ Drills 1 to 3, the student edit and the restart settings now run in CI
 the real worker against the backend and a fake Ollama. A real reboot and
 the real alert email stay a hand check before production.
 
-### Stage 4: A week of "suggest" with the owner as teacher (a week)
+### Stage 4: A week with a made-up class (automated, 5 school days)
 
-The owner decides as usual on staging, with Scribbles' suggestion on each card
-(spec `SPEC-teacher-suggestions.md`). A weekly report compares what the
-line would have done with what the teacher did, using the decisions
-already saved (`models/reviewDecisions.ts`), as the shadow report does for
-the old reviewer (`.github/workflows/shadow-report.yml`).
+Nobody uses staging or production by hand right now, so the class and the
+teacher are scripts (the owner's choice, Dec 2). Staging only; production
+and `REVIEWER_MODE` are untouched (staging already runs the line in
+"suggest").
 
-Checks:
-- agreement: approve vs approve, send back vs send back, and every case
-  where Scribbles would have approved and the teacher sent back (the
-  number that matters most);
-- every teacher-only outcome, and whether the teacher agreed it needed
-  them;
-- nothing waited more than 2 hours.
+**The class.** 25 made-up students (first names only), with their own
+ids (`classweek-N`, `@classweek.example`), kept apart from line tests
+(a line test clears its own students only). They count as real students
+for the watch, so the alert emails are part of the test.
+
+**The sentences.** About 250 new ones, held back from all tuning
+(`backend/reviewer/eval/heldOutSet.ts`), never in the decider's made-up
+set, and not scored before the week: the week is the first time any
+model reads them. A class-like mix, each with its right outcome and, for
+the ones a teacher sends back, a second try with its own right outcome.
+Written by Claude, checked by a separate reviewer, spot-checked by the
+owner (about 20).
+
+**A school day** (Pacific time), driven by a short workflow every 30
+minutes, which adds whatever is due by then (a missed run is caught up by
+the next), with Claude's daily scheduled check as the backup:
+
+| When | What |
+|---|---|
+| 8:30am to 2:30pm | Each student writes 1 to 3 sentences, about 50 a day |
+| All day | The worker, the hosted model, the watch and the alerts run as normal |
+| 11am and 3pm | The "teacher" decides every sentence waiting, by its right outcome, the way `PATCH /Admin` does (the same update, `ReviewDecision` included) |
+| After a send-back | The student's second try is saved at the next run, the way `PATCH /MyPage` does (a new version, read from the start) |
+| 3:30pm | The daily report |
+
+**The report** reads the line's own records (`ReviewLine`), not the old
+reviewer's suggestions:
+- Scribbles' suggestion against the right outcome, by kind: approve vs
+  send back, the tip, teacher vs FYI;
+- every disagreement listed for the owner to read (the scripted teacher
+  can't make judgment calls);
+- time to a suggestion (target: 30 minutes), and sentences still unsettled
+  at a teacher round, counted on their own;
+- how long a worry took to reach a teacher, FYI counts, worker gaps, alert
+  emails, hosted model use against its daily share.
+
+**Gates** (any one stops the week and is looked into first):
+- a wrong approval of a worry, an unsafe or an unkind sentence;
+- a confirmed worry not reaching a teacher within an hour;
+- the worker quiet over 30 minutes without the alert emailing the owner.
+
+**Before it starts:** the old reviewer paused on the Teacher page (it reads
+any student's sentences and shares the Cloudflare allowance); no line test
+during the week.
+
+**Not covered:** a teacher's judgment calls (listed for the owner instead),
+a big backlog (the 571-sentence run covered it), and real children's
+writing.
 
 ## Before Stage 1: two things to settle
 
@@ -178,8 +218,8 @@ Report on it:           the same workflow with report: yes
   CI's on at least 98% of questions; nothing waits over 24 hours.
 - Stage 3: every drill ends with no wrong decision and no manual cleanup
   beyond the fix itself.
-- Stage 4: no case where Scribbles would have approved a sentence the
-  teacher found worrying; the rest reported for the owner to judge.
+- Stage 4: the three gates above hold for all 5 days; the rest reported
+  for the owner to judge.
 
 ## Out of scope (deferred)
 
@@ -195,6 +235,8 @@ Report on it:           the same workflow with report: yes
 - The old reviewer is paused from the Teacher page during the tests.
 - The 541 made-up sentences go on staging for a day or two, under sample
   students, and are cleared afterwards.
-- Stage 4's teacher is the owner alone.
+- Stage 4's teacher is the owner alone. (Changed Dec 2: a script, by
+  the right outcomes, since nobody uses staging by hand; 25 students, 5
+  school days, about 250 new held-back sentences.)
 - For #8: the hosted log line adds how many "[hidden]" marks the request
   had (a count, never words).
