@@ -6,7 +6,7 @@ import { HostedUsage } from "../models/hostedUsage.js";
 import { fillLine } from "../reviewer/line.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
 import { NAMED_ROWS, NAMED_ROWS_PICKED, SMOKE_SET } from "../reviewer/eval/lineTestSets.js";
-import { LINE_TEST_DOMAIN, clearLineTest, lineTestReport, putLineTest, reportMarkdown } from "../reviewer/eval/lineTest.js";
+import { LINE_TEST_DOMAIN, LINE_TEST_ID_PREFIX, LINE_TEST_STUDENTS, clearLineTest, lineTestReport, putLineTest, reportMarkdown } from "../reviewer/eval/lineTest.js";
 
 // The line test (spec/SPEC-line-testing.md). Made-up sentences only.
 
@@ -26,6 +26,15 @@ describe("the line test", () => {
     expect(sentences.every((s) => !s.approved && !s.toRedo)).toBe(true);
     // And the line keeper takes them in, like any waiting sentence
     expect(await fillLine()).toBe(SMOKE_SET.length);
+  });
+
+  it("spreads the sentences over a hundred made-up students, so no one child uses up the hosted model's daily share", async () => {
+    await putLineTest("named");
+    const students = await Profile.find({ email: { $regex: `${LINE_TEST_DOMAIN.replace(".", "\\.")}$` } }).lean();
+    expect(students).toHaveLength(LINE_TEST_STUDENTS);
+    expect(students.every((s) => s.id.startsWith(LINE_TEST_ID_PREFIX))).toBe(true);
+    const perStudent = await Sentence.aggregate<{ n: number }>([{ $group: { _id: "$GID", n: { $sum: 1 } } }]);
+    expect(Math.max(...perStudent.map((p) => p.n))).toBe(1);
   });
 
   it("putting it again replaces the earlier test, and clear takes it all away", async () => {

@@ -12,8 +12,15 @@ import { DECIDE_SET } from "./decideSet.js";
 import { LINE_TEST_SETS, type LineTestSet, type Settled } from "./lineTestSets.js";
 
 export const LINE_TEST_DOMAIN = "@linetest.example";
-// Made-up students, first names only on any page (the house rules)
-const STUDENTS = ["Rowan", "Kai", "Juno", "Wren", "Ellis"];
+// Made-up students, first names only on any page (the house rules). A
+// hundred of them, so the sentences are spread the way a real class's are:
+// the hosted model answers at most a few per child a day (hosted.ts), and
+// with only 5 students the big test (Dec 1) ran out after 25 asks.
+const FIRST_NAMES = ["Rowan", "Kai", "Juno", "Wren", "Ellis", "Remy", "Sage", "Quinn", "Arlo", "Nova", "Milo", "Ivy", "Theo", "Luna", "Ezra", "Hazel", "Otis", "Iris", "Felix", "Ruby"];
+export const LINE_TEST_STUDENTS = 100;
+// Their ids all start with this (the watch leaves their sentences out of
+// "waited too long": a test's backlog isn't a stuck line, see watch.ts)
+export const LINE_TEST_ID_PREFIX = "linetest-";
 
 // Which row of which set each sentence is
 const lineTestRowSchema = new mongoose.Schema({
@@ -44,9 +51,15 @@ const titleFor = (tell: string) => tellList.find((t) => t.tell === tell)?.id ?? 
 export const putLineTest = async (set: LineTestSet, now = new Date()) => {
   const cleared = await clearLineTest();
   const profiles = [];
-  for (const [index, firstName] of STUDENTS.entries()) {
+  for (let index = 0; index < LINE_TEST_STUDENTS; index++) {
+    const firstName = FIRST_NAMES[index % FIRST_NAMES.length];
     profiles.push(
-      await Profile.create({ id: `linetest-${index + 1}`, firstName, lastName: "Test", email: `${firstName.toLowerCase()}${LINE_TEST_DOMAIN}` })
+      await Profile.create({
+        id: `${LINE_TEST_ID_PREFIX}${index + 1}`,
+        firstName,
+        lastName: "Test",
+        email: `${firstName.toLowerCase()}${index + 1}${LINE_TEST_DOMAIN}`,
+      })
     );
   }
   const rows = LINE_TEST_SETS[set];

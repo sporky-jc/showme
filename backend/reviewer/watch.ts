@@ -1,5 +1,6 @@
 import { CLAIM_MS, COOL_DOWN, ReviewLine } from "../models/reviewLine.js";
 import { readReviewerSwitch } from "../models/reviewerSwitch.js";
+import { Sentence } from "../models/sentences.js";
 import { READERS } from "./decide.js";
 
 // The watch (T13): is the review line stuck? The backend's 10-minute timer
@@ -39,13 +40,19 @@ export interface WatchReport {
 const minutesSince = (then: Date | undefined | null, now: Date) =>
   then ? Math.floor((now.getTime() - new Date(then).getTime()) / 60_000) : null;
 
+// The made-up students a line test puts on staging (eval/lineTest.ts):
+// hundreds of their sentences wait at once, for hours, by design, so they
+// never count as "waited too long". The worker going quiet still counts.
+const LINE_TEST_STUDENT = /^linetest-/;
+
 export const watchLine = async (now = new Date()): Promise<WatchReport> => {
   const { paused } = await readReviewerSwitch();
   const needsAnswer = { state: "waiting" as const, "needs.0": { $exists: true } };
+  const testSentences = (await Sentence.find({ GID: LINE_TEST_STUDENT }, { _id: 1 }).lean()).map((s) => s._id);
   const [waiting, waitingForWorker, oldest] = await Promise.all([
     ReviewLine.countDocuments(needsAnswer),
     ReviewLine.countDocuments({ ...needsAnswer, "needs.reader": { $in: READERS } }),
-    ReviewLine.findOne(needsAnswer, { createdAt: 1 }).sort({ createdAt: 1 }).lean(),
+    ReviewLine.findOne({ ...needsAnswer, sentence: { $nin: testSentences } }, { createdAt: 1 }).sort({ createdAt: 1 }).lean(),
   ]);
 
   // The worker was last seen when it last answered, or took a claim (a
@@ -83,7 +90,7 @@ export const watchLine = async (now = new Date()): Promise<WatchReport> => {
 
 const SAYS: Record<WatchProblem, string> = {
   "worker-quiet": `The worker on the VM hasn't asked for work or answered for over ${WORKER_QUIET_MIN} minutes, and sentences are waiting for it. Check it on the VM: \`journalctl -u scribbles-worker -n 30\` and \`sudo docker ps\`.`,
-  "long-wait": `A sentence has waited over ${LONG_WAIT_MIN / 60} hours for an answer. The line may be too slow for its work (a big backlog, such as a line test, does this too).`,
+  "long-wait": `A sentence has waited over ${LONG_WAIT_MIN / 60} hours for an answer. The line may be too slow for its work (a line test's made-up sentences don't count).`,
 };
 
 const minutes = (n: number | null) => (n === null ? "never" : n < 120 ? `${n} min` : `${Math.round(n / 6) / 10} h`);
