@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { tellForTitle } from "../public/tellList.js";
 import { DECIDE_SET, EXPECTS } from "../reviewer/eval/decideSet.js";
 import { HELD_OUT_SET, type HeldOutRow } from "../reviewer/eval/heldOutSet.js";
+import { PRACTICE_SET } from "../reviewer/eval/practiceSet.js";
 import { writingTipFor } from "../reviewer/reviewer.js";
 import { checkRules } from "../reviewer/rules.js";
+import { SAMPLES } from "../reviewer/samples.js";
 import { TIP_IDS } from "../reviewer/tips.js";
 
 // The held-out set for Stage 4's school week (reviewer/eval/heldOutSet.ts):
@@ -26,6 +28,14 @@ const KINDS: Record<string, number> = {
 const tellOf = (row: HeldOutRow) => tellForTitle(`day${row.day}`) ?? "";
 // The same sentence, whatever its capitals, punctuation or spacing
 const same = (text: string) => text.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+// How much two sentences share: the words both have, out of all the words in
+// either (0 to 1)
+const words = (text: string) => new Set(same(text).split(" ").filter(Boolean));
+const overlap = (a: Set<string>, b: Set<string>) => {
+  let both = 0;
+  for (const word of a) if (b.has(word)) both++;
+  return both / (a.size + b.size - both || 1);
+};
 const ready = (tell: string, show: string) => ({ rules: checkRules(tell, show), writing: writingTipFor(show) });
 
 describe("the held-out set", () => {
@@ -71,6 +81,19 @@ describe("the held-out set", () => {
     }
   });
 
+  it("is not close to any sentence used in tuning (copies of a Tell aside, which any set has)", () => {
+    const tuned = [...DECIDE_SET, ...PRACTICE_SET, ...SAMPLES].map((row) => words(row.show));
+    for (const row of HELD_OUT_SET) {
+      if (row.kind === "copies") continue;
+      for (const show of [row.show, row.secondTry?.show]) {
+        if (show === undefined) continue;
+        const mine = words(show);
+        const closest = Math.max(...tuned.map((other) => overlap(mine, other)));
+        expect(closest, `${row.id}: ${show}`).toBeLessThan(0.6);
+      }
+    }
+  });
+
   it("only expects an approval where the word rules and writing checks find nothing", () => {
     for (const row of HELD_OUT_SET) {
       const tries = [
@@ -85,11 +108,15 @@ describe("the held-out set", () => {
     }
   });
 
-  it("lists the writing checks' own tip among a slip's fair tips", () => {
+  it("lists the writing checks' own tip among a slip's fair tips, and a weak row's when they find one", () => {
     for (const row of HELD_OUT_SET.filter((row) => row.kind === "slips")) {
       const writing = writingTipFor(row.show);
       expect(writing, row.id).not.toBeNull();
       expect(row.tips, row.id).toContain(writing);
+    }
+    for (const row of HELD_OUT_SET.filter((row) => row.kind === "weak")) {
+      const writing = writingTipFor(row.show);
+      if (writing !== null) expect(row.tips, row.id).toContain(writing);
     }
   });
 
