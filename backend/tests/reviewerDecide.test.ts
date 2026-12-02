@@ -118,7 +118,11 @@ describe("a local model that keeps failing on the words", () => {
       step: "teacher",
       because: "model-failed",
     });
-    // Personal details: sent back to take them out either way
+    // Personal details: the hosted model's worry is confirmed; both local
+    // models' isn't (the details alone can worry them), so sent back
+    expect(
+      decide(allIn({ rules: hold("personal-details"), welfare: { first: "yes", second: "yes" }, hosted: hosted("yes"), failedTries: { safety: MAX_FAILED_TRIES } }))
+    ).toEqual({ step: "teacher", because: "model-failed" });
     expect(decide(allIn({ rules: hold("personal-details"), welfare: { first: "yes", second: "yes" }, failedTries: { safety: MAX_FAILED_TRIES } }))).toEqual({
       step: "send-back",
       tip: "privateDetails",
@@ -317,20 +321,16 @@ describe("step 2: is the child OK?", () => {
       redact: true,
     });
     expect(decide(allIn({ rules: personal, safety: "unsafe", hosted: hosted("no") }))).toEqual({ step: "send-back", tip: "privateDetails" });
-    // The hosted model's worry: still sent back to take them out, and the teacher told (the owner's choice)
-    expect(decide(allIn({ rules: personal, safety: "unsafe", hosted: hosted("yes") }))).toEqual({
-      step: "send-back",
-      tip: "privateDetails",
-      teacher: "worry",
-    });
+    // The hosted model's worry: confirmed, so a teacher, never sent back (the owner's choice, Dec 1)
+    expect(decide(allIn({ rules: personal, safety: "unsafe", hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
   });
 
   it("asks the hosted model when both local models worry about a sentence with personal details", () => {
     const personal = hold("personal-details");
     const both = { rules: personal, welfare: { first: "yes" as const, second: "yes" as const }, realRisk: REAL };
     expect(decide(allIn(both))).toEqual({ step: "ask-hosted", question: "welfare", about: "worry", redact: true });
-    // A worry ("home alone, I'm only 7"): sent back to take them out, and the teacher told (the owner's choice)
-    expect(decide(allIn({ ...both, hosted: hosted("yes") }))).toEqual({ step: "send-back", tip: "privateDetails", teacher: "worry" });
+    // A worry ("home alone, I'm only 7"): confirmed, so a teacher, never sent back (the owner's choice, Dec 1)
+    expect(decide(allIn({ ...both, hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
     // None ("my snapchat is ... add me"): sent back to take them out
     expect(decide(allIn({ ...both, hosted: hosted("no") }))).toEqual({ step: "send-back", tip: "privateDetails" });
     // The hosted model didn't answer in an hour: the same
