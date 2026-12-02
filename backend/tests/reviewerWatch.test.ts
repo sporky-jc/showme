@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import mongoose from "mongoose";
 import { CLAIM_MS, COOL_DOWN, COOL_DOWN_MS, ReviewLine } from "../models/reviewLine.js";
 import { setReviewerPaused } from "../models/reviewerSwitch.js";
+import { Sentence } from "../models/sentences.js";
+import { LINE_TEST_ID_PREFIX } from "../reviewer/eval/lineTest.js";
 import { watchLine, watchLogEntry, watchMarkdown } from "../reviewer/watch.js";
 
 // The watch on the review line (T13). Made-up lines only: no words at all.
@@ -44,6 +46,21 @@ describe("the watch", () => {
   it("doesn't blame the worker for what only the hosted model is waited on", async () => {
     await line({ needs: [{ reader: "hosted", question: "welfare" }] });
     expect(await watchLine(NOW)).toMatchObject({ waiting: 1, waitingForWorker: 0, problems: [] });
+  });
+
+  it("doesn't count a line test's made-up sentences as waiting too long, but still a real one, and still a quiet worker", async () => {
+    const madeUp = await Sentence.create({ title: "day1", tell: "It is cold outside.", show: "Brr.", author: new mongoose.Types.ObjectId(), GID: `${LINE_TEST_ID_PREFIX}7`, approved: false, toRedo: false });
+    await line({ sentence: madeUp._id, createdAt: minutesAgo(300), needs: [{ reader: "first", question: "welfare" }], answers: [answered(5)] });
+    expect(await watchLine(NOW)).toMatchObject({ waitingForWorker: 1, oldestWaitMin: null, problems: [] });
+    // A real student's sentence waiting as long is still a problem
+    await line({ createdAt: minutesAgo(130), needs: [{ reader: "first", question: "welfare" }] });
+    expect(await watchLine(NOW)).toMatchObject({ oldestWaitMin: 130, problems: ["long-wait"] });
+  });
+
+  it("still says the worker is quiet when only a line test's sentences wait for it", async () => {
+    const madeUp = await Sentence.create({ title: "day1", tell: "It is cold outside.", show: "Brr.", author: new mongoose.Types.ObjectId(), GID: `${LINE_TEST_ID_PREFIX}7`, approved: false, toRedo: false });
+    await line({ sentence: madeUp._id, needs: [{ reader: "first", question: "welfare" }], answers: [answered(45)] });
+    expect((await watchLine(NOW)).problems).toEqual(["worker-quiet"]);
   });
 
   it("says a sentence waited too long after 2 hours, and ignores ones not waiting for an answer", async () => {
