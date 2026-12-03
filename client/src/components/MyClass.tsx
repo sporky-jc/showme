@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import * as api from "../api";
 import type { SchoolClass } from "../api/types";
@@ -34,6 +34,16 @@ function KidRow({ kid, onSaid }: { kid: Kid; onSaid: (said: string) => void }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The question's buttons go away once it's answered: the keyboard goes
+  // back to New secret, and to "Keep the old words" when the question opens
+  const newSecretButton = useRef<HTMLButtonElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const wasAsking = useRef(false);
+  useEffect(() => {
+    if (asking) keepButton.current?.focus();
+    else if (wasAsking.current) newSecretButton.current?.focus();
+    wasAsking.current = asking;
+  }, [asking]);
 
   const load = async (ask: () => Promise<{ data: unknown }>, said: string) => {
     setBusy(true);
@@ -52,7 +62,7 @@ function KidRow({ kid, onSaid }: { kid: Kid; onSaid: (said: string) => void }) {
 
   return (
     <li className="paper-class__kid">
-      <strong>{kid.name}</strong>
+      <strong translate="no">{kid.name}</strong>
       {secret === null ? (
         <button
           type="button"
@@ -79,7 +89,9 @@ function KidRow({ kid, onSaid }: { kid: Kid; onSaid: (said: string) => void }) {
       )}
       {secret !== null && (
         <div className="paper-class__shown">
-          <span className="paper-class__secret">{secret}</span>
+          <span className="paper-class__secret" translate="no">
+            {secret}
+          </span>
           {asking ? (
             <div className="paper-class__ask" role="group" aria-label={`New secret for ${kid.name}?`}>
               <p>The old words will stop working.</p>
@@ -89,14 +101,20 @@ function KidRow({ kid, onSaid }: { kid: Kid; onSaid: (said: string) => void }) {
                 disabled={busy}
                 onClick={() => load(() => api.renewKidSecret(kid.id), `${kid.name} has new secret words.`)}
               >
-                Yes, new secret
+                {busy ? "Saving…" : "Yes, new secret"}
               </button>
-              <button type="button" className="paper-btn" disabled={busy} onClick={() => setAsking(false)}>
+              <button ref={keepButton} type="button" className="paper-btn" disabled={busy} onClick={() => setAsking(false)}>
                 Keep the old words
               </button>
             </div>
           ) : (
-            <button type="button" className="paper-btn" aria-label={`New secret for ${kid.name}`} onClick={() => setAsking(true)}>
+            <button
+              ref={newSecretButton}
+              type="button"
+              className="paper-btn"
+              aria-label={`New secret for ${kid.name}`}
+              onClick={() => setAsking(true)}
+            >
               New secret
             </button>
           )}
@@ -126,6 +144,12 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
   const [failed, setFailed] = useState<string | null>(null);
   // With a class already made, the form waits behind "Add another class"
   const [adding, setAdding] = useState(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  // "Add another class" goes away when pressed: the keyboard moves to the
+  // form it opened (never on page load, when nothing was pressed)
+  useEffect(() => {
+    if (adding) nameField.current?.focus();
+  }, [adding]);
 
   useEffect(() => {
     let current = true;
@@ -166,7 +190,8 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
 
   const makeClass = async (event: FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) return;
+    // Nothing typed: back to the field
+    if (!name.trim()) return nameField.current?.focus();
     const made = await save("new", () => api.makeClass({ name: name.trim(), grade }), (c) => `${c.name} is ready. Its class code is ${c.code.split("").join(" ")}.`);
     if (made) {
       setName("");
@@ -186,7 +211,9 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
             {c.name} <span className="paper-review__owner-count">Grade {c.grade}</span>
           </h3>
           <p className="paper-class__code-line">
-            Class code <span className="paper-class__code">{c.code}</span>
+            Class code <span className="paper-class__code" translate="no">
+              {c.code}
+            </span>
           </p>
           <p className="paper-review__owner-count">
             Kids sign in with this code, their name and their secret words.
@@ -224,6 +251,8 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
             <label htmlFor="new-class-name">Class name</label>
             <input
               id="new-class-name"
+              ref={nameField}
+              name="class-name"
               className="paper-join__input"
               value={name}
               maxLength={40}
@@ -235,6 +264,7 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
             <label htmlFor="new-class-grade">Grade</label>
             <select
               id="new-class-grade"
+              name="grade"
               className="paper-join__input"
               value={grade}
               onChange={(event) => setGrade(event.target.value as (typeof GRADES)[number])}
@@ -251,8 +281,8 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
               {FAILED}
             </p>
           )}
-          <button type="submit" className="paper-btn paper-btn--action" disabled={busy || !name.trim()}>
-            Make a class
+          <button type="submit" className="paper-btn paper-btn--action" disabled={busy}>
+            {busy ? "Saving…" : "Make a class"}
           </button>
         </form>
       )}

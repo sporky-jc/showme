@@ -60,7 +60,7 @@ describe("MyClass", () => {
     expect(screen.queryByLabelText("Class name")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Add another class" }));
-    expect(screen.getByLabelText("Class name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Class name")).toHaveFocus();
   });
 
   it("makes a class from a name and a grade", async () => {
@@ -69,7 +69,10 @@ describe("MyClass", () => {
       []
     );
     const make = await screen.findByRole("button", { name: "Make a class" });
-    expect(make).toBeDisabled();
+    // Nothing typed: nothing is sent, and the keyboard goes to the field
+    fireEvent.click(make);
+    expect(screen.getByLabelText("Class name")).toHaveFocus();
+    expect(requests).toHaveLength(1);
 
     fireEvent.change(screen.getByLabelText("Class name"), { target: { value: " Room 12 " } });
     fireEvent.change(screen.getByLabelText("Grade"), { target: { value: "5" } });
@@ -123,12 +126,15 @@ describe("MyClass", () => {
     fireEvent.click(await screen.findByRole("button", { name: "New secret for Brave Otter" }));
 
     const ask = screen.getByRole("group", { name: "New secret for Brave Otter?" });
+    // The keyboard lands on the safe answer, and goes back when it's given
+    expect(within(ask).getByRole("button", { name: "Keep the old words" })).toHaveFocus();
     expect(within(ask).getByText("The old words will stop working.")).toBeInTheDocument();
     expect(sent()).toEqual(["get /Admin/kids/kid-1/secret"]);
 
     fireEvent.click(within(ask).getByRole("button", { name: "Keep the old words" }));
     expect(screen.queryByRole("group", { name: "New secret for Brave Otter?" })).not.toBeInTheDocument();
     expect(screen.getByText("frog map tent")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New secret for Brave Otter" })).toHaveFocus();
 
     fireEvent.click(screen.getByRole("button", { name: "New secret for Brave Otter" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, new secret" }));

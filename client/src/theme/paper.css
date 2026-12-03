@@ -3228,7 +3228,7 @@ h3,
   font-size: 1.35rem;
 }
 
-.paper-join__input:focus {
+.paper-join__input:focus-visible {
   border-color: var(--paper-action-shadow);
   outline: 3px solid var(--paper-ink);
   outline-offset: 3px;
@@ -3315,6 +3315,7 @@ h3,
 .paper-class .paper-btn:disabled {
   opacity: 0.6;
   cursor: default;
+  transform: none;
 }
 
 .paper-class__ask {
