@@ -46,6 +46,13 @@ const profileSchema = new mongoose.Schema({
       partialFilterExpression: { email: { $type: "string" } },
     },
   },
+  // A kid's class (models/class.ts), and the three secret words they sign in
+  // with. The secret is stored readable on purpose, not hashed: the class's
+  // owner looks it up when a kid forgets it. It opens only a notebook with
+  // a picked name, no real name or email. Never read unless asked for
+  // (select: false), so it can't ride along in another answer.
+  classId: { type: mongoose.Schema.Types.ObjectId, ref: "Class", index: true },
+  secret: { type: String, select: false },
   // Profiles saved before roles existed get theirs from prepareProfiles
   role: {
     type: String,
