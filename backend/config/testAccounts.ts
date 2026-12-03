@@ -4,7 +4,8 @@
 // loading the login code and Google's sign-in library with it.
 
 // Every test account's id starts with this. Real accounts' ids are Google
-// account ids, which are all digits, so none can.
+// account ids, which are all digits, or kids' ids, which all start with
+// "kid-" (config/kidAccounts.ts), so none can.
 export const TEST_ACCOUNT_PREFIX = "test-";
 export const isTestAccount = (id: string | undefined) =>
   id?.startsWith(TEST_ACCOUNT_PREFIX) ?? false;

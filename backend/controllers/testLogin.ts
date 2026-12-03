@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { TECHNIQUES, TestLoginBody } from "../contract/api.js";
-import Profile from "../models/profile.js";
+import Profile, { type Role } from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import { messageOf } from "../utils/errors.js";
 import { startSession } from "./auth.js";
@@ -41,6 +41,7 @@ export {
 // one a test uses; only the id and email (built from the role) differ
 interface TestAccount {
   id: string;
+  role: Role;
   firstName: string;
   lastName: string;
   email: string;
@@ -52,6 +53,7 @@ const testStudent = (role: string): TestAccount => ({
   firstName: "Test",
   lastName: "Student",
   email: `test-${role}@showme.test`,
+  role: "googleStudent",
   isAdmin: false,
 });
 
@@ -61,6 +63,7 @@ const testAdmin = (role: string): TestAccount => ({
   firstName: "Test",
   lastName: "Admin",
   email: `test-${role}@showme.test`,
+  role: "grownUp",
   isAdmin: true,
 });
 

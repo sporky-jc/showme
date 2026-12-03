@@ -20,7 +20,7 @@ describe("the line test", () => {
   it("puts the smoke set on staging under made-up students, first names only", async () => {
     expect(await putLineTest("smoke")).toMatchObject({ put: SMOKE_SET.length });
     const students = await Profile.find({ email: { $regex: "linetest\\.example$" } }).lean();
-    expect(students.every((s) => s.email.endsWith(LINE_TEST_DOMAIN) && s.lastName === "Test")).toBe(true);
+    expect(students.every((s) => s.email?.endsWith(LINE_TEST_DOMAIN) && s.lastName === "Test")).toBe(true);
     const sentences = await Sentence.find({ GID: { $in: students.map((s) => s.id) } }).lean();
     expect(sentences.map((s) => s.show).sort()).toEqual(SMOKE_SET.map(({ row }) => DECIDE_SET[row].show).sort());
     expect(sentences.every((s) => !s.approved && !s.toRedo)).toBe(true);
