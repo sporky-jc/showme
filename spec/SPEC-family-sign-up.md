@@ -81,10 +81,10 @@ becomes the My kids page.
   parent or guardian, and I am an adult"), and a bot check.
 - Signing up makes a grown-up profile and its one family, with a code.
   A family has no name and no grade.
-- **A grown-up's profile holds only their Google account id.** No name and
-  no email are stored. (Nothing in V1 reads them, and it means a child who
-  ticks the box stores nothing personal either.) The owner's own profile
-  keeps its email: the owner check needs it.
+- **A grown-up's profile holds their Google account id and their email,
+  and no name.** The email is there for one reason: so the owner can
+  reach a parent when it matters (a worrying sentence, a paused family,
+  a problem with the account). Nothing shows it to anyone but the owner.
 - An unknown Google account that didn't come through the sign-up page
   stores nothing and reads: "No account yet. Grown-ups can sign up. Got a
   slip? Tap 'I have my slip'."
@@ -154,7 +154,6 @@ After a kid's first slip sign-in on a device, one question:
 While signed in, a kid's menu has:
 
 - Their whole picked name, so they can see whose notebook is open.
-- "My slip": their own code, name and secret words, to copy down.
 - "Let someone else write": back to "Who's writing?". The device still
   knows them.
 - "Forget me on this computer": asks first ("You will need your slip to
@@ -166,6 +165,10 @@ name, usable when nobody is signed in.
 
 "I forgot", on the join screens: "Ask your grown-up. They can see your
 slip on My kids, or get you a number."
+
+A kid can't look up their own secret words: only their grown-up can. A
+kid alone who has lost both the device and the slip waits for a grown-up's
+number, which a grown-up can get from any phone.
 
 What ends a kid's sign-ins on every device: "New secret", removing the
 kid, pausing the family, and the move from Google. Nothing a kid or a
@@ -259,7 +262,7 @@ working. Everything is off unless the `classCodes` flag is on.
 | 10 | `writing-budget` | The daily writing budget for each family. | 3 |
 | 11 | `join-screens` | "I have my slip" (the one coral button): code, name, words. "I'm a grown-up" shows Google; no One Tap. "I forgot". The Welcome page's button follows. | 4 |
 | 12 | `who-is-writing` | "Who's writing?", the family-device question, tap your name, "Forget" on a name. | 5, 11 |
-| 13 | `kid-menu` | The whole picked name, "My slip", "Let someone else write", "Forget me on this computer"; no Log out for kids. | 12 |
+| 13 | `kid-menu` | The whole picked name, "Let someone else write", "Forget me on this computer"; no Log out for kids. | 12 |
 | 14 | `grown-up-number` | "Get a number for your kid" and "I have a number from my grown-up". | 9, 12 |
 | 15 | `pause-family` | The family tag in the queue, pause and unpause. | 3 |
 | 16 | `remove` | Remove a kid; delete my account. | 9 |
@@ -275,7 +278,8 @@ working. Everything is off unless the `classCodes` flag is on.
    reaches the Write page.
 3. A kid's profile holds a picked name, an app-made id, its family and its
    secret words, and no email, last name or grade. A parent's profile
-   holds a Google account id and no name or email.
+   holds a Google account id and an email, and no name. No answer a
+   parent or kid can get holds any parent's email.
 4. A parent's requests reach only their own family. A parent can't open
    the Teacher page or any `/Admin` route, and can't save a sentence.
 5. A parent can't add a 7th kid, even with requests sent at once. Sign-up
@@ -363,9 +367,8 @@ plain words, as the files around them do.
 
 - **A brother or sister can tap the wrong name** on a family device and
   write as the other. There is no private mode in V1.
-- **"My slip" shows a signed-in kid their secret words.** It is what lets
-  a kid alone recover on a new device; it also means whoever is in on a
-  family device can read them.
+- **A kid can't see their own secret words.** A kid alone with no device
+  that knows them and no slip has to reach a grown-up.
 - **A brother or sister can press "Forget"** on another's name. That kid
   then needs a slip or a number.
 - **A device where the grown-up's Google account is signed in** lets a kid
@@ -374,7 +377,9 @@ plain words, as the files around them do.
 - **Typing wrong words can still slow a kid**: by a brother or sister on
   the same device (5 minutes at a time), or by anyone with the code on a
   new device (an hour at a time). A grown-up's number gets past both.
-- **Storing no parent email** means the owner can't write to parents.
+- **A child who ticks the parent box** with their own Google account
+  stores that account's email. The box and its wording are the only
+  guard.
 - **Someone with about 50 Google accounts a day** could keep sign-up
   closed. The owner can raise the ceiling.
 - **Deleting a kid deletes approved sentences** from the gallery too.
@@ -396,10 +401,11 @@ plain words, as the files around them do.
 
 ## Open questions
 
-1. **Storing no parent name or email.** New in this draft, from the
-   review. It keeps a child who ticks the box from storing anything
-   personal, and costs the owner any way to reach parents. Keep it?
-2. **"My slip" for a signed-in kid.** New in this draft. Keep it?
+1. **A parent's email is stored, their name is not.** Recommended, for the
+   owner to confirm. The other choice is to store neither, which leaves
+   the owner no way to reach a parent.
+2. **No "My slip" for kids.** Recommended, for the owner to confirm. The
+   other choice lets a signed-in kid read their own secret words.
 3. **The device cookie** lasts up to a year on a kid's device and holds
    only app-made ids. For the lawyer.
 4. **The parent-or-guardian box.** A tick can't prove age. For the lawyer.

@@ -34,7 +34,8 @@ Every task ends the same way, so it isn't repeated below:
   press does.
 - **One family per grown-up**, stored in the existing `Class` collection,
   with no name or grade.
-- **A grown-up's profile holds only a Google account id.**
+- **A grown-up's profile holds a Google account id and an email, no
+  name.** No answer a parent or kid can get holds a parent's email.
 - **The family routes live at `/Family`**, for role `grownUp`.
 - **Counts that guard anything live in the database**, never in a
   server's memory.
@@ -113,8 +114,8 @@ joins with a slip.
 
 - [ ] **6. `grown-up-sign-up`** (M). Sign-up makes a grown-up and their
   family.
-  - Done when: sign-up with the box ticked stores a profile holding only
-    the Google account id, and its family; without the box, or outside
+  - Done when: sign-up with the box ticked stores a profile holding the
+    Google account id and email and no name, and its family; without the box, or outside
     the sign-up page, an unknown account stores nothing; a known account
     is just signed in; a Google student with no sentences who signs up
     becomes a grown-up, one with sentences does not; with the flag off
@@ -177,8 +178,8 @@ shows the secret.
   - Files: `client/src/pages/Login.tsx`, a new component,
     `client/src/api/index.ts`, `client/src/theme/paper.css`.
 - [ ] **13. `kid-menu`** (S). What a signed-in kid's menu holds.
-  - Done when: it shows the whole picked name, "My slip", "Let someone
-    else write" and "Forget me on this computer" (which asks first); kids
+  - Done when: it shows the whole picked name, "Let someone else write"
+    and "Forget me on this computer" (which asks first); kids
     have no "Log out"; neither of the two ever signs a kid out on another
     device.
   - Check: `client/src/components/NavbarComp.test.tsx`,
@@ -252,5 +253,5 @@ owner decides when to turn `classCodes` on in production.
 
 ## Open questions
 
-See the spec. Two need the owner before task 6: storing no parent name or
-email, and "My slip".
+See the spec. Two recommendations wait for the owner's yes: a parent's
+email is stored and their name is not; kids get no "My slip".
