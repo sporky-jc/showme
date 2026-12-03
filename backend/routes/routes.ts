@@ -36,7 +36,6 @@ import { Features } from "../contract/api.js";
 import { answer } from "../utils/answer.js";
 import admin from "../middlewares/admin.js";
 import {
-  classCodeRateLimit,
   classesRateLimit,
   decisionsRateLimit,
   likesRateLimit,
@@ -71,9 +70,10 @@ router.post("/auth", googleAuth); // Google authentication route
 // Login for automated browser tests; only works on staging (see controllers/testLogin.ts)
 router.post("/auth/test", testLoginRateLimit, testLogin);
 // Kids' sign-in with a class code (controllers/kidLogin.ts): only while the
-// classCodes feature is on
-router.post("/auth/class", classCodesOn, classCodeRateLimit, findClass);
-router.post("/auth/kid", classCodesOn, classCodeRateLimit, kidLogin);
+// classCodes feature is on. No request limit of their own: one shared by
+// everyone would let anyone shut every kid out (see kidLogin.ts).
+router.post("/auth/class", classCodesOn, findClass);
+router.post("/auth/kid", classCodesOn, kidLogin);
 
 // Route for create/update/fetch user sentences
 router.get("/MyPage", auth, getUserSentences);

@@ -218,6 +218,24 @@ describe("a kid's secret words", () => {
     expect(res.body.secret).not.toBe(old);
     expect((await as(owner).get(`/Admin/kids/${kid.id}/secret`)).body).toEqual(res.body);
     expect((await Profile.findOne({ id: kid.id }).lean())?.tokenVersion).toBe(1);
+  });
+
+  it("made new also clear any wait that wrong tries left", async () => {
+    const { owner, kid } = await classWithKid();
+    const soon = new Date(Date.now() + 60_000);
+    await Profile.updateOne({ id: kid.id }, { $set: { wrongTries: 9, tryAgainAt: soon, knownWrongTries: 4, knownTryAgainAt: soon } });
+
+    await as(owner).post(`/Admin/kids/${kid.id}/secret`);
+
+    const saved = await Profile.findOne({ id: kid.id }).lean();
+    expect(saved).toMatchObject({ wrongTries: 0, knownWrongTries: 0 });
+    expect(saved).not.toHaveProperty("tryAgainAt");
+    expect(saved).not.toHaveProperty("knownTryAgainAt");
+  });
+
+  it("can be made new, and then the kid's old login no longer works", async () => {
+    const { owner, kid } = await classWithKid();
+    await as(owner).post(`/Admin/kids/${kid.id}/secret`);
     // The kid's old login no longer works
     expect((await as({ id: kid.id }).get("/Login")).status).toBe(401);
   });

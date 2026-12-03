@@ -3,9 +3,18 @@ import request from "supertest";
 import app from "../app.js";
 import Class from "../models/class.js";
 import Profile from "../models/profile.js";
-import { CLASS_CODE_REQUESTS_PER_MINUTE } from "../middlewares/rateLimit.js";
-import { LONGEST_WAIT_SECONDS, NO_CLASS, TOO_SOON, WRONG_WORDS, waitSecondsAfter } from "../controllers/kidLogin.js";
-import { createAdmin, createUser, fieldsOf, tokenFromLogin } from "./helpers.js";
+import { KNOWN_KIDS_COOKIE, MAX_KNOWN_KIDS } from "../config/session.js";
+import {
+  LONGEST_KNOWN_WAIT_SECONDS,
+  LONGEST_WAIT_SECONDS,
+  NO_CLASS,
+  TOO_SOON,
+  WRONG_WORDS,
+  waitSecondsAfter,
+} from "../controllers/kidLogin.js";
+import jwt from "jsonwebtoken";
+import { jwtSecret } from "../config/session.js";
+import { createAdmin, createUser, fieldsOf, tokenFor, tokenFromLogin } from "./helpers.js";
 
 // Kids sign in with a class code, their picked name and their secret words:
 // POST /auth/class, then POST /auth/kid. Only while the classCodes feature
@@ -22,8 +31,16 @@ const setUp = async () => {
   return { owner, room, otter };
 };
 const findClass = (code: unknown) => request(app).post("/auth/class").send({ code } as object);
-const signIn = (secret: unknown, kidId: unknown = OTTER, code: unknown = "BCD234") =>
-  request(app).post("/auth/kid").send({ code, kidId, secret } as object);
+const signIn = (secret: unknown, kidId: unknown = OTTER, code: unknown = "BCD234", cookie = "") =>
+  request(app).post("/auth/kid").set("Cookie", cookie).send({ code, kidId, secret } as object);
+// The known_kids cookie a response set, as a browser would send it back
+const knownCookie = (res: request.Response) => {
+  const cookie = res.get("Set-Cookie")?.find((c) => c.startsWith(`${KNOWN_KIDS_COOKIE}=`));
+  if (!cookie) throw new Error("The response didn't set a known_kids cookie");
+  return cookie.split(";")[0];
+};
+// On a device the kid has signed in on before
+const onKnownDevice = async (kidId = OTTER, secret = "frog map tent") => knownCookie(await signIn(secret, kidId));
 const stored = async (id = OTTER) => (await Profile.findOne({ id }).lean())!;
 
 beforeEach(() => vi.stubEnv("FEATURES", "classCodes"));
@@ -74,14 +91,11 @@ describe("POST /auth/class", () => {
     }
   );
 
-  it("takes only so many requests a minute from everyone together", async () => {
+  it("has no request limit that everyone shares, so nobody can shut the kids out", async () => {
     await setUp();
-    for (let i = 0; i < CLASS_CODE_REQUESTS_PER_MINUTE; i++) await findClass("XXXXXX");
+    await Promise.all(Array.from({ length: 700 }, () => findClass("XXXXXX")));
 
-    const res = await findClass("BCD234");
-
-    expect(res.status).toBe(429);
-    expect(res.body).toEqual({ message: "Too many sign-ins right now. Wait a minute, then try again." });
+    expect((await findClass("BCD234")).status).toBe(200);
   }, 30_000);
 });
 
@@ -135,10 +149,11 @@ describe("POST /auth/kid", () => {
   });
 });
 
-describe("wrong secret words", () => {
-  it("waits 5 seconds after the third, then longer, and never more than a minute", () => {
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 50].map(waitSecondsAfter)).toEqual([0, 0, 5, 10, 20, 40, 60, 60, 60]);
-    expect(LONGEST_WAIT_SECONDS).toBe(60);
+describe("wrong secret words, on a device the kid hasn't used", () => {
+  it("wait 5 seconds after the third, then longer, and never more than an hour", () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map((n) => waitSecondsAfter(n))).toEqual([0, 0, 5, 10, 20, 40, 80]);
+    expect([12, 13, 50, 5000].map((n) => waitSecondsAfter(n))).toEqual([2560, 3600, 3600, 3600]);
+    expect(LONGEST_WAIT_SECONDS).toBe(3600);
   });
 
   it("slow the kid's next try down, even a right one, and never lock them out", async () => {
@@ -203,5 +218,98 @@ describe("wrong secret words", () => {
     expect(checked).toBeLessThanOrEqual(3);
     expect(answers.filter((res) => res.status === 429)).toHaveLength(25 - checked);
     expect((await stored()).wrongTries).toBe(checked);
+  });
+});
+
+describe("a device the kid has signed in on before", () => {
+  it("is remembered with a cookie that is no login", async () => {
+    await setUp();
+
+    const res = await signIn("frog map tent");
+
+    const cookie = res.get("Set-Cookie")?.find((c) => c.startsWith(`${KNOWN_KIDS_COOKIE}=`));
+    expect(cookie).toMatch(/HttpOnly/);
+    expect(cookie).toMatch(/Secure/);
+    expect(cookie).toMatch(/Max-Age=31536000/);
+    // It holds the kid's id and nothing else about them, and can't be used as a login
+    const payload = JSON.parse(Buffer.from(knownCookie(res).split(".")[1], "base64url").toString());
+    expect(payload).toMatchObject({ use: "known-kids", kids: [OTTER] });
+    const asLogin = `session=${knownCookie(res).slice(KNOWN_KIDS_COOKIE.length + 1)}`;
+    expect((await request(app).get("/Login").set("Cookie", asLogin)).status).toBe(401);
+  });
+
+  it("isn't slowed down by wrong tries sent from anywhere else", async () => {
+    await setUp();
+    const device = await onKnownDevice();
+    for (let i = 0; i < 3; i++) await signIn("no no no");
+    expect((await signIn("frog map tent")).status).toBe(429);
+
+    const res = await signIn("frog map tent", OTTER, "BCD234", device);
+
+    expect(res.status).toBe(200);
+    // The wait other devices earned still stands for them
+    expect((await signIn("frog map tent")).status).toBe(429);
+  });
+
+  it("has a count of its own, with a wait of 5 minutes at most", async () => {
+    await setUp();
+    const device = await onKnownDevice();
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-02T18:00:00Z") });
+
+    for (let i = 0; i < 3; i++) await signIn("no no no", OTTER, "BCD234", device);
+    expect((await signIn("frog map tent", OTTER, "BCD234", device)).body).toEqual({ message: TOO_SOON, waitSeconds: 5 });
+    // Other devices aren't slowed by it either
+    expect((await signIn("frog map tent")).status).toBe(200);
+
+    for (let i = 0; i < 20; i++) {
+      vi.setSystemTime((await stored()).knownTryAgainAt!);
+      expect((await signIn("no no no", OTTER, "BCD234", device)).status).toBe(401);
+    }
+    expect((await stored()).knownTryAgainAt!.getTime() - Date.now()).toBe(LONGEST_KNOWN_WAIT_SECONDS * 1000);
+    expect(LONGEST_KNOWN_WAIT_SECONDS).toBe(300);
+
+    vi.setSystemTime((await stored()).knownTryAgainAt!);
+    expect((await signIn("frog map tent", OTTER, "BCD234", device)).status).toBe(200);
+  });
+
+  it("knows each kid who signed in on it, and only them", async () => {
+    await setUp();
+    const afterOtter = await onKnownDevice();
+    const both = knownCookie(await signIn("sun jet pond", FOX, "BCD234", afterOtter));
+    for (let i = 0; i < 3; i++) {
+      await signIn("no no no");
+      await signIn("no no no", FOX);
+    }
+
+    expect((await signIn("frog map tent", OTTER, "BCD234", both)).status).toBe(200);
+    expect((await signIn("sun jet pond", FOX, "BCD234", both)).status).toBe(200);
+    // A device that only knows Otter is like any other device for Fox
+    expect((await signIn("sun jet pond", FOX, "BCD234", afterOtter)).status).toBe(429);
+  });
+
+  it.each([
+    ["a made-up cookie", `${KNOWN_KIDS_COOKIE}=${Buffer.from(JSON.stringify({ kids: [OTTER] })).toString("base64url")}`],
+    ["a cookie signed with another secret", () => `${KNOWN_KIDS_COOKIE}=${jwt.sign({ kids: [OTTER] }, "not-our-secret")}`],
+    ["a login token in its place", () => `${KNOWN_KIDS_COOKIE}=${tokenFor({ id: OTTER })}`],
+  ])("doesn't take %s for one", async (_what, cookie) => {
+    await setUp();
+    for (let i = 0; i < 3; i++) await signIn("no no no");
+
+    const res = await signIn("frog map tent", OTTER, "BCD234", typeof cookie === "string" ? cookie : cookie());
+
+    expect(res.status).toBe(429);
+  });
+
+  it("keeps only so many kids, newest first", async () => {
+    await setUp();
+    const many = Array.from({ length: MAX_KNOWN_KIDS + 5 }, (_, i) => `kid-${String(i).padStart(8, "0")}-0000-0000-0000-000000000000`);
+    const full = `${KNOWN_KIDS_COOKIE}=${jwt.sign({ use: "known-kids", kids: many }, jwtSecret())}`;
+
+    const res = await signIn("frog map tent", OTTER, "BCD234", full);
+
+    const payload = JSON.parse(Buffer.from(knownCookie(res).split(".")[1], "base64url").toString());
+    expect(payload.kids).toHaveLength(MAX_KNOWN_KIDS);
+    expect(payload.kids[0]).toBe(OTTER);
+    expect(payload.kids[1]).toBe(many[0]);
   });
 });

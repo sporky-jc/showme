@@ -54,9 +54,13 @@ const profileSchema = new mongoose.Schema({
   classId: { type: mongoose.Schema.Types.ObjectId, ref: "Class", index: true },
   secret: { type: String, select: false },
   // Wrong secret words in a row, and when the next try may be checked
-  // (controllers/kidLogin.ts): a short wait, never a lock
+  // (controllers/kidLogin.ts): a wait, never a lock. Counted apart for
+  // devices this kid has signed in on before ("known"), so wrong tries from
+  // anywhere else can't keep the kid out of a device they use.
   wrongTries: { type: Number, default: 0 },
   tryAgainAt: { type: Date },
+  knownWrongTries: { type: Number, default: 0 },
+  knownTryAgainAt: { type: Date },
   // Profiles saved before roles existed get theirs from prepareProfiles
   role: {
     type: String,

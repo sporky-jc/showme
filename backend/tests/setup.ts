@@ -3,7 +3,6 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { logger } from "firebase-functions/logger";
 import {
-  classCodeRateLimitStore,
   classesRateLimitStore,
   decisionsRateLimitStore,
   likesRateLimitStore,
@@ -39,7 +38,6 @@ afterEach(async () => {
   const collections = await db.collections();
   await Promise.all(collections.map((c) => c.deleteMany({})));
   // Likewise the rate limits' request counts
-  await classCodeRateLimitStore.resetAll();
   await classesRateLimitStore.resetAll();
   await likesRateLimitStore.resetAll();
   await lookRateLimitStore.resetAll();

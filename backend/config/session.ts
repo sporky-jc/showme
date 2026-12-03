@@ -14,6 +14,17 @@ export const sessionCookieOptions: CookieOptions = {
   path: "/", // sent with every request to our site
 };
 
+// A second cookie, for kids who sign in with a class code
+// (controllers/kidLogin.ts): which kids have signed in on this device
+// before. It holds only their app-made ids, signed like a login token, and
+// is used for one thing: wrong tries sent from other devices don't slow a
+// kid down on a device they have used. It is not a login: it starts no
+// session, and logging out leaves it.
+export const KNOWN_KIDS_COOKIE = "known_kids";
+export const KNOWN_KIDS_SECONDS = 365 * 24 * 60 * 60; // 1 year
+// A shared school device may be used by a few classes
+export const MAX_KNOWN_KIDS = 120;
+
 // The secret that signs and checks login tokens (JWT_SECRET, from .env).
 // Read each time, not once at startup, so tests can set their own. Without
 // one, signing or checking a token fails (as the library itself would).
