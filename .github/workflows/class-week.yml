@@ -1,26 +1,26 @@
 name: Class week on staging
 
-# Stage 4 (spec/SPEC-line-testing.md): a made-up class of 25 writes the
-# held-out sentences over 5 school days, and a made-up teacher decides at
-# 11am and 3pm Pacific, so the review line reads them as it would a real
-# class's (backend/reviewer/eval/classWeek.ts). Every 30 minutes in school
-# hours a "tick" does whatever is due; a run GitHub skips or delays is
+# Stage 4 (spec/SPEC-line-testing.md): 40 made-up kids write the held-out
+# sentences at home over 7 days, at any hour, and a made-up look-over
+# decides at 8pm Pacific, so the review line reads them as it would real
+# kids' (backend/reviewer/eval/classWeek.ts). Every 30 minutes, day and
+# night, a "tick" does whatever is due; a run GitHub skips or delays is
 # caught up by the next one, and Claude's daily check is the backup. Each
 # run's summary has the report so far (classWeekReport.ts).
 #
-#   start + date   plan a new week from that Monday (refused while one is there)
+#   start + date   plan a new week of 7 days from that date (refused while one is there)
 #   tick           do whatever is due now (what the schedule runs)
 #   report         the report so far
-#   clear          take the class away again
+#   clear          take the made-up kids away again
 #
 # Staging only: its database login can only reach the practice database
 # (ShowME-dev), and the script refuses the production one. Nothing happens
 # on a tick when no week is planned.
 on:
   schedule:
-    # Every 30 minutes, 15:00 to 23:30 UTC on weekdays: 7am to 3:30pm
-    # Pacific in winter (an hour later in summer)
-    - cron: '*/30 15-23 * * 1-5'
+    # Every 30 minutes, around the clock, every day: kids write at night
+    # and at weekends too
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       action:
@@ -33,7 +33,7 @@ on:
           - clear
         default: report
       start:
-        description: For "start", the Monday it starts (YYYY-MM-DD)
+        description: For "start", the first of the 7 days (YYYY-MM-DD)
         type: string
         default: ''
 
