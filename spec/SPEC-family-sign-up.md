@@ -1,6 +1,6 @@
 # Spec: Parents sign up their kids — V1
 
-Status: proposed (fifth draft, after three rounds of independent review; the third round cut what was over-built)
+Status: approved by the owner on 2026-12-03 (fifth draft, after three rounds of independent review)
 
 ## Objective
 
@@ -512,18 +512,14 @@ the risk:
 
 ## Open questions
 
-1. **No lock number on My kids.** Recommended after the third review, for
-   the owner to confirm. The other choice is a stricter lock: three more
-   pull requests, a number for every parent to remember, and it still
-   can't stop a kid who waits out a reset.
-2. **The device cookie** lasts up to a year on a kid's device and holds
+1. **The device cookie** lasts up to a year on a kid's device and holds
    only app-made ids. For the lawyer.
-3. **The parent-or-guardian box and the birth-year question.** Neither
+2. **The parent-or-guardian box and the birth-year question.** Neither
    proves age. For the lawyer.
-4. **The bot check.** Turnstile's current terms and free allowance are
+3. **The bot check.** Turnstile's current terms and free allowance are
    not checked, and it loads an outside script on the sign-up page.
-5. **What a kid types stays the largest gap**: a child can write their own
+4. **What a kid types stays the largest gap**: a child can write their own
    name or school in a sentence. Nothing in V1 changes that.
 
 Settled by the owner: a parent's email is stored and their name is not;
-kids get no "My slip".
+kids get no "My slip"; My kids has no lock number in V1.

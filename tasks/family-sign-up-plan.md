@@ -1,7 +1,7 @@
 # Implementation Plan: Parents sign up their kids — V1
 
-Source spec: `spec/SPEC-family-sign-up.md` (proposed; nothing here starts
-until the owner approves it).
+Source spec: `spec/SPEC-family-sign-up.md` (approved by the owner on
+2026-12-03).
 
 ## Overview
 
@@ -326,5 +326,4 @@ owner decides when to turn `classCodes` on in production.
 
 ## Open questions
 
-See the spec. One needs the owner before task 7: no lock number on My
-kids.
+None that block the build. The spec lists what is for the owner's lawyer.
