@@ -25,6 +25,7 @@ import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { readSuggestionSource } from "../models/reviewerSwitch.js";
 import { lineSuggestionsFor } from "../reviewer/lineSuggestions.js";
 import { ReviewDecision } from "../models/reviewDecisions.js";
+import { newWordsUpdate, saveDecision } from "../models/sentenceWrites.js";
 import { logger } from "firebase-functions/logger";
 import { aiHighlightsShown } from "../models/ownerSettings.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
@@ -190,30 +191,11 @@ export const editUserSentence = async (req: Request, res: Response) => {
     const tell = tellForTitle(title);
     // Replace it in one write: reading it, changing it and saving it would
     // leave a gap in which a reviewer's approval could land and then stay on
-    // the new words (Mongoose saves only the fields it sees change). It goes
-    // back to waiting, with a new date (so a reviewer's page showing the old
-    // words is now out of date, see ReviewBody), and its likes start again
-    // from the 1 like for passing review once approved (see
-    // controllers/likes.ts): they were for the old text. So does its tip:
-    // it was about the old words.
+    // the new words (Mongoose saves only the fields it sees change). What it
+    // sets: models/sentenceWrites.ts.
     const updateSentence = await Sentence.findOneAndUpdate(
       { GID: req.userId, title: title },
-      {
-        $set: {
-          show,
-          ...(tell === undefined ? {} : { tell }),
-          createdAt: new Date(),
-          toRedo: false,
-          approved: false,
-          likedBy: [],
-        },
-        // ... and when the reviewer last tried and failed (its new words go
-        // in line with the other new sentences, reviewer/queue.ts)
-        // ... and when a teacher decided it: it's waiting again
-        // ... and its look: it waits to be approved again
-        // ... and its sense highlights: found again once it's re-approved
-        $unset: { tip: "", lastTriedAt: "", decidedAt: "", look: "", senseTags: "", taggedShow: "" },
-      },
+      newWordsUpdate(show, tell),
       { new: true }
     );
 
@@ -505,49 +487,15 @@ export const updatePendingApprovalSentences = async (
       return res.status(409).json({ message: REVIEW_STALE });
     }
 
-    // One write, matching the stored date exactly as stored (the database
-    // driver, unlike Mongoose, doesn't turn text dates into real ones), so
-    // nothing can change the sentence between the check above and the update
-    const { matchedCount } = await Sentence.collection.updateOne(
-      {
-        _id: new Types.ObjectId(sentence._id),
-        ...(isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {}),
-        approved: false,
-        toRedo: false,
-        createdAt: stored.createdAt ?? { $exists: false },
-        // The words read above are the words decided on (recorded below)
-        show: stored.show,
-      },
-      // approve (with the praise tip), or "redo" (with the tip the reviewer
-      // chose, or none), the only other decision the contract allows
-      // (and when, for the Teacher page's recent decisions). A "redo" counts
-      // one more send-back for this sentence (redoCount, models/sentences.ts).
-      status === "approve"
-        ? { $set: { approved: true, toRedo: false, tip: PRAISE, decidedAt: new Date() } }
-        : tip
-          ? { $set: { approved: false, toRedo: true, tip, decidedAt: new Date() }, $inc: { redoCount: 1 } }
-          : {
-              $set: { approved: false, toRedo: true, decidedAt: new Date() },
-              $unset: { tip: "" },
-              $inc: { redoCount: 1 },
-            }
-    );
-    if (matchedCount === 0) {
+    // One write, matching the stored date and words exactly as read, then
+    // the decision's record for the shadow report (models/sentenceWrites.ts)
+    const saved = await saveDecision({ _id: sentence._id, createdAt: stored.createdAt, show: stored.show }, status, tip, {
+      only: isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {},
+      onRecordError: (error) => logger.warn(`Could not record a teacher's decision: ${messageOf(error)}`, { sentence: sentence._id }),
+    });
+    if (!saved) {
       // It changed between the check and the update
       return res.status(409).json({ message: REVIEW_STALE });
-    }
-
-    // Kept for the shadow report (models/reviewDecisions.ts). The decision
-    // has already been made, so a failure here is only logged.
-    try {
-      await ReviewDecision.create({
-        sentence: sentence._id,
-        show: stored.show,
-        status,
-        tip: status === "approve" ? PRAISE : (tip ?? null),
-      });
-    } catch (error) {
-      logger.warn(`Could not record a teacher's decision: ${messageOf(error)}`, { sentence: sentence._id });
     }
 
     // send back the updated queue, newest first
