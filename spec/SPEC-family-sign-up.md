@@ -1,6 +1,6 @@
 # Spec: Parents sign up their kids — V1
 
-Status: proposed (fourth draft: two rounds of independent review, then the trades fixed where they can be)
+Status: proposed (fifth draft, after three rounds of independent review; the third round cut what was over-built)
 
 ## Objective
 
@@ -83,7 +83,6 @@ becomes the My kids page.
   on that device for a day, whatever year is typed next.
 - Then Google's button, a box to tick ("I am this child's parent or
   guardian"), and a bot check.
-- Then the grown-up picks a **lock number** (4 digits) for My kids.
 - Signing up makes a grown-up profile and its one family, with a code.
   A family has no name and no grade.
 - **A grown-up's profile holds their Google account id and their email,
@@ -93,11 +92,11 @@ becomes the My kids page.
 - An unknown Google account that didn't come through the sign-up page
   stores nothing and reads: "No account yet. Grown-ups can sign up. Got a
   slip? Tap 'I have my slip'."
-- A Google account the site already knows is just signed in, and plain
-  sign-in never changes what it is. One case only changes it: a Google
-  student with no sentences who goes through the sign-up page, box ticked
-  and bot check passed, becomes a grown-up. A student with sentences
-  stays a student.
+- A Google account the site already knows is just signed in. Signing in
+  or signing up never changes what an existing profile is: a student
+  stays a student. If one of them is really a parent, the owner presses
+  "This one is a parent" on the "Still signing in with Google" list,
+  which also deletes the name held for them.
 - While any of today's Google students is still unmoved, the pop-up keeps
   a plain link, "I sign in with Google", so they get in exactly as today
   without pressing "I'm a grown-up".
@@ -110,15 +109,7 @@ becomes the My kids page.
 
 ### My kids
 
-One page, for the grown-up's own family only.
-
-**It is locked.** Opening My kids asks for the grown-up's lock number,
-once each time they sign in. So on a family computer that knows the
-grown-up's Google account, a kid who gets through Google still can't see
-secrets, renew them, remove a kid or delete the account. Wrong tries
-slow the next try, as with secret words. "I forgot my lock number" sets
-a new one that starts working after 24 hours; until then My kids says a
-new one is waiting and lets the grown-up cancel it.
+One page, for the grown-up's own family only:
 
 On the page:
 
@@ -138,33 +129,43 @@ On the page:
   a brother or sister.
 - "New secret", "New code" and removing a kid each warn first: "Old slips
   stop working."
+- Removing a kid and "Delete my account" take 7 days to happen, show as
+  waiting on the page, and can be cancelled there. So a press made by
+  mistake, or by a kid who got into the page, doesn't destroy anything.
+- One honest line: "Use My kids on your own phone. On a device that knows
+  your Google account, a kid could open this page."
 
 ### A kid gets in
 
 Sessions stay one hour for everyone, as today. What makes it easy is the
 **device cookie**: a signed cookie listing the kids this device knows.
 
-- An entry holds a kid's app-made id and a one-use pass. Nothing else:
-  the family and its code are looked up from the kid, never stored on
-  the device. The server keeps, on the kid's profile, the list of
-  devices that know them (10 at most), each with its current pass and
-  the date it lasts until.
-- Tapping a name starts a normal one-hour session if the pass is the
-  current one for that device, its date is ahead, and the family isn't
-  paused. The tap then swaps the pass for a new one and moves the date
-  out again.
-- **A copied cookie stops working.** Once the real device taps again, an
-  old copy holds an old pass. If an old pass is ever used (after a
-  minute's grace for two tabs at once), that kid is signed out on every
-  device on the spot, and My kids tells the grown-up.
+- An entry holds a kid's app-made id and a long random key made for that
+  device. Nothing else: the family and its code are looked up from the
+  kid, never stored on the device. The server keeps, on the kid's
+  profile, the list of devices that know them (10 at most), each with a
+  scrambled copy of its key and the date it lasts until.
+- Tapping a name starts a normal one-hour session if the key matches one
+  on the kid's list, its date is ahead, and the family isn't paused. It
+  then moves the date out again.
+- "Sign out on every device" empties the kid's list, so every device's
+  key stops working at once.
 - An entry a grown-up's number made lasts a year from its last use. One a
   kid made by answering the question lasts 30 days from its last use.
 - A device knows 8 kids at most.
-- **A kid isn't thrown out every hour.** When a session runs out on a
-  device that knows the kid, the site quietly starts a new one and sends
-  the save again. On any other device it keeps the words on the page,
-  asks for the secret words, and then sends the save. A kid never loses a
-  sentence to a sign-in.
+- **A kid isn't thrown out every hour, and never loses a sentence.**
+  - On a device that knows the kid, when a session runs out the site
+    quietly starts a new one and sends the save again.
+  - A kid whose notebook is kept private, or who is on a device that
+    doesn't know them, is asked for their secret words once the hour is
+    up. Their words stay on the page, and the save goes through after.
+  - What a kid has typed and not yet saved is kept on the device until a
+    save succeeds, so it survives a closed page or a sign-in that was
+    ended on purpose ("New secret", pause). That kid reads: "Ask your
+    grown-up to get you back in. Your words are safe here."
+  - Every save says which kid it is from, and the server refuses one that
+    doesn't match who is signed in. So with two kids in two tabs, one
+    kid's sentence can never land in the other's notebook.
 - The sign-in, tap, number and forget requests are accepted only as the
   site's own (JSON only, and the request must come from the site), so
   another website can't change what a device knows.
@@ -174,13 +175,15 @@ The ways in, easiest first:
 1. **Tap your name.** "Who's writing?" shows a button for each kid the
    device knows. Most days this is all a kid does. (A kid whose notebook
    is kept private also types their secret words.)
-2. **A number from your grown-up.** On My kids, the grown-up ticks which
-   kids (all of them to start) and gets a 6-digit number that works once
-   and lasts 30 minutes. On the kids' device: "I have a number from my
-   grown-up", then the code (skipped if the device already knows a kid of
-   that family), then the number. The device now knows those kids, and nobody typed a secret
-   word. This is also how a grown-up sets a device up for the first time,
-   from their own phone.
+2. **A number from your grown-up.** On My kids, the grown-up picks one of
+   two and gets a 6-digit number that works once and lasts 30 minutes:
+   "Just this once" (one kid gets in, and the device remembers nothing:
+   for a school, library or friend's computer) or "This is our device"
+   (the kids they tick are known there from now on). On the kids' device:
+   "I have a number from my grown-up", then the code (skipped if the
+   device already knows a kid of that family), then the number. Nobody
+   types a secret word. "This is our device" is also how a grown-up sets
+   a device up for the first time, from their own phone.
 3. **Your slip.** "I have my slip": the code, tap your name, type your
    secret words. For a new device with no grown-up near.
 
@@ -193,6 +196,9 @@ After a kid's first slip sign-in on a device, one question:
   question without answering counts as "No".
 
 (A number from a grown-up skips the question: the grown-up chose.)
+
+"Who's writing?" gets its names from the server, which reads the device
+cookie: the page itself can't.
 
 While signed in, a kid's menu has:
 
@@ -246,18 +252,21 @@ So the owner is never the bottleneck:
   Teacher page, with no deploy.
 - **A daily writing budget for each kid**, counted in the database: 10
   saves a day, and 5 a day until the kid's family has had a sentence
-  approved. New families together share one more daily cap. (Today's
-  per-kid limit lives in each server's memory, so it can't be relied on.)
+  approved. An edit counts as a save. (Today's per-kid limit lives in
+  each server's memory, so it can't be relied on. With the cap of 6 kids
+  and the daily ceiling on families, a day's worst flood is a known
+  number.)
 - What already holds: nothing a kid writes shows until reviewed.
 
 ### Pause a family (the owner)
 
 - On the Teacher page, each waiting sentence shows a short family tag,
   with "Pause this family" there.
-- Pausing ends every sign-in the family's kids have and sets their
-  waiting sentences aside, each marked with where it stood, so they are
-  out of the Teacher queue and out of Scribbles' queue with no change to
-  the reviewer's code. Unpausing puts each back exactly where it was. Every way in then tells a kid:
+- Pausing ends every sign-in the family's kids have and takes their
+  waiting sentences off the Teacher page and its counts. Nothing about
+  the sentences themselves changes, so unpausing brings them back as
+  they were. (Scribbles may still read the few that were already
+  waiting; no new ones can arrive.) Every way in then tells a kid:
   "Writing is paused for now. Ask your grown-up." The grown-up can't add
   kids, renew secrets or get numbers while paused.
 - After unpausing, kids get in again with a slip or a number.
@@ -269,8 +278,8 @@ So the owner is never the bottleneck:
   sentences in the reviewer's records, and the likes they gave. It frees
   one of the six places.
 - One thing stays: a sentence held as worrying that the owner hasn't
-  decided yet. It is cut loose from the kid and kept until the owner has
-  looked.
+  decided yet. It is kept under a stand-in author, "Removed kid", until
+  the owner has looked.
 - A grown-up can delete their account: their family, kids and profile
   go.
 
@@ -278,7 +287,9 @@ So the owner is never the bottleneck:
 
 - The owner moves a student into a family of the owner's, one family for
   each home (brothers and sisters together), with the student there. So
-  each home has its own code, and one home never sees another's names. In the same sitting the owner gets a number, sets up the
+  each home has its own code, and one home never sees another's names.
+  The owner's My kids page lists those families (60 at most) and makes a
+  new one when a student from a new home is moved. In the same sitting the owner gets a number, sets up the
   student's device, and the slip goes home.
 - The move keeps the same profile document, so sentences, likes and seen
   refreshers stay. It gives the profile a new app-made `kid-` id, a
@@ -312,24 +323,23 @@ working. Everything is off unless the `classCodes` flag is on.
 |---|---|---|---|
 | 1 | `flag` | The `classCodes` flag, server and client. With it off, the site and `/auth` behave exactly as today. | — |
 | 2 | `longer-code` | Codes are 8 characters, shown in two groups of four. | — |
-| 3 | `family-model` | One family per grown-up (many for the owner), with no name or grade, and a paused mark (unused yet). The family routes move to `/Family`, for role `grownUp`, own family only; `/Admin/classes` goes. The 6-kid cap, enforced safely. The test login gains a test parent whose `fresh` empties its family. | 1 |
+| 3 | `family-model` | One family per grown-up (many for the owner), with no name or grade, and a paused mark (unused yet). The family routes move to `/Family`, for role `grownUp`, own family only; `/Admin/classes` goes. The 6-kid cap, enforced safely. The test login gains a test parent whose `fresh` empties its family and whose kids are test accounts. | 1 |
 | 4 | `kid-sign-in` | The slip sign-in routes from the branch, changed: no device is remembered yet, the class name is no longer sent, the words say "your grown-up" and "code", requests are JSON only from the site, and a kid's log-out only ends that device's session. | 1, 2, 3 |
-| 5 | `device-cookie` | The device cookie and the server's list of devices that know a kid: one-use passes, "tap your name", "forget me", and a copied cookie caught. Sessions stay one hour. | 4 |
+| 5 | `device-cookie` | The device cookie and the server's list of devices that know a kid: the names for "Who's writing?", "tap your name" (with secret words for a private notebook), "forget me". Sessions stay one hour. | 4 |
 | 6 | `grown-up-sign-up` | The server side: sign-up with the box ticked makes a grown-up (Google id and email, no name) and their family. The rules for unknown, known and deleted accounts. | 1, 3 |
-| 7 | `sign-up-page` | The sign-up page: "What year were you born?", then Google behind "I'm a grown-up", the box, no One Tap, the "Got a slip?" line, and "I sign in with Google" for unmoved students. | 6 |
-| 7b | `grown-up-lock` | The lock number: picked at sign-up, asked when My kids opens, its slow-down, and "I forgot my lock number". | 6 |
-| 8 | `sign-up-guards` | The bot check and the daily ceiling, with the owner's setting. | 7 |
-| 9 | `grown-up-home` | A grown-up lands on My kids; their menu; their sentences refused. | 6 |
-| 10 | `my-kids-page` | The page: add a kid, pick another name, show and renew secrets, print slips, "New code", how many devices know a kid and "Sign out on every device", "Keep this notebook private", the warnings. | 3, 7b, 9 |
-| 11 | `writing-budget` | The daily writing budgets. | 3 |
-| 12 | `join-screens` | "I have my slip" (the one coral button): code, name, words. "I forgot". The Welcome page's button follows. | 4, 7 |
-| 13 | `who-is-writing` | "Who's writing?", the family-device question, tap your name (with secret words for a private notebook). | 5, 12 |
+| 7 | `my-kids-page` | The page, behind the flag: add a kid, pick another name, show and renew secrets, print slips, "New code", how many devices know a kid and "Sign out on every device", "Keep this notebook private", the warnings. | 3, 5 |
+| 8 | `grown-up-home` | A grown-up lands on My kids; their menu; their sentences refused. | 6, 7 |
+| 9 | `sign-up-page` | The sign-up page: "What year were you born?", then Google behind "I'm a grown-up", the box, no One Tap, the "Got a slip?" line, and "I sign in with Google" for unmoved students. | 6, 8 |
+| 10 | `sign-up-guards` | The bot check and the daily ceiling, with the owner's setting. | 9 |
+| 11 | `writing-budget` | The daily writing budget for each kid. | 3 |
+| 12 | `join-screens` | "I have my slip" (the one coral button): code, name, words. "I forgot". The Welcome page's button follows. | 4, 9 |
+| 13 | `who-is-writing` | "Who's writing?", the family-device question, tap your name. | 5, 12 |
 | 14 | `keep-writing` | A session that runs out never costs a kid their sentence. | 13 |
 | 15 | `kid-menu` | The whole picked name, "Let someone else write", "Forget me on this computer"; no Log out for kids. | 13 |
-| 16 | `grown-up-number` | "Get a number for your kid" and "I have a number from my grown-up". | 10, 13 |
+| 16 | `grown-up-number` | "Get a number for your kid" ("Just this once" or "This is our device") and "I have a number from my grown-up". | 7, 13 |
 | 17 | `pause-family` | The family tag in the queue, pause and unpause; every way in honors it. | 3, 5, 16 |
-| 18 | `remove` | Remove a kid; delete my account. | 10 |
-| 19 | `move-students` | The move, and "Still signing in with Google". | 4, 10, 16 |
+| 18 | `remove` | Remove a kid; delete my account; the 7-day wait. | 7 |
+| 19 | `move-students` | The owner's families, the move, "Still signing in with Google" and "This one is a parent". | 4, 7, 16 |
 | 20 | `privacy-notice` | A short page for grown-ups saying only what is true when it ships. | all above |
 
 ## Success criteria
@@ -345,8 +355,7 @@ working. Everything is off unless the `classCodes` flag is on.
    parent or kid can get holds any parent's email.
 4. A parent's requests reach only their own family. A parent can't open
    the Teacher page or any `/Admin` route, and can't save a sentence.
-   Without the lock number, nothing on My kids can be read or changed,
-   even by someone signed in with the grown-up's Google account.
+   Removing a kid or deleting the account can be cancelled for 7 days.
 5. A parent can't add a 7th kid, even with requests sent at once. Sign-up
    refuses without the bot check or the box, and never shows Google to
    someone who gave a year that makes them under 18. Past the daily
@@ -354,8 +363,9 @@ working. Everything is off unless the `classCodes` flag is on.
    daily writing budget can't save more that day.
 6. An unknown Google account that didn't come through sign-up stores
    nothing. With `classCodes` off, `/auth` behaves exactly as today.
-7. On a family device a grown-up's number set up, a kid gets in a week
-   later, and 100 days later, by tapping their name. After "No, it's at school or a library", nothing
+7. On a device a grown-up set up with "This is our device", a kid gets in
+   a week later, and 100 days later, by tapping their name. After "Just
+   this once", nothing about the kid is left on the device. After "No, it's at school or a library", nothing
    about the kid or the family is left on the device.
 8. Two kids of one family take turns on one device with "Let someone else
    write". Doing so, or "Forget me on this computer", never signs a kid
@@ -371,19 +381,21 @@ working. Everything is off unless the `classCodes` flag is on.
     waiting sentences are out of the queue.
 12. After a kid is removed, nothing of theirs is left in any collection,
     except a worrying sentence the owner hasn't decided yet.
-13. A moved student keeps every sentence and like; is still found by the
+13. A moved student keeps every sentence and like; signing in or up never
+    turns a student into a grown-up by itself; is still found by the
     teacher queue, the reviewer queue and the tagger queue; and no
     document holds their old Google id. An unmoved student signs in with
     Google exactly as today.
 14. No session lasts longer than one hour, for any role. A kid whose
     session runs out while writing keeps their words and their save goes
-    through after they are back in.
+    through after they are back in. With two kids in two tabs, no save
+    lands in the wrong notebook.
 16. A request from another website can't change what a device knows or
     sign anyone in.
 17. One Google account that signs up, deletes and signs up again can't get
     a fresh writing budget or use up the daily ceiling.
-18. A copy of a device's cookie stops working once the real device is
-    used again, and using an old copy signs that kid out everywhere.
+18. After "Sign out on every device", no device's cookie gets that kid
+    in, copies included.
 19. A kid whose notebook is kept private can't be opened from "Who's
     writing?" without their secret words.
 20. Two homes the owner looks after have different codes, and neither can
@@ -426,7 +438,9 @@ plain words, as the files around them do.
 - Every screen: a component test, then a look in a real browser at 375,
   768 and 1440px, with the keyboard, and at the largest text size.
 - QA Wolf: the test login (staging only) gains a test parent, so flows can
-  reach My kids and the join screens.
+  reach My kids and the join screens. A test parent's kids get ids that
+  start `test-kid-`, so their sentences stay out of Scribbles' queue and
+  the owner's real queue, as every test account's do.
 - Security: the low-effort Claude Security "scan changes" on every pull
   request that touches logins, sessions or workflows, with the result in
   the pull request.
@@ -446,37 +460,41 @@ plain words, as the files around them do.
 
 ## Trades the owner should know
 
-Twelve were listed after the reviews. Seven are now fixed in the design
-above: a brother or sister tapping the wrong name ("Keep this notebook
-private"), forgetting someone else on a device (only you can forget
-yourself), a kid reaching My kids through the grown-up's Google account
-(the lock number), a copied device cookie (one-use passes), a child
-ticking the parent box (the birth-year question), the owner's 40 kids
-sharing one code (a family for each home), and a new family's tight first
-days (the budget is per kid).
+Fixed in the design above: a brother or sister tapping the wrong name
+("Keep this notebook private"); forgetting someone else on a device (only
+you can forget yourself); a child ticking the parent box (the birth-year
+question); the owner's students sharing one code (a family for each
+home); a new family's tight first days (the budget is per kid); a number
+leaving kids on a public computer ("Just this once").
 
-Five are left, because they come with the idea itself:
+Left, because they come with the idea or because the fix cost more than
+the risk:
 
+- **Whoever holds the grown-up's Google sign-in holds the family.** On a
+  family computer that knows the grown-up's Google account, a kid who
+  gives a grown-up's birth year can open My kids, read a brother's or
+  sister's secret words and press "New secret". A lock number was
+  designed and dropped: a kid could reset it in a day, and it cost three
+  pull requests and one more thing for every parent to remember. What is
+  left guards the worst of it: removing and deleting wait 7 days and can
+  be cancelled.
+- **A copied device cookie works until "Sign out on every device".**
+  One-use passes were designed and dropped: they would have signed real
+  kids out everywhere after an ordinary lost connection. Anyone able to
+  copy the cookie can already tap the name on that device.
 - **A kid can't see their own secret words.** A kid alone, with no device
-  that knows them and no slip, has to reach a grown-up. This is the price
-  of nobody but the grown-up being able to read the words.
-- **Wrong words still slow a kid's next try.** Anything that stops
-  guessing can be used to slow someone. It can't lock a kid out, it
-  doesn't touch a device that knows them unless the wrong tries come
-  from that very device, and a grown-up's number gets past it.
+  that knows them and no slip, has to reach a grown-up.
+- **Wrong words still slow a kid's next try.** It can't lock a kid out,
+  and a grown-up's number gets past it.
 - **Someone who knows a family's code can kill each number as it is
   made**, with 5 wrong tries. My kids says so, and "New code" stops them.
 - **About 50 Google accounts a day could keep sign-up closed** for that
   day. The owner is told and can raise the ceiling.
-- **Removing a kid removes their approved sentences from the gallery**
-  too. That is what deleting means.
-
-And two that the fixes bring:
-
-- **The lock number is one more thing for a parent to remember.** A
-  forgotten one takes 24 hours to replace.
-- **The birth-year question can be lied to.** It is the usual guard, not
-  proof. For the lawyer.
+- **A kid who answers "Yes, it's ours" on a public computer** stays
+  tappable there for 30 days from its last use. "Sign out on every
+  device" ends it.
+- **Removing a kid removes their approved sentences from the gallery.**
+- **The birth-year question can be lied to.** For the lawyer.
 
 ## Out of scope (deferred)
 
@@ -494,13 +512,14 @@ And two that the fixes bring:
 
 ## Open questions
 
-1. **Pausing sets sentences aside by changing their state** with a mark,
-   so the reviewer's code stays untouched. The other way is one filter
-   line in the reviewer's and tagger's queues, which belongs to the
-   sessions that own them. To settle before task 17.
+1. **No lock number on My kids.** Recommended after the third review, for
+   the owner to confirm. The other choice is a stricter lock: three more
+   pull requests, a number for every parent to remember, and it still
+   can't stop a kid who waits out a reset.
 2. **The device cookie** lasts up to a year on a kid's device and holds
    only app-made ids. For the lawyer.
-3. **The parent-or-guardian box.** A tick can't prove age. For the lawyer.
+3. **The parent-or-guardian box and the birth-year question.** Neither
+   proves age. For the lawyer.
 4. **The bot check.** Turnstile's current terms and free allowance are
    not checked, and it loads an outside script on the sign-up page.
 5. **What a kid types stays the largest gap**: a child can write their own
