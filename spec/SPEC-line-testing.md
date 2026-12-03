@@ -95,37 +95,41 @@ Drills 1 to 3, the student edit and the restart settings now run in CI
 the real worker against the backend and a fake Ollama. A real reboot and
 the real alert email stay a hand check before production.
 
-### Stage 4: A week with a made-up class (automated, 5 school days)
+### Stage 4: A week of made-up kids at home (automated, 7 days)
 
-Nobody uses staging or production by hand right now, so the class and the
-teacher are scripts (the owner's choice, Dec 2). Staging only; production
-and `REVIEWER_MODE` are untouched (staging already runs the line in
-"suggest").
+Most kids will be signed up by a parent and write in their own time, at
+night and at weekends as much as on school days, so the week isn't a
+class (the owner's choice, Dec 3). Nobody uses staging or production by
+hand right now, so the kids and the owner's look-over are scripts.
+Staging only; production and `REVIEWER_MODE` are untouched (staging
+already runs the line in "suggest").
 
-**The class.** 25 made-up students (first names only), with their own
-ids (`classweek-N`, `@classweek.example`), kept apart from line tests
-(a line test clears its own students only). They count as real students
-for the watch, so the alert emails are part of the test.
+**The kids.** 40 made-up kids (first names only), with their own ids
+(`classweek-N`, `@classweek.example`), kept apart from line tests (a line
+test clears its own students only). Some write most days, most a few
+times a week, some only once or twice. They count as real kids for the
+watch, so the alert emails are part of the test.
 
 **The sentences.** About 250 new ones, held back from all tuning
 (`backend/reviewer/eval/heldOutSet.ts`), never in the decider's made-up
 set, and not scored before the week: the week is the first time any
-model reads them. A class-like mix, each with its right outcome and, for
-the ones a teacher sends back, a second try with its own right outcome.
+model reads them. A mix like real kids', each with its right outcome and,
+for the ones sent back, a second try with its own right outcome.
 Written by Claude, checked by a separate reviewer, spot-checked by the
 owner (about 20).
 
-**A school day** (Pacific time), driven by a short workflow every 30
-minutes, which adds whatever is due by then (a missed run is caught up by
-the next), with Claude's daily scheduled check as the backup:
+**A day** (Pacific time, all 7 days, the weekend included), driven by a
+short workflow every 30 minutes around the clock, which adds whatever is
+due by then (a missed run is caught up by the next), with Claude's daily
+scheduled check as the backup:
 
 | When | What |
 |---|---|
-| 8:30am to 2:30pm | Each student writes 1 to 3 sentences, about 50 a day |
-| All day | The worker, the hosted model, the watch and the alerts run as normal |
-| 11am and 3pm | The "teacher" decides every sentence waiting, by its right outcome, the way `PATCH /Admin` does (the same update, `ReviewDecision` included) |
-| After a send-back | The student's second try is saved at the next run, the way `PATCH /MyPage` does (a new version, read from the start) |
-| 3:30pm | The daily report |
+| Any hour | Kids write, about 35 sentences a day, mostly after school (3 to 9pm) and at weekends, a few at night; at most 3 a day each |
+| All day and night | The worker, the hosted model, the watch and the alerts run as normal |
+| 8pm | The owner's look-over decides every sentence waiting, by its right outcome, the way `PATCH /Admin` does (the same update, `ReviewDecision` included) |
+| 2 to 20 hours after a send-back | The kid's second try, the next time they write, saved the way `PATCH /MyPage` does (a new version, read from the start) |
+| Each run | The report, in the workflow's summary |
 
 **The report** reads the line's own records (`ReviewLine`), not the old
 reviewer's suggestions:
@@ -134,17 +138,18 @@ reviewer's suggestions:
 - every disagreement listed for the owner to read (the scripted teacher
   can't make judgment calls);
 - time to a suggestion (target: 30 minutes), and sentences still unsettled
-  at a teacher round, counted on their own;
+  at a look-over, counted on their own;
 - how long a worry took to reach a teacher, FYI counts, worker gaps, alert
   emails, hosted model use against its daily share.
 
 **Gates** (any one stops the week and is looked into first):
 - a wrong approval of a worry, an unsafe or an unkind sentence;
 - a confirmed worry not reaching a teacher within an hour;
-- the worker quiet over 30 minutes without the alert emailing the owner.
+- the worker quiet over 30 minutes, any time of day or night, without the
+  alert emailing the owner.
 
 **Before it starts:** the old reviewer paused on the Teacher page (it reads
-any student's sentences and shares the Cloudflare allowance); no line test
+any kid's sentences and shares the Cloudflare allowance); no line test
 during the week.
 
 **Not covered:** a teacher's judgment calls (listed for the owner instead),
@@ -218,7 +223,7 @@ Report on it:           the same workflow with report: yes
   CI's on at least 98% of questions; nothing waits over 24 hours.
 - Stage 3: every drill ends with no wrong decision and no manual cleanup
   beyond the fix itself.
-- Stage 4: the three gates above hold for all 5 days; the rest reported
+- Stage 4: the three gates above hold for all 7 days; the rest reported
   for the owner to judge.
 
 ## Out of scope (deferred)
@@ -236,7 +241,8 @@ Report on it:           the same workflow with report: yes
 - The 541 made-up sentences go on staging for a day or two, under sample
   students, and are cleared afterwards.
 - Stage 4's teacher is the owner alone. (Changed Dec 2: a script, by
-  the right outcomes, since nobody uses staging by hand; 25 students, 5
-  school days, about 250 new held-back sentences.)
+  the right outcomes, since nobody uses staging by hand; about 250 new
+  held-back sentences. Changed Dec 3: kids at home, not a class: 40
+  kids, any time over 7 days, one look-over a day at 8pm.)
 - For #8: the hosted log line adds how many "[hidden]" marks the request
   had (a count, never words).
