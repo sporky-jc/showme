@@ -1,12 +1,12 @@
 # Spec: Parents sign up their kids — V1
 
-Status: proposed
+Status: proposed (second draft, after two independent reviews)
 
 ## Objective
 
 A parent signs up with Google, adds their kid or kids, and gets a slip for
-each. The kid signs in alone with the family's code, a picked name and
-secret words, and writes as kids do today.
+each. The kid gets in alone, most days with one tap on their name, and
+writes as kids do today.
 
 - **Who it's for.** Kids in grades 4 to 7 are the audience. Their parents
   do the sign-up and hold the account. The owner is the only admin and the
@@ -20,41 +20,45 @@ secret words, and writes as kids do today.
   is linked to their parent in the data, ready for a parent page later.
 
 This replaces the earlier seven-step "class code" plan from step 4 on. What
-that plan already built is kept (see "What exists").
+that plan already built is kept and reshaped (see "What exists").
 
 ## Decisions the owner made
 
-1. Any parent can sign up on their own. There is no approval step.
+1. Any parent can sign up on their own. There is no approval step, and
+   abuse is held back automatically.
 2. Parents sign up with Google only.
 3. A parent gets one small "My kids" page. They see nothing of the Teacher
    page and, in V1, nothing their kid wrote.
 4. The data must link each kid to their parent, so a parent's kids'
    writing is easy to fetch later.
 5. The owner stays the grown-up of today's tutoring students and moves
-   each one by hand. A moved student signs in alone with their slip.
-6. Signing in must be easy for a kid on their own. Kids will forget codes,
-   and a parent won't always be there. Most kids use one device at home.
-   So typing the code and the secret words is a once-per-device thing,
-   with several easy ways back in (see "Getting in, and back in").
-7. Brothers and sisters often share one device at home. One device can
-   know several kids, and each picks their own name to get in.
-8. Parents can't write sentences. A grown-up who isn't an admin gets
-   Home, Gallery and My kids, and the server refuses their sentences.
+   each one by hand. A moved student gets in alone afterwards.
+6. Getting in must be easy for a kid on their own. Kids forget codes, and
+   a parent won't always be there. Most kids use one device at home.
+7. Brothers and sisters often share one device at home.
+8. Parents can't write sentences.
 
 ## Words
 
-One set of words for everyone, with no school in them:
+One set of words for everyone, with no school in them.
 
-| Thing | Word on the site | In the code |
-|---|---|---|
-| The parent or the owner | grown-up | profile with role `grownUp` |
-| A grown-up's kids together | family (shown only as "My kids") | `Class` (models/class.ts), kept as is |
-| What kids type first | "code" | `Class.code` |
-| A kid's name | picked name | `firstName` on a `kid` profile |
-| A kid's password | secret words | `secret` on a `kid` profile |
+| Thing | What a grown-up reads | What a kid reads | In the code |
+|---|---|---|---|
+| The parent or the owner | grown-up | "your grown-up" | profile with role `grownUp` |
+| A grown-up's kids together | "My kids" | — | `Class` (models/class.ts): one per grown-up |
+| What kids type first | code | "your code" | `Class.code` |
+| A kid's name | picked name | "your name" | `firstName` on a `kid` profile |
+| A kid's password | secret words | "your secret words" | `secret` on a `kid` profile |
+| The paper with all three | slip | "your slip" | — |
+| The grown-up's help | a number for your kid | "a number from your grown-up" | a set-up number |
+| The device | this device | "this computer or tablet" | the device cookie |
 
-Kid-facing help says "ask your grown-up". (The site's wording test bans
-"your teacher"; it stays banned.)
+Kid-facing buttons: "I have my slip", "I have a number from my grown-up",
+"Let someone else write", "Forget me on this computer".
+
+The site's wording test (`client/src/wording.test.ts`) keeps banning "your
+teacher" and gains "your class" and "class code", in the first pull
+request that shows kids any of this.
 
 ## What exists
 
@@ -62,148 +66,246 @@ Kid-facing help says "ask your grown-up". (The site's wording test bans
   owner-only routes that make a class, add a kid and look up or renew a
   secret (#316).
 - **Built, not merged:** the "My class" panel (#317), adding many kids and
-  printed slips (`class-code-slips`), and kid sign-in with its slow-down
-  and the `known_kids` cookie (`class-code-kid-login`).
+  printed slips (`class-code-slips`), and kid sign-in with its slow-down,
+  its `known_kids` cookie and the `classCodes` flag
+  (`class-code-kid-login`).
 
-V1 keeps all of it and changes who may use it and what it says.
+V1 reuses the code in all of these. #317 is not merged as it is: its panel
+becomes the My kids page.
 
-## What V1 builds
+## How it works
 
-Each row is one small pull request into `staging`, in this order.
+### A grown-up signs up
 
-| Id | What | Depends on |
-|---|---|---|
-| `longer-code` | Codes are 8 characters, shown in two groups of four. | — |
-| `kid-sign-in` | The kid sign-in routes as built, with the scan's fixes. | `longer-code` |
-| `grown-up-sign-up` | Google sign-in makes a grown-up profile, and their family with it, only from the sign-up page and only with the "I am the parent or guardian, and an adult" box ticked. Any other unknown Google account gets "No account yet" and nothing is stored. Today's Google students keep signing in. | — |
-| `my-kids` | The class routes open to any grown-up, for their own family only. The panel becomes a "My kids" page of its own, off the Teacher page: add a kid, pick another name, show or renew the secret words, print a slip. | `grown-up-sign-up` |
-| `sign-up-guards` | The automatic guards (below). | `grown-up-sign-up` |
-| `join-screens` | In the sign-in pop-up: "I have a code" (the one coral button), then the code, tap your name, type your secret words. Google sits below, for grown-ups, and its script loads only when a grown-up picks it. "I forgot" tells a kid what to do. | `kid-sign-in` |
-| `stay-signed-in` | "Who's writing?": a name button for each kid the device knows. After a kid's first sign-in on a device, one question: "Stay signed in on this device?" "Switch kid" and "Sign out of this device" in the menu. | `join-screens` |
-| `grown-up-helps` | On My kids: "Set up this device for my kids", and "Get a one-time number" for a kid on another device. | `my-kids`, `stay-signed-in` |
-| `pause-family` | For the owner, on the Teacher page: pause a family. Its kids can't sign in, and their waiting sentences leave the queue until it is unpaused. | `my-kids` |
-| `move-students` | The owner moves a Google student into the owner's own family: same profile, sentences and likes; a picked name and secret words; email, last name and grade deleted. All or nothing. Then "Still signing in with Google" on the owner's My kids page. | `kid-sign-in`, `my-kids` |
-| `privacy-notice` | A short page for grown-ups saying only what is true when it ships. | all above |
+- The sign-up page has Google's button, a box to tick ("I am this child's
+  parent or guardian, and I am an adult"), and a bot check.
+- Signing up makes a grown-up profile and its one family, with a code.
+  A family has no name and no grade.
+- **A grown-up's profile holds only their Google account id.** No name and
+  no email are stored. (Nothing in V1 reads them, and it means a child who
+  ticks the box stores nothing personal either.) The owner's own profile
+  keeps its email: the owner check needs it.
+- An unknown Google account that didn't come through the sign-up page
+  stores nothing and reads: "No account yet. Grown-ups can sign up. Got a
+  slip? Tap 'I have my slip'."
+- A Google account the site already knows is just signed in. Its role
+  changes in one case only: a Google student with no sentences who goes
+  through sign-up becomes a grown-up. A student with sentences stays a
+  student.
+- A grown-up who isn't an admin lands on My kids, sees Home, Gallery and
+  My kids in the menu, and their sentences are refused by the server.
+- Google never offers itself: no One Tap, no automatic sign-in. Its button
+  shows, and its script loads, only after "I'm a grown-up" is pressed.
 
-### Getting in, and back in (decision 6)
+### My kids
 
-A kid should type their code and secret words once on a device, and then
-almost never. The ways in, easiest first:
+One page, for the grown-up's own family only:
 
-1. **Tap your name.** A device that knows a kid shows their name as a
-   big button. A kid who chose to stay signed in there taps it and is in.
-   Most days that is all a kid does.
-2. **A grown-up sets the device up.** On the kids' device, the grown-up
-   signs in and presses "Set up this device for my kids" (all of them, or
-   the ones they tick). The grown-up is signed out there, and each kid's
-   name is now a button. The kids type nothing.
-3. **A one-time number.** From any phone, the grown-up presses "Get a
-   one-time number" for a kid and reads it out. The kid picks "I have a
-   one-time number" and types it. It is 8 digits in two groups of four,
-   works once, and lasts 10 minutes.
-4. **Just the secret words.** A kid who chose not to stay signed in taps
-   their name and types only their three words. The device remembers the
-   code.
-5. **The slip.** The code, tap your name, the secret words: for a new
-   device with no grown-up near.
+- With no kids yet: one button, "Add a kid".
+- "Add a kid" makes a kid with a picked name and secret words. "Pick
+  another name" works until that kid has signed in once.
+- Per kid: show the secret words, "New secret", print the slip, remove
+  the kid.
+- The family's code, and "New code".
+- "Get a number for your kid" (below).
+- "New secret", "New code" and removing a kid each warn first: "Old slips
+  stop working."
+- One honest line: "Use My kids on your own phone. On a device that knows
+  your Google account, a kid could open this page."
 
-**One device, several kids.** A device can know a few kids at once. When
-nobody is signed in, the site asks "Who's writing?" with a name button
-for each kid the device knows, and "Someone else" for the slip. The menu
-has:
+### A kid gets in
 
-- "Switch kid": back to "Who's writing?". The device still knows you.
-- "Sign out of this device": the device forgets this kid, and their
-  stay-signed-in there ends.
+Sessions stay one hour for everyone, as today. What makes it easy is the
+**device cookie**: a signed cookie listing the kids this device knows.
 
-**The question, asked once for each kid on each device, after their
-first sign-in there:** "Stay signed in on this device?"
+- An entry holds a kid's app-made id, the kid's sign-in version when the
+  entry was made, and a date it lasts until. Nothing else.
+- Tapping a name starts a normal one-hour session if the entry's version
+  still matches the kid's, its date is ahead, and the family isn't
+  paused. It then moves the date a year out. So a kid on the family's
+  device taps their name and is in, for as long as they keep coming back.
+- A device knows 8 kids at most.
 
-- "Yes, keep me signed in" is the suggested answer (the coral button).
-  It lasts about 90 days, counted again from each visit.
-- "No, ask for my secret words": for a school or library computer, and
-  for a kid who wants their notebook kept from a brother or sister. They
-  are signed in for one hour, and the device never keeps their words.
+The ways in, easiest first:
 
-**"I forgot"** on the join screens says: ask your grown-up. They can see
-your code and words on My kids, or get you a one-time number.
+1. **Tap your name.** "Who's writing?" shows a button for each kid the
+   device knows. Most days this is all a kid does.
+2. **A number from your grown-up.** On My kids, the grown-up ticks which
+   kids (all of them to start) and gets a 6-digit number that works once
+   and lasts 30 minutes. On the kids' device: "I have a number from my
+   grown-up", then the code (skipped if the device already knows it), then
+   the number. The device now knows those kids, and nobody typed a secret
+   word. This is also how a grown-up sets a device up for the first time,
+   from their own phone.
+3. **Your slip.** "I have my slip": the code, tap your name, type your
+   secret words. For a new device with no grown-up near.
 
-How it stays safe:
+After a kid's first slip sign-in on a device, one question:
+**"Is this your family's computer or tablet?"**
 
-- The secret words are never kept on a device.
-- "New secret" signs that kid out everywhere, on every device, so a
-  grown-up can always cut a sign-in off.
-- A one-time number belongs to one kid, works once, and dies in 10
-  minutes. Wrong numbers are held to a small budget of their own, which
-  can slow only this way in, never the others. (8 digits, not 6: a number
-  isn't tied to a code, so it has to be hard to guess by itself.)
-- Staying signed in means anyone using that device can be that kid: a
-  brother or sister can tap the wrong name. For a notebook under a picked
-  name, that is the trade the owner chose, and "No, ask for my secret
-  words" is there for a kid who wants it private.
-- What a device knows is kept in one signed cookie holding only app-made
-  kid ids (the `known_kids` cookie, grown to say who stays signed in).
-  It can't be forged, and it names nobody.
+- "Yes, it's ours" (the coral button): the device knows the kid from now
+  on.
+- "No, it's at school or a library": the device remembers nothing. No
+  name button, no code.
+- Closing the question without answering counts as "No".
 
-### The automatic guards (`sign-up-guards`)
+(A number from a grown-up skips the question: the grown-up chose.)
+
+While signed in, a kid's menu has:
+
+- Their whole picked name, so they can see whose notebook is open.
+- "My slip": their own code, name and secret words, to copy down.
+- "Let someone else write": back to "Who's writing?". The device still
+  knows them.
+- "Forget me on this computer": asks first ("You will need your slip to
+  get back in"), then removes them from this device only.
+
+Kids have no "Log out". (Today's Log out signs a user out everywhere; it
+stays for grown-ups.) "Who's writing?" also has a small "Forget" on each
+name, usable when nobody is signed in.
+
+"I forgot", on the join screens: "Ask your grown-up. They can see your
+slip on My kids, or get you a number."
+
+What ends a kid's sign-ins on every device: "New secret", removing the
+kid, pausing the family, and the move from Google. Nothing a kid or a
+brother or sister can press does.
+
+Wrong tries, as built: wrong secret words make the next try wait (5
+seconds after the third, then longer), never lock. A device that knows
+the kid has its own count (5 minutes at most); every other device shares
+one (an hour at most). Wrong grown-up numbers are counted the same way,
+per family, in the database. A right number gets a kid in whatever the
+waits are, so a grown-up can always get a kid back in.
+
+### The automatic guards
 
 So the owner is never the bottleneck:
 
-- A parent can have **6 kids** at most. (The owner has no such cap.)
-- A **bot check** on the grown-up sign-up page only, never on a page a kid
-  uses. Planned: Cloudflare Turnstile.
-- A **daily ceiling**: past 50 new families in a day, sign-up pauses by
-  itself until the next day, and the owner is told (a log line the
-  existing alerts can watch, and a line on the Teacher page).
-- What already holds: nothing a kid writes shows until reviewed, and each
-  kid has a daily writing limit (200 saves).
+- **One family per grown-up, 6 kids at most**, enforced so that requests
+  sent at once can't pass it. (The owner's family holds up to 40.)
+- **A bot check** on the grown-up sign-up page only, never on a page a
+  kid uses. Planned: Cloudflare Turnstile.
+- **A daily ceiling** on new families (50 to start), counted in the
+  database by Pacific day. Past it, sign-up pauses by itself until the
+  next day and the owner is told. The owner can change the number on the
+  Teacher page, with no deploy.
+- **A daily writing budget for each family** (60 saves to start), counted
+  in the database. (Today's per-kid limit lives in each server's memory,
+  so it can't be relied on.)
+- What already holds: nothing a kid writes shows until reviewed.
+
+### Pause a family (the owner)
+
+- On the Teacher page, each waiting sentence shows a short family tag,
+  with "Pause this family" there.
+- Pausing ends every sign-in the family's kids have and takes their
+  waiting sentences out of the queue. Every way in then tells a kid:
+  "Writing is paused for now. Ask your grown-up." The grown-up can't add
+  kids, renew secrets or get numbers while paused.
+- Unpausing puts the sentences back. Kids get in again with a slip or a
+  number.
+
+### Remove
+
+- A grown-up can remove a kid: the kid's sign-ins end, and the kid's
+  profile, sentences and likes are deleted. It frees one of the six
+  places.
+- A grown-up can delete their account: their family, kids and profile
+  go.
+
+### Moving today's Google students (the owner)
+
+- The owner moves a student into the owner's own family, with the
+  student there. In the same sitting the owner gets a number, sets up the
+  student's device, and the slip goes home.
+- The move keeps the same profile document, so sentences, likes and seen
+  refreshers stay. It gives the profile a new app-made `kid-` id, a
+  picked name and secret words; rewrites that id on the student's
+  sentences (`GID` and `dayKey`); deletes email, last name and grade; and
+  ends the student's sign-ins.
+- It is all or nothing, or safe to run again after a failure.
+- Afterwards the same Google account reads "No account yet... Got a
+  slip?", and no document holds the old Google id.
+- Until moved, a student signs in with Google exactly as today.
+- The owner's My kids page lists "Still signing in with Google".
 
 ### The data link (decision 4)
 
 - A kid's profile has `classId`; that family has `owner`, the grown-up's
   profile; every sentence has its author's profile and id.
-- So "everything this grown-up's kids wrote" is: the grown-up's families,
-  their kids, those kids' sentences. The last step uses the index
-  sentences already have on the author's id.
+- So "everything this grown-up's kids wrote" is: the grown-up's family,
+  its kids, those kids' sentences. The last step uses the index sentences
+  already have on the author's id.
 - A test builds a parent with two kids and sentences and fetches them that
-  way. It also checks the link survives `move-students`.
+  way. It also checks the link survives a move.
+
+## What V1 builds
+
+Each row is one small pull request into `staging` that leaves the site
+working. Everything is off unless the `classCodes` flag is on.
+
+| # | Id | What | Depends on |
+|---|---|---|---|
+| 1 | `flag` | The `classCodes` flag, server and client. With it off, the site and `/auth` behave exactly as today. | — |
+| 2 | `longer-code` | Codes are 8 characters, shown in two groups of four. | — |
+| 3 | `family-model` | One family per grown-up, with no name or grade. The family routes move to `/Family`, for role `grownUp`, own family only; `/Admin/classes` goes. The 6-kid cap, enforced safely. The test login gains a test parent whose `fresh` empties its family. | 1 |
+| 4 | `kid-sign-in` | The slip sign-in routes as built: the longer word list, the two wrong-try counts, no shared request ceiling. | 1, 2 |
+| 5 | `device-cookie` | The device cookie's entries (id, version, lasts-until) and "tap your name" on the server. Sessions stay one hour. | 4 |
+| 6 | `grown-up-sign-up` | Sign-up with the box ticked makes a grown-up (Google id only) and their family. The rules for unknown and known accounts. | 1, 3 |
+| 7 | `sign-up-guards` | The bot check and the daily ceiling, with the owner's setting. | 6 |
+| 8 | `grown-up-home` | A grown-up lands on My kids; their menu; their sentences refused. | 6 |
+| 9 | `my-kids-page` | The page: add a kid, pick another name, show and renew secrets, print slips, "New code", the warnings. | 3, 8 |
+| 10 | `writing-budget` | The daily writing budget for each family. | 3 |
+| 11 | `join-screens` | "I have my slip" (the one coral button): code, name, words. "I'm a grown-up" shows Google; no One Tap. "I forgot". The Welcome page's button follows. | 4 |
+| 12 | `who-is-writing` | "Who's writing?", the family-device question, tap your name, "Forget" on a name. | 5, 11 |
+| 13 | `kid-menu` | The whole picked name, "My slip", "Let someone else write", "Forget me on this computer"; no Log out for kids. | 12 |
+| 14 | `grown-up-number` | "Get a number for your kid" and "I have a number from my grown-up". | 9, 12 |
+| 15 | `pause-family` | The family tag in the queue, pause and unpause. | 3 |
+| 16 | `remove` | Remove a kid; delete my account. | 9 |
+| 17 | `move-students` | The move, and "Still signing in with Google". | 4, 9, 14 |
+| 18 | `privacy-notice` | A short page for grown-ups saying only what is true when it ships. | all above |
 
 ## Success criteria
 
 1. Signed out, a grown-up can sign up, add a kid and see that kid's slip,
-   using only the site.
+   using only the site. (Checked by hand by the owner on staging: test
+   accounts can't use Google.)
 2. With that slip alone, on a device that has never seen the site, the kid
    reaches the Write page.
 3. A kid's profile holds a picked name, an app-made id, its family and its
-   secret words, and no email, last name or grade.
+   secret words, and no email, last name or grade. A parent's profile
+   holds a Google account id and no name or email.
 4. A parent's requests reach only their own family. A parent can't open
-   the Teacher page or any `/Admin` route.
-5. A parent can't add a 7th kid. Sign-up refuses without the bot check or
-   the parent-or-guardian box. The 51st new family of a day is refused,
-   and the owner is told.
+   the Teacher page or any `/Admin` route, and can't save a sentence.
+5. A parent can't add a 7th kid, even with requests sent at once. Sign-up
+   refuses without the bot check or the box. Past the daily ceiling,
+   sign-up is refused and the owner is told. A family past its daily
+   writing budget can't save more that day.
 6. An unknown Google account that didn't come through sign-up stores
-   nothing.
-7. A paused family's kids can't sign in, and their waiting sentences are
-   out of the queue.
-8. A moved student keeps every sentence and like, and is still found by
-   the teacher queue, the reviewer queue and the tagger queue.
-9. A kid who answered "Yes, keep me signed in" gets in a week later by
-   tapping their name. One who answered "No" is signed out after an hour
-   and must type their words. After "Sign out of this device", the
-   device no longer shows that kid.
-10. Two kids of one family can take turns on one device with "Switch
-    kid", and neither sees or changes the other's sentences while signed
-    in as themselves.
-11. A grown-up can set a device up for their kids with one press, and get
-    a kid in on another device with a one-time number. A used, expired or
-    wrong number signs nobody in.
-12. "New secret" ends every sign-in that kid has, on every device.
-13. A parent's attempt to save a sentence is refused.
-14. Everything new is behind the `classCodes` flag until the owner turns it
-    on in production.
+   nothing. With `classCodes` off, `/auth` behaves exactly as today.
+7. On a family device, a kid gets in a week later, and 100 days later, by
+   tapping their name. After "No, it's at school or a library", nothing
+   about the kid or the family is left on the device.
+8. Two kids of one family take turns on one device with "Let someone else
+   write". Doing so, or "Forget me on this computer", never signs a kid
+   out on another device.
+9. A grown-up's number gets the ticked kids onto a device with no secret
+   words typed. A used, expired or wrong number gets nobody in, and wrong
+   numbers slow only that family's numbers.
+10. "New secret", removing a kid and pausing a family each end that kid's
+    sign-ins on every device, tapped names included.
+11. A paused family's kids can't get in by any way, read why, and their
+    waiting sentences are out of the queue.
+12. A removed kid's profile, sentences and likes are gone.
+13. A moved student keeps every sentence and like; is still found by the
+    teacher queue, the reviewer queue and the tagger queue; and no
+    document holds their old Google id. An unmoved student signs in with
+    Google exactly as today.
+14. No session lasts longer than one hour, for any role.
 15. The existing QA Wolf flows still pass, and new flows cover: a test
-    parent adds a kid and shows the secret; a kid joins with a code; a
-    kid joins with a one-time number; two kids take turns on one device.
+    parent adds a kid and shows the secret; a kid joins with a slip; a
+    kid joins with a number; two kids take turns on one device.
 
 ## Tech stack and commands
 
@@ -219,6 +321,7 @@ Express, Mongoose and zod in `backend/`.
   kid sign-in, grown-up sign-up.
 - `backend/models/class.ts`, `profile.ts`: the family and the profiles.
 - `backend/utils/kidWords.ts`: codes, picked names, secret words.
+- `backend/config/session.ts`: the session and the device cookie.
 - `client/src/components/MyClass.tsx` (to become the My kids page) and
   `client/src/pages/Login.tsx` (the join screens).
 - `backend/tests/`, and a `.test.tsx` beside each client file.
@@ -237,8 +340,8 @@ plain words, as the files around them do.
   rides along in another answer.
 - Every screen: a component test, then a look in a real browser at 375,
   768 and 1440px, with the keyboard, and at the largest text size.
-- QA Wolf: the test login (staging only) gains a test parent with a
-  family, so flows can reach My kids and the join screens.
+- QA Wolf: the test login (staging only) gains a test parent, so flows can
+  reach My kids and the join screens.
 - Security: the low-effort Claude Security "scan changes" on every pull
   request that touches logins, sessions or workflows, with the result in
   the pull request.
@@ -250,38 +353,57 @@ plain words, as the files around them do.
   new or changed name QA Wolf flows use.
 - **Ask first:** turning `classCodes` on in production; any new outside
   service or secret (the bot check needs a Cloudflare Turnstile key added
-  to GitHub); any change to how long sessions last; any wording a kid
-  reads.
+  to GitHub); any wording a kid reads that isn't in this spec.
 - **Never:** store a child's real name, email or grade; show a parent
-  another family's kids; change `backend/reviewer/` or `backend/tagger/`;
-  promote to production; delete an unmoved student.
+  another family's kids; make any session longer than an hour; change
+  `backend/reviewer/` or `backend/tagger/`; promote to production; delete
+  an unmoved student.
+
+## Trades the owner should know
+
+- **A brother or sister can tap the wrong name** on a family device and
+  write as the other. There is no private mode in V1.
+- **"My slip" shows a signed-in kid their secret words.** It is what lets
+  a kid alone recover on a new device; it also means whoever is in on a
+  family device can read them.
+- **A brother or sister can press "Forget"** on another's name. That kid
+  then needs a slip or a number.
+- **A device where the grown-up's Google account is signed in** lets a kid
+  open My kids. The page says so.
+- **A copied device cookie** works until "New secret".
+- **Typing wrong words can still slow a kid**: by a brother or sister on
+  the same device (5 minutes at a time), or by anyone with the code on a
+  new device (an hour at a time). A grown-up's number gets past both.
+- **Storing no parent email** means the owner can't write to parents.
+- **Someone with about 50 Google accounts a day** could keep sign-up
+  closed. The owner can raise the ceiling.
+- **Deleting a kid deletes approved sentences** from the gallery too.
 
 ## Out of scope (deferred)
 
 - A parent seeing their kid's writing, feedback or progress: the later
   parent page. The data link is ready for it.
-- A teacher page, and teachers running classes.
-- Handing a kid from one grown-up to another (so a tutoring student's own
-  parent can take over).
+- A teacher page, and teachers running classes or more than one group.
+- Handing a kid from one grown-up to another.
 - Sign-up without Google (an emailed link).
 - Screening sentences for personal details: the reviewer's own piece.
-- Showing the owner which kids have many wrong tries.
-- Removing a kid or a family.
+- A private mode for a kid on a shared family device.
+- Holding back a family automatically when its sentences keep being sent
+  back.
+- A number as a picture the kids' tablet scans.
 - Signing in with the device's own lock (a passkey), or a picture
   password.
 
 ## Open questions
 
-1. **The `known_kids` cookie.** It stays up to a year on a kid's device and
-   holds only app-made ids. For the lawyer.
-2. **The parent-or-guardian box.** A tick can't prove age, so a child with
-   their own Google account could sign themselves up, storing a child's
-   email. For the lawyer.
-3. **The bot check.** Turnstile's current terms and free allowance are
+1. **Storing no parent name or email.** New in this draft, from the
+   review. It keeps a child who ticks the box from storing anything
+   personal, and costs the owner any way to reach parents. Keep it?
+2. **"My slip" for a signed-in kid.** New in this draft. Keep it?
+3. **The device cookie** lasts up to a year on a kid's device and holds
+   only app-made ids. For the lawyer.
+4. **The parent-or-guardian box.** A tick can't prove age. For the lawyer.
+5. **The bot check.** Turnstile's current terms and free allowance are
    not checked, and it loads an outside script on the sign-up page.
-4. **What a kid types stays the largest gap**: a child can write their own
+6. **What a kid types stays the largest gap**: a child can write their own
    name or school in a sentence. Nothing in V1 changes that.
-5. **#317.** Assumed: not merged as it is, and reworked into `my-kids`.
-6. **A one-time number as a picture too?** A code the kids' tablet scans
-   from the grown-up's phone would save typing 8 digits. Left out of V1:
-   it needs the camera, and many laptops make that awkward.
