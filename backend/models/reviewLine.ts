@@ -115,6 +115,8 @@ const reviewLineSchema = new mongoose.Schema({
       { _id: false }
     ),
   },
+  // When it was decided (Stage 4's report: how long a suggestion took)
+  decidedAt: { type: Date },
   createdAt: { type: Date, default: Date.now },
 });
 reviewLineSchema.index({ sentence: 1, showHash: 1 }, { unique: true });
