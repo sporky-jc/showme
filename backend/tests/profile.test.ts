@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import Profile, { EMAIL_INDEX, OLD_EMAIL_INDEX, prepareProfiles } from "../models/profile.js";
-import { isKidAccount, newKidId } from "../config/kidAccounts.js";
+import { newKidId } from "../config/kidAccounts.js";
 import { isTestAccount } from "../config/testAccounts.js";
 
 // Everything a new profile needs apart from its Google account id
@@ -49,16 +49,19 @@ describe("Profiles without an email (kids who sign in with a class code)", () =>
 });
 
 describe("Kid ids", () => {
-  it("are never a test account's or a Google account's", () => {
+  it("are app-made, and never a Google account's", () => {
     const id = newKidId();
 
-    expect(isKidAccount(id)).toBe(true);
+    expect(id).toMatch(/^kid-[0-9a-f-]{36}$/);
     expect(isTestAccount(id)).toBe(false);
-    expect(id).not.toMatch(/^\d+$/);
     expect(newKidId()).not.toBe(id);
-    expect(isKidAccount("test-student")).toBe(false);
-    expect(isKidAccount("1234567890")).toBe(false);
-    expect(isKidAccount(undefined)).toBe(false);
+  });
+
+  it("are a test account's when a test parent adds the kid", () => {
+    const id = newKidId(true);
+
+    expect(id).toMatch(/^test-kid-[0-9a-f-]{36}$/);
+    expect(isTestAccount(id)).toBe(true);
   });
 });
 
