@@ -32,6 +32,10 @@ that plan already built is kept (see "What exists").
    writing is easy to fetch later.
 5. The owner stays the grown-up of today's tutoring students and moves
    each one by hand. A moved student signs in alone with their slip.
+6. Signing in must be easy for a kid on their own. Kids will forget codes,
+   and a parent won't always be there. Most kids use one device at home.
+   So typing the code and the secret words is a once-per-device thing,
+   with several easy ways back in (see "Getting in, and back in").
 
 ## Words
 
@@ -70,10 +74,57 @@ Each row is one small pull request into `staging`, in this order.
 | `grown-up-sign-up` | Google sign-in makes a grown-up profile, and their family with it, only from the sign-up page and only with the "I am the parent or guardian, and an adult" box ticked. Any other unknown Google account gets "No account yet" and nothing is stored. Today's Google students keep signing in. | — |
 | `my-kids` | The class routes open to any grown-up, for their own family only. The panel becomes a "My kids" page of its own, off the Teacher page: add a kid, pick another name, show or renew the secret words, print a slip. | `grown-up-sign-up` |
 | `sign-up-guards` | The automatic guards (below). | `grown-up-sign-up` |
-| `join-screens` | In the sign-in pop-up: "I have a code" (the one coral button), then the code, tap your name, type your secret words. Google sits below, for grown-ups, and its script loads only when a grown-up picks it. | `kid-sign-in` |
+| `join-screens` | In the sign-in pop-up: "I have a code" (the one coral button), then the code, tap your name, type your secret words. Google sits below, for grown-ups, and its script loads only when a grown-up picks it. "I forgot" tells a kid what to do. | `kid-sign-in` |
+| `stay-signed-in` | After a kid's first sign-in on a device, one question: "Is this your own device?" Yes keeps them signed in there; no leaves it as a shared device. A device that knows a kid shows their name as a button and asks only for the secret words. | `join-screens` |
+| `grown-up-helps` | On My kids: "Sign in (name) on this device", and "Get a one-time number" for a kid on another device. | `my-kids`, `join-screens` |
 | `pause-family` | For the owner, on the Teacher page: pause a family. Its kids can't sign in, and their waiting sentences leave the queue until it is unpaused. | `my-kids` |
 | `move-students` | The owner moves a Google student into the owner's own family: same profile, sentences and likes; a picked name and secret words; email, last name and grade deleted. All or nothing. Then "Still signing in with Google" on the owner's My kids page. | `kid-sign-in`, `my-kids` |
 | `privacy-notice` | A short page for grown-ups saying only what is true when it ships. | all above |
+
+### Getting in, and back in (decision 6)
+
+A kid should type their code and secret words once on a device, and then
+almost never. The ways in, easiest first:
+
+1. **Already signed in.** On their own device a kid stays signed in for
+   about 90 days, counted again from each visit. Most days they open the
+   site and are in.
+2. **A grown-up signs them in.** On the kid's device, the grown-up signs
+   in and presses "Sign in (name) on this device". The grown-up is signed
+   out there and the kid is signed in. The kid types nothing.
+3. **A one-time number.** From any phone, the grown-up presses "Get a
+   one-time number" for a kid and reads it out. The kid picks "I have a
+   one-time number" and types it. It is 8 digits in two groups of four,
+   works once, and lasts 10 minutes.
+4. **Just the secret words.** A device that knows the kid remembers the
+   code and shows the kid's name as a big button. The kid types only
+   their three words.
+5. **The slip.** The code, tap your name, the secret words: for a new
+   device with no grown-up near.
+
+**The question, asked once on each device, after a kid's first sign-in
+there:** "Is this your own device?"
+
+- "Yes, it's mine" is the suggested answer (the coral button): the kid
+  stays signed in.
+- "No, it's shared" keeps it as today: signed in for one hour, and
+  logging out ends it fully. A shared device still remembers the code,
+  never the secret words.
+
+**"I forgot"** on the join screens says: ask your grown-up. They can see
+your code and words on My kids, or get you a one-time number.
+
+How it stays safe:
+
+- The secret words are never kept on a device.
+- "New secret" signs that kid out everywhere, on every device, so a
+  grown-up can always cut a sign-in off.
+- A one-time number belongs to one kid, works once, and dies in 10
+  minutes. Wrong numbers are held to a small budget of their own, which
+  can slow only this way in, never the others. (8 digits, not 6: a number
+  isn't tied to a code, so it has to be hard to guess by itself.)
+- Staying signed in means anyone using that device is that kid. For a
+  notebook under a picked name, that is the trade the owner chose.
 
 ### The automatic guards (`sign-up-guards`)
 
@@ -117,10 +168,19 @@ So the owner is never the bottleneck:
    out of the queue.
 8. A moved student keeps every sentence and like, and is still found by
    the teacher queue, the reviewer queue and the tagger queue.
-9. Everything new is behind the `classCodes` flag until the owner turns it
+9. On a device answered "Yes, it's mine", a kid who comes back a week
+   later is still signed in. On one answered "No, it's shared", they are
+   signed out after an hour, and after logging out nothing but the code
+   is left on the device.
+10. A grown-up can sign a kid in on the device in their hands with one
+    press, and on another device with a one-time number. A used, expired
+    or wrong number signs nobody in.
+11. "New secret" ends every sign-in that kid has, long ones included.
+12. Everything new is behind the `classCodes` flag until the owner turns it
    on in production.
-10. The existing QA Wolf flows still pass, and new flows cover: a test
-    parent adds a kid and shows the secret; a kid joins with a code.
+13. The existing QA Wolf flows still pass, and new flows cover: a test
+    parent adds a kid and shows the secret; a kid joins with a code; a
+    kid joins with a one-time number.
 
 ## Tech stack and commands
 
@@ -184,15 +244,17 @@ plain words, as the files around them do.
 - Screening sentences for personal details: the reviewer's own piece.
 - Showing the owner which kids have many wrong tries.
 - Removing a kid or a family.
+- Signing in with the device's own lock (a passkey), or a picture
+  password.
 
 ## Open questions
 
 1. **Can a parent write sentences themselves?** Assumed no: a grown-up who
    isn't an admin gets Home, Gallery and My kids, and the server refuses
    their sentences.
-2. **How long does a kid stay signed in?** Today one hour, so a kid types
-   their secret words every lesson. Longer is easier at home and riskier
-   on a shared device.
+2. **A one-time number as a picture too?** A code the kid's tablet scans
+   from the grown-up's phone would save typing 8 digits. Left out of V1:
+   it needs the camera, and many laptops make that awkward.
 3. **The `known_kids` cookie.** It stays a year on a kid's device and
    holds only app-made ids, for security alone. For the lawyer.
 4. **The parent-or-guardian box.** A tick can't prove age, so a child with
