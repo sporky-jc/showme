@@ -2,16 +2,19 @@
 //
 //   node lib/scripts/class-week.js start 2026-12-07   plan a new week from that Monday
 //   node lib/scripts/class-week.js tick               do whatever is due by now
+//   node lib/scripts/class-week.js report             how the line did so far (Markdown)
 //   node lib/scripts/class-week.js clear              take it all away again
 //
 // Run by the "Class week on staging" workflow. Made-up sentences only, under
-// made-up students (emails ending in @classweek.example). Prints counts,
-// never a sentence's words.
+// made-up students (emails ending in @classweek.example). Prints counts;
+// the report quotes the made-up sentences Scribbles disagreed on (they're in
+// this repository already, heldOutSet.ts).
 //
 // Safety lock, as line-test.ts: it only runs on a database other than the
 // production one.
 import mongoose from "mongoose";
 import { clearClassWeek, startClassWeek, tickClassWeek } from "../reviewer/eval/classWeek.js";
+import { classWeekMarkdown, classWeekReport } from "../reviewer/eval/classWeekReport.js";
 import { messageOf } from "../utils/errors.js";
 
 const PRODUCTION_DB = "ShowME";
@@ -46,13 +49,18 @@ const run = async () => {
       );
       break;
     }
+    case "report": {
+      const report = await classWeekReport();
+      console.log(report ? classWeekMarkdown(report) : "No class week is running.");
+      break;
+    }
     case "clear": {
       const { sentences } = await clearClassWeek();
       console.log(`Took away ${sentences} made-up sentences, their line records and decisions.`);
       break;
     }
     default:
-      throw new Error("Say start YYYY-MM-DD, tick or clear.");
+      throw new Error("Say start YYYY-MM-DD, tick, report or clear.");
   }
 };
 

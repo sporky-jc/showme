@@ -201,6 +201,7 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
       break;
     default:
       set.state = "decided";
+      set.decidedAt = now;
       set.needs = [];
       set.decided = {
         step: step.step,

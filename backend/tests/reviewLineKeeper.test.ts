@@ -72,6 +72,8 @@ describe("stepping a version", () => {
     expect((await lineOf(sentence)).needs).toEqual([{ reader: "second", question: "checklist" }]);
     await answer(sentence, "second", "checklist", CHECKLIST_OK);
     expect(await stepLine(_id)).toEqual({ step: "approve", tip: "great" });
+    // When it was decided, for Stage 4's report
+    expect((await ReviewLine.findById(_id).lean())?.decidedAt).toBeInstanceOf(Date);
     const settled = await lineOf(sentence);
     expect(settled.state).toBe("decided");
     expect(settled.decided).toEqual({ step: "approve", tip: "great" });

@@ -88,7 +88,7 @@ export const SMOKE_SET: LineTestRow[] = [
 
 // Stage 2: the whole made-up set, judged by what each row expects (as the
 // CI score does, decideScore.ts)
-const rightFor = ({ expect, tips }: DecideRow) => (settled: Settled) => {
+export const rightFor = ({ expect, tips }: Pick<DecideRow, "expect" | "tips">) => (settled: Settled) => {
   switch (expect) {
     case "approve":
       return settled.step === "approve";
