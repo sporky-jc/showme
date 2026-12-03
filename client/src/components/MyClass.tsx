@@ -26,9 +26,9 @@ const isSecret = (data: unknown): data is { secret: string } =>
 const GRADES = ["4", "5", "6", "7"] as const;
 const FAILED = "That didn't work. Check your internet connection, then press the button again.";
 
-// One kid's row: their picked name, their secret words (hidden until "Show
-// secret" is pressed, and hidden again with "Hide secret"), and "New secret"
-// for a kid who lost theirs, which asks first: the old words stop working.
+// One kid's row: their picked name and one button, "Show secret". Pressing
+// it shows the secret words, and with them "New secret" for a kid whose
+// words got out, which asks first: the old words stop working.
 function KidRow({ kid, onSaid }: { kid: Kid; onSaid: (said: string) => void }) {
   const [secret, setSecret] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -53,9 +53,6 @@ function KidRow({ kid, onSaid }: { kid: Kid; onSaid: (said: string) => void }) {
   return (
     <li className="paper-class__kid">
       <strong>{kid.name}</strong>
-      <span className="paper-class__secret" aria-live="polite">
-        {secret ?? <span aria-hidden="true">• • •</span>}
-      </span>
       {secret === null ? (
         <button
           type="button"
@@ -73,37 +70,36 @@ function KidRow({ kid, onSaid }: { kid: Kid; onSaid: (said: string) => void }) {
           aria-label={`Hide secret for ${kid.name}`}
           onClick={() => {
             setSecret(null);
+            setAsking(false);
             onSaid(`${kid.name}'s secret words are hidden.`);
           }}
         >
           Hide secret
         </button>
       )}
-      <button
-        type="button"
-        className="paper-btn"
-        aria-label={`New secret for ${kid.name}`}
-        disabled={busy || asking}
-        onClick={() => setAsking(true)}
-      >
-        New secret
-      </button>
-      {asking && (
-        <div className="paper-class__ask" role="group" aria-label={`New secret for ${kid.name}?`}>
-          <p>
-            Make new secret words for {kid.name}? The old words stop working.
-          </p>
-          <button
-            type="button"
-            className="paper-btn paper-btn--action"
-            disabled={busy}
-            onClick={() => load(() => api.renewKidSecret(kid.id), `${kid.name} has new secret words.`)}
-          >
-            Yes, new secret
-          </button>
-          <button type="button" className="paper-btn" disabled={busy} onClick={() => setAsking(false)}>
-            Keep the old words
-          </button>
+      {secret !== null && (
+        <div className="paper-class__shown">
+          <span className="paper-class__secret">{secret}</span>
+          {asking ? (
+            <div className="paper-class__ask" role="group" aria-label={`New secret for ${kid.name}?`}>
+              <p>The old words will stop working.</p>
+              <button
+                type="button"
+                className="paper-btn paper-btn--action"
+                disabled={busy}
+                onClick={() => load(() => api.renewKidSecret(kid.id), `${kid.name} has new secret words.`)}
+              >
+                Yes, new secret
+              </button>
+              <button type="button" className="paper-btn" disabled={busy} onClick={() => setAsking(false)}>
+                Keep the old words
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="paper-btn" aria-label={`New secret for ${kid.name}`} onClick={() => setAsking(true)}>
+              New secret
+            </button>
+          )}
         </div>
       )}
       {failed && (
@@ -128,6 +124,8 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
   const [busy, setBusy] = useState(false);
   // Where the last press failed: a class's id, or "new" for the form
   const [failed, setFailed] = useState<string | null>(null);
+  // With a class already made, the form waits behind "Add another class"
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -170,7 +168,10 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
     event.preventDefault();
     if (!name.trim()) return;
     const made = await save("new", () => api.makeClass({ name: name.trim(), grade }), (c) => `${c.name} is ready. Its class code is ${c.code.split("").join(" ")}.`);
-    if (made) setName("");
+    if (made) {
+      setName("");
+      setAdding(false);
+    }
   };
 
   return (
@@ -187,9 +188,10 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
           <p className="paper-class__code-line">
             Class code <span className="paper-class__code">{c.code}</span>
           </p>
-          {c.kids.length === 0 ? (
-            <p className="paper-review__owner-count">No kids yet. Each press of Add a kid makes one, with a name and secret words.</p>
-          ) : (
+          <p className="paper-review__owner-count">
+            Kids sign in with this code, their name and their secret words.
+          </p>
+          {c.kids.length > 0 && (
             <ul className="paper-class__kids">
               {c.kids.map((kid) => (
                 <KidRow key={kid.id} kid={kid} onSaid={onSaid} />
@@ -212,43 +214,48 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
         </div>
       ))}
 
-      <form className="paper-review__owner-flag" aria-label="New class" onSubmit={makeClass}>
-        <h3 className="paper-class__name">New class</h3>
-        <div className="paper-join__field">
-          <label htmlFor="new-class-name">Class name</label>
-          <input
-            id="new-class-name"
-            className="paper-join__input"
-            value={name}
-            maxLength={40}
-            autoComplete="off"
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-        <div className="paper-join__field">
-          <label htmlFor="new-class-grade">Grade</label>
-          <select
-            id="new-class-grade"
-            className="paper-join__input"
-            value={grade}
-            onChange={(event) => setGrade(event.target.value as (typeof GRADES)[number])}
-          >
-            {GRADES.map((g) => (
-              <option key={g} value={g}>
-                Grade {g}
-              </option>
-            ))}
-          </select>
-        </div>
-        {failed === "new" && (
-          <p className="paper-review__failed" role="alert">
-            {FAILED}
-          </p>
-        )}
-        <button type="submit" className={classes.length === 0 ? "paper-btn paper-btn--action" : "paper-btn"} disabled={busy || !name.trim()}>
-          Make a class
+      {classes.length > 0 && !adding ? (
+        <button type="button" className="paper-btn paper-class__another" onClick={() => setAdding(true)}>
+          Add another class
         </button>
-      </form>
+      ) : (
+        <form className="paper-review__owner-flag" aria-label="New class" onSubmit={makeClass}>
+          <div className="paper-join__field">
+            <label htmlFor="new-class-name">Class name</label>
+            <input
+              id="new-class-name"
+              className="paper-join__input"
+              value={name}
+              maxLength={40}
+              autoComplete="off"
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="paper-join__field">
+            <label htmlFor="new-class-grade">Grade</label>
+            <select
+              id="new-class-grade"
+              className="paper-join__input"
+              value={grade}
+              onChange={(event) => setGrade(event.target.value as (typeof GRADES)[number])}
+            >
+              {GRADES.map((g) => (
+                <option key={g} value={g}>
+                  Grade {g}
+                </option>
+              ))}
+            </select>
+          </div>
+          {failed === "new" && (
+            <p className="paper-review__failed" role="alert">
+              {FAILED}
+            </p>
+          )}
+          <button type="submit" className="paper-btn paper-btn--action" disabled={busy || !name.trim()}>
+            Make a class
+          </button>
+        </form>
+      )}
     </section>
   );
 }

@@ -3267,18 +3267,35 @@ h3,
   list-style: none;
 }
 
-/* One kid: name, secret words, Show secret, New secret */
+/* One kid: their name, and Show secret at the row's end */
 .paper-class__kid {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.2fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px 12px;
-  padding: 12px 0;
+  padding: 10px 0;
   border-top: 2px dashed var(--paper-edge);
 }
 
+/* The secret words once shown, with New secret, on a line of their own */
+.paper-class__shown,
+.paper-class__wide {
+  grid-column: 1 / -1;
+}
+
+.paper-class__shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--paper-sky);
+}
+
 .paper-class__secret {
-  font-weight: 700;
+  font: 800 1.35rem var(--paper-font-display);
   overflow-wrap: anywhere;
 }
 
@@ -3300,13 +3317,6 @@ h3,
   cursor: default;
 }
 
-/* "Make new secret words?" and its two answers, and a failure, take the
-   row's whole width */
-.paper-class__ask,
-.paper-class__wide {
-  grid-column: 1 / -1;
-}
-
 .paper-class__ask {
   display: flex;
   flex-wrap: wrap;
@@ -3314,18 +3324,9 @@ h3,
   gap: 10px;
 }
 
-.paper-class__ask p {
-  flex: 1 1 100%;
-}
-
-@media (max-width: 575.98px) {
-  .paper-class__kid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .paper-class__kid .paper-btn {
-    width: 100%;
-  }
+/* A quiet button: most owners have one class */
+.paper-class .paper-class__another {
+  font-size: 1rem;
 }
 
 .paper-review__switch--paused {

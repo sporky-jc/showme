@@ -55,6 +55,12 @@ describe("MyClass", () => {
     expect(within(group).getByText("Brave Otter")).toBeInTheDocument();
     expect(within(group).getByRole("button", { name: "Show secret for Brave Otter" })).toHaveTextContent("Show secret");
     expect(within(group).getByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+    // One button a kid until a secret shows, and no form until it's asked for
+    expect(screen.queryByRole("button", { name: /New secret/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Class name")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add another class" }));
+    expect(screen.getByLabelText("Class name")).toBeInTheDocument();
   });
 
   it("makes a class from a name and a grade", async () => {
@@ -71,8 +77,8 @@ describe("MyClass", () => {
 
     expect(await screen.findByRole("group", { name: "Room 12" })).toBeInTheDocument();
     expect(JSON.parse(requests[1].data)).toEqual({ name: "Room 12", grade: "5" });
-    expect(screen.getByText(/No kids yet/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Class name")).toHaveValue("");
+    expect(screen.getByText("Kids sign in with this code, their name and their secret words.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Class name")).not.toBeInTheDocument();
     expect(onSaid).toHaveBeenCalledWith("Room 12 is ready. Its class code is B C D 2 3 4.");
   });
 
@@ -108,26 +114,27 @@ describe("MyClass", () => {
     expect(screen.getByRole("button", { name: "Show secret for Brave Otter" })).toBeInTheDocument();
   });
 
-  it("asks before making a new secret, then shows the new words", async () => {
+  it("offers New secret beside a shown secret, asks first, then shows the new words", async () => {
     const { onSaid, sent } = renderClass((config) =>
-      config.method === "post" ? { status: 200, data: { secret: "sun jet pond" } } : undefined
+      config.method === "post" ? { status: 200, data: { secret: "sun jet pond" } } : { status: 200, data: config.url === "/Admin/classes" ? [room([otter])] : { secret: "frog map tent" } }
     );
 
+    fireEvent.click(await screen.findByRole("button", { name: "Show secret for Brave Otter" }));
     fireEvent.click(await screen.findByRole("button", { name: "New secret for Brave Otter" }));
 
     const ask = screen.getByRole("group", { name: "New secret for Brave Otter?" });
-    expect(within(ask).getByText("Make new secret words for Brave Otter? The old words stop working.")).toBeInTheDocument();
-    expect(sent()).toEqual([]);
+    expect(within(ask).getByText("The old words will stop working.")).toBeInTheDocument();
+    expect(sent()).toEqual(["get /Admin/kids/kid-1/secret"]);
 
     fireEvent.click(within(ask).getByRole("button", { name: "Keep the old words" }));
     expect(screen.queryByRole("group", { name: "New secret for Brave Otter?" })).not.toBeInTheDocument();
-    expect(sent()).toEqual([]);
+    expect(screen.getByText("frog map tent")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "New secret for Brave Otter" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, new secret" }));
 
     expect(await screen.findByText("sun jet pond")).toBeInTheDocument();
-    expect(sent()).toEqual(["post /Admin/kids/kid-1/secret"]);
+    expect(sent()).toEqual(["get /Admin/kids/kid-1/secret", "post /Admin/kids/kid-1/secret"]);
     expect(onSaid).toHaveBeenCalledWith("Brave Otter has new secret words.");
   });
 
