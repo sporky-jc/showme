@@ -32,10 +32,13 @@ export const SECRET_WORDS = [
   "vet", "web", "wig", "win", "wind", "yak", "yam", "zap", "zip",
 ] as const;
 
-// A class code's letters and numbers. None that look alike (0 and O, 1 and
-// I and L), and no vowels, so a code never spells a word.
+// A code's letters and numbers. None that look alike (0 and O, 1 and I and
+// L), and no vowels, so a code never spells a word.
 export const CODE_CHARACTERS = "BCDFGHJKMNPQRSTVWXYZ23456789";
-export const CODE_LENGTH = 6;
+// 8 of them: about 378 billion codes. Anyone may try a code without signing
+// in, and every family has one, so a code has to be far too long to find
+// by guessing, however many families there are. (6 gave 482 million.)
+export const CODE_LENGTH = 8;
 
 const pick = <T>(list: readonly T[]) => list[randomInt(list.length)];
 
