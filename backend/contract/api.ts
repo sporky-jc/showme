@@ -160,6 +160,11 @@ export const NewClassBody = z.object({
     .max(40, { error: "The class's name can't be longer than 40 characters" }),
   grade: z.enum(GRADES, { error: "The grade must be 4, 5, 6 or 7" }),
 });
+// POST /Admin/classes/:id/kids: how many kids to add at once (1 when not
+// said). The most is a whole class (MAX_KIDS in models/class.ts).
+export const AddKidsBody = z.object({
+  count: z.number({ error: "count must be a number" }).int({ error: "count must be a whole number" }).min(1, { error: "Add 1 kid or more" }).max(40, { error: "Add 40 kids at most" }).default(1),
+});
 // A class's id and a kid's id, from the address. Both go into database
 // queries, so, like a sentence's id, each must be a real id written as text.
 export const ClassIdParam = z.string().regex(/^[0-9a-f]{24}$/i, { error: "Invalid class id" });
@@ -444,6 +449,9 @@ export const SchoolClass = z.object({
   kids: z.array(ClassKid),
 });
 export const SchoolClasses = z.array(SchoolClass);
+// GET /Admin/classes/:id/slips: every kid's name and secret words, for the
+// slips the owner prints and hands out
+export const ClassSlips = z.array(z.object({ name: z.string(), secret: z.string() }));
 // GET and POST /Admin/kids/:id/secret: one kid's secret words
 export const KidSecret = z.object({ secret: z.string() });
 
@@ -504,6 +512,7 @@ export type NewClassBody = z.infer<typeof NewClassBody>;
 export type ClassKid = z.infer<typeof ClassKid>;
 export type SchoolClass = z.infer<typeof SchoolClass>;
 export type KidSecret = z.infer<typeof KidSecret>;
+export type ClassSlips = z.infer<typeof ClassSlips>;
 export type SentenceLikes = z.infer<typeof SentenceLikes>;
 export type Look = z.infer<typeof Look>;
 export type Frame = (typeof FRAMES)[number];

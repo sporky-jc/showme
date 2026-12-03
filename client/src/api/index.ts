@@ -11,6 +11,7 @@ import type {
   ReviewBody,
   ReviewCounts,
   ReviewDecision,
+  ClassSlips,
   KidSecret,
   NewClassBody,
   OwnerSettings,
@@ -114,7 +115,8 @@ export const changeOwnerSettings = (changes: OwnerSettingsBody) => API.patch<Own
 // secret words at a time
 export const fetchClasses = () => API.get<SchoolClass[]>("/Admin/classes");
 export const makeClass = (body: NewClassBody) => API.post<SchoolClass>("/Admin/classes", body);
-export const addKid = (classId: string) => API.post<SchoolClass>(`/Admin/classes/${classId}/kids`);
+export const addKids = (classId: string, count: number) => API.post<SchoolClass>(`/Admin/classes/${classId}/kids`, { count });
+export const fetchSlips = (classId: string) => API.get<ClassSlips>(`/Admin/classes/${classId}/slips`);
 export const fetchKidSecret = (kidId: string) => API.get<KidSecret>(`/Admin/kids/${kidId}/secret`);
 export const renewKidSecret = (kidId: string) => API.post<KidSecret>(`/Admin/kids/${kidId}/secret`);
 

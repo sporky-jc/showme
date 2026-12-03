@@ -27,6 +27,7 @@ export type {
   GalleryAuthor,
   Look,
   GallerySentence,
+  ClassSlips,
   KidSecret,
   SchoolClass,
   OwnSentence,

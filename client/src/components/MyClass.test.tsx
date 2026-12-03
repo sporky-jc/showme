@@ -94,8 +94,58 @@ describe("MyClass", () => {
 
     expect(await screen.findByText("Quiet Fox")).toBeInTheDocument();
     expect(sent()).toEqual(["post /Admin/classes/c1/kids"]);
-    expect(requests[1].data).toBeUndefined();
+    expect(JSON.parse(requests[1].data)).toEqual({ count: 1 });
     expect(onSaid).toHaveBeenCalledWith("Quiet Fox joined Room 12.");
+  });
+
+  it("adds as many kids as How many? says, and no more than the class has room for", async () => {
+    const many = Array.from({ length: 31 }, (_, i) => ({ id: `kid-${i}`, name: `Kid ${i}` }));
+    const { onSaid, requests } = renderClass((config) => (config.method === "post" ? { status: 201, data: room(many) } : undefined));
+    const howMany = await screen.findByLabelText("How many?");
+
+    fireEvent.change(howMany, { target: { value: "99" } });
+    expect(screen.getByRole("button", { name: "Add 39 kids" })).toBeInTheDocument();
+    fireEvent.change(howMany, { target: { value: "" } });
+    expect(screen.getByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+    fireEvent.change(howMany, { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add 30 kids" }));
+
+    expect(await screen.findByText("Kid 30")).toBeInTheDocument();
+    expect(JSON.parse(requests[1].data)).toEqual({ count: 30 });
+    expect(onSaid).toHaveBeenCalledWith("30 kids joined Room 12. It has 31 now.");
+  });
+
+  it("prints a slip for each kid, and forgets the secrets when printing is done", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    const { onSaid, sent } = renderClass((config) =>
+      config.url === "/Admin/classes/c1/slips"
+        ? { status: 200, data: [{ name: "Brave Otter", secret: "frog map tent" }, { name: "Quiet Fox", secret: "sun jet pond" }] }
+        : undefined
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Print slips" }));
+
+    const slips = within(await screen.findByRole("list", { name: "Slips for Room 12" })).getAllByRole("listitem");
+    expect(slips).toHaveLength(2);
+    expect(slips[0]).toHaveTextContent("Class code: BCD234");
+    expect(slips[0]).toHaveTextContent("Your name: Brave Otter");
+    expect(slips[0]).toHaveTextContent("Your secret words: frog map tent");
+    expect(slips[1]).toHaveTextContent("Your secret words: sun jet pond");
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(sent()).toEqual(["get /Admin/classes/c1/slips"]);
+    expect(onSaid).toHaveBeenCalledWith("2 slips are ready to print.");
+
+    fireEvent(window, new Event("afterprint"));
+
+    await waitFor(() => expect(screen.queryByText(/frog map tent/)).not.toBeInTheDocument());
+    print.mockRestore();
+  });
+
+  it("has nothing to print for a class with no kids", async () => {
+    renderClass(undefined, [room()]);
+
+    expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Print slips" })).not.toBeInTheDocument();
   });
 
   it("shows a kid's secret only after Show secret, and hides it again", async () => {
@@ -150,6 +200,7 @@ describe("MyClass", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add a kid" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn't work.");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Print slips" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Show secret for Brave Otter" }));
     await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));

@@ -59,6 +59,7 @@ describe("who can use the class page", () => {
     ["get", "/Admin/classes"],
     ["post", "/Admin/classes"],
     ["post", "/Admin/classes/000000000000000000000000/kids"],
+    ["get", "/Admin/classes/000000000000000000000000/slips"],
     ["get", "/Admin/kids/kid-00000000-0000-0000-0000-000000000000/secret"],
     ["post", "/Admin/kids/kid-00000000-0000-0000-0000-000000000000/secret"],
   ] as const;
@@ -132,6 +133,40 @@ describe("adding a kid", () => {
     expect(JSON.stringify(res.body)).not.toContain(saved?.secret);
   });
 
+  it("adds many kids at once, each with a name and secret of their own", async () => {
+    const owner = await createOwner();
+    const { _id } = await newClass(owner);
+
+    const res = await as(owner).post(`/Admin/classes/${_id}/kids`, { count: 30 });
+
+    expect(res.status).toBe(201);
+    expect(res.body.kids).toHaveLength(30);
+    expect(new Set(res.body.kids.map((kid: { name: string }) => kid.name)).size).toBe(30);
+    const saved = await Profile.find({ role: "kid" }).select("+secret").lean();
+    expect(saved).toHaveLength(30);
+    for (const kid of saved) expect(kid.secret).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
+  });
+
+  it("adds nobody when the class has no room for them all", async () => {
+    const owner = await createOwner();
+    const { _id } = await newClass(owner);
+    await as(owner).post(`/Admin/classes/${_id}/kids`, { count: MAX_KIDS - 1 });
+
+    const res = await as(owner).post(`/Admin/classes/${_id}/kids`, { count: 2 });
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ message: "This class has room for 1 more kid" });
+    expect(await Profile.countDocuments({ role: "kid" })).toBe(MAX_KIDS - 1);
+  });
+
+  it.each([[{ count: 0 }], [{ count: 41 }], [{ count: 1.5 }], [{ count: "3" }], [{ count: { $gt: 0 } }]])("refuses %j", async (body) => {
+    const owner = await createOwner();
+    const { _id } = await newClass(owner);
+
+    expect((await as(owner).post(`/Admin/classes/${_id}/kids`, body)).status).toBe(400);
+    expect(await Profile.countDocuments({ role: "kid" })).toBe(0);
+  });
+
   it("gives every kid in a class a different name, up to the most a class can hold", async () => {
     const owner = await createOwner();
     const { _id } = await newClass(owner);
@@ -200,6 +235,36 @@ describe("a kid's secret words", () => {
       expect((await as(owner).post(`/Admin/kids/${id}/secret`)).status).toBe(expected);
     }
     expect((await Profile.findOne({ id: kid.id }).select("+secret").lean())?.secret).toBe("frog map tent");
+  });
+});
+
+describe("the slips to print", () => {
+  it("list every kid's name and secret words, in the class page's order", async () => {
+    const owner = await createOwner();
+    const { _id } = await newClass(owner);
+    const { kids } = (await as(owner).post(`/Admin/classes/${_id}/kids`, { count: 5 })).body;
+
+    const res = await as(owner).get(`/Admin/classes/${_id}/slips`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.map((slip: { name: string }) => slip.name)).toEqual(kids.map((kid: { name: string }) => kid.name));
+    for (const slip of res.body) {
+      expect(fieldsOf(slip)).toEqual(["name", "secret"]);
+      expect(slip.secret).toBe((await Profile.findOne({ firstName: slip.name }).select("+secret").lean())?.secret);
+    }
+  });
+
+  it("are only for the owner's own class", async () => {
+    const owner = await createOwner();
+    const other = await createAdmin({ id: "google-admin-2", email: "other@example.com" });
+    const theirs = await Class.create({ code: "BCDFGH", owner: other._id, name: "Theirs", grade: "4" });
+    await Profile.create({ id: "kid-11111111-1111-1111-1111-111111111111", firstName: "Calm Owl", role: "kid", classId: theirs._id, secret: "frog map tent" });
+
+    const res = await as(owner).get(`/Admin/classes/${theirs._id}/slips`);
+
+    expect(res.status).toBe(404);
+    expect(JSON.stringify(res.body)).not.toContain("frog");
+    expect((await as(owner).get("/Admin/classes/nope/slips")).status).toBe(400);
   });
 });
 

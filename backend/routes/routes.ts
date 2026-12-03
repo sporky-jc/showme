@@ -20,7 +20,7 @@ import {
 import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
-import { addKid, createClass, getClasses, getKidSecret, renewKidSecret } from "../controllers/classes.js";
+import { addKid, createClass, getClasses, getKidSecret, getSlips, renewKidSecret } from "../controllers/classes.js";
 import { testLogin } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
 import workerKey from "../middlewares/workerKey.js";
@@ -121,6 +121,7 @@ router.patch("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, update
 router.get("/Admin/classes", classesRateLimit, auth, admin, owner, getClasses);
 router.post("/Admin/classes", classesRateLimit, auth, admin, owner, createClass);
 router.post("/Admin/classes/:id/kids", classesRateLimit, auth, admin, owner, addKid);
+router.get("/Admin/classes/:id/slips", classesRateLimit, auth, admin, owner, getSlips);
 router.get("/Admin/kids/:id/secret", classesRateLimit, auth, admin, owner, getKidSecret);
 router.post("/Admin/kids/:id/secret", classesRateLimit, auth, admin, owner, renewKidSecret);
 

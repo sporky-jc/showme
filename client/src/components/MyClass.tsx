@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { createPortal } from "react-dom";
 import * as api from "../api";
-import type { SchoolClass } from "../api/types";
+import type { ClassSlips, SchoolClass } from "../api/types";
 
 type Kid = SchoolClass["kids"][number];
 
@@ -23,6 +24,11 @@ const isClass = (data: unknown): data is SchoolClass => {
 const isSecret = (data: unknown): data is { secret: string } =>
   typeof (data as { secret?: unknown } | null)?.secret === "string";
 
+const isSlips = (data: unknown): data is ClassSlips =>
+  Array.isArray(data) && data.every((slip) => typeof slip?.name === "string" && typeof slip?.secret === "string");
+
+// The most kids a class holds (MAX_KIDS in backend/models/class.ts)
+const MAX_KIDS = 40;
 const GRADES = ["4", "5", "6", "7"] as const;
 const FAILED = "That didn't work. Check your internet connection, then press the button again.";
 
@@ -129,6 +135,115 @@ function KidRow({ kid, onSaid }: { kid: Kid; onSaid: (said: string) => void }) {
   );
 }
 
+// The end of a class's block: "How many?" with the button that adds that
+// many kids at once, and "Print slips", which prints one slip a kid (the
+// class code, their name and their secret words) for the owner to cut up
+// and hand out. The slips are only ever on the printed page, never on the
+// screen, and are forgotten once the print window closes.
+function AddAndPrint({
+  schoolClass,
+  busy,
+  onAdd,
+  onSaid,
+}: {
+  schoolClass: SchoolClass;
+  busy: boolean;
+  onAdd: (count: number) => void;
+  onSaid: (said: string) => void;
+}) {
+  const room = MAX_KIDS - schoolClass.kids.length;
+  const [typed, setTyped] = useState("1");
+  const [slips, setSlips] = useState<ClassSlips | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const count = Math.min(Math.max(Math.floor(Number(typed)) || 1, 1), Math.max(room, 1));
+  const howMany = `how-many-${schoolClass._id}`;
+
+  // Print once the slips are on the page, and forget them afterwards
+  useEffect(() => {
+    if (!slips) return;
+    const forget = () => setSlips(null);
+    window.addEventListener("afterprint", forget);
+    window.print();
+    return () => window.removeEventListener("afterprint", forget);
+  }, [slips]);
+
+  const print = async () => {
+    setPrinting(true);
+    setFailed(false);
+    try {
+      const { data } = await api.fetchSlips(schoolClass._id);
+      if (!isSlips(data)) throw new Error("Unexpected answer");
+      setSlips(data);
+      onSaid(`${data.length === 1 ? "1 slip is" : `${data.length} slips are`} ready to print.`);
+    } catch {
+      setFailed(true);
+    }
+    setPrinting(false);
+  };
+
+  return (
+    <>
+      {room > 0 ? (
+        <div className="paper-class__add">
+          <div className="paper-join__field paper-class__count">
+            <label htmlFor={howMany}>How many?</label>
+            <input
+              id={howMany}
+              name="how-many"
+              className="paper-join__input"
+              type="number"
+              inputMode="numeric"
+              autoComplete="off"
+              min={1}
+              max={room}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+            />
+          </div>
+          <button type="button" className="paper-btn paper-btn--action" disabled={busy} onClick={() => onAdd(count)}>
+            {count === 1 ? "Add a kid" : `Add ${count} kids`}
+          </button>
+        </div>
+      ) : (
+        <p className="paper-review__owner-count">This class is full: {MAX_KIDS} kids.</p>
+      )}
+      {schoolClass.kids.length > 0 && (
+        <button type="button" className="paper-btn" disabled={printing} onClick={print}>
+          {printing ? "Getting slips…" : "Print slips"}
+        </button>
+      )}
+      {failed && (
+        <p className="paper-review__failed" role="alert">
+          {FAILED}
+        </p>
+      )}
+      {slips &&
+        createPortal(
+          <ul className="paper-slips" aria-label={`Slips for ${schoolClass.name}`}>
+            {slips.map((slip) => (
+              <li key={slip.name} translate="no">
+                <strong>Show ME</strong>
+                <span>Go to {window.location.host}</span>
+                <span>
+                  Class code: <b>{schoolClass.code}</b>
+                </span>
+                <span>
+                  Your name: <b>{slip.name}</b>
+                </span>
+                <span>
+                  Your secret words: <b>{slip.secret}</b>
+                </span>
+                <small>Keep this slip safe. Don&apos;t share your secret words.</small>
+              </li>
+            ))}
+          </ul>,
+          document.body
+        )}
+    </>
+  );
+}
+
 // My class, at the bottom of the Teacher page, for the site's owner only:
 // the server answers nobody else (backend/middlewares/owner.ts), so for
 // every other teacher nothing shows. The owner makes a class, gives its
@@ -230,14 +345,21 @@ function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
               {FAILED}
             </p>
           )}
-          <button
-            type="button"
-            className="paper-btn paper-btn--action"
-            disabled={busy}
-            onClick={() => save(c._id, () => api.addKid(c._id), (saved) => `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} joined ${saved.name}.`)}
-          >
-            Add a kid
-          </button>
+          <AddAndPrint
+            schoolClass={c}
+            busy={busy}
+            onSaid={onSaid}
+            onAdd={(count) =>
+              save(
+                c._id,
+                () => api.addKids(c._id, count),
+                (saved) =>
+                  count === 1
+                    ? `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} joined ${saved.name}.`
+                    : `${count} kids joined ${saved.name}. It has ${saved.kids.length} now.`
+              )
+            }
+          />
         </div>
       ))}
 

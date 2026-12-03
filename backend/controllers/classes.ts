@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import type { Types } from "mongoose";
-import { ClassIdParam, KidIdParam, KidSecret, NewClassBody, SchoolClass, SchoolClasses } from "../contract/api.js";
+import { AddKidsBody, ClassIdParam, ClassSlips, KidIdParam, KidSecret, NewClassBody, SchoolClass, SchoolClasses } from "../contract/api.js";
 import { newKidId } from "../config/kidAccounts.js";
 import Class, { MAX_CLASSES, MAX_KIDS } from "../models/class.js";
 import Profile from "../models/profile.js";
@@ -28,7 +28,7 @@ const me = async (req: Request) => (await Profile.findOne({ id: req.userId }, { 
 
 // A class with its kids, oldest first, as the contract sends it
 const withKids = async <T extends { _id: Types.ObjectId }>(schoolClass: T) => {
-  const kids = await Profile.find({ classId: schoolClass._id }, { id: 1, firstName: 1 }).sort({ dateJoined: 1 }).lean();
+  const kids = await Profile.find({ classId: schoolClass._id }, { id: 1, firstName: 1 }).sort({ dateJoined: 1, _id: 1 }).lean();
   return { ...schoolClass, kids: kids.map(({ id, firstName }) => ({ id, name: firstName })) };
 };
 
@@ -80,8 +80,9 @@ export const createClass = async (req: Request, res: Response) => {
   }
 };
 
-// POST /Admin/classes/:id/kids: a new kid with a picked name and secret
-// words. Answers with the class as it is now.
+// POST /Admin/classes/:id/kids: new kids (one, or as many as `count` says),
+// each with a picked name and secret words. All of them or none: a count
+// the class has no room for adds nobody. Answers with the class as it is now.
 export const addKid = async (req: Request, res: Response) => {
   try {
     const id = ClassIdParam.safeParse(req.params.id);
@@ -89,14 +90,42 @@ export const addKid = async (req: Request, res: Response) => {
     const schoolClass = await Class.findOne({ _id: id.data, owner: await me(req) }).lean();
     if (!schoolClass) return res.status(404).json({ message: NO_CLASS });
 
+    const body = AddKidsBody.safeParse(req.body ?? {});
+    if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
+
     const taken = (await Profile.find({ classId: schoolClass._id }, { firstName: 1 }).lean()).map((kid) => kid.firstName);
-    const name = taken.length < MAX_KIDS ? newPickedName(taken) : undefined;
-    if (!name) return res.status(409).json({ message: `A class can have ${MAX_KIDS} kids at most` });
+    const room = MAX_KIDS - taken.length;
+    if (room <= 0) return res.status(409).json({ message: `A class can have ${MAX_KIDS} kids at most` });
+    if (body.data.count > room) {
+      return res.status(409).json({ message: `This class has room for ${room} more ${room === 1 ? "kid" : "kids"}` });
+    }
 
     // The picked name goes where a first name does, so the gallery, the
     // menu and the Teacher page show it with no changes
-    await Profile.create({ id: newKidId(), firstName: name, role: "kid", classId: schoolClass._id, secret: newSecret() });
+    const kids = [];
+    for (let i = 0; i < body.data.count; i++) {
+      const name = newPickedName(taken);
+      if (!name) break;
+      taken.push(name);
+      kids.push({ id: newKidId(), firstName: name, role: "kid" as const, classId: schoolClass._id, secret: newSecret() });
+    }
+    await Profile.insertMany(kids);
     answer(res, 201, SchoolClass, await withKids(schoolClass));
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// GET /Admin/classes/:id/slips: every kid's name and secret words, in the
+// order the class page lists them, for "Print slips"
+export const getSlips = async (req: Request, res: Response) => {
+  try {
+    const id = ClassIdParam.safeParse(req.params.id);
+    if (!id.success) return res.status(400).json({ message: firstProblem(id.error) });
+    const schoolClass = await Class.exists({ _id: id.data, owner: await me(req) });
+    if (!schoolClass) return res.status(404).json({ message: NO_CLASS });
+    const kids = await Profile.find({ classId: schoolClass._id }, { firstName: 1, secret: 1 }).sort({ dateJoined: 1, _id: 1 }).lean();
+    answer(res, 200, ClassSlips, kids.map(({ firstName, secret }) => ({ name: firstName, secret })));
   } catch (error) {
     failed(res, error);
   }
