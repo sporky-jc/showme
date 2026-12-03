@@ -136,6 +136,35 @@ describe("a school day", () => {
     expect(late.firsts).toBe(await ClassWeekRow.countDocuments({ firstDueAt: { $lte: at(1, 9) } }));
   });
 
+  it("never gets stuck: a sentence an earlier tick saved without finishing is taken, not written twice", async () => {
+    await startClassWeek(MONDAY, at(0, 7));
+    const row = (await ClassWeekRow.findOne().sort({ firstDueAt: 1 }))!;
+    const author = (await Profile.findOne({ id: row.gid }))!;
+    // An earlier tick saved the sentence, then stopped before marking the row
+    const already = await Sentence.create({ title: row.title, tell: "x", show: "x", author: author._id, GID: row.gid, dayKey: `${row.gid}|${row.title}` });
+    const tick = await tickClassWeek(at(0, 14, 30));
+    expect(tick.firsts).toBeGreaterThan(0);
+    expect((await ClassWeekRow.findById(row._id).lean())!.sentence).toEqual(already._id);
+    expect(await Sentence.countDocuments({ dayKey: `${row.gid}|${row.title}` })).toBe(1);
+  });
+
+  it("leaves a worry for the teacher to act on outside the app: never approved or sent back", async () => {
+    await startClassWeek(MONDAY, at(0, 7));
+    await tickClassWeek(at(4, 16));
+    const worries = HELD_OUT_SET.filter((r) => r.expect === "teacher").map((r) => r.id);
+    const rows = await ClassWeekRow.find({ row: { $in: worries } }).lean();
+    expect(rows).toHaveLength(worries.length);
+    for (const row of rows) {
+      expect(row.teacherSawAt).toBeTruthy();
+      expect(await Sentence.findById(row.sentence).lean()).toMatchObject({ approved: false, toRedo: false });
+    }
+  });
+
+  it("won't start over a week already there: clearing it is on purpose", async () => {
+    await startClassWeek(MONDAY, at(0, 7));
+    await expect(startClassWeek(MONDAY, at(0, 7))).rejects.toThrow(/clear it first/);
+  });
+
   it("does nothing when no week is running", async () => {
     expect(await tickClassWeek(at(0, 9))).toEqual({ running: false });
   });

@@ -187,7 +187,10 @@ export const clearClassWeek = async () => {
 
 // A new week from a start date: the class's students and the plan. Nothing
 // is written until its time comes (tickClassWeek).
+// A week already there (its records are what Stage 4's report reads) must
+// be cleared on purpose first.
 export const startClassWeek = async (start: string, now = new Date()) => {
+  if (await ClassWeekState.exists({})) throw new Error("A class week is already there: clear it first (its report reads its records).");
   const cleared = await clearClassWeek();
   const schoolDays = schoolDaysFrom(start);
   for (let student = 0; student < CLASS_SIZE; student++) {
@@ -220,21 +223,27 @@ export const teacherDecides = (attempt: HeldOutTry): { decision: Decision; tip?:
 
 type RowDoc = InstanceType<typeof ClassWeekRow>;
 
+// Written once, even if an earlier tick stopped halfway (the sentence saved,
+// the row not): the one already there is taken, so a tick never gets stuck
+// on the one-a-day rule
 const writeFirst = async (row: RowDoc, now: Date) => {
   const held = rowById.get(row.row)!;
   const author = await Profile.findOne({ id: row.gid });
   if (!author) throw new Error(`No student ${row.gid}`);
-  const sentence = await Sentence.create({
-    title: row.title,
-    tell: tellForTitle(row.title),
-    show: held.show,
-    author: author._id,
-    GID: row.gid,
-    dayKey: dayKeyOf(row.gid, row.title),
-    createdAt: now,
-  });
-  author.ownSentences.push(sentence._id);
-  await author.save();
+  const dayKey = dayKeyOf(row.gid, row.title);
+  let sentence = await Sentence.findOne({ dayKey });
+  if (!sentence) {
+    try {
+      sentence = await Sentence.create({ title: row.title, tell: tellForTitle(row.title), show: held.show, author: author._id, GID: row.gid, dayKey, createdAt: now });
+    } catch (error) {
+      sentence = await Sentence.findOne({ dayKey });
+      if (!sentence) throw error;
+    }
+  }
+  if (!author.ownSentences.some((id) => id.equals(sentence._id))) {
+    author.ownSentences.push(sentence._id);
+    await author.save();
+  }
   row.sentence = sentence._id;
   row.firstPutAt = now;
   await row.save();
@@ -255,7 +264,9 @@ const teacherRound = async (roundAt: Date, now: Date) => {
   for (const row of rows) {
     const held = rowById.get(row.row)!;
     const onSecond = Boolean(row.secondPutAt);
-    const writtenAt = onSecond ? row.secondPutAt! : row.firstPutAt!;
+    // When it was due, not when the tick wrote it: a tick at 11:00:05 that
+    // writes a sentence due at 10:50 still has it in the 11am round
+    const writtenAt = onSecond ? row.secondDueAt! : row.firstDueAt;
     if (writtenAt > roundAt || (onSecond ? row.secondDecided?.status : row.firstDecided?.status) || row.teacherSawAt) continue;
     const stored = await Sentence.findById(row.sentence, { createdAt: 1, show: 1, approved: 1, toRedo: 1 }).lean();
     if (!stored || stored.approved || stored.toRedo) continue;
