@@ -29,7 +29,7 @@ const approved = (n: number, prefix = "Show"): GallerySentence[] =>
 // turns it off
 const renderCards = (sentences: GallerySentence[], lit = true) =>
   renderWithApp(<Cards displaySentences={sentences} />, {
-    state: { tellsentences, features: { senseHighlights: lit, senseCoach: false } },
+    state: { tellsentences, features: { senseHighlights: lit, senseCoach: false, classCodes: false } },
   });
 
 const pictures = () => screen.queryAllByRole("img");

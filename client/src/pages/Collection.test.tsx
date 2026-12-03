@@ -41,7 +41,7 @@ const renderCollection = ({
   let calls = 0;
   return renderWithApp(<Collection />, {
     // `remembered`: an old list redux-persist may have restored
-    state: { tellsentences, approvedsentences: remembered, features: { senseHighlights: lit, senseCoach: false } },
+    state: { tellsentences, approvedsentences: remembered, features: { senseHighlights: lit, senseCoach: false, classCodes: false } },
     route: "/Collections",
     respond: (config) => {
       if (config.url !== "/Collections") return 200;

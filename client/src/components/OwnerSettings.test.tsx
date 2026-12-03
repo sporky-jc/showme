@@ -32,7 +32,7 @@ const renderSettings = ({
   // The server's flags, changed by each PATCH
   const flags: Flags = { senseTagger: false, showAiHighlights: false };
   const view = renderWithApp(<OwnerSettings onSaid={onSaid} />, {
-    state: { features: { senseHighlights: lit, senseCoach: false } },
+    state: { features: { senseHighlights: lit, senseCoach: false, classCodes: false } },
     respond: (config) => {
       requests.push(config);
       if (config.url !== "/Admin/owner") return 404;

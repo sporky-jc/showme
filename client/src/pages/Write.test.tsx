@@ -70,7 +70,7 @@ const renderWrite = ({
         user: student,
         tellsentences: tellList ?? tells(tellCount),
         usersentences: [],
-        features: { senseHighlights: false, senseCoach: coach },
+        features: { senseHighlights: false, senseCoach: coach, classCodes: false },
       },
       route,
       respond: (config) => {
