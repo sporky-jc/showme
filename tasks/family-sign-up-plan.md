@@ -5,7 +5,7 @@ until the owner approves it).
 
 ## Overview
 
-Twenty small pull requests into `staging`, each leaving the site
+Twenty-one small pull requests into `staging`, each leaving the site
 working, all off unless the `classCodes` flag is on. The code already
 built on `class-code-class-page`, `class-code-slips` and
 `class-code-kid-login` is reused piece by piece; those branches are not
@@ -35,8 +35,13 @@ Every task ends the same way, so it isn't repeated below:
   device's session.
 - **The kid sign-in, tap, number and forget routes take JSON only and
   check the request comes from the site.**
-- **The device stores kid ids only.** The family and its code are looked
-  up from the kid.
+- **The device stores kid ids and one-use passes only.** The server keeps
+  the list of devices that know each kid, so a copied cookie can be
+  caught and a grown-up can see and end them.
+- **My kids sits behind the grown-up's lock number**, checked on the
+  server for every family route, not only on the page.
+- **The owner has a family for each home**; there are no special rules
+  for the owner's kids.
 - **One family per grown-up**, stored in the existing `Class` collection,
   with no name or grade.
 - **A grown-up's profile holds a Google account id and an email, no
@@ -64,11 +69,10 @@ Every task ends the same way, so it isn't repeated below:
 - [ ] **3. `family-model`** (M). One family per grown-up; `/Family`
   routes; the cap; the paused mark.
   - Done when: a grown-up has at most one family, made on first use, with
-    no name or grade (a family made before this keeps working; if the
-    owner has several, the oldest is the family and the pull request says
-    how many there were); the routes answer role `grownUp` for their own
+    no name or grade; the owner may make more, one for each home (a
+    family made before this keeps working); the routes answer role `grownUp` for their own
     family only and `/Admin/classes` is gone; a 7th kid is refused even
-    when requests arrive together (the owner: a 41st); a family can be
+    when requests arrive together; a family can be
     marked paused (nothing reads it yet); the test login has a test
     parent whose `fresh` empties its family.
   - Check: `backend/tests/classes.test.ts`, `backend/tests/testlogin.test.ts`.
@@ -94,19 +98,24 @@ new is reachable in production (flag off there, on in staging).
   - Files: `backend/controllers/kidLogin.ts`, `backend/models/profile.ts`,
     `backend/utils/kidWords.ts`, `backend/routes/routes.ts`,
     `backend/controllers/routes.ts`.
-- [ ] **5. `device-cookie`** (M). Entries, "tap your name" and "forget"
-  on the server.
-  - Done when: an entry is (kid id, `tokenVersion`, lasts-until) and
-    nothing else; a tap starts a one-hour session only if the version
-    matches, the date is ahead and the family isn't paused, and moves the
-    date out (a year for an entry a grown-up's number made, 30 days for
-    one a kid made); the cookie holds 8 kids at most; a forged, expired
-    or out-of-date entry starts nothing; forget removes one kid from this
-    device only; no session is longer than an hour.
+- [ ] **5. `device-cookie`** (M). The device cookie, the server's list
+  of devices, and "tap your name" on the server.
+  - Done when: a cookie entry is (kid id, one-use pass) and nothing else;
+    the kid's profile lists the devices that know them (10 at most), each
+    with its current pass and lasts-until date; a tap starts a one-hour
+    session only if the pass is current, the date is ahead and the family
+    isn't paused, then swaps the pass and moves the date out (a year for
+    a device a grown-up's number set up, 30 days for one a kid added); an
+    old pass used after a minute's grace signs the kid out everywhere and
+    is recorded for My kids; a forged or expired entry starts nothing;
+    "forget me" removes the signed-in kid from this device only; the
+    cookie holds 8 kids at most; no session is longer than an hour.
   - Check: `backend/tests/kidLogin.test.ts`, with the clock moved 7, 31
-    and 100 days, and with a request from another site.
+    and 100 days, a copied cookie, two taps at once, and a request from
+    another site.
   - Files: `backend/config/session.ts`, `backend/controllers/kidLogin.ts`,
-    `backend/routes/routes.ts`, `backend/contract/api.ts`.
+    `backend/models/profile.ts`, `backend/routes/routes.ts`,
+    `backend/contract/api.ts`.
 
 ### Phase 3: A grown-up signs up
 
@@ -123,7 +132,10 @@ new is reachable in production (flag off there, on in staging).
   - Files: `backend/controllers/auth.ts`, `backend/contract/api.ts`,
     `backend/models/profile.ts`.
 - [ ] **7. `sign-up-page`** (M). The page a grown-up signs up on.
-  - Done when: "I'm a grown-up" shows Google, whose script loads only
+  - Done when: "I'm a grown-up" asks "What year were you born?" first;
+    under 18 reads "Ask a grown-up to sign you up", Google never shows,
+    and the device gives the same answer for a day; nothing typed there
+    is stored or sent; otherwise Google shows, its script loading only
     then, with no One Tap anywhere; the box must be ticked; a refused
     account reads the "Got a slip?" line; "I sign in with Google" shows
     while any Google student is unmoved and signs them in exactly as
@@ -132,6 +144,16 @@ new is reachable in production (flag off there, on in staging).
   - Files: `client/src/pages/Login.tsx`, `client/index.html`,
     `client/src/api/index.ts`, `backend/controllers/routes.ts` (says
     whether any Google student is left).
+- [ ] **7b. `grown-up-lock`** (M). The lock number on My kids.
+  - Done when: a new grown-up picks a 4-digit lock number, kept scrambled;
+    every `/Family` route refuses until the number has been given in this
+    sign-in; wrong tries slow the next try, counted in the database;
+    "I forgot my lock number" sets a new one that works after 24 hours,
+    shows as waiting, and can be cancelled with the old one; the owner
+    has one too.
+  - Check: `backend/tests/classes.test.ts`; a component test.
+  - Files: `backend/models/profile.ts`, `backend/controllers/classes.ts`,
+    a small middleware, the sign-up page, the My kids page.
 - [ ] **8. `sign-up-guards`** (M). The bot check and the daily ceiling.
   - Done when: sign-up without a passed bot check is refused; past the
     ceiling (counted in the database, by Pacific day) sign-up is refused,
@@ -155,7 +177,8 @@ new is reachable in production (flag off there, on in staging).
 - [ ] **10. `my-kids-page`** (M). The page, from `MyClass.tsx` and the
   slips branch.
   - Done when: with no kids there is one button, "Add a kid"; each kid has
-    show secret, "New secret", "Sign out on every device", print slip;
+    show secret, "New secret", how many devices know them and "Sign out
+    on every device", "Keep this notebook private", print slip;
     "Pick another name" works until the kid's first sign-in; "New code"
     works; each press that breaks an old slip warns first; the honest
     line about Google is there.
@@ -166,9 +189,9 @@ new is reachable in production (flag off there, on in staging).
     `client/src/pages/`, `client/src/api/index.ts`,
     `client/src/theme/paper.css`, `backend/controllers/classes.ts`.
 - [ ] **11. `writing-budget`** (S). Daily saves, counted in the database.
-  - Done when: a family past its budget (60 a day; 12 until its first
-    approved sentence; per kid in the owner's family) can't save more
-    that Pacific day and reads why; new families together stop at their
+  - Done when: a kid past their budget (10 a day; 5 until their family's
+    first approved sentence) can't save more that Pacific day and reads
+    why; new families together stop at their
     shared cap; other families are untouched.
   - Check: `backend/tests/mypage.test.ts`.
   - Files: `backend/controllers/routes.ts`, `backend/models/class.ts`.
@@ -190,7 +213,8 @@ hand and adds a kid (success criterion 1).
     `client/src/components/WelcomeFilm.tsx`.
 - [ ] **13. `who-is-writing`** (M). The name buttons and the question.
   - Done when: a device that knows kids shows "Who's writing?" with a
-    button each and "Forget" on each; tapping gets the kid in; after a
+    button each; tapping gets the kid in, after their secret words if
+    their notebook is kept private; nobody can forget another kid; after a
     first slip sign-in the question is asked once, its two buttons alike
     and neither coral; "Yes, it's ours" makes the device know the kid;
     "No" or closing it leaves nothing on the device.
@@ -213,8 +237,8 @@ hand and adds a kid (success criterion 1).
   - Check: `client/src/components/NavbarComp.test.tsx`.
   - Files: `client/src/components/NavbarComp.tsx`.
 - [ ] **16. `grown-up-number`** (M). A number from the grown-up.
-  - Done when: My kids gives a 6-digit number for the ticked kids (one
-    kid at a time in the owner's family), one live per family, kept
+  - Done when: My kids gives a 6-digit number for the ticked kids, one
+    live per family, kept
     scrambled, good for 30 minutes; it is used up in one database step,
     so two devices can't both use it; after 5 wrong tries it is dead and
     My kids says so; a right number works whatever the waits on secret
@@ -258,7 +282,8 @@ number, write past the hour.
   - Files: `backend/controllers/classes.ts`, `backend/models/profile.ts`,
     the My kids page.
 - [ ] **19. `move-students`** (M).
-  - Done when: the owner moves a Google student into the owner's family;
+  - Done when: the owner moves a Google student into one of the owner's
+    families, one for each home, so two homes have different codes;
     the profile keeps its sentences, likes and seen refreshers and gets a
     `kid-` id, a picked name and secret words; `GID` and `dayKey` are
     rewritten; email, last name and grade are gone; their sign-ins end;
