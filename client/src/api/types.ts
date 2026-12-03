@@ -14,6 +14,7 @@ export type {
   // what the website sends
   EditSentenceBody,
   LoginBody,
+  NewClassBody,
   NewSentenceBody,
   OwnerSettingsBody,
   ReviewBody,
@@ -26,6 +27,8 @@ export type {
   GalleryAuthor,
   Look,
   GallerySentence,
+  KidSecret,
+  SchoolClass,
   OwnSentence,
   OwnerSettings,
   QueueSentence,

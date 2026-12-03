@@ -11,6 +11,7 @@ import ReviewerSwitch from "../components/ReviewerSwitch";
 import AtAGlance, { type QueueFilter } from "../components/AtAGlance";
 import { groupOf, groupPlace, type GroupId } from "../components/queueGroups";
 import OwnerSettings from "../components/OwnerSettings";
+import MyClass from "../components/MyClass";
 import * as api from "../api";
 import {
   updatePendingApprovalSentences,
@@ -395,6 +396,8 @@ function Admin() {
       )}
       {/* At the bottom: the site owner's settings, which nobody else sees */}
       <OwnerSettings onSaid={setSaid} />
+      {/* And the owner's classes of kids who sign in with a class code */}
+      <MyClass onSaid={setSaid} />
     </div>
   );
 }

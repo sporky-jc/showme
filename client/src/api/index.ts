@@ -11,7 +11,10 @@ import type {
   ReviewBody,
   ReviewCounts,
   ReviewDecision,
+  KidSecret,
+  NewClassBody,
   OwnerSettings,
+  SchoolClass,
   OwnerSettingsBody,
   ReviewerStatus,
   ReviewerSwitchBody,
@@ -105,6 +108,15 @@ export const setSuggestionsFrom = (suggestionsFrom: NonNullable<ReviewerSwitchBo
 // switches. A change names only the switches it changes.
 export const fetchOwnerSettings = () => API.get<OwnerSettings>("/Admin/owner");
 export const changeOwnerSettings = (changes: OwnerSettingsBody) => API.patch<OwnerSettings>("/Admin/owner", changes);
+
+// My class on the Teacher page (components/MyClass.tsx), which only the
+// site's owner gets an answer for: their classes and kids, and one kid's
+// secret words at a time
+export const fetchClasses = () => API.get<SchoolClass[]>("/Admin/classes");
+export const makeClass = (body: NewClassBody) => API.post<SchoolClass>("/Admin/classes", body);
+export const addKid = (classId: string) => API.post<SchoolClass>(`/Admin/classes/${classId}/kids`);
+export const fetchKidSecret = (kidId: string) => API.get<KidSecret>(`/Admin/kids/${kidId}/secret`);
+export const renewKidSecret = (kidId: string) => API.post<KidSecret>(`/Admin/kids/${kidId}/secret`);
 
 // The sentences approved or sent back most recently, and taking one of those
 // decisions back so it waits for review again. `status` is the decision

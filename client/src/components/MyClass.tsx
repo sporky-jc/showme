@@ -1,0 +1,256 @@
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import * as api from "../api";
+import type { SchoolClass } from "../api/types";
+
+type Kid = SchoolClass["kids"][number];
+
+// Only what the contract says (backend/contract/api.ts): anything else hides
+// the panel
+const isClass = (data: unknown): data is SchoolClass => {
+  const c = data as Partial<SchoolClass> | null;
+  return (
+    typeof c === "object" &&
+    c !== null &&
+    typeof c._id === "string" &&
+    typeof c.code === "string" &&
+    typeof c.name === "string" &&
+    typeof c.grade === "string" &&
+    Array.isArray(c.kids) &&
+    c.kids.every((kid) => typeof kid?.id === "string" && typeof kid?.name === "string")
+  );
+};
+const isSecret = (data: unknown): data is { secret: string } =>
+  typeof (data as { secret?: unknown } | null)?.secret === "string";
+
+const GRADES = ["4", "5", "6", "7"] as const;
+const FAILED = "That didn't work. Check your internet connection, then press the button again.";
+
+// One kid's row: their picked name, their secret words (hidden until "Show
+// secret" is pressed, and hidden again with "Hide secret"), and "New secret"
+// for a kid who lost theirs, which asks first: the old words stop working.
+function KidRow({ kid, onSaid }: { kid: Kid; onSaid: (said: string) => void }) {
+  const [secret, setSecret] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const load = async (ask: () => Promise<{ data: unknown }>, said: string) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { data } = await ask();
+      if (!isSecret(data)) throw new Error("Unexpected answer");
+      setSecret(data.secret);
+      onSaid(said);
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+    setAsking(false);
+  };
+
+  return (
+    <li className="paper-class__kid">
+      <strong>{kid.name}</strong>
+      <span className="paper-class__secret" aria-live="polite">
+        {secret ?? <span aria-hidden="true">• • •</span>}
+      </span>
+      {secret === null ? (
+        <button
+          type="button"
+          className="paper-btn"
+          aria-label={`Show secret for ${kid.name}`}
+          disabled={busy}
+          onClick={() => load(() => api.fetchKidSecret(kid.id), `${kid.name}'s secret words are showing.`)}
+        >
+          Show secret
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="paper-btn"
+          aria-label={`Hide secret for ${kid.name}`}
+          onClick={() => {
+            setSecret(null);
+            onSaid(`${kid.name}'s secret words are hidden.`);
+          }}
+        >
+          Hide secret
+        </button>
+      )}
+      <button
+        type="button"
+        className="paper-btn"
+        aria-label={`New secret for ${kid.name}`}
+        disabled={busy || asking}
+        onClick={() => setAsking(true)}
+      >
+        New secret
+      </button>
+      {asking && (
+        <div className="paper-class__ask" role="group" aria-label={`New secret for ${kid.name}?`}>
+          <p>
+            Make new secret words for {kid.name}? The old words stop working.
+          </p>
+          <button
+            type="button"
+            className="paper-btn paper-btn--action"
+            disabled={busy}
+            onClick={() => load(() => api.renewKidSecret(kid.id), `${kid.name} has new secret words.`)}
+          >
+            Yes, new secret
+          </button>
+          <button type="button" className="paper-btn" disabled={busy} onClick={() => setAsking(false)}>
+            Keep the old words
+          </button>
+        </div>
+      )}
+      {failed && (
+        <p className="paper-review__failed paper-class__wide" role="alert">
+          {FAILED}
+        </p>
+      )}
+    </li>
+  );
+}
+
+// My class, at the bottom of the Teacher page, for the site's owner only:
+// the server answers nobody else (backend/middlewares/owner.ts), so for
+// every other teacher nothing shows. The owner makes a class, gives its
+// code to the kids, and adds each kid with one press: the app picks the
+// kid's name and secret words (backend/controllers/classes.ts), so no real
+// name is ever typed in.
+function MyClass({ onSaid }: { onSaid: (said: string) => void }) {
+  const [classes, setClasses] = useState<SchoolClass[] | null>(null);
+  const [name, setName] = useState("");
+  const [grade, setGrade] = useState<(typeof GRADES)[number]>("4");
+  const [busy, setBusy] = useState(false);
+  // Where the last press failed: a class's id, or "new" for the form
+  const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    api
+      .fetchClasses()
+      .then(({ data }) => {
+        if (current && Array.isArray(data) && data.every(isClass)) setClasses(data);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  if (!classes) return null;
+
+  const save = async (where: string, ask: () => Promise<{ data: unknown }>, said: (saved: SchoolClass) => string) => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      const { data } = await ask();
+      if (!isClass(data)) throw new Error("Unexpected answer");
+      // A class already listed is replaced; a new one goes last
+      setClasses((old = []) =>
+        (old ?? []).some((c) => c._id === data._id)
+          ? (old ?? []).map((c) => (c._id === data._id ? data : c))
+          : [...(old ?? []), data]
+      );
+      onSaid(said(data));
+      setBusy(false);
+      return true;
+    } catch {
+      setFailed(where);
+      setBusy(false);
+      return false;
+    }
+  };
+
+  const makeClass = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    const made = await save("new", () => api.makeClass({ name: name.trim(), grade }), (c) => `${c.name} is ready. Its class code is ${c.code.split("").join(" ")}.`);
+    if (made) setName("");
+  };
+
+  return (
+    <section className="paper-review__switch paper-review__owner paper-class" aria-labelledby="my-class">
+      <h2 id="my-class" className="paper-review__owner-title">
+        My class
+      </h2>
+
+      {classes.map((c) => (
+        <div key={c._id} className="paper-review__owner-flag" role="group" aria-label={c.name}>
+          <h3 className="paper-class__name">
+            {c.name} <span className="paper-review__owner-count">Grade {c.grade}</span>
+          </h3>
+          <p className="paper-class__code-line">
+            Class code <span className="paper-class__code">{c.code}</span>
+          </p>
+          {c.kids.length === 0 ? (
+            <p className="paper-review__owner-count">No kids yet. Each press of Add a kid makes one, with a name and secret words.</p>
+          ) : (
+            <ul className="paper-class__kids">
+              {c.kids.map((kid) => (
+                <KidRow key={kid.id} kid={kid} onSaid={onSaid} />
+              ))}
+            </ul>
+          )}
+          {failed === c._id && (
+            <p className="paper-review__failed" role="alert">
+              {FAILED}
+            </p>
+          )}
+          <button
+            type="button"
+            className="paper-btn paper-btn--action"
+            disabled={busy}
+            onClick={() => save(c._id, () => api.addKid(c._id), (saved) => `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} joined ${saved.name}.`)}
+          >
+            Add a kid
+          </button>
+        </div>
+      ))}
+
+      <form className="paper-review__owner-flag" aria-label="New class" onSubmit={makeClass}>
+        <h3 className="paper-class__name">New class</h3>
+        <div className="paper-join__field">
+          <label htmlFor="new-class-name">Class name</label>
+          <input
+            id="new-class-name"
+            className="paper-join__input"
+            value={name}
+            maxLength={40}
+            autoComplete="off"
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+        <div className="paper-join__field">
+          <label htmlFor="new-class-grade">Grade</label>
+          <select
+            id="new-class-grade"
+            className="paper-join__input"
+            value={grade}
+            onChange={(event) => setGrade(event.target.value as (typeof GRADES)[number])}
+          >
+            {GRADES.map((g) => (
+              <option key={g} value={g}>
+                Grade {g}
+              </option>
+            ))}
+          </select>
+        </div>
+        {failed === "new" && (
+          <p className="paper-review__failed" role="alert">
+            {FAILED}
+          </p>
+        )}
+        <button type="submit" className={classes.length === 0 ? "paper-btn paper-btn--action" : "paper-btn"} disabled={busy || !name.trim()}>
+          Make a class
+        </button>
+      </form>
+    </section>
+  );
+}
+
+export default MyClass;
