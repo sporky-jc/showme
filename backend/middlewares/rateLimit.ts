@@ -246,6 +246,26 @@ export const reviewerSwitchRateLimit = rateLimit({
   validate: { xForwardedForHeader: false, forwardedHeader: false },
 });
 
+// Kids' class-code sign-in (POST /auth/class and /auth/kid), from everyone
+// together: a class of 30 signing in at once sends about 60 in a minute,
+// while a script guessing class codes (480 million of them) or secret words
+// is held to this. One shared count, like the test login's: these requests
+// carry no login, and all arrive through Netlify's proxy. Kept high, so
+// nobody can shut kids out by sending a few requests.
+export const CLASS_CODE_REQUESTS_PER_MINUTE = 600;
+export const classCodeRateLimitStore = new MemoryStore();
+
+export const classCodeRateLimit = rateLimit({
+  store: classCodeRateLimitStore,
+  windowMs: 60 * 1000,
+  limit: CLASS_CODE_REQUESTS_PER_MINUTE,
+  keyGenerator: () => "class-code",
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Too many sign-ins right now. Wait a minute, then try again." },
+  validate: { xForwardedForHeader: false, forwardedHeader: false },
+});
+
 // My class on the Teacher page (the /Admin/classes and /Admin/kids routes):
 // the owner adds a class of kids one press each, and looks up a secret now
 // and then. Counted per user, like the switch above.

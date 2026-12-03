@@ -21,6 +21,7 @@ import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
 import { addKid, createClass, getClasses, getKidSecret, getSlips, renewKidSecret } from "../controllers/classes.js";
+import { classCodesOn, findClass, kidLogin } from "../controllers/kidLogin.js";
 import { testLogin } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
 import workerKey from "../middlewares/workerKey.js";
@@ -35,6 +36,7 @@ import { Features } from "../contract/api.js";
 import { answer } from "../utils/answer.js";
 import admin from "../middlewares/admin.js";
 import {
+  classCodeRateLimit,
   classesRateLimit,
   decisionsRateLimit,
   likesRateLimit,
@@ -68,6 +70,10 @@ router.get("/features", (req, res) => {
 router.post("/auth", googleAuth); // Google authentication route
 // Login for automated browser tests; only works on staging (see controllers/testLogin.ts)
 router.post("/auth/test", testLoginRateLimit, testLogin);
+// Kids' sign-in with a class code (controllers/kidLogin.ts): only while the
+// classCodes feature is on
+router.post("/auth/class", classCodesOn, classCodeRateLimit, findClass);
+router.post("/auth/kid", classCodesOn, classCodeRateLimit, kidLogin);
 
 // Route for create/update/fetch user sentences
 router.get("/MyPage", auth, getUserSentences);

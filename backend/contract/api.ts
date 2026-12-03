@@ -190,6 +190,18 @@ export const LoginBody = z.object({
   token: z.string().min(1),
 });
 
+// POST /auth/class: the class code a kid typed. Capitals and spaces don't
+// matter. Anything that isn't text is no class's code.
+export const ClassCodeBody = z.object({
+  code: z.string().max(40).transform((code) => code.replace(/\s+/g, "").toUpperCase()),
+});
+// POST /auth/kid: the class code again, the kid they tapped, and the secret
+// words they typed. Capitals and extra spaces in the words don't matter.
+export const KidLoginBody = ClassCodeBody.extend({
+  kidId: z.string().max(60),
+  secret: z.string().max(200).transform((secret) => secret.trim().toLowerCase().split(/\s+/).join(" ")),
+});
+
 // POST /auth/test, the staging-only login for automated browser tests (see
 // controllers/testLogin.ts). Anything but `fresh: true` means "keep the test
 // account's sentences", as it always has.
@@ -259,6 +271,16 @@ export const User = z.object({
   seenRefreshers: z.array(z.enum(TECHNIQUES)).optional(),
 });
 export const LoginAnswer = z.object({ user: User });
+
+// POST /auth/class: a class's name and its kids' picked names, sent only
+// for a right class code, so a kid can tap theirs
+export const ClassRoster = z.object({
+  name: z.string(),
+  kids: z.array(z.object({ id: z.string(), name: z.string() })),
+});
+// A refused POST /auth/kid: why, and for a try that came too soon after
+// wrong ones, how many seconds to wait
+export const KidLoginRefused = z.object({ message: z.string(), waitSeconds: z.number().int().positive().optional() });
 
 // A student's sentence: GET /MyPage lists them, and POST and PATCH /MyPage
 // send back the one saved
@@ -491,6 +513,10 @@ export type Features = z.infer<typeof Features>;
 export type Technique = (typeof TECHNIQUES)[number];
 export type User = z.infer<typeof User>;
 export type LoginAnswer = z.infer<typeof LoginAnswer>;
+export type ClassCodeBody = z.input<typeof ClassCodeBody>;
+export type KidLoginBody = z.input<typeof KidLoginBody>;
+export type ClassRoster = z.infer<typeof ClassRoster>;
+export type KidLoginRefused = z.infer<typeof KidLoginRefused>;
 export type Sentence = z.infer<typeof Sentence>;
 export type OwnSentence = z.infer<typeof OwnSentence>;
 export type ScribblesSuggestion = z.infer<typeof ScribblesSuggestion>;

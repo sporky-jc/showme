@@ -19,6 +19,9 @@ export const FEATURES = [
   // The sense buttons and Scribbles' sense tips on the Write page, and his
   // sense tip on the home page
   "senseCoach",
+  // Kids sign in with a class code, their picked name and their secret
+  // words (controllers/kidLogin.ts), instead of with Google
+  "classCodes",
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

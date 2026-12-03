@@ -53,6 +53,10 @@ const profileSchema = new mongoose.Schema({
   // (select: false), so it can't ride along in another answer.
   classId: { type: mongoose.Schema.Types.ObjectId, ref: "Class", index: true },
   secret: { type: String, select: false },
+  // Wrong secret words in a row, and when the next try may be checked
+  // (controllers/kidLogin.ts): a short wait, never a lock
+  wrongTries: { type: Number, default: 0 },
+  tryAgainAt: { type: Date },
   // Profiles saved before roles existed get theirs from prepareProfiles
   role: {
     type: String,
