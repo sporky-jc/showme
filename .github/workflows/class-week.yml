@@ -19,8 +19,9 @@ name: Class week on staging
 on:
   schedule:
     # Every 30 minutes, around the clock, every day: kids write at night
-    # and at weekends too
-    - cron: '*/30 * * * *'
+    # and at weekends too. At 7 and 37 past, not on the hour or half hour,
+    # when GitHub is busiest and may skip scheduled runs
+    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       action:
