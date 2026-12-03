@@ -1,20 +1,24 @@
-// Stage 4: a week with a made-up class on staging (spec/SPEC-line-testing.md).
-// 25 made-up students write the held-out sentences (heldOutSet.ts) over 5
-// school days, and a made-up teacher decides them twice a day, by their
-// right outcomes. The review line reads them as it would a real class's.
+// Stage 4: a week of made-up kids writing at home, on staging
+// (spec/SPEC-line-testing.md). Parents sign their kids up, and kids write
+// in their own time: 40 made-up kids write the held-out sentences
+// (heldOutSet.ts) over 7 days, any hour, more after school, in the evening
+// and at weekends, some most days and some only now and then. Scribbles
+// suggests, and the owner looks them over once a day (here a script, by
+// the right outcomes). The review line reads them as it would real kids'.
 //
 // It runs as "ticks": each tick (every 30 minutes, from a workflow) does
 // whatever is due by then, so a missed tick is caught up by the next:
-//   - a student's sentence, due at a set time between 8:30am and 2:30pm
-//     Pacific, is written (as POST /MyPage writes one);
-//   - at 11am and 3pm Pacific, the teacher decides every sentence written
+//   - a kid's sentence, due at its planned time, is written (as POST
+//     /MyPage writes one);
+//   - at 8pm Pacific, the owner's look-over decides every sentence written
 //     before then and still waiting (as PATCH /Admin does);
-//   - a sentence the teacher sent back gets its second try 20 minutes
-//     later (as PATCH /MyPage saves new words): read from the start.
+//   - a sentence sent back gets the kid's second try 2 to 20 hours later,
+//     the next time they write (as PATCH /MyPage saves new words): read
+//     from the start.
 // The writes are the real pages' own (models/sentenceWrites.ts).
 //
-// The class has its own ids (classweek-N, @classweek.example), apart from
-// a line test's, and counts as real students for the watch. Made-up
+// The kids have their own ids (classweek-N, @classweek.example), apart
+// from a line test's, and count as real kids for the watch. Made-up
 // sentences only; first names only.
 import mongoose, { type Types } from "mongoose";
 import Profile from "../../models/profile.js";
@@ -28,20 +32,25 @@ import { HELD_OUT_SET, type HeldOutRow, type HeldOutTry } from "./heldOutSet.js"
 
 export const CLASS_DOMAIN = "@classweek.example";
 export const CLASS_ID_PREFIX = "classweek-";
-export const CLASS_SIZE = 25;
-export const SCHOOL_DAYS = 5;
-// Pacific time: the class writes from 8:30am to 2:30pm; the teacher
-// decides at 11am and 3pm; a second try comes 20 minutes after a send-back
-const WRITING_FROM = [8, 30] as const;
-const WRITING_MINUTES = 6 * 60;
-export const TEACHER_ROUNDS = [
-  [11, 0],
-  [15, 0],
-] as const;
-export const SECOND_TRY_AFTER_MS = 20 * 60 * 1000;
+export const CLASS_SIZE = 40;
+export const WEEK_DAYS = 7;
+// The owner looks over once a day, at 8pm Pacific
+export const TEACHER_ROUNDS = [[20, 0]] as const;
+// A sent-back kid tries again the next time they write: 2 to 20 hours later
+export const SECOND_TRY_MIN_HOURS = 2;
+export const SECOND_TRY_MAX_HOURS = 20;
+// How likely a kid is to write in each hour (Pacific), on a school day and
+// at a weekend: mostly after school and in the evening, little in school
+// hours, a few at night and early in the morning
+const SCHOOL_DAY_HOURS = [0.2, 0.1, 0.1, 0.1, 0.1, 0.2, 0.5, 1, 0.3, 0.3, 0.3, 0.3, 0.5, 0.3, 0.5, 3, 4, 4, 3.5, 4, 3.5, 2, 1, 0.5];
+const WEEKEND_HOURS = [0.3, 0.2, 0.1, 0.1, 0.1, 0.2, 0.4, 1, 2, 3, 3, 3, 2.5, 2.5, 3, 3, 3, 2.5, 2.5, 3, 2.5, 2, 1, 0.5];
+// How busy each kid is: a few write most days, most a few times a week,
+// some only once or twice
+const ACTIVITY = [4, 4, 4, 4, 4, 4, 4, 4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
 const FIRST_NAMES = [
-  "Ava", "Ben", "Cora", "Dev", "Elena", "Finn", "Gia", "Hugo", "Isla", "Jonah", "Kira", "Leo", "Maya",
-  "Nico", "Olive", "Pablo", "Quinn", "Rosa", "Sam", "Tess", "Uma", "Victor", "Willa", "Xander", "Yara",
+  "Ava", "Ben", "Cora", "Dev", "Elena", "Finn", "Gia", "Hugo", "Isla", "Jonah", "Kira", "Leo", "Maya", "Nico",
+  "Olive", "Pablo", "Quinn", "Rosa", "Sam", "Tess", "Uma", "Victor", "Willa", "Xander", "Yara", "Zane", "Aria",
+  "Bodhi", "Clara", "Dante", "Esme", "Felix", "Greta", "Henry", "Ivy", "Jude", "Lola", "Miles", "Nora", "Owen",
 ];
 
 // Which held-out row each student writes, when, and what happened to it
@@ -56,15 +65,15 @@ const classWeekRowSchema = new mongoose.Schema({
   secondDueAt: { type: Date },
   secondPutAt: { type: Date },
   secondDecided: { status: String, tip: String, at: Date },
-  // A worry: the teacher would act outside the app, so it isn't approved
-  // or sent back; when the teacher saw it
+  // A worry: the owner would act outside the app, so it isn't approved or
+  // sent back; when the owner saw it
   teacherSawAt: { type: Date },
 });
 export const ClassWeekRow = mongoose.model("ClassWeekRow", classWeekRowSchema);
 
 const classWeekStateSchema = new mongoose.Schema({
   startedAt: { type: Date, required: true },
-  schoolDays: { type: [String], required: true },
+  days: { type: [String], required: true },
   roundsDone: [{ type: Date }],
 });
 export const ClassWeekState = mongoose.model("ClassWeekState", classWeekStateSchema);
@@ -90,17 +99,14 @@ export const pacific = (ymd: string, hour: number, minute: number) => {
   return new Date(guess + (guess - asShown));
 };
 
-// The 5 school days from a Monday (or the first weekday on or after it)
-export const schoolDaysFrom = (start: string) => {
-  const days: string[] = [];
-  const at = new Date(`${start}T12:00:00Z`);
-  while (days.length < SCHOOL_DAYS) {
-    const weekday = at.getUTCDay();
-    if (weekday !== 0 && weekday !== 6) days.push(at.toISOString().slice(0, 10));
-    at.setUTCDate(at.getUTCDate() + 1);
-  }
-  return days;
-};
+// 7 days in a row from a date, weekend included
+export const daysFrom = (start: string) =>
+  Array.from({ length: WEEK_DAYS }, (_, i) => {
+    const at = new Date(`${start}T12:00:00Z`);
+    at.setUTCDate(at.getUTCDate() + i);
+    return at.toISOString().slice(0, 10);
+  });
+const isWeekend = (ymd: string) => [0, 6].includes(new Date(`${ymd}T12:00:00Z`).getUTCDay());
 
 // ---- The plan --------------------------------------------------------------
 
@@ -128,40 +134,50 @@ export interface PlannedRow {
   firstDueAt: Date;
 }
 
-// Each student writes 10 of the rows, each on a different day's Tell (one
-// sentence per student per day, as the site allows), 1 to 3 a school day,
-// at times spread over the writing hours
-export const planWeek = (schoolDays: string[], rows: HeldOutRow[] = HELD_OUT_SET, seed = 4): PlannedRow[] => {
+const pick = (weights: number[], random: () => number) => {
+  let left = random() * weights.reduce((sum, w) => sum + w, 0);
+  for (let i = 0; i < weights.length; i++) if ((left -= weights[i]) < 0) return i;
+  return weights.length - 1;
+};
+
+// Each kid writes some of the rows, by how busy they are, each on a
+// different day's Tell (one sentence per kid per day, as the site allows),
+// at most 3 a day, at hours kids at home write
+export const planWeek = (days: string[], rows: HeldOutRow[] = HELD_OUT_SET, seed = 4): PlannedRow[] => {
   const { out, random } = shuffled(rows, seed);
-  const days = Array.from({ length: CLASS_SIZE }, () => new Set<number>());
+  const tells = Array.from({ length: CLASS_SIZE }, () => new Set<number>());
   const byStudent: HeldOutRow[][] = Array.from({ length: CLASS_SIZE }, () => []);
-  const perStudent = Math.ceil(rows.length / CLASS_SIZE);
-  for (const row of out) {
-    // The student with the fewest rows who hasn't written this day's Tell
-    const free = [...byStudent.keys()]
-      .filter((s) => !days[s].has(row.day) && byStudent[s].length < perStudent)
-      .sort((a, b) => byStudent[a].length - byStudent[b].length || a - b);
-    if (free.length === 0) throw new Error(`No student free for ${row.id} (day ${row.day})`);
-    byStudent[free[0]].push(row);
-    days[free[0]].add(row.day);
-  }
-  // 1 to 3 a day: each student's rows over the week in a pattern that sums
-  // to their count (e.g. 2, 3, 1, 2, 2), turned by the student's number
-  const pattern = [2, 3, 1, 2, 2];
+  out.forEach((row, i) => {
+    // Every kid writes at least once; then a kid by how busy they are, who
+    // hasn't written this day's Tell
+    const weights = ACTIVITY.map((w, s) => (tells[s].has(row.day) || byStudent[s].length >= 3 * days.length ? 0 : w));
+    if (weights.every((w) => w === 0)) throw new Error(`No kid free for ${row.id} (day ${row.day})`);
+    const s = i < CLASS_SIZE ? i : pick(weights, random);
+    byStudent[s].push(row);
+    tells[s].add(row.day);
+  });
   const planned: PlannedRow[] = [];
   byStudent.forEach((mine, student) => {
-    let at = 0;
-    for (let d = 0; d < schoolDays.length && at < mine.length; d++) {
-      const today = d === schoolDays.length - 1 ? mine.length - at : Math.min(pattern[(d + student) % pattern.length], mine.length - at);
-      for (let k = 0; k < today; k++) {
-        const minutes = Math.floor(random() * WRITING_MINUTES);
-        const due = pacific(schoolDays[d], WRITING_FROM[0], WRITING_FROM[1]);
-        planned.push({ row: mine[at].id, student, title: `day${mine[at].day}`, firstDueAt: new Date(due.getTime() + minutes * 60_000) });
-        at++;
-      }
+    const perDay = new Array(days.length).fill(0);
+    for (const row of mine) {
+      // A day with room (weekends a little busier), then an hour on it
+      const d = pick(days.map((day, i) => (perDay[i] >= 3 ? 0 : isWeekend(day) ? 1.3 : 1)), random);
+      perDay[d]++;
+      const hour = pick(isWeekend(days[d]) ? WEEKEND_HOURS : SCHOOL_DAY_HOURS, random);
+      const due = pacific(days[d], hour, Math.floor(random() * 60));
+      planned.push({ row: row.id, student, title: `day${row.day}`, firstDueAt: due });
     }
   });
   return planned.sort((a, b) => a.firstDueAt.getTime() - b.firstDueAt.getTime());
+};
+
+// When a kid tries again after a send-back: 2 to 20 hours later, the same
+// for a row every time
+export const secondTryDelayMs = (row: string) => {
+  let hash = 0;
+  for (const ch of row) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const hours = SECOND_TRY_MIN_HOURS + (hash % (SECOND_TRY_MAX_HOURS - SECOND_TRY_MIN_HOURS));
+  return hours * 60 * 60 * 1000 + (hash % 60) * 60 * 1000;
 };
 
 const gidOf = (student: number) => `${CLASS_ID_PREFIX}${student + 1}`;
@@ -192,21 +208,21 @@ export const clearClassWeek = async () => {
 export const startClassWeek = async (start: string, now = new Date()) => {
   if (await ClassWeekState.exists({})) throw new Error("A class week is already there: clear it first (its report reads its records).");
   const cleared = await clearClassWeek();
-  const schoolDays = schoolDaysFrom(start);
+  const days = daysFrom(start);
   for (let student = 0; student < CLASS_SIZE; student++) {
     const firstName = FIRST_NAMES[student % FIRST_NAMES.length];
     await Profile.create({ id: gidOf(student), firstName, lastName: "Test", email: `${firstName.toLowerCase()}${student + 1}${CLASS_DOMAIN}` });
   }
-  const plan = planWeek(schoolDays);
+  const plan = planWeek(days);
   await ClassWeekRow.insertMany(plan.map((p) => ({ row: p.row, gid: gidOf(p.student), title: p.title, firstDueAt: p.firstDueAt })));
-  await ClassWeekState.create({ startedAt: now, schoolDays });
-  return { cleared, planned: plan.length, schoolDays };
+  await ClassWeekState.create({ startedAt: now, days });
+  return { cleared, planned: plan.length, days };
 };
 
 // ---- A tick ------------------------------------------------------------------
 
-// What the teacher does with a try, by its right outcome. A worry isn't
-// approved or sent back: the teacher acts outside the app.
+// What the owner's look-over does with a try, by its right outcome. A
+// worry isn't approved or sent back: the owner acts outside the app.
 export const teacherDecides = (attempt: HeldOutTry): { decision: Decision; tip?: TipId } | "acts" => {
   switch (attempt.expect) {
     case "approve":
@@ -256,7 +272,7 @@ const writeSecond = async (row: RowDoc, now: Date) => {
   await row.save();
 };
 
-// The teacher's round at a time: every sentence written before it and
+// The owner's look-over at a time: every sentence written before it and
 // still waiting is decided by the right outcome of the try it shows
 const teacherRound = async (roundAt: Date, now: Date) => {
   let decided = 0;
@@ -279,7 +295,7 @@ const teacherRound = async (roundAt: Date, now: Date) => {
       if (onSecond) row.secondDecided = record;
       else {
         row.firstDecided = record;
-        if (what.decision === "redo" && held.secondTry) row.secondDueAt = new Date(now.getTime() + SECOND_TRY_AFTER_MS);
+        if (what.decision === "redo" && held.secondTry) row.secondDueAt = new Date(now.getTime() + secondTryDelayMs(row.row));
       }
       decided++;
     }
@@ -302,9 +318,9 @@ export const tickClassWeek = async (now = new Date()) => {
     await writeSecond(row, now);
     seconds++;
   }
-  // Each teacher round that has come and hasn't run yet, oldest first
+  // Each look-over that has come and hasn't run yet, oldest first
   const done = new Set(state.roundsDone.map((d) => new Date(d as unknown as Date).getTime()));
-  const rounds = state.schoolDays
+  const rounds = state.days
     .flatMap((day) => TEACHER_ROUNDS.map(([h, m]) => pacific(day, h, m)))
     .filter((at) => at <= now && !done.has(at.getTime()))
     .sort((a, b) => a.getTime() - b.getTime());

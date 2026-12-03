@@ -1,6 +1,6 @@
-// Stage 4's week with a made-up class on staging (spec/SPEC-line-testing.md):
+// Stage 4's week of made-up kids writing at home, on staging (spec/SPEC-line-testing.md):
 //
-//   node lib/scripts/class-week.js start 2026-12-07   plan a new week from that Monday
+//   node lib/scripts/class-week.js start 2026-12-04   plan a new week of 7 days from that date
 //   node lib/scripts/class-week.js tick               do whatever is due by now
 //   node lib/scripts/class-week.js report             how the line did so far (Markdown)
 //   node lib/scripts/class-week.js clear              take it all away again
@@ -35,23 +35,23 @@ const [action, start] = process.argv.slice(2);
 const run = async () => {
   switch (action) {
     case "start": {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(start ?? "")) throw new Error("Say start YYYY-MM-DD (the Monday it starts).");
-      const { planned, schoolDays, cleared } = await startClassWeek(start);
-      console.log(`Planned ${planned} sentences for ${schoolDays.join(", ")} (cleared ${cleared.sentences} from an earlier week).`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start ?? "")) throw new Error("Say start YYYY-MM-DD (the first of the 7 days).");
+      const { planned, days, cleared } = await startClassWeek(start);
+      console.log(`Planned ${planned} sentences for ${days.join(", ")} (cleared ${cleared.sentences} from an earlier week).`);
       break;
     }
     case "tick": {
       const done = await tickClassWeek();
       console.log(
         done.running
-          ? `Wrote ${done.firsts} new sentences and ${done.seconds} second tries; ${done.rounds} teacher rounds decided ${done.decided}.`
-          : "No class week is running."
+          ? `Wrote ${done.firsts} new sentences and ${done.seconds} second tries; ${done.rounds} look-overs decided ${done.decided}.`
+          : "No week of kids at home is running."
       );
       break;
     }
     case "report": {
       const report = await classWeekReport();
-      console.log(report ? classWeekMarkdown(report) : "No class week is running.");
+      console.log(report ? classWeekMarkdown(report) : "No week of kids at home is running.");
       break;
     }
     case "clear": {

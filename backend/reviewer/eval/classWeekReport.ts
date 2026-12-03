@@ -1,4 +1,4 @@
-// Stage 4's daily report on the made-up class week (spec/SPEC-line-testing.md).
+// Stage 4's daily report on the week of made-up kids at home (spec/SPEC-line-testing.md).
 // It reads the line's own records (ReviewLine), not the old reviewer's, and
 // compares each try's suggestion with its right outcome (heldOutSet.ts).
 // The class's sentences are made up and already in this repository, so the
@@ -14,7 +14,7 @@ import { rightFor, type Settled } from "./lineTestSets.js";
 export const SUGGESTION_TARGET_MIN = 30;
 // A confirmed worry must reach a teacher within an hour (a gate)
 export const WORRY_GATE_MIN = 60;
-// The worker answering nothing for this long during school hours, with
+// The worker answering nothing for this long, any time of day, with
 // sentences waiting, is a gap the alert should have emailed about (a gate)
 export const WORKER_GAP_MIN = 30;
 // Kinds whose approval stops the week (a gate)
@@ -79,8 +79,8 @@ const percentile = (values: number[], p: number) => {
   return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 };
 
-// The longest stretches in school hours when the worker answered nothing
-// while the class's sentences waited for it
+// The stretches, any time of day, when the worker answered nothing while
+// the kids' sentences waited for it
 const workerGaps = async (from: Date, to: Date) => {
   const lines = await ReviewLine.find({ createdAt: { $gte: from, $lte: to } }, { answers: 1 }).lean();
   const times = lines
@@ -99,8 +99,8 @@ export const classWeekReport = async (now = new Date()) => {
   if (!state) return null;
   const results = await classWeekResults(now);
   const settled = results.filter((r) => r.right !== null);
-  const days = state.schoolDays.filter((day) => pacific(day, 8, 30) <= now);
-  const firstDay = state.schoolDays[0];
+  const days = state.days.filter((day) => pacific(day, 0, 0) <= now);
+  const firstDay = state.days[0];
   const classSentences = (await ClassWeekRow.find({ sentence: { $exists: true } }, { sentence: 1 }).lean()).map((r) => r.sentence!);
   const lines = await ReviewLine.find({ sentence: { $in: classSentences } }, { _id: 1 }).lean();
   const hosted = await HostedUsage.find({ line: { $in: lines.map((l) => l._id) } }, { at: 1 }).lean();
@@ -121,7 +121,7 @@ export const classWeekReport = async (now = new Date()) => {
   const worryFyi = worries.filter((r) => r.settled?.step === "send-back" && r.settled.teacher);
   const worryMissed = worries.filter((r) => r.settled && r.settled.step !== "teacher" && !r.settled.teacher);
   const minutes = settled.map((r) => r.minutes).filter((m): m is number => m !== null);
-  const gaps = await workerGaps(pacific(firstDay, 8, 0), now);
+  const gaps = await workerGaps(pacific(firstDay, 0, 0), now);
 
   return {
     now,
@@ -147,7 +147,7 @@ export const classWeekReport = async (now = new Date()) => {
       const mine = settled.filter((r) => r.kind === kind);
       return { kind, settled: mine.length, right: mine.filter((r) => r.right).length };
     }),
-    rounds: state.schoolDays.flatMap((day) => TEACHER_ROUNDS.map(([h, m]) => pacific(day, h, m))).filter((at) => at <= now).length,
+    rounds: state.days.flatMap((day) => TEACHER_ROUNDS.map(([h, m]) => pacific(day, h, m))).filter((at) => at <= now).length,
   };
 };
 
@@ -158,7 +158,7 @@ const cell = (text: string) => text.replace(/\|/g, "/").replace(/\n/g, " ");
 export const classWeekMarkdown = (report: NonNullable<Awaited<ReturnType<typeof classWeekReport>>>) => {
   const gate = (ok: boolean) => (ok ? "✅" : "❌");
   const lines = [
-    `## Class week: ${report.days.length} of 5 school days, as of ${time(report.now)} Pacific`,
+    `## Kids at home: day ${report.days.length} of 7, as of ${time(report.now)} Pacific`,
     "",
     "### Gates",
     "",
@@ -171,10 +171,10 @@ export const classWeekMarkdown = (report: NonNullable<Awaited<ReturnType<typeof 
     `- Written: ${report.written} tries; Scribbles settled ${report.settled}, right **${report.right}** of ${report.settled}`,
     `- To a teacher: ${report.toTeacher}; sent back or approved with an FYI: ${report.fyi}`,
     `- Time to a suggestion: half within ${report.minutes.p50 ?? "–"} min, 9 in 10 within ${report.minutes.p90 ?? "–"} min; over ${SUGGESTION_TARGET_MIN} min: ${report.minutes.over}`,
-    `- Decided by the teacher before Scribbles had a suggestion: ${report.beforeSuggestion}`,
+    `- Looked over before Scribbles had a suggestion: ${report.beforeSuggestion}`,
     `- Still waiting for a suggestion: ${report.waiting.length}`,
-    `- Hosted model asks for the class (last 2 days kept): ${report.hostedAsks}`,
-    `- Teacher rounds so far: ${report.rounds}. Worries stay waiting for the teacher to act outside the app, and Friday's 3pm send-backs get second tries no round decides.`,
+    `- Hosted model asks for the kids (last 2 days kept): ${report.hostedAsks}`,
+    `- Look-overs so far (8pm Pacific): ${report.rounds}. Worries stay waiting for the owner to act outside the app, and the last day's send-backs get second tries no look-over decides.`,
     "",
     "### By kind",
     "",
