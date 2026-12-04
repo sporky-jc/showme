@@ -548,6 +548,36 @@ describe("Yes, it's ours", () => {
   });
 });
 
+describe("Yes, it's ours, sent as the grown-up signs the kid out everywhere", () => {
+  it.each([
+    ["Sign out on every device", (id: string) => request(app).delete(`/Family/kids/${id}/devices`)],
+    ["New secret", (id: string) => request(app).post(`/Family/kids/${id}/secret`).send({})],
+  ])("adds no device once %s has landed, even if the session was checked just before", async (_what, signOut) => {
+    const { parent } = await setUp();
+    const session = sessionOf(await signIn("frog map tent"));
+    // The sign-out lands after the session check and before the device is
+    // added: the kid's profile is looked up once more in between (kidOnly)
+    const exists = Profile.exists.bind(Profile);
+    const spy = vi.spyOn(Profile, "exists").mockImplementationOnce((...args: Parameters<typeof Profile.exists>) => {
+      const found = exists(...args);
+      return {
+        then: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
+          signOut(OTTER)
+            .set("Cookie", sessionCookie(parent))
+            .then(() => found)
+            .then(resolve, reject),
+      } as ReturnType<typeof Profile.exists>;
+    });
+
+    const res = await request(app).post("/auth/device").set("Cookie", session).send({});
+    spy.mockRestore();
+
+    expect(res.status).toBe(401);
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect((await stored()).devices).toEqual([]);
+  });
+});
+
 describe("Forget me on this computer", () => {
   it("forgets the signed-in kid on this device only, and ends its session's cookie", async () => {
     await setUp();

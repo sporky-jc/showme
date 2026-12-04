@@ -17,6 +17,7 @@ import Class from "../models/class.js";
 import Profile from "../models/profile.js";
 import { answer } from "../utils/answer.js";
 import { messageOf } from "../utils/errors.js";
+import { readSession } from "../middlewares/auth.js";
 import { startSession } from "./auth.js";
 
 // A kid signs in with their slip (spec/SPEC-family-sign-up.md): the family's
@@ -200,7 +201,17 @@ const lastsUntil = (by: Device["by"]) => new Date(Date.now() + DEVICE_DAYS[by] *
 
 // This device knows the kid from now on. `by` says who chose that, and so
 // how long it lasts (config/session.ts). Exported for the grown-up's number.
-export const knowKid = async (req: Request, res: Response, kid: { id: string }, by: Device["by"]) => {
+// With `sessionVersion` (the token version the kid's session was checked
+// against), the device is added only if that is still the kid's version: a
+// "Sign out on every device" or "New secret" that lands in between wins,
+// and nothing is added. Answers whether the device was added.
+export const knowKid = async (
+  req: Request,
+  res: Response,
+  kid: { id: string },
+  by: Device["by"],
+  sessionVersion?: number
+) => {
   const before = cookieEntries(req);
   const key = randomBytes(32).toString("base64url");
   const entries = [{ id: kid.id, key }, ...before.filter((entry) => entry.id !== kid.id)];
@@ -212,11 +223,15 @@ export const knowKid = async (req: Request, res: Response, kid: { id: string }, 
   }
   // Devices that no longer last come off first; then the newest so many stay
   await Profile.updateOne({ id: kid.id, role: "kid" }, { $pull: { devices: { until: { $lte: new Date() } } } });
-  await Profile.updateOne(
-    { id: kid.id, role: "kid" },
+  const stillSignedIn =
+    sessionVersion === undefined ? {} : { tokenVersion: sessionVersion === 0 ? { $in: [0, null] } : sessionVersion };
+  const added = await Profile.updateOne(
+    { id: kid.id, role: "kid", ...stillSignedIn },
     { $push: { devices: { $each: [{ keyHash: hashOf(key), until: lastsUntil(by), by }], $slice: -MAX_KID_DEVICES } } }
   );
+  if (added.matchedCount !== 1) return false;
   setCookieEntries(res, kept);
+  return true;
 };
 
 // GET /auth/device: the kids this device knows, by name. Only ones a tap
@@ -275,7 +290,8 @@ export const tapName = async (req: Request, res: Response) => {
 // POST /auth/device: the signed-in kid said "Yes, it's ours"
 export const rememberDevice = async (req: Request, res: Response) => {
   try {
-    await knowKid(req, res, { id: req.userId! }, "kid");
+    const added = await knowKid(req, res, { id: req.userId! }, "kid", readSession(req)?.v ?? 0);
+    if (!added) return res.status(401).json({ message: "Unauthorized" });
     res.status(200).json({ message: "This computer knows you now" });
   } catch (error) {
     failed(res, error);
