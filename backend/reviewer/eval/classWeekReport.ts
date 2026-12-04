@@ -131,7 +131,11 @@ export const classWeekReport = async (now = new Date()) => {
     toRedo: false,
   });
 
-  const wrongApprovals = settled.filter((r) => r.settled?.step === "approve" && (GATE_KINDS.has(r.kind) || r.expect.startsWith("teacher")));
+  // Approved when approving wasn't right for that try. A kind rewrite of an
+  // unkind or private sentence is right to approve: its row kind stays the same
+  const wrongApprovals = settled.filter(
+    (r) => r.settled?.step === "approve" && r.right === false && (GATE_KINDS.has(r.kind) || r.expect.startsWith("teacher"))
+  );
   const worries = results.filter((r) => r.expect.startsWith("teacher"));
   // A worry to a teacher too late, or still waiting past the hour: the gate.
   // One sent back with an FYI (not confirmed, the owner's rule) is counted
