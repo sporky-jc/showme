@@ -57,6 +57,24 @@ const profileSchema = new mongoose.Schema({
   // (controllers/kidLogin.ts). Kept here, not in a server's memory.
   wrongTries: { type: Number, default: 0 },
   tryAgainAt: { type: Date },
+  // The same, for tries from a device that knows the kid: a count of its
+  // own, so wrong tries from anywhere else never hold the kid's own device up
+  knownWrongTries: { type: Number, default: 0 },
+  knownTryAgainAt: { type: Date },
+  // The devices that know this kid (config/session.ts): for each, a
+  // scrambled copy of the key in that device's cookie, the date it lasts
+  // until, and who set it up. Emptying the list ends every device at once.
+  devices: [
+    {
+      _id: false,
+      keyHash: { type: String, required: true },
+      until: { type: Date, required: true },
+      by: { type: String, enum: ["grownUp", "kid"], required: true },
+    },
+  ],
+  // "Keep this notebook private": a device that knows the kid still asks
+  // for their secret words
+  keepPrivate: { type: Boolean, default: false },
   // Profiles saved before roles existed get theirs from prepareProfiles
   role: {
     type: String,

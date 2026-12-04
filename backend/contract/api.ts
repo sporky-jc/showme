@@ -188,6 +188,17 @@ export const KidLoginBody = FamilyCodeBody.extend({
   secret: z.string().max(200).transform((secret) => secret.trim().toLowerCase().split(/\s+/).join(" ")),
 });
 
+// POST /auth/tap: the kid whose name was tapped on a device that knows
+// them, with their secret words if their notebook is kept private
+export const TapBody = z.object({
+  kidId: z.string().max(60),
+  secret: z
+    .string()
+    .max(200)
+    .transform((secret) => secret.trim().toLowerCase().split(/\s+/).join(" "))
+    .optional(),
+});
+
 // POST /auth/test, the staging-only login for automated browser tests (see
 // controllers/testLogin.ts). Anything but `fresh: true` means "keep the test
 // account's sentences", as it always has.
@@ -449,6 +460,9 @@ export const Families = z.array(Family);
 // POST /auth/class: a family's kids' picked names, sent only for a right
 // code, so a kid can tap theirs. Nothing else about the family.
 export const FamilyRoster = z.object({ kids: z.array(FamilyKid) });
+// GET /auth/device: the kids this device knows, for "Who's writing?".
+// `private` kids type their secret words after tapping their name.
+export const DeviceKids = z.object({ kids: z.array(FamilyKid.extend({ private: z.boolean() })) });
 // A refused POST /auth/kid: why, and for a try that came too soon after
 // wrong ones, how many seconds to wait
 export const KidLoginRefused = z.object({ message: z.string(), waitSeconds: z.number().int().positive().optional() });
@@ -514,6 +528,8 @@ export type KidSecret = z.infer<typeof KidSecret>;
 export type FamilyCodeBody = z.input<typeof FamilyCodeBody>;
 export type KidLoginBody = z.input<typeof KidLoginBody>;
 export type FamilyRoster = z.infer<typeof FamilyRoster>;
+export type TapBody = z.input<typeof TapBody>;
+export type DeviceKids = z.infer<typeof DeviceKids>;
 export type KidLoginRefused = z.infer<typeof KidLoginRefused>;
 export type SentenceLikes = z.infer<typeof SentenceLikes>;
 export type Look = z.infer<typeof Look>;
