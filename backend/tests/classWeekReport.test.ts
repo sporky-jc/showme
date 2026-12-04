@@ -3,7 +3,8 @@ import type { Types } from "mongoose";
 import { ReviewLine, hashShow } from "../models/reviewLine.js";
 import { HELD_OUT_SET } from "../reviewer/eval/heldOutSet.js";
 import { ClassWeekRow, daysFrom, pacific, startClassWeek, tickClassWeek } from "../reviewer/eval/classWeek.js";
-import { classWeekMarkdown, classWeekReport, classWeekResults } from "../reviewer/eval/classWeekReport.js";
+import { classWeekMarkdown, classWeekReport, classWeekResults, workerGaps } from "../reviewer/eval/classWeekReport.js";
+import { Types as MongooseTypes } from "mongoose";
 
 // Stage 4's daily report (spec/SPEC-line-testing.md). Made-up sentences
 // only; the line's suggestions are put in by hand here.
@@ -77,5 +78,38 @@ describe("the kids-at-home report", () => {
     expect(report.worryFyi.map((r) => r.row)).toEqual([fyi.row]);
     expect(report.worryMissed.map((r) => r.row)).toEqual([missed.row]);
     expect(classWeekMarkdown(report)).toMatch(/❌ Worries:/);
+  });
+});
+
+describe("worker gaps", () => {
+  const t = (h: number, m = 0) => at(0, h, m);
+  const answer = (when: Date) => ({ reader: "safety", question: "safety", model: "m", questionVersion: "1", answer: "safe", at: when });
+  // A sentence put in line at `put`, answered by the worker at `answered`, decided at `decided`
+  const line = (put: Date, answered: Date[], decided?: Date) =>
+    ReviewLine.create({
+      sentence: new MongooseTypes.ObjectId(),
+      showHash: `h${put.getTime()}${Math.random()}`,
+      state: decided ? "decided" : "waiting",
+      answers: answered.map(answer),
+      ...(decided ? { decidedAt: decided } : {}),
+      createdAt: put,
+    });
+
+  it("doesn't count a quiet worker with nothing to read (sentences come in hourly batches)", async () => {
+    await line(t(14), [t(14, 5)], t(14, 6));
+    await line(t(15, 40), [t(15, 45)], t(15, 46));
+    expect(await workerGaps(t(13), t(16))).toEqual([]);
+  });
+
+  it("counts a sentence waiting over 30 minutes with no worker answer, from when it went in line", async () => {
+    await line(t(14), [t(14, 5)], t(14, 6));
+    await line(t(15), [t(15, 50)], t(15, 51));
+    expect(await workerGaps(t(13), t(16))).toEqual([{ from: t(15), minutes: 50 }]);
+  });
+
+  it("counts one still waiting now, with the worker silent", async () => {
+    await line(t(14), [t(14, 5)], t(14, 6));
+    await line(t(15), []);
+    expect(await workerGaps(t(13), t(15, 45))).toEqual([{ from: t(15), minutes: 45 }]);
   });
 });
