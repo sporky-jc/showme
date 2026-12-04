@@ -87,7 +87,8 @@ jobs:
             tick)
               node lib/scripts/class-week.js tick | tee -a "$GITHUB_STEP_SUMMARY"
               echo >> "$GITHUB_STEP_SUMMARY"
-              node lib/scripts/class-week.js report >> "$GITHUB_STEP_SUMMARY" ;;
+              # The report goes in the log too, where Claude's checks can read it
+              node lib/scripts/class-week.js report | tee -a "$GITHUB_STEP_SUMMARY" ;;
             report|clear)
               node lib/scripts/class-week.js "$ACTION" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             *)
