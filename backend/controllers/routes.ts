@@ -36,6 +36,7 @@ import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
 import tellList, { tellForTitle } from "../public/tellList.js";
 import { readSession } from "../middlewares/auth.js";
+import { forSelf } from "./auth.js";
 import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 import { answer } from "../utils/answer.js";
 import { firstProblem, messageOf } from "../utils/errors.js";
@@ -263,7 +264,7 @@ export const markRefresherSeen = async (req: Request, res: Response) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    answer(res, 200, User, user);
+    answer(res, 200, User, forSelf(user));
   } catch (error) {
     res.locals.error = error;
     res.status(500).json({ message: messageOf(error) });
@@ -311,7 +312,7 @@ export const getUserInfo = async (req: Request, res: Response) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    answer(res, 200, User, user);
+    answer(res, 200, User, forSelf(user));
   } catch (error) {
     res.locals.error = error;
     res.status(500).json({ message: messageOf(error) });

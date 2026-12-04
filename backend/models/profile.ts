@@ -7,7 +7,8 @@ import { TECHNIQUES } from "../contract/api.js";
 // - "kid": a student who signs in with a class code. No email, last name or
 //   grade is kept for them, and the app makes their id
 //   (config/kidAccounts.ts).
-// - "grownUp": a teacher or the site's owner, who signs in with Google
+// - "grownUp": a parent, a teacher or the site's owner, who signs in with
+//   Google
 export const ROLES = ["googleStudent", "kid", "grownUp"] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -27,9 +28,13 @@ const profileSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  // A grown-up who signs up has none: only their Google account id and
+  // email are kept (controllers/auth.ts). Everyone else has one.
   firstName: {
     type: String,
-    required: true,
+    required: function (this: { role?: string }) {
+      return this.role !== "grownUp";
+    },
   },
   lastName: {
     type: String,

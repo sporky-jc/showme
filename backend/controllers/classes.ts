@@ -39,7 +39,7 @@ const me = async (req: Request) => {
 // one family now. Two requests at once can't make two: the index on a
 // grown-up's main family refuses the second, which then reads the first's.
 // (A code another family has is refused the same way: try another.)
-const familiesOf = async (owner: Types.ObjectId) => {
+export const familiesOf = async (owner: Types.ObjectId) => {
   for (let attempt = 1; ; attempt++) {
     const families = await Class.find({ owner }).sort({ createdAt: 1 }).lean();
     if (families.length > 0) return families;
@@ -106,7 +106,7 @@ export const addKid = async (req: Request, res: Response) => {
     }
 
     try {
-      const taken = (await Profile.find({ classId: family._id }, { firstName: 1 }).lean()).map((kid) => kid.firstName);
+      const taken = (await Profile.find({ classId: family._id }, { firstName: 1 }).lean()).map((kid) => kid.firstName ?? "");
       const name = newPickedName(taken);
       if (!name) throw new Error("Every picked name is taken");
       // The picked name goes where a first name does, so the gallery, the

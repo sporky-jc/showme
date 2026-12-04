@@ -172,8 +172,15 @@ export const Look = z.object({
 });
 
 // POST /auth: the ID token Google's sign-in button gave the website
+// With the classCodes feature on, a grown-up signing up also sends
+// `signUp: true` (they came through the sign-up page) and `guardian: true`
+// (they ticked "I am this child's parent or guardian"). Anything but `true`
+// counts as not sent.
+const onlyTrue = z.literal(true).optional().catch(undefined);
 export const LoginBody = z.object({
   token: z.string().min(1),
+  signUp: onlyTrue,
+  guardian: onlyTrue,
 });
 
 // POST /auth/class: the family's code a kid typed. Small letters, spaces
@@ -249,7 +256,12 @@ export const TellSentence = z.object({
 // The signed-in user: GET /Login, and POST /auth as { user }
 export const User = z.object({
   id: z.string(), // the Google account's id, or a kid's app-made id
-  firstName: z.string(),
+  // A grown-up who signed up has none (an old profile might hold null)
+  firstName: z
+    .string()
+    .nullable()
+    .transform((name) => name ?? undefined)
+    .optional(),
   // Not required by the database: accounts made before last names were
   // saved, or whose Google account has none, may not have one. An old
   // account might hold null instead; that's sent as no last name.
@@ -258,7 +270,8 @@ export const User = z.object({
     .nullable()
     .transform((name) => name ?? undefined)
     .optional(),
-  // Kids who sign in with a class code have none
+  // Only a student who signs in with Google is sent their own. Kids have
+  // none, and a grown-up's is never sent in any answer.
   email: z.string().optional(),
   isAdmin: z.boolean(),
   // The refreshers the student has seen (PUT /Login/refreshers/:technique):
