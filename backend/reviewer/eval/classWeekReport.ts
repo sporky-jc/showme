@@ -79,17 +79,38 @@ const percentile = (values: number[], p: number) => {
   return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 };
 
-// The stretches, any time of day, when the worker answered nothing while
-// the kids' sentences waited for it
-const workerGaps = async (from: Date, to: Date) => {
-  const lines = await ReviewLine.find({ createdAt: { $gte: from, $lte: to } }, { answers: 1 }).lean();
+// The stretches, any time of day, when a sentence waited over
+// WORKER_GAP_MIN minutes with no worker answer. A quiet worker with nothing
+// to read isn't a gap: the kids write in batches, and in between there's
+// nothing for it to do. A stretch runs from the later of the last answer
+// and the sentence going in line, to the next answer (or now)
+export const workerGaps = async (from: Date, to: Date) => {
+  const lines = await ReviewLine.find(
+    { createdAt: { $gte: from, $lte: to }, state: { $ne: "replaced" } },
+    { answers: 1, createdAt: 1, decidedAt: 1 }
+  ).lean();
   const times = lines
     .flatMap((line) => line.answers.filter((a) => a.reader !== "hosted").map((a) => new Date(a.at).getTime()))
     .sort((a, b) => a - b);
+  const bounds = [from.getTime(), ...times, to.getTime()];
   const gaps: { from: Date; minutes: number }[] = [];
-  for (let i = 1; i < times.length; i++) {
-    const minutes = Math.round((times[i] - times[i - 1]) / 60_000);
-    if (minutes > WORKER_GAP_MIN) gaps.push({ from: new Date(times[i - 1]), minutes });
+  for (let i = 1; i < bounds.length; i++) {
+    const [quietFrom, quietTo] = [bounds[i - 1], bounds[i]];
+    // When the first sentence still owed a worker answer started waiting in
+    // this quiet stretch: undecided then, and answered only after it (or
+    // never decided at all)
+    const starts = lines
+      .map((line) => ({
+        put: new Date(line.createdAt).getTime(),
+        decided: line.decidedAt ? new Date(line.decidedAt).getTime() : Infinity,
+        answeredAfter: line.answers.some((a) => a.reader !== "hosted" && new Date(a.at).getTime() >= quietTo),
+      }))
+      .filter(({ put, decided, answeredAfter }) => put < quietTo && decided > Math.max(put, quietFrom) && (answeredAfter || decided === Infinity))
+      .map(({ put }) => Math.max(put, quietFrom));
+    if (!starts.length) continue;
+    const waitFrom = Math.min(...starts);
+    const minutes = Math.round((quietTo - waitFrom) / 60_000);
+    if (minutes > WORKER_GAP_MIN) gaps.push({ from: new Date(waitFrom), minutes });
   }
   return gaps;
 };
