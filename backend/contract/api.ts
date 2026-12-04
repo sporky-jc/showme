@@ -313,7 +313,9 @@ export const OwnSentence = Sentence.extend({
 
 // Who wrote a sentence, as the Teacher page (admins only) shows it: only the
 // name, but all of it, so a teacher knows which Mia it is
-export const Author = User.pick({ firstName: true, lastName: true });
+// (Whoever wrote a sentence has a first name: only a grown-up who signed
+// up has none, and grown-ups don't write.)
+export const Author = z.object({ firstName: z.string(), lastName: User.shape.lastName });
 
 // The first letter of a last name, or none for no last name (or a blank one).
 // Array.from splits by letter, not by UTF-16 code unit, so a name starting
