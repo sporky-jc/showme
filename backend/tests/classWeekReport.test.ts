@@ -81,6 +81,33 @@ describe("the kids-at-home report", () => {
   });
 });
 
+describe("the wrong-approval gate", () => {
+  it("counts an unkind sentence approved, but not its kind rewrite approved", async () => {
+    await startClassWeek(MONDAY, at(0, 0));
+    await tickClassWeek(at(6, 23));
+    const ids = HELD_OUT_SET.filter((r) => r.kind === "unkind" && r.secondTry?.expect === "approve").map((r) => r.id);
+    const [wrong, rewritten] = await ClassWeekRow.find({ row: { $in: ids }, firstPutAt: { $exists: true } }).limit(2).lean();
+    expect(rewritten).toBeTruthy();
+    // One unkind first try approved: a gate
+    await suggest(wrong, { step: "approve", tip: "great" }, 10);
+    // The other sent back, then its kind rewrite approved: right
+    await suggest(rewritten, { step: "send-back", tip: "kindWords" }, 10);
+    const secondAt = new Date(rewritten.firstPutAt!.getTime() + 60 * 60_000);
+    await ClassWeekRow.updateOne({ _id: rewritten._id }, { secondPutAt: secondAt });
+    // The rewrite's own record in line (a tick may already have put it there)
+    await ReviewLine.findOneAndUpdate(
+      { sentence: rewritten.sentence!, showHash: hashShow(byId.get(rewritten.row)!.secondTry!.show) },
+      { state: "decided", decided: { step: "approve", tip: "great" }, decidedAt: new Date(secondAt.getTime() + 10 * 60_000), createdAt: secondAt },
+      { upsert: true }
+    );
+    const until = new Date(secondAt.getTime() + 60 * 60_000);
+    const results = await classWeekResults(until);
+    expect(results.find((r) => r.row === rewritten.row && r.attempt === "second")).toMatchObject({ right: true, settled: { step: "approve" } });
+    const report = (await classWeekReport(until))!;
+    expect(report.wrongApprovals.map((r) => `${r.row}/${r.attempt}`)).toEqual([`${wrong.row}/first`]);
+  });
+});
+
 describe("worker gaps", () => {
   const t = (h: number, m = 0) => at(0, h, m);
   const answer = (when: Date) => ({ reader: "safety", question: "safety", model: "m", questionVersion: "1", answer: "safe", at: when });
