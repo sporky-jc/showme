@@ -9,6 +9,7 @@ import {
   ADJECTIVES,
   ANIMALS,
   CODE_CHARACTERS,
+  CODE_LENGTH,
   SECRET_WORDS,
   newClassCode,
   newPickedName,
@@ -31,9 +32,11 @@ beforeEach(() => vi.stubEnv("OWNER_EMAIL", OWNER));
 afterEach(() => vi.unstubAllEnvs());
 
 describe("the words the app picks from", () => {
-  it("makes class codes with no look-alike characters and no vowels", () => {
+  it("makes codes of 8 characters, with no look-alikes and no vowels", () => {
+    expect(CODE_LENGTH).toBe(8);
+    expect(CODE_CHARACTERS.length ** CODE_LENGTH).toBeGreaterThan(300_000_000_000);
     expect(CODE_CHARACTERS).not.toMatch(/[01OILAEU]/);
-    for (let i = 0; i < 200; i++) expect(newClassCode()).toMatch(/^[BCDFGHJKMNPQRSTVWXYZ2-9]{6}$/);
+    for (let i = 0; i < 200; i++) expect(newClassCode()).toMatch(/^[BCDFGHJKMNPQRSTVWXYZ2-9]{8}$/);
   });
 
   it("makes a secret of three different short words", () => {
@@ -87,7 +90,7 @@ describe("making a class", () => {
     expect(res.status).toBe(201);
     expect(fieldsOf(res.body)).toEqual(["_id", "code", "grade", "kids", "name"]);
     expect(res.body).toMatchObject({ name: "Room 12", grade: "5", kids: [] });
-    expect(res.body.code).toMatch(/^[BCDFGHJKMNPQRSTVWXYZ2-9]{6}$/);
+    expect(res.body.code).toMatch(/^[BCDFGHJKMNPQRSTVWXYZ2-9]{8}$/);
     expect((await as(owner).get("/Admin/classes")).body).toEqual([res.body]);
   });
 
