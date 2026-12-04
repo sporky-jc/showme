@@ -19,17 +19,35 @@ export const ANIMALS = [
 ] as const;
 
 // A secret is three of these: short, and spelled the way they sound, so a
-// 9-year-old can read them off a slip and type them
+// 9-year-old can read them off a slip and type them. The list is long so
+// three words are hard to guess: nearly 17 million secrets.
 export const SECRET_WORDS = [
-  "bag", "bat", "bed", "belt", "box", "bug", "bus", "cab", "camp", "cap",
-  "cat", "clap", "cot", "crab", "cup", "den", "desk", "dig", "dog", "dot",
-  "drum", "fan", "fig", "fin", "flag", "fox", "frog", "gift", "hand", "hat",
-  "hen", "hop", "hut", "jam", "jet", "jog", "jug", "jump", "kit", "lamp",
-  "lid", "log", "map", "milk", "mint", "mop", "mud", "nap", "nest", "net",
-  "nut", "pan", "pen", "pin", "plum", "pond", "pot", "pup", "raft", "ram",
-  "red", "rim", "rod", "rug", "run", "sand", "sip", "sit", "sled", "sun",
-  "swim", "tag", "tan", "tent", "tin", "tip", "top", "tub", "van", "vest",
-  "vet", "web", "wig", "win", "wind", "yak", "yam", "zap", "zip",
+  "ant", "bag", "bat", "bed", "bell", "belt", "bend", "best", "bib", "bin",
+  "bolt", "box", "bug", "bump", "bun", "bus", "cab", "camp", "cap", "cast",
+  "cat", "chip", "chop", "clap", "club", "cob", "cod", "cog", "cot", "crab",
+  "crop", "cub", "cup", "dash", "deck", "den", "dent", "desk", "dig", "dip",
+  "dish", "disk", "dock", "dog", "doll", "dot", "drum", "dust", "elf", "elm",
+  "fact", "fan", "felt", "fig", "fin", "fish", "flag", "flap", "flat", "flip",
+  "flop", "fog", "fond", "fox", "frog", "fun", "gap", "gem", "gift", "glad",
+  "golf", "grab", "grin", "grip", "gulp", "gust", "hand", "hat", "hem", "hen",
+  "hill", "hint", "hip", "hog", "honk", "hop", "hub", "hug", "hum", "hut",
+  "ink", "jam", "jazz", "jest", "jet", "jig", "jog", "jot", "jug", "jump",
+  "kelp", "king", "kit", "lab", "lamp", "lap", "left", "lend", "lens", "lid",
+  "lift", "link", "list", "loft", "log", "lost", "lot", "luck", "lump", "map",
+  "mask", "mast", "mat", "melt", "mend", "milk", "mint", "mist", "mop", "moss",
+  "mud", "mug", "nap", "nest", "net", "nod", "nut", "pad", "pan", "past",
+  "peg", "pen", "pest", "pet", "pick", "pill", "pin", "pink", "plan", "plot",
+  "plug", "plum", "plus", "pod", "pond", "pop", "pot", "prop", "pump", "pup",
+  "quiz", "raft", "rag", "ram", "ramp", "red", "rest", "rib", "rich", "rim",
+  "ring", "rip", "risk", "rock", "rod", "rub", "rug", "run", "rush", "rust",
+  "sack", "sand", "self", "send", "shed", "shin", "ship", "shop", "shut", "silk",
+  "sing", "sink", "sip", "sit", "six", "skip", "slam", "sled", "slim", "slip",
+  "slot", "snap", "sock", "soft", "song", "spin", "spot", "stem", "step", "stop",
+  "sub", "sum", "sun", "swim", "tag", "tan", "tap", "task", "ten", "tent",
+  "test", "text", "thin", "tick", "tin", "tip", "top", "toss", "trap", "trim",
+  "trip", "trot", "tub", "tuck", "tusk", "twig", "twin", "van", "vast", "vent",
+  "vest", "vet", "wag", "web", "west", "wig", "win", "wind", "wing", "wish",
+  "yak", "yam", "yell", "yes", "zap", "zest", "zip",
 ] as const;
 
 // A code's letters and numbers. None that look alike (0 and O, 1 and I and

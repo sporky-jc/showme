@@ -286,7 +286,10 @@ export const logoutUser = async (req: Request, res: Response) => {
     if (session) {
       const version = session.v ?? 0;
       await Profile.updateOne(
-        { id: session.id, tokenVersion: version === 0 ? { $in: [0, null] } : version },
+        // Never a kid's: kids share devices, and one kid leaving one device
+        // mustn't sign them out of the others (only their grown-up can do
+        // that). For a kid, this only clears the cookie above.
+        { id: session.id, role: { $ne: "kid" }, tokenVersion: version === 0 ? { $in: [0, null] } : version },
         { $inc: { tokenVersion: 1 } }
       );
     }
