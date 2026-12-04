@@ -59,10 +59,11 @@ const failed = (res: Response, error: unknown) => {
 };
 
 // The family with this code, if the request holds one. The code goes into a
-// database query, so it must be text (the contract sees to that).
+// database query, so it must be text (the contract sees to that) and is
+// only ever compared as a whole ($eq).
 const familyFor = async (body: unknown) => {
   const parsed = FamilyCodeBody.safeParse(body ?? {});
-  return parsed.success && parsed.data.code ? Class.findOne({ code: parsed.data.code }).lean() : null;
+  return parsed.success && parsed.data.code ? Class.findOne({ code: { $eq: parsed.data.code } }).lean() : null;
 };
 
 // Compared by their hashes, in the same time whatever they hold
@@ -88,7 +89,7 @@ export const kidLogin = async (req: Request, res: Response) => {
     // says whether a kid id or a code exists
     const kid =
       body.success && family
-        ? await Profile.findOne({ id: body.data.kidId, classId: family._id, role: "kid" }).select("+secret").lean()
+        ? await Profile.findOne({ id: { $eq: body.data.kidId }, classId: family._id, role: "kid" }).select("+secret").lean()
         : null;
     if (!body.success || !kid?.secret) return res.status(401).json({ message: WRONG_WORDS });
 
