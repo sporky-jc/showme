@@ -176,6 +176,18 @@ export const LoginBody = z.object({
   token: z.string().min(1),
 });
 
+// POST /auth/class: the family's code a kid typed. Small letters, spaces
+// and dashes don't matter. Anything that isn't text is no family's code.
+export const FamilyCodeBody = z.object({
+  code: z.string().max(40).transform((code) => code.replace(/[^a-z0-9]/gi, "").toUpperCase()),
+});
+// POST /auth/kid: the code again, the kid they tapped, and the secret words
+// they typed. Capitals and extra spaces in the words don't matter.
+export const KidLoginBody = FamilyCodeBody.extend({
+  kidId: z.string().max(60),
+  secret: z.string().max(200).transform((secret) => secret.trim().toLowerCase().split(/\s+/).join(" ")),
+});
+
 // POST /auth/test, the staging-only login for automated browser tests (see
 // controllers/testLogin.ts). Anything but `fresh: true` means "keep the test
 // account's sentences", as it always has.
@@ -434,6 +446,12 @@ export const Family = z.object({
   kids: z.array(FamilyKid),
 });
 export const Families = z.array(Family);
+// POST /auth/class: a family's kids' picked names, sent only for a right
+// code, so a kid can tap theirs. Nothing else about the family.
+export const FamilyRoster = z.object({ kids: z.array(FamilyKid) });
+// A refused POST /auth/kid: why, and for a try that came too soon after
+// wrong ones, how many seconds to wait
+export const KidLoginRefused = z.object({ message: z.string(), waitSeconds: z.number().int().positive().optional() });
 // GET and POST /Family/kids/:id/secret: one kid's secret words
 export const KidSecret = z.object({ secret: z.string() });
 
@@ -493,6 +511,10 @@ export type OwnerSettings = z.infer<typeof OwnerSettings>;
 export type FamilyKid = z.infer<typeof FamilyKid>;
 export type Family = z.infer<typeof Family>;
 export type KidSecret = z.infer<typeof KidSecret>;
+export type FamilyCodeBody = z.input<typeof FamilyCodeBody>;
+export type KidLoginBody = z.input<typeof KidLoginBody>;
+export type FamilyRoster = z.infer<typeof FamilyRoster>;
+export type KidLoginRefused = z.infer<typeof KidLoginRefused>;
 export type SentenceLikes = z.infer<typeof SentenceLikes>;
 export type Look = z.infer<typeof Look>;
 export type Frame = (typeof FRAMES)[number];

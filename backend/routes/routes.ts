@@ -22,6 +22,7 @@ import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
 import { addKid, getFamilies, getKidSecret, renewKidSecret } from "../controllers/classes.js";
+import { classCodesOn, findFamily, fromSite, kidLogin } from "../controllers/kidLogin.js";
 import { testLogin } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
 import workerKey from "../middlewares/workerKey.js";
@@ -69,6 +70,13 @@ router.get("/features", (req, res) => {
 router.post("/auth", googleAuth); // Google authentication route
 // Login for automated browser tests; only works on staging (see controllers/testLogin.ts)
 router.post("/auth/test", testLoginRateLimit, testLogin);
+
+// A kid signs in with their slip (controllers/kidLogin.ts): the family's
+// code, then their name and secret words. Only while the classCodes feature
+// is on, and only as the site's own JSON requests. No request limit, on
+// purpose: see the controller.
+router.post("/auth/class", classCodesOn, fromSite, findFamily);
+router.post("/auth/kid", classCodesOn, fromSite, kidLogin);
 
 // Route for create/update/fetch user sentences
 router.get("/MyPage", auth, getUserSentences);

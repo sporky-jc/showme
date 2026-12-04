@@ -148,7 +148,7 @@ export const renewKidSecret = async (req: Request, res: Response) => {
     const kid = await myKid(req, res);
     if (!kid) return;
     const secret = newSecret();
-    await Profile.updateOne({ _id: kid._id }, { $set: { secret }, $inc: { tokenVersion: 1 } });
+    await Profile.updateOne({ _id: kid._id }, { $set: { secret, wrongTries: 0 }, $unset: { tryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
     answer(res, 200, KidSecret, { secret });
   } catch (error) {
     failed(res, error);
