@@ -1,46 +1,71 @@
 import type { Request, Response } from "express";
 import type { Types } from "mongoose";
-import { ClassIdParam, KidIdParam, KidSecret, NewClassBody, SchoolClass, SchoolClasses } from "../contract/api.js";
+import { Families, Family, FamilyIdParam, KidIdParam, KidSecret } from "../contract/api.js";
 import { newKidId } from "../config/kidAccounts.js";
-import Class, { MAX_CLASSES, MAX_KIDS } from "../models/class.js";
+import { isTestAccount } from "../config/testAccounts.js";
+import Class, { MAX_KIDS, MAX_KIDS_OWNER } from "../models/class.js";
 import Profile from "../models/profile.js";
+import { isOwnerEmail } from "../middlewares/owner.js";
 import { answer } from "../utils/answer.js";
 import { firstProblem, messageOf } from "../utils/errors.js";
 import { newClassCode, newPickedName, newSecret } from "../utils/kidWords.js";
 
-// The class page (My class on the Teacher page), for the site's owner only
-// (middlewares/owner.ts): make a class, add a kid, look up a kid's secret
-// words or make new ones. The server makes every code, name and secret:
+// My kids (spec/SPEC-family-sign-up.md), for a grown-up (middlewares/
+// grownUp.ts): their family, adding a kid, and looking up a kid's secret
+// words or making new ones. The server makes every code, name and secret:
 // nothing a kid is known by is ever typed in. Every route only reaches the
-// signed-in owner's own classes and their kids.
+// signed-in grown-up's own families and their kids.
 
-const NO_CLASS = "No class of yours has that id";
-const NO_KID = "No kid in your classes has that id";
+const NO_FAMILY = "No family of yours has that id";
+const NO_KID = "No kid of yours has that id";
 
 const failed = (res: Response, error: unknown) => {
   res.locals.error = error;
   res.status(500).json({ message: messageOf(error) });
 };
 
-// The signed-in grown-up's profile (the owner middleware has already found
-// that there is one)
-const me = async (req: Request) => (await Profile.findOne({ id: req.userId }, { _id: 1 }).lean())?._id;
+const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11000;
 
-// A class with its kids, oldest first, as the contract sends it
-const withKids = async <T extends { _id: Types.ObjectId }>(schoolClass: T) => {
-  const kids = await Profile.find({ classId: schoolClass._id }, { id: 1, firstName: 1 }).sort({ dateJoined: 1 }).lean();
-  return { ...schoolClass, kids: kids.map(({ id, firstName }) => ({ id, name: firstName })) };
+// The signed-in grown-up (the grownUp middleware has already found that
+// there is one). The site's owner is the one whose families hold more kids.
+const me = async (req: Request) => {
+  const profile = await Profile.findOne({ id: req.userId }, { email: 1 }).lean();
+  if (!profile) throw new Error("The signed-in profile is gone");
+  const owner = !isTestAccount(req.userId) && isOwnerEmail(profile.email ?? undefined);
+  return { _id: profile._id, mostKids: owner ? MAX_KIDS_OWNER : MAX_KIDS };
 };
 
-// One of the signed-in owner's kids, by the id in the address
+// The grown-up's families, oldest first. A grown-up with none gets their
+// one family now. Two requests at once can't make two: the index on a
+// grown-up's main family refuses the second, which then reads the first's.
+// (A code another family has is refused the same way: try another.)
+const familiesOf = async (owner: Types.ObjectId) => {
+  for (let attempt = 1; ; attempt++) {
+    const families = await Class.find({ owner }).sort({ createdAt: 1 }).lean();
+    if (families.length > 0) return families;
+    try {
+      await Class.create({ owner, main: true, code: newClassCode(), kidCount: 0 });
+    } catch (error) {
+      if (!isDuplicate(error) || attempt === 5) throw error;
+    }
+  }
+};
+
+// A family with its kids, oldest first, as the contract sends it
+const withKids = async <T extends { _id: Types.ObjectId }>(family: T) => {
+  const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1 }).sort({ dateJoined: 1, _id: 1 }).lean();
+  return { ...family, kids: kids.map(({ id, firstName }) => ({ id, name: firstName })) };
+};
+
+// One of the signed-in grown-up's kids, by the id in the address
 const myKid = async (req: Request, res: Response) => {
   const id = KidIdParam.safeParse(req.params.id);
   if (!id.success) {
     res.status(400).json({ message: firstProblem(id.error) });
     return undefined;
   }
-  const kid = await Profile.findOne({ id: id.data }, { classId: 1 }).lean();
-  const mine = kid?.classId && (await Class.exists({ _id: kid.classId, owner: await me(req) }));
+  const kid = await Profile.findOne({ id: id.data, role: "kid" }, { classId: 1 }).lean();
+  const mine = kid?.classId && (await Class.exists({ _id: kid.classId, owner: (await me(req))._id }));
   if (!kid || !mine) {
     res.status(404).json({ message: NO_KID });
     return undefined;
@@ -48,61 +73,63 @@ const myKid = async (req: Request, res: Response) => {
   return kid;
 };
 
-export const getClasses = async (req: Request, res: Response) => {
+// GET /Family: the grown-up's families (a parent has one), each with its kids
+export const getFamilies = async (req: Request, res: Response) => {
   try {
-    const classes = await Class.find({ owner: await me(req) }).sort({ createdAt: 1 }).lean();
-    answer(res, 200, SchoolClasses, await Promise.all(classes.map(withKids)));
+    const families = await familiesOf((await me(req))._id);
+    answer(res, 200, Families, await Promise.all(families.map(withKids)));
   } catch (error) {
     failed(res, error);
   }
 };
 
-export const createClass = async (req: Request, res: Response) => {
-  try {
-    const body = NewClassBody.safeParse(req.body ?? {});
-    if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
-    const owner = await me(req);
-    if ((await Class.countDocuments({ owner })) >= MAX_CLASSES) {
-      return res.status(409).json({ message: `You can have ${MAX_CLASSES} classes at most` });
-    }
-    // A code another class already has is refused by the unique index: try
-    // another (with 480 million codes, almost never needed)
-    for (let attempt = 1; ; attempt++) {
-      try {
-        const made = await Class.create({ ...body.data, owner, code: newClassCode() });
-        return answer(res, 201, SchoolClass, { ...made.toObject(), kids: [] });
-      } catch (error) {
-        if ((error as { code?: number }).code !== 11000 || attempt === 5) throw error;
-      }
-    }
-  } catch (error) {
-    failed(res, error);
-  }
-};
-
-// POST /Admin/classes/:id/kids: a new kid with a picked name and secret
-// words. Answers with the class as it is now.
+// POST /Family/:id/kids: a new kid with a picked name and secret words.
+// Answers with the family as it is now.
 export const addKid = async (req: Request, res: Response) => {
   try {
-    const id = ClassIdParam.safeParse(req.params.id);
+    const id = FamilyIdParam.safeParse(req.params.id);
     if (!id.success) return res.status(400).json({ message: firstProblem(id.error) });
-    const schoolClass = await Class.findOne({ _id: id.data, owner: await me(req) }).lean();
-    if (!schoolClass) return res.status(404).json({ message: NO_CLASS });
+    const { _id: owner, mostKids } = await me(req);
+    const family = await Class.findOne({ _id: id.data, owner }).lean();
+    if (!family) return res.status(404).json({ message: NO_FAMILY });
 
-    const taken = (await Profile.find({ classId: schoolClass._id }, { firstName: 1 }).lean()).map((kid) => kid.firstName);
-    const name = taken.length < MAX_KIDS ? newPickedName(taken) : undefined;
-    if (!name) return res.status(409).json({ message: `A class can have ${MAX_KIDS} kids at most` });
+    // A family from before the count was kept gets it now, once
+    if (family.kidCount === undefined || family.kidCount === null) {
+      const kids = await Profile.countDocuments({ classId: family._id });
+      await Class.updateOne({ _id: family._id, kidCount: { $exists: false } }, { $set: { kidCount: kids } });
+    }
+    // Take a place and count it in one step, so requests sent at once
+    // can't get past the most a family holds
+    const place = await Class.updateOne({ _id: family._id, kidCount: { $lt: mostKids } }, { $inc: { kidCount: 1 } });
+    if (place.modifiedCount !== 1) {
+      return res.status(409).json({ message: `A family can have ${mostKids} kids at most` });
+    }
 
-    // The picked name goes where a first name does, so the gallery, the
-    // menu and the Teacher page show it with no changes
-    await Profile.create({ id: newKidId(), firstName: name, role: "kid", classId: schoolClass._id, secret: newSecret() });
-    answer(res, 201, SchoolClass, await withKids(schoolClass));
+    try {
+      const taken = (await Profile.find({ classId: family._id }, { firstName: 1 }).lean()).map((kid) => kid.firstName);
+      const name = newPickedName(taken);
+      if (!name) throw new Error("Every picked name is taken");
+      // The picked name goes where a first name does, so the gallery, the
+      // menu and the Teacher page show it with no changes
+      await Profile.create({
+        id: newKidId(isTestAccount(req.userId)),
+        firstName: name,
+        role: "kid",
+        classId: family._id,
+        secret: newSecret(),
+      });
+    } catch (error) {
+      // No kid was made: give the place back
+      await Class.updateOne({ _id: family._id }, { $inc: { kidCount: -1 } });
+      throw error;
+    }
+    answer(res, 201, Family, await withKids(family));
   } catch (error) {
     failed(res, error);
   }
 };
 
-// GET /Admin/kids/:id/secret: a kid's secret words, for "Show secret"
+// GET /Family/kids/:id/secret: a kid's secret words, for "Show secret"
 export const getKidSecret = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);
@@ -114,8 +141,8 @@ export const getKidSecret = async (req: Request, res: Response) => {
   }
 };
 
-// POST /Admin/kids/:id/secret: new secret words for a kid ("New secret").
-// The old ones stop working, and so does every login made with them.
+// POST /Family/kids/:id/secret: new secret words for a kid ("New secret").
+// The old ones stop working, and so does every sign-in made with them.
 export const renewKidSecret = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);

@@ -5,7 +5,7 @@ import { TECHNIQUES } from "../contract/api.js";
 // - "googleStudent": a student who signs in with Google (how every student
 //   signed in before class codes)
 // - "kid": a student who signs in with a class code. No email, last name or
-//   grade is kept for them, and their id starts with KID_ID_PREFIX
+//   grade is kept for them, and the app makes their id
 //   (config/kidAccounts.ts).
 // - "grownUp": a teacher or the site's owner, who signs in with Google
 export const ROLES = ["googleStudent", "kid", "grownUp"] as const;

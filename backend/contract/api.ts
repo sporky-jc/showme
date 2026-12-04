@@ -149,21 +149,12 @@ export const OwnerSettingsBody = z
     error: "Say which setting to change",
   });
 
-// POST /Admin/classes (the site's owner only): a new class. Its code, its
-// kids' names and their secret words are all made by the server.
-export const GRADES = ["4", "5", "6", "7"] as const;
-export const NewClassBody = z.object({
-  name: z
-    .string({ error: "The class needs a name" })
-    .trim()
-    .min(1, { error: "The class needs a name" })
-    .max(40, { error: "The class's name can't be longer than 40 characters" }),
-  grade: z.enum(GRADES, { error: "The grade must be 4, 5, 6 or 7" }),
-});
-// A class's id and a kid's id, from the address. Both go into database
-// queries, so, like a sentence's id, each must be a real id written as text.
-export const ClassIdParam = z.string().regex(/^[0-9a-f]{24}$/i, { error: "Invalid class id" });
-export const KidIdParam = z.string().regex(/^kid-[0-9a-f-]{36}$/, { error: "Invalid kid id" });
+// A family's id and a kid's id, from the address of a /Family route. Both
+// go into database queries, so, like a sentence's id, each must be a real id
+// written as text. (A test parent's kids' ids start "test-": see
+// config/kidAccounts.ts.)
+export const FamilyIdParam = z.string().regex(/^[0-9a-f]{24}$/i, { error: "Invalid family id" });
+export const KidIdParam = z.string().regex(/^(test-)?kid-[0-9a-f-]{36}$/, { error: "Invalid kid id" });
 
 // PUT and DELETE /Collections/:id/like: the sentence to like or unlike, from
 // the address. It goes into a database query, so, like ReviewBody's, it
@@ -432,19 +423,18 @@ export const OwnerSettings = z.object({
   }),
 });
 
-// GET and POST /Admin/classes, and POST /Admin/classes/:id/kids (the site's
-// owner only): a class with its kids. A kid is only a picked name and an
-// id; their secret words are sent one at a time, when asked for (KidSecret).
-export const ClassKid = z.object({ id: z.string(), name: z.string() });
-export const SchoolClass = z.object({
+// GET /Family and POST /Family/:id/kids (a grown-up, for their own family):
+// a family with its kids. A kid is only a picked name and an id; their
+// secret words are sent one at a time, when asked for (KidSecret). A parent
+// has one family; the site's owner may have several.
+export const FamilyKid = z.object({ id: z.string(), name: z.string() });
+export const Family = z.object({
   _id: z.string(),
   code: z.string(),
-  name: z.string(),
-  grade: z.string(),
-  kids: z.array(ClassKid),
+  kids: z.array(FamilyKid),
 });
-export const SchoolClasses = z.array(SchoolClass);
-// GET and POST /Admin/kids/:id/secret: one kid's secret words
+export const Families = z.array(Family);
+// GET and POST /Family/kids/:id/secret: one kid's secret words
 export const KidSecret = z.object({ secret: z.string() });
 
 // An approved sentence's likes, as a signed-in student sees them: GET
@@ -500,9 +490,8 @@ export type ReviewerSwitchBody = z.infer<typeof ReviewerSwitchBody>;
 export type ReviewerStatus = z.infer<typeof ReviewerStatus>;
 export type OwnerSettingsBody = z.infer<typeof OwnerSettingsBody>;
 export type OwnerSettings = z.infer<typeof OwnerSettings>;
-export type NewClassBody = z.infer<typeof NewClassBody>;
-export type ClassKid = z.infer<typeof ClassKid>;
-export type SchoolClass = z.infer<typeof SchoolClass>;
+export type FamilyKid = z.infer<typeof FamilyKid>;
+export type Family = z.infer<typeof Family>;
 export type KidSecret = z.infer<typeof KidSecret>;
 export type SentenceLikes = z.infer<typeof SentenceLikes>;
 export type Look = z.infer<typeof Look>;

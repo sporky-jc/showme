@@ -1,5 +1,6 @@
 import express from "express";
 import owner from "../middlewares/owner.js";
+import grownUp from "../middlewares/grownUp.js";
 import {
   getUserSentences,
   createNewUserSentence,
@@ -20,7 +21,7 @@ import {
 import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
-import { addKid, createClass, getClasses, getKidSecret, renewKidSecret } from "../controllers/classes.js";
+import { addKid, getFamilies, getKidSecret, renewKidSecret } from "../controllers/classes.js";
 import { testLogin } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
 import workerKey from "../middlewares/workerKey.js";
@@ -116,13 +117,12 @@ router.patch("/Admin/reviewer", reviewerSwitchRateLimit, auth, admin, updateRevi
 // The site owner's settings (the sense tagger's switch): the owner only
 router.get("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, getOwnerSettings);
 router.patch("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, updateOwnerSettings);
-// My class on the Teacher page (controllers/classes.ts): the owner's
-// classes, their kids, and the kids' secret words. The owner only.
-router.get("/Admin/classes", classesRateLimit, auth, admin, owner, getClasses);
-router.post("/Admin/classes", classesRateLimit, auth, admin, owner, createClass);
-router.post("/Admin/classes/:id/kids", classesRateLimit, auth, admin, owner, addKid);
-router.get("/Admin/kids/:id/secret", classesRateLimit, auth, admin, owner, getKidSecret);
-router.post("/Admin/kids/:id/secret", classesRateLimit, auth, admin, owner, renewKidSecret);
+// My kids (controllers/classes.ts): a grown-up's own family, its kids, and
+// the kids' secret words. Only while the classCodes feature is on.
+router.get("/Family", classesRateLimit, auth, grownUp, getFamilies);
+router.post("/Family/:id/kids", classesRateLimit, auth, grownUp, addKid);
+router.get("/Family/kids/:id/secret", classesRateLimit, auth, grownUp, getKidSecret);
+router.post("/Family/kids/:id/secret", classesRateLimit, auth, grownUp, renewKidSecret);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the

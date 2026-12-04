@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import app from "../app.js";
-import Class, { MAX_KIDS } from "../models/class.js";
+import Class, { MAX_KIDS, MAX_KIDS_OWNER } from "../models/class.js";
 import Profile from "../models/profile.js";
+import { Sentence } from "../models/sentences.js";
+import { mintTestPass } from "../utils/testPass.js";
 import { TEST_ACCOUNT_PREFIX } from "../config/testAccounts.js";
-import { isKidAccount } from "../config/kidAccounts.js";
 import {
   ADJECTIVES,
   ANIMALS,
@@ -17,26 +18,37 @@ import {
 } from "../utils/kidWords.js";
 import { createAdmin, createSentence, createUser, fieldsOf, sessionCookie } from "./helpers.js";
 
-// My class on the Teacher page: the site's owner makes a class, adds kids
-// (the app picks each name and secret), and looks up or renews a secret.
+// My kids (spec/SPEC-family-sign-up.md): a grown-up has one family, adds
+// kids to it (the app picks each name and secret), and looks up or renews a
+// secret. Only while the classCodes feature is on.
 
 const OWNER = "owner@example.com";
+const KID = "kid-00000000-0000-0000-0000-000000000000";
+// A code as the app makes it, however long codes are (utils/kidWords.ts)
+const A_CODE = new RegExp(`^[BCDFGHJKMNPQRSTVWXYZ2-9]{${CODE_LENGTH}}$`);
 const as = (user: { id: string }) => ({
   get: (path: string) => request(app).get(path).set("Cookie", sessionCookie(user)),
   post: (path: string, body: object = {}) => request(app).post(path).set("Cookie", sessionCookie(user)).send(body),
 });
-const createOwner = () => createAdmin({ email: OWNER });
-const newClass = async (owner: { id: string }) => (await as(owner).post("/Admin/classes", { name: "Room 12", grade: "5" })).body;
+const createParent = (n = 1) =>
+  createUser({ id: `google-parent-${n}`, email: `parent${n}@example.com`, role: "grownUp" });
+const createOwner = () => createAdmin({ email: OWNER, role: "grownUp" });
+const familyOf = async (user: { id: string }) => (await as(user).get("/Family")).body[0];
+const addKid = async (user: { id: string }) => {
+  const { _id } = await familyOf(user);
+  return as(user).post(`/Family/${_id}/kids`);
+};
 
-beforeEach(() => vi.stubEnv("OWNER_EMAIL", OWNER));
+beforeEach(() => {
+  vi.stubEnv("OWNER_EMAIL", OWNER);
+  vi.stubEnv("FEATURES", "classCodes");
+});
 afterEach(() => vi.unstubAllEnvs());
 
 describe("the words the app picks from", () => {
-  it("makes codes of 8 characters, with no look-alikes and no vowels", () => {
-    expect(CODE_LENGTH).toBe(8);
-    expect(CODE_CHARACTERS.length ** CODE_LENGTH).toBeGreaterThan(300_000_000_000);
+  it("makes codes with no look-alikes and no vowels", () => {
     expect(CODE_CHARACTERS).not.toMatch(/[01OILAEU]/);
-    for (let i = 0; i < 200; i++) expect(newClassCode()).toMatch(/^[BCDFGHJKMNPQRSTVWXYZ2-9]{8}$/);
+    for (let i = 0; i < 200; i++) expect(newClassCode()).toMatch(A_CODE);
   });
 
   it("makes a secret of three different short words", () => {
@@ -49,72 +61,120 @@ describe("the words the app picks from", () => {
     expect(new Set(SECRET_WORDS).size).toBe(SECRET_WORDS.length);
   });
 
-  it("picks a name nobody in the class has, until none are left", () => {
+  it("picks a name nobody in the family has, until none are left", () => {
     const all = ADJECTIVES.flatMap((adjective) => ANIMALS.map((animal) => `${adjective} ${animal}`));
     expect(newPickedName(all.slice(1))).toBe(all[0]);
     expect(newPickedName(all)).toBeUndefined();
-    expect(all.length).toBeGreaterThan(MAX_KIDS * 10);
+    expect(all.length).toBeGreaterThan(MAX_KIDS_OWNER * 10);
   });
 });
 
-describe("who can use the class page", () => {
+describe("who can use My kids", () => {
   const routes = [
-    ["get", "/Admin/classes"],
-    ["post", "/Admin/classes"],
-    ["post", "/Admin/classes/000000000000000000000000/kids"],
-    ["get", "/Admin/kids/kid-00000000-0000-0000-0000-000000000000/secret"],
-    ["post", "/Admin/kids/kid-00000000-0000-0000-0000-000000000000/secret"],
+    ["get", "/Family"],
+    ["post", "/Family/000000000000000000000000/kids"],
+    ["get", `/Family/kids/${KID}/secret`],
+    ["post", `/Family/kids/${KID}/secret`],
   ] as const;
 
   it("needs a login", async () => {
     for (const [method, path] of routes) expect((await request(app)[method](path)).status).toBe(401);
   });
 
-  it("refuses students, teachers who aren't the owner, and test accounts", async () => {
+  it("is for grown-ups: a student or a kid is refused, and gets no family", async () => {
     const student = await createUser({ email: "s@example.com" });
-    const teacher = await createAdmin();
-    const qa = await createAdmin({ id: `${TEST_ACCOUNT_PREFIX}admin`, email: "qa@example.com" });
-    for (const user of [student, teacher, qa]) {
-      for (const [method, path] of routes) expect((await as(user)[method](path)).status).toBe(403);
+    const kid = await Profile.create({ id: KID, firstName: "Brave Otter", role: "kid" });
+    for (const user of [student, kid]) {
+      for (const [method, path] of routes) {
+        const res = await as(user)[method](path);
+        expect(res.status).toBe(403);
+        expect(res.body).toEqual({ message: "Only grown-ups can use My kids." });
+      }
     }
     expect(await Class.countDocuments()).toBe(0);
   });
-});
 
-describe("making a class", () => {
-  it("gives it a code, and starts with no kids", async () => {
+  it("isn't there at all with the classCodes feature off, even for the owner", async () => {
     const owner = await createOwner();
+    vi.stubEnv("FEATURES", "senseCoach");
 
-    const res = await as(owner).post("/Admin/classes", { name: "  Room 12 ", grade: "5" });
-
-    expect(res.status).toBe(201);
-    expect(fieldsOf(res.body)).toEqual(["_id", "code", "grade", "kids", "name"]);
-    expect(res.body).toMatchObject({ name: "Room 12", grade: "5", kids: [] });
-    expect(res.body.code).toMatch(/^[BCDFGHJKMNPQRSTVWXYZ2-9]{8}$/);
-    expect((await as(owner).get("/Admin/classes")).body).toEqual([res.body]);
+    for (const [method, path] of routes) {
+      const res = await as(owner)[method](path);
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ message: "Not found" });
+    }
+    expect(await Class.countDocuments()).toBe(0);
   });
 
-  it.each([
-    [{ grade: "5" }, "The class needs a name"],
-    [{ name: "   ", grade: "5" }, "The class needs a name"],
-    [{ name: "x".repeat(41), grade: "5" }, "The class's name can't be longer than 40 characters"],
-    [{ name: "Room 12", grade: "3" }, "The grade must be 4, 5, 6 or 7"],
-    [{ name: { $gt: "" }, grade: "5" }, "The class needs a name"],
-  ])("refuses %j", async (body, message) => {
-    const res = await as(await createOwner()).post("/Admin/classes", body);
+  it("is gone from its old address", async () => {
+    const owner = await createOwner();
+    for (const path of ["/Admin/classes", "/Admin/classes/000000000000000000000000/kids", `/Admin/kids/${KID}/secret`]) {
+      expect((await as(owner).get(path)).status).toBe(404);
+      expect((await as(owner).post(path)).status).toBe(404);
+    }
+  });
+});
 
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual({ message });
-    expect(await Class.countDocuments()).toBe(0);
+describe("a grown-up's family", () => {
+  it("is made the first time they open My kids, with a code and no kids, name or grade", async () => {
+    const parent = await createParent();
+
+    const res = await as(parent).get("/Family");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(fieldsOf(res.body[0])).toEqual(["_id", "code", "kids"]);
+    expect(res.body[0].code).toMatch(A_CODE);
+    expect(res.body[0].kids).toEqual([]);
+    const saved = await Class.findOne().lean();
+    expect(String(saved?.owner)).toBe(String(parent._id));
+    expect(saved).toMatchObject({ main: true, paused: false, kidCount: 0 });
+    expect(saved).not.toHaveProperty("name");
+    expect(saved).not.toHaveProperty("grade");
+  });
+
+  it("stays the same one, however often and however fast they ask", async () => {
+    const parent = await createParent();
+
+    const answers = await Promise.all(Array.from({ length: 12 }, () => as(parent).get("/Family")));
+
+    for (const res of answers) expect(res.status).toBe(200);
+    expect(new Set(answers.map((res) => res.body[0]._id)).size).toBe(1);
+    expect(await Class.countDocuments()).toBe(1);
+    expect((await as(parent).get("/Family")).body).toEqual(answers[0].body);
+  });
+
+  it("is each grown-up's own", async () => {
+    const one = await createParent(1);
+    const two = await createParent(2);
+
+    const [mine, theirs] = [await familyOf(one), await familyOf(two)];
+
+    expect(mine._id).not.toBe(theirs._id);
+    expect(mine.code).not.toBe(theirs.code);
+  });
+
+  it("keeps working for a class made before families", async () => {
+    const owner = await createOwner();
+    const old = await Class.create({ code: "BCDFGH", owner: owner._id, name: "Room 12", grade: "5" });
+    await Profile.create({ id: KID, firstName: "Calm Owl", role: "kid", classId: old._id, secret: "frog map tent" });
+
+    const res = await as(owner).get("/Family");
+
+    expect(res.body).toEqual([{ _id: String(old._id), code: "BCDFGH", kids: [{ id: KID, name: "Calm Owl" }] }]);
+    const added = await as(owner).post(`/Family/${old._id}/kids`);
+    expect(added.status).toBe(201);
+    expect(added.body.kids).toHaveLength(2);
+    expect((await Class.findById(old._id).lean())?.kidCount).toBe(2);
   });
 });
 
 describe("adding a kid", () => {
   it("makes a kid with a picked name and secret words, and nothing personal", async () => {
-    const owner = await createOwner();
-    const { _id } = await newClass(owner);
+    const parent = await createParent();
+    const { _id } = await familyOf(parent);
 
-    const res = await as(owner).post(`/Admin/classes/${_id}/kids`, { firstName: "Mia", lastName: "Torres", email: "mia@example.com" });
+    const res = await as(parent).post(`/Family/${_id}/kids`, { firstName: "Mia", lastName: "Torres", email: "mia@example.com" });
 
     expect(res.status).toBe(201);
     expect(res.body.kids).toHaveLength(1);
@@ -123,7 +183,7 @@ describe("adding a kid", () => {
     const [adjective, animal] = kid.name.split(" ");
     expect(ADJECTIVES).toContain(adjective);
     expect(ANIMALS).toContain(animal);
-    expect(isKidAccount(kid.id)).toBe(true);
+    expect(kid.id).toMatch(/^kid-[0-9a-f-]{36}$/);
 
     const saved = await Profile.findOne({ id: kid.id }).select("+secret").lean();
     expect(saved).toMatchObject({ firstName: kid.name, role: "kid", isAdmin: false });
@@ -135,82 +195,97 @@ describe("adding a kid", () => {
     expect(JSON.stringify(res.body)).not.toContain(saved?.secret);
   });
 
-  it("gives every kid in a class a different name, up to the most a class can hold", async () => {
-    const owner = await createOwner();
-    const { _id } = await newClass(owner);
+  it(`stops at ${MAX_KIDS} kids, each with a different name`, async () => {
+    const parent = await createParent();
     let kids: { name: string }[] = [];
-    for (let i = 0; i < MAX_KIDS; i++) kids = (await as(owner).post(`/Admin/classes/${_id}/kids`)).body.kids;
+    for (let i = 0; i < MAX_KIDS; i++) kids = (await addKid(parent)).body.kids;
 
     expect(new Set(kids.map((kid) => kid.name)).size).toBe(MAX_KIDS);
-    const full = await as(owner).post(`/Admin/classes/${_id}/kids`);
+    const full = await addKid(parent);
     expect(full.status).toBe(409);
-    expect(full.body).toEqual({ message: `A class can have ${MAX_KIDS} kids at most` });
+    expect(full.body).toEqual({ message: `A family can have ${MAX_KIDS} kids at most` });
+    expect(await Profile.countDocuments({ role: "kid" })).toBe(MAX_KIDS);
   });
 
-  it("only adds to the owner's own class", async () => {
-    const owner = await createOwner();
-    const other = await createAdmin({ id: "google-admin-2", email: "other@example.com" });
-    const theirs = await Class.create({ code: "BCDFGH", owner: other._id, name: "Theirs", grade: "4" });
+  it("stops there even when many requests arrive together", async () => {
+    const parent = await createParent();
+    const { _id } = await familyOf(parent);
 
-    expect((await as(owner).post(`/Admin/classes/${theirs._id}/kids`)).status).toBe(404);
-    expect((await as(owner).post("/Admin/classes/not-an-id/kids")).status).toBe(400);
+    const answers = await Promise.all(Array.from({ length: 20 }, () => as(parent).post(`/Family/${_id}/kids`)));
+
+    expect(answers.filter((res) => res.status === 201)).toHaveLength(MAX_KIDS);
+    expect(answers.filter((res) => res.status === 409)).toHaveLength(20 - MAX_KIDS);
+    expect(await Profile.countDocuments({ role: "kid" })).toBe(MAX_KIDS);
+    expect((await Class.findById(_id).lean())?.kidCount).toBe(MAX_KIDS);
+  });
+
+  it("lets the site's owner go past a parent's limit", async () => {
+    const owner = await createOwner();
+    for (let i = 0; i < MAX_KIDS; i++) await addKid(owner);
+
+    expect((await addKid(owner)).status).toBe(201);
+    expect(MAX_KIDS_OWNER).toBeGreaterThan(MAX_KIDS);
+  });
+
+  it("only adds to the grown-up's own family", async () => {
+    const one = await createParent(1);
+    const two = await createParent(2);
+    const theirs = await familyOf(two);
+
+    expect((await as(one).post(`/Family/${theirs._id}/kids`)).status).toBe(404);
+    expect((await as(one).post("/Family/not-an-id/kids")).status).toBe(400);
     expect(await Profile.countDocuments({ role: "kid" })).toBe(0);
   });
 });
 
 describe("a kid's secret words", () => {
-  const classWithKid = async () => {
-    const owner = await createOwner();
-    const { _id } = await newClass(owner);
-    const [kid] = (await as(owner).post(`/Admin/classes/${_id}/kids`)).body.kids;
-    return { owner, kid };
+  const parentWithKid = async (n = 1) => {
+    const parent = await createParent(n);
+    const [kid] = (await addKid(parent)).body.kids;
+    return { parent, kid };
   };
 
-  it("are shown to the owner when asked for", async () => {
-    const { owner, kid } = await classWithKid();
+  it("are shown to their grown-up when asked for", async () => {
+    const { parent, kid } = await parentWithKid();
 
-    const res = await as(owner).get(`/Admin/kids/${kid.id}/secret`);
+    const res = await as(parent).get(`/Family/kids/${kid.id}/secret`);
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ secret: (await Profile.findOne({ id: kid.id }).select("+secret").lean())?.secret });
   });
 
-  it("can be made new, which ends the kid's logins", async () => {
-    const { owner, kid } = await classWithKid();
-    const old = (await as(owner).get(`/Admin/kids/${kid.id}/secret`)).body.secret;
+  it("can be made new, which ends the kid's sign-ins", async () => {
+    const { parent, kid } = await parentWithKid();
+    const old = (await as(parent).get(`/Family/kids/${kid.id}/secret`)).body.secret;
 
-    const res = await as(owner).post(`/Admin/kids/${kid.id}/secret`);
+    const res = await as(parent).post(`/Family/kids/${kid.id}/secret`);
 
     expect(res.status).toBe(200);
     expect(res.body.secret).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
     expect(res.body.secret).not.toBe(old);
-    expect((await as(owner).get(`/Admin/kids/${kid.id}/secret`)).body).toEqual(res.body);
+    expect((await as(parent).get(`/Family/kids/${kid.id}/secret`)).body).toEqual(res.body);
     expect((await Profile.findOne({ id: kid.id }).lean())?.tokenVersion).toBe(1);
-    // The kid's old login no longer works
     expect((await as({ id: kid.id }).get("/Login")).status).toBe(401);
   });
 
-  it("are only for kids in the owner's own classes", async () => {
-    const { owner } = await classWithKid();
-    const other = await createAdmin({ id: "google-admin-2", email: "other@example.com" });
-    const theirs = await Class.create({ code: "BCDFGH", owner: other._id, name: "Theirs", grade: "4" });
-    const kid = await Profile.create({ id: "kid-11111111-1111-1111-1111-111111111111", firstName: "Calm Owl", role: "kid", classId: theirs._id, secret: "frog map tent" });
+  it("are only for the grown-up's own kids", async () => {
+    const { parent } = await parentWithKid(1);
+    const { kid: theirs } = await parentWithKid(2);
+    const before = (await Profile.findOne({ id: theirs.id }).select("+secret").lean())?.secret;
     const student = await createUser({ id: "google-user-9", email: "nine@example.com" });
 
-    for (const id of [kid.id, student.id, "kid-22222222-2222-2222-2222-222222222222"]) {
-      const expected = id === student.id ? 400 : 404;
-      expect((await as(owner).get(`/Admin/kids/${id}/secret`)).status).toBe(expected);
-      expect((await as(owner).post(`/Admin/kids/${id}/secret`)).status).toBe(expected);
+    for (const [id, status] of [[theirs.id, 404], [student.id, 400], ["kid-22222222-2222-2222-2222-222222222222", 404]] as const) {
+      expect((await as(parent).get(`/Family/kids/${id}/secret`)).status).toBe(status);
+      expect((await as(parent).post(`/Family/kids/${id}/secret`)).status).toBe(status);
     }
-    expect((await Profile.findOne({ id: kid.id }).select("+secret").lean())?.secret).toBe("frog map tent");
+    expect((await Profile.findOne({ id: theirs.id }).select("+secret").lean())?.secret).toBe(before);
   });
 });
 
 describe("a kid's secret stays out of every other answer", () => {
-  it("isn't in the kid's own profile, the gallery or the teacher's queue", async () => {
+  it("isn't in the kid's own profile, the gallery, the teacher's queue or My kids", async () => {
     const owner = await createOwner();
-    const { _id } = await newClass(owner);
-    const [{ id }] = (await as(owner).post(`/Admin/classes/${_id}/kids`)).body.kids;
+    const [{ id }] = (await addKid(owner)).body.kids;
     const kid = await Profile.findOne({ id }).select("+secret");
     if (!kid?.secret) throw new Error("No kid was saved");
     await createSentence(kid, { approved: true, show: "Frost bit my fingers." });
@@ -220,7 +295,7 @@ describe("a kid's secret stays out of every other answer", () => {
       await as(kid).get("/Login"),
       await request(app).get("/Collections"),
       await as(owner).get("/Admin"),
-      await as(owner).get("/Admin/classes"),
+      await as(owner).get("/Family"),
     ];
 
     for (const res of answers) {
@@ -228,5 +303,66 @@ describe("a kid's secret stays out of every other answer", () => {
       expect(JSON.stringify(res.body)).not.toContain(kid.secret);
     }
     expect(answers[1].body[0].author).toStrictEqual({ firstName: kid.firstName });
+  });
+});
+
+describe("a parent is not a teacher", () => {
+  it("can't open the Teacher page or any admin route", async () => {
+    const parent = await createParent();
+
+    for (const path of ["/Admin", "/Admin/count", "/Admin/tips", "/Admin/decisions", "/Admin/reviewer", "/Admin/owner"]) {
+      expect((await as(parent).get(path)).status).toBe(403);
+    }
+  });
+});
+
+describe("the test parent (staging only)", () => {
+  const KEY = "k".repeat(40);
+  const signIn = (fresh?: boolean) =>
+    request(app)
+      .post("/auth/test")
+      .send({ secret: mintTestPass(KEY, Math.floor(Date.now() / 1000) + 3600), role: "parent", fresh });
+  beforeEach(() => vi.stubEnv("TEST_LOGIN_KEY", KEY));
+
+  it("is a grown-up who isn't a teacher, and its kids are test accounts", async () => {
+    const res = await signIn();
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ id: `${TEST_ACCOUNT_PREFIX}parent`, isAdmin: false });
+    const parent = { id: res.body.user.id };
+    const [kid] = (await addKid(parent)).body.kids;
+    expect(kid.id).toMatch(/^test-kid-[0-9a-f-]{36}$/);
+    expect((await as(parent).get(`/Family/kids/${kid.id}/secret`)).status).toBe(200);
+
+    // What the kid writes is for the test teacher's queue only, never the real one
+    const saved = await Profile.findOne({ id: kid.id }).orFail();
+    await createSentence(saved, { show: "The road shimmered." });
+    const realTeacher = await createAdmin();
+    const testTeacher = await createAdmin({ id: `${TEST_ACCOUNT_PREFIX}admin`, email: "qa@example.com" });
+    expect((await as(realTeacher).get("/Admin")).body).toHaveLength(0);
+    expect((await as(testTeacher).get("/Admin")).body).toHaveLength(1);
+  });
+
+  it("starts with an empty family after fresh: true, and loses nobody else's kids", async () => {
+    const parent = { id: (await signIn()).body.user.id };
+    const [kid] = (await addKid(parent)).body.kids;
+    await addKid(parent);
+    const saved = await Profile.findOne({ id: kid.id }).orFail();
+    const sentence = await createSentence(saved, { approved: true, show: "The road shimmered." });
+    const other = await createParent();
+    const [theirs] = (await addKid(other)).body.kids;
+    const liked = await createSentence(await Profile.findOne({ id: theirs.id }).orFail(), { approved: true, likedBy: [saved._id] });
+
+    expect((await signIn(true)).status).toBe(200);
+
+    const family = (await as(parent).get("/Family")).body;
+    expect(family).toHaveLength(1);
+    expect(family[0].kids).toEqual([]);
+    expect(await Profile.exists({ id: kid.id })).toBeNull();
+    expect(await Sentence.exists({ _id: sentence._id })).toBeNull();
+    expect((await Sentence.findById(liked._id).lean())?.likedBy).toEqual([]);
+    expect(await Profile.exists({ id: theirs.id })).toBeTruthy();
+    // The places are free again
+    for (let i = 0; i < MAX_KIDS; i++) expect((await addKid(parent)).status).toBe(201);
   });
 });

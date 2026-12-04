@@ -246,9 +246,8 @@ export const reviewerSwitchRateLimit = rateLimit({
   validate: { xForwardedForHeader: false, forwardedHeader: false },
 });
 
-// My class on the Teacher page (the /Admin/classes and /Admin/kids routes):
-// the owner adds a class of kids one press each, and looks up a secret now
-// and then. Counted per user, like the switch above.
+// My kids (the /Family routes): a grown-up adds kids one press each, and
+// looks up a secret now and then. Counted per user, like the switch above.
 export const CLASSES_REQUESTS_PER_MINUTE = 120;
 export const classesRateLimitStore = new MemoryStore();
 
