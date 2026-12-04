@@ -6,7 +6,9 @@ import DeletedAccount, { DELETED_DAYS, hashOfAccount } from "../models/deletedAc
 import Profile from "../models/profile.js";
 import { DELETED_NOT_LONG_AGO, NO_ACCOUNT, TICK_THE_BOX } from "../controllers/auth.js";
 import { CODE_LENGTH } from "../utils/kidWords.js";
-import { createAdmin, createUser, fieldsOf, tokenFromLogin } from "./helpers.js";
+import { Sentence } from "../models/sentences.js";
+import { GROWN_UPS_DONT_WRITE } from "../middlewares/writer.js";
+import { createAdmin, createUser, fieldsOf, sessionCookie, tokenFromLogin } from "./helpers.js";
 
 // A grown-up signs up with Google (spec/SPEC-family-sign-up.md), with the
 // classCodes feature on: POST /auth with `signUp` and `guardian`.
@@ -75,6 +77,29 @@ describe("a grown-up signing up", () => {
     const family = (await request(app).get("/Family").set("Cookie", cookie)).body[0];
     expect((await request(app).post(`/Family/${family._id}/kids`).set("Cookie", cookie)).status).toBe(201);
     expect((await request(app).get("/Admin").set("Cookie", cookie)).status).toBe(403);
+  });
+
+  it("can't save or edit a sentence, so the Teacher page never meets a writer with no name", async () => {
+    const cookie = `session=${tokenFromLogin(await signUp())}`;
+    const teacher = await createAdmin();
+
+    const saved = await request(app).post("/MyPage").set("Cookie", cookie).send({ title: "day1", show: "Frost bit my fingers." });
+    const edited = await request(app).patch("/MyPage").set("Cookie", cookie).send({ title: "day1", show: "Frost bit my nose." });
+
+    for (const res of [saved, edited]) {
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ message: GROWN_UPS_DONT_WRITE });
+    }
+    expect(await Sentence.countDocuments()).toBe(0);
+    expect((await request(app).get("/Admin").set("Cookie", sessionCookie(teacher))).status).toBe(200);
+  });
+
+  it("leaves a teacher, who is a grown-up too, able to write", async () => {
+    const teacher = await createAdmin({ role: "grownUp" });
+
+    const res = await request(app).post("/MyPage").set("Cookie", sessionCookie(teacher)).send({ title: "day1", show: "Frost bit my fingers." });
+
+    expect(res.status).toBe(201);
   });
 
   it("makes one profile and one family when two sign-ups arrive together", async () => {
