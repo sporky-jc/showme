@@ -3,7 +3,17 @@ import request from "supertest";
 import app from "../app.js";
 import Class from "../models/class.js";
 import Profile from "../models/profile.js";
-import { LONGEST_WAIT_SECONDS, NO_FAMILY, TOO_SOON, WRONG_WORDS, waitSecondsAfter } from "../controllers/kidLogin.js";
+import jwt from "jsonwebtoken";
+import { DEVICE_COOKIE, MAX_DEVICE_KIDS, MAX_KID_DEVICES, jwtSecret } from "../config/session.js";
+import {
+  LONGEST_KNOWN_WAIT_SECONDS,
+  LONGEST_WAIT_SECONDS,
+  NOT_KNOWN,
+  NO_FAMILY,
+  TOO_SOON,
+  WRONG_WORDS,
+  waitSecondsAfter,
+} from "../controllers/kidLogin.js";
 import { createUser, fieldsOf, sessionCookie, tokenFromLogin } from "./helpers.js";
 
 // A kid signs in with their slip: the family's code, their picked name and
@@ -269,5 +279,374 @@ describe("a kid's log-out", () => {
     expect(res.get("Set-Cookie")![0]).toMatch(/^session=;/);
     expect((await stored()).tokenVersion).toBe(0);
     expect((await request(app).get("/Login").set("Cookie", there)).status).toBe(200);
+  });
+});
+
+// --- The device cookie: a device that knows a kid ---
+
+const DAY = 24 * 60 * 60 * 1000;
+const START = new Date("2026-12-02T18:00:00Z");
+const afterDays = (days: number) => vi.setSystemTime(new Date(START.getTime() + days * DAY));
+const cookieOf = (res: request.Response, name: string) => res.get("Set-Cookie")?.find((c) => c.startsWith(`${name}=`))?.split(";")[0];
+const sessionOf = (res: request.Response) => cookieOf(res, "session")!;
+// The kid signs in with their slip and says "Yes, it's ours": the device
+// cookie a browser would now hold (with whatever it held before)
+const knownDevice = async (kidId = OTTER, secret = "frog map tent", before = "") => {
+  const session = sessionOf(await signIn(secret, kidId));
+  const res = await request(app).post("/auth/device").set("Cookie", [session, before].filter(Boolean).join("; ")).send({});
+  expect(res.status).toBe(200);
+  return cookieOf(res, DEVICE_COOKIE)!;
+};
+const names = (device: string) => request(app).get("/auth/device").set("Cookie", device);
+const tap = (device: string, kidId: unknown = OTTER, secret?: string) =>
+  request(app).post("/auth/tap").set("Cookie", device).send({ kidId, secret } as object);
+const entriesIn = (device: string) => (jwt.verify(device.split("=")[1], jwtSecret()) as { kids: object[] }).kids;
+
+describe("a device that knows a kid", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: START }));
+
+  it("holds the kid's id and a key in its cookie, and nothing else; the kid's list holds no key", async () => {
+    await setUp();
+
+    const device = await knownDevice();
+
+    const entries = entriesIn(device) as { id: string; key: string }[];
+    expect(entries).toHaveLength(1);
+    expect(fieldsOf(entries[0])).toEqual(["id", "key"]);
+    expect(entries[0].id).toBe(OTTER);
+    const kid = await stored();
+    expect(kid.devices).toHaveLength(1);
+    expect(kid.devices[0]).toMatchObject({ by: "kid", until: new Date(START.getTime() + 30 * DAY) });
+    expect(JSON.stringify(kid.devices)).not.toContain(entries[0].key);
+    expect(device).not.toMatch(/frog|BCDF/);
+  });
+
+  it("is no login by itself", async () => {
+    await setUp();
+    const device = await knownDevice();
+
+    expect((await request(app).get("/Login").set("Cookie", device)).status).toBe(401);
+    expect((await request(app).get("/Login").set("Cookie", `session=${device.split("=")[1]}`)).status).toBe(401);
+  });
+
+  it("lists its kids by name, and a tap starts a one-hour session", async () => {
+    await setUp();
+    const device = await knownDevice(FOX, "sun jet pond", await knownDevice());
+
+    const list = await names(device);
+    expect(list.body).toEqual({
+      kids: [
+        { id: FOX, name: "Atlas Fox", private: false },
+        { id: OTTER, name: "Brave Otter", private: false },
+      ],
+    });
+    expect(JSON.stringify(list.body)).not.toMatch(/frog|pond|BCDF|key/i);
+
+    const res = await tap(device);
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ id: OTTER, firstName: "Brave Otter" });
+    expect(res.get("Set-Cookie")!.find((c) => c.startsWith("session="))).toMatch(/Max-Age=3600;/);
+    expect((await request(app).get("/Login").set("Cookie", sessionOf(res))).body.firstName).toBe("Brave Otter");
+  });
+
+  it("knows nobody with no cookie, and taps for nobody else", async () => {
+    await setUp();
+    const device = await knownDevice();
+
+    expect((await names("")).body).toEqual({ kids: [] });
+    for (const res of [await tap(""), await tap(device, FOX), await tap(device, { $ne: "" }), await tap(device, "google-parent-1")]) {
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({ message: NOT_KNOWN });
+      expect(res.headers["set-cookie"]).toBeUndefined();
+    }
+  });
+
+  it("lasts 30 days from its last use when the kid added it", async () => {
+    await setUp();
+    const device = await knownDevice();
+
+    afterDays(7);
+    expect((await tap(device)).status).toBe(200);
+    afterDays(36); // 29 days after that tap
+    expect((await tap(device)).status).toBe(200);
+    afterDays(67); // 31 days after the last one
+    expect((await tap(device)).status).toBe(401);
+    expect((await names(device)).body).toEqual({ kids: [] });
+  });
+
+  it("lasts a year from its last use when a grown-up set it up", async () => {
+    await setUp();
+    const device = await knownDevice();
+    await Profile.updateOne({ id: OTTER }, { $set: { "devices.0.by": "grownUp", "devices.0.until": new Date(START.getTime() + 365 * DAY) } });
+
+    afterDays(100);
+    const used = await tap(device);
+    expect(used.status).toBe(200);
+    expect((await stored()).devices[0].until).toEqual(new Date(START.getTime() + 465 * DAY));
+    // Each tap sends the cookie again, so a device in use keeps working
+    // past the longest a browser keeps one cookie
+    const fresh = cookieOf(used, DEVICE_COOKIE)!;
+    afterDays(464);
+    expect((await tap(fresh)).status).toBe(200);
+    afterDays(464 + 366);
+    expect((await tap(fresh)).status).toBe(401);
+  });
+
+  it("starts nothing with a forged cookie", async () => {
+    await setUp();
+    const device = await knownDevice();
+    const [real] = entriesIn(device) as { id: string; key: string }[];
+    const sign = (payload: object, secret = jwtSecret()) => `${DEVICE_COOKIE}=${jwt.sign(payload, secret)}`;
+
+    for (const forged of [
+      sign({ use: "device", kids: [{ id: OTTER, key: "guess" }] }),
+      sign({ use: "device", kids: [real] }, "another-secret"),
+      sign({ kids: [real] }), // not marked as a device cookie
+      sign({ id: OTTER, v: 0 }), // a login token
+      `${DEVICE_COOKIE}=nonsense`,
+    ]) {
+      expect((await tap(forged)).status).toBe(401);
+      expect((await names(forged)).body).toEqual({ kids: [] });
+    }
+  });
+
+  it("lets two taps at once both in", async () => {
+    await setUp();
+    const device = await knownDevice();
+
+    const answers = await Promise.all([tap(device), tap(device)]);
+
+    expect(answers.map((res) => res.status)).toEqual([200, 200]);
+    expect((await stored()).devices).toHaveLength(1);
+  });
+
+  it("stops working everywhere, copies too, once the grown-up signs the kid out on every device", async () => {
+    const { parent } = await setUp();
+    const device = await knownDevice();
+    const copy = device;
+    const session = sessionOf(await tap(copy));
+    expect((await tap(copy)).status).toBe(200);
+
+    const res = await request(app).delete(`/Family/kids/${OTTER}/devices`).set("Cookie", sessionCookie(parent));
+
+    expect(res.status).toBe(200);
+    expect((await stored()).devices).toEqual([]);
+    expect((await tap(device)).status).toBe(401);
+    expect((await tap(copy)).status).toBe(401);
+    expect((await request(app).get("/Login").set("Cookie", session)).status).toBe(401);
+    // Their secret words still work
+    expect((await signIn("frog map tent")).status).toBe(200);
+  });
+
+  it("is only signed out everywhere by the kid's own grown-up", async () => {
+    await setUp();
+    await knownDevice();
+    const other = await createUser({ id: "google-parent-2", email: "parent2@example.com", role: "grownUp" });
+
+    expect((await request(app).delete(`/Family/kids/${OTTER}/devices`).set("Cookie", sessionCookie(other))).status).toBe(404);
+    expect((await request(app).delete(`/Family/kids/${OTTER}/devices`)).status).toBe(401);
+    expect((await stored()).devices).toHaveLength(1);
+  });
+
+  it("stops working after New secret", async () => {
+    const { parent } = await setUp();
+    const device = await knownDevice();
+
+    await request(app).post(`/Family/kids/${OTTER}/secret`).set("Cookie", sessionCookie(parent)).send({});
+
+    expect((await tap(device)).status).toBe(401);
+  });
+
+  it("doesn't get a kid of a paused family in", async () => {
+    const { family } = await setUp();
+    const device = await knownDevice();
+    await Class.updateOne({ _id: family._id }, { $set: { paused: true } });
+
+    expect((await tap(device)).status).toBe(401);
+    expect((await names(device)).body).toEqual({ kids: [] });
+  });
+
+  it("asks a kid whose notebook is kept private for their secret words too", async () => {
+    await setUp();
+    const device = await knownDevice();
+    await Profile.updateOne({ id: OTTER }, { $set: { keepPrivate: true } });
+
+    expect((await names(device)).body.kids).toEqual([{ id: OTTER, name: "Brave Otter", private: true }]);
+    expect((await tap(device)).status).toBe(401);
+    expect((await tap(device, OTTER, "sun jet pond")).body).toEqual({ message: WRONG_WORDS });
+    expect((await tap(device, OTTER, " Frog MAP tent")).status).toBe(200);
+  });
+
+  it("has a wrong-try count of its own, 5 minutes at most, that tries from elsewhere don't touch", async () => {
+    await setUp();
+    const device = await knownDevice();
+    const here = (secret: string) => request(app).post("/auth/kid").set("Cookie", device).send({ code: CODE, kidId: OTTER, secret });
+
+    // Wrong tries from a device that doesn't know the kid
+    for (let i = 0; i < 6; i++) {
+      vi.setSystemTime((await stored()).tryAgainAt ?? new Date());
+      await signIn("no no no");
+    }
+    expect((await signIn("frog map tent")).status).toBe(429);
+    // The kid's own device isn't held up
+    expect((await here("frog map tent")).status).toBe(200);
+    expect((await stored()).wrongTries).toBe(6);
+
+    // Its own count: never more than 5 minutes
+    for (let i = 0; i < 20; i++) {
+      vi.setSystemTime((await stored()).knownTryAgainAt ?? new Date());
+      expect((await here("no no no")).status).toBe(401);
+    }
+    expect((await stored()).knownTryAgainAt!.getTime() - Date.now()).toBe(LONGEST_KNOWN_WAIT_SECONDS * 1000);
+    expect(LONGEST_KNOWN_WAIT_SECONDS).toBe(300);
+  });
+
+  it(`knows ${MAX_DEVICE_KIDS} kids at most, and the one it drops is dropped from that kid's list too`, async () => {
+    const { family } = await setUp();
+    let device = await knownDevice();
+    for (let n = 0; n < MAX_DEVICE_KIDS; n++) {
+      const id = `kid-0000000${n}-0000-0000-0000-000000000000`;
+      await Profile.create({ id, firstName: `Kid ${n}`, role: "kid", classId: family._id, secret: "red fox den" });
+      device = await knownDevice(id, "red fox den", device);
+    }
+
+    expect(entriesIn(device)).toHaveLength(MAX_DEVICE_KIDS);
+    expect((await names(device)).body.kids.map((kid: { name: string }) => kid.name)).not.toContain("Brave Otter");
+    expect((await stored()).devices).toEqual([]);
+  });
+
+  it(`is one of ${MAX_KID_DEVICES} at most for a kid: the oldest goes`, async () => {
+    await setUp();
+    const first = await knownDevice();
+    for (let n = 0; n < MAX_KID_DEVICES; n++) await knownDevice();
+
+    expect((await stored()).devices).toHaveLength(MAX_KID_DEVICES);
+    expect((await tap(first)).status).toBe(401);
+  });
+
+  it("gets one fresh key when the kid says yes again, not a second entry", async () => {
+    await setUp();
+    const device = await knownDevice();
+
+    const again = await knownDevice(OTTER, "frog map tent", device);
+
+    expect(entriesIn(again)).toHaveLength(1);
+    expect((await stored()).devices).toHaveLength(1);
+    expect((await tap(device)).status).toBe(401);
+    expect((await tap(again)).status).toBe(200);
+  });
+});
+
+describe("Yes, it's ours", () => {
+  it("is only for a signed-in kid", async () => {
+    const { parent } = await setUp();
+
+    expect((await request(app).post("/auth/device").send({})).status).toBe(401);
+    const res = await request(app).post("/auth/device").set("Cookie", sessionCookie(parent)).send({});
+    expect(res.status).toBe(403);
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+});
+
+describe("Yes, it's ours, sent as the grown-up signs the kid out everywhere", () => {
+  it.each([
+    ["Sign out on every device", (id: string) => request(app).delete(`/Family/kids/${id}/devices`)],
+    ["New secret", (id: string) => request(app).post(`/Family/kids/${id}/secret`).send({})],
+  ])("adds no device once %s has landed, even if the session was checked just before", async (_what, signOut) => {
+    const { parent } = await setUp();
+    const session = sessionOf(await signIn("frog map tent"));
+    // The sign-out lands after the session check and before the device is
+    // added: the kid's profile is looked up once more in between (kidOnly)
+    const exists = Profile.exists.bind(Profile);
+    const spy = vi.spyOn(Profile, "exists").mockImplementationOnce((...args: Parameters<typeof Profile.exists>) => {
+      const found = exists(...args);
+      return {
+        then: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
+          signOut(OTTER)
+            .set("Cookie", sessionCookie(parent))
+            .then(() => found)
+            .then(resolve, reject),
+      } as ReturnType<typeof Profile.exists>;
+    });
+
+    const res = await request(app).post("/auth/device").set("Cookie", session).send({});
+    spy.mockRestore();
+
+    expect(res.status).toBe(401);
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect((await stored()).devices).toEqual([]);
+  });
+});
+
+describe("Forget me on this computer", () => {
+  it("forgets the signed-in kid on this device only, and ends its session's cookie", async () => {
+    await setUp();
+    const elsewhere = await knownDevice();
+    const device = await knownDevice(FOX, "sun jet pond", await knownDevice());
+    const session = sessionOf(await tap(device));
+
+    const res = await request(app).post("/auth/device/forget").set("Cookie", `${session}; ${device}`).send({});
+
+    expect(res.status).toBe(200);
+    expect(res.get("Set-Cookie")!.some((c) => c.startsWith("session=;"))).toBe(true);
+    const after = cookieOf(res, DEVICE_COOKIE)!;
+    expect((await names(after)).body.kids).toEqual([{ id: FOX, name: "Atlas Fox", private: false }]);
+    // A copy of the old cookie no longer works for the kid here...
+    expect((await tap(device)).status).toBe(401);
+    // ...the other kid is still known here, and this kid is still known elsewhere
+    expect((await tap(device, FOX)).status).toBe(200);
+    expect((await tap(elsewhere)).status).toBe(200);
+  });
+
+  it("clears the cookie when nobody is left, and nobody can forget someone else", async () => {
+    const { parent } = await setUp();
+    const device = await knownDevice();
+    const fox = sessionOf(await signIn("sun jet pond", FOX));
+
+    // Another kid, a grown-up and nobody at all: the kid stays known
+    await request(app).post("/auth/device/forget").set("Cookie", `${fox}; ${device}`).send({});
+    expect((await request(app).post("/auth/device/forget").set("Cookie", `${sessionCookie(parent)}; ${device}`).send({})).status).toBe(403);
+    expect((await request(app).post("/auth/device/forget").set("Cookie", device).send({})).status).toBe(401);
+    expect((await tap(device)).status).toBe(200);
+
+    const res = await request(app).post("/auth/device/forget").set("Cookie", `${sessionOf(await tap(device))}; ${device}`).send({});
+    expect(res.get("Set-Cookie")!.some((c) => c.startsWith(`${DEVICE_COOKIE}=;`))).toBe(true);
+    expect((await stored()).devices).toEqual([]);
+  });
+});
+
+describe("device requests that aren't the site's own", () => {
+  it("are refused, and change nothing", async () => {
+    await setUp();
+    const device = await knownDevice();
+    const session = sessionOf(await tap(device));
+    const both = `${session}; ${device}`;
+
+    const answers = [
+      await request(app).get("/auth/device").set("Cookie", device).set("Sec-Fetch-Site", "cross-site"),
+      await request(app).post("/auth/tap").set("Cookie", device).set("Sec-Fetch-Site", "cross-site").send({ kidId: OTTER }),
+      await request(app).post("/auth/tap").set("Cookie", device).type("form").send({ kidId: OTTER }),
+      await request(app).post("/auth/device").set("Cookie", both).set("Sec-Fetch-Site", "cross-site").send({}),
+      await request(app).post("/auth/device").set("Cookie", both).type("form").send({}),
+      await request(app).post("/auth/device/forget").set("Cookie", both).set("Sec-Fetch-Site", "cross-site").send({}),
+      await request(app).post("/auth/device/forget").set("Cookie", both).type("form").send({}),
+    ];
+
+    for (const res of answers) {
+      expect(res.status).toBe(403);
+      expect(res.headers["set-cookie"]).toBeUndefined();
+    }
+    expect((await stored()).devices).toHaveLength(1);
+    expect((await request(app).get("/auth/device").set("Cookie", device).set("Sec-Fetch-Site", "same-origin")).status).toBe(200);
+  });
+
+  it("answer Not found with the feature off", async () => {
+    await setUp();
+    const device = await knownDevice();
+    vi.stubEnv("FEATURES", "senseCoach");
+
+    for (const res of [await names(device), await tap(device), await request(app).post("/auth/device").send({}), await request(app).post("/auth/device/forget").send({})]) {
+      expect(res.status).toBe(404);
+    }
   });
 });

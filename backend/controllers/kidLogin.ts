@@ -1,11 +1,23 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import { FamilyCodeBody, FamilyRoster, KidLoginBody } from "../contract/api.js";
+import jwt from "jsonwebtoken";
+import { DeviceKids, FamilyCodeBody, FamilyRoster, KidLoginBody, TapBody } from "../contract/api.js";
 import { features } from "../config/features.js";
+import {
+  DEVICE_COOKIE,
+  DEVICE_COOKIE_SECONDS,
+  DEVICE_DAYS,
+  MAX_DEVICE_KIDS,
+  MAX_KID_DEVICES,
+  SESSION_COOKIE,
+  jwtSecret,
+  sessionCookieOptions,
+} from "../config/session.js";
 import Class from "../models/class.js";
 import Profile from "../models/profile.js";
 import { answer } from "../utils/answer.js";
 import { messageOf } from "../utils/errors.js";
+import { readSession } from "../middlewares/auth.js";
 import { startSession } from "./auth.js";
 
 // A kid signs in with their slip (spec/SPEC-family-sign-up.md): the family's
@@ -13,8 +25,15 @@ import { startSession } from "./auth.js";
 //   POST /auth/class  the code -> the family's kids' names
 //   POST /auth/kid    the code, the kid tapped and the secret words -> the
 //                     same one-hour session every other login starts
-// With the classCodes feature off, both answer as if they weren't there.
-// No device is remembered here: that is the device cookie's job.
+// With the classCodes feature off, all of it answers as if it weren't there.
+//
+// A device can also know a kid (the device cookie, config/session.ts):
+//   GET  /auth/device         the kids this device knows ("Who's writing?")
+//   POST /auth/tap            a tap on one of those names -> a session
+//   POST /auth/device         the signed-in kid: "Yes, it's ours"
+//   POST /auth/device/forget  the signed-in kid: "Forget me on this computer"
+// No session is ever longer than an hour: a device that knows a kid only
+// makes starting the next one a tap.
 
 export const NO_FAMILY = "No family has that code. Check it, then try again.";
 export const WRONG_WORDS = "Those aren't the right words. Try again, or ask your grown-up.";
@@ -22,35 +41,60 @@ export const TOO_SOON = "Too many tries. Wait a bit, then try again.";
 
 // Wrong secret words make a kid's next try wait; they never lock the kid
 // out. The first two wrong tries cost nothing (a typo). From the third, the
-// next try must wait 5 seconds, then 10, 20, and so on, up to an hour:
-// three words can't be guessed at that pace (utils/kidWords.ts). A right try
-// starts over, and so does the grown-up's "New secret"
+// next try must wait 5 seconds, then 10, 20, and so on, up to a longest
+// wait. A right try starts over, and so does the grown-up's "New secret"
 // (controllers/classes.ts). Kept on the kid's profile, in the database: a
 // server's memory is per instance, and no request says truly where it came
 // from (every one comes through Netlify's proxy).
+//
+// Anyone who knows the family's code could send wrong tries for a kid. So
+// there are two counts:
+// - A device that knows the kid has a count of its own, with a longest
+//   wait of 5 minutes. Wrong tries from anywhere else don't touch it, so
+//   nobody without such a device can hold the kid up on theirs.
+// - Every other device shares the other count, with a longest wait of an
+//   hour: three words can't be guessed at that pace (utils/kidWords.ts).
 //
 // There is no limit on requests as a whole: one shared by everyone would
 // let anyone shut every kid out by sending a few requests a second, and a
 // code (378 billion of them) can't be found by guessing.
 export const FREE_TRIES = 2;
 export const LONGEST_WAIT_SECONDS = 60 * 60;
+export const LONGEST_KNOWN_WAIT_SECONDS = 5 * 60;
 export const waitSecondsAfter = (wrongTries: number, longest = LONGEST_WAIT_SECONDS) =>
   wrongTries <= FREE_TRIES ? 0 : Math.min(5 * 2 ** Math.min(wrongTries - FREE_TRIES - 1, 20), longest);
+
+// The two counts' fields on a kid's profile (models/profile.ts)
+const COUNTS = {
+  known: { tries: "knownWrongTries", at: "knownTryAgainAt", longest: LONGEST_KNOWN_WAIT_SECONDS },
+  other: { tries: "wrongTries", at: "tryAgainAt", longest: LONGEST_WAIT_SECONDS },
+} as const;
 
 export const classCodesOn = (_req: Request, res: Response, next: NextFunction) =>
   features().classCodes ? next() : res.status(404).json({ message: "Not found" });
 
-// Only the site's own requests: JSON (a form on another website can't send
-// that), and, where the browser says which site asked, this one. The cookie
-// is already kept from other sites' requests (config/session.ts); this is a
-// second lock. A browser too old to say which site asked is let through on
-// the first two.
-export const fromSite = (req: Request, res: Response, next: NextFunction) => {
+// Only the site's own requests. Where the browser says which site asked,
+// it must be this one; and anything that changes something must be JSON (a
+// form on another website can't send that). The cookies are already kept
+// from other sites' requests (config/session.ts); this is a second lock. A
+// browser too old to say which site asked is let through on the others.
+export const ownSite = (req: Request, res: Response, next: NextFunction) => {
   const site = req.get("Sec-Fetch-Site");
-  if (!req.is("application/json") || (site !== undefined && site !== "same-origin")) {
-    return res.status(403).json({ message: "Not allowed" });
-  }
+  if (site !== undefined && site !== "same-origin") return res.status(403).json({ message: "Not allowed" });
   next();
+};
+export const fromSite = (req: Request, res: Response, next: NextFunction) =>
+  req.is("application/json") ? ownSite(req, res, next) : res.status(403).json({ message: "Not allowed" });
+
+// After auth: only a kid who signs in with a slip
+export const kidOnly = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const kid = await Profile.exists({ id: req.userId, role: "kid" });
+    if (!kid) return res.status(403).json({ message: "Not allowed" });
+    next();
+  } catch (error) {
+    failed(res, error);
+  }
 };
 
 const failed = (res: Response, error: unknown) => {
@@ -69,6 +113,208 @@ const familyFor = async (body: unknown) => {
 // Compared by their hashes, in the same time whatever they hold
 const same = (a: string, b: string) =>
   timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
+
+type KidWithSecret = {
+  _id: unknown;
+  secret?: string | null;
+  wrongTries?: number | null;
+  tryAgainAt?: Date | null;
+  knownWrongTries?: number | null;
+  knownTryAgainAt?: Date | null;
+};
+
+// Whether these are the kid's secret words, counting the try. If not, the
+// refusal has been sent.
+const rightWords = async (res: Response, kid: KidWithSecret, secret: string, count: (typeof COUNTS)[keyof typeof COUNTS]) => {
+  const tries = kid[count.tries] ?? 0;
+  const tryAgainAt = kid[count.at];
+
+  const now = Date.now();
+  const waitMs = (tryAgainAt?.getTime() ?? 0) - now;
+  if (waitMs > 0) {
+    res.status(429).json({ message: TOO_SOON, waitSeconds: Math.ceil(waitMs / 1000) });
+    return false;
+  }
+
+  // Count this try before checking it, and only if no other try was
+  // counted since the profile was read: tries sent all at once get one
+  // check between them, not one each.
+  const waitSeconds = waitSecondsAfter(tries + 1, count.longest);
+  const counted = await Profile.updateOne(
+    { _id: kid._id, [count.tries]: tries === 0 ? { $in: [0, null] } : tries, [count.at]: tryAgainAt ?? { $exists: false } },
+    { $set: { [count.tries]: tries + 1, [count.at]: new Date(now + waitSeconds * 1000) } }
+  );
+  if (counted.modifiedCount !== 1) {
+    res.status(429).json({ message: TOO_SOON, waitSeconds: 1 });
+    return false;
+  }
+
+  if (!kid.secret || !same(secret, kid.secret)) {
+    res.status(401).json({ message: WRONG_WORDS, ...(waitSeconds ? { waitSeconds } : {}) });
+    return false;
+  }
+
+  // Right: this count starts over. (The other is left alone: a kid signing
+  // in on their own device mustn't hand a guesser elsewhere fresh tries.)
+  await Profile.updateOne({ _id: kid._id }, { $set: { [count.tries]: 0 }, $unset: { [count.at]: 1 } });
+  return true;
+};
+
+// --- The device cookie ---
+
+type CookieEntry = { id: string; key: string };
+type Device = { keyHash: string; until: Date; by: "grownUp" | "kid" };
+
+const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
+
+// This device's entries, from its cookie; none if the cookie is missing,
+// expired or not ours
+const cookieEntries = (req: Request): CookieEntry[] => {
+  try {
+    const payload = jwt.verify(req.cookies?.[DEVICE_COOKIE] ?? "", jwtSecret());
+    const kids: unknown = typeof payload === "object" && payload.use === "device" ? payload.kids : undefined;
+    return Array.isArray(kids)
+      ? kids.filter((entry): entry is CookieEntry => typeof entry?.id === "string" && typeof entry?.key === "string")
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+const setCookieEntries = (res: Response, entries: CookieEntry[]) => {
+  if (entries.length === 0) return void res.clearCookie(DEVICE_COOKIE, sessionCookieOptions);
+  // "use" keeps this token from ever being taken for a login token
+  const token = jwt.sign({ use: "device", kids: entries }, jwtSecret(), { expiresIn: DEVICE_COOKIE_SECONDS });
+  res.cookie(DEVICE_COOKIE, token, { ...sessionCookieOptions, maxAge: DEVICE_COOKIE_SECONDS * 1000 });
+};
+
+// The entry on the kid's list that this device's cookie holds the key to,
+// if it still lasts
+const deviceEntry = (req: Request, kid: { id: string; devices?: Device[] | null }) => {
+  const key = cookieEntries(req).find((entry) => entry.id === kid.id)?.key;
+  if (!key) return undefined;
+  const keyHash = hashOf(key);
+  return kid.devices?.find((device) => device.keyHash === keyHash && device.until.getTime() > Date.now());
+};
+
+const lastsUntil = (by: Device["by"]) => new Date(Date.now() + DEVICE_DAYS[by] * 24 * 60 * 60 * 1000);
+
+// This device knows the kid from now on. `by` says who chose that, and so
+// how long it lasts (config/session.ts). Exported for the grown-up's number.
+// With `sessionVersion` (the token version the kid's session was checked
+// against), the device is added only if that is still the kid's version: a
+// "Sign out on every device" or "New secret" that lands in between wins,
+// and nothing is added. Answers whether the device was added.
+export const knowKid = async (
+  req: Request,
+  res: Response,
+  kid: { id: string },
+  by: Device["by"],
+  sessionVersion?: number
+) => {
+  const before = cookieEntries(req);
+  const key = randomBytes(32).toString("base64url");
+  const entries = [{ id: kid.id, key }, ...before.filter((entry) => entry.id !== kid.id)];
+  const kept = entries.slice(0, MAX_DEVICE_KIDS);
+  // Keys this device no longer holds come off their kids' lists
+  const dropped = [...before.filter((entry) => entry.id === kid.id), ...entries.slice(MAX_DEVICE_KIDS)];
+  for (const entry of dropped) {
+    await Profile.updateOne({ id: { $eq: entry.id }, role: "kid" }, { $pull: { devices: { keyHash: hashOf(entry.key) } } });
+  }
+  // Devices that no longer last come off first; then the newest so many stay
+  await Profile.updateOne({ id: kid.id, role: "kid" }, { $pull: { devices: { until: { $lte: new Date() } } } });
+  const stillSignedIn =
+    sessionVersion === undefined ? {} : { tokenVersion: sessionVersion === 0 ? { $in: [0, null] } : sessionVersion };
+  const added = await Profile.updateOne(
+    { id: kid.id, role: "kid", ...stillSignedIn },
+    { $push: { devices: { $each: [{ keyHash: hashOf(key), until: lastsUntil(by), by }], $slice: -MAX_KID_DEVICES } } }
+  );
+  if (added.matchedCount !== 1) return false;
+  setCookieEntries(res, kept);
+  return true;
+};
+
+// GET /auth/device: the kids this device knows, by name. Only ones a tap
+// would work for.
+export const deviceKids = async (req: Request, res: Response) => {
+  try {
+    const ids = cookieEntries(req).map((entry) => entry.id);
+    const kids = ids.length
+      ? await Profile.find({ id: { $in: ids }, role: "kid" }, { id: 1, firstName: 1, classId: 1, devices: 1, keepPrivate: 1 }).lean()
+      : [];
+    const paused = await Class.find({ _id: { $in: kids.map((kid) => kid.classId) }, paused: true }, { _id: 1 }).lean();
+    const pausedIds = new Set(paused.map((family) => String(family._id)));
+    const known = kids
+      .filter((kid) => deviceEntry(req, kid) && !pausedIds.has(String(kid.classId)))
+      .sort((a, b) => a.firstName.localeCompare(b.firstName));
+    answer(res, 200, DeviceKids, {
+      kids: known.map((kid) => ({ id: kid.id, name: kid.firstName, private: kid.keepPrivate === true })),
+    });
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+export const NOT_KNOWN = "This computer doesn't know you any more. Use your slip, or ask your grown-up.";
+
+// POST /auth/tap: a kid tapped their name on a device that knows them
+export const tapName = async (req: Request, res: Response) => {
+  try {
+    const body = TapBody.safeParse(req.body ?? {});
+    const kid = body.success
+      ? await Profile.findOne({ id: { $eq: body.data.kidId }, role: "kid" }).select("+secret").lean()
+      : null;
+    const device = kid ? deviceEntry(req, kid) : undefined;
+    const paused = kid && device ? await Class.exists({ _id: kid.classId, paused: true }) : null;
+    // One answer whatever is wrong: no kid, no entry, a wrong or old key,
+    // a paused family
+    if (!body.success || !kid || !device || paused) return res.status(401).json({ message: NOT_KNOWN });
+
+    if (kid.keepPrivate && !(await rightWords(res, kid, body.data.secret ?? "", COUNTS.known))) return;
+
+    // Move the date out, and only if the entry is still on the list: a
+    // list emptied a moment ago ("Sign out on every device") starts nothing
+    const moved = await Profile.updateOne(
+      { _id: kid._id, devices: { $elemMatch: { keyHash: device.keyHash, until: { $gt: new Date() } } } },
+      { $set: { "devices.$.until": lastsUntil(device.by) } }
+    );
+    if (moved.matchedCount !== 1) return res.status(401).json({ message: NOT_KNOWN });
+    // The cookie is sent again, so a device in use never runs out of it
+    setCookieEntries(res, cookieEntries(req));
+    startSession(res, kid);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /auth/device: the signed-in kid said "Yes, it's ours"
+export const rememberDevice = async (req: Request, res: Response) => {
+  try {
+    const added = await knowKid(req, res, { id: req.userId! }, "kid", readSession(req)?.v ?? 0);
+    if (!added) return res.status(401).json({ message: "Unauthorized" });
+    res.status(200).json({ message: "This computer knows you now" });
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /auth/device/forget: "Forget me on this computer". Only the kid who
+// is signed in, and only this device: its key comes off their list, they
+// come out of its cookie, and its session ends.
+export const forgetDevice = async (req: Request, res: Response) => {
+  try {
+    const entries = cookieEntries(req);
+    const mine = entries.find((entry) => entry.id === req.userId);
+    if (mine) {
+      await Profile.updateOne({ id: req.userId, role: "kid" }, { $pull: { devices: { keyHash: hashOf(mine.key) } } });
+    }
+    setCookieEntries(res, entries.filter((entry) => entry.id !== req.userId));
+    res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+    res.status(200).json({ message: "This computer forgot you" });
+  } catch (error) {
+    failed(res, error);
+  }
+};
 
 export const findFamily = async (req: Request, res: Response) => {
   try {
@@ -93,30 +339,9 @@ export const kidLogin = async (req: Request, res: Response) => {
         : null;
     if (!body.success || !kid?.secret) return res.status(401).json({ message: WRONG_WORDS });
 
-    const tries = kid.wrongTries ?? 0;
-    const tryAgainAt = kid.tryAgainAt;
-
-    const now = Date.now();
-    const waitMs = (tryAgainAt?.getTime() ?? 0) - now;
-    if (waitMs > 0) return res.status(429).json({ message: TOO_SOON, waitSeconds: Math.ceil(waitMs / 1000) });
-
-    // Count this try before checking it, and only if no other try was
-    // counted since the profile was read: tries sent all at once get one
-    // check between them, not one each.
-    const waitSeconds = waitSecondsAfter(tries + 1);
-    const counted = await Profile.updateOne(
-      { _id: kid._id, wrongTries: tries === 0 ? { $in: [0, null] } : tries, tryAgainAt: tryAgainAt ?? { $exists: false } },
-      { $set: { wrongTries: tries + 1, tryAgainAt: new Date(now + waitSeconds * 1000) } }
-    );
-    if (counted.modifiedCount !== 1) return res.status(429).json({ message: TOO_SOON, waitSeconds: 1 });
-
-    if (!same(body.data.secret, kid.secret)) {
-      return res.status(401).json({ message: WRONG_WORDS, ...(waitSeconds ? { waitSeconds } : {}) });
-    }
-
-    // Right: the count starts over
-    await Profile.updateOne({ _id: kid._id }, { $set: { wrongTries: 0 }, $unset: { tryAgainAt: 1 } });
-    startSession(res, kid);
+    // A device that knows the kid has its own count
+    const count = deviceEntry(req, kid) ? COUNTS.known : COUNTS.other;
+    if (await rightWords(res, kid, body.data.secret, count)) startSession(res, kid);
   } catch (error) {
     failed(res, error);
   }

@@ -21,8 +21,8 @@ import {
 import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
-import { addKid, getFamilies, getKidSecret, renewKidSecret } from "../controllers/classes.js";
-import { classCodesOn, findFamily, fromSite, kidLogin } from "../controllers/kidLogin.js";
+import { addKid, forgetKidDevices, getFamilies, getKidSecret, renewKidSecret } from "../controllers/classes.js";
+import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
 import { testLogin } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
 import workerKey from "../middlewares/workerKey.js";
@@ -77,6 +77,13 @@ router.post("/auth/test", testLoginRateLimit, testLogin);
 // purpose: see the controller.
 router.post("/auth/class", classCodesOn, fromSite, findFamily);
 router.post("/auth/kid", classCodesOn, fromSite, kidLogin);
+// The device cookie: the kids this device knows ("Who's writing?"), a tap
+// on a name, and the signed-in kid saying "Yes, it's ours" or "Forget me
+// on this computer" (those two are limited per signed-in kid, like My kids)
+router.get("/auth/device", classCodesOn, ownSite, deviceKids);
+router.post("/auth/tap", classCodesOn, fromSite, tapName);
+router.post("/auth/device", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, rememberDevice);
+router.post("/auth/device/forget", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, forgetDevice);
 
 // Route for create/update/fetch user sentences
 router.get("/MyPage", auth, getUserSentences);
@@ -131,6 +138,7 @@ router.get("/Family", classesRateLimit, auth, grownUp, getFamilies);
 router.post("/Family/:id/kids", classesRateLimit, auth, grownUp, addKid);
 router.get("/Family/kids/:id/secret", classesRateLimit, auth, grownUp, getKidSecret);
 router.post("/Family/kids/:id/secret", classesRateLimit, auth, grownUp, renewKidSecret);
+router.delete("/Family/kids/:id/devices", classesRateLimit, auth, grownUp, forgetKidDevices);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the

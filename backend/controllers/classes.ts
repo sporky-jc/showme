@@ -143,12 +143,25 @@ export const getKidSecret = async (req: Request, res: Response) => {
 
 // POST /Family/kids/:id/secret: new secret words for a kid ("New secret").
 // The old ones stop working, and so does every sign-in made with them.
+// "Sign out on every device": no device knows the kid any more, and every
+// session of theirs ends. Their secret words stay.
+export const forgetKidDevices = async (req: Request, res: Response) => {
+  try {
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    await Profile.updateOne({ _id: kid._id }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
+    res.status(200).json({ message: "Signed out on every device" });
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
 export const renewKidSecret = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);
     if (!kid) return;
     const secret = newSecret();
-    await Profile.updateOne({ _id: kid._id }, { $set: { secret, wrongTries: 0 }, $unset: { tryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
+    await Profile.updateOne({ _id: kid._id }, { $set: { secret, wrongTries: 0, knownWrongTries: 0, devices: [] }, $unset: { tryAgainAt: 1, knownTryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
     answer(res, 200, KidSecret, { secret });
   } catch (error) {
     failed(res, error);
