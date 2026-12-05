@@ -4,6 +4,7 @@
 //   node lib/scripts/class-week.js tick               do whatever is due by now
 //   node lib/scripts/class-week.js report             how the line did so far (Markdown)
 //   node lib/scripts/class-week.js clear              take it all away again
+//   node lib/scripts/class-week.js trail h092         one row's whole trail (read only)
 //
 // Run by the "Class week on staging" workflow. Made-up sentences only, under
 // made-up students (emails ending in @classweek.example). Prints counts;
@@ -15,6 +16,7 @@
 import mongoose from "mongoose";
 import { clearClassWeek, startClassWeek, tickClassWeek } from "../reviewer/eval/classWeek.js";
 import { classWeekMarkdown, classWeekReport } from "../reviewer/eval/classWeekReport.js";
+import { classWeekTrail } from "../reviewer/eval/classWeekTrail.js";
 import { messageOf } from "../utils/errors.js";
 
 const PRODUCTION_DB = "ShowME";
@@ -59,8 +61,12 @@ const run = async () => {
       console.log(`Took away ${sentences} made-up sentences, their line records and decisions.`);
       break;
     }
+    case "trail": {
+      console.log(await classWeekTrail(start ?? ""));
+      break;
+    }
     default:
-      throw new Error("Say start YYYY-MM-DD, tick, report or clear.");
+      throw new Error("Say start YYYY-MM-DD, tick, report, clear or trail <row>.");
   }
 };
 
