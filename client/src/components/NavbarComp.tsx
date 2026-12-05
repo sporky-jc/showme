@@ -214,7 +214,9 @@ function NavbarComp() {
 
   // Function to handle showing the login modal (the same function between
   // draws, so OpenLogin's effect runs once)
-  const handleShowLoginModal = useCallback(() => {
+  const [loginStart, setLoginStart] = useState<"slip" | undefined>(undefined);
+  const handleShowLoginModal = useCallback((start?: unknown) => {
+    setLoginStart(start === "slip" ? "slip" : undefined);
     setShowLoginModal(true);
   }, []);
 
@@ -336,7 +338,7 @@ function NavbarComp() {
         {showLoginModal && (
           <PageErrorBoundary>
             <Suspense fallback={null}>
-              <Login show={showLoginModal} onHide={handleHideLoginModal} />
+              <Login show={showLoginModal} start={loginStart} onHide={handleHideLoginModal} />
             </Suspense>
           </PageErrorBoundary>
         )}

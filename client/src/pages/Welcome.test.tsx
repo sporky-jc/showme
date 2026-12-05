@@ -75,6 +75,22 @@ describe("Welcome", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
 
     expect(openLogin).toHaveBeenCalledTimes(1);
+    expect(openLogin).toHaveBeenCalledWith(undefined);
+  });
+
+  // With the classCodes feature on, kids get in with their slip
+  it("says \"I have my slip\" when kids get in with slips, and opens the pop-up there", () => {
+    const openLogin = vi.fn();
+    render(
+      <OpenLoginContext.Provider value={openLogin}>
+        <Welcome slips />
+      </OpenLoginContext.Provider>
+    );
+
+    expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "I have my slip" }));
+
+    expect(openLogin).toHaveBeenCalledWith("slip");
   });
 
   it("starts on the first example's Tell sentence, with its photo faded", () => {
