@@ -21,10 +21,12 @@ export type {
   UndoBody,
   // what it reads back
   Author,
+  Family,
   Features,
   Frame,
   GalleryAuthor,
   Look,
+  MyKid,
   GallerySentence,
   OwnSentence,
   OwnerSettings,

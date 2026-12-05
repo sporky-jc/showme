@@ -77,6 +77,9 @@ const profileSchema = new mongoose.Schema({
       by: { type: String, enum: ["grownUp", "kid"], required: true },
     },
   ],
+  // Whether the kid has ever signed in. Until then their grown-up can
+  // "Pick another name" (controllers/classes.ts).
+  signedIn: { type: Boolean, default: false },
   // "Keep this notebook private": a device that knows the kid still asks
   // for their secret words
   keepPrivate: { type: Boolean, default: false },

@@ -276,7 +276,7 @@ export const tapName = async (req: Request, res: Response) => {
     // list emptied a moment ago ("Sign out on every device") starts nothing
     const moved = await Profile.updateOne(
       { _id: kid._id, devices: { $elemMatch: { keyHash: device.keyHash, until: { $gt: new Date() } } } },
-      { $set: { "devices.$.until": lastsUntil(device.by) } }
+      { $set: { "devices.$.until": lastsUntil(device.by), signedIn: true } }
     );
     if (moved.matchedCount !== 1) return res.status(401).json({ message: NOT_KNOWN });
     // The cookie is sent again, so a device in use never runs out of it
@@ -341,7 +341,10 @@ export const kidLogin = async (req: Request, res: Response) => {
 
     // A device that knows the kid has its own count
     const count = deviceEntry(req, kid) ? COUNTS.known : COUNTS.other;
-    if (await rightWords(res, kid, body.data.secret, count)) startSession(res, kid);
+    if (!(await rightWords(res, kid, body.data.secret, count))) return;
+    // Their first sign-in: their grown-up can no longer pick another name
+    if (!kid.signedIn) await Profile.updateOne({ _id: kid._id }, { $set: { signedIn: true } });
+    startSession(res, kid);
   } catch (error) {
     failed(res, error);
   }

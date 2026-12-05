@@ -22,7 +22,7 @@ import {
 import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
-import { addKid, forgetKidDevices, getFamilies, getKidSecret, renewKidSecret } from "../controllers/classes.js";
+import { addKid, forgetKidDevices, getFamilies, getKidSecret, renameKid, renewFamilyCode, renewKidSecret, setKidPrivate } from "../controllers/classes.js";
 import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
 import { testLogin } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
@@ -141,6 +141,9 @@ router.post("/Family/:id/kids", classesRateLimit, auth, grownUp, addKid);
 router.get("/Family/kids/:id/secret", classesRateLimit, auth, grownUp, getKidSecret);
 router.post("/Family/kids/:id/secret", classesRateLimit, auth, grownUp, renewKidSecret);
 router.delete("/Family/kids/:id/devices", classesRateLimit, auth, grownUp, forgetKidDevices);
+router.post("/Family/kids/:id/name", classesRateLimit, auth, grownUp, renameKid);
+router.put("/Family/kids/:id/private", classesRateLimit, auth, grownUp, setKidPrivate);
+router.post("/Family/:id/code", classesRateLimit, auth, grownUp, renewFamilyCode);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the

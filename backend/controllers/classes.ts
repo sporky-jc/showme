@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import type { Types } from "mongoose";
-import { Families, Family, FamilyIdParam, KidIdParam, KidSecret } from "../contract/api.js";
+import { Families, Family, FamilyIdParam, KidIdParam, KidPrivateBody, KidSecret } from "../contract/api.js";
 import { newKidId } from "../config/kidAccounts.js";
 import { isTestAccount } from "../config/testAccounts.js";
 import Class, { MAX_KIDS, MAX_KIDS_OWNER } from "../models/class.js";
@@ -53,8 +53,28 @@ export const familiesOf = async (owner: Types.ObjectId) => {
 
 // A family with its kids, oldest first, as the contract sends it
 const withKids = async <T extends { _id: Types.ObjectId }>(family: T) => {
-  const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1 }).sort({ dateJoined: 1, _id: 1 }).lean();
-  return { ...family, kids: kids.map(({ id, firstName }) => ({ id, name: firstName })) };
+  const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1 })
+    .sort({ dateJoined: 1, _id: 1 })
+    .lean();
+  const now = Date.now();
+  return {
+    ...family,
+    kids: kids.map((kid) => ({
+      id: kid.id,
+      name: kid.firstName,
+      // Only devices a tap would still work on
+      devices: (kid.devices ?? []).filter((device) => device.until.getTime() > now).length,
+      private: kid.keepPrivate === true,
+      canRename: kid.signedIn !== true,
+    })),
+  };
+};
+
+// The family a kid of the signed-in grown-up is in, as the contract sends it
+const answerFamilyOf = async (res: Response, kid: { classId?: Types.ObjectId | null }) => {
+  const family = await Class.findById(kid.classId).lean();
+  if (!family) return res.status(404).json({ message: NO_FAMILY });
+  answer(res, 200, Family, await withKids(family));
 };
 
 // One of the signed-in grown-up's kids, by the id in the address
@@ -150,7 +170,7 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
     const kid = await myKid(req, res);
     if (!kid) return;
     await Profile.updateOne({ _id: kid._id }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
-    res.status(200).json({ message: "Signed out on every device" });
+    await answerFamilyOf(res, kid);
   } catch (error) {
     failed(res, error);
   }
@@ -163,6 +183,61 @@ export const renewKidSecret = async (req: Request, res: Response) => {
     const secret = newSecret();
     await Profile.updateOne({ _id: kid._id }, { $set: { secret, wrongTries: 0, knownWrongTries: 0, devices: [] }, $unset: { tryAgainAt: 1, knownTryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
     answer(res, 200, KidSecret, { secret });
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /Family/kids/:id/name: "Pick another name", only until the kid's
+// first sign-in. After that the name is theirs: it is on their sentences.
+export const renameKid = async (req: Request, res: Response) => {
+  try {
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    const taken = (await Profile.find({ classId: kid.classId }, { firstName: 1 }).lean()).map((other) => other.firstName ?? "");
+    const name = newPickedName(taken);
+    if (!name) throw new Error("Every picked name is taken");
+    const renamed = await Profile.updateOne({ _id: kid._id, signedIn: { $ne: true } }, { $set: { firstName: name } });
+    if (renamed.matchedCount !== 1) {
+      return res.status(409).json({ message: "This kid has signed in, so their name stays." });
+    }
+    await answerFamilyOf(res, kid);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// PUT /Family/kids/:id/private: "Keep this notebook private", on or off
+export const setKidPrivate = async (req: Request, res: Response) => {
+  try {
+    const body = KidPrivateBody.safeParse(req.body ?? {});
+    if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    await Profile.updateOne({ _id: kid._id }, { $set: { keepPrivate: body.data.private } });
+    await answerFamilyOf(res, kid);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /Family/:id/code: "New code". Old slips stop working: the old code
+// is no family's any more. Devices that know a kid go on working.
+export const renewFamilyCode = async (req: Request, res: Response) => {
+  try {
+    const id = FamilyIdParam.safeParse(req.params.id);
+    if (!id.success) return res.status(400).json({ message: firstProblem(id.error) });
+    const { _id: owner } = await me(req);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const family = await Class.findOneAndUpdate({ _id: id.data, owner }, { $set: { code: newClassCode() } }, { returnDocument: "after" }).lean();
+        if (!family) return res.status(404).json({ message: NO_FAMILY });
+        return answer(res, 200, Family, await withKids(family));
+      } catch (error) {
+        // Another family has that code: try another
+        if (!isDuplicate(error) || attempt === 5) throw error;
+      }
+    }
   } catch (error) {
     failed(res, error);
   }
