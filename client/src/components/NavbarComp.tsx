@@ -4,6 +4,7 @@ import Logo from "./Logo";
 import Home from "../pages/Home";
 import PageErrorBoundary from "./PageErrorBoundary";
 import { useFeature } from "../features";
+import { isParent } from "../grownUp";
 import PageLoading from "./PageLoading";
 import { useSelector } from "react-redux";
 import LoadingOverlay from "react-loading-overlay-ts";
@@ -194,6 +195,8 @@ function NavbarComp() {
   const user = useSelector((state: RootState) => state.user);
   const location = useLocation();
   const classCodes = useFeature("classCodes");
+  // A grown-up who signed up for their kids: My kids, and no writing
+  const parent = isParent(user, classCodes);
   const signedIn = Object.keys(user).length !== 0;
 
   const authService = useAuthService();
@@ -248,8 +251,9 @@ function NavbarComp() {
                 <NavLink to="/" end>
                   Home
                 </NavLink>
-                <NavLink to="/MySentences">My sentences</NavLink>
+                {!parent && <NavLink to="/MySentences">My sentences</NavLink>}
                 <NavLink to="/Gallery">Gallery</NavLink>
+                {parent && <NavLink to="/MyKids">My kids</NavLink>}
                 {user.isAdmin && (
                   <TeacherLink checkIn={counts?.checkIn ?? 0} waiting={counts?.waiting ?? 0} />
                 )}
@@ -267,7 +271,12 @@ function NavbarComp() {
             )}
           </nav>
           {signedIn ? (
-            <AccountMenu firstName={user.firstName} lastName={user.lastName} onLogOut={signInorOut} />
+            <AccountMenu
+              // A grown-up who signed up has no name here: only their email is kept
+              firstName={parent ? "Grown-up" : user.firstName}
+              lastName={user.lastName}
+              onLogOut={signInorOut}
+            />
           ) : (
             <button
               type="button"
@@ -302,12 +311,14 @@ function NavbarComp() {
                     path="/login"
                     element={<OpenLogin onOpen={handleShowLoginModal} />}
                   />
-                  <Route path="/MySentences" element={<MyPage />} />
+                  {/* A grown-up who signed up doesn't write: the writing
+                      pages lead them to My kids */}
+                  <Route path="/MySentences" element={parent ? <Navigate to="/MyKids" replace /> : <MyPage />} />
                   {/* The pages' old addresses (bookmarks, links in old emails) */}
                   <Route path="/Collections" element={<Navigate to="/Gallery" replace />} />
                   <Route path="/MyPage" element={<Navigate to="/MySentences" replace />} />
                   {/* A new sentence, or with an id, an edit of that one */}
-                  <Route path="/Write/:id?" element={<Write />} />
+                  <Route path="/Write/:id?" element={parent ? <Navigate to="/MyKids" replace /> : <Write />} />
                   {/* The frame an approved sentence has in the gallery */}
                   <Route path="/Frame/:id" element={<Frame />} />
                   {/* Every explainer film, for anyone */}

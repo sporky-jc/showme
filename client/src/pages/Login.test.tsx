@@ -91,6 +91,35 @@ describe("Login", () => {
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
   });
 
+  it.each([
+    ["a grown-up who signed up for their kids lands on My kids", true, { role: "grownUp", isAdmin: false }, "/MyKids"],
+    ["a teacher, a grown-up too, goes home", true, { role: "grownUp", isAdmin: true }, "/"],
+    ["a kid goes home", true, { role: "kid", isAdmin: false }, "/"],
+    ["with the feature off, everyone goes home", false, { role: "grownUp", isAdmin: false }, "/"],
+  ])("%s", async (_what, classCodes, user, where) => {
+    const view = renderWithApp(
+      <Routes>
+        <Route path="*" element={<><Login show /><Where /></>} />
+      </Routes>,
+      {
+        route: "/Collections",
+        state: { features: { senseHighlights: false, senseCoach: false, classCodes } },
+        respond: (config) => {
+          if (config.url === "/auth") return { status: 200, data: { user } };
+          if (config.url === "/Login") return { status: 200, data: user };
+          return 200;
+        },
+      }
+    );
+    await waitFor(() => expect(google.accounts.id.initialize).toHaveBeenCalled());
+    const { callback } = google.accounts.id.initialize.mock.calls[0][0];
+
+    await act(() => callback!({ credential: "google-id-token", select_by: "btn" }));
+
+    expect(screen.getByTestId("where").textContent).toBe(where);
+    view.unmount();
+  });
+
   // MyPage asks a visitor to sign in, and then shows their sentences
   it("stays on MyPage when the sign-in started there", async () => {
     renderLogin({ route: "/MyPage" });

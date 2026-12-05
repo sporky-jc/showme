@@ -61,7 +61,8 @@ describe("a grown-up signing up", () => {
     const res = await signUp();
     const cookie = `session=${tokenFromLogin(res)}`;
 
-    expect(fieldsOf(res.body.user)).toEqual(["id", "isAdmin", "seenRefreshers"]);
+    expect(fieldsOf(res.body.user)).toEqual(["id", "isAdmin", "role", "seenRefreshers"]);
+    expect(res.body.user.role).toBe("grownUp");
     const answers = [res, await request(app).get("/Login").set("Cookie", cookie), await request(app).get("/Family").set("Cookie", cookie)];
     for (const answer of answers) {
       expect(answer.status).toBe(200);
@@ -188,7 +189,7 @@ describe("with the classCodes feature off", () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toStrictEqual({
-      user: { id: "google-parent-new", firstName: "Grace", lastName: "Hopper", email: "grace.hopper@example.com", isAdmin: false, seenRefreshers: [] },
+      user: { id: "google-parent-new", firstName: "Grace", lastName: "Hopper", email: "grace.hopper@example.com", isAdmin: false, role: "googleStudent", seenRefreshers: [] },
     });
     expect((await Profile.findOne({ id: "google-parent-new" }).lean())!.role).toBe("googleStudent");
     expect(await Class.countDocuments()).toBe(0);

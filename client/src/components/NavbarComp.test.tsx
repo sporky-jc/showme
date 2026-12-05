@@ -19,6 +19,7 @@ beforeAll(() =>
     import("../pages/MyPage"),
     import("../pages/Collection"),
     import("../pages/Write"),
+    import("../pages/MyKids"),
   ])
 );
 
@@ -280,6 +281,72 @@ describe("the account button", () => {
     await waitFor(() => expect(store.getState().user).toEqual({}));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+// A grown-up who signed up for their kids (the classCodes feature): no name,
+// not a teacher, and they don't write
+describe("a grown-up who signed up for their kids", () => {
+  const parent = { id: "g-parent", isAdmin: false, role: "grownUp" };
+  const renderParent = (route: string, user: object = parent, classCodes = true) =>
+    renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route,
+        state: { user, features: { senseHighlights: false, senseCoach: false, classCodes } },
+        respond: (config) => {
+          if (config.url === "/Login") return { status: 200, data: user };
+          if (config.url === "/features") return { status: 200, data: { senseHighlights: false, senseCoach: false, classCodes } };
+          if (config.url === "/Family") return { status: 200, data: [{ _id: "f1", code: "BCDF2345", kids: [] }] };
+          return { status: 200, data: [] };
+        },
+      }
+    );
+
+  it("gets Home, Gallery and My kids, and no My sentences", () => {
+    renderParent("/Gallery");
+
+    expect(mainLinks()).toEqual(["Home /", "Gallery /Gallery", "My kids /MyKids"]);
+  });
+
+  it("has an account button that says Grown-up, since no name is kept", async () => {
+    renderParent("/Gallery");
+
+    const button = screen.getByRole("button", { name: "Account: Grown-up" });
+    expect(button).toHaveTextContent("G");
+    await userEvent.click(button);
+    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
+  });
+
+  it.each([["/MySentences"], ["/Write"], ["/Write/abc"]])("is led from %s to My kids", async (route) => {
+    renderParent(route);
+
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/MyKids$/));
+    expect(await screen.findByRole("heading", { name: "My kids" })).toBeInTheDocument();
+  });
+
+  it("sees the welcome page at Home, with My kids where a visitor is asked to sign in", async () => {
+    renderParent("/");
+
+    const main = screen.getByRole("main");
+    expect(await within(main).findByRole("link", { name: "My kids" })).toHaveAttribute("href", "/MyKids");
+    expect(within(main).queryByRole("button", { name: /Sign in with Google/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start showing" })).not.toBeInTheDocument();
+  });
+
+  it("is an ordinary signed-in user while the feature is off", () => {
+    renderParent("/Gallery", { ...parent, firstName: "Ada" }, false);
+
+    expect(mainLinks()).toEqual(["Home /", "My sentences /MySentences", "Gallery /Gallery"]);
+  });
+
+  it("a teacher, who is a grown-up too, keeps the teacher's links", () => {
+    renderParent("/Gallery", { ...maya, isAdmin: true, role: "grownUp" });
+
+    expect(mainLinks()).toEqual(["Home /", "My sentences /MySentences", "Gallery /Gallery", "Teacher /admin"]);
   });
 });
 
