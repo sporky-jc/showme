@@ -17,6 +17,9 @@ const classSchema = new mongoose.Schema({
   // and counted in one step (controllers/classes.ts). Families from before
   // this have none until their next new kid.
   kidCount: { type: Number },
+  // Someone in the family has had a sentence approved: from then on its
+  // kids get the full daily writing budget (models/writingBudget.ts)
+  hadApproved: { type: Boolean, default: false },
   // The owner paused this family. Nothing reads it yet.
   paused: { type: Boolean, default: false },
   // Only on classes made before families: unused now

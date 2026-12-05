@@ -39,6 +39,7 @@ import { readSession } from "../middlewares/auth.js";
 import { forSelf } from "./auth.js";
 import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 import { answer } from "../utils/answer.js";
+import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
 import { firstProblem, messageOf } from "../utils/errors.js";
 import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 
@@ -148,6 +149,11 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
       return res.status(409).json({ message: DAY_ALREADY_WRITTEN });
     }
 
+    // A kid's daily writing budget (models/writingBudget.ts)
+    if (!(await spendSave(user))) {
+      return res.status(429).json({ message: BUDGET_SPENT });
+    }
+
     // When User creates a new show sentence. Two requests for the same day
     // arriving together could both pass the check above; the unique dayKey
     // lets only one be saved, and the other is refused the same way.
@@ -190,6 +196,16 @@ export const editUserSentence = async (req: Request, res: Response) => {
     // any Tell a request supplied before the server looked it up itself.
     // (An older sentence whose title isn't a day keeps the Tell it has.)
     const tell = tellForTitle(title);
+    // An edit counts towards a kid's daily writing budget too
+    // (models/writingBudget.ts). Only an edit of a sentence that is there.
+    const writer = await Profile.findOne({ id: req.userId }, "id role classId");
+    if (
+      writer?.role === "kid" &&
+      (await Sentence.exists({ GID: writer.id, title: { $eq: title } })) &&
+      !(await spendSave(writer))
+    ) {
+      return res.status(429).json({ message: BUDGET_SPENT });
+    }
     // Replace it in one write: reading it, changing it and saving it would
     // leave a gap in which a reviewer's approval could land and then stay on
     // the new words (Mongoose saves only the fields it sees change). What it
