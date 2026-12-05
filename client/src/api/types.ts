@@ -13,6 +13,7 @@ import type { ReviewBody } from "../../../backend/contract/api";
 export type {
   // what the website sends
   EditSentenceBody,
+  KidLoginBody,
   LoginBody,
   NewSentenceBody,
   OwnerSettingsBody,
@@ -22,9 +23,12 @@ export type {
   // what it reads back
   Author,
   Family,
+  FamilyKid,
+  FamilyRoster,
   Features,
   Frame,
   GalleryAuthor,
+  KidLoginRefused,
   Look,
   MyKid,
   GallerySentence,

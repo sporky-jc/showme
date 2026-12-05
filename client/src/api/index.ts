@@ -1,7 +1,9 @@
 import axios from "axios";
 import type {
   Family,
+  FamilyRoster,
   EditSentenceBody,
+  KidLoginBody,
   Features,
   GallerySentence,
   LoginBody,
@@ -44,6 +46,13 @@ export const fetchTellSentences = () => API.get<TellSentence[]>("/");
 // guardian" (the classCodes feature)
 export const loginUser = (token: string, signUp = false) =>
   API.post("/auth", (signUp ? { token, signUp: true, guardian: true } : { token }) satisfies LoginBody);
+
+// A kid's way in with their slip (the classCodes feature): the family's
+// code gets its kids' picked names, then the code, the name tapped and the
+// secret words sign the kid in
+export const findFamily = (code: string) => API.post<FamilyRoster>("/auth/class", { code });
+export const kidSignIn = (code: string, kidId: string, secret: string) =>
+  API.post("/auth/kid", { code, kidId, secret } satisfies KidLoginBody);
 
 // retrieve the signed-in user's info
 export const fetchUser = () => API.get<User>("/Login");

@@ -17,6 +17,9 @@ const MISLEADING = [
   /every day brings/i,
   /back to today/i,
   /show and tell/i,
+  // Kids get in with their family's code, on a slip: there are no classes
+  /your class/i,
+  /class code/i,
 ];
 
 // The app's own files, as written, without the tests

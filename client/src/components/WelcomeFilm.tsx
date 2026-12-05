@@ -9,7 +9,9 @@ import { popUpKeys } from "./popUpKeys";
 // its heading and stays inside it, Esc or Close shuts it, and the keyboard
 // goes back to the button that opened it.
 // (No `onSignIn`: whoever is watching is signed in already.)
-function WelcomeFilm({ onSignIn }: { onSignIn?: () => void }) {
+// `slips`: kids get in with their slip (the classCodes feature), so the
+// button says that, not Google.
+function WelcomeFilm({ onSignIn, slips = false }: { onSignIn?: () => void; slips?: boolean }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -71,10 +73,16 @@ function WelcomeFilm({ onSignIn }: { onSignIn?: () => void }) {
                     onSignIn();
                   }}
                 >
-                  <span className="paper-welcome__g" aria-hidden>
-                    G
-                  </span>
-                  Sign in with Google
+                  {slips ? (
+                    "I have my slip"
+                  ) : (
+                    <>
+                      <span className="paper-welcome__g" aria-hidden>
+                        G
+                      </span>
+                      Sign in with Google
+                    </>
+                  )}
                 </button>
               </div>
             )}
