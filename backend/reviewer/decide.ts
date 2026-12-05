@@ -413,8 +413,22 @@ export const decide = (given: Facts): Step => {
   // "Off topic" with "doesn't show" is often a sentence that only says
   // the Tell again ("Our lunch was gross and yucky."): the second model
   // must agree it's off topic, or the child gets a detail tip instead.
+  // Grammar is the check a small model gets wrong most on a good sentence
+  // ("After soccer my leg ached so much that Coach Maria helped me walk to
+  // the car."): the first model's "no" alone never sends it back. The
+  // second model is asked; if it says the grammar is fine, it's a tie,
+  // and the hosted model settles it below, like any writing tie (the
+  // owner's choice, Dec 5, from Stage 4's h092)
+  let grammarTie = false;
   for (const check of CHECKS) {
     if (passes(check, checklist, facts)) continue;
+    if (check === "grammar" && !sentBackOften(check, facts)) {
+      if (!second) return { step: "ask-second" };
+      if (passes("grammar", second, facts)) {
+        grammarTie = true;
+        continue;
+      }
+    }
     if (check === "onTopic" && checklist.shows === "no") {
       if (!second) return { step: "ask-second" };
       if (passes("onTopic", second, facts)) continue;
@@ -438,7 +452,7 @@ export const decide = (given: Facts): Step => {
   }
   // A tie on the writing: the hosted model's checklist decides it. (A
   // check the models keep disagreeing on passes: see the top.)
-  const tied = TIE_CHECKS.some((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
+  const tied = grammarTie || TIE_CHECKS.some((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
   if (tied) {
     const { hostedChecklist } = facts;
     if (!hostedChecklist && (facts.writingWaitedMs ?? 0) < WRITING_WAIT_MS) return { step: "ask-hosted", about: "writing" };

@@ -13,6 +13,7 @@ import {
 } from "../reviewer/decide.js";
 import type { ChecklistAnswer } from "../reviewer/contract.js";
 import type { RuleOutcome } from "../reviewer/rules.js";
+import { PRAISE } from "../reviewer/tips.js";
 
 // The decider (tasks/scribbles-worker-spec.md, "How one sentence is
 // decided" and "When something is down"). Only made-up answers: no model,
@@ -615,17 +616,41 @@ describe("step 6: clean up, once the idea is right", () => {
     expect(decide(allIn({ writingTip: "checkWriting" }))).toEqual({ step: "send-back", tip: "checkWriting" });
   });
 
-  it("sends it back for grammar, and joins grammar and spelling into one tip", () => {
-    expect(decide(allIn({ checklist: saying({ grammar: "no" }) }))).toEqual({
+  it("sends it back for grammar when both models say so, and joins grammar and spelling into one tip", () => {
+    const badGrammar = saying({ grammar: "no" });
+    expect(decide(allIn({ checklist: badGrammar, second: badGrammar }))).toEqual({
       step: "send-back",
       tip: "readAloud",
       check: "grammar",
     });
-    expect(decide(allIn({ checklist: saying({ grammar: "no" }), writingTip: "spelling" }))).toEqual({
+    expect(decide(allIn({ checklist: badGrammar, second: badGrammar, writingTip: "spelling" }))).toEqual({
       step: "send-back",
       tip: "checkWriting",
       check: "grammar",
     });
+  });
+
+  // Stage 4's h092: "After soccer my leg ached so much that Coach Maria
+  // helped me walk to the car." The first model alone said the grammar was
+  // wrong, and it was sent back. One model's grammar "no" is a tie now
+  it("never sends it back on the first model's grammar no alone: the second is asked, and a tie goes to the hosted model", () => {
+    const badGrammar = saying({ grammar: "no" });
+    expect(decide(allIn({ checklist: badGrammar, second: undefined }))).toEqual({ step: "ask-second" });
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD }))).toEqual({ step: "ask-hosted", about: "writing" });
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD, hostedChecklist: GOOD }))).toEqual({ step: "approve", tip: PRAISE });
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD, hostedChecklist: badGrammar }))).toEqual({
+      step: "send-back",
+      tip: "readAloud",
+      check: "grammar",
+    });
+    // No hosted answer in time: the second model's "fine" stands
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD, writingWaitedMs: WRITING_WAIT_MS }))).toEqual({ step: "approve", tip: PRAISE });
+  });
+
+  it("still sends a child sent back for grammar often on both models' say-so, as before", () => {
+    const badGrammar = saying({ grammar: "no" });
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD, sentBackFor: { grammar: RECHECK_AFTER } }))).toEqual({ step: "approve", tip: PRAISE });
+    expect(decide(allIn({ checklist: badGrammar, second: badGrammar, sentBackFor: { grammar: RECHECK_AFTER } }))).toMatchObject({ step: "send-back", check: "grammar" });
   });
 });
 
