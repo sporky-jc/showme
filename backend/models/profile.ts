@@ -77,6 +77,10 @@ const profileSchema = new mongoose.Schema({
       by: { type: String, enum: ["grownUp", "kid"], required: true },
     },
   ],
+  // A kid's saves today, and which Pacific day "today" is
+  // (models/writingBudget.ts). Kept here, not in a server's memory.
+  savesDay: { type: String },
+  savesToday: { type: Number, default: 0 },
   // Whether the kid has ever signed in. Until then their grown-up can
   // "Pick another name" (controllers/classes.ts).
   signedIn: { type: Boolean, default: false },

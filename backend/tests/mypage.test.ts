@@ -13,6 +13,13 @@ import {
 } from "../middlewares/rateLimit.js";
 import { saveOwnerSettings } from "../models/ownerSettings.js";
 import { DAY_ALREADY_WRITTEN } from "../controllers/routes.js";
+import Class from "../models/class.js";
+import {
+  BUDGET_SPENT,
+  pacificDay,
+  SAVES_PER_DAY,
+  SAVES_PER_DAY_NEW_FAMILY,
+} from "../models/writingBudget.js";
 import {
   createSentence,
   createUser,
@@ -739,5 +746,122 @@ describe("default timestamps", () => {
     const alan = await otherUser();
 
     expect(alan.dateJoined.getTime()).toBeGreaterThan(ada.dateJoined.getTime());
+  });
+});
+
+describe("a kid's daily writing budget", () => {
+  const family = async (owner = "google-parent-1") => {
+    const parent = await createUser({ id: owner, email: `${owner}@example.com`, role: "grownUp" });
+    return Class.create({ code: `CODE${owner.slice(-4)}`.slice(0, 8), owner: parent._id, main: true });
+  };
+  const kidIn = (classId: unknown, id = "kid-1", firstName = "Brave Otter") =>
+    createUser({ id, firstName, lastName: undefined, email: undefined, role: "kid", classId } as never);
+  // Saves number n: a new sentence first, then edits of it
+  const save = (cookie: string, n: number) =>
+    n === 0
+      ? request(app).post("/MyPage").set("Cookie", cookie).send({ title: "day1", show: "Try 0." })
+      : request(app).patch("/MyPage").set("Cookie", cookie).send({ title: "day1", show: `Try ${n}.` });
+  const saveTimes = async (cookie: string, times: number, from = 0) => {
+    for (let n = from; n < from + times; n++) {
+      expect((await save(cookie, n)).status).toBe(201);
+    }
+  };
+
+  it(`stops a kid in a new family after ${SAVES_PER_DAY_NEW_FAMILY} saves, edits counted, and says why`, async () => {
+    const kid = await kidIn((await family())._id);
+    const cookie = sessionCookie(kid);
+    await saveTimes(cookie, SAVES_PER_DAY_NEW_FAMILY);
+
+    const edit = await save(cookie, 9);
+    const fresh = await request(app).post("/MyPage").set("Cookie", cookie).send({ title: "day2", show: "More." });
+
+    expect(edit.status).toBe(429);
+    expect(edit.body).toEqual({ message: BUDGET_SPENT });
+    expect(fresh.status).toBe(429);
+    expect(await Sentence.countDocuments({ GID: kid.id })).toBe(1);
+    expect((await Sentence.findOne({ GID: kid.id }))?.show).toBe(`Try ${SAVES_PER_DAY_NEW_FAMILY - 1}.`);
+  });
+
+  it("leaves other kids untouched, in the family and out of it", async () => {
+    const home = await family();
+    const kid = await kidIn(home._id);
+    const sister = await kidIn(home._id, "kid-2", "Calm Heron");
+    const other = await kidIn((await family("google-parent-2"))._id, "kid-3", "Kind Finch");
+    await saveTimes(sessionCookie(kid), SAVES_PER_DAY_NEW_FAMILY);
+    expect((await save(sessionCookie(kid), 9)).status).toBe(429);
+
+    expect((await save(sessionCookie(sister), 0)).status).toBe(201);
+    expect((await save(sessionCookie(other), 0)).status).toBe(201);
+  });
+
+  it(`gives ${SAVES_PER_DAY} saves once the family has had a sentence approved, and keeps it so`, async () => {
+    const home = await family();
+    const kid = await kidIn(home._id);
+    const sister = await kidIn(home._id, "kid-2", "Calm Heron");
+    const approved = await createSentence(sister, { title: "day3", approved: true });
+    const cookie = sessionCookie(kid);
+    await saveTimes(cookie, SAVES_PER_DAY_NEW_FAMILY + 1);
+    // The approved sentence going away doesn't take the bigger budget back
+    await Sentence.deleteOne({ _id: approved._id });
+    await saveTimes(cookie, SAVES_PER_DAY - SAVES_PER_DAY_NEW_FAMILY - 1, SAVES_PER_DAY_NEW_FAMILY + 1);
+
+    expect((await save(cookie, 99)).status).toBe(429);
+    expect((await Class.findById(home._id))?.hadApproved).toBe(true);
+  });
+
+  it("another family's approved sentence doesn't count", async () => {
+    const kid = await kidIn((await family())._id);
+    const other = await kidIn((await family("google-parent-2"))._id, "kid-3", "Kind Finch");
+    await createSentence(other, { title: "day3", approved: true });
+    await saveTimes(sessionCookie(kid), SAVES_PER_DAY_NEW_FAMILY);
+
+    expect((await save(sessionCookie(kid), 9)).status).toBe(429);
+  });
+
+  it("starts again the next Pacific day", async () => {
+    const kid = await kidIn((await family())._id);
+    const cookie = sessionCookie(kid);
+    await saveTimes(cookie, SAVES_PER_DAY_NEW_FAMILY);
+    expect((await save(cookie, 9)).status).toBe(429);
+    await Profile.updateOne({ id: kid.id }, { $set: { savesDay: "2026-01-01" } });
+
+    expect((await save(cookie, 10)).status).toBe(201);
+    expect(await Profile.findOne({ id: kid.id })).toMatchObject({ savesDay: pacificDay(), savesToday: 1 });
+  });
+
+  it("names the day in Pacific time", () => {
+    expect(pacificDay(new Date("2026-12-05T07:59:00Z"))).toBe("2026-12-04");
+    expect(pacificDay(new Date("2026-12-05T08:00:00Z"))).toBe("2026-12-05");
+  });
+
+  it("can't be passed by saves sent together", async () => {
+    const kid = await kidIn((await family())._id);
+    const cookie = sessionCookie(kid);
+    await saveTimes(cookie, 1);
+
+    const answers = await Promise.all(Array.from({ length: 12 }, (_, n) => save(cookie, n + 1)));
+
+    expect(answers.filter((res) => res.status === 201)).toHaveLength(SAVES_PER_DAY_NEW_FAMILY - 1);
+    expect(answers.filter((res) => res.status === 429)).toHaveLength(12 - (SAVES_PER_DAY_NEW_FAMILY - 1));
+  });
+
+  it("doesn't count an edit of a sentence that isn't there", async () => {
+    const kid = await kidIn((await family())._id);
+    const cookie = sessionCookie(kid);
+    for (let n = 1; n <= SAVES_PER_DAY_NEW_FAMILY + 1; n++) {
+      expect((await save(cookie, n)).status).toBe(404);
+    }
+
+    expect((await save(cookie, 0)).status).toBe(201);
+  });
+
+  it("gives Google students and test accounts no budget", async () => {
+    const ada = await createUser();
+    const testKid = await kidIn((await family())._id, "test-kid-1");
+    await saveTimes(sessionCookie(ada), SAVES_PER_DAY + 2);
+    await saveTimes(sessionCookie(testKid), SAVES_PER_DAY + 2);
+
+    expect((await Profile.findOne({ id: ada.id }))?.savesDay).toBeUndefined();
+    expect((await Profile.findOne({ id: testKid.id }))?.savesDay).toBeUndefined();
   });
 });
