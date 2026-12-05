@@ -161,7 +161,7 @@ describe("a grown-up's family", () => {
 
     const res = await as(owner).get("/Family");
 
-    expect(res.body).toEqual([{ _id: String(old._id), code: "BCDFGH", kids: [{ id: KID, name: "Calm Owl" }] }]);
+    expect(res.body).toEqual([{ _id: String(old._id), code: "BCDFGH", kids: [{ id: KID, name: "Calm Owl", devices: 0, private: false, canRename: true }] }]);
     const added = await as(owner).post(`/Family/${old._id}/kids`);
     expect(added.status).toBe(201);
     expect(added.body.kids).toHaveLength(2);
@@ -179,7 +179,7 @@ describe("adding a kid", () => {
     expect(res.status).toBe(201);
     expect(res.body.kids).toHaveLength(1);
     const [kid] = res.body.kids;
-    expect(fieldsOf(kid)).toEqual(["id", "name"]);
+    expect(fieldsOf(kid)).toEqual(["canRename", "devices", "id", "name", "private"]);
     const [adjective, animal] = kid.name.split(" ");
     expect(ADJECTIVES).toContain(adjective);
     expect(ANIMALS).toContain(animal);
@@ -364,5 +364,95 @@ describe("the test parent (staging only)", () => {
     expect(await Profile.exists({ id: theirs.id })).toBeTruthy();
     // The places are free again
     for (let i = 0; i < MAX_KIDS; i++) expect((await addKid(parent)).status).toBe(201);
+  });
+});
+
+describe("My kids: what the page needs for each kid", () => {
+  const signInKid = (code: string, kidId: string, secret: string) => request(app).post("/auth/kid").send({ code, kidId, secret });
+  const setUp = async () => {
+    const parent = await createParent();
+    const family = (await addKid(parent)).body;
+    const kid = family.kids[0];
+    const { secret } = (await as(parent).get(`/Family/kids/${kid.id}/secret`)).body;
+    return { parent, family, kid, secret };
+  };
+
+  it("lists each kid with no devices, not private, and a name that can still change", async () => {
+    const { family, kid } = await setUp();
+
+    expect(fieldsOf(kid)).toEqual(["canRename", "devices", "id", "name", "private"]);
+    expect(kid).toMatchObject({ devices: 0, private: false, canRename: true });
+    expect(JSON.stringify(family)).not.toMatch(/secret|keyHash|example\.com/);
+  });
+
+  it("picks another name until the kid's first sign-in, then keeps the name", async () => {
+    const { parent, family, kid, secret } = await setUp();
+
+    const renamed = await as(parent).post(`/Family/kids/${kid.id}/name`);
+    expect(renamed.status).toBe(200);
+    const newName = renamed.body.kids[0].name;
+    expect(newName).not.toBe(kid.name);
+    expect(newName.split(" ")).toHaveLength(2);
+
+    expect((await signInKid(family.code, kid.id, secret)).status).toBe(200);
+    expect((await familyOf(parent)).kids[0].canRename).toBe(false);
+    const refused = await as(parent).post(`/Family/kids/${kid.id}/name`);
+    expect(refused.status).toBe(409);
+    expect((await familyOf(parent)).kids[0].name).toBe(newName);
+  });
+
+  it("counts the devices that know a kid, and signs the kid out on every one", async () => {
+    const { parent, family, kid, secret } = await setUp();
+    const session = (await signInKid(family.code, kid.id, secret)).get("Set-Cookie")!.find((c) => c.startsWith("session="))!.split(";")[0];
+    await request(app).post("/auth/device").set("Cookie", session).send({});
+    await Profile.updateOne({ id: kid.id }, { $push: { devices: { keyHash: "old", until: new Date(Date.now() - 1000), by: "kid" } } });
+
+    // The device that has run out isn't counted
+    expect((await familyOf(parent)).kids[0].devices).toBe(1);
+
+    const res = await request(app).delete(`/Family/kids/${kid.id}/devices`).set("Cookie", sessionCookie(parent));
+    expect(res.status).toBe(200);
+    expect(res.body.kids[0].devices).toBe(0);
+  });
+
+  it("keeps a notebook private, and not", async () => {
+    const { parent, kid } = await setUp();
+    const put = (body: object) => request(app).put(`/Family/kids/${kid.id}/private`).set("Cookie", sessionCookie(parent)).send(body);
+
+    expect((await put({ private: true })).body.kids[0].private).toBe(true);
+    expect((await Profile.findOne({ id: kid.id }).lean())!.keepPrivate).toBe(true);
+    expect((await put({ private: false })).body.kids[0].private).toBe(false);
+    for (const body of [{}, { private: "yes" }, { private: 1 }]) expect((await put(body)).status).toBe(400);
+  });
+
+  it("makes a new code: the old one is no family's, the kids and their words stay", async () => {
+    const { parent, family, kid, secret } = await setUp();
+
+    const res = await as(parent).post(`/Family/${family._id}/code`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.code).toMatch(A_CODE);
+    expect(res.body.code).not.toBe(family.code);
+    expect(res.body.kids.map((k: { id: string }) => k.id)).toEqual([kid.id]);
+    expect((await request(app).post("/auth/class").send({ code: family.code })).status).toBe(404);
+    expect((await signInKid(family.code, kid.id, secret)).status).toBe(401);
+    expect((await signInKid(res.body.code, kid.id, secret)).status).toBe(200);
+  });
+
+  it("is only for the kid's own grown-up", async () => {
+    const { family, kid } = await setUp();
+    const other = await createParent(2);
+    const student = await createUser();
+
+    for (const user of [other, student]) {
+      const status = user === other ? 404 : 403;
+      expect((await as(user).post(`/Family/kids/${kid.id}/name`)).status).toBe(status);
+      expect((await request(app).put(`/Family/kids/${kid.id}/private`).set("Cookie", sessionCookie(user)).send({ private: true })).status).toBe(status);
+      expect((await as(user).post(`/Family/${family._id}/code`)).status).toBe(status);
+    }
+    expect((await request(app).post(`/Family/${family._id}/code`)).status).toBe(401);
+    const stored = await Profile.findOne({ id: kid.id }).lean();
+    expect(stored).toMatchObject({ firstName: kid.name, keepPrivate: false });
+    expect((await Class.findById(family._id).lean())!.code).toBe(family.code);
   });
 });

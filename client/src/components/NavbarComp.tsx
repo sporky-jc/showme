@@ -3,6 +3,7 @@ import { Routes, Route, Link, Navigate, NavLink, useLocation, useNavigate } from
 import Logo from "./Logo";
 import Home from "../pages/Home";
 import PageErrorBoundary from "./PageErrorBoundary";
+import { useFeature } from "../features";
 import PageLoading from "./PageLoading";
 import { useSelector } from "react-redux";
 import LoadingOverlay from "react-loading-overlay-ts";
@@ -22,6 +23,7 @@ const loadAdmin = () => import("../pages/Admin");
 const loadCollection = () => import("../pages/Collection");
 const loadFrame = () => import("../pages/Frame");
 const loadFilms = () => import("../pages/Films");
+const loadMyKids = () => import("../pages/MyKids");
 
 const About = lazy(loadAbout);
 const Login = lazy(loadLogin);
@@ -31,6 +33,7 @@ const Admin = lazy(loadAdmin);
 const Collection = lazy(loadCollection);
 const Frame = lazy(loadFrame);
 const Films = lazy(loadFilms);
+const MyKids = lazy(loadMyKids);
 
 // Once the first page is showing and the browser has nothing else to do,
 // download the other pages' files in the background, so opening them later
@@ -190,6 +193,7 @@ function NavbarComp() {
   // get user from global react redux store
   const user = useSelector((state: RootState) => state.user);
   const location = useLocation();
+  const classCodes = useFeature("classCodes");
   const signedIn = Object.keys(user).length !== 0;
 
   const authService = useAuthService();
@@ -308,6 +312,9 @@ function NavbarComp() {
                   <Route path="/Frame/:id" element={<Frame />} />
                   {/* Every explainer film, for anyone */}
                   <Route path="/Films" element={<Films />} />
+                  {/* A grown-up's own family (the classCodes feature). No link
+                      leads here yet: it is reached by its address. */}
+                  {classCodes && <Route path="/MyKids" element={<MyKids />} />}
                   <Route path="/" element={<Home />} />
                 </Routes>
               </OpenLoginContext.Provider>

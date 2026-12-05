@@ -1,5 +1,6 @@
 import axios from "axios";
 import type {
+  Family,
   EditSentenceBody,
   Features,
   GallerySentence,
@@ -118,6 +119,19 @@ export const undoDecision = (status: ReviewDecision, sentence: SentenceWithAutho
     // the words the page showed (see UndoBody)
     sentence: { _id: sentence._id, createdAt: sentence.createdAt },
   } satisfies UndoBody);
+
+// My kids (pages/MyKids.tsx): a grown-up's own family. Every change answers
+// with the family as it is now; a kid's secret words come one at a time.
+export const fetchFamilies = () => API.get<Family[]>("/Family");
+export const addKid = (familyId: string) => API.post<Family>(`/Family/${familyId}/kids`);
+export const renewFamilyCode = (familyId: string) => API.post<Family>(`/Family/${familyId}/code`);
+export const fetchKidSecret = (kidId: string) => API.get<{ secret: string }>(`/Family/kids/${kidId}/secret`);
+export const renewKidSecret = (kidId: string) => API.post<{ secret: string }>(`/Family/kids/${kidId}/secret`);
+export const renameKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/name`);
+export const setKidPrivate = (kidId: string, keepPrivate: boolean) =>
+  API.put<Family>(`/Family/kids/${kidId}/private`, { private: keepPrivate });
+export const forgetKidDevices = (kidId: string) => API.delete<Family>(`/Family/kids/${kidId}/devices`);
+
 
 // Likes on the gallery page, for signed-in users only: every approved
 // sentence's likes, and liking or unliking one (each answers with that

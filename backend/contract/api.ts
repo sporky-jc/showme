@@ -466,10 +466,14 @@ export const OwnerSettings = z.object({
 // secret words are sent one at a time, when asked for (KidSecret). A parent
 // has one family; the site's owner may have several.
 export const FamilyKid = z.object({ id: z.string(), name: z.string() });
+// A kid as My kids lists them: how many devices know them, whether their
+// notebook is kept private, and whether "Pick another name" still works
+// (only until their first sign-in)
+export const MyKid = FamilyKid.extend({ devices: z.number().int(), private: z.boolean(), canRename: z.boolean() });
 export const Family = z.object({
   _id: z.string(),
   code: z.string(),
-  kids: z.array(FamilyKid),
+  kids: z.array(MyKid),
 });
 export const Families = z.array(Family);
 // POST /auth/class: a family's kids' picked names, sent only for a right
@@ -481,6 +485,8 @@ export const DeviceKids = z.object({ kids: z.array(FamilyKid.extend({ private: z
 // A refused POST /auth/kid: why, and for a try that came too soon after
 // wrong ones, how many seconds to wait
 export const KidLoginRefused = z.object({ message: z.string(), waitSeconds: z.number().int().positive().optional() });
+// PUT /Family/kids/:id/private: "Keep this notebook private", on or off
+export const KidPrivateBody = z.object({ private: z.boolean() });
 // GET and POST /Family/kids/:id/secret: one kid's secret words
 export const KidSecret = z.object({ secret: z.string() });
 
@@ -539,6 +545,8 @@ export type OwnerSettingsBody = z.infer<typeof OwnerSettingsBody>;
 export type OwnerSettings = z.infer<typeof OwnerSettings>;
 export type FamilyKid = z.infer<typeof FamilyKid>;
 export type Family = z.infer<typeof Family>;
+export type MyKid = z.infer<typeof MyKid>;
+export type KidPrivateBody = z.infer<typeof KidPrivateBody>;
 export type KidSecret = z.infer<typeof KidSecret>;
 export type FamilyCodeBody = z.input<typeof FamilyCodeBody>;
 export type KidLoginBody = z.input<typeof KidLoginBody>;
