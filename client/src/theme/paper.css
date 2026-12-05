@@ -5277,3 +5277,83 @@ html.paper-film-open {
     font-size: 9pt;
   }
 }
+
+/* The sign-in pop-up's steps with the classCodes feature on (Login.tsx) */
+.paper-signin__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.paper-signin__step p {
+  margin: 0;
+}
+
+.paper-signin__step label {
+  font-weight: 800;
+  color: var(--paper-ink);
+}
+
+.paper-signin__step .paper-btn {
+  min-height: 48px;
+  min-width: 200px;
+}
+
+.paper-signin__step > .paper-btn:not(.paper-btn--action) {
+  box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
+}
+
+.paper-signin__step p:focus {
+  outline: none;
+}
+
+.paper-signin__year {
+  width: 8em;
+  min-height: 56px;
+  padding: 8px 16px;
+  border: 3px solid var(--paper-control-edge);
+  border-radius: 20px;
+  background: var(--paper-white);
+  color: var(--paper-ink);
+  font-family: var(--paper-font-body);
+  font-weight: 700;
+  font-size: 1.35rem;
+  text-align: center;
+}
+
+.paper-signin__year:focus-visible {
+  border-color: var(--paper-action-shadow);
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 3px;
+}
+
+/* "I am this child's parent or guardian": the whole line is the label */
+.paper-signin__tick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.paper-signin__tick input {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--paper-ink);
+}
+
+.paper-signin__hint {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+
+.paper-signin .paper-signin__refused {
+  color: var(--paper-ink);
+  font-weight: 800;
+}

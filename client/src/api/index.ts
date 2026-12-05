@@ -40,8 +40,10 @@ export const fetchFeatures = () => API.get<Features>("/features");
 export const fetchTellSentences = () => API.get<TellSentence[]>("/");
 
 // exchange the Google ID token for our login cookie
-export const loginUser = (token: string) =>
-  API.post("/auth", { token } satisfies LoginBody);
+// `signUp`: a grown-up signing up, who ticked "I am this child's parent or
+// guardian" (the classCodes feature)
+export const loginUser = (token: string, signUp = false) =>
+  API.post("/auth", (signUp ? { token, signUp: true, guardian: true } : { token }) satisfies LoginBody);
 
 // retrieve the signed-in user's info
 export const fetchUser = () => API.get<User>("/Login");
