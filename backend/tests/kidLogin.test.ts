@@ -100,7 +100,7 @@ describe("POST /auth/kid", () => {
     const res = await signIn("frog map tent");
 
     expect(res.status).toBe(200);
-    expect(fieldsOf(res.body.user)).toEqual(["firstName", "id", "isAdmin", "seenRefreshers"]);
+    expect(fieldsOf(res.body.user)).toEqual(["firstName", "id", "isAdmin", "role", "seenRefreshers"]);
     expect(res.body.user).toMatchObject({ id: OTTER, firstName: "Brave Otter", isAdmin: false });
     expect(JSON.stringify(res.body)).not.toContain("frog");
     const me = await request(app).get("/Login").set("Cookie", `session=${tokenFromLogin(res)}`);

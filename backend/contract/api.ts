@@ -274,6 +274,9 @@ export const User = z.object({
   // none, and a grown-up's is never sent in any answer.
   email: z.string().optional(),
   isAdmin: z.boolean(),
+  // Who the profile belongs to (models/profile.ts), so the website can show
+  // a grown-up My kids. A login saved by the website before this has none.
+  role: z.enum(["googleStudent", "kid", "grownUp"]).optional(),
   // The refreshers the student has seen (PUT /Login/refreshers/:technique):
   // each one opens by itself only the first time. This server always sends
   // it (older profiles: none), but a login saved by the website before it

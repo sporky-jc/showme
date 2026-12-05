@@ -4,6 +4,8 @@ import { fetchUser } from "../actions/user";
 import { useLocation, useNavigate } from "react-router";
 import Scribbles from "../components/Scribbles";
 import { loginUser } from "../api";
+import { useFeature } from "../features";
+import { isParent } from "../grownUp";
 import type { AppDispatch } from "../reducers/types";
 
 function Login({ show, onHide }: { show: boolean; onHide?: () => void }) {
@@ -15,6 +17,8 @@ function Login({ show, onHide }: { show: boolean; onHide?: () => void }) {
   // Signing in from a student page's own "Sign in" (My sentences, Write)
   // stays there; from anywhere else it opens Today, the student's home
   const onMyPage = /^\/(mysentences|mypage|write)(\/|$)/i.test(useLocation().pathname);
+
+  const classCodes = useFeature("classCodes");
 
   // Whether a sign-in is being finished (Google has answered, our backend hasn't)
   const [loading, setLoading] = useState(false);
@@ -31,12 +35,14 @@ function Login({ show, onHide }: { show: boolean; onHide?: () => void }) {
       try {
         // Send Google's ID token to our backend. If it's valid, the backend's
         // reply sets the httpOnly login cookie; the browser stores it for us.
-        await loginUser(response.credential);
+        const { data } = await loginUser(response.credential);
         // Fetching the user also proves the cookie works end to end.
         await dispatch(fetchUser());
         onHide?.();
         setLoading(false);
-        if (!onMyPage) navigate("/");
+        // A grown-up who signed up for their kids lands on My kids
+        if (isParent(data?.user, classCodes)) navigate("/MyKids");
+        else if (!onMyPage) navigate("/");
       } catch (error) {
         console.error("Authentication error", error);
         setLoading(false);
@@ -60,7 +66,7 @@ function Login({ show, onHide }: { show: boolean; onHide?: () => void }) {
 
     // If the popup closes first, cancel: there'd be no box to draw into
     return () => clearTimeout(timer);
-  }, [dispatch, navigate, onHide, onMyPage]);
+  }, [classCodes, dispatch, navigate, onHide, onMyPage]);
 
   // The pop-up is the browser's own modal dialog: it keeps the keyboard
   // inside, closes on Escape (its "cancel" event), and hides the page from
