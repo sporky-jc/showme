@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import Login from "./Login";
 import { renderWithApp } from "../test/testUtils";
-import type { Respond } from "../test/testUtils";
+import type { Outcome, Respond } from "../test/testUtils";
 
 // A pretend Google sign-in script: records what the page asks it to do.
 let google: {
@@ -89,35 +89,6 @@ describe("Login", () => {
     expect(requests.some((r) => r.url === "/Login")).toBe(true);
     expect(onHide).toHaveBeenCalled();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
-  });
-
-  it.each([
-    ["a grown-up who signed up for their kids lands on My kids", true, { role: "grownUp", isAdmin: false }, "/MyKids"],
-    ["a teacher, a grown-up too, goes home", true, { role: "grownUp", isAdmin: true }, "/"],
-    ["a kid goes home", true, { role: "kid", isAdmin: false }, "/"],
-    ["with the feature off, everyone goes home", false, { role: "grownUp", isAdmin: false }, "/"],
-  ])("%s", async (_what, classCodes, user, where) => {
-    const view = renderWithApp(
-      <Routes>
-        <Route path="*" element={<><Login show /><Where /></>} />
-      </Routes>,
-      {
-        route: "/Collections",
-        state: { features: { senseHighlights: false, senseCoach: false, classCodes } },
-        respond: (config) => {
-          if (config.url === "/auth") return { status: 200, data: { user } };
-          if (config.url === "/Login") return { status: 200, data: user };
-          return 200;
-        },
-      }
-    );
-    await waitFor(() => expect(google.accounts.id.initialize).toHaveBeenCalled());
-    const { callback } = google.accounts.id.initialize.mock.calls[0][0];
-
-    await act(() => callback!({ credential: "google-id-token", select_by: "btn" }));
-
-    expect(screen.getByTestId("where").textContent).toBe(where);
-    view.unmount();
   });
 
   // MyPage asks a visitor to sign in, and then shows their sentences
@@ -233,5 +204,222 @@ describe("Login", () => {
     act(() => vi.advanceTimersByTime(1000));
 
     expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+  });
+});
+
+// With the classCodes feature on (spec/SPEC-family-sign-up.md): a grown-up
+// signs up here, and someone the site knows signs in behind a plain link.
+describe("Login, with the classCodes feature on", () => {
+  const renderWays = (respond?: (config: InternalAxiosRequestConfig) => Outcome | undefined, route = "/Collections") => {
+    const requests: InternalAxiosRequestConfig[] = [];
+    const onHide = vi.fn();
+    renderWithApp(
+      <Routes>
+        <Route path="*" element={<><Login show onHide={onHide} /><Where /></>} />
+      </Routes>,
+      {
+        route,
+        state: { features: { senseHighlights: false, senseCoach: false, classCodes: true } },
+        respond: (config) => {
+          requests.push(config);
+          const own = respond?.(config);
+          if (own !== undefined) return own;
+          if (config.url === "/auth") return { status: 200, data: { user: { role: "grownUp", isAdmin: false } } };
+          if (config.url === "/Login") return { status: 200, data: { role: "grownUp", isAdmin: false } };
+          return 200;
+        },
+      }
+    );
+    return { requests, onHide };
+  };
+  const answerYear = async (year: string) => {
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await userEvent.type(screen.getByLabelText("What year were you born?"), year);
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  };
+  const thisYear = new Date().getFullYear();
+  const googleSays = (token = "google-id-token") =>
+    act(() => google.accounts.id.initialize.mock.calls.at(-1)![0].callback!({ credential: token, select_by: "btn" }));
+
+  beforeEach(() => window.localStorage.clear());
+
+  it("keeps the greeting and Not now, and shows no Google until it is asked for", async () => {
+    const { onHide } = renderWays();
+
+    expect(screen.getByRole("dialog", { name: "Hi! Ready to write?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I'm a grown-up" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I sign in with Google" })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    expect(google.accounts.id.prompt).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(onHide).toHaveBeenCalled();
+  });
+
+  it("asks a grown-up what year they were born before anything else", async () => {
+    renderWays();
+
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+
+    expect(screen.getByLabelText("What year were you born?")).toBeInTheDocument();
+    expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it.each([["85"], ["abcd"], ["1850"], [String(thisYear + 1)], [""]])("asks again for the year %j", async (year) => {
+    renderWays();
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    if (year) await userEvent.type(screen.getByLabelText("What year were you born?"), year);
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Type the year with four numbers, like 1985.");
+    expect(screen.getByLabelText("What year were you born?")).toBeInvalid();
+  });
+
+  it("tells someone under 18 to ask a grown-up, never shows Google, and says the same for a day", async () => {
+    const { requests } = renderWays();
+    const stored = () => JSON.stringify({ ...window.localStorage });
+
+    await answerYear(String(thisYear - 10));
+
+    expect(screen.getByText("Ask a grown-up to sign you up.")).toBeInTheDocument();
+    expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    // Nothing typed is stored or sent: only when to stop saying it
+    expect(stored()).not.toContain(String(thisYear - 10));
+    expect(Object.keys({ ...window.localStorage })).toEqual(["showme.askAGrownUpUntil"]);
+    const until = Number(window.localStorage.getItem("showme.askAGrownUpUntil"));
+    expect(until - Date.now()).toBeGreaterThan(23.9 * 60 * 60 * 1000);
+    expect(until - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
+    expect(requests.filter((r) => r.method !== "get")).toEqual([]);
+  });
+
+  it("gives the same answer on that device without asking again, until the day is up", async () => {
+    window.localStorage.setItem("showme.askAGrownUpUntil", String(Date.now() + 60_000));
+    renderWays();
+
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+
+    expect(screen.getByText("Ask a grown-up to sign you up.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("What year were you born?")).not.toBeInTheDocument();
+  });
+
+  it("asks the year again once the day is up", async () => {
+    window.localStorage.setItem("showme.askAGrownUpUntil", String(Date.now() - 1));
+    renderWays();
+
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+
+    expect(screen.getByLabelText("What year were you born?")).toBeInTheDocument();
+  });
+
+  it("shows Google to a grown-up only once the box is ticked, then signs them up and lands on My kids", async () => {
+    const { requests, onHide } = renderWays();
+
+    await answerYear("1985");
+
+    const box = screen.getByRole("checkbox", { name: "I am this child's parent or guardian" });
+    expect(box).not.toBeChecked();
+    expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    // The year is gone: nothing keeps it
+    expect(JSON.stringify({ ...window.localStorage })).toBe("{}");
+
+    await userEvent.click(box);
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    expect(google.accounts.id.prompt).not.toHaveBeenCalled();
+
+    await googleSays();
+
+    const auth = requests.find((r) => r.url === "/auth");
+    expect(JSON.parse(auth!.data)).toEqual({ token: "google-id-token", signUp: true, guardian: true });
+    expect(onHide).toHaveBeenCalled();
+    expect(screen.getByTestId("where").textContent).toBe("/MyKids");
+  });
+
+  it("takes Google away again when the box is unticked", async () => {
+    renderWays();
+    await answerYear("1985");
+    const box = screen.getByRole("checkbox");
+
+    await userEvent.click(box);
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalledTimes(1));
+    await userEvent.click(box);
+
+    expect(screen.getByText("Tick the box to go on.")).toBeInTheDocument();
+    expect(document.querySelector(".paper-signin__google")).toBeNull();
+  });
+
+  it("signs in someone the site knows through I sign in with Google, sending no sign-up", async () => {
+    const student = { role: "googleStudent", isAdmin: false, firstName: "Ada" };
+    const { requests } = renderWays((config) =>
+      config.url === "/auth" ? { status: 200, data: { user: student } } : config.url === "/Login" ? { status: 200, data: student } : undefined
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    expect(google.accounts.id.prompt).not.toHaveBeenCalled();
+    await googleSays();
+
+    expect(JSON.parse(requests.find((r) => r.url === "/auth")!.data)).toEqual({ token: "google-id-token" });
+    expect(screen.getByTestId("where").textContent).toBe("/");
+  });
+
+  it.each([
+    ["a teacher, a grown-up too, goes home", { role: "grownUp", isAdmin: true }, "/"],
+    ["a returning parent lands on My kids", { role: "grownUp", isAdmin: false }, "/MyKids"],
+  ])("%s", async (_what, user, where) => {
+    renderWays((config) =>
+      config.url === "/auth" ? { status: 200, data: { user } } : config.url === "/Login" ? { status: 200, data: user } : undefined
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    await googleSays();
+
+    expect(screen.getByTestId("where").textContent).toBe(where);
+  });
+
+  it("reads out the Got a slip? line when the account isn't known, and stays open", async () => {
+    const line = "No account yet. Grown-ups can sign up. Got a slip? Tap 'I have my slip'.";
+    const { onHide } = renderWays((config) => (config.url === "/auth" ? { status: 404, data: { message: line } } : undefined));
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    await googleSays();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(line);
+    expect(onHide).not.toHaveBeenCalled();
+    expect(screen.getByTestId("where").textContent).toBe("/Collections");
+  });
+
+  it("says so plainly when the sign-in can't reach us", async () => {
+    renderWays((config) => (config.url === "/auth" ? "offline" : undefined));
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    await googleSays();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That didn't work.");
+  });
+
+  it("goes back to the start from any step", async () => {
+    renderWays();
+
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("button", { name: "I'm a grown-up" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("button", { name: "I sign in with Google" })).toBeInTheDocument();
+  });
+});
+
+describe("Google's script", () => {
+  it("is not on the page until someone is about to sign in with Google", async () => {
+    const html = (await import("../../index.html?raw")).default;
+
+    expect(html).not.toContain("accounts.google.com");
   });
 });
