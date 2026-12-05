@@ -246,7 +246,7 @@ export const deviceKids = async (req: Request, res: Response) => {
     const pausedIds = new Set(paused.map((family) => String(family._id)));
     const known = kids
       .filter((kid) => deviceEntry(req, kid) && !pausedIds.has(String(kid.classId)))
-      .sort((a, b) => a.firstName.localeCompare(b.firstName));
+      .sort((a, b) => (a.firstName ?? "").localeCompare(b.firstName ?? ""));
     answer(res, 200, DeviceKids, {
       kids: known.map((kid) => ({ id: kid.id, name: kid.firstName, private: kid.keepPrivate === true })),
     });

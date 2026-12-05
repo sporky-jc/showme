@@ -2,6 +2,9 @@ import type { Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { OAuth2Client, type LoginTicket } from "google-auth-library";
 import { LoginAnswer, LoginBody } from "../contract/api.js";
+import { features } from "../config/features.js";
+import DeletedAccount, { hashOfAccount } from "../models/deletedAccount.js";
+import { familiesOf } from "./classes.js";
 import Profile from "../models/profile.js";
 import {
   SESSION_COOKIE,
@@ -38,8 +41,23 @@ export const startSession = (
   // The token travels only in the httpOnly cookie, never in the body, where
   // scripts in the page could read it. The profile is sent as the contract
   // lists it, without its login details.
-  answer(res, 200, LoginAnswer, { user });
+  answer(res, 200, LoginAnswer, { user: forSelf(user) });
 };
+
+// A profile as its own user may be sent it: a grown-up's email is in no
+// answer at all. It is kept only so the owner can reach a parent.
+export const forSelf = <T extends object>(user: T): T => {
+  const plain = "toObject" in user && typeof user.toObject === "function" ? (user.toObject() as T) : user;
+  if ((plain as { role?: string }).role !== "grownUp") return plain;
+  const { email: _email, ...rest } = plain as T & { email?: unknown };
+  return rest as T;
+};
+
+export const NO_ACCOUNT = "No account yet. Grown-ups can sign up. Got a slip? Tap 'I have my slip'.";
+export const TICK_THE_BOX = "Tick the box to say you are this child's parent or guardian.";
+export const DELETED_NOT_LONG_AGO = "This account was deleted. You can sign up again 30 days after that.";
+
+const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11000;
 
 export const googleAuth = async (req: Request, res: Response) => {
   // Express 5 leaves req.body undefined when a request has no body.
@@ -47,7 +65,7 @@ export const googleAuth = async (req: Request, res: Response) => {
   if (!body.success) {
     return res.status(401).json({ message: "Invalid Google token" });
   }
-  const { token } = body.data;
+  const { token, signUp, guardian } = body.data;
 
   // Check the Google token on its own, so a bad token gets 401 ("show valid
   // ID") instead of 500 ("our server broke").
@@ -75,6 +93,28 @@ export const googleAuth = async (req: Request, res: Response) => {
   try {
 
     let user = await Profile.findOne({ id: sub });
+
+    // With the classCodes feature on (spec/SPEC-family-sign-up.md), a Google
+    // account the site doesn't know is only ever made a grown-up, and only
+    // through the sign-up page with the box ticked. A known account is just
+    // signed in: nothing here changes what an existing profile is.
+    if (!user && features().classCodes) {
+      if (!signUp) return res.status(404).json({ message: NO_ACCOUNT });
+      if (!guardian) return res.status(400).json({ message: TICK_THE_BOX });
+      if (await DeletedAccount.exists({ idHash: hashOfAccount(sub) })) {
+        return res.status(403).json({ message: DELETED_NOT_LONG_AGO });
+      }
+      // Their Google account id and email, and no name
+      try {
+        user = await Profile.create({ id: sub, email, role: "grownUp" });
+      } catch (error) {
+        // Two sign-ups at once: the other one made the profile
+        if (!isDuplicate(error)) throw error;
+        user = await Profile.findOne({ id: sub }).orFail();
+      }
+      // Their one family, with its code (made once, however often asked)
+      await familiesOf(user._id);
+    }
 
     if (!user) {
       // Google doesn't always send a first name, and a profile needs one.

@@ -1,0 +1,202 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import request from "supertest";
+import app from "../app.js";
+import Class from "../models/class.js";
+import DeletedAccount, { DELETED_DAYS, hashOfAccount } from "../models/deletedAccount.js";
+import Profile from "../models/profile.js";
+import { DELETED_NOT_LONG_AGO, NO_ACCOUNT, TICK_THE_BOX } from "../controllers/auth.js";
+import { CODE_LENGTH } from "../utils/kidWords.js";
+import { Sentence } from "../models/sentences.js";
+import { GROWN_UPS_DONT_WRITE } from "../middlewares/writer.js";
+import { createAdmin, createUser, fieldsOf, sessionCookie, tokenFromLogin } from "./helpers.js";
+
+// A grown-up signs up with Google (spec/SPEC-family-sign-up.md), with the
+// classCodes feature on: POST /auth with `signUp` and `guardian`.
+
+const { verifyIdToken } = vi.hoisted(() => ({ verifyIdToken: vi.fn() }));
+vi.mock("google-auth-library", () => ({
+  OAuth2Client: class {
+    verifyIdToken(...args: unknown[]) {
+      return verifyIdToken(...args);
+    }
+  },
+}));
+
+const PARENT = { sub: "google-parent-new", given_name: "Grace", family_name: "Hopper", email: "grace.hopper@example.com" };
+// The parent's name or email, anywhere in an answer or a stored document
+const GRACE = /grace|hopper/i;
+const signUp = (body: object = { signUp: true, guardian: true }) => request(app).post("/auth").send({ token: "t", ...body });
+const signIn = () => request(app).post("/auth").send({ token: "t" });
+const everything = async () =>
+  JSON.stringify([await Profile.find().lean(), await Class.find().lean(), await DeletedAccount.find().lean()]);
+
+beforeEach(() => {
+  vi.stubEnv("FEATURES", "classCodes");
+  verifyIdToken.mockReset();
+  verifyIdToken.mockResolvedValue({ getPayload: () => PARENT });
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe("a grown-up signing up", () => {
+  it("stores their Google account id and email, no name, and their one family", async () => {
+    const res = await signUp();
+
+    expect(res.status).toBe(200);
+    const profiles = await Profile.find().lean();
+    expect(profiles).toHaveLength(1);
+    expect(profiles[0]).toMatchObject({ id: "google-parent-new", email: "grace.hopper@example.com", role: "grownUp", isAdmin: false });
+    expect(profiles[0]).not.toHaveProperty("firstName");
+    expect(profiles[0]).not.toHaveProperty("lastName");
+    expect(JSON.stringify(profiles[0]).replace("grace.hopper@example.com", "")).not.toMatch(GRACE);
+
+    const families = await Class.find().lean();
+    expect(families).toHaveLength(1);
+    expect(families[0]).toMatchObject({ owner: profiles[0]._id, main: true, kidCount: 0 });
+    expect(families[0].code).toHaveLength(CODE_LENGTH);
+    expect(families[0]).not.toHaveProperty("name");
+    expect(families[0]).not.toHaveProperty("grade");
+  });
+
+  it("signs them in, and no answer they get holds their email or name", async () => {
+    const res = await signUp();
+    const cookie = `session=${tokenFromLogin(res)}`;
+
+    expect(fieldsOf(res.body.user)).toEqual(["id", "isAdmin", "seenRefreshers"]);
+    const answers = [res, await request(app).get("/Login").set("Cookie", cookie), await request(app).get("/Family").set("Cookie", cookie)];
+    for (const answer of answers) {
+      expect(answer.status).toBe(200);
+      expect(JSON.stringify(answer.body)).not.toMatch(GRACE);
+    }
+    // Signing in again later says no more
+    expect(JSON.stringify((await signIn()).body)).not.toMatch(GRACE);
+  });
+
+  it("can use My kids at once, and can't use the Teacher page", async () => {
+    const cookie = `session=${tokenFromLogin(await signUp())}`;
+
+    const family = (await request(app).get("/Family").set("Cookie", cookie)).body[0];
+    expect((await request(app).post(`/Family/${family._id}/kids`).set("Cookie", cookie)).status).toBe(201);
+    expect((await request(app).get("/Admin").set("Cookie", cookie)).status).toBe(403);
+  });
+
+  it("can't save or edit a sentence, so the Teacher page never meets a writer with no name", async () => {
+    const cookie = `session=${tokenFromLogin(await signUp())}`;
+    const teacher = await createAdmin();
+
+    const saved = await request(app).post("/MyPage").set("Cookie", cookie).send({ title: "day1", show: "Frost bit my fingers." });
+    const edited = await request(app).patch("/MyPage").set("Cookie", cookie).send({ title: "day1", show: "Frost bit my nose." });
+
+    for (const res of [saved, edited]) {
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ message: GROWN_UPS_DONT_WRITE });
+    }
+    expect(await Sentence.countDocuments()).toBe(0);
+    expect((await request(app).get("/Admin").set("Cookie", sessionCookie(teacher))).status).toBe(200);
+  });
+
+  it("leaves a teacher, who is a grown-up too, able to write", async () => {
+    const teacher = await createAdmin({ role: "grownUp" });
+
+    const res = await request(app).post("/MyPage").set("Cookie", sessionCookie(teacher)).send({ title: "day1", show: "Frost bit my fingers." });
+
+    expect(res.status).toBe(201);
+  });
+
+  it("makes one profile and one family when two sign-ups arrive together", async () => {
+    const answers = await Promise.all([signUp(), signUp(), signUp()]);
+
+    expect(answers.map((res) => res.status)).toEqual([200, 200, 200]);
+    expect(await Profile.countDocuments()).toBe(1);
+    expect(await Class.countDocuments()).toBe(1);
+  });
+
+  it.each([
+    ["outside the sign-up page", {}, 404, NO_ACCOUNT],
+    ["with the box not ticked", { signUp: true }, 400, TICK_THE_BOX],
+    ["with the box ticked but not through sign-up", { guardian: true }, 404, NO_ACCOUNT],
+    ["with something that isn't a yes", { signUp: "true", guardian: 1 }, 404, NO_ACCOUNT],
+    ["with a box that isn't a yes", { signUp: true, guardian: "yes" }, 400, TICK_THE_BOX],
+  ])("stores nothing and starts no session %s", async (_what, body, status, message) => {
+    const res = await signUp(body);
+
+    expect(res.status).toBe(status);
+    expect(res.body).toEqual({ message });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(await everything()).toBe("[[],[],[]]");
+  });
+
+  it("is refused for 30 days after the account was deleted, and holds only a scrambled id for that", async () => {
+    await DeletedAccount.create({ idHash: hashOfAccount("google-parent-new") });
+
+    const res = await signUp();
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ message: DELETED_NOT_LONG_AGO });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(await Profile.countDocuments()).toBe(0);
+    expect(await everything()).not.toMatch(/google-parent-new|grace/i);
+    // The database drops the record by itself after 30 days
+    const indexes = await DeletedAccount.collection.indexes();
+    expect(indexes.find((index) => index.key.at)?.expireAfterSeconds).toBe(DELETED_DAYS * 24 * 60 * 60);
+    expect(DELETED_DAYS).toBe(30);
+  });
+
+  it("works again once that record is gone", async () => {
+    await DeletedAccount.create({ idHash: hashOfAccount("someone-else") });
+
+    expect((await signUp()).status).toBe(200);
+  });
+});
+
+describe("an account the site already knows", () => {
+  it.each([
+    ["a student", () => createUser({ id: "google-parent-new", firstName: "Grace", email: "grace.hopper@example.com" }), "googleStudent"],
+    ["a teacher", () => createAdmin({ id: "google-parent-new", firstName: "Grace", email: "grace.hopper@example.com", role: "grownUp" }), "grownUp"],
+  ])("is just signed in, and %s stays what they were, sign-up or not", async (_who, make, role) => {
+    await make();
+    const before = await Profile.findOne({ id: "google-parent-new" }).lean();
+
+    for (const res of [await signIn(), await signUp(), await signUp({ signUp: true })]) {
+      expect(res.status).toBe(200);
+      expect(res.body.user).toMatchObject({ id: "google-parent-new", firstName: "Grace" });
+    }
+
+    expect(await Profile.findOne({ id: "google-parent-new" }).lean()).toEqual(before);
+    expect(before!.role).toBe(role);
+    expect(await Profile.countDocuments()).toBe(1);
+    // A student gets no family from pressing the sign-up button
+    expect(await Class.countDocuments()).toBe(0);
+  });
+
+  it("still sends a student their own email, and never a grown-up's", async () => {
+    await createUser({ id: "google-parent-new", firstName: "Grace", email: "grace.hopper@example.com" });
+    expect((await signIn()).body.user.email).toBe("grace.hopper@example.com");
+
+    await Profile.updateOne({ id: "google-parent-new" }, { $set: { role: "grownUp" } });
+    const res = await signIn();
+    expect(res.body.user).not.toHaveProperty("email");
+    const me = await request(app).get("/Login").set("Cookie", `session=${tokenFromLogin(res)}`);
+    expect(me.body).not.toHaveProperty("email");
+  });
+});
+
+describe("with the classCodes feature off", () => {
+  beforeEach(() => vi.stubEnv("FEATURES", "senseCoach"));
+
+  it("makes a student of an unknown account exactly as before, whatever else is sent", async () => {
+    const res = await signUp();
+
+    expect(res.status).toBe(200);
+    expect(res.body).toStrictEqual({
+      user: { id: "google-parent-new", firstName: "Grace", lastName: "Hopper", email: "grace.hopper@example.com", isAdmin: false, seenRefreshers: [] },
+    });
+    expect((await Profile.findOne({ id: "google-parent-new" }).lean())!.role).toBe("googleStudent");
+    expect(await Class.countDocuments()).toBe(0);
+  });
+
+  it("takes no notice of a deleted-account record", async () => {
+    await DeletedAccount.create({ idHash: hashOfAccount("google-parent-new") });
+
+    expect((await signIn()).status).toBe(200);
+  });
+});
