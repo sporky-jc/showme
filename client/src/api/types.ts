@@ -40,6 +40,7 @@ export type {
   ReviewCounts,
   ReviewerStatus,
   ReviewTip,
+  SaveRefused,
   ScribblesSuggestion,
   Sentence,
   SentenceLikes,

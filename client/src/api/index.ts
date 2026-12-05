@@ -53,8 +53,17 @@ export const loginUser = (token: string, signUp = false) =>
 // code gets its kids' picked names, then the code, the name tapped and the
 // secret words sign the kid in
 export const findFamily = (code: string) => API.post<FamilyRoster>("/auth/class", { code });
-export const kidSignIn = (code: string, kidId: string, secret: string) =>
-  API.post("/auth/kid", { code, kidId, secret } satisfies KidLoginBody);
+export const kidSignIn = async (code: string, kidId: string, secret: string) => {
+  const answer = await API.post("/auth/kid", { code, kidId, secret } satisfies KidLoginBody);
+  slipCode = { kidId, code };
+  return answer;
+};
+// The code the kid who is signed in typed from their slip, kept only while
+// this page stays open (never stored): if their hour runs out on a device
+// that doesn't know them, their secret words alone get them back in
+// (pages/Write.tsx). Gone with a reload, or when someone else signs in.
+let slipCode: { kidId: string; code: string } | null = null;
+export const slipCodeFor = (kidId: string) => (slipCode?.kidId === kidId ? slipCode.code : undefined);
 
 // "Who's writing?": the kids this device knows (the server reads the
 // device's cookie; the page can't), and the tap that gets one of them in,
