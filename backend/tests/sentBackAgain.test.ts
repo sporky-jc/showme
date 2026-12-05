@@ -4,18 +4,17 @@ import type { Types } from "mongoose";
 import app from "../app.js";
 import { ReviewLine, hashShow } from "../models/reviewLine.js";
 import { Sentence } from "../models/sentences.js";
-import { RECHECK_AFTER } from "../reviewer/decide.js";
 import { keepLine } from "../reviewer/line.js";
 import { createUser, sessionCookie } from "./helpers.js";
 
 // A student sent back again and again for the same thing (a gap before the
 // big re-run: one-shot test sentences can't show it). Through the real
 // routes: the student saves, the worker posts the models' answers, the
-// line decides; the student rewrites and saves again. The first model
-// keeps saying the grammar is wrong; the second disagrees. After
-// RECHECK_AFTER send-backs for grammar, the first model's "no" alone isn't
-// enough: the second must agree, and here it doesn't, so it passes, and
-// the child isn't stuck in a loop. Made-up sentences only.
+// line decides. The first model keeps saying the grammar is wrong; the
+// second disagrees. Since Stage 4's h092, the first model's grammar "no"
+// alone never sends it back: it's a writing tie for the hosted model, so
+// the child is never sent back on one model's say-so, let alone in a loop.
+// Made-up sentences only.
 
 const KEY = "k".repeat(40);
 const OK = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", detail: "see", grammar: "yes" };
@@ -38,6 +37,8 @@ const throughTheLine = async (sentenceId: Types.ObjectId, show: string) => {
     await keepLine();
     const line = await ReviewLine.findOne({ sentence: sentenceId, showHash: hashShow(show) }).lean();
     if (line?.state === "decided") return line.decided;
+    // Waiting for the hosted model only: the local models have said all they can
+    if (line?.needs.length && line.needs.every((need) => need.reader === "hosted")) return { waitingFor: line.needs };
     for (const reader of ["safety", "first", "second"] as const) {
       const work = (await asWorker("/worker/work", { reader, worker: "vm", limit: 5 })).body.work as { line: string; showHash: string; asks: { question: string; version: string }[] }[];
       for (const item of work) {
@@ -53,7 +54,7 @@ beforeEach(() => vi.stubEnv("WORKER_KEY", KEY));
 afterEach(() => vi.unstubAllEnvs());
 
 describe("a student sent back again and again for the same thing", () => {
-  it(`is sent back for grammar ${RECHECK_AFTER} times, then passes when the second model disagrees: no loop`, async () => {
+  it("is never sent back on the first model's grammar no alone: each try waits for the hosted model instead", async () => {
     const student = await createUser();
     const cookie = sessionCookie(student);
     const tries = [
@@ -65,16 +66,14 @@ describe("a student sent back again and again for the same thing", () => {
     expect((await request(app).post("/MyPage").set("Cookie", cookie).send({ title: "day1", show: tries[0] })).status).toBe(201);
     const { _id } = (await Sentence.findOne({ GID: student.id, title: "day1" }).lean())!;
 
-    const decided = [];
+    const results = [];
     for (const [i, show] of tries.entries()) {
       if (i > 0) expect((await request(app).patch("/MyPage").set("Cookie", cookie).send({ title: "day1", show })).status).toBe(201);
-      decided.push(await throughTheLine(_id, show));
+      results.push(await throughTheLine(_id, show));
     }
 
-    // Sent back for grammar each time the first model alone says so...
-    for (const step of decided.slice(0, RECHECK_AFTER)) expect(step).toMatchObject({ step: "send-back", check: "grammar" });
-    // ...then, after RECHECK_AFTER, the second model must agree, and doesn't
-    expect(decided[RECHECK_AFTER]).toMatchObject({ step: "approve" });
+    // No try was sent back: each is a writing tie, waiting for the hosted model's checklist
+    for (const result of results) expect(result).toEqual({ waitingFor: [expect.objectContaining({ reader: "hosted", question: "checklist" })] });
     // Each try was its own version, read from the start
     const versions = await ReviewLine.find({ sentence: _id }).lean();
     expect(new Set(versions.map((v) => v.showHash))).toEqual(new Set(tries.map(hashShow)));
