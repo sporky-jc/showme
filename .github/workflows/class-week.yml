@@ -12,6 +12,7 @@ name: Class week on staging
 #   tick           do whatever is due now (what the schedule runs)
 #   report         the report so far
 #   clear          take the made-up kids away again
+#   trail + row    one held-out row's whole trail through the line (read only)
 #
 # Staging only: its database login can only reach the practice database
 # (ShowME-dev), and the script refuses the production one. Nothing happens
@@ -32,9 +33,14 @@ on:
           - report
           - start
           - clear
+          - trail
         default: report
       start:
         description: For "start", the first of the 7 days (YYYY-MM-DD)
+        type: string
+        default: ''
+      row:
+        description: For "trail", a held-out row (like h092)
         type: string
         default: ''
 
@@ -80,6 +86,7 @@ jobs:
           # The schedule has no inputs: it ticks
           ACTION: ${{ inputs.action || 'tick' }}
           START: ${{ inputs.start }}
+          ROW: ${{ inputs.row }}
         run: |
           case "$ACTION" in
             start)
@@ -89,6 +96,8 @@ jobs:
               echo >> "$GITHUB_STEP_SUMMARY"
               # The report goes in the log too, where Claude's checks can read it
               node lib/scripts/class-week.js report | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            trail)
+              node lib/scripts/class-week.js trail "$ROW" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             report|clear)
               node lib/scripts/class-week.js "$ACTION" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             *)
