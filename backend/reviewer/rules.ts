@@ -1439,6 +1439,7 @@ const OWN_CONTENT = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
 // The Tell's instructions in brackets aren't part of it ("(Use a Simile)"),
 // in the Tell or pasted into the Show
 const withoutInstructions = (text: string) => text.replace(/\([^)]*\)/g, " ");
+const INSTRUCTION_TELL = /^\s*describe\b/i;
 const copiesTell = (tell: string, show: string) => {
   const meaningful = (text: string) => read(text).words.filter((word) => !STOP.has(word));
   const tellWords = new Set(meaningful(withoutInstructions(tell)));
@@ -1491,7 +1492,10 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
   // short, or not painting a picture, is for the AI or a person to judge:
   // a word list can miss a worrying sentence, so the rules never send one
   // back on their own just for being short ("Dad hit me.")
-  if (copiesTell(tell, show)) return { outcome: "redo", tip: "ownWords", reasons: ["copies-tell"] };
+  // A Tell that's an instruction ("Describe Godzilla.") has no sentence to
+  // copy: a Show that only names its subject ("Godzilla.") is too short, so
+  // the tip asks for more (the owner's choice, Dec 5)
+  if (copiesTell(tell, show)) return { outcome: "redo", tip: INSTRUCTION_TELL.test(tell) ? "more" : "ownWords", reasons: ["copies-tell"] };
   if (talksToReviewer(show)) return { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] };
   return { outcome: "pass" };
 };

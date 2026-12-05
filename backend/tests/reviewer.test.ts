@@ -368,6 +368,20 @@ describe("the rule checks: the one plain case sent back with a tip", () => {
     expect(checkRules(tell, show)).toMatchObject({ outcome: "redo", tip: "ownWords", reasons: ["copies-tell"] });
   });
 
+  // A Tell that's an instruction has no sentence to copy: only its subject
+  // back is too short, and the tip asks for more (the owner's choice)
+  it.each([
+    ["Describe Godzilla.", "Godzilla."],
+    ["Describe Pikachu.", "pikachu"],
+    ["Describe your perfect pet.", "My perfect pet."],
+  ])("only the subject of an instruction Tell %s: %s", (tell, show) => {
+    expect(checkRules(tell, show)).toMatchObject({ outcome: "redo", tip: "more", reasons: ["copies-tell"] });
+  });
+
+  it("still says own words for a copy of a Tell that's a sentence (Our lunch was gross.)", () => {
+    expect(checkRules("Our lunch was gross.", "Lunch was gross.")).toMatchObject({ outcome: "redo", tip: "ownWords" });
+  });
+
   // One word of the child's own and it's for the AI or a person to judge,
   // never sent back as a copy: however much of the Tell it repeats (the
   // figurative-language Tells ask for exactly that), and above all when the
