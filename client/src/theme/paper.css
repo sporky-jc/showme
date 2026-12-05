@@ -5402,3 +5402,10 @@ html.paper-film-open {
   box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
   overflow-wrap: break-word;
 }
+
+/* "Is this your family's computer or tablet?": two answers the same size,
+   so neither looks like the right one */
+.paper-signin__step .paper-signin__alike {
+  width: 100%;
+  max-width: 20em;
+}

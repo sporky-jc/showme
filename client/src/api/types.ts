@@ -19,9 +19,11 @@ export type {
   OwnerSettingsBody,
   ReviewBody,
   ReviewerSwitchBody,
+  TapBody,
   UndoBody,
   // what it reads back
   Author,
+  DeviceKids,
   Family,
   FamilyKid,
   FamilyRoster,

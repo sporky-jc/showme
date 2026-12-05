@@ -1,5 +1,6 @@
 import axios from "axios";
 import type {
+  DeviceKids,
   Family,
   FamilyRoster,
   EditSentenceBody,
@@ -22,6 +23,7 @@ import type {
   ReviewTipId,
   SentenceLikes,
   SentenceWithAuthor,
+  TapBody,
   Technique,
   TellSentence,
   UndoAnswer,
@@ -53,6 +55,15 @@ export const loginUser = (token: string, signUp = false) =>
 export const findFamily = (code: string) => API.post<FamilyRoster>("/auth/class", { code });
 export const kidSignIn = (code: string, kidId: string, secret: string) =>
   API.post("/auth/kid", { code, kidId, secret } satisfies KidLoginBody);
+
+// "Who's writing?": the kids this device knows (the server reads the
+// device's cookie; the page can't), and the tap that gets one of them in,
+// with their secret words if their notebook is kept private
+export const fetchDeviceKids = () => API.get<DeviceKids>("/auth/device");
+export const tapKid = (kidId: string, secret?: string) =>
+  API.post("/auth/tap", (secret === undefined ? { kidId } : { kidId, secret }) satisfies TapBody);
+// "Yes, it's ours": this device knows the signed-in kid from now on
+export const rememberDevice = () => API.post("/auth/device", {});
 
 // retrieve the signed-in user's info
 export const fetchUser = () => API.get<User>("/Login");

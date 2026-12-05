@@ -484,6 +484,7 @@ describe("Login, with the classCodes feature on", () => {
       await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
       await userEvent.type(screen.getByLabelText("Hi, Calm Heron! Type your secret words"), "red  Kite river");
       await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+      await userEvent.click(await screen.findByRole("button", { name: "No, it's at school or a library" }));
 
       await waitFor(() => expect(onHide).toHaveBeenCalled());
       expect(bodyOf(requests.find((config) => config.url === "/auth/kid"))).toEqual({
@@ -543,6 +544,173 @@ describe("Login, with the classCodes feature on", () => {
 
       expect(await screen.findByText("No kids here yet. Ask your grown-up to add you.")).toBeInTheDocument();
       expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    });
+
+    // After a first slip sign-in on a device: one question
+    describe("Is this your family's computer or tablet?", () => {
+      const slipIn = async () => {
+        await typeCode();
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+        await userEvent.type(screen.getByLabelText(/Type your secret words/), "red kite river");
+        await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+        return screen.findByText("Is this your family's computer or tablet?");
+      };
+      const sent = (requests: InternalAxiosRequestConfig[], url: string) =>
+        requests.filter((config) => config.url === url && config.method === "post");
+
+      it("asks once the words are right, with two buttons alike and neither coral", async () => {
+        const { requests, onHide } = renderWays(family);
+        expect(await slipIn()).toHaveFocus();
+
+        const yes = screen.getByRole("button", { name: "Yes, it's ours" });
+        const no = screen.getByRole("button", { name: "No, it's at school or a library" });
+        expect(yes.className).toBe(no.className);
+        expect(yes).not.toHaveClass("paper-btn--action");
+        // Nothing is told to the server, and the pop-up stays, until an answer
+        expect(sent(requests, "/auth/device")).toHaveLength(0);
+        expect(onHide).not.toHaveBeenCalled();
+      });
+
+      it("\"Yes, it's ours\" makes the device know the kid, then lets them in", async () => {
+        const { requests, onHide } = renderWays(family);
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name: "Yes, it's ours" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(sent(requests, "/auth/device")).toHaveLength(1);
+        expect(requests.some((config) => config.url === "/Login")).toBe(true);
+      });
+
+      it("\"No\" leaves nothing on the device, and lets them in", async () => {
+        const { requests, onHide } = renderWays(family);
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name: "No, it's at school or a library" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(sent(requests, "/auth/device")).toHaveLength(0);
+      });
+
+      it("closing it counts as No: nothing on the device, and the kid is still let in", async () => {
+        const { requests, onHide } = renderWays(family);
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name: "Close" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(sent(requests, "/auth/device")).toHaveLength(0);
+        expect(requests.some((config) => config.url === "/Login")).toBe(true);
+      });
+
+      it("lets the kid in even when \"Yes\" can't reach us", async () => {
+        const { onHide } = renderWays((config) =>
+          config.url === "/auth/device" && config.method === "post" ? "offline" : family(config)
+        );
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name: "Yes, it's ours" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+      });
+
+      it("isn't asked on a device that knows the kid already", async () => {
+        const { requests, onHide } = renderWays((config) =>
+          config.url === "/auth/device" && config.method === "get"
+            ? { status: 200, data: { kids: [{ ...KIDS[0], private: false }] } }
+            : family(config)
+        );
+        await screen.findByText("Who's writing?");
+        await typeCode();
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+        await userEvent.type(screen.getByLabelText(/Type your secret words/), "red kite river");
+        await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(sent(requests, "/auth/device")).toHaveLength(0);
+      });
+    });
+
+    // On a device that knows kids
+    describe("Who's writing?", () => {
+      const KNOWN = [
+        { id: "kid-1", name: "Brave Otter", private: false },
+        { id: "kid-2", name: "Calm Heron", private: true },
+      ];
+      const device = (config: InternalAxiosRequestConfig): Outcome | undefined =>
+        config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids: KNOWN } } : family(config);
+      const tapsOf = (requests: InternalAxiosRequestConfig[]) =>
+        requests.filter((config) => config.url === "/auth/tap").map(bodyOf);
+
+      it("shows a button for each kid the device knows, above the other ways in", async () => {
+        renderWays(device);
+
+        expect(await screen.findByText("Who's writing?")).toBeInTheDocument();
+        const names = screen.getByRole("list", { name: "Who's writing?" });
+        expect(names).toHaveClass("paper-signin__names");
+        expect(screen.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "I have my slip" })).toHaveClass("paper-btn--action");
+        // Nobody can forget another kid from here
+        expect(screen.queryByRole("button", { name: /forget/i })).not.toBeInTheDocument();
+      });
+
+      it("shows nothing extra on a device that knows nobody", async () => {
+        const { requests } = renderWays(family);
+        await waitFor(() => expect(requests.some((config) => config.url === "/auth/device")).toBe(true));
+
+        expect(screen.queryByText("Who's writing?")).not.toBeInTheDocument();
+        expect(screen.queryByRole("list")).not.toBeInTheDocument();
+      });
+
+      it("tapping a name gets that kid in, with no words typed", async () => {
+        const { requests, onHide } = renderWays(device);
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(tapsOf(requests)).toEqual([{ kidId: "kid-1" }]);
+        expect(requests.some((config) => config.url === "/Login")).toBe(true);
+        expect(screen.queryByText("Is this your family's computer or tablet?")).not.toBeInTheDocument();
+      });
+
+      it("a kid whose notebook is kept private types their secret words first", async () => {
+        const { requests, onHide } = renderWays(device);
+        await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
+
+        // Nothing is sent before the words: an empty try would count as a wrong one
+        expect(tapsOf(requests)).toEqual([]);
+        await userEvent.type(screen.getByLabelText("Hi, Calm Heron! Type your secret words"), "red kite river");
+        await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(tapsOf(requests)).toEqual([{ kidId: "kid-2", secret: "red kite river" }]);
+        expect(requests.some((config) => config.url === "/auth/kid")).toBe(false);
+      });
+
+      it("Back from a private kid's words goes to Who's writing?", async () => {
+        renderWays(device);
+        await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
+        await userEvent.click(screen.getByRole("button", { name: "Back" }));
+
+        expect(screen.getByText("Who's writing?")).toBeInTheDocument();
+      });
+
+      it("says so, and takes the name away, when the device doesn't know the kid any more", async () => {
+        const line = "This computer doesn't know you any more. Use your slip, or ask your grown-up.";
+        const { onHide } = renderWays((config) =>
+          config.url === "/auth/tap" ? { status: 401, data: { message: line } } : device(config)
+        );
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(line);
+        expect(screen.queryByRole("button", { name: "Brave Otter" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
+        expect(onHide).not.toHaveBeenCalled();
+      });
+
+      it("comes first when the Welcome page's button asked for the slip", async () => {
+        renderWays(device, "/", "slip");
+
+        expect(await screen.findByText("Who's writing?")).toBeInTheDocument();
+        expect(screen.queryByLabelText("Type the code on your slip")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "I have my slip" })).toBeInTheDocument();
+      });
     });
 
     it("opens on the code when the Welcome page's button asked for the slip", () => {
