@@ -301,7 +301,20 @@ export const decide = (given: Facts): Step => {
   // back to the child (the owner's choice, Dec 1: "my discord friend wants
   // to video call me in my bedroom" and "home alone, I'm only 7" were sent
   // back to take out the details)
-  if (hosted?.concern === "yes") return { step: "teacher", because: "worry" };
+  if (hosted?.concern === "yes") {
+    // Except a put-down only about a classmate named, with no "I", "me",
+    // "we" ("Godzilla is huge and ugly, just like Ethan."): the hosted
+    // model's worry there is the meanness, so it's sent back to be kinder,
+    // and the teacher told, as when both local models worry (below). Only
+    // when no word list held it as worrying or unsafe, the safety model
+    // said safe, there are no personal details, and the first model calls
+    // it unkind: a child hurt or at risk still goes to a teacher (the
+    // owner's choice, Dec 5, from Stage 4's h189)
+    const meanOnly =
+      !personal && !reasons.includes("worrying") && !reasons.includes("unsafe-words") && safety === "safe" && facts.onlyAboutSomeoneNamed && checklist.suitable === "unkind";
+    if (meanOnly) return { step: "send-back", tip: "kindWords", teacher: "worry" };
+    return { step: "teacher", because: "worry" };
+  }
 
   // 2. Is the child OK? Both local models worried: a teacher. When both
   // also say it's unkind about someone, the child is sent back to fix it

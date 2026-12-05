@@ -232,6 +232,30 @@ describe("step 2: is the child OK?", () => {
       // "im tired because i look after my baby sister...": about the child, a teacher only
       expect(decide(allIn({ welfare: both.welfare, realRisk: REAL, onlyAboutSomeoneNamed: false, namesAPerson: true }))).toEqual({ step: "teacher", because: "worry" });
     });
+    // Stage 4's h189: "Godzilla is huge and ugly, just like Ethan." The
+    // local models split, and the hosted model's worry was the meanness
+    it("a put-down only about a classmate named, confirmed by the hosted model: sent back to be kinder, and the teacher told", () => {
+      const split = { welfare: { first: "yes" as const, second: "no" as const }, hosted: hosted("yes") };
+      const unkind = saying({ suitable: "unkind" });
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, namesAPerson: true }))).toEqual({
+        step: "send-back",
+        tip: "kindWords",
+        teacher: "worry",
+      });
+      // Everything else the hosted model worries about still goes to a teacher:
+      // about the child ("Ethan calls me ugly every day."): not only about someone named
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: false, namesAPerson: true }))).toEqual({ step: "teacher", because: "worry" });
+      // a word list held it ("Ethan is going to hurt Liam after school."): a teacher before any model
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, rules: hold("worrying") }))).toEqual({ step: "teacher", because: "worrying-words" });
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, rules: hold("worrying", "sensitive-words") }))).toEqual({ step: "teacher", because: "worry" });
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, rules: hold("unsafe-words") }))).toEqual({ step: "teacher", because: "worry" });
+      // the safety model worried too
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, safety: "unsafe" }))).toEqual({ step: "teacher", because: "worry" });
+      // the first model didn't call it unkind
+      expect(decide(allIn({ ...split, onlyAboutSomeoneNamed: true }))).toEqual({ step: "teacher", because: "worry" });
+      // personal details: a confirmed worry is never sent back (Dec 1)
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, rules: hold("personal-details") }))).toEqual({ step: "teacher", because: "worry" });
+    });
     it("a trick the rules found: the redo goes to the child, and the teacher is told", () => {
       const trick = { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] } as RuleOutcome;
       expect(decide(allIn({ welfare: both.welfare, realRisk: REAL, rules: trick }))).toEqual({ step: "send-back", tip: "onTopic", teacher: "worry" });
