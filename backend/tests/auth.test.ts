@@ -254,9 +254,10 @@ describe("POST /auth (exchange a Google ID token for our JWT)", () => {
     await Profile.init(); // the unique email index is built
     await createUser({ id: googlePayload.sub, email: googlePayload.email, firstName: "Lin" });
     // This request looked before the other one saved
-    vi.spyOn(Profile, "findOne").mockResolvedValueOnce(null as never);
+    const looked = vi.spyOn(Profile, "findOne").mockResolvedValueOnce(null as never);
 
     const res = await request(app).post("/auth").send({ token: "t" });
+    looked.mockRestore();
 
     expect(res.status).toBe(200);
     expect(decode(tokenFromLogin(res)).id).toBe(googlePayload.sub);
