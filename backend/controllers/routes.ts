@@ -302,10 +302,13 @@ export const markRefresherSeen = async (req: Request, res: Response) => {
 };
 
 export const logoutUser = async (req: Request, res: Response) => {
-  // Always tell the browser to delete its cookie: even if the token was
-  // missing or already expired, and even if cancelling it below fails. The
-  // options must match the ones it was set with.
-  res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+  // Tell the browser to delete its cookie whenever the request brings one:
+  // even if the token in it has expired, and even if cancelling it below
+  // fails. The options must match the ones it was set with. A request with
+  // no session cookie has nothing to delete, and that is what a form on
+  // another website sends (the browser keeps the cookie back, sameSite:
+  // "lax"), so another site can't sign a visitor out.
+  if (req.cookies?.[SESSION_COOKIE]) res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
   try {
     // If the request carries the user's current login, bump their token
     // version so that token, and every copy of it, stops working. Only the

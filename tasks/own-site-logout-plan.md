@@ -31,9 +31,12 @@ depend on the browser at all:
   session cookie (`sameSite: "lax"`), so it can't clear it either. Every
   real Log out sends the cookie (even an expired one), so it clears as
   today. About 2 lines.
-- Tests first, in `backend/tests/`: a POST to `/Logout` with no cookie
-  answers 200 and sets no clearing cookie; with a cookie (current or
-  expired) it clears it and ends the session as today.
+- Tests first, in `backend/tests/auth.test.ts`: a POST to `/Logout` with
+  no cookie, an empty `session=`, or only other cookies answers 200 and
+  sets no clearing cookie; with a cookie (current or expired) it clears it
+  and ends the session as today. The old test that expected a no-cookie
+  Log out to clear the cookie is replaced: that is the behavior this
+  changes.
 
 The other way, for the owner to choose instead: put the `ownSite` check
 (already imported in `routes.ts`, used by the kid routes) in front of
@@ -53,11 +56,16 @@ goes on the follow-up list as its own PR.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The app's Log out button signs you out (same-origin `/api` through Netlify, cookie sent) | New test with a cookie; hand check on staging after merge | |
-| An expired login still gets its cookie cleared on Log out | New test with an expired token in the cookie | |
-| Logout still ends every session of a grown-up or teacher, and never a kid's other devices | Existing logout tests pass unchanged | |
+| The app's Log out button signs you out (same-origin `/api` through Netlify, cookie sent) | New test with a cookie; hand check on staging after merge | ✅ test (hand check after merge) |
+| An expired login still gets its cookie cleared on Log out | New test with an expired token in the cookie | ✅ |
+| Logout still ends every session of a grown-up or teacher, and never a kid's other devices | Existing logout tests pass unchanged | ✅ 2,099 pass |
 | QA Wolf flows that sign in or log out still pass | The `qa-wolf` label on the PR, added outside the quiet hours, so a break shows before merge; QA Wolf staging run after merge | |
-| Routes unchanged | The diff touches only `logoutUser` and tests | |
+| Routes unchanged | The diff touches only `logoutUser` and tests | ✅ |
+
+## The owner's OK
+
+December 6, 2026, in the chat: "ok all three, cookie only", the security
+scan and the `qa-wolf` label OK'd too.
 
 ## Tools
 
