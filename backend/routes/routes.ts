@@ -24,7 +24,7 @@ import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewer
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
 import { addKid, forgetKidDevices, getFamilies, getKidSecret, renameKid, renewFamilyCode, renewKidSecret, setKidPrivate } from "../controllers/classes.js";
 import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
-import { testLogin } from "../controllers/testLogin.js";
+import { testLogin, testLoginDoor } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
 import workerKey from "../middlewares/workerKey.js";
 import {
@@ -70,7 +70,7 @@ router.get("/features", (req, res) => {
 
 router.post("/auth", googleAuth); // Google authentication route
 // Login for automated browser tests; only works on staging (see controllers/testLogin.ts)
-router.post("/auth/test", testLoginRateLimit, testLogin);
+router.post("/auth/test", testLoginDoor, testLoginRateLimit, testLogin);
 
 // A kid signs in with their slip (controllers/kidLogin.ts): the family's
 // code, then their name and secret words. Only while the classCodes feature
