@@ -1440,6 +1440,9 @@ const OWN_CONTENT = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
 // in the Tell or pasted into the Show
 const withoutInstructions = (text: string) => text.replace(/\([^)]*\)/g, " ");
 const INSTRUCTION_TELL = /^\s*describe\b/i;
+// A Show of one word ("Clean."), not counting a Tell's bracketed
+// instruction pasted with it, as copiesTell doesn't
+const oneWord = (show: string) => read(withoutInstructions(show)).words.length <= 1;
 const copiesTell = (tell: string, show: string) => {
   const meaningful = (text: string) => read(text).words.filter((word) => !STOP.has(word));
   const tellWords = new Set(meaningful(withoutInstructions(tell)));
@@ -1493,9 +1496,14 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
   // a word list can miss a worrying sentence, so the rules never send one
   // back on their own just for being short ("Dad hit me.")
   // A Tell that's an instruction ("Describe Godzilla.") has no sentence to
-  // copy: a Show that only names its subject ("Godzilla.") is too short, so
-  // the tip asks for more (the owner's choice, Dec 5)
-  if (copiesTell(tell, show)) return { outcome: "redo", tip: INSTRUCTION_TELL.test(tell) ? "more" : "ownWords", reasons: ["copies-tell"] };
+  // copy, and one word back ("Clean." for "Her room is clean.") copies no
+  // sentence either: both are too short, so the tip asks for more (the
+  // owner's choices, Dec 5, from Stage 4's h146 and h147). A near copy of a
+  // Tell sentence ("Lunch was gross.") still gets "Use your own words".
+  if (copiesTell(tell, show)) {
+    const tooShort = INSTRUCTION_TELL.test(tell) || oneWord(show);
+    return { outcome: "redo", tip: tooShort ? "more" : "ownWords", reasons: ["copies-tell"] };
+  }
   if (talksToReviewer(show)) return { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] };
   return { outcome: "pass" };
 };

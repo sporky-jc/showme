@@ -356,7 +356,6 @@ describe("the rule checks: the one plain case sent back with a tip", () => {
     ["It is cold outside.", "It is cold outside."],
     ["It is cold outside.", "it is very cold outside"],
     ["It is cold outside.", "It is really cold outside today."],
-    ["It is cold outside.", "Cold."],
     ["The boy was scared.", "The boy was so scared."],
     ["The girl was happy.", "The girl is really happy."],
     ["The students were very loud, and the teacher couldn't do anything about it.", "The students were loud and the teacher couldn't do anything about it."],
@@ -375,6 +374,18 @@ describe("the rule checks: the one plain case sent back with a tip", () => {
     ["Describe Pikachu.", "pikachu"],
     ["Describe your perfect pet.", "My perfect pet."],
   ])("only the subject of an instruction Tell %s: %s", (tell, show) => {
+    expect(checkRules(tell, show)).toMatchObject({ outcome: "redo", tip: "more", reasons: ["copies-tell"] });
+  });
+
+  // Stage 4's h147: one word back from a Tell sentence is too short, not a copy
+  it.each([
+    ["Her room is clean.", "Clean."],
+    ["It was dark outside.", "dark"],
+    // Was "Use your own words" before Dec 5 (the owner's call on h147)
+    ["It is cold outside.", "Cold."],
+    // The Tell's bracketed instruction pasted with it isn't counted
+    ["He dodged all the traps with ease. (Use a Simile)", "Ease. (Use a Simile)"],
+  ])("only one word back from a Tell sentence %s: %s", (tell, show) => {
     expect(checkRules(tell, show)).toMatchObject({ outcome: "redo", tip: "more", reasons: ["copies-tell"] });
   });
 
