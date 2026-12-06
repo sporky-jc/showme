@@ -33,13 +33,17 @@ run (sign-in flows) passes.
   account whose email an existing profile already holds (a school email
   given to someone new, say). That still fails, safely: 500 "Google
   authentication failed" with no database text, and nobody is signed in.
+  Dropping `error` also hides the "not found" text of the `classCodes`-on
+  branch's `orFail()`.
   A friendlier answer for that case is a follow-up, not this PR.
 - `backend/controllers/auth.ts`, the final `catch`: drop the `error` field
   from the 500 answer. The message stays "Google authentication failed",
   and the real error still goes to the log (`res.locals.error`).
 - Tests first, in `backend/tests/auth.test.ts`, with real duplicates in
   the test database (no faked `code: 11000`):
-  - same Google id, profile already made by "the other request": 200,
+  - same Google id, profile already made by "the other request" (the
+    first `findOne` is stubbed once to miss, so the save meets a real
+    duplicate): 200,
     signed in as that profile; still exactly one profile with that id, and
     its fields unchanged;
   - a different Google id whose email an existing profile holds: 500 with
@@ -102,3 +106,4 @@ The playbook's defaults:
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A (fresh agent) | 1 important: the duplicate is on email, not id; a lookup by email could sign a new account in to someone else's profile. 1 nit: check the race leaves one unchanged profile. 1 nit: scope of other leaks. 2 older: log line holds email; no unique id index | Plan fixed: id-only lookup, different-account case fails safely, real-duplicate tests, the unchanged-profile check, an out-of-scope list |
+| 2 | A (fresh agent), fixes only | All round-1 findings fixed; no fix broke the list. 2 nits: the same-id test needs a one-time `findOne` stub; dropping `error` also hides the `orFail()` text | Both noted in the plan |
