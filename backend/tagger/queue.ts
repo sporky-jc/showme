@@ -1,6 +1,6 @@
 // Runs the sense tagger (tagger.ts) on approved sentences that don't have
 // highlights for their current words yet, a few each run, newest first.
-// Run every 10 minutes by the scheduled function in index.ts, whether or not
+// Run every 10 minutes (every other run) by the scheduled function in index.ts, whether or not
 // Scribbles is on. Stage A of tasks/sense-words-plan.md.
 //
 // Stays free: at most TAGS_PER_RUN sentences a run, and it stops for the day

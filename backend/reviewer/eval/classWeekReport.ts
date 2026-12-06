@@ -39,7 +39,7 @@ export interface TryResult {
 
 // Where a settled try's time went, in minutes, read from its line's own
 // records. The five parts add up to the whole, written to decided:
-// - toLine: written, to put in line (the line keeper, every 10 minutes)
+// - toLine: written, to put in line (the line keeper, every 5 minutes since Dec 6)
 // - firstRound: in line, to the last of the local models' first questions
 //   (safety; the welfare question; the first model's checklist): waiting
 //   for the worker, loading models and reading, which the records can't

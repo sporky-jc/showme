@@ -241,7 +241,7 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
 // A reader failed on these words: counted. For a local reader, its claim
 // becomes a rest of COOL_DOWN_MS (a claim no worker can take), and a
 // failure while it rests doesn't count. The hosted reader is the backend's
-// own, asked every 10 minutes: counted, and its claim freed, as before.
+// own, asked every 10 minutes (reviewer/tick.ts): counted, and its claim freed, as before.
 export const recordFailure = (line: Id, reader: LineReader, now = new Date()) => {
   const claim = claimField(reader);
   if (reader === "hosted") {

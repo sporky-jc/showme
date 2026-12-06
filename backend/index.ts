@@ -14,6 +14,7 @@ import { keepLine } from "./reviewer/line.js";
 import { askHosted } from "./reviewer/hosted.js";
 import { watchLine, watchLogEntry } from "./reviewer/watch.js";
 import { reviewerSetup } from "./reviewer/settings.js";
+import { isFullTick } from "./reviewer/tick.js";
 import { tagApprovedSentences } from "./tagger/queue.js";
 import { taggerSetup } from "./tagger/settings.js";
 import { readOwnerSettings } from "./models/ownerSettings.js";
@@ -53,7 +54,9 @@ export const apiv2 = onRequest(
   app
 );
 
-// Every 10 minutes: the watch, the sense tagger, then Scribbles the reviewer.
+// Every 5 minutes: the review line moves. Every other run (every 10
+// minutes, reviewer/tick.ts), first the watch and the sense tagger, and
+// after the line, the hosted model and the old reviewer.
 //
 // Scribbles the reviewer: suggestions for the sentences
 // waiting for the teacher (reviewer/queue.ts). It does nothing unless
@@ -63,7 +66,7 @@ export const apiv2 = onRequest(
 // it (free for up to 3 schedules per billing account).
 export const reviewer = onSchedule(
   {
-    schedule: "every 10 minutes",
+    schedule: "every 5 minutes",
     region: "us-central1",
     memory: "256MiB",
     timeoutSeconds: 300,
@@ -72,12 +75,13 @@ export const reviewer = onSchedule(
     // A missed run is simply picked up by the next one
     retryCount: 0,
   },
-  async () => {
+  async (event) => {
+    const full = isFullTick(event.scheduleTime);
     // The watch first (reviewer/watch.ts), on its own: one log line each
     // run, which Google Cloud Monitoring alerts on
     // (docs/scribbles-watch-alerts.md). Before anything else, so a failure
     // later in this run can't stop it. Only where the review line runs.
-    if (reviewerSetup().mode === "suggest" && process.env.WORKER_KEY) {
+    if (full && reviewerSetup().mode === "suggest" && process.env.WORKER_KEY) {
       try {
         const { level, message, fields } = watchLogEntry(await watchLine());
         logger[level](message, fields);
@@ -94,7 +98,7 @@ export const reviewer = onSchedule(
     // new sentence after 45 seconds. Scribbles gets the rest of its 240.
     const started = Date.now();
     const tagger = taggerSetup();
-    if (tagger && (await readOwnerSettings()).senseTagger) {
+    if (full && tagger && (await readOwnerSettings()).senseTagger) {
       const { tagged, unreadable, gaveUp, stopped, detail } = await tagApprovedSentences(tagger);
       if (tagged > 0 || stopped) {
         logger.info(
@@ -116,13 +120,15 @@ export const reviewer = onSchedule(
       // What the line needs from the hosted model, within its allowance
       // (reviewer/hosted.ts): contact details hidden, worries first
       const { CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_AI_TOKEN: token } = process.env;
-      if (accountId && token) {
+      if (full && accountId && token) {
         const hosted = await askHosted({ accountId, token });
         if (hosted.asked > 0 || hosted.held > 0 || hosted.stopped) {
           logger.info(`Review line, hosted model: ${hosted.asked} asked, ${hosted.saved} answered, ${hosted.held} held back, ${hosted.hidden} contact details hidden${hosted.stopped ? `, stopped: ${hosted.stopped}` : ""}`);
         }
       }
     }
+    // The old reviewer, every other run too
+    if (!full) return;
     // No new review starts after 240 seconds (RUN_DEADLINE_MS), well inside
     // the 300 above
     const { reviewed, stopped } = await reviewWaitingSentences(setup, {
