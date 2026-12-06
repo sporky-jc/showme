@@ -22,7 +22,10 @@ import {
   User,
 } from "../contract/api.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
+import { readSuggestionSource } from "../models/reviewerSwitch.js";
+import { lineSuggestionsFor } from "../reviewer/lineSuggestions.js";
 import { ReviewDecision } from "../models/reviewDecisions.js";
+import { newWordsUpdate, saveDecision } from "../models/sentenceWrites.js";
 import { logger } from "firebase-functions/logger";
 import { aiHighlightsShown } from "../models/ownerSettings.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
@@ -33,8 +36,10 @@ import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
 import tellList, { tellForTitle } from "../public/tellList.js";
 import { readSession } from "../middlewares/auth.js";
+import { forSelf } from "./auth.js";
 import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 import { answer } from "../utils/answer.js";
+import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
 import { firstProblem, messageOf } from "../utils/errors.js";
 import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 
@@ -106,6 +111,14 @@ const gallerySentences = async () => {
 const isDuplicateKey = (error: unknown) =>
   typeof error === "object" && error !== null && (error as { code?: unknown }).code === 11000;
 
+// What a save is told when the page it came from belongs to someone other
+// than who is signed in (POST and PATCH /MyPage)
+export const WRONG_WRITER = "Someone else is signed in here now.";
+// Whether a save may go ahead: it says who it is from, and that is who is
+// signed in. A kid's save must say it; anyone else's may.
+const fromSignedIn = (from: string | undefined, user: { id: string; role?: string | null }) =>
+  from === undefined ? user.role !== "kid" : from === user.id;
+
 // What a second sentence for the same day is told (POST /MyPage)
 export const DAY_ALREADY_WRITTEN =
   "You already wrote a sentence for this day. Edit that one instead.";
@@ -133,6 +146,9 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
+    if (!fromSignedIn(body.data.from, user)) {
+      return res.status(403).json({ message: WRONG_WRITER, wrongWriter: true });
+    }
 
     // One sentence per student per day: a second one for the same day is
     // refused, so a student changes a day's sentence by editing it (PATCH).
@@ -142,6 +158,11 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
     // ($eq: the title is already a checked day, and this says so to the query)
     if (await Sentence.exists({ GID: user.id, title: { $eq: title } })) {
       return res.status(409).json({ message: DAY_ALREADY_WRITTEN });
+    }
+
+    // A kid's daily writing budget (models/writingBudget.ts)
+    if (!(await spendSave(user))) {
+      return res.status(429).json({ message: BUDGET_SPENT });
     }
 
     // When User creates a new show sentence. Two requests for the same day
@@ -186,32 +207,26 @@ export const editUserSentence = async (req: Request, res: Response) => {
     // any Tell a request supplied before the server looked it up itself.
     // (An older sentence whose title isn't a day keeps the Tell it has.)
     const tell = tellForTitle(title);
+    // An edit counts towards a kid's daily writing budget too
+    // (models/writingBudget.ts). Only an edit of a sentence that is there.
+    const writer = await Profile.findOne({ id: req.userId }, "id role classId");
+    if (!writer || !fromSignedIn(body.data.from, writer)) {
+      return res.status(403).json({ message: WRONG_WRITER, wrongWriter: true });
+    }
+    if (
+      writer.role === "kid" &&
+      (await Sentence.exists({ GID: writer.id, title: { $eq: title } })) &&
+      !(await spendSave(writer))
+    ) {
+      return res.status(429).json({ message: BUDGET_SPENT });
+    }
     // Replace it in one write: reading it, changing it and saving it would
     // leave a gap in which a reviewer's approval could land and then stay on
-    // the new words (Mongoose saves only the fields it sees change). It goes
-    // back to waiting, with a new date (so a reviewer's page showing the old
-    // words is now out of date, see ReviewBody), and its likes start again
-    // from the 1 like for passing review once approved (see
-    // controllers/likes.ts): they were for the old text. So does its tip:
-    // it was about the old words.
+    // the new words (Mongoose saves only the fields it sees change). What it
+    // sets: models/sentenceWrites.ts.
     const updateSentence = await Sentence.findOneAndUpdate(
       { GID: req.userId, title: title },
-      {
-        $set: {
-          show,
-          ...(tell === undefined ? {} : { tell }),
-          createdAt: new Date(),
-          toRedo: false,
-          approved: false,
-          likedBy: [],
-        },
-        // ... and when the reviewer last tried and failed (its new words go
-        // in line with the other new sentences, reviewer/queue.ts)
-        // ... and when a teacher decided it: it's waiting again
-        // ... and its look: it waits to be approved again
-        // ... and its sense highlights: found again once it's re-approved
-        $unset: { tip: "", lastTriedAt: "", decidedAt: "", look: "", senseTags: "", taggedShow: "" },
-      },
+      newWordsUpdate(show, tell),
       { new: true }
     );
 
@@ -279,7 +294,7 @@ export const markRefresherSeen = async (req: Request, res: Response) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    answer(res, 200, User, user);
+    answer(res, 200, User, forSelf(user));
   } catch (error) {
     res.locals.error = error;
     res.status(500).json({ message: messageOf(error) });
@@ -302,7 +317,10 @@ export const logoutUser = async (req: Request, res: Response) => {
     if (session) {
       const version = session.v ?? 0;
       await Profile.updateOne(
-        { id: session.id, tokenVersion: version === 0 ? { $in: [0, null] } : version },
+        // Never a kid's: kids share devices, and one kid leaving one device
+        // mustn't sign them out of the others (only their grown-up can do
+        // that). For a kid, this only clears the cookie above.
+        { id: session.id, role: { $ne: "kid" }, tokenVersion: version === 0 ? { $in: [0, null] } : version },
         { $inc: { tokenVersion: 1 } }
       );
     }
@@ -324,7 +342,7 @@ export const getUserInfo = async (req: Request, res: Response) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    answer(res, 200, User, user);
+    answer(res, 200, User, forSelf(user));
   } catch (error) {
     res.locals.error = error;
     res.status(500).json({ message: messageOf(error) });
@@ -349,6 +367,12 @@ const reviewQueue = (adminId: string | undefined) => ({
 // isn't shown: it's about the old words.
 const reviewQueueFor = async (adminId: string | undefined) => {
   const queue = await sentencesWithAuthorNames(reviewQueue(adminId));
+  // The review line's suggestions instead, when the Teacher page's switch
+  // or the deploy's default says so (models/reviewerSwitch.ts)
+  if ((await readSuggestionSource()).now === "line") {
+    const fromLine = await lineSuggestionsFor(queue);
+    return queue.map((sentence) => ({ ...sentence.toObject(), suggestion: fromLine.get(String(sentence._id)) }));
+  }
   const suggestions = await ReviewSuggestion.find(
     { sentence: { $in: queue.map((sentence) => sentence._id) } },
     // Not who decided, when, or what each provider answered (`attempts`, the
@@ -395,10 +419,14 @@ type SavedSuggestion = { sentence: Types.ObjectId; show: string; verdict: Verdic
 // (models/sentences.ts), and their suggestions through the one on sentence
 // and show (models/reviewSuggestions.ts).
 const reviewCountsFor = async (adminId: string | undefined) => {
-  const queue = await Sentence.find(reviewQueue(adminId), { _id: 1, show: 1 }).lean<
-    { _id: Types.ObjectId; show: string }[]
+  const queue = await Sentence.find(reviewQueue(adminId), { _id: 1, tell: 1, show: 1 }).lean<
+    { _id: Types.ObjectId; tell: string; show: string }[]
   >();
   if (queue.length === 0) return { checkIn: 0, waiting: 0 };
+  if ((await readSuggestionSource()).now === "line") {
+    const fromLine = await lineSuggestionsFor(queue);
+    return { checkIn: [...fromLine.values()].filter((s) => s.reasons.includes("worrying")).length, waiting: queue.length };
+  }
   const worrying = await ReviewSuggestion.find(
     { sentence: { $in: queue.map((s) => s._id) }, reasons: { $eq: "worrying" } },
     { _id: 0, sentence: 1, show: 1 }
@@ -493,49 +521,15 @@ export const updatePendingApprovalSentences = async (
       return res.status(409).json({ message: REVIEW_STALE });
     }
 
-    // One write, matching the stored date exactly as stored (the database
-    // driver, unlike Mongoose, doesn't turn text dates into real ones), so
-    // nothing can change the sentence between the check above and the update
-    const { matchedCount } = await Sentence.collection.updateOne(
-      {
-        _id: new Types.ObjectId(sentence._id),
-        ...(isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {}),
-        approved: false,
-        toRedo: false,
-        createdAt: stored.createdAt ?? { $exists: false },
-        // The words read above are the words decided on (recorded below)
-        show: stored.show,
-      },
-      // approve (with the praise tip), or "redo" (with the tip the reviewer
-      // chose, or none), the only other decision the contract allows
-      // (and when, for the Teacher page's recent decisions). A "redo" counts
-      // one more send-back for this sentence (redoCount, models/sentences.ts).
-      status === "approve"
-        ? { $set: { approved: true, toRedo: false, tip: PRAISE, decidedAt: new Date() } }
-        : tip
-          ? { $set: { approved: false, toRedo: true, tip, decidedAt: new Date() }, $inc: { redoCount: 1 } }
-          : {
-              $set: { approved: false, toRedo: true, decidedAt: new Date() },
-              $unset: { tip: "" },
-              $inc: { redoCount: 1 },
-            }
-    );
-    if (matchedCount === 0) {
+    // One write, matching the stored date and words exactly as read, then
+    // the decision's record for the shadow report (models/sentenceWrites.ts)
+    const saved = await saveDecision({ _id: sentence._id, createdAt: stored.createdAt, show: stored.show }, status, tip, {
+      only: isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {},
+      onRecordError: (error) => logger.warn(`Could not record a teacher's decision: ${messageOf(error)}`, { sentence: sentence._id }),
+    });
+    if (!saved) {
       // It changed between the check and the update
       return res.status(409).json({ message: REVIEW_STALE });
-    }
-
-    // Kept for the shadow report (models/reviewDecisions.ts). The decision
-    // has already been made, so a failure here is only logged.
-    try {
-      await ReviewDecision.create({
-        sentence: sentence._id,
-        show: stored.show,
-        status,
-        tip: status === "approve" ? PRAISE : (tip ?? null),
-      });
-    } catch (error) {
-      logger.warn(`Could not record a teacher's decision: ${messageOf(error)}`, { sentence: sentence._id });
     }
 
     // send back the updated queue, newest first

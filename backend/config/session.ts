@@ -22,3 +22,18 @@ export const jwtSecret = (): string => {
   if (!secret) throw new Error("JWT_SECRET is not set");
   return secret;
 };
+
+// The device cookie (controllers/kidLogin.ts): the kids this device knows.
+// Each entry is a kid's id and a long random key made for this device, and
+// nothing else. It is no login: the server checks the key against the
+// kid's own list of devices each time a name is tapped, and that list says
+// how long the entry lasts. The cookie itself is kept as long as browsers
+// allow, and sent again each time it changes.
+export const DEVICE_COOKIE = "device";
+export const DEVICE_COOKIE_SECONDS = 400 * 24 * 60 * 60;
+// A device knows this many kids at most; a kid is known by this many devices
+export const MAX_DEVICE_KIDS = 8;
+export const MAX_KID_DEVICES = 10;
+// How long a device keeps knowing a kid after its last use: a year if a
+// grown-up set it up, 30 days if the kid said "Yes, it's ours"
+export const DEVICE_DAYS = { grownUp: 365, kid: 30 } as const;

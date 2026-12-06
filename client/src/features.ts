@@ -9,7 +9,7 @@ import type { RootState } from "./reducers/types";
 
 export type Feature = keyof Features;
 
-export const NO_FEATURES: Features = { senseHighlights: false, senseCoach: false };
+export const NO_FEATURES: Features = { senseHighlights: false, senseCoach: false, classCodes: false };
 
 // Whether a feature is on. Use it to decide what a page shows:
 //   const coach = useFeature("senseCoach");

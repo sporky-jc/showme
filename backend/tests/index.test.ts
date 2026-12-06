@@ -14,11 +14,11 @@ describe("deployed functions", () => {
     expect(Object.keys(exported).sort()).toEqual(["apiv2", "reviewer"]);
   });
 
-  it("runs the reviewer every 10 minutes, one run at a time, in us-central1", () => {
+  it("runs the reviewer every 5 minutes, one run at a time, in us-central1", () => {
     const { reviewer } = exported;
     expect(reviewer.__endpoint.platform).toBe("gcfv2");
     expect(reviewer.__endpoint.region).toEqual(["us-central1"]);
-    expect(reviewer.__endpoint.scheduleTrigger).toMatchObject({ schedule: "every 10 minutes" });
+    expect(reviewer.__endpoint.scheduleTrigger).toMatchObject({ schedule: "every 5 minutes" });
     expect(reviewer.__endpoint.maxInstances).toBe(1);
   });
 

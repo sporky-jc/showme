@@ -1,7 +1,8 @@
 import type { Request, Response } from "express";
 import { TECHNIQUES, TestLoginBody } from "../contract/api.js";
-import Profile from "../models/profile.js";
+import Profile, { type Role } from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
+import Class from "../models/class.js";
 import { messageOf } from "../utils/errors.js";
 import { startSession } from "./auth.js";
 import { isValidTestPass } from "../utils/testPass.js";
@@ -41,6 +42,7 @@ export {
 // one a test uses; only the id and email (built from the role) differ
 interface TestAccount {
   id: string;
+  role: Role;
   firstName: string;
   lastName: string;
   email: string;
@@ -52,6 +54,19 @@ const testStudent = (role: string): TestAccount => ({
   firstName: "Test",
   lastName: "Student",
   email: `test-${role}@showme.test`,
+  role: "googleStudent",
+  isAdmin: false,
+});
+
+// A test parent, for My kids and the screens kids get in by. A grown-up who
+// isn't a teacher. The kids it adds are test accounts too (their ids start
+// "test-kid-", config/kidAccounts.ts), and `fresh: true` removes them all.
+const testParent = (role: string): TestAccount => ({
+  id: `${TEST_ACCOUNT_PREFIX}${role}`,
+  firstName: "Test",
+  lastName: "Parent",
+  email: `test-${role}@showme.test`,
+  role: "grownUp",
   isAdmin: false,
 });
 
@@ -61,6 +76,7 @@ const testAdmin = (role: string): TestAccount => ({
   firstName: "Test",
   lastName: "Admin",
   email: `test-${role}@showme.test`,
+  role: "grownUp",
   isAdmin: true,
 });
 
@@ -99,6 +115,7 @@ const TEST_ACCOUNTS: Record<string, TestAccount> = {
   // routes.ts), so it needs its own: logging out as "admin" would sign out
   // the other teacher tests running at the same time
   "admin-menu": testAdmin("admin-menu"),
+  parent: testParent("parent"),
 };
 
 // Firebase tells the code which project it's running in
@@ -167,6 +184,17 @@ export const testLogin = async (req: Request, res: Response) => {
           { likedBy: existing._id },
           { $pull: { likedBy: existing._id } }
         );
+        // A test parent starts with an empty family: its kids go, with
+        // what they wrote and the likes they gave. Only ever kids of this
+        // test account's own families.
+        const families = await Class.find({ owner: existing._id }, { _id: 1 }).lean();
+        const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) } }, { id: 1 }).lean();
+        if (kids.length > 0) {
+          await Sentence.deleteMany({ GID: { $in: kids.map((kid) => kid.id) } });
+          await Sentence.updateMany({ likedBy: { $in: kids.map((kid) => kid._id) } }, { $pull: { likedBy: { $in: kids.map((kid) => kid._id) } } });
+          await Profile.deleteMany({ _id: { $in: kids.map((kid) => kid._id) } });
+        }
+        await Class.updateMany({ owner: existing._id }, { $set: { kidCount: 0 } });
       }
     }
 

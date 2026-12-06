@@ -1,0 +1,84 @@
+// Starts Scribbles' worker. Settings come from the environment (see
+// README.md): the key from a file only its own user can read.
+import { readFileSync } from "node:fs";
+import { setTimeout as wait } from "node:timers/promises";
+import { createWorker, runForever } from "./worker.mjs";
+
+const env = process.env;
+const need = (name) => {
+  if (!env[name]) {
+    console.error(`Set ${name} (see README.md).`);
+    process.exit(1);
+  }
+  return env[name];
+};
+
+const key = readFileSync(need("WORKER_KEY_FILE"), "utf8").trim();
+if (!/^[A-Za-z0-9_-]{32,200}$/.test(key)) {
+  console.error("The key file must hold one key of 32 to 200 letters, digits, _ or -.");
+  process.exit(1);
+}
+const backend = need("BACKEND_URL");
+if (!/^https:\/\//.test(backend) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/.test(backend)) {
+  console.error("BACKEND_URL must start with https:// (the key must never travel unencrypted).");
+  process.exit(1);
+}
+
+// A wait in minutes from the environment, or the default (1 to 60)
+const minutes = (name) => {
+  if (!env[name]) return undefined;
+  const n = Number(env[name]);
+  if (!Number.isInteger(n) || n < 1 || n > 60) {
+    console.error(`${name} must be a whole number of minutes, 1 to 60.`);
+    process.exit(1);
+  }
+  return n * 60_000;
+};
+const timeouts = { question: minutes("QUESTION_TIMEOUT_MINUTES"), load: minutes("LOAD_TIMEOUT_MINUTES") };
+
+// Ids and outcomes only, never a child's words
+const log = (entry) => console.log(JSON.stringify({ at: new Date().toISOString(), ...entry }));
+
+let stopping = false;
+const controller = new AbortController();
+const worker = createWorker({
+  backend,
+  key,
+  name: env.WORKER_NAME || "vm",
+  ollama: env.OLLAMA_URL || "http://127.0.0.1:11434",
+  timeouts,
+  models: {
+    safety: env.SAFETY_MODEL || "llama-guard3:8b",
+    first: env.FIRST_MODEL || "gemma4:e4b",
+    second: env.SECOND_MODEL || "qwen3.5:9b",
+  },
+  log,
+});
+
+// On stop, free the claims first (a model may be mid-answer for minutes,
+// longer than the system waits before it kills the worker), then leave.
+// The answer being worked on is dropped; its sentence is read again.
+// A second signal leaves at once.
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.on(signal, async () => {
+    if (stopping) process.exit(1);
+    stopping = true;
+    controller.abort();
+    log({ event: "stopping" });
+    try {
+      log({ event: "released", claims: await worker.release() });
+    } catch (error) {
+      log({ event: "release-failed", message: error?.message ?? "error" });
+    }
+    log({ event: "stopped" });
+    process.exit(0);
+  });
+}
+
+log({ event: "started" });
+await runForever(worker, {
+  shouldStop: () => stopping,
+  sleep: (ms) => wait(ms, undefined, { signal: controller.signal }).catch(() => {}),
+  log,
+});
+// It only ends when stopping: the handler above frees the claims and leaves

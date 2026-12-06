@@ -24,7 +24,7 @@ const renderAbout = (user: UserState, senseCoach = false) => {
       <Where />
     </OpenLoginContext.Provider>,
     {
-      state: { user, features: { senseHighlights: false, senseCoach } },
+      state: { user, features: { senseHighlights: false, senseCoach, classCodes: false } },
       route: "/about",
     }
   );

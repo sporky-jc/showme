@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import Login from "./Login";
 import { renderWithApp } from "../test/testUtils";
-import type { Respond } from "../test/testUtils";
+import type { Outcome, Respond } from "../test/testUtils";
 
 // A pretend Google sign-in script: records what the page asks it to do.
 let google: {
@@ -204,5 +204,528 @@ describe("Login", () => {
     act(() => vi.advanceTimersByTime(1000));
 
     expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+  });
+});
+
+// With the classCodes feature on (spec/SPEC-family-sign-up.md): a grown-up
+// signs up here, and someone the site knows signs in behind a plain link.
+describe("Login, with the classCodes feature on", () => {
+  const renderWays = (
+    respond?: (config: InternalAxiosRequestConfig) => Outcome | undefined,
+    route = "/Collections",
+    start?: "slip"
+  ) => {
+    const requests: InternalAxiosRequestConfig[] = [];
+    const onHide = vi.fn();
+    renderWithApp(
+      <Routes>
+        <Route path="*" element={<><Login show start={start} onHide={onHide} /><Where /></>} />
+      </Routes>,
+      {
+        route,
+        state: { features: { senseHighlights: false, senseCoach: false, classCodes: true } },
+        respond: (config) => {
+          requests.push(config);
+          const own = respond?.(config);
+          if (own !== undefined) return own;
+          if (config.url === "/auth") return { status: 200, data: { user: { role: "grownUp", isAdmin: false } } };
+          if (config.url === "/Login") return { status: 200, data: { role: "grownUp", isAdmin: false } };
+          return 200;
+        },
+      }
+    );
+    return { requests, onHide };
+  };
+  const answerYear = async (year: string) => {
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await userEvent.type(screen.getByLabelText("What year were you born?"), year);
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  };
+  const thisYear = new Date().getFullYear();
+  const googleSays = (token = "google-id-token") =>
+    act(() => google.accounts.id.initialize.mock.calls.at(-1)![0].callback!({ credential: token, select_by: "btn" }));
+
+  beforeEach(() => window.localStorage.clear());
+
+  it("keeps the greeting and Not now, and shows no Google until it is asked for", async () => {
+    const { onHide } = renderWays();
+
+    expect(screen.getByRole("dialog", { name: "Hi! Ready to write?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I'm a grown-up" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I sign in with Google" })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    expect(google.accounts.id.prompt).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(onHide).toHaveBeenCalled();
+  });
+
+  it("asks a grown-up what year they were born before anything else", async () => {
+    renderWays();
+
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+
+    expect(screen.getByLabelText("What year were you born?")).toBeInTheDocument();
+    expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it.each([["85"], ["abcd"], ["1850"], [String(thisYear + 1)], [""]])("asks again for the year %j", async (year) => {
+    renderWays();
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    if (year) await userEvent.type(screen.getByLabelText("What year were you born?"), year);
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Type the year with four numbers, like 1985.");
+    expect(screen.getByLabelText("What year were you born?")).toBeInvalid();
+  });
+
+  it("tells someone under 18 to ask a grown-up, never shows Google, and says the same for a day", async () => {
+    const { requests } = renderWays();
+    const stored = () => JSON.stringify({ ...window.localStorage });
+
+    await answerYear(String(thisYear - 10));
+
+    expect(screen.getByText("Ask a grown-up to sign you up.")).toBeInTheDocument();
+    expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    // Nothing typed is stored or sent: only when to stop saying it
+    expect(stored()).not.toContain(String(thisYear - 10));
+    expect(Object.keys({ ...window.localStorage })).toEqual(["showme.askAGrownUpUntil"]);
+    const until = Number(window.localStorage.getItem("showme.askAGrownUpUntil"));
+    expect(until - Date.now()).toBeGreaterThan(23.9 * 60 * 60 * 1000);
+    expect(until - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
+    expect(requests.filter((r) => r.method !== "get")).toEqual([]);
+  });
+
+  it("gives the same answer on that device without asking again, until the day is up", async () => {
+    window.localStorage.setItem("showme.askAGrownUpUntil", String(Date.now() + 60_000));
+    renderWays();
+
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+
+    expect(screen.getByText("Ask a grown-up to sign you up.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("What year were you born?")).not.toBeInTheDocument();
+  });
+
+  it("asks the year again once the day is up", async () => {
+    window.localStorage.setItem("showme.askAGrownUpUntil", String(Date.now() - 1));
+    renderWays();
+
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+
+    expect(screen.getByLabelText("What year were you born?")).toBeInTheDocument();
+  });
+
+  it("shows Google to a grown-up only once the box is ticked, then signs them up and lands on My kids", async () => {
+    const { requests, onHide } = renderWays();
+
+    await answerYear("1985");
+
+    const box = screen.getByRole("checkbox", { name: "I am this child's parent or guardian" });
+    expect(box).not.toBeChecked();
+    expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    // The year is gone: nothing keeps it
+    expect(JSON.stringify({ ...window.localStorage })).toBe("{}");
+
+    await userEvent.click(box);
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    expect(google.accounts.id.prompt).not.toHaveBeenCalled();
+
+    await googleSays();
+
+    const auth = requests.find((r) => r.url === "/auth");
+    expect(JSON.parse(auth!.data)).toEqual({ token: "google-id-token", signUp: true, guardian: true });
+    expect(onHide).toHaveBeenCalled();
+    expect(screen.getByTestId("where").textContent).toBe("/MyKids");
+  });
+
+  it("takes Google away again when the box is unticked", async () => {
+    renderWays();
+    await answerYear("1985");
+    const box = screen.getByRole("checkbox");
+
+    await userEvent.click(box);
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalledTimes(1));
+    await userEvent.click(box);
+
+    expect(screen.getByText("Tick the box to go on.")).toBeInTheDocument();
+    expect(document.querySelector(".paper-signin__google")).toBeNull();
+  });
+
+  it("signs in someone the site knows through I sign in with Google, sending no sign-up", async () => {
+    const student = { role: "googleStudent", isAdmin: false, firstName: "Ada" };
+    const { requests } = renderWays((config) =>
+      config.url === "/auth" ? { status: 200, data: { user: student } } : config.url === "/Login" ? { status: 200, data: student } : undefined
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    expect(google.accounts.id.prompt).not.toHaveBeenCalled();
+    await googleSays();
+
+    expect(JSON.parse(requests.find((r) => r.url === "/auth")!.data)).toEqual({ token: "google-id-token" });
+    expect(screen.getByTestId("where").textContent).toBe("/");
+  });
+
+  it.each([
+    ["a teacher, a grown-up too, goes home", { role: "grownUp", isAdmin: true }, "/"],
+    ["a returning parent lands on My kids", { role: "grownUp", isAdmin: false }, "/MyKids"],
+  ])("%s", async (_what, user, where) => {
+    renderWays((config) =>
+      config.url === "/auth" ? { status: 200, data: { user } } : config.url === "/Login" ? { status: 200, data: user } : undefined
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    await googleSays();
+
+    expect(screen.getByTestId("where").textContent).toBe(where);
+  });
+
+  it("reads out the Got a slip? line when the account isn't known, and stays open", async () => {
+    const line = "No account yet. Grown-ups can sign up. Got a slip? Tap 'I have my slip'.";
+    const { onHide } = renderWays((config) => (config.url === "/auth" ? { status: 404, data: { message: line } } : undefined));
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    await googleSays();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(line);
+    expect(onHide).not.toHaveBeenCalled();
+    expect(screen.getByTestId("where").textContent).toBe("/Collections");
+  });
+
+  it("says so plainly when the sign-in can't reach us", async () => {
+    renderWays((config) => (config.url === "/auth" ? "offline" : undefined));
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    await googleSays();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That didn't work.");
+  });
+
+  it("goes back to the start from any step", async () => {
+    renderWays();
+
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("button", { name: "I'm a grown-up" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("button", { name: "I sign in with Google" })).toBeInTheDocument();
+  });
+
+  // A kid's way in: the code on their slip, their picked name, their words
+  describe("I have my slip", () => {
+    const KIDS = [
+      { id: "kid-1", name: "Brave Otter" },
+      { id: "kid-2", name: "Calm Heron" },
+    ];
+    const family = (config: InternalAxiosRequestConfig): Outcome | undefined => {
+      if (config.url === "/auth/class") return { status: 200, data: { kids: KIDS } };
+      if (config.url === "/Login") return { status: 200, data: { firstName: "Brave Otter", role: "kid" } };
+      return undefined;
+    };
+    const typeCode = async (code = "abcd 2345") => {
+      await userEvent.click(screen.getByRole("button", { name: "I have my slip" }));
+      await userEvent.type(screen.getByLabelText("Type the code on your slip"), code);
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    };
+    const bodyOf = (config?: InternalAxiosRequestConfig) => JSON.parse(String(config?.data));
+
+    it("is the one coral button on the first screen", () => {
+      renderWays();
+
+      const coral = screen.getAllByRole("button").filter((button) => button.classList.contains("paper-btn--action"));
+      expect(coral).toHaveLength(1);
+      expect(coral[0]).toHaveAccessibleName("I have my slip");
+      expect(screen.getAllByRole("button")[1]).toBe(coral[0]); // right after Close
+    });
+
+    it("asks for the code, then shows the family's names in two columns", async () => {
+      const { requests } = renderWays(family);
+      await typeCode();
+
+      expect(bodyOf(requests.find((config) => config.url === "/auth/class"))).toEqual({ code: "abcd 2345" });
+      expect(await screen.findByText("Tap your name")).toHaveFocus();
+      const names = screen.getByRole("list");
+      expect(names).toHaveClass("paper-signin__names");
+      expect(screen.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
+      expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    });
+
+    it("says so when no family has the code, and keeps what was typed", async () => {
+      const line = "No family has that code. Check it, then try again.";
+      renderWays((config) => (config.url === "/auth/class" ? { status: 404, data: { message: line } } : undefined));
+      await typeCode("WRONG123");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(line);
+      expect(screen.getByLabelText("Type the code on your slip")).toHaveValue("WRONG123");
+      expect(screen.getByLabelText("Type the code on your slip")).toHaveAccessibleDescription(line);
+    });
+
+    it("asks for a code before sending anything", async () => {
+      const { requests } = renderWays(family);
+      await userEvent.click(screen.getByRole("button", { name: "I have my slip" }));
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Type the code on your slip.");
+      expect(requests.some((config) => config.url === "/auth/class")).toBe(false);
+    });
+
+    it("signs the kid in with the code, the name they tapped and their secret words", async () => {
+      const { requests, onHide } = renderWays(family);
+      await typeCode();
+      await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
+      await userEvent.type(screen.getByLabelText("Hi, Calm Heron! Type your secret words"), "red  Kite river");
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+      await userEvent.click(await screen.findByRole("button", { name: "No, it's at school or a library" }));
+
+      await waitFor(() => expect(onHide).toHaveBeenCalled());
+      expect(bodyOf(requests.find((config) => config.url === "/auth/kid"))).toEqual({
+        code: "abcd 2345",
+        kidId: "kid-2",
+        secret: "red  Kite river",
+      });
+      expect(requests.some((config) => config.url === "/Login")).toBe(true);
+      expect(screen.getByTestId("where")).toHaveTextContent("/");
+    });
+
+    it("says why wrong words were refused, and how long to wait", async () => {
+      const line = "Too many tries. Wait a bit, then try again.";
+      const { onHide } = renderWays((config) =>
+        config.url === "/auth/kid" ? { status: 429, data: { message: line, waitSeconds: 90 } } : family(config)
+      );
+      await typeCode();
+      await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+      await userEvent.type(screen.getByLabelText(/Type your secret words/), "not my words");
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(`${line} You can try again in 2 minutes.`);
+      expect(screen.getByLabelText(/Type your secret words/)).toHaveValue("not my words");
+      expect(onHide).not.toHaveBeenCalled();
+    });
+
+    it("\"I forgot\" says what to do, on the code step and the words step", async () => {
+      renderWays(family);
+      await userEvent.click(screen.getByRole("button", { name: "I have my slip" }));
+      await userEvent.click(screen.getByRole("button", { name: "I forgot" }));
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Ask your grown-up. They can see your slip on My kids, or get you a number."
+      );
+
+      await userEvent.type(screen.getByLabelText("Type the code on your slip"), "ABCD2345");
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+      await userEvent.click(screen.getByRole("button", { name: "I forgot" }));
+      expect(screen.getByRole("status")).toHaveTextContent("Ask your grown-up.");
+    });
+
+    it("Back goes one step at a time, and the code is still there", async () => {
+      renderWays(family);
+      await typeCode();
+      await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(screen.getByText("Tap your name")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(screen.getByLabelText("Type the code on your slip")).toHaveValue("abcd 2345");
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(screen.getByRole("button", { name: "I'm a grown-up" })).toBeInTheDocument();
+    });
+
+    it("says so when the family has no kids yet", async () => {
+      renderWays((config) => (config.url === "/auth/class" ? { status: 200, data: { kids: [] } } : undefined));
+      await typeCode();
+
+      expect(await screen.findByText("No kids here yet. Ask your grown-up to add you.")).toBeInTheDocument();
+      expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    });
+
+    // After a first slip sign-in on a device: one question
+    describe("Is this your family's computer or tablet?", () => {
+      const slipIn = async () => {
+        await typeCode();
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+        await userEvent.type(screen.getByLabelText(/Type your secret words/), "red kite river");
+        await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+        return screen.findByText("Is this your family's computer or tablet?");
+      };
+      const sent = (requests: InternalAxiosRequestConfig[], url: string) =>
+        requests.filter((config) => config.url === url && config.method === "post");
+
+      it("asks once the words are right, with two buttons alike and neither coral", async () => {
+        const { requests, onHide } = renderWays(family);
+        expect(await slipIn()).toHaveFocus();
+
+        const yes = screen.getByRole("button", { name: "Yes, it's ours" });
+        const no = screen.getByRole("button", { name: "No, it's at school or a library" });
+        expect(yes.className).toBe(no.className);
+        expect(yes).not.toHaveClass("paper-btn--action");
+        // Nothing is told to the server, and the pop-up stays, until an answer
+        expect(sent(requests, "/auth/device")).toHaveLength(0);
+        expect(onHide).not.toHaveBeenCalled();
+      });
+
+      it("\"Yes, it's ours\" makes the device know the kid, then lets them in", async () => {
+        const { requests, onHide } = renderWays(family);
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name: "Yes, it's ours" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(sent(requests, "/auth/device")).toHaveLength(1);
+        expect(requests.some((config) => config.url === "/Login")).toBe(true);
+      });
+
+      it("\"No\" leaves nothing on the device, and lets them in", async () => {
+        const { requests, onHide } = renderWays(family);
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name: "No, it's at school or a library" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(sent(requests, "/auth/device")).toHaveLength(0);
+      });
+
+      it("closing it counts as No: nothing on the device, and the kid is still let in", async () => {
+        const { requests, onHide } = renderWays(family);
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name: "Close" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(sent(requests, "/auth/device")).toHaveLength(0);
+        expect(requests.some((config) => config.url === "/Login")).toBe(true);
+      });
+
+      it("lets the kid in even when \"Yes\" can't reach us", async () => {
+        const { onHide } = renderWays((config) =>
+          config.url === "/auth/device" && config.method === "post" ? "offline" : family(config)
+        );
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name: "Yes, it's ours" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+      });
+
+      it("isn't asked on a device that knows the kid already", async () => {
+        const { requests, onHide } = renderWays((config) =>
+          config.url === "/auth/device" && config.method === "get"
+            ? { status: 200, data: { kids: [{ ...KIDS[0], private: false }] } }
+            : family(config)
+        );
+        await screen.findByText("Who's writing?");
+        await typeCode();
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+        await userEvent.type(screen.getByLabelText(/Type your secret words/), "red kite river");
+        await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(sent(requests, "/auth/device")).toHaveLength(0);
+      });
+    });
+
+    // On a device that knows kids
+    describe("Who's writing?", () => {
+      const KNOWN = [
+        { id: "kid-1", name: "Brave Otter", private: false },
+        { id: "kid-2", name: "Calm Heron", private: true },
+      ];
+      const device = (config: InternalAxiosRequestConfig): Outcome | undefined =>
+        config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids: KNOWN } } : family(config);
+      const tapsOf = (requests: InternalAxiosRequestConfig[]) =>
+        requests.filter((config) => config.url === "/auth/tap").map(bodyOf);
+
+      it("shows a button for each kid the device knows, above the other ways in", async () => {
+        renderWays(device);
+
+        expect(await screen.findByText("Who's writing?")).toBeInTheDocument();
+        const names = screen.getByRole("list", { name: "Who's writing?" });
+        expect(names).toHaveClass("paper-signin__names");
+        expect(screen.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "I have my slip" })).toHaveClass("paper-btn--action");
+        // Nobody can forget another kid from here
+        expect(screen.queryByRole("button", { name: /forget/i })).not.toBeInTheDocument();
+      });
+
+      it("shows nothing extra on a device that knows nobody", async () => {
+        const { requests } = renderWays(family);
+        await waitFor(() => expect(requests.some((config) => config.url === "/auth/device")).toBe(true));
+
+        expect(screen.queryByText("Who's writing?")).not.toBeInTheDocument();
+        expect(screen.queryByRole("list")).not.toBeInTheDocument();
+      });
+
+      it("tapping a name gets that kid in, with no words typed", async () => {
+        const { requests, onHide } = renderWays(device);
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(tapsOf(requests)).toEqual([{ kidId: "kid-1" }]);
+        expect(requests.some((config) => config.url === "/Login")).toBe(true);
+        expect(screen.queryByText("Is this your family's computer or tablet?")).not.toBeInTheDocument();
+      });
+
+      it("a kid whose notebook is kept private types their secret words first", async () => {
+        const { requests, onHide } = renderWays(device);
+        await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
+
+        // Nothing is sent before the words: an empty try would count as a wrong one
+        expect(tapsOf(requests)).toEqual([]);
+        await userEvent.type(screen.getByLabelText("Hi, Calm Heron! Type your secret words"), "red kite river");
+        await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+
+        await waitFor(() => expect(onHide).toHaveBeenCalled());
+        expect(tapsOf(requests)).toEqual([{ kidId: "kid-2", secret: "red kite river" }]);
+        expect(requests.some((config) => config.url === "/auth/kid")).toBe(false);
+      });
+
+      it("Back from a private kid's words goes to Who's writing?", async () => {
+        renderWays(device);
+        await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
+        await userEvent.click(screen.getByRole("button", { name: "Back" }));
+
+        expect(screen.getByText("Who's writing?")).toBeInTheDocument();
+      });
+
+      it("says so, and takes the name away, when the device doesn't know the kid any more", async () => {
+        const line = "This computer doesn't know you any more. Use your slip, or ask your grown-up.";
+        const { onHide } = renderWays((config) =>
+          config.url === "/auth/tap" ? { status: 401, data: { message: line } } : device(config)
+        );
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(line);
+        expect(screen.queryByRole("button", { name: "Brave Otter" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
+        expect(onHide).not.toHaveBeenCalled();
+      });
+
+      it("comes first when the Welcome page's button asked for the slip", async () => {
+        renderWays(device, "/", "slip");
+
+        expect(await screen.findByText("Who's writing?")).toBeInTheDocument();
+        expect(screen.queryByLabelText("Type the code on your slip")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "I have my slip" })).toBeInTheDocument();
+      });
+    });
+
+    it("opens on the code when the Welcome page's button asked for the slip", () => {
+      renderWays(family, "/", "slip");
+
+      expect(screen.getByLabelText("Type the code on your slip")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "I'm a grown-up" })).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe("Google's script", () => {
+  it("is not on the page until someone is about to sign in with Google", async () => {
+    const html = (await import("../../index.html?raw")).default;
+
+    expect(html).not.toContain("accounts.google.com");
   });
 });

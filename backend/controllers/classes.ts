@@ -1,0 +1,244 @@
+import type { Request, Response } from "express";
+import type { Types } from "mongoose";
+import { Families, Family, FamilyIdParam, KidIdParam, KidPrivateBody, KidSecret } from "../contract/api.js";
+import { newKidId } from "../config/kidAccounts.js";
+import { isTestAccount } from "../config/testAccounts.js";
+import Class, { MAX_KIDS, MAX_KIDS_OWNER } from "../models/class.js";
+import Profile from "../models/profile.js";
+import { isOwnerEmail } from "../middlewares/owner.js";
+import { answer } from "../utils/answer.js";
+import { firstProblem, messageOf } from "../utils/errors.js";
+import { newClassCode, newPickedName, newSecret } from "../utils/kidWords.js";
+
+// My kids (spec/SPEC-family-sign-up.md), for a grown-up (middlewares/
+// grownUp.ts): their family, adding a kid, and looking up a kid's secret
+// words or making new ones. The server makes every code, name and secret:
+// nothing a kid is known by is ever typed in. Every route only reaches the
+// signed-in grown-up's own families and their kids.
+
+const NO_FAMILY = "No family of yours has that id";
+const NO_KID = "No kid of yours has that id";
+
+const failed = (res: Response, error: unknown) => {
+  res.locals.error = error;
+  res.status(500).json({ message: messageOf(error) });
+};
+
+const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11000;
+
+// The signed-in grown-up (the grownUp middleware has already found that
+// there is one). The site's owner is the one whose families hold more kids.
+const me = async (req: Request) => {
+  const profile = await Profile.findOne({ id: req.userId }, { email: 1 }).lean();
+  if (!profile) throw new Error("The signed-in profile is gone");
+  const owner = !isTestAccount(req.userId) && isOwnerEmail(profile.email ?? undefined);
+  return { _id: profile._id, mostKids: owner ? MAX_KIDS_OWNER : MAX_KIDS };
+};
+
+// The grown-up's families, oldest first. A grown-up with none gets their
+// one family now. Two requests at once can't make two: the index on a
+// grown-up's main family refuses the second, which then reads the first's.
+// (A code another family has is refused the same way: try another.)
+export const familiesOf = async (owner: Types.ObjectId) => {
+  for (let attempt = 1; ; attempt++) {
+    const families = await Class.find({ owner }).sort({ createdAt: 1 }).lean();
+    if (families.length > 0) return families;
+    try {
+      await Class.create({ owner, main: true, code: newClassCode(), kidCount: 0 });
+    } catch (error) {
+      if (!isDuplicate(error) || attempt === 5) throw error;
+    }
+  }
+};
+
+// A family with its kids, oldest first, as the contract sends it
+const withKids = async <T extends { _id: Types.ObjectId }>(family: T) => {
+  const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1 })
+    .sort({ dateJoined: 1, _id: 1 })
+    .lean();
+  const now = Date.now();
+  return {
+    ...family,
+    kids: kids.map((kid) => ({
+      id: kid.id,
+      name: kid.firstName,
+      // Only devices a tap would still work on
+      devices: (kid.devices ?? []).filter((device) => device.until.getTime() > now).length,
+      private: kid.keepPrivate === true,
+      canRename: kid.signedIn !== true,
+    })),
+  };
+};
+
+// The family a kid of the signed-in grown-up is in, as the contract sends it
+const answerFamilyOf = async (res: Response, kid: { classId?: Types.ObjectId | null }) => {
+  const family = await Class.findById(kid.classId).lean();
+  if (!family) return res.status(404).json({ message: NO_FAMILY });
+  answer(res, 200, Family, await withKids(family));
+};
+
+// One of the signed-in grown-up's kids, by the id in the address
+const myKid = async (req: Request, res: Response) => {
+  const id = KidIdParam.safeParse(req.params.id);
+  if (!id.success) {
+    res.status(400).json({ message: firstProblem(id.error) });
+    return undefined;
+  }
+  const kid = await Profile.findOne({ id: id.data, role: "kid" }, { classId: 1 }).lean();
+  const mine = kid?.classId && (await Class.exists({ _id: kid.classId, owner: (await me(req))._id }));
+  if (!kid || !mine) {
+    res.status(404).json({ message: NO_KID });
+    return undefined;
+  }
+  return kid;
+};
+
+// GET /Family: the grown-up's families (a parent has one), each with its kids
+export const getFamilies = async (req: Request, res: Response) => {
+  try {
+    const families = await familiesOf((await me(req))._id);
+    answer(res, 200, Families, await Promise.all(families.map(withKids)));
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /Family/:id/kids: a new kid with a picked name and secret words.
+// Answers with the family as it is now.
+export const addKid = async (req: Request, res: Response) => {
+  try {
+    const id = FamilyIdParam.safeParse(req.params.id);
+    if (!id.success) return res.status(400).json({ message: firstProblem(id.error) });
+    const { _id: owner, mostKids } = await me(req);
+    const family = await Class.findOne({ _id: id.data, owner }).lean();
+    if (!family) return res.status(404).json({ message: NO_FAMILY });
+
+    // A family from before the count was kept gets it now, once
+    if (family.kidCount === undefined || family.kidCount === null) {
+      const kids = await Profile.countDocuments({ classId: family._id });
+      await Class.updateOne({ _id: family._id, kidCount: { $exists: false } }, { $set: { kidCount: kids } });
+    }
+    // Take a place and count it in one step, so requests sent at once
+    // can't get past the most a family holds
+    const place = await Class.updateOne({ _id: family._id, kidCount: { $lt: mostKids } }, { $inc: { kidCount: 1 } });
+    if (place.modifiedCount !== 1) {
+      return res.status(409).json({ message: `A family can have ${mostKids} kids at most` });
+    }
+
+    try {
+      const taken = (await Profile.find({ classId: family._id }, { firstName: 1 }).lean()).map((kid) => kid.firstName ?? "");
+      const name = newPickedName(taken);
+      if (!name) throw new Error("Every picked name is taken");
+      // The picked name goes where a first name does, so the gallery, the
+      // menu and the Teacher page show it with no changes
+      await Profile.create({
+        id: newKidId(isTestAccount(req.userId)),
+        firstName: name,
+        role: "kid",
+        classId: family._id,
+        secret: newSecret(),
+      });
+    } catch (error) {
+      // No kid was made: give the place back
+      await Class.updateOne({ _id: family._id }, { $inc: { kidCount: -1 } });
+      throw error;
+    }
+    answer(res, 201, Family, await withKids(family));
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// GET /Family/kids/:id/secret: a kid's secret words, for "Show secret"
+export const getKidSecret = async (req: Request, res: Response) => {
+  try {
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    const stored = await Profile.findById(kid._id).select("+secret").lean();
+    answer(res, 200, KidSecret, { secret: stored?.secret });
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /Family/kids/:id/secret: new secret words for a kid ("New secret").
+// The old ones stop working, and so does every sign-in made with them.
+// "Sign out on every device": no device knows the kid any more, and every
+// session of theirs ends. Their secret words stay.
+export const forgetKidDevices = async (req: Request, res: Response) => {
+  try {
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    await Profile.updateOne({ _id: kid._id }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
+    await answerFamilyOf(res, kid);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+export const renewKidSecret = async (req: Request, res: Response) => {
+  try {
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    const secret = newSecret();
+    await Profile.updateOne({ _id: kid._id }, { $set: { secret, wrongTries: 0, knownWrongTries: 0, devices: [] }, $unset: { tryAgainAt: 1, knownTryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
+    answer(res, 200, KidSecret, { secret });
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /Family/kids/:id/name: "Pick another name", only until the kid's
+// first sign-in. After that the name is theirs: it is on their sentences.
+export const renameKid = async (req: Request, res: Response) => {
+  try {
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    const taken = (await Profile.find({ classId: kid.classId }, { firstName: 1 }).lean()).map((other) => other.firstName ?? "");
+    const name = newPickedName(taken);
+    if (!name) throw new Error("Every picked name is taken");
+    const renamed = await Profile.updateOne({ _id: kid._id, signedIn: { $ne: true } }, { $set: { firstName: name } });
+    if (renamed.matchedCount !== 1) {
+      return res.status(409).json({ message: "This kid has signed in, so their name stays." });
+    }
+    await answerFamilyOf(res, kid);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// PUT /Family/kids/:id/private: "Keep this notebook private", on or off
+export const setKidPrivate = async (req: Request, res: Response) => {
+  try {
+    const body = KidPrivateBody.safeParse(req.body ?? {});
+    if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    await Profile.updateOne({ _id: kid._id }, { $set: { keepPrivate: body.data.private } });
+    await answerFamilyOf(res, kid);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /Family/:id/code: "New code". Old slips stop working: the old code
+// is no family's any more. Devices that know a kid go on working.
+export const renewFamilyCode = async (req: Request, res: Response) => {
+  try {
+    const id = FamilyIdParam.safeParse(req.params.id);
+    if (!id.success) return res.status(400).json({ message: firstProblem(id.error) });
+    const { _id: owner } = await me(req);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const family = await Class.findOneAndUpdate({ _id: id.data, owner }, { $set: { code: newClassCode() } }, { returnDocument: "after" }).lean();
+        if (!family) return res.status(404).json({ message: NO_FAMILY });
+        return answer(res, 200, Family, await withKids(family));
+      } catch (error) {
+        // Another family has that code: try another
+        if (!isDuplicate(error) || attempt === 5) throw error;
+      }
+    }
+  } catch (error) {
+    failed(res, error);
+  }
+};

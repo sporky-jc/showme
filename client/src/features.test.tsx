@@ -22,7 +22,7 @@ describe("features", () => {
     await store.dispatch(getFeatures());
 
     await waitFor(() => expect(screen.getByText("on")).toBeInTheDocument());
-    expect(store.getState().features).toEqual({ senseHighlights: false, senseCoach: true });
+    expect(store.getState().features).toEqual({ senseHighlights: false, senseCoach: true, classCodes: false });
   });
 
   it("keeps everything off when the backend can't be asked", async () => {
@@ -39,6 +39,7 @@ describe("features", () => {
     expect(reducer(undefined, { type: "FETCH_FEATURES", payload: sent })).toEqual({
       senseHighlights: true,
       senseCoach: false,
+      classCodes: false,
     });
     // An old backend's page for a missing address isn't flags at all
     expect(reducer(undefined, { type: "FETCH_FEATURES", payload: "<html>" as never })).toEqual(NO_FEATURES);

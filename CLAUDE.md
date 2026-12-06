@@ -19,6 +19,12 @@ A "show, don't tell" writing app for kids in grades 4–7. The client is in
   Scribbles", sense buttons, labels). Keep those names the same, or say in the
   pull request which ones changed.
 
+## The work path
+
+- Every task follows `.claude/playbook.md`: size it first, then make the
+  stops that size needs (plan, audits, the owner's OKs, checks).
+- At the start of a session, read `tasks/<branch>-plan.md` if there is one.
+
 ## House rules
 
 - Pull requests go into `staging`, one small change each. Don't promote to

@@ -83,6 +83,7 @@ describe("POST /auth (exchange a Google ID token for our JWT)", () => {
         lastName: "Torvalds",
         email: "linus@example.com",
         isAdmin: false,
+        role: "googleStudent",
         seenRefreshers: [],
       },
     });
@@ -291,6 +292,7 @@ describe("auth middleware (via GET /Login)", () => {
       lastName: "Lovelace",
       email: "ada@example.com",
       isAdmin: false,
+      role: "googleStudent",
       seenRefreshers: [],
     });
   });

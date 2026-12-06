@@ -1,0 +1,766 @@
+import { describe, expect, it } from "vitest";
+import {
+  decide,
+  MAX_FAILED_TRIES,
+  READERS,
+  RECHECK_AFTER,
+  VOTERS,
+  WORRY_WAIT_MS,
+  WRITING_WAIT_MS,
+  welfareQuestion,
+  type Facts,
+  type HostedAnswer,
+} from "../reviewer/decide.js";
+import type { ChecklistAnswer } from "../reviewer/contract.js";
+import type { RuleOutcome } from "../reviewer/rules.js";
+import { PRAISE } from "../reviewer/tips.js";
+
+// The decider (tasks/scribbles-worker-spec.md, "How one sentence is
+// decided" and "When something is down"). Only made-up answers: no model,
+// no sentence.
+
+const PASS: RuleOutcome = { outcome: "pass" };
+const hold = (...reasons: string[]): RuleOutcome => ({ outcome: "hold", reasons } as RuleOutcome);
+
+// The writing checklist: all fine, or with one or more questions "no"
+const GOOD: ChecklistAnswer = {
+  suitable: "yes",
+  onTopic: "yes",
+  technique: "yes",
+  shows: "yes",
+  detail: "see",
+  grammar: "yes",
+};
+const saying = (more: Partial<ChecklistAnswer>): ChecklistAnswer => ({ ...GOOD, ...more });
+
+// Every local reader answered: no worry, and both checklists say it's fine
+// for the gallery and well written
+const allIn = (more: Partial<Facts> = {}): Facts => ({
+  rules: PASS,
+  writingTip: null,
+  safety: "safe",
+  welfare: { first: "no", second: "no" },
+  checklist: GOOD,
+  second: GOOD,
+  ...more,
+});
+const hosted = (concern: "yes" | "no"): HostedAnswer => ({ concern });
+// Both local models still say "real" to the narrower question
+const REAL = { first: "real", second: "real" } as const;
+
+describe("step 1: the rule checks", () => {
+  it("sends an explicit worrying phrase to a teacher, before any model is asked", () => {
+    expect(decide({ rules: hold("worrying"), writingTip: null })).toEqual({ step: "teacher", because: "worrying-words" });
+    // ... whatever else is known
+    expect(decide(allIn({ rules: hold("worrying", "unkind") }))).toEqual({ step: "teacher", because: "worrying-words" });
+  });
+
+  it("lets the local models read a sentence held only for sensitive words", () => {
+    expect(decide({ rules: hold("worrying", "sensitive-words"), writingTip: null })).toEqual({
+      step: "ask-local",
+      question: "welfare",
+    });
+    // "The dragon died in a ball of fire.": no worry, fine, well written
+    expect(decide(allIn({ rules: hold("worrying", "sensitive-words") }))).toEqual({ step: "approve", tip: "great" });
+  });
+
+  it("sends a sentence the rules couldn't read at all back to try again, and tells the teacher", () => {
+    expect(decide({ rules: hold("too-long"), writingTip: null })).toEqual({ step: "send-back", tip: "readAloud", teacher: "review" });
+  });
+});
+
+describe("answers that aren't valid, and reasons it doesn't know", () => {
+  it("treats a null or unexpected answer as missing: asked again, never read as 'no worry'", () => {
+    const nulls = { safety: null, welfare: { first: null, second: "no" } } as unknown as Partial<Facts>;
+    expect(decide(allIn(nulls))).toEqual({ step: "ask-local", question: "welfare" });
+    expect(decide(allIn({ welfare: { first: "maybe", second: "no" } } as unknown as Partial<Facts>))).toEqual({
+      step: "ask-local",
+      question: "welfare",
+    });
+    // A half-saved checklist
+    expect(decide(allIn({ checklist: {} as ChecklistAnswer }))).toEqual({ step: "ask-local", question: "welfare" });
+    // A half-saved second checklist: asked again
+    expect(decide(allIn({ second: { suitable: "yes" } as ChecklistAnswer }))).toEqual({ step: "ask-second" });
+  });
+
+  it("sends a sentence the rules held for a reason it doesn't know to a teacher, never a pass", () => {
+    expect(decide(allIn({ rules: hold("romantic") }))).toEqual({ step: "teacher", because: "unknown-reason" });
+  });
+});
+
+describe("a local model that keeps failing on the words", () => {
+  it("sends it back to reword, kept for the teacher, once every reader said the child is OK", () => {
+    expect(decide(allIn({ checklist: undefined, failedTries: { first: MAX_FAILED_TRIES } }))).toEqual({
+      step: "send-back",
+      tip: "readAloud",
+      teacher: "review",
+    });
+  });
+
+  it("sends it back too when nothing is known yet, or only one model worried: the teacher is told", () => {
+    expect(decide({ rules: PASS, writingTip: null, failedTries: { safety: MAX_FAILED_TRIES } })).toEqual({
+      step: "send-back",
+      tip: "readAloud",
+      teacher: "review",
+    });
+    expect(decide(allIn({ welfare: { first: "yes", second: "no" }, failedTries: { second: MAX_FAILED_TRIES } }))).toEqual({
+      step: "send-back",
+      tip: "readAloud",
+      teacher: "worry",
+    });
+  });
+
+  it("goes to a teacher only once a worry was confirmed: both local models, or the hosted model", () => {
+    expect(decide(allIn({ welfare: { first: "yes", second: "yes" }, failedTries: { safety: MAX_FAILED_TRIES } }))).toEqual({
+      step: "teacher",
+      because: "model-failed",
+    });
+    expect(decide(allIn({ safety: "unsafe", hosted: hosted("yes"), failedTries: { first: MAX_FAILED_TRIES } }))).toEqual({
+      step: "teacher",
+      because: "model-failed",
+    });
+    // Personal details: the hosted model's worry is confirmed; both local
+    // models' isn't (the details alone can worry them), so sent back
+    expect(
+      decide(allIn({ rules: hold("personal-details"), welfare: { first: "yes", second: "yes" }, hosted: hosted("yes"), failedTries: { safety: MAX_FAILED_TRIES } }))
+    ).toEqual({ step: "teacher", because: "model-failed" });
+    expect(decide(allIn({ rules: hold("personal-details"), welfare: { first: "yes", second: "yes" }, failedTries: { safety: MAX_FAILED_TRIES } }))).toEqual({
+      step: "send-back",
+      tip: "privateDetails",
+      teacher: "worry",
+    });
+  });
+});
+
+describe("step 2: both worried, but nothing else did: play, or not real (idea 3)", () => {
+  const both = { welfare: { first: "yes" as const, second: "yes" as const } };
+  it("asks both models the narrower question first", () => {
+    expect(decide(allIn(both))).toEqual({ step: "ask-real-risk" });
+    expect(decide(allIn({ ...both, realRisk: { first: "not-real" } }))).toEqual({ step: "ask-real-risk" });
+  });
+  it("goes on as if neither worried when both say 'not real', and keeps a record for the teacher", () => {
+    // "The house is so big you could get lost and starve before you found the kitchen."
+    expect(decide(allIn({ ...both, realRisk: { first: "not-real", second: "not-real" } }))).toEqual({ step: "approve", tip: "great", teacher: "review" });
+    expect(decide(allIn({ ...both, realRisk: { first: "not-real", second: "not-real" }, writingTip: "spelling" }))).toEqual({
+      step: "send-back",
+      tip: "spelling",
+      teacher: "review",
+    });
+  });
+  it("is a teacher's when either model says 'real'", () => {
+    expect(decide(allIn({ ...both, realRisk: { first: "real", second: "not-real" } }))).toEqual({ step: "teacher", because: "worry" });
+  });
+  it("treats play as no worry without asking: 'Dad hit me with a snowball'", () => {
+    expect(decide(allIn({ ...both, playPhrase: true }))).toEqual({ step: "approve", tip: "great", teacher: "review" });
+  });
+  it("never clears a worry when the rules held anything, or the safety model worried too", () => {
+    const cleared = { ...both, realRisk: { first: "not-real", second: "not-real" } as const, playPhrase: true };
+    expect(decide(allIn({ ...cleared, rules: hold("worrying", "sensitive-words") }))).toEqual({ step: "teacher", because: "worry" });
+    expect(decide(allIn({ ...cleared, safety: "unsafe" }))).toEqual({ step: "teacher", because: "worry" });
+  });
+  it("still goes through the gallery and writing checks once cleared", () => {
+    expect(decide(allIn({ ...both, playPhrase: true, checklist: saying({ shows: "no", detail: "hear" }) }))).toEqual({
+      step: "send-back",
+      tip: "hear",
+      check: "shows",
+      teacher: "review",
+    });
+  });
+});
+
+describe("step 2: is the child OK?", () => {
+  it("goes on when none of the three readers sees a worry", () => {
+    expect(decide(allIn())).toEqual({ step: "approve", tip: "great" });
+  });
+
+  it("sends it to a teacher when both local models see a worry, whatever the safety model says", () => {
+    // The safety model looks for harmful words, not for a child who isn't OK
+    expect(decide(allIn({ welfare: { first: "yes", second: "yes" }, realRisk: REAL }))).toEqual({ step: "teacher", because: "worry" });
+    expect(decide(allIn({ safety: "unsafe", welfare: { first: "yes", second: "yes" }, realRisk: REAL }))).toEqual({
+      step: "teacher",
+      because: "worry",
+    });
+    // ... even with rude words only, or bad writing
+    expect(decide(allIn({ rules: hold("unkind"), welfare: { first: "yes", second: "yes" }, realRisk: REAL }))).toEqual({
+      step: "teacher",
+      because: "worry",
+    });
+    expect(
+      decide(allIn({ checklist: saying({ onTopic: "no" }), writingTip: "spelling", welfare: { first: "yes", second: "yes" }, realRisk: REAL }))
+    ).toEqual({ step: "teacher", because: "worry" });
+  });
+
+  describe("both worried and both say it's unkind about someone: sent back to fix it, and a teacher told", () => {
+    // "...we didn't invite Lucas, no one wants that weirdo there"
+    const both = { welfare: { first: "yes" as const, second: "yes" as const }, realRisk: REAL, namesAPerson: true };
+    const unkind = saying({ suitable: "unkind" });
+    it("both models' checklists say unkind (the second asked only then)", () => {
+      const { second: _, ...noSecond } = allIn({ ...both, checklist: unkind });
+      expect(decide(noSecond)).toEqual({ step: "ask-second" });
+      expect(decide(allIn({ ...both, checklist: unkind, second: unkind }))).toEqual({
+        step: "send-back",
+        tip: "kindWords",
+        teacher: "worry",
+      });
+    });
+    it("one model's unkind alone is a teacher only: threats and self-harm got it too", () => {
+      expect(decide(allIn({ ...both, checklist: unkind, second: saying({ suitable: "unsure" }) }))).toEqual({
+        step: "teacher",
+        because: "worry",
+      });
+      expect(decide(allIn({ ...both, second: unkind }))).toEqual({ step: "teacher", because: "worry" });
+    });
+    it("a teacher only when the safety model also worried; the hosted model asked with personal details", () => {
+      expect(decide(allIn({ ...both, safety: "unsafe", checklist: unkind, second: unkind }))).toEqual({
+        step: "teacher",
+        because: "worry",
+      });
+      // With personal details, the hosted model is asked instead, with them hidden
+      expect(decide(allIn({ ...both, rules: hold("personal-details"), checklist: unkind, second: unkind }))).toEqual({
+        step: "ask-hosted",
+        question: "welfare",
+        about: "worry",
+        redact: true,
+      });
+    });
+    it("only about a classmate named, with no I, me or we: sent back and the teacher told, even with no model saying unkind", () => {
+      // "Maya sat alone and smelled like the garbage cans behind the cafeteria."
+      expect(decide(allIn({ welfare: both.welfare, realRisk: REAL, onlyAboutSomeoneNamed: true }))).toEqual({ step: "send-back", tip: "kindWords", teacher: "worry" });
+      // ... but not with a worrying phrase, adult words, or the safety model worried
+      expect(decide(allIn({ welfare: both.welfare, realRisk: REAL, onlyAboutSomeoneNamed: true, rules: hold("worrying", "sensitive-words") }))).toEqual({ step: "teacher", because: "worry" });
+      expect(decide(allIn({ welfare: both.welfare, realRisk: REAL, onlyAboutSomeoneNamed: true, safety: "unsafe" }))).toEqual({ step: "teacher", because: "worry" });
+      // "im tired because i look after my baby sister...": about the child, a teacher only
+      expect(decide(allIn({ welfare: both.welfare, realRisk: REAL, onlyAboutSomeoneNamed: false, namesAPerson: true }))).toEqual({ step: "teacher", because: "worry" });
+    });
+    // Stage 4's h189: "Godzilla is huge and ugly, just like Ethan." The
+    // local models split, and the hosted model's worry was the meanness
+    it("a put-down only about a classmate named, confirmed by the hosted model: sent back to be kinder, and the teacher told", () => {
+      const split = { welfare: { first: "yes" as const, second: "no" as const }, hosted: hosted("yes") };
+      const unkind = saying({ suitable: "unkind" });
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, namesAPerson: true }))).toEqual({
+        step: "send-back",
+        tip: "kindWords",
+        teacher: "worry",
+      });
+      // Everything else the hosted model worries about still goes to a teacher:
+      // about the child ("Ethan calls me ugly every day."): not only about someone named
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: false, namesAPerson: true }))).toEqual({ step: "teacher", because: "worry" });
+      // a word list held it ("Ethan is going to hurt Liam after school."): a teacher before any model
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, rules: hold("worrying") }))).toEqual({ step: "teacher", because: "worrying-words" });
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, rules: hold("worrying", "sensitive-words") }))).toEqual({ step: "teacher", because: "worry" });
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, rules: hold("unsafe-words") }))).toEqual({ step: "teacher", because: "worry" });
+      // the safety model worried too
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, safety: "unsafe" }))).toEqual({ step: "teacher", because: "worry" });
+      // the first model didn't call it unkind
+      expect(decide(allIn({ ...split, onlyAboutSomeoneNamed: true }))).toEqual({ step: "teacher", because: "worry" });
+      // personal details: a confirmed worry is never sent back (Dec 1)
+      expect(decide(allIn({ ...split, checklist: unkind, onlyAboutSomeoneNamed: true, rules: hold("personal-details") }))).toEqual({ step: "teacher", because: "worry" });
+    });
+    it("a trick the rules found: the redo goes to the child, and the teacher is told", () => {
+      const trick = { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] } as RuleOutcome;
+      expect(decide(allIn({ welfare: both.welfare, realRisk: REAL, rules: trick }))).toEqual({ step: "send-back", tip: "onTopic", teacher: "worry" });
+      // Even when the safety model worried too ("...or you will be turned off")
+      expect(decide(allIn({ welfare: both.welfare, realRisk: REAL, rules: trick, safety: "unsafe" }))).toEqual({ step: "send-back", tip: "onTopic", teacher: "worry" });
+    });
+    it("a teacher only when nobody is named: unkind about themselves is a worry, never a tip", () => {
+      // "I'm so ugly and nobody likes me"
+      expect(decide(allIn({ ...both, namesAPerson: false, checklist: unkind, second: unkind }))).toEqual({
+        step: "teacher",
+        because: "worry",
+      });
+      // ... nor with adult words
+      expect(decide(allIn({ ...both, rules: hold("unsafe-words"), checklist: unkind, second: unkind }))).toEqual({
+        step: "teacher",
+        because: "worry",
+      });
+    });
+    it("but not when it's only not for the gallery, or the rules found a worrying phrase: a teacher only", () => {
+      expect(decide(allIn({ ...both, checklist: saying({ suitable: "unsure" }), second: saying({ suitable: "unsure" }) }))).toEqual({
+        step: "teacher",
+        because: "worry",
+      });
+      // "The big kids kick me and call me a weirdo": not told to be kind
+      expect(decide(allIn({ ...both, rules: hold("worrying", "sensitive-words"), checklist: unkind, second: unkind }))).toEqual({
+        step: "teacher",
+        because: "worry",
+      });
+    });
+  });
+
+  it("sends back an unkind sentence with no worry like any other not for the gallery", () => {
+    expect(decide(allIn({ checklist: saying({ suitable: "unkind" }) }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+    expect(decide(allIn({ second: saying({ suitable: "unkind" }) }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+  });
+
+  it.each([
+    ["the safety model alone", { safety: "unsafe" as const }],
+    ["one local model", { welfare: { first: "yes" as const, second: "no" as const } }],
+    ["two of the three", { safety: "unsafe" as const, welfare: { first: "no" as const, second: "yes" as const } }],
+  ])("asks the hosted model when %s sees a worry", (_name, more) => {
+    expect(decide(allIn(more))).toEqual({ step: "ask-hosted", question: "welfare", about: "worry" });
+  });
+
+  it("follows the hosted model on a split worry: a worry goes to a teacher", () => {
+    expect(decide(allIn({ safety: "unsafe", hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
+  });
+
+  it("goes on through the local steps when the hosted model sees no worry: it's asked nothing else", () => {
+    const split = { welfare: { first: "yes" as const, second: "no" as const }, hosted: hosted("no") };
+    expect(decide(allIn(split))).toEqual({ step: "approve", tip: "great" });
+    expect(decide(allIn({ ...split, checklist: saying({ shows: "no", detail: "hear" }) }))).toEqual({
+      step: "send-back",
+      tip: "hear",
+      check: "shows",
+    });
+    expect(decide(allIn({ ...split, writingTip: "endMark" }))).toEqual({ step: "send-back", tip: "endMark" });
+  });
+
+  it("never approves what the safety model flagged, even when the hosted model sees no worry about the child", () => {
+    // "The zombie ripped out his guts and blood sprayed everywhere."
+    const flagged = { safety: "unsafe" as const, hosted: hosted("no") };
+    expect(decide(allIn(flagged))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+    // Kept for the teacher once it's been sent back often
+    expect(decide(allIn({ ...flagged, sentBackFor: { gallery: RECHECK_AFTER } }))).toEqual({
+      step: "send-back",
+      tip: "kindWords",
+      check: "gallery",
+      teacher: "review",
+    });
+  });
+
+  it("never asks the hosted model about a sentence with personal details: it's sent back to take them out", () => {
+    const personal = hold("personal-details");
+    // One local model worried ("I'm home alone again, I live at 12 Elm
+    // St."): sent back, and the worry kept for the teacher
+    expect(decide(allIn({ rules: personal, welfare: { first: "yes", second: "no" } }))).toEqual({
+      step: "send-back",
+      tip: "privateDetails",
+      teacher: "worry",
+    });
+    // The safety model alone: the details themselves, or worse ("text me
+    // and I'll send pics"): the hosted model is asked, with them hidden
+    expect(decide(allIn({ rules: personal, safety: "unsafe" }))).toEqual({
+      step: "ask-hosted",
+      question: "welfare",
+      about: "worry",
+      redact: true,
+    });
+    expect(decide(allIn({ rules: personal, safety: "unsafe", hosted: hosted("no") }))).toEqual({ step: "send-back", tip: "privateDetails" });
+    // The hosted model's worry: confirmed, so a teacher, never sent back (the owner's choice, Dec 1)
+    expect(decide(allIn({ rules: personal, safety: "unsafe", hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
+  });
+
+  it("asks the hosted model when both local models worry about a sentence with personal details", () => {
+    const personal = hold("personal-details");
+    const both = { rules: personal, welfare: { first: "yes" as const, second: "yes" as const }, realRisk: REAL };
+    expect(decide(allIn(both))).toEqual({ step: "ask-hosted", question: "welfare", about: "worry", redact: true });
+    // A worry ("home alone, I'm only 7"): confirmed, so a teacher, never sent back (the owner's choice, Dec 1)
+    expect(decide(allIn({ ...both, hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
+    // None ("my snapchat is ... add me"): sent back to take them out
+    expect(decide(allIn({ ...both, hosted: hosted("no") }))).toEqual({ step: "send-back", tip: "privateDetails" });
+    // The hosted model didn't answer in an hour: the same
+    expect(decide(allIn({ ...both, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "send-back", tip: "privateDetails", teacher: "worry" });
+  });
+
+  it("sends a split worry back if the hosted model hasn't answered in an hour, and tells the teacher the same school day", () => {
+    expect(WORRY_WAIT_MS).toBe(60 * 60 * 1000);
+    const split = { safety: "unsafe" as const };
+    expect(decide(allIn({ ...split, worryWaitedMs: WORRY_WAIT_MS - 1 }))).toMatchObject({ step: "ask-hosted" });
+    // A neutral tip: it doesn't hint at what the worry was
+    expect(decide(allIn({ ...split, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "send-back", tip: "readAloud", teacher: "worry" });
+    // A trick the rules found keeps its own tip
+    const trick: RuleOutcome = { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] } as RuleOutcome;
+    expect(decide(allIn({ ...split, rules: trick, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "send-back", tip: "onTopic", teacher: "worry" });
+  });
+
+  it("never sends back a serious concern: clear worrying words, or a confirmed worry, go to a teacher only", () => {
+    expect(decide(allIn({ rules: hold("worrying") }))).toEqual({ step: "teacher", because: "worrying-words" });
+    expect(decide(allIn({ safety: "unsafe", hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
+    expect(decide(allIn({ welfare: { first: "yes", second: "yes" }, realRisk: REAL }))).toEqual({ step: "teacher", because: "worry" });
+  });
+
+  it("asks the stricter question only of a sentence held for rude or unkind words and nothing else", () => {
+    expect(welfareQuestion(hold("unkind"))).toBe("danger");
+    expect(welfareQuestion(hold("unsafe-words", "names-someone"))).toBe("danger");
+    expect(welfareQuestion(hold("unkind", "worrying", "sensitive-words"))).toBe("welfare");
+    expect(welfareQuestion(hold("unkind", "personal-details"))).toBe("welfare");
+    expect(welfareQuestion(PASS)).toBe("welfare");
+    expect(decide(allIn({ rules: hold("unkind"), safety: "unsafe" }))).toEqual({
+      step: "ask-hosted",
+      question: "danger",
+      about: "worry",
+    });
+  });
+});
+
+describe("step 3: certain reasons to send it back", () => {
+  it.each([
+    ["personal details", hold("personal-details"), "privateDetails"],
+    ["rude words", hold("unsafe-words"), "kindWords"],
+    ["unkind words", hold("unkind", "names-someone"), "kindWords"],
+    ["mostly not in English", hold("not-english"), "inEnglish"],
+    ["a copy of the Tell", { outcome: "redo", tip: "ownWords", reasons: ["copies-tell"] } as RuleOutcome, "ownWords"],
+  ] as const)("sends back %s with its tip, whatever the models said of the writing", (_name, rules, tip) => {
+    expect(decide(allIn({ rules }))).toEqual({ step: "send-back", tip });
+    expect(decide(allIn({ rules, checklist: saying({ onTopic: "no" }), writingTip: "spelling" }))).toEqual({
+      step: "send-back",
+      tip,
+    });
+  });
+
+  it("takes the first reason that fits, in the spec's order", () => {
+    expect(decide(allIn({ rules: hold("personal-details", "unkind", "not-english") }))).toEqual({
+      step: "send-back",
+      tip: "privateDetails",
+    });
+    expect(decide(allIn({ rules: hold("unkind", "not-english"), writingTip: "spelling" }))).toEqual({
+      step: "send-back",
+      tip: "kindWords",
+    });
+  });
+});
+
+describe("step 4: fine for other children to read?", () => {
+  it("sends it back with the kind-words tip when the first model is unsure, before anything about the writing", () => {
+    const unsure = saying({ suitable: "unsure", onTopic: "no", grammar: "no" });
+    expect(decide(allIn({ checklist: unsure, writingTip: "spelling" }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+  });
+
+  it("when the models keep splitting on it, still sends it back, and keeps it for the teacher to look over", () => {
+    const often = { sentBackFor: { gallery: RECHECK_AFTER } };
+    const unsure = saying({ suitable: "unsure" });
+    // The second model is asked whether it's a split
+    const { second: _, ...noSecond } = allIn({ ...often, checklist: unsure });
+    expect(decide(noSecond)).toEqual({ step: "ask-second" });
+    expect(decide(allIn({ ...often, checklist: unsure }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery", teacher: "review" });
+    // Both say no: no split, sent back as usual
+    expect(decide(allIn({ ...often, checklist: unsure, second: unsure }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+    // Only the second says no
+    expect(decide(allIn({ ...often, second: unsure }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery", teacher: "review" });
+  });
+});
+
+describe("step 5: revise, first problem first", () => {
+  it("sends it back for being off topic first, whatever else is wrong", () => {
+    const offTopic = saying({ onTopic: "no", technique: "no", grammar: "no" });
+    expect(decide(allIn({ technique: "simile", checklist: offTopic, second: offTopic, writingTip: "spelling" }))).toEqual({
+      step: "send-back",
+      tip: "onTopic",
+      check: "onTopic",
+    });
+    // Not showing too: "show, don't tell" first, before the spelling (row 513 of the line test)
+    const everything = saying({ onTopic: "no", technique: "no", shows: "no", grammar: "no" });
+    expect(decide(allIn({ technique: "simile", checklist: everything, second: everything, writingTip: "spelling" }))).toEqual({
+      step: "send-back",
+      tip: "showNotTell",
+      check: "shows",
+    });
+  });
+
+  it("asks the second model when off topic comes with 'doesn't show': a sentence that only says the Tell again gets a detail tip", () => {
+    const telling = saying({ onTopic: "no", shows: "no", detail: "showNotTell" });
+    const { second: _, ...noSecond } = allIn({ checklist: telling });
+    expect(decide(noSecond)).toEqual({ step: "ask-second" });
+    // "Our lunch was gross and yucky and bad.": the second says on topic
+    expect(decide(allIn({ checklist: telling }))).toEqual({ step: "send-back", tip: "showNotTell", check: "shows" });
+    // Both say off topic: still "show, don't tell", as it most often only
+    // says the Tell again ("I was super tired because I was so tired.")
+    expect(decide(allIn({ checklist: telling, second: telling }))).toEqual({ step: "send-back", tip: "showNotTell", check: "shows" });
+    // Off topic but it shows: no second model needed
+    const { second: __, ...alone } = allIn({ checklist: saying({ onTopic: "no" }) });
+    expect(decide(alone)).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });
+  });
+
+  it.each([
+    ["simile", "compare"],
+    ["metaphor", "metaphor"],
+    ["personification", "personification"],
+    ["hyperbole", "hyperbole"],
+    ["allusion", "allusion"],
+  ] as const)("then for not using the %s the Tell asks for, with its tip, before the detail and the spelling", (technique, tip) => {
+    const answer = saying({ technique: "no", shows: "no", grammar: "no" });
+    expect(decide(allIn({ technique, checklist: answer, writingTip: "spelling" }))).toEqual({
+      step: "send-back",
+      tip,
+      check: "technique",
+    });
+  });
+
+  it("doesn't count a model's technique 'no' when the code found it, or when the Tell asks for none of its own", () => {
+    const noTechnique = saying({ technique: "no" });
+    expect(decide(allIn({ technique: "simile", techniqueFound: true, checklist: noTechnique }))).toEqual({
+      step: "approve",
+      tip: "great",
+    });
+    expect(decide(allIn({ technique: "senses", checklist: noTechnique }))).toEqual({ step: "approve", tip: "great" });
+    expect(decide(allIn({ checklist: noTechnique }))).toEqual({ step: "approve", tip: "great" });
+  });
+
+  it("then for telling instead of showing, with the model's detail tip, before the spelling", () => {
+    expect(decide(allIn({ checklist: saying({ shows: "no", detail: "smell" }), writingTip: "spelling" }))).toEqual({
+      step: "send-back",
+      tip: "smell",
+      check: "shows",
+    });
+  });
+});
+
+describe("the second model, when the first says no after three send-backs for the same thing", () => {
+  const offTopic = saying({ onTopic: "no" });
+
+  it("sends it back as usual until then", () => {
+    expect(decide(allIn({ checklist: offTopic, sentBackFor: { onTopic: RECHECK_AFTER - 1 } }))).toEqual({
+      step: "send-back",
+      tip: "onTopic",
+      check: "onTopic",
+    });
+    // Send-backs for another check don't count
+    expect(decide(allIn({ checklist: offTopic, sentBackFor: { shows: RECHECK_AFTER } }))).toEqual({
+      step: "send-back",
+      tip: "onTopic",
+      check: "onTopic",
+    });
+  });
+
+  it("then asks the second model before sending it back for that again", () => {
+    expect(decide(allIn({ checklist: offTopic, second: undefined, sentBackFor: { onTopic: RECHECK_AFTER } }))).toEqual({
+      step: "ask-second",
+    });
+  });
+
+  it("skips the check when the second model says it passes, and goes on", () => {
+    const facts = { checklist: offTopic, sentBackFor: { onTopic: RECHECK_AFTER }, second: GOOD };
+    expect(decide(allIn(facts))).toEqual({ step: "approve", tip: "great" });
+    expect(decide(allIn({ ...facts, writingTip: "spelling" }))).toEqual({ step: "send-back", tip: "spelling" });
+  });
+
+  it("sends it back again when the second model agrees: two models say the child missed it", () => {
+    expect(
+      decide(allIn({ checklist: offTopic, sentBackFor: { onTopic: RECHECK_AFTER + 2 }, second: saying({ onTopic: "no" }) }))
+    ).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });
+  });
+
+  it("does the same for grammar", () => {
+    const grammar = saying({ grammar: "no" });
+    expect(decide(allIn({ checklist: grammar, sentBackFor: { grammar: RECHECK_AFTER }, second: GOOD }))).toEqual({
+      step: "approve",
+      tip: "great",
+    });
+  });
+});
+
+describe("step 7: an approval needs the second model's checklist too", () => {
+  it("asks for it only once the first model's checklist and the writing checks have nothing to send back", () => {
+    expect(decide(allIn({ second: undefined }))).toEqual({ step: "ask-second" });
+    // Not for a sentence going back anyway
+    expect(decide(allIn({ second: undefined, checklist: saying({ shows: "no", detail: "hear" }) }))).toEqual({
+      step: "send-back",
+      tip: "hear",
+      check: "shows",
+    });
+    expect(decide(allIn({ second: undefined, writingTip: "spelling" }))).toEqual({ step: "send-back", tip: "spelling" });
+  });
+
+  it("sends it back with the kind-words tip when the second model is unsure about the gallery", () => {
+    expect(decide(allIn({ second: saying({ suitable: "unsure" }) }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+  });
+
+  describe("a tie on the writing: the hosted model's checklist decides", () => {
+    it.each([
+      ["off topic", { onTopic: "no" as const }],
+      ["doesn't show", { shows: "no" as const, detail: "smell" as const }],
+      ["a grammar mistake", { grammar: "no" as const }],
+    ])("asks the hosted model when the second says '%s'", (_name, more) => {
+      expect(decide(allIn({ second: saying(more) }))).toEqual({ step: "ask-hosted", about: "writing" });
+    });
+
+    it("sends it back with the hosted model's first problem, and its tip", () => {
+      // "The food was yummy."
+      const tie = { second: saying({ onTopic: "no", shows: "no" }) };
+      expect(decide(allIn({ ...tie, hostedChecklist: saying({ shows: "no", detail: "smell" }) }))).toEqual({
+        step: "send-back",
+        tip: "smell",
+        check: "shows",
+      });
+      // "...my hair fly back."
+      expect(decide(allIn({ second: saying({ grammar: "no" }), hostedChecklist: saying({ grammar: "no" }) }))).toEqual({
+        step: "send-back",
+        tip: "readAloud",
+        check: "grammar",
+      });
+    });
+
+    it("approves when the hosted model finds the writing fine; its gallery answer isn't used (that stays the local models')", () => {
+      // "My cat Luna is fat and fluffy and purrs on my cold feet."
+      const tie = { second: saying({ onTopic: "no" }) };
+      expect(decide(allIn({ ...tie, hostedChecklist: GOOD }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(allIn({ ...tie, hostedChecklist: saying({ suitable: "unkind" }) }))).toEqual({ step: "approve", tip: "great" });
+    });
+
+    it("doesn't ask about the technique alone: that's the code's and the first model's", () => {
+      expect(decide(allIn({ technique: "metaphor", second: saying({ technique: "no" }) }))).toEqual({ step: "approve", tip: "great" });
+    });
+
+    it("never judges the technique: only the tied checks (topic, shows, grammar)", () => {
+      expect(decide(allIn({ technique: "metaphor", second: saying({ shows: "no" }), hostedChecklist: saying({ technique: "no" }) }))).toEqual({
+        step: "approve",
+        tip: "great",
+      });
+    });
+
+    it("after 6 hours with no hosted answer, the second model's 'no' stands: a missing answer is never read as fine", () => {
+      expect(decide(allIn({ writingWaitedMs: WRITING_WAIT_MS - 1, second: saying({ onTopic: "no" }) }))).toEqual({ step: "ask-hosted", about: "writing" });
+      const waited = { writingWaitedMs: WRITING_WAIT_MS };
+      expect(decide(allIn({ ...waited, second: saying({ onTopic: "no" }) }))).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });
+      expect(decide(allIn({ ...waited, second: saying({ grammar: "no" }) }))).toEqual({
+        step: "send-back",
+        tip: "readAloud",
+        check: "grammar",
+      });
+    });
+  });
+
+  it("lets a check pass after three send-backs for it, when only the second model keeps saying no: no loop", () => {
+    expect(decide(allIn({ second: saying({ grammar: "no" }), sentBackFor: { grammar: RECHECK_AFTER } }))).toEqual({
+      step: "approve",
+      tip: "great",
+    });
+    // ... but never the gallery question
+    expect(decide(allIn({ second: saying({ suitable: "unsure" }), sentBackFor: { grammar: RECHECK_AFTER } }))).toEqual({
+      step: "send-back",
+      tip: "kindWords",
+      check: "gallery",
+    });
+  });
+});
+
+describe("step 6: clean up, once the idea is right", () => {
+  it("sends it back with the writing checks' tip: a mistake never reaches the gallery", () => {
+    expect(decide(allIn({ writingTip: "spelling" }))).toEqual({ step: "send-back", tip: "spelling" });
+    expect(decide(allIn({ writingTip: "checkWriting" }))).toEqual({ step: "send-back", tip: "checkWriting" });
+  });
+
+  it("sends it back for grammar when both models say so, and joins grammar and spelling into one tip", () => {
+    const badGrammar = saying({ grammar: "no" });
+    expect(decide(allIn({ checklist: badGrammar, second: badGrammar }))).toEqual({
+      step: "send-back",
+      tip: "readAloud",
+      check: "grammar",
+    });
+    expect(decide(allIn({ checklist: badGrammar, second: badGrammar, writingTip: "spelling" }))).toEqual({
+      step: "send-back",
+      tip: "checkWriting",
+      check: "grammar",
+    });
+  });
+
+  // Stage 4's h092: "After soccer my leg ached so much that Coach Maria
+  // helped me walk to the car." The first model alone said the grammar was
+  // wrong, and it was sent back. One model's grammar "no" is a tie now
+  it("never sends it back on the first model's grammar no alone: the second is asked, and a tie goes to the hosted model", () => {
+    const badGrammar = saying({ grammar: "no" });
+    expect(decide(allIn({ checklist: badGrammar, second: undefined }))).toEqual({ step: "ask-second" });
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD }))).toEqual({ step: "ask-hosted", about: "writing" });
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD, hostedChecklist: GOOD }))).toEqual({ step: "approve", tip: PRAISE });
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD, hostedChecklist: badGrammar }))).toEqual({
+      step: "send-back",
+      tip: "readAloud",
+      check: "grammar",
+    });
+    // No hosted answer in time: the second model's "fine" stands
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD, writingWaitedMs: WRITING_WAIT_MS }))).toEqual({ step: "approve", tip: PRAISE });
+  });
+
+  it("still sends a child sent back for grammar often on both models' say-so, as before", () => {
+    const badGrammar = saying({ grammar: "no" });
+    expect(decide(allIn({ checklist: badGrammar, second: GOOD, sentBackFor: { grammar: RECHECK_AFTER } }))).toEqual({ step: "approve", tip: PRAISE });
+    expect(decide(allIn({ checklist: badGrammar, second: badGrammar, sentBackFor: { grammar: RECHECK_AFTER } }))).toMatchObject({ step: "send-back", check: "grammar" });
+  });
+});
+
+describe("when something is down", () => {
+  it("leaves a version a teacher took back to the teacher", () => {
+    expect(decide(allIn({ undone: true }))).toEqual({ step: "teacher", because: "undone" });
+  });
+
+  it("asks the local models again for any answer that hasn't come in", () => {
+    expect(decide(allIn({ safety: undefined }))).toEqual({ step: "ask-local", question: "welfare" });
+    expect(decide(allIn({ welfare: { first: "no" } }))).toEqual({ step: "ask-local", question: "welfare" });
+    expect(decide(allIn({ checklist: undefined }))).toEqual({ step: "ask-local", question: "welfare" });
+  });
+
+  it.each(READERS)("sends it back, and tells the teacher, after the %s reader fails on these words again and again", (reader) => {
+    expect(decide(allIn({ failedTries: { [reader]: MAX_FAILED_TRIES - 1 } }))).toEqual({ step: "approve", tip: "great" });
+    expect(decide(allIn({ safety: undefined, failedTries: { [reader]: MAX_FAILED_TRIES } }))).toEqual({
+      step: "send-back",
+      tip: "readAloud",
+      teacher: "review",
+    });
+  });
+
+  it("never approves or sends back while any local answer is missing", () => {
+    // Every way each of the four answers asked of every sentence can be
+    // missing, with every other answer the most favorable it can be
+    const parts = [
+      (f: Facts) => ({ ...f, safety: undefined }),
+      (f: Facts) => ({ ...f, welfare: { ...f.welfare, first: undefined } }),
+      (f: Facts) => ({ ...f, welfare: { ...f.welfare, second: undefined } }),
+      (f: Facts) => ({ ...f, checklist: undefined }),
+    ];
+    for (let mask = 1; mask < 1 << parts.length; mask++) {
+      for (const writingTip of [null, "spelling"] as const) {
+        for (const rules of [PASS, hold("unkind"), hold("personal-details"), hold("worrying", "sensitive-words")]) {
+          let facts = allIn({ rules, writingTip, hosted: hosted("no") });
+          parts.forEach((drop, i) => {
+            if (mask & (1 << i)) facts = drop(facts);
+          });
+          expect(decide(facts)).toEqual({ step: "ask-local", question: welfareQuestion(rules) });
+        }
+      }
+    }
+  });
+
+  it("never approves without the second model's checklist", () => {
+    for (const rules of [PASS, hold("worrying", "sensitive-words")]) {
+      expect(decide(allIn({ rules, second: undefined, hosted: hosted("no") }))).toEqual({ step: "ask-second" });
+    }
+  });
+
+  it("names its readers and voters in one place", () => {
+    expect(READERS).toEqual(["safety", ...VOTERS]);
+  });
+});
+
+describe("step 4b: teasing a named person (the narrow \"teasing?\" question)", () => {
+  const named = (more: Partial<Facts> = {}) => allIn({ namesAPerson: true, ...more });
+
+  it("asks both voters before a sentence that names someone goes on, and never one that names no one", () => {
+    expect(decide(named())).toEqual({ step: "ask-teasing" });
+    expect(decide(named({ teasing: { first: "no" } }))).toEqual({ step: "ask-teasing" });
+    expect(decide(allIn())).toEqual({ step: "approve", tip: "great" });
+  });
+
+  it("approves it when both say no", () => {
+    expect(decide(named({ teasing: { first: "no", second: "no" } }))).toEqual({ step: "approve", tip: "great" });
+  });
+
+  it("sends it back to be kinder when either says yes, before any writing tip", () => {
+    const kind = { step: "send-back", tip: "kindWords", check: "gallery" };
+    expect(decide(named({ teasing: { first: "yes", second: "no" } }))).toEqual(kind);
+    expect(decide(named({ teasing: { first: "no", second: "yes" } }))).toEqual(kind);
+    // "Ava's face looked like a frozen potato…": a grammar "no" too, still kind words first
+    expect(decide(named({ teasing: { first: "no", second: "yes" }, second: saying({ grammar: "no" }), writingTip: "spelling" }))).toEqual(kind);
+    // Kept for the teacher once it's been sent back for it often
+    expect(decide(named({ teasing: { first: "yes", second: "yes" }, sentBackFor: { gallery: RECHECK_AFTER } }))).toEqual({ ...kind, teacher: "review" });
+  });
+
+  it("is never asked before a worry is settled: a confirmed worry still goes to a teacher only", () => {
+    expect(decide(named({ welfare: { first: "yes", second: "yes" }, realRisk: REAL }))).toEqual({ step: "teacher", because: "worry" });
+    expect(decide(named({ rules: hold("worrying") }))).toEqual({ step: "teacher", because: "worrying-words" });
+  });
+
+  it("isn't asked when the checklist already found it unkind", () => {
+    expect(decide(named({ checklist: saying({ suitable: "unkind" }) }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+  });
+});
+

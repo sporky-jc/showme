@@ -12,7 +12,14 @@ import {
   sentenceWritesPerMinuteStore,
 } from "../middlewares/rateLimit.js";
 import { saveOwnerSettings } from "../models/ownerSettings.js";
-import { DAY_ALREADY_WRITTEN } from "../controllers/routes.js";
+import { DAY_ALREADY_WRITTEN, WRONG_WRITER } from "../controllers/routes.js";
+import Class from "../models/class.js";
+import {
+  BUDGET_SPENT,
+  pacificDay,
+  SAVES_PER_DAY,
+  SAVES_PER_DAY_NEW_FAMILY,
+} from "../models/writingBudget.js";
 import {
   createSentence,
   createUser,
@@ -20,6 +27,7 @@ import {
   SENTENCE_FIELDS,
   sessionCookie,
   showsIn,
+  tokenFor,
 } from "./helpers.js";
 
 const otherUser = () =>
@@ -739,5 +747,213 @@ describe("default timestamps", () => {
     const alan = await otherUser();
 
     expect(alan.dateJoined.getTime()).toBeGreaterThan(ada.dateJoined.getTime());
+  });
+});
+
+describe("a kid's daily writing budget", () => {
+  const family = async (owner = "google-parent-1") => {
+    const parent = await createUser({ id: owner, email: `${owner}@example.com`, role: "grownUp" });
+    return Class.create({ code: `CODE${owner.slice(-4)}`.slice(0, 8), owner: parent._id, main: true });
+  };
+  const kidIn = (classId: unknown, id = "kid-1", firstName = "Brave Otter") =>
+    createUser({ id, firstName, lastName: undefined, email: undefined, role: "kid", classId } as never);
+  // Who a login cookie is for: a kid's save says who it is from
+  const idIn = (cookie: string): string =>
+    JSON.parse(Buffer.from(cookie.split("=")[1].split(".")[1], "base64url").toString()).id;
+  // Saves number n: a new sentence first, then edits of it
+  const save = (cookie: string, n: number) =>
+    n === 0
+      ? request(app).post("/MyPage").set("Cookie", cookie).send({ from: idIn(cookie), title: "day1", show: "Try 0." })
+      : request(app).patch("/MyPage").set("Cookie", cookie).send({ from: idIn(cookie), title: "day1", show: `Try ${n}.` });
+  const saveTimes = async (cookie: string, times: number, from = 0) => {
+    for (let n = from; n < from + times; n++) {
+      expect((await save(cookie, n)).status).toBe(201);
+    }
+  };
+
+  it(`stops a kid in a new family after ${SAVES_PER_DAY_NEW_FAMILY} saves, edits counted, and says why`, async () => {
+    const kid = await kidIn((await family())._id);
+    const cookie = sessionCookie(kid);
+    await saveTimes(cookie, SAVES_PER_DAY_NEW_FAMILY);
+
+    const edit = await save(cookie, 9);
+    const fresh = await request(app)
+      .post("/MyPage")
+      .set("Cookie", cookie)
+      .send({ from: kid.id, title: "day2", show: "More." });
+
+    expect(edit.status).toBe(429);
+    expect(edit.body).toEqual({ message: BUDGET_SPENT });
+    expect(fresh.status).toBe(429);
+    expect(await Sentence.countDocuments({ GID: kid.id })).toBe(1);
+    expect((await Sentence.findOne({ GID: kid.id }))?.show).toBe(`Try ${SAVES_PER_DAY_NEW_FAMILY - 1}.`);
+  });
+
+  it("leaves other kids untouched, in the family and out of it", async () => {
+    const home = await family();
+    const kid = await kidIn(home._id);
+    const sister = await kidIn(home._id, "kid-2", "Calm Heron");
+    const other = await kidIn((await family("google-parent-2"))._id, "kid-3", "Kind Finch");
+    await saveTimes(sessionCookie(kid), SAVES_PER_DAY_NEW_FAMILY);
+    expect((await save(sessionCookie(kid), 9)).status).toBe(429);
+
+    expect((await save(sessionCookie(sister), 0)).status).toBe(201);
+    expect((await save(sessionCookie(other), 0)).status).toBe(201);
+  });
+
+  it(`gives ${SAVES_PER_DAY} saves once the family has had a sentence approved, and keeps it so`, async () => {
+    const home = await family();
+    const kid = await kidIn(home._id);
+    const sister = await kidIn(home._id, "kid-2", "Calm Heron");
+    const approved = await createSentence(sister, { title: "day3", approved: true });
+    const cookie = sessionCookie(kid);
+    await saveTimes(cookie, SAVES_PER_DAY_NEW_FAMILY + 1);
+    // The approved sentence going away doesn't take the bigger budget back
+    await Sentence.deleteOne({ _id: approved._id });
+    await saveTimes(cookie, SAVES_PER_DAY - SAVES_PER_DAY_NEW_FAMILY - 1, SAVES_PER_DAY_NEW_FAMILY + 1);
+
+    expect((await save(cookie, 99)).status).toBe(429);
+    expect((await Class.findById(home._id))?.hadApproved).toBe(true);
+  });
+
+  it("another family's approved sentence doesn't count", async () => {
+    const kid = await kidIn((await family())._id);
+    const other = await kidIn((await family("google-parent-2"))._id, "kid-3", "Kind Finch");
+    await createSentence(other, { title: "day3", approved: true });
+    await saveTimes(sessionCookie(kid), SAVES_PER_DAY_NEW_FAMILY);
+
+    expect((await save(sessionCookie(kid), 9)).status).toBe(429);
+  });
+
+  it("starts again the next Pacific day", async () => {
+    const kid = await kidIn((await family())._id);
+    const cookie = sessionCookie(kid);
+    await saveTimes(cookie, SAVES_PER_DAY_NEW_FAMILY);
+    expect((await save(cookie, 9)).status).toBe(429);
+    await Profile.updateOne({ id: kid.id }, { $set: { savesDay: "2026-01-01" } });
+
+    expect((await save(cookie, 10)).status).toBe(201);
+    expect(await Profile.findOne({ id: kid.id })).toMatchObject({ savesDay: pacificDay(), savesToday: 1 });
+  });
+
+  it("names the day in Pacific time", () => {
+    expect(pacificDay(new Date("2026-12-05T07:59:00Z"))).toBe("2026-12-04");
+    expect(pacificDay(new Date("2026-12-05T08:00:00Z"))).toBe("2026-12-05");
+  });
+
+  it("can't be passed by saves sent together", async () => {
+    const kid = await kidIn((await family())._id);
+    const cookie = sessionCookie(kid);
+    await saveTimes(cookie, 1);
+
+    const answers = await Promise.all(Array.from({ length: 12 }, (_, n) => save(cookie, n + 1)));
+
+    expect(answers.filter((res) => res.status === 201)).toHaveLength(SAVES_PER_DAY_NEW_FAMILY - 1);
+    expect(answers.filter((res) => res.status === 429)).toHaveLength(12 - (SAVES_PER_DAY_NEW_FAMILY - 1));
+  });
+
+  it("doesn't count an edit of a sentence that isn't there", async () => {
+    const kid = await kidIn((await family())._id);
+    const cookie = sessionCookie(kid);
+    for (let n = 1; n <= SAVES_PER_DAY_NEW_FAMILY + 1; n++) {
+      expect((await save(cookie, n)).status).toBe(404);
+    }
+
+    expect((await save(cookie, 0)).status).toBe(201);
+  });
+
+  it("gives Google students and test accounts no budget", async () => {
+    const ada = await createUser();
+    const testKid = await kidIn((await family())._id, "test-kid-1");
+    await saveTimes(sessionCookie(ada), SAVES_PER_DAY + 2);
+    await saveTimes(sessionCookie(testKid), SAVES_PER_DAY + 2);
+
+    expect((await Profile.findOne({ id: ada.id }))?.savesDay).toBeUndefined();
+    expect((await Profile.findOne({ id: testKid.id }))?.savesDay).toBeUndefined();
+  });
+});
+
+describe("a save says who it is from", () => {
+  const kidNamed = (id: string, firstName: string) =>
+    createUser({ id, firstName, lastName: undefined, email: undefined, role: "kid" } as never);
+  const post = (cookie: string, body: object) => request(app).post("/MyPage").set("Cookie", cookie).send(body);
+  const patch = (cookie: string, body: object) => request(app).patch("/MyPage").set("Cookie", cookie).send(body);
+
+  // Two kids in two tabs: the first kid's page saves after the second kid
+  // signed in, so the login cookie is the second kid's
+  it("refuses a kid's new sentence sent from another kid's page, and saves nothing", async () => {
+    const otter = await kidNamed("kid-1", "Brave Otter");
+    const heron = await kidNamed("kid-2", "Calm Heron");
+
+    const res = await post(sessionCookie(heron), { from: otter.id, title: "day1", show: "Otter's words." });
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ message: WRONG_WRITER, wrongWriter: true });
+    expect(await Sentence.countDocuments()).toBe(0);
+    expect((await Profile.findOne({ id: heron.id }))?.savesToday).toBe(0);
+  });
+
+  it("refuses an edit sent from another kid's page, and leaves the sentence as it was", async () => {
+    const otter = await kidNamed("kid-1", "Brave Otter");
+    const heron = await kidNamed("kid-2", "Calm Heron");
+    await createSentence(heron, { title: "day1", show: "Heron's own words." });
+
+    const res = await patch(sessionCookie(heron), { from: otter.id, title: "day1", show: "Otter's words." });
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ message: WRONG_WRITER, wrongWriter: true });
+    expect((await Sentence.findOne({ GID: heron.id }))?.show).toBe("Heron's own words.");
+  });
+
+  it("refuses a kid's save that doesn't say who it is from", async () => {
+    const otter = await kidNamed("kid-1", "Brave Otter");
+    await createSentence(otter, { title: "day2", show: "Before." });
+
+    expect((await post(sessionCookie(otter), { title: "day1", show: "Mine." })).status).toBe(403);
+    expect((await patch(sessionCookie(otter), { title: "day2", show: "After." })).status).toBe(403);
+    expect((await Sentence.findOne({ GID: otter.id }))?.show).toBe("Before.");
+  });
+
+  it("saves a kid's sentence that says it is from them", async () => {
+    const otter = await kidNamed("kid-1", "Brave Otter");
+
+    expect((await post(sessionCookie(otter), { from: otter.id, title: "day1", show: "Mine." })).status).toBe(201);
+    expect((await patch(sessionCookie(otter), { from: otter.id, title: "day1", show: "Mine, better." })).status).toBe(201);
+    expect((await Sentence.findOne({ GID: otter.id }))?.show).toBe("Mine, better.");
+  });
+
+  it("lets a Google student save as before, and refuses one that names someone else", async () => {
+    const ada = await createUser();
+
+    expect((await post(sessionCookie(ada), { title: "day1", show: "No from." })).status).toBe(201);
+    expect((await patch(sessionCookie(ada), { from: ada.id, title: "day1", show: "With from." })).status).toBe(201);
+    expect((await patch(sessionCookie(ada), { from: "kid-1", title: "day1", show: "Not mine." })).status).toBe(403);
+    expect((await Sentence.findOne({ GID: ada.id }))?.show).toBe("With from.");
+  });
+
+  it("refuses a from that isn't text", async () => {
+    const ada = await createUser();
+
+    expect((await post(sessionCookie(ada), { from: { $ne: null }, title: "day1", show: "Hm." })).status).toBe(400);
+  });
+});
+
+describe("a login that was ended on purpose", () => {
+  it("says so, and one that is missing or run out doesn't", async () => {
+    const ada = await createUser();
+    const cookie = sessionCookie(ada);
+    await Profile.updateOne({ id: ada.id }, { $inc: { tokenVersion: 1 } });
+
+    const ended = await request(app).post("/MyPage").set("Cookie", cookie).send({ title: "day1", show: "Hm." });
+    const none = await request(app).post("/MyPage").send({ title: "day1", show: "Hm." });
+    const old = await request(app)
+      .post("/MyPage")
+      .set("Cookie", `session=${tokenFor(ada, { expiresIn: -10 })}`)
+      .send({ title: "day1", show: "Hm." });
+
+    expect(ended.status).toBe(401);
+    expect(ended.body).toEqual({ message: "Unauthorized", ended: true });
+    expect(none.body).toEqual({ message: "Unauthorized" });
+    expect(old.body).toEqual({ message: "Unauthorized" });
   });
 });

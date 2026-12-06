@@ -3,6 +3,7 @@ import { misspelledWords } from "../reviewer/spelling.js";
 import { reviewSentence, type ReviewProvider, type SafetyCheck, type WelfareCheck } from "../reviewer/reviewer.js";
 import { REVIEW_INSTRUCTIONS } from "../reviewer/prompt.js";
 import { TIPS } from "../reviewer/tips.js";
+import { checkRules } from "../reviewer/rules.js";
 
 // Spelling: a sentence with mistakes is never approved into the gallery
 
@@ -92,6 +93,35 @@ describe("the spelling check", () => {
   });
 });
 
+describe("words from home, and letters with accents", () => {
+  it("passes the two sentences the big test sent back (Dec 1)", () => {
+    expect(misspelledWords("My abuela wrapped me in her wool rebozo while the wind howled outside.")).toEqual([]);
+    expect(misspelledWords("The piñata burst open and candy rained down on all of us.")).toEqual([]);
+  });
+
+  it("reads a word with an accent as one word, with or without the accent", () => {
+    expect(misspelledWords("The café smelled like jalapeño, and the naïve cat ate a churro.")).toEqual([]);
+    expect(misspelledWords("Mi tia and my tía made tamales and horchata.")).toEqual([]);
+    // Written as a letter and its accent, as pasted text sometimes is
+    expect(misspelledWords("The pin\u0303ata burst.")).toEqual([]);
+    expect(misspelledWords("Pokémon cards flew everywhere.")).toEqual([]);
+  });
+
+  it("still finds a misspelling, accent or not", () => {
+    expect(misspelledWords("My abuela made tamales that were delishus.")).toEqual(["delishus"]);
+    expect(misspelledWords("The piñatta broke open.")).toEqual(["piñatta"]);
+  });
+
+  it("skips a name with an accented capital, as any name", () => {
+    expect(misspelledWords("We played tag with José at recess.")).toEqual([]);
+    expect(misspelledWords("Ángel ran as fast as a cheetah.")).toEqual([]);
+  });
+
+  it("leaves the safety rules alone: a sentence mostly in Spanish is still not English", () => {
+    expect(checkRules("It is cold outside.", "Hacía tanto frío que mis dedos parecían cubitos de hielo.")).toMatchObject({ reasons: ["not-english"] });
+  });
+});
+
 describe("the reviewer and spelling", () => {
   it("never approves a sentence with a misspelled word: it's sent back with the spelling tip", async () => {
     const { suggestion } = await reviewSentence(
@@ -110,17 +140,17 @@ describe("the reviewer and spelling", () => {
 
   // The spelling is certain and quick to fix; the AI's tip can come on the
   // next try
-  it("puts the spelling tip before the AI's own tip for a redo, and lists the words for the teacher", async () => {
+  it("puts the AI's tip to revise before the spelling tip, and lists the words for the teacher", async () => {
     const { suggestion } = await reviewSentence(
       { tell: COLD, show: "The wind felt realy sharp on my face." },
       [answering({ verdict: "redo", tip: "senses" })],
       { safety, welfare }
     );
-    expect(suggestion).toMatchObject({ verdict: "redo", tip: "spelling", misspelled: ["realy"] });
+    expect(suggestion).toMatchObject({ verdict: "redo", tip: "senses", misspelled: ["realy"] });
   });
 
-  // ... unless the AI asks for a new sentence: the misspelled words are
-  // about to go
+  // ... and the AI's tip that asks for a new sentence: the misspelled words
+  // are about to go
   it.each(["onTopic", "ownWords"] as const)("keeps the AI's %s tip, which asks for a new sentence", async (tip) => {
     const { suggestion } = await reviewSentence(
       { tell: COLD, show: "The wind felt realy sharp on my face." },

@@ -8,7 +8,10 @@ import { popUpKeys } from "./popUpKeys";
 // own play button. It's a dialog, like a refresher: the keyboard starts on
 // its heading and stays inside it, Esc or Close shuts it, and the keyboard
 // goes back to the button that opened it.
-function WelcomeFilm({ onSignIn }: { onSignIn: () => void }) {
+// (No `onSignIn`: whoever is watching is signed in already.)
+// `slips`: kids get in with their slip (the classCodes feature), so the
+// button says that, not Google.
+function WelcomeFilm({ onSignIn, slips = false }: { onSignIn?: () => void; slips?: boolean }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -59,22 +62,30 @@ function WelcomeFilm({ onSignIn }: { onSignIn: () => void }) {
               </button>
             </div>
             <FilmPlayer film={WELCOME_FILM} />
-            <div className="paper-welcome-film__next">
-              <p>Ready to show it your way?</p>
-              <button
-                type="button"
-                className="paper-btn paper-btn--action"
-                onClick={() => {
-                  setOpen(false);
-                  onSignIn();
-                }}
-              >
-                <span className="paper-welcome__g" aria-hidden>
-                  G
-                </span>
-                Sign in with Google
-              </button>
-            </div>
+            {onSignIn && (
+              <div className="paper-welcome-film__next">
+                <p>Ready to show it your way?</p>
+                <button
+                  type="button"
+                  className="paper-btn paper-btn--action"
+                  onClick={() => {
+                    setOpen(false);
+                    onSignIn();
+                  }}
+                >
+                  {slips ? (
+                    "I have my slip"
+                  ) : (
+                    <>
+                      <span className="paper-welcome__g" aria-hidden>
+                        G
+                      </span>
+                      Sign in with Google
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

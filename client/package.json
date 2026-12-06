@@ -21,7 +21,8 @@
     "dev": "vite",
     "preview": "vite preview",
     "lint": "eslint .",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "check": "npm run typecheck && npm run lint && npm run test:once && npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

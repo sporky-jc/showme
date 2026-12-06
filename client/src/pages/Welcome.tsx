@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import Scribbles from "../components/Scribbles";
 import WelcomeFilm from "../components/WelcomeFilm";
 import { useOpenLogin } from "../components/loginPopup";
@@ -44,8 +45,14 @@ function ShowWords({ sentence }: { sentence: string }) {
 
 // The first screen for someone who isn't signed in: what Show ME is, a way to
 // sign in, and the same sentence told and then shown.
-function Welcome() {
+// `parent`: a grown-up who signed up for their kids is looking (Home.tsx).
+// They are signed in already, so "My kids" stands where "Sign in" does.
+// `slips`: the classCodes feature is on, so kids get in with their slip. The
+// big button says so and opens the pop-up on that step. (Grown-ups use
+// "Sign in" in the top bar.)
+function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: boolean }) {
   const openLogin = useOpenLogin();
+  const signIn = () => openLogin(slips ? "slip" : undefined);
 
   // Which example is up, and which half of it
   const [index, setIndex] = useState(0);
@@ -120,17 +127,29 @@ function Welcome() {
         <p className="paper-welcome__lead">
           Write yours. When Scribbles says yes, it joins the gallery.
         </p>
-        <button
-          type="button"
-          className="paper-btn paper-btn--action paper-welcome__signin"
-          onClick={openLogin}
-        >
-          <span className="paper-welcome__g" aria-hidden>
-            G
-          </span>
-          Sign in with Google
-        </button>
-        <WelcomeFilm onSignIn={openLogin} />
+        {parent ? (
+          <Link to="/MyKids" className="paper-btn paper-btn--action paper-welcome__signin">
+            My kids
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="paper-btn paper-btn--action paper-welcome__signin"
+            onClick={signIn}
+          >
+            {slips ? (
+              "I have my slip"
+            ) : (
+              <>
+                <span className="paper-welcome__g" aria-hidden>
+                  G
+                </span>
+                Sign in with Google
+              </>
+            )}
+          </button>
+        )}
+        <WelcomeFilm onSignIn={parent ? undefined : signIn} slips={slips} />
       </section>
 
       <section

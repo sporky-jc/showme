@@ -1,0 +1,74 @@
+// The writes the Teacher page and My Page make to a sentence, in one place,
+// so Stage 4's made-up class (reviewer/eval/classWeek.ts) saves exactly
+// what the real pages save: a student's new words (PATCH /MyPage) and a
+// teacher's decision (PATCH /Admin). The routes keep their own checks
+// (who may ask, the request's form, the test admin's limits) and call these
+// for the write itself.
+import { Types } from "mongoose";
+import { Sentence } from "./sentences.js";
+import { ReviewDecision } from "./reviewDecisions.js";
+import { PRAISE, type TipId } from "../reviewer/tips.js";
+
+// A student's new words for a day they already wrote: it goes back to
+// waiting, with a new date (so a reviewer's page showing the old words is
+// now out of date, see ReviewBody), and its likes start again from the 1
+// like for passing review once approved (see controllers/likes.ts): they
+// were for the old text. So does its tip: it was about the old words.
+export const newWordsUpdate = (show: string, tell: string | undefined, now = new Date()) => ({
+  $set: {
+    show,
+    ...(tell === undefined ? {} : { tell }),
+    createdAt: now,
+    toRedo: false,
+    approved: false,
+    likedBy: [],
+  },
+  // ... and when the reviewer last tried and failed (its new words go in
+  // line with the other new sentences, reviewer/queue.ts)
+  // ... and when a teacher decided it: it's waiting again
+  // ... and its look: it waits to be approved again
+  // ... and its sense highlights: found again once it's re-approved
+  $unset: { tip: "", lastTriedAt: "", decidedAt: "", look: "", senseTags: "", taggedShow: "" },
+});
+
+export type Decision = "approve" | "redo";
+
+// A teacher's decision, saved in one write that matches the stored date
+// and words exactly as read (the database driver, unlike Mongoose, doesn't
+// turn text dates into real ones), so nothing can change the sentence
+// between the read and the write. Approve (with the praise tip), or "redo"
+// (with the teacher's tip, or none). A "redo" counts one more send-back for
+// this sentence (redoCount, models/sentences.ts). Then a ReviewDecision for
+// the shadow report. Whether it was saved: false when the sentence changed
+// or was decided meanwhile.
+export const saveDecision = async (
+  stored: { _id: Types.ObjectId | string; createdAt?: Date | string; show: string },
+  status: Decision,
+  tip: TipId | null | undefined,
+  { only = {}, now = new Date(), onRecordError = (_error: unknown) => {} }: { only?: Record<string, unknown>; now?: Date; onRecordError?: (error: unknown) => void } = {}
+) => {
+  const { matchedCount } = await Sentence.collection.updateOne(
+    {
+      _id: new Types.ObjectId(String(stored._id)),
+      ...only,
+      approved: false,
+      toRedo: false,
+      createdAt: stored.createdAt ?? { $exists: false },
+      // The words read are the words decided on (recorded below)
+      show: stored.show,
+    },
+    status === "approve"
+      ? { $set: { approved: true, toRedo: false, tip: PRAISE, decidedAt: now } }
+      : tip
+        ? { $set: { approved: false, toRedo: true, tip, decidedAt: now }, $inc: { redoCount: 1 } }
+        : { $set: { approved: false, toRedo: true, decidedAt: now }, $unset: { tip: "" }, $inc: { redoCount: 1 } }
+  );
+  if (matchedCount === 0) return false;
+  // The decision has already been made, so a failure here is only reported
+  try {
+    await ReviewDecision.create({ sentence: stored._id, show: stored.show, status, tip: status === "approve" ? PRAISE : (tip ?? null), decidedAt: now });
+  } catch (error) {
+    onRecordError(error);
+  }
+  return true;
+};
