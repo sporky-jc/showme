@@ -1,5 +1,6 @@
 import * as api from "../api";
 import { isAxiosError } from "axios";
+import { kidSaveProblemOf } from "../api/interceptors";
 import type { EditSentenceBody, Frame, NewSentenceBody, OwnSentence } from "../api/types";
 import type { AppThunk } from "../reducers/types";
 
@@ -27,6 +28,11 @@ export const getUserSentences = (): AppThunk<Promise<boolean>> => async (dispatc
 // - too-many: the server's rate limit (429), with its message
 // - missing: the sentence isn't there anymore (404)
 // - refused: the server turned the sentence down (any other 4xx)
+// - words-needed: a kid's hour ran out (or someone else signed in here)
+//   and the site couldn't start a new session by itself: the kid types their
+//   secret words (`known`: this device knows them). See api/interceptors.ts.
+// - ended: the kid's login was ended on purpose; their grown-up gets them
+//   back in
 // - unreachable: no answer, or the server broke (5xx): worth trying again
 export type SaveResult =
   | { kind: "saved"; sentence: OwnSentence }
@@ -34,10 +40,14 @@ export type SaveResult =
   | { kind: "too-many"; message?: string }
   | { kind: "missing" }
   | { kind: "refused" }
+  | { kind: "words-needed"; known: boolean }
+  | { kind: "ended" }
   | { kind: "unreachable" };
 
 const failureOf = (error: unknown): SaveResult => {
   console.log((error as Error).message);
+  const kidSave = kidSaveProblemOf(error);
+  if (kidSave) return kidSave.kind === "ended" ? { kind: "ended" } : { kind: "words-needed", known: kidSave.known };
   if (!isAxiosError<{ message?: unknown }>(error) || !error.response) {
     return { kind: "unreachable" };
   }

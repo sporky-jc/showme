@@ -111,6 +111,14 @@ const gallerySentences = async () => {
 const isDuplicateKey = (error: unknown) =>
   typeof error === "object" && error !== null && (error as { code?: unknown }).code === 11000;
 
+// What a save is told when the page it came from belongs to someone other
+// than who is signed in (POST and PATCH /MyPage)
+export const WRONG_WRITER = "Someone else is signed in here now.";
+// Whether a save may go ahead: it says who it is from, and that is who is
+// signed in. A kid's save must say it; anyone else's may.
+const fromSignedIn = (from: string | undefined, user: { id: string; role?: string | null }) =>
+  from === undefined ? user.role !== "kid" : from === user.id;
+
 // What a second sentence for the same day is told (POST /MyPage)
 export const DAY_ALREADY_WRITTEN =
   "You already wrote a sentence for this day. Edit that one instead.";
@@ -137,6 +145,9 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
     const user = await Profile.findOne({ id: req.userId });
     if (!user) {
       return res.status(404).json({ message: "User not found" });
+    }
+    if (!fromSignedIn(body.data.from, user)) {
+      return res.status(403).json({ message: WRONG_WRITER, wrongWriter: true });
     }
 
     // One sentence per student per day: a second one for the same day is
@@ -199,8 +210,11 @@ export const editUserSentence = async (req: Request, res: Response) => {
     // An edit counts towards a kid's daily writing budget too
     // (models/writingBudget.ts). Only an edit of a sentence that is there.
     const writer = await Profile.findOne({ id: req.userId }, "id role classId");
+    if (!writer || !fromSignedIn(body.data.from, writer)) {
+      return res.status(403).json({ message: WRONG_WRITER, wrongWriter: true });
+    }
     if (
-      writer?.role === "kid" &&
+      writer.role === "kid" &&
       (await Sentence.exists({ GID: writer.id, title: { $eq: title } })) &&
       !(await spendSave(writer))
     ) {

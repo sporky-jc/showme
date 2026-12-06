@@ -48,7 +48,14 @@ const showSentence = z
 // request's preview runs against the staging backend), but the server never
 // uses it.
 // (`show` comes first, so a blank sentence is the problem reported first.)
+// `from`: who the page that sent it belongs to (their id). A kid's page
+// always says it; the server refuses a save whose `from` isn't who is signed
+// in, so with two kids in two tabs one kid's sentence can't land in the
+// other's notebook (controllers/routes.ts).
+const writerId = z.string().max(60).optional();
+
 export const NewSentenceBody = z.object({
+  from: writerId,
   show: showSentence,
   title: z
     .string({ error: TITLE_NOT_TEXT })
@@ -61,6 +68,7 @@ export const NewSentenceBody = z.object({
 // an object like {"$gt": ""} would be read by MongoDB as "any title". Only the
 // show sentence changes: its Tell stays the one stored with it.
 export const EditSentenceBody = z.object({
+  from: writerId,
   title: z.string({ error: TITLE_NOT_TEXT }),
   show: showSentence,
 });
@@ -485,6 +493,15 @@ export const FamilyRoster = z.object({ kids: z.array(FamilyKid) });
 // GET /auth/device: the kids this device knows, for "Who's writing?".
 // `private` kids type their secret words after tapping their name.
 export const DeviceKids = z.object({ kids: z.array(FamilyKid.extend({ private: z.boolean() })) });
+// A refused save (POST or PATCH /MyPage) or login check. `wrongWriter`: the
+// save was from one kid's page while another is signed in. `ended`: the
+// login was ended on purpose (logged out, "New secret", "Sign out on every
+// device"), not just run out.
+export const SaveRefused = z.object({
+  message: z.string(),
+  wrongWriter: z.literal(true).optional(),
+  ended: z.literal(true).optional(),
+});
 // A refused POST /auth/kid: why, and for a try that came too soon after
 // wrong ones, how many seconds to wait
 export const KidLoginRefused = z.object({ message: z.string(), waitSeconds: z.number().int().positive().optional() });
@@ -557,6 +574,7 @@ export type FamilyRoster = z.infer<typeof FamilyRoster>;
 export type TapBody = z.input<typeof TapBody>;
 export type DeviceKids = z.infer<typeof DeviceKids>;
 export type KidLoginRefused = z.infer<typeof KidLoginRefused>;
+export type SaveRefused = z.infer<typeof SaveRefused>;
 export type SentenceLikes = z.infer<typeof SentenceLikes>;
 export type Look = z.infer<typeof Look>;
 export type Frame = (typeof FRAMES)[number];
