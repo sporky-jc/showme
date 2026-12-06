@@ -351,5 +351,39 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
         .send({ secret: pass("short"), role: "admin" });
       expect(res.status).toBe(404);
     });
+
+    it("stays shut when the code can't tell which project it's in", async () => {
+      vi.stubEnv("TEST_LOGIN_KEY", KEY);
+      vi.stubEnv("GCLOUD_PROJECT", "");
+      vi.stubEnv("FIREBASE_CONFIG", "");
+
+      const res = await request(app)
+        .post("/auth/test")
+        .send({ secret: pass(), role: "admin" });
+      expect(res.status).toBe(404);
+    });
+
+    it("stays shut on any project but staging", async () => {
+      vi.stubEnv("TEST_LOGIN_KEY", KEY);
+      vi.stubEnv("GCLOUD_PROJECT", "showme-someone-else");
+
+      const res = await request(app)
+        .post("/auth/test")
+        .send({ secret: pass(), role: "admin" });
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe("how the door knows it's on staging", () => {
+    it("opens when Firebase names the project only in FIREBASE_CONFIG", async () => {
+      vi.stubEnv("TEST_LOGIN_KEY", KEY);
+      vi.stubEnv("GCLOUD_PROJECT", "");
+      vi.stubEnv("FIREBASE_CONFIG", JSON.stringify({ projectId: "showme-staging" }));
+
+      const res = await request(app)
+        .post("/auth/test")
+        .send({ secret: pass(), role: "student" });
+      expect(res.status).toBe(200);
+    });
   });
 });

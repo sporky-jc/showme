@@ -322,7 +322,10 @@ describe("the test parent (staging only)", () => {
     request(app)
       .post("/auth/test")
       .send({ secret: mintTestPass(KEY, Math.floor(Date.now() / 1000) + 3600), role: "parent", fresh });
-  beforeEach(() => vi.stubEnv("TEST_LOGIN_KEY", KEY));
+  beforeEach(() => {
+    vi.stubEnv("TEST_LOGIN_KEY", KEY);
+    vi.stubEnv("GCLOUD_PROJECT", "showme-staging");
+  });
 
   it("is a grown-up who isn't a teacher, and its kids are test accounts", async () => {
     const res = await signIn();

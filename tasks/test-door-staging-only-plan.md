@@ -41,10 +41,10 @@ answers 404 at `/api/auth/test`.
 |---|---|---|
 | QA Wolf can sign in on staging | Checked by Audit A: firebase-tools 15 (`lib/functions/env.js` `loadFirebaseEnvs`, merged in `lib/deploy/functions/prepare.js`) sets `GCLOUD_PROJECT` to the deploy's project, and the staging deploy uses `--project staging` = `showme-staging`; the uploaded `.env` can't override it. After merge: QA Wolf's staging run passes | ✅ (before merge) |
 | PR previews can sign in (they use the staging backend) | Same as above: previews call the staging function | |
-| Production answers 404 | Existing test (production project gives 404), and `curl -X POST` to production's `/api/auth/test` after the next promotion | |
-| A wrong or missing pass gives 401; the rate limit is unchanged | Existing tests in `testlogin.test.ts` and `testAccountLimits.test.ts` | |
-| No other route changes | The diff touches only `testLogin.ts` and tests | |
-| Every other backend test that uses the test login still passes | Full `npm test` in `backend/` | |
+| Production answers 404 | Existing test (production project gives 404), and `curl -X POST` to production's `/api/auth/test` after the next promotion | ✅ test (curl after promotion) |
+| A wrong or missing pass gives 401; the rate limit is unchanged | Existing tests in `testlogin.test.ts` and `testAccountLimits.test.ts` | ✅ |
+| No other route changes | The diff touches only `testLogin.ts` and tests | ✅ |
+| Every other backend test that uses the test login still passes | Full `npm test` in `backend/` | ✅ 2,099 pass |
 
 ## Risk
 
@@ -53,6 +53,11 @@ the door on staging and every QA Wolf flow fails at sign-in. Audit A ruled
 that out from the firebase-tools source (above). If it still happens,
 QA Wolf's staging run after merge fails at sign-in for every flow, and the
 fix is to revert this one commit.
+
+## The owner's OK
+
+December 6, 2026, in the chat: "ok all three", the security scan and the
+`qa-wolf` label OK'd too.
 
 ## Tools
 
