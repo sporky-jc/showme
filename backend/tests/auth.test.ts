@@ -411,17 +411,38 @@ describe("POST /Logout", () => {
     expect(clearsSessionCookie(res)).toBe(true);
   });
 
-  it("still succeeds and clears the cookie with no token or an expired one", async () => {
+  it("still succeeds and clears the cookie when the token has expired", async () => {
     const user = await createUser();
     const expired = `session=${tokenFor(user, { expiresIn: -10 })}`;
 
-    const none = await request(app).post("/Logout");
-    const old = await request(app).post("/Logout").set("Cookie", expired);
+    const res = await request(app).post("/Logout").set("Cookie", expired);
 
-    expect(none.status).toBe(200);
-    expect(clearsSessionCookie(none)).toBe(true);
-    expect(old.status).toBe(200);
-    expect(clearsSessionCookie(old)).toBe(true);
+    expect(res.status).toBe(200);
+    expect(clearsSessionCookie(res)).toBe(true);
+  });
+
+  // A form on another website can post here, but the browser doesn't send
+  // the session cookie with it (sameSite: "lax"). With no cookie, nothing is
+  // cleared, so another site can't sign a visitor out.
+  it("leaves the cookie alone when the request brings none", async () => {
+    const res = await request(app).post("/Logout");
+
+    expect(res.status).toBe(200);
+    expect(clearsSessionCookie(res)).toBeFalsy();
+  });
+
+  it("leaves the cookie alone when the request's session cookie is empty", async () => {
+    const res = await request(app).post("/Logout").set("Cookie", "session=");
+
+    expect(res.status).toBe(200);
+    expect(clearsSessionCookie(res)).toBeFalsy();
+  });
+
+  it("leaves the cookie alone when only other cookies come", async () => {
+    const res = await request(app).post("/Logout").set("Cookie", "device=abc");
+
+    expect(res.status).toBe(200);
+    expect(clearsSessionCookie(res)).toBeFalsy();
   });
 });
 
