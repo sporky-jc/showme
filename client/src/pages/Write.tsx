@@ -7,7 +7,7 @@ import SignInPrompt from "../components/SignInPrompt";
 import { useStudentData } from "../components/useStudentData";
 import { createSentence, editSentences, type SaveResult } from "../actions/usersentences";
 import { fetchUser } from "../actions/user";
-import { kidSignIn, slipCodeFor, tapKid } from "../api";
+import { fetchDeviceKids, kidSignIn, slipCodeFor, tapKid } from "../api";
 import { useOpenLogin } from "../components/loginPopup";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { dayOf, nextDay } from "../days";
@@ -83,23 +83,36 @@ function problemFor(result: SaveResult, text: string): string {
   }
 }
 
-// What a kid has typed and not yet saved is kept on this device until a save
-// succeeds, so it survives a closed page, an hour that ran out, or a login
-// that was ended on purpose. One box for each kid and sentence; only that
-// kid, signed in, is shown it. (Only for kids: spec/SPEC-family-sign-up.md.)
+// What a kid has typed and not yet saved is kept until a save succeeds, so
+// it survives a reload, an hour that ran out, or a login that was ended on
+// purpose (spec/SPEC-family-sign-up.md). One box for each kid and sentence;
+// only that kid, signed in, is shown it. Only for kids.
+//
+// Where it is kept depends on the device:
+// - Always in this tab (sessionStorage), which the browser empties when the
+//   tab is closed. So nothing a kid typed is left behind on a school or
+//   library computer, or beside a notebook that is kept private.
+// - Also for good (localStorage), so it survives a closed page, only on a
+//   device that knows the kid and whose notebook isn't kept private: their
+//   family's own device (`lasting`).
 const draftKey = (kidId: string, sentence: string) => `showme.draft:${kidId}:${sentence}`;
 const readDraft = (key: string | null) => {
   try {
-    return key ? window.localStorage.getItem(key) : null;
+    return key ? (window.sessionStorage.getItem(key) ?? window.localStorage.getItem(key)) : null;
   } catch {
     return null;
   }
 };
-const keepDraft = (key: string | null, text: string | null) => {
+const keepDraft = (key: string | null, text: string | null, lasting = false) => {
   if (!key) return;
   try {
-    if (text === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, text);
+    if (text === null) {
+      window.sessionStorage.removeItem(key);
+      window.localStorage.removeItem(key);
+      return;
+    }
+    window.sessionStorage.setItem(key, text);
+    if (lasting) window.localStorage.setItem(key, text);
   } catch {
     // A device that keeps nothing: the words are still in the box
   }
@@ -146,6 +159,24 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const [secretProblem, setSecretProblem] = useState<string | null>(null);
   const openLogin = useOpenLogin();
   const isKid = user.role === "kid" && typeof user.id === "string";
+  // Whether this is the kid's family's own device: it knows them, and their
+  // notebook isn't kept private. Only there are their unsaved words kept
+  // after the tab is closed (see keepDraft). Until the server says so: no.
+  const [ourDevice, setOurDevice] = useState(false);
+  const kidId = isKid ? user.id : undefined;
+  useEffect(() => {
+    if (!kidId) return;
+    let current = true;
+    fetchDeviceKids()
+      .then(({ data }) => {
+        const me = Array.isArray(data?.kids) ? data.kids.find((each) => each.id === kidId) : undefined;
+        if (current) setOurDevice(me !== undefined && !me.private);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [kidId]);
   // "Need an idea?": whether the help under the button is open. Null until
   // the student presses it; until then it's open only if a refresher opened
   // by itself (below), so its button is there when the refresher closes.
@@ -456,7 +487,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
               maxLength={MAX_LENGTH}
               onChange={(event) => {
                 setTyped(event.target.value);
-                keepDraft(draftBox, event.target.value);
+                keepDraft(draftBox, event.target.value, ourDevice);
                 setAsking(false);
               }}
             />

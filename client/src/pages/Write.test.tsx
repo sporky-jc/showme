@@ -844,7 +844,13 @@ describe("Write, for a kid", () => {
     rule = setupInterceptors(view.store);
     return view;
   };
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+  // This device knows the kid, and their notebook isn't kept private
+  const ourDevice = (config: InternalAxiosRequestConfig): Outcome | undefined =>
+    config.url === "/auth/device" ? { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: false }] } } : undefined;
   afterEach(() => {
     if (rule !== undefined) API.interceptors.response.eject(rule);
     rule = undefined;
@@ -889,19 +895,47 @@ describe("Write, for a kid", () => {
     expect(bodyOf(saves()[0])).not.toHaveProperty("from");
   });
 
-  it("keeps what the kid typed on the device until it is saved", async () => {
-    const first = renderWrite({ student: otter, save: () => "offline" });
+  it("keeps what the kid typed on their family's device until it is saved, through a closed page", async () => {
+    const first = renderWrite({ student: otter, save: () => "offline", extra: ourDevice });
+    await waitFor(() => expect(first.requests.some((config) => config.url === "/auth/device")).toBe(true));
     await userEvent.type(await box(), "Half a thought");
     expect(window.localStorage.getItem(DRAFT)).toBe("Half a thought");
     first.unmount();
+    // The tab was closed: the browser empties what was kept for the tab
+    window.sessionStorage.clear();
 
-    // The page was closed and opened again: the words are back
-    renderWrite({ student: otter });
+    renderWrite({ student: otter, extra: ourDevice });
     expect(await box()).toHaveValue("Half a thought");
     await userEvent.type(await box(), ", finished.");
     await userEvent.click(sendButton());
     await screen.findByRole("heading", { name: "Scribbles is checking!" });
     expect(window.localStorage.getItem(DRAFT)).toBeNull();
+    expect(window.sessionStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  // A school or library computer, a notebook kept private, or a device that
+  // can't be asked: nothing a kid typed outlives the tab
+  it.each<[string, Outcome]>([
+    ["a device that doesn't know the kid", { status: 200, data: { kids: [] } }],
+    ["a kid whose notebook is kept private", { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: true }] } }],
+    ["a device that knows only another kid", { status: 200, data: { kids: [{ id: "kid-2", name: "Calm Heron", private: false }] } }],
+    ["a device list that can't be loaded", "offline"],
+  ])("keeps the words only for the open tab on %s", async (_name, device) => {
+    const first = renderWrite({
+      student: otter,
+      save: () => "offline",
+      extra: (config) => (config.url === "/auth/device" ? device : undefined),
+    });
+    await waitFor(() => expect(first.requests.some((config) => config.url === "/auth/device")).toBe(true));
+    await userEvent.type(await box(), "Half a thought");
+
+    expect(Object.keys(window.localStorage)).toEqual([]);
+    expect(window.sessionStorage.getItem(DRAFT)).toBe("Half a thought");
+    first.unmount();
+
+    // A reload in the same tab still has them
+    renderWrite({ student: otter });
+    expect(await box()).toHaveValue("Half a thought");
   });
 
   it("keeps an edit apart from a new sentence, and each kid's words apart", async () => {
@@ -913,10 +947,12 @@ describe("Write, for a kid", () => {
   });
 
   it("keeps nothing on the device for a Google student", async () => {
-    renderWrite({ save: () => "offline" });
+    const { requests } = renderWrite({ save: () => "offline" });
     await userEvent.type(await box(), "Half a thought");
 
     expect(Object.keys(window.localStorage)).toEqual([]);
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+    expect(requests.some((config) => config.url === "/auth/device")).toBe(false);
   });
 
   it("saves with nothing asked when the hour ran out on a device that knows the kid", async () => {
@@ -966,7 +1002,7 @@ describe("Write, for a kid", () => {
 
     expect(await screen.findByText(`${line} You can try again in 5 seconds.`)).toHaveAttribute("role", "alert");
     expect(await box()).toHaveValue("Leaves crunched under my boots.");
-    expect(window.localStorage.getItem(DRAFT)).toBe("Leaves crunched under my boots.");
+    expect(window.sessionStorage.getItem(DRAFT)).toBe("Leaves crunched under my boots.");
   });
 
   it("asks for a slip sign-in on a device that doesn't know the kid, once the page has no code", async () => {
@@ -1020,7 +1056,7 @@ describe("Write, for a kid", () => {
       "Ask your grown-up to get you back in. Your words are safe here."
     );
     expect(await box()).toHaveValue("Leaves crunched under my boots.");
-    expect(window.localStorage.getItem(DRAFT)).toBe("Leaves crunched under my boots.");
+    expect(window.sessionStorage.getItem(DRAFT)).toBe("Leaves crunched under my boots.");
     expect(screen.queryByLabelText("Secret words")).not.toBeInTheDocument();
     expect(requests.some((config) => config.url === "/auth/tap")).toBe(false);
   });
