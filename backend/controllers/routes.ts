@@ -306,8 +306,9 @@ export const logoutUser = async (req: Request, res: Response) => {
   // even if the token in it has expired, and even if cancelling it below
   // fails. The options must match the ones it was set with. A request with
   // no session cookie has nothing to delete, and that is what a form on
-  // another website sends (the browser keeps the cookie back, sameSite:
-  // "lax"), so another site can't sign a visitor out.
+  // another website sends in today's browsers (they keep the cookie back,
+  // sameSite: "lax"), so such a form can't sign a visitor out. (A very old
+  // browser that ignores sameSite would still send it.)
   if (req.cookies?.[SESSION_COOKIE]) res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
   try {
     // If the request carries the user's current login, bump their token
