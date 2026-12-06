@@ -56,7 +56,11 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
     (`deviceEntry`: key on the kid's list, date ahead), and only when
     they are all of one family. `GET /auth/device` gains `oneFamily`
     (true or false), so the pop-up knows whether to ask for the code
-    without the sign-in answer giving anything away.
+    without the sign-in answer giving anything away. A paused family's
+    kids don't count, as the list itself leaves them out. When the code
+    is skipped, the number step always has a plain "Use a code" button,
+    so a kid from another family on a friend's computer can still type
+    theirs.
   - **Count first, in one step.** Every try first adds one to the
     number's own count, in a single update that only matches a live
     number (not ended, not dead, family not paused, count under 5). Only
@@ -70,12 +74,17 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
     touches no device cookie or device list. `ours` uses a new
     many-kid form of `knowKid` that reads the cookie once and writes it
     once, so every ticked kid is kept, kids the device already knew stay
-    (up to 8, newest first), and each ticked kid gets exactly one new
-    device. It starts a session only when exactly one kid was ticked;
+    (up to 8, newest first; a kid pushed past 8 has this device's key
+    taken off their list, as today), and each ticked kid gets exactly
+    one new device. It starts a session only when exactly one kid is
+    left after the check;
     with more, any session cookie already on the device is ended and the
     answer says to show "Who's writing?".
-  - Each kid who got in or became known is marked `signedIn`, as a slip
-    and a tap do, so "Pick another name" stops.
+  - A kid who gets a session is marked `signedIn`, as a slip and a tap
+    do, so "Pick another name" stops. A ticked kid who has only become
+    known is marked on their first tap, as today.
+  - A database failure after the number is used up loses the number;
+    the grown-up makes a new one. Accepted.
   - If no stored kid is left, the number is still used up and the answer
     is the one failure answer. If some are left, those are set up.
   - One answer (401, under `/auth/`, which the client's log-out rule
@@ -145,7 +154,7 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
 | Must not change | How it's checked | Done |
 |---|---|---|
 | With `classCodes` off, the new routes answer "Not found" and the site is as today | `kidLogin.test.ts`, `classes.test.ts`, `features.test.ts` | |
-| Slip sign-in, tap your name, "Yes, it's ours" and forget work as today | the existing `kidLogin.test.ts` cases pass with no edits | |
+| Slip sign-in, tap your name, "Yes, it's ours" and forget work as today | the existing `kidLogin.test.ts` cases pass; the only edit is the new `oneFamily` field in the two cases that match `GET /auth/device`'s whole answer | |
 | The waits on wrong secret words: a number, right or wrong, never reads or changes them | a new `kidLogin.test.ts` case, both ways | |
 | No session lasts longer than an hour | a test on the session cookie after each kind of number | |
 | A kid's sign-in by number never raises `tokenVersion` (nobody is signed out elsewhere) | `kidLogin.test.ts` | |
@@ -153,7 +162,7 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
 | No answer holds secret words, the stored number or a parent's email | `privacy.test.ts` | |
 | "Just this once" leaves nothing on the device or the kid's device list | `kidLogin.test.ts`: no device cookie set, `devices` unchanged | |
 | A device holds 8 kids at most, a kid 10 devices at most | `kidLogin.test.ts`: 6 ticked on a device already holding 8; a kid with a full list | |
-| Kids a device already knows stay known after an "ours" number | `kidLogin.test.ts` |  |
+| Kids a device already knows stay known after an "ours" number (up to 8 in all, newest first) | `kidLogin.test.ts` |  |
 | "Sign out on every device" still ends devices a number set up | `kidLogin.test.ts` | |
 | "Pick another name" stops once a kid has got in, by number too | `classes.test.ts` | |
 | My kids as it is today still loads between 16a and 16b | `MyKids.test.tsx` passes with no edits on 16a | |
@@ -176,6 +185,7 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A: the plan (fresh agent, doubt-driven) | 7 important: `knowKid` in a loop loses kids; parallel wrong guesses pass 5; a number never set `signedIn`; the pop-up can't know when to skip the code; stale cookie entries counted for the no-code way; used up but no kid left; gaps in the list. 8 nits: pause inside the one step; which key scrambles; a left-over session under "Who's writing?"; when the "wrong numbers" line goes; "Sign out on every device" and a live number; routes live with no screen; a client test for the 401; owner questions. 1 older: "New secret" and the number-clear are two writes (as today's code). | All 7 fixed in this plan. Nits: pause, left-over session, routes note and client test taken into the plan; the rest are questions 3 to 6. Older: listed for the owner. |
+| 2 | A: fixes only (fresh agent) | 5 of 7 fixed. 2 important: with the code skipped, a kid from another family on a friend's computer had no way to type their code (and their tries spent the other family's number); the new `oneFamily` field breaks two exact-match test cases the list said would pass with no edits. 6 nits: "up to 8" in the list; keys of kids pushed past 8; `signedIn` for a kid who only became known; "exactly one kid" after the check; a failure after use-up; paused kids and `oneFamily`. | Both fixed in this plan after the round ("Use a code" button; the row names the two edited cases). All 6 nits taken in. These last fixes have not been audited: by the playbook, after 2 rounds it's the owner's call. |
 
 ## The owner's OKs
 
