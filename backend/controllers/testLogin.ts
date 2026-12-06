@@ -28,7 +28,8 @@ import { TEST_ACCOUNT_PREFIX } from "../config/testAccounts.js";
 //   - the code knows it is running in the staging Firebase project, so a
 //     key copied anywhere else by mistake (production, or a server that
 //     can't tell which project it's in) can't open it
-const STAGING_PROJECT = "showme-staging";
+// The same name as the "staging" alias in backend/.firebaserc (a test checks)
+export const STAGING_PROJECT = "showme-staging";
 const MIN_KEY_LENGTH = 32;
 
 // Every test account's id starts with TEST_ACCOUNT_PREFIX (see

@@ -40,7 +40,7 @@ answers 404 at `/api/auth/test`.
 | Must not change | How it's checked | Done |
 |---|---|---|
 | QA Wolf can sign in on staging | Checked by Audit A: firebase-tools 15 (`lib/functions/env.js` `loadFirebaseEnvs`, merged in `lib/deploy/functions/prepare.js`) sets `GCLOUD_PROJECT` to the deploy's project, and the staging deploy uses `--project staging` = `showme-staging`; the uploaded `.env` can't override it. After merge: QA Wolf's staging run passes | ✅ (before merge) |
-| PR previews can sign in (they use the staging backend) | Same as above: previews call the staging function | |
+| PR previews can sign in (they use the staging backend) | Same as above: previews call the staging function | ✅ (before merge) |
 | Production answers 404 | Existing test (production project gives 404), and `curl -X POST` to production's `/api/auth/test` after the next promotion | ✅ test (curl after promotion) |
 | A wrong or missing pass gives 401; the rate limit is unchanged | Existing tests in `testlogin.test.ts` and `testAccountLimits.test.ts` | ✅ |
 | No other route changes | The diff touches only `testLogin.ts` and tests | ✅ |
@@ -80,3 +80,4 @@ The playbook's defaults:
 |---|---|---|---|
 | 1 | A (fresh agent) | 1 important: `classes.test.ts` signs in through the test login with no project set and would go red. 4 nits: the deploy check can be ticked from the firebase-tools source; no-project test must blank both env values, and add a `FIREBASE_CONFIG` test; the Risk fallback was vague; the comment at lines 24-29 needs rewording. 1 older: nothing else needs the door open elsewhere | Plan fixed: `classes.test.ts` added, check reworded, deploy check ticked with its proof, tests listed, fallback replaced by revert, comment rewording added |
 | 2 | A (fresh agent), fixes only | All round-1 findings fixed; no fix broke the list or a house rule | None needed |
+| C | Code review (high, fresh agent) | No important findings. 2 nits: the staging project name is written in two places, so if staging moves and only `.firebaserc` changes, the door shuts silently; no `tasks/playbook-log.md` yet | Added a test that `.firebaserc`'s staging alias equals the door's name (checked it fails when they differ); the log is listed for the owner |
