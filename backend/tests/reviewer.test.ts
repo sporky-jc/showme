@@ -383,6 +383,8 @@ describe("the rule checks: the one plain case sent back with a tip", () => {
     ["It was dark outside.", "dark"],
     // Was "Use your own words" before Dec 5 (the owner's call on h147)
     ["It is cold outside.", "Cold."],
+    // The Tell's bracketed instruction pasted with it isn't counted
+    ["He dodged all the traps with ease. (Use a Simile)", "Ease. (Use a Simile)"],
   ])("only one word back from a Tell sentence %s: %s", (tell, show) => {
     expect(checkRules(tell, show)).toMatchObject({ outcome: "redo", tip: "more", reasons: ["copies-tell"] });
   });

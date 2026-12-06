@@ -1440,8 +1440,9 @@ const OWN_CONTENT = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
 // in the Tell or pasted into the Show
 const withoutInstructions = (text: string) => text.replace(/\([^)]*\)/g, " ");
 const INSTRUCTION_TELL = /^\s*describe\b/i;
-// A Show of one word ("Clean.")
-const oneWord = (show: string) => read(show).words.length <= 1;
+// A Show of one word ("Clean."), not counting a Tell's bracketed
+// instruction pasted with it, as copiesTell doesn't
+const oneWord = (show: string) => read(withoutInstructions(show)).words.length <= 1;
 const copiesTell = (tell: string, show: string) => {
   const meaningful = (text: string) => read(text).words.filter((word) => !STOP.has(word));
   const tellWords = new Set(meaningful(withoutInstructions(tell)));
