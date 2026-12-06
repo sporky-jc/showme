@@ -37,8 +37,15 @@ const auth = async (req: Request, res: Response, next: NextFunction) => {
   try {
     // Tokens issued before versions existed have no v; treat them as 0.
     const user = await Profile.findOne({ id: session.id }, "tokenVersion");
-    if (!user || user.tokenVersion !== (session.v ?? 0)) {
+    if (!user) {
       return res.status(401).json({ message: "Unauthorized" });
+    }
+    if (user.tokenVersion !== (session.v ?? 0)) {
+      // A login that hasn't run out, but was ended on purpose (a log-out,
+      // "New secret", "Sign out on every device"). `ended` says so, only to
+      // whoever holds that login: a kid's page then says to ask their
+      // grown-up instead of asking for their secret words (SaveRefused).
+      return res.status(401).json({ message: "Unauthorized", ended: true });
     }
 
     req.userId = session.id; // the Google id from our custom JWT

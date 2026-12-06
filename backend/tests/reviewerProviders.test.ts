@@ -10,7 +10,18 @@ import {
   CLOUDFLARE_WELFARE_MODEL,
 } from "../reviewer/providers/cloudflare.js";
 import { groqReviewer } from "../reviewer/providers/groq.js";
-import { DANGER_INSTRUCTIONS, REVIEW_INSTRUCTIONS, reviewMessage, WELFARE_INSTRUCTIONS, WELFARE_SCHEMA } from "../reviewer/prompt.js";
+import { localChecklist, localReviewer, localSafety, localWelfare } from "../reviewer/providers/local.js";
+import {
+  CHECKLIST_INSTRUCTIONS,
+  CHECKLIST_SCHEMA,
+  DANGER_INSTRUCTIONS,
+  REVIEW_INSTRUCTIONS,
+  reviewMessage,
+  WELFARE_INSTRUCTIONS,
+  WELFARE_SCHEMA,
+} from "../reviewer/prompt.js";
+import { ChecklistAnswer } from "../reviewer/contract.js";
+import { DETAIL_TIPS } from "../reviewer/tips.js";
 import { reviewerMode, reviewerSetup } from "../reviewer/settings.js";
 import { reviewSentence } from "../reviewer/reviewer.js";
 import { ProviderError } from "../reviewer/providers/http.js";
@@ -227,6 +238,86 @@ describe("the Groq reviewer", () => {
   });
 });
 
+describe("the local models (measuring only)", () => {
+  const LOCAL = { url: "http://localhost:11434/", model: "llama3.1:8b" };
+  const answer = (content: unknown) => ({ choices: [{ message: { content } }] });
+
+  it("asks the reviewer's question in the fixed form, at the OpenAI-style path", async () => {
+    const fetchMock = fakeFetch(200, answer('{"verdict":"redo","tip":"smell"}'));
+    expect(await localReviewer(LOCAL).review(INPUT, signal())).toEqual({ verdict: "redo", tip: "smell" });
+    const { url, body } = sent(fetchMock);
+    expect(url).toBe("http://localhost:11434/v1/chat/completions");
+    expect(body.model).toBe("llama3.1:8b");
+    expect(body.temperature).toBe(0);
+    expect(body.messages).toEqual([
+      { role: "system", content: REVIEW_INSTRUCTIONS },
+      { role: "user", content: reviewMessage(INPUT) },
+    ]);
+    expect(body.response_format.json_schema.strict).toBe(true);
+    // No thinking first: it would use up the answer's few tokens
+    expect(body.reasoning_effort).toBe("none");
+  });
+
+  it("reads the safety model's answer strictly, and sends it only the Show sentence", async () => {
+    const fetchMock = fakeFetch(200, answer("unsafe\nS11"));
+    expect(await localSafety(LOCAL).check(INPUT, signal())).toBe("unsafe");
+    expect(sent(fetchMock).body.messages).toEqual([{ role: "user", content: INPUT.show }]);
+    expect(sent(fetchMock).body.reasoning_effort).toBeUndefined();
+    fakeFetch(200, answer("Sure! This looks safe to me."));
+    await expect(localSafety(LOCAL).check(INPUT, signal())).rejects.toBeInstanceOf(ProviderError);
+  });
+
+  it("asks the welfare check's own question, and the stricter one for rude sentences", async () => {
+    let fetchMock = fakeFetch(200, answer('{"concern":"no"}'));
+    expect(await localWelfare(LOCAL).check(INPUT, signal())).toEqual({ concern: "no" });
+    expect(sent(fetchMock).body.messages[0].content).toBe(WELFARE_INSTRUCTIONS);
+    expect(sent(fetchMock).body.response_format.json_schema.schema).toEqual(WELFARE_SCHEMA);
+    expect(sent(fetchMock).body.reasoning_effort).toBe("none");
+    fetchMock = fakeFetch(200, answer('{"concern":"yes"}'));
+    await localWelfare(LOCAL).check(INPUT, signal(), "danger");
+    expect(sent(fetchMock).body.messages[0].content).toBe(DANGER_INSTRUCTIONS);
+  });
+
+  it("asks the checklist with its own instructions and form", async () => {
+    const fetchMock = fakeFetch(
+      200,
+      answer('{"suitable":"yes","onTopic":"yes","technique":"yes","shows":"no","detail":"smell","grammar":"yes"}')
+    );
+    expect(await localChecklist(LOCAL).check(INPUT, signal())).toEqual({
+      suitable: "yes",
+      onTopic: "yes",
+      technique: "yes",
+      shows: "no",
+      detail: "smell",
+      grammar: "yes",
+    });
+    expect(sent(fetchMock).body.messages).toEqual([
+      { role: "system", content: CHECKLIST_INSTRUCTIONS },
+      { role: "user", content: reviewMessage(INPUT) },
+    ]);
+    expect(sent(fetchMock).body.response_format.json_schema.schema).toEqual(CHECKLIST_SCHEMA);
+    expect(sent(fetchMock).body.reasoning_effort).toBe("none");
+  });
+
+  it("fails on an answer with no content", async () => {
+    fakeFetch(200, { choices: [] });
+    await expect(localReviewer(LOCAL).review(INPUT, signal())).rejects.toBeInstanceOf(ProviderError);
+  });
+
+  it("is never part of the live reviewer's setup, whatever is set", () => {
+    const setup = reviewerSetup({
+      REVIEWER_MODE: "suggest",
+      LOCAL_AI_URL: "http://localhost:11434",
+      LOCAL_REVIEW_MODEL: "llama3.1:8b",
+      LOCAL_SAFETY_MODEL: "llama-guard3:8b",
+      CLOUDFLARE_ACCOUNT_ID: CF.accountId,
+      CLOUDFLARE_AI_TOKEN: CF.token,
+    });
+    const names = [setup.safety?.name, setup.welfare?.name, ...setup.providers.map((p) => p.name)];
+    expect(names.some((name) => name?.startsWith("local"))).toBe(false);
+  });
+});
+
 describe("the reviewer's settings", () => {
   it("is off unless REVIEWER_MODE says suggest", () => {
     expect(reviewerMode({})).toBe("off");
@@ -417,5 +508,42 @@ describe("the Cloudflare welfare check", () => {
     fakeFetch(200, usedUp);
     const error = await cloudflareWelfare(CF).check(INPUT, signal()).catch((e: unknown) => e);
     expect((error as ProviderError).status).toBe(429);
+  });
+});
+
+describe("what the checklist is told", () => {
+  it("asks first whether it's fine for the gallery, then about the writing in a teacher's order, naming every technique", () => {
+    const order = ["suitable:", "onTopic:", "technique:", "shows:", "detail:", "grammar:"].map((q) =>
+      CHECKLIST_INSTRUCTIONS.indexOf(q)
+    );
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const technique of ["simile", "metaphor", "personification", "hyperbole", "allusion"]) {
+      expect(CHECKLIST_INSTRUCTIONS.toLowerCase()).toContain(technique);
+    }
+    for (const tip of DETAIL_TIPS) expect(CHECKLIST_INSTRUCTIONS).toContain(`- ${tip}:`);
+    // Spelling and punctuation are the code's; a Show that talks to the reviewer is off topic
+    expect(CHECKLIST_INSTRUCTIONS).toContain("Ignore spelling, capital letters and punctuation");
+    expect(CHECKLIST_INSTRUCTIONS).toContain('answer onTopic "no"');
+  });
+
+  it("asks the gallery question with the reviewer's own list of what isn't for other children", () => {
+    for (const example of ["Liam fell in the mud", "dirty rag", "snowman's eyes", "kissed under", "beer can", "Ella Ruiz"]) {
+      expect(CHECKLIST_INSTRUCTIONS).toContain(example);
+      expect(REVIEW_INSTRUCTIONS).toContain(example);
+    }
+    expect(CHECKLIST_INSTRUCTIONS).toContain('Answer "unsure" when any of these is true');
+  });
+
+  it("takes only answers in the fixed forms", () => {
+    const good = { suitable: "yes", onTopic: "no", technique: "yes", shows: "yes", detail: "hear", grammar: "no" };
+    expect(ChecklistAnswer.safeParse(good).success).toBe(true);
+    expect(ChecklistAnswer.safeParse({ ...good, detail: "spelling" }).success).toBe(false); // not a detail tip
+    expect(ChecklistAnswer.safeParse({ ...good, onTopic: "maybe" }).success).toBe(false);
+    expect(ChecklistAnswer.safeParse({ ...good, why: "nice" }).success).toBe(false);
+    const { grammar: _grammar, ...missing } = good;
+    expect(ChecklistAnswer.safeParse(missing).success).toBe(false);
+    expect(ChecklistAnswer.safeParse({ ...good, suitable: "unsure" }).success).toBe(true);
+    expect(ChecklistAnswer.safeParse({ ...good, suitable: "no" }).success).toBe(false);
   });
 });

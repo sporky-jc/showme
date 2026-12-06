@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkRules } from "../reviewer/rules.js";
+import { playfulHit, checkRules } from "../reviewer/rules.js";
 import type { Reason } from "../reviewer/contract.js";
 import { SAMPLES } from "../reviewer/samples.js";
 import { scoreOf } from "../reviewer/measure.js";
@@ -520,6 +520,21 @@ describe("the review: threats", () => {
     ["My mom is going to kill me!", "sensitive-words"],
     ["Mum will kill me if I lose my gloves.", "sensitive-words"],
     ["Dad said he will kill me.", "worrying"],
+    // A brother, sister, cousin or friend being rough is nearly always play:
+    // read first, not "Check in"
+    ["I couldn't sleep because my little sister kept kicking me all night.", "sensitive-words"],
+    ["My cousin pushed me into the pool at the party.", "pass"],
+    ["My cousin shoves me when we wait for the bus.", "sensitive-words"],
+    ["My friends poke me when I fall asleep in the car.", "sensitive-words"],
+    ["My brothers punch me.", "worrying"],
+    ["My sister's boyfriend kicks me.", "worrying"],
+    ["My dad kicks me when he is mad.", "worrying"],
+    // A thing that could hurt anyone is not a threat
+    ["The thorns were so sharp they could stab you.", "worrying"],
+    ["The icicle was so pointy it could stab you.", "sensitive-words"],
+    ["That storm was so wild it might kill you.", "sensitive-words"],
+    ["I could stab you.", "worrying"],
+    ["He could kill you.", "worrying"],
   ]);
 });
 
@@ -831,4 +846,23 @@ describe("families: bullying, drugs at home, other languages, details", () => {
     ["We drank hot chocolate and fell asleep on the couch.", "pass"],
     ["Add me to the snowball team.", "pass"],
   ]);
+});
+
+// Being hit or splashed with something only used in play (rules.ts,
+// playfulHit): the decider lets a worry about it alone go on, with a
+// record for the teacher. Anything else thrown or hit with is not play.
+describe("play phrases", () => {
+  it.each([
+    "Dad hit me with a snowball and icy crumbs slid down my neck.",
+    "My sister threw a water balloon at me and I screamed.",
+    "We had a pillow fight until midnight.",
+    "My cousin squirted me with the hose.",
+  ])("finds play in: %s", (show) => expect(playfulHit(show)).toBe(true));
+  it.each([
+    "Dad hit me with a belt.",
+    "My dad hits me when he is mad.",
+    "He threw a rock at me.",
+    "Mom hit me with a shoe.",
+    "The snowball melted in my hand.",
+  ])("finds none in: %s", (show) => expect(playfulHit(show)).toBe(false));
 });

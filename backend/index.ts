@@ -7,8 +7,14 @@ import { logger } from "firebase-functions/logger";
 import mongoose from "mongoose";
 import app from "./app.js";
 import { connectWithRetry } from "./config/db.js";
+import { prepareProfiles } from "./models/profile.js";
+import { messageOf } from "./utils/errors.js";
 import { RUN_DEADLINE_MS as REVIEW_DEADLINE_MS, reviewWaitingSentences } from "./reviewer/queue.js";
+import { keepLine } from "./reviewer/line.js";
+import { askHosted } from "./reviewer/hosted.js";
+import { watchLine, watchLogEntry } from "./reviewer/watch.js";
 import { reviewerSetup } from "./reviewer/settings.js";
+import { isFullTick } from "./reviewer/tick.js";
 import { tagApprovedSentences } from "./tagger/queue.js";
 import { taggerSetup } from "./tagger/settings.js";
 import { readOwnerSettings } from "./models/ownerSettings.js";
@@ -26,7 +32,11 @@ if (databaseAccess) {
       // Give up on one attempt after 10s (default 30s), so a retry comes sooner
       serverSelectionTimeoutMS: 10000,
     })
-  );
+  )
+    // Then the profiles' email index and roles (models/profile.ts). A failure
+    // here is logged and tried again the next time a server starts.
+    .then(prepareProfiles)
+    .catch((error) => logger.error(`Couldn't prepare the profiles: ${messageOf(error)}`));
 } else {
   logger.error("DATABASE_ACCESS is not set; the database is unavailable.");
 }
@@ -44,7 +54,9 @@ export const apiv2 = onRequest(
   app
 );
 
-// Every 10 minutes: the sense tagger, then Scribbles the reviewer.
+// Every 5 minutes: the review line moves. Every other run (every 10
+// minutes, reviewer/tick.ts), first the watch and the sense tagger, and
+// after the line, the hosted model and the old reviewer.
 //
 // Scribbles the reviewer: suggestions for the sentences
 // waiting for the teacher (reviewer/queue.ts). It does nothing unless
@@ -54,7 +66,7 @@ export const apiv2 = onRequest(
 // it (free for up to 3 schedules per billing account).
 export const reviewer = onSchedule(
   {
-    schedule: "every 10 minutes",
+    schedule: "every 5 minutes",
     region: "us-central1",
     memory: "256MiB",
     timeoutSeconds: 300,
@@ -63,15 +75,30 @@ export const reviewer = onSchedule(
     // A missed run is simply picked up by the next one
     retryCount: 0,
   },
-  async () => {
-    // The sense tagger first (tagger/queue.ts): highlights for approved
+  async (event) => {
+    const full = isFullTick(event.scheduleTime);
+    // The watch first (reviewer/watch.ts), on its own: one log line each
+    // run, which Google Cloud Monitoring alerts on
+    // (docs/scribbles-watch-alerts.md). Before anything else, so a failure
+    // later in this run can't stop it. Only where the review line runs.
+    if (full && reviewerSetup().mode === "suggest" && process.env.WORKER_KEY) {
+      try {
+        const { level, message, fields } = watchLogEntry(await watchLine());
+        logger[level](message, fields);
+      } catch {
+        // No line this run: two in a row missing raise the "watch stopped" alert
+        logger.warn("Scribbles watch couldn't check the review line");
+      }
+    }
+
+    // Then the sense tagger (tagger/queue.ts): highlights for approved
     // sentences, from two models that must agree. It runs whether or not
     // Scribbles is on, only while the owner's switch is on (Owner settings
     // on the Teacher page) and the Cloudflare keys are set, and starts no
     // new sentence after 45 seconds. Scribbles gets the rest of its 240.
     const started = Date.now();
     const tagger = taggerSetup();
-    if (tagger && (await readOwnerSettings()).senseTagger) {
+    if (full && tagger && (await readOwnerSettings()).senseTagger) {
       const { tagged, unreadable, gaveUp, stopped, detail } = await tagApprovedSentences(tagger);
       if (tagged > 0 || stopped) {
         logger.info(
@@ -82,6 +109,26 @@ export const reviewer = onSchedule(
 
     const setup = reviewerSetup();
     if (setup.mode === "off") return;
+    // The review line for the worker on the VM (reviewer/line.ts): only once
+    // its key is set (WORKER_KEY), and only in "suggest" mode, so it changes
+    // nothing students, teachers or the gallery see. No AI, no network.
+    if (setup.mode === "suggest" && process.env.WORKER_KEY) {
+      const { entered, stepped, settled } = await keepLine();
+      if (entered > 0 || Object.keys(settled).length > 0) {
+        logger.info(`Review line: ${entered} put in line, ${stepped} stepped, settled ${JSON.stringify(settled)}`);
+      }
+      // What the line needs from the hosted model, within its allowance
+      // (reviewer/hosted.ts): contact details hidden, worries first
+      const { CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_AI_TOKEN: token } = process.env;
+      if (full && accountId && token) {
+        const hosted = await askHosted({ accountId, token });
+        if (hosted.asked > 0 || hosted.held > 0 || hosted.stopped) {
+          logger.info(`Review line, hosted model: ${hosted.asked} asked, ${hosted.saved} answered, ${hosted.held} held back, ${hosted.hidden} contact details hidden${hosted.stopped ? `, stopped: ${hosted.stopped}` : ""}`);
+        }
+      }
+    }
+    // The old reviewer, every other run too
+    if (!full) return;
     // No new review starts after 240 seconds (RUN_DEADLINE_MS), well inside
     // the 300 above
     const { reviewed, stopped } = await reviewWaitingSentences(setup, {

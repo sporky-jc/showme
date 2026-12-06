@@ -1,12 +1,547 @@
 import React, { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { useDispatch } from "react-redux";
 import { fetchUser } from "../actions/user";
 import { useLocation, useNavigate } from "react-router";
 import Scribbles from "../components/Scribbles";
-import { loginUser } from "../api";
+import { fetchDeviceKids, findFamily, kidSignIn, loginUser, rememberDevice, tapKid } from "../api";
+import type { DeviceKids, FamilyKid, KidLoginRefused } from "../api/types";
+import { useFeature } from "../features";
+import { loadGoogle } from "../googleScript";
+import { isParent } from "../grownUp";
 import type { AppDispatch } from "../reducers/types";
 
-function Login({ show, onHide }: { show: boolean; onHide?: () => void }) {
+// Someone under 18 who pressed "I'm a grown-up" gets the same answer on
+// this device for a day, whatever year they type next. Only the time that
+// ends is kept here: never the year, and nothing is sent anywhere.
+const ASK_A_GROWN_UP_UNTIL = "showme.askAGrownUpUntil";
+const A_DAY = 24 * 60 * 60 * 1000;
+const mustAskAGrownUp = () => {
+  try {
+    return Number(window.localStorage.getItem(ASK_A_GROWN_UP_UNTIL)) > Date.now();
+  } catch {
+    return false;
+  }
+};
+const rememberToAskAGrownUp = () => {
+  try {
+    window.localStorage.setItem(ASK_A_GROWN_UP_UNTIL, String(Date.now() + A_DAY));
+  } catch {
+    // A device that keeps nothing asks the question again next time
+  }
+};
+
+const FAILED = "That didn't work. Check your internet connection, then try again.";
+// What our backend said when it refused a sign-in, or the plain line
+const whyRefused = (error: unknown) => {
+  const message = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
+  return typeof message === "string" && message ? message : FAILED;
+};
+
+// Google's own button (it can't be restyled), drawn once its script is
+// here. No One Tap: Google never offers itself.
+function GoogleButton({ onToken, hidden }: { onToken: (token: string) => void; hidden: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+  // Google keeps the first function it is given, so that one always calls
+  // the newest onToken
+  const latest = useRef(onToken);
+  useEffect(() => {
+    latest.current = onToken;
+  }, [onToken]);
+
+  useEffect(() => {
+    let current = true;
+    loadGoogle()
+      .then(() => {
+        if (!current || !box.current) return;
+        google.accounts.id.initialize({
+          client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+          callback: (response) => latest.current(response.credential),
+        });
+        google.accounts.id.renderButton(box.current, { type: "standard", theme: "outline", size: "large" });
+      })
+      .catch(() => {
+        if (current) setFailed(true);
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  return (
+    <>
+      {/* Hidden, not removed, while signing in: Google draws it once, so it
+          must still be there if the sign-in fails */}
+      <div ref={box} className="paper-signin__google" hidden={hidden}></div>
+      {failed && (
+        <p className="paper-signin__refused" role="alert">
+          {FAILED}
+        </p>
+      )}
+    </>
+  );
+}
+
+// How long a kid must wait after wrong secret words, in plain words
+const waitFor = (seconds: number) => {
+  if (seconds < 60) return seconds === 1 ? "1 second" : `${seconds} seconds`;
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+};
+
+const I_FORGOT = "Ask your grown-up. They can see your slip on My kids, or get you a number.";
+
+// "I forgot", on a kid's steps: says what to do, and takes nothing away
+function IForgot() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="paper-signin__later" aria-expanded={open} onClick={() => setOpen(!open)}>
+        I forgot
+      </button>
+      {open && (
+        <p className="paper-signin__hint" role="status">
+          {I_FORGOT}
+        </p>
+      )}
+    </>
+  );
+}
+
+type Step = "start" | "year" | "askAGrownUp" | "signUp" | "google" | "slipCode" | "slipName" | "slipWords" | "ourDevice";
+
+// The pop-up's inside while the classCodes feature is on
+// (spec/SPEC-family-sign-up.md). A grown-up signs up here: first "What year
+// were you born?", then a box to tick, then Google. Someone the site knows
+// already signs in with Google as before, behind a plain link.
+function WaysIn({
+  start,
+  loading,
+  refused,
+  onToken,
+  onKid,
+  onKidWaiting,
+  onHide,
+}: {
+  start?: "slip";
+  loading: boolean;
+  refused: string | null;
+  onToken: (token: string, signUp: boolean) => void;
+  onKid: () => Promise<void>;
+  // A kid is signed in, and the pop-up is still asking them something:
+  // closing it now must still finish the sign-in
+  onKidWaiting: () => void;
+  onHide?: () => void;
+}) {
+  const [step, setStep] = useState<Step>(start === "slip" ? "slipCode" : "start");
+  // "Who's writing?": the kids this device knows. The server reads the
+  // device's cookie; the page can't. (Not loaded yet, or no answer: none.)
+  const [known, setKnown] = useState<DeviceKids["kids"]>([]);
+  // Whether the name was tapped on "Who's writing?" (not picked with a slip)
+  const [tapped, setTapped] = useState(false);
+  const untouched = useRef(true);
+  useEffect(() => {
+    let current = true;
+    fetchDeviceKids()
+      .then(({ data }) => {
+        const kids = Array.isArray(data?.kids) ? data.kids : [];
+        if (!current || !kids.length) return;
+        setKnown(kids);
+        // The Welcome page's "I have my slip" on a device that knows kids:
+        // their names come first, unless a code is being typed already
+        if (untouched.current) setStep((now) => (now === "slipCode" ? "start" : now));
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, []);
+  // A kid's way in: the code on their slip, the family's picked names, the
+  // name they tapped, and their secret words
+  const [code, setCode] = useState("");
+  const [kids, setKids] = useState<FamilyKid[]>([]);
+  const [kid, setKid] = useState<FamilyKid | null>(null);
+  const [words, setWords] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [slipProblem, setSlipProblem] = useState<string | null>(null);
+
+  const toStep = (next: Step) => {
+    setSlipProblem(null);
+    setStep(next);
+  };
+
+  const sendCode = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!code.trim()) return setSlipProblem("Type the code on your slip.");
+    setBusy(true);
+    setSlipProblem(null);
+    try {
+      const { data } = await findFamily(code);
+      setKids(data.kids);
+      setStep("slipName");
+    } catch (error) {
+      setSlipProblem(whyRefused(error));
+    }
+    setBusy(false);
+  };
+
+  const sendWords = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || !kid) return;
+    if (!words.trim()) return setSlipProblem("Type your secret words.");
+    setBusy(true);
+    setSlipProblem(null);
+    try {
+      if (tapped) {
+        await tapKid(kid.id, words);
+        return await onKid();
+      }
+      await kidSignIn(code, kid.id, words);
+      // A first slip sign-in on a device that doesn't know the kid: one
+      // question before they go on
+      if (known.some((each) => each.id === kid.id)) return await onKid();
+      onKidWaiting();
+      setBusy(false);
+      setStep("ourDevice");
+    } catch (error) {
+      const wait = (error as { response?: { data?: KidLoginRefused } } | null)?.response?.data?.waitSeconds;
+      setSlipProblem(
+        typeof wait === "number" && wait > 0
+          ? `${whyRefused(error)} You can try again in ${waitFor(wait)}.`
+          : whyRefused(error)
+      );
+      setBusy(false);
+    }
+  };
+  // A name on "Who's writing?" was tapped. A kid whose notebook is kept
+  // private types their secret words first.
+  const tapName = async (each: DeviceKids["kids"][number]) => {
+    if (busy) return;
+    setKid(each);
+    setTapped(true);
+    setWords("");
+    if (each.private) return toStep("slipWords");
+    setBusy(true);
+    setSlipProblem(null);
+    try {
+      await tapKid(each.id);
+      await onKid();
+    } catch (error) {
+      // This device doesn't know them any more: their name goes
+      setKnown((names) => names.filter((name) => name.id !== each.id));
+      setSlipProblem(whyRefused(error));
+      setBusy(false);
+    }
+  };
+
+  // "Is this your family's computer or tablet?"
+  const answerOurDevice = async (ours: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    if (ours) await rememberDevice().catch(() => {});
+    await onKid();
+  };
+
+  const slipAlert = slipProblem && (
+    <p id="signin-slip-help" className="paper-signin__refused" role="alert">
+      {slipProblem}
+    </p>
+  );
+  const [year, setYear] = useState("");
+  const [badYear, setBadYear] = useState(false);
+  const [ticked, setTicked] = useState(false);
+  // Each step's first words take the keyboard when the step opens (not the
+  // first one: the pop-up's greeting has it then)
+  const top = useRef<HTMLParagraphElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) firstStep.current = false;
+    else top.current?.focus();
+  }, [step]);
+
+  const imAGrownUp = () => setStep(mustAskAGrownUp() ? "askAGrownUp" : "year");
+
+  const next = (event: FormEvent) => {
+    event.preventDefault();
+    const born = Number(year);
+    const thisYear = new Date().getFullYear();
+    if (!/^\d{4}$/.test(year.trim()) || born < 1900 || born > thisYear) return setBadYear(true);
+    setBadYear(false);
+    // The year is used here and forgotten: it is never stored or sent
+    setYear("");
+    if (thisYear - born < 18) {
+      rememberToAskAGrownUp();
+      setStep("askAGrownUp");
+    } else {
+      setStep("signUp");
+    }
+  };
+
+  const back = (
+    <button type="button" className="paper-signin__later" onClick={() => setStep("start")}>
+      Back
+    </button>
+  );
+  const busyOrRefused = (
+    <>
+      {loading && (
+        <p className="paper-signin__busy" role="status">
+          Signing you in…
+        </p>
+      )}
+      {refused && !loading && (
+        <p className="paper-signin__refused" role="alert">
+          {refused}
+        </p>
+      )}
+    </>
+  );
+
+  if (step === "slipCode") {
+    return (
+      <form className="paper-signin__step" onSubmit={sendCode} noValidate>
+        <p ref={top} tabIndex={-1}>
+          <label htmlFor="signin-code">Type the code on your slip</label>
+        </p>
+        <input
+          id="signin-code"
+          name="family-code"
+          className="paper-signin__year paper-signin__code"
+          autoComplete="off"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={40}
+          value={code}
+          aria-invalid={slipProblem !== null}
+          aria-describedby={slipProblem ? "signin-slip-help" : undefined}
+          onChange={(event) => {
+            untouched.current = false;
+            setCode(event.target.value);
+          }}
+        />
+        {slipAlert}
+        <button type="submit" className="paper-btn paper-btn--action" disabled={busy}>
+          Next
+        </button>
+        <IForgot />
+        <button type="button" className="paper-signin__later" onClick={() => toStep("start")}>
+          Back
+        </button>
+      </form>
+    );
+  }
+
+  if (step === "slipName") {
+    return (
+      <div className="paper-signin__step paper-signin__step--wide">
+        <p ref={top} tabIndex={-1}>
+          {kids.length ? "Tap your name" : "No kids here yet. Ask your grown-up to add you."}
+        </p>
+        {kids.length > 0 && (
+          <ul className="paper-signin__names">
+            {kids.map((each) => (
+              <li key={each.id}>
+                <button
+                  type="button"
+                  className="paper-btn"
+                  onClick={() => {
+                    setKid(each);
+                    setTapped(false);
+                    setWords("");
+                    toStep("slipWords");
+                  }}
+                >
+                  {each.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button type="button" className="paper-signin__later" onClick={() => toStep("slipCode")}>
+          Back
+        </button>
+      </div>
+    );
+  }
+
+  if (step === "slipWords" && kid) {
+    return (
+      <form className="paper-signin__step" onSubmit={sendWords} noValidate>
+        <p ref={top} tabIndex={-1}>
+          <label htmlFor="signin-words">Hi, {kid.name}! Type your secret words</label>
+        </p>
+        <input
+          id="signin-words"
+          name="secret-words"
+          className="paper-signin__year paper-signin__words"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={200}
+          value={words}
+          aria-invalid={slipProblem !== null}
+          aria-describedby={slipProblem ? "signin-slip-help" : undefined}
+          onChange={(event) => setWords(event.target.value)}
+        />
+        {slipAlert}
+        {busy && (
+          <p className="paper-signin__busy" role="status">
+            Signing you in…
+          </p>
+        )}
+        <button type="submit" className="paper-btn paper-btn--action" disabled={busy}>
+          Start writing
+        </button>
+        <IForgot />
+        <button type="button" className="paper-signin__later" onClick={() => toStep(tapped ? "start" : "slipName")}>
+          Back
+        </button>
+      </form>
+    );
+  }
+
+  if (step === "ourDevice") {
+    // Two buttons that look alike, neither coral: no answer is the "right"
+    // one. Closing the pop-up counts as "No".
+    return (
+      <div className="paper-signin__step paper-signin__step--wide">
+        <p ref={top} tabIndex={-1}>
+          Is this your family&apos;s computer or tablet?
+        </p>
+        <button type="button" className="paper-btn paper-signin__alike" disabled={busy} onClick={() => answerOurDevice(true)}>
+          Yes, it&apos;s ours
+        </button>
+        <button type="button" className="paper-btn paper-signin__alike" disabled={busy} onClick={() => answerOurDevice(false)}>
+          No, it&apos;s at school or a library
+        </button>
+      </div>
+    );
+  }
+
+  if (step === "year") {
+    return (
+      <form className="paper-signin__step" onSubmit={next} noValidate>
+        <p ref={top} tabIndex={-1}>
+          <label htmlFor="signin-year">What year were you born?</label>
+        </p>
+        <input
+          id="signin-year"
+          name="birth-year"
+          className="paper-signin__year"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={4}
+          value={year}
+          aria-invalid={badYear}
+          aria-describedby={badYear ? "signin-year-help" : undefined}
+          onChange={(event) => setYear(event.target.value)}
+        />
+        {badYear && (
+          <p id="signin-year-help" className="paper-signin__refused" role="alert">
+            Type the year with four numbers, like 1985.
+          </p>
+        )}
+        <button type="submit" className="paper-btn paper-btn--action">
+          Next
+        </button>
+        {back}
+      </form>
+    );
+  }
+
+  if (step === "askAGrownUp") {
+    return (
+      <div className="paper-signin__step">
+        <p ref={top} tabIndex={-1}>
+          Ask a grown-up to sign you up.
+        </p>
+        <button type="button" className="paper-signin__later" onClick={onHide}>
+          Not now
+        </button>
+      </div>
+    );
+  }
+
+  if (step === "signUp") {
+    return (
+      <div className="paper-signin__step">
+        <p ref={top} tabIndex={-1}>
+          Sign up with Google to add your kids. We keep your email, and no name.
+        </p>
+        <label className="paper-signin__tick">
+          <input type="checkbox" checked={ticked} disabled={loading} onChange={(event) => setTicked(event.target.checked)} />
+          <span>I am this child&apos;s parent or guardian</span>
+        </label>
+        {/* Google's button only shows, and its script only loads, once the
+            box is ticked */}
+        {ticked ? (
+          <GoogleButton hidden={loading} onToken={(token) => onToken(token, true)} />
+        ) : (
+          <p className="paper-signin__hint">Tick the box to go on.</p>
+        )}
+        {busyOrRefused}
+        {back}
+      </div>
+    );
+  }
+
+  if (step === "google") {
+    return (
+      <div className="paper-signin__step">
+        <p ref={top} tabIndex={-1}>
+          Sign in with the Google account you use here.
+        </p>
+        <GoogleButton hidden={loading} onToken={(token) => onToken(token, false)} />
+        {busyOrRefused}
+        {back}
+      </div>
+    );
+  }
+
+  return (
+    <div className={known.length ? "paper-signin__step paper-signin__step--wide" : "paper-signin__step"}>
+      {/* "Who's writing?": a button for each kid this device knows. Nothing
+          here forgets a kid: only the kid who is signed in can do that. */}
+      {known.length > 0 && (
+        <>
+          <p ref={top} tabIndex={-1} id="signin-who">
+            Who&apos;s writing?
+          </p>
+          <ul className="paper-signin__names" aria-labelledby="signin-who">
+            {known.map((each) => (
+              <li key={each.id}>
+                <button type="button" className="paper-btn" disabled={busy} onClick={() => tapName(each)}>
+                  {each.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {slipAlert}
+      {/* The one coral button: most people here are kids with a slip */}
+      <button type="button" className="paper-btn paper-btn--action" onClick={() => toStep("slipCode")}>
+        I have my slip
+      </button>
+      <button type="button" className="paper-btn" onClick={imAGrownUp}>
+        I&apos;m a grown-up
+      </button>
+      <button type="button" className="paper-signin__later" onClick={() => setStep("google")}>
+        I sign in with Google
+      </button>
+      <button type="button" className="paper-signin__later" onClick={onHide}>
+        Not now
+      </button>
+    </div>
+  );
+}
+
+// `start`: "slip" opens it on a kid's first step (the Welcome page's button)
+function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?: () => void }) {
   // dispatch for react redux
   const dispatch = useDispatch<AppDispatch>();
 
@@ -16,51 +551,85 @@ function Login({ show, onHide }: { show: boolean; onHide?: () => void }) {
   // stays there; from anywhere else it opens Today, the student's home
   const onMyPage = /^\/(mysentences|mypage|write)(\/|$)/i.test(useLocation().pathname);
 
+  const classCodes = useFeature("classCodes");
+
   // Whether a sign-in is being finished (Google has answered, our backend hasn't)
   const [loading, setLoading] = useState(false);
+  // Why our backend refused the last sign-in (the classCodes pop-up says it)
+  const [refused, setRefused] = useState<string | null>(null);
 
-  // Set up Google's sign-in button. The function Google calls after a sign-in
-  // lives inside this effect, so Google always gets a version that uses the
-  // current onHide/navigate (not ones remembered from the first draw).
-  useEffect(() => {
-    async function handleCallbackResponse(
-      response: google.accounts.id.CredentialResponse
-    ) {
-      setLoading(true);
-
-      try {
-        // Send Google's ID token to our backend. If it's valid, the backend's
-        // reply sets the httpOnly login cookie; the browser stores it for us.
-        await loginUser(response.credential);
-        // Fetching the user also proves the cookie works end to end.
-        await dispatch(fetchUser());
-        onHide?.();
-        setLoading(false);
-        if (!onMyPage) navigate("/");
-      } catch (error) {
-        console.error("Authentication error", error);
-        setLoading(false);
-      }
+  // Finish a sign-in Google has answered. If our backend takes the token,
+  // its reply sets the httpOnly login cookie; the browser stores it for us.
+  const signIn = async (token: string, signUp: boolean) => {
+    setLoading(true);
+    setRefused(null);
+    try {
+      const { data } = await loginUser(token, signUp);
+      // Fetching the user also proves the cookie works end to end.
+      await dispatch(fetchUser());
+      onHide?.();
+      setLoading(false);
+      // A grown-up who signed up for their kids lands on My kids
+      if (isParent(data?.user, classCodes)) navigate("/MyKids");
+      else if (!onMyPage) navigate("/");
+    } catch (error) {
+      console.error("Authentication error", error);
+      setRefused(whyRefused(error));
+      setLoading(false);
     }
+  };
+  // A kid's secret words were right: the server has set their login cookie
+  const kidWaiting = useRef(false);
+  const kidIn = async () => {
+    kidWaiting.current = false;
+    await dispatch(fetchUser());
+    onHide?.();
+    if (!onMyPage) navigate("/");
+  };
+  // Closing the pop-up. A kid who is signed in already, and was still being
+  // asked "Is this your family's computer or tablet?", goes on signed in:
+  // closing is their "No".
+  const close = () => {
+    if (kidWaiting.current) void kidIn();
+    else onHide?.();
+  };
+  // Google is handed one function for good; it always calls the newest signIn
+  const latestSignIn = useRef(signIn);
+  useEffect(() => {
+    latestSignIn.current = signIn;
+  });
 
-    // setup for Google identity service, once the pop-up has drawn its box
+  // With the classCodes feature off: set up Google's sign-in button as soon
+  // as the pop-up opens, as it always has.
+  useEffect(() => {
+    if (classCodes || !show) return;
+    let current = true;
+    // Once the pop-up has drawn its box
     const timer = setTimeout(() => {
-      google.accounts.id.initialize({
-        client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-        callback: handleCallbackResponse,
-      });
-      // The box is there: the pop-up draws it straight away
-      google.accounts.id.renderButton(document.getElementById("signInDiv")!, {
-        type: "standard", // Google's default, which its types ask to spell out
-        theme: "outline",
-        size: "large",
-      });
-      google.accounts.id.prompt();
+      loadGoogle()
+        .then(() => {
+          const box = document.getElementById("signInDiv");
+          if (!current || !box) return;
+          google.accounts.id.initialize({
+            client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+            callback: (response) => latestSignIn.current(response.credential, false),
+          });
+          google.accounts.id.renderButton(box, {
+            type: "standard", // Google's default, which its types ask to spell out
+            theme: "outline",
+            size: "large",
+          });
+          google.accounts.id.prompt();
+        })
+        .catch((error) => console.error(error));
     }, 300);
 
     // If the popup closes first, cancel: there'd be no box to draw into
-    return () => clearTimeout(timer);
-  }, [dispatch, navigate, onHide, onMyPage]);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [classCodes, show]);
 
   // The pop-up is the browser's own modal dialog: it keeps the keyboard
   // inside, closes on Escape (its "cancel" event), and hides the page from
@@ -102,7 +671,7 @@ function Login({ show, onHide }: { show: boolean; onHide?: () => void }) {
       aria-labelledby="signin-title"
       onCancel={(event) => {
         event.preventDefault(); // close through onHide, like the buttons
-        onHide?.();
+        close();
       }}
       // A press on the dimmed page around the card (the dialog itself, not
       // anything inside it), from start to finish, closes it too
@@ -114,14 +683,14 @@ function Login({ show, onHide }: { show: boolean; onHide?: () => void }) {
         // No pointer press (a keyboard "click") counts by where it landed
         const startedOutside = pressStart.current === null || pressStart.current === event.currentTarget;
         pressStart.current = null;
-        if (outside && startedOutside) onHide?.();
+        if (outside && startedOutside) close();
       }}
     >
       <div className="paper-signin__card">
         <div className="paper-signin__scribbles">
           <Scribbles mood="happy" size={110} decorative />
         </div>
-        <button type="button" className="paper-signin__close" aria-label="Close" onClick={onHide}>
+        <button type="button" className="paper-signin__close" aria-label="Close" onClick={close}>
           <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 18 18">
             <path d="M4 4 L14 14 M14 4 L4 14" />
           </svg>
@@ -130,18 +699,29 @@ function Login({ show, onHide }: { show: boolean; onHide?: () => void }) {
           Hi! Ready to write?
         </h2>
         <p>Sign in to save your Show sentences and get them into the gallery.</p>
-        {/* Google draws its own button in here (it can't be restyled).
-            Hidden, not removed, while signing in: Google draws it once, so
-            it must still be there if the sign-in fails */}
-        <div id="signInDiv" className="paper-signin__google" hidden={loading}></div>
-        {loading && (
-          <p className="paper-signin__busy" role="status">
-            Signing you in…
-          </p>
+        {classCodes ? (
+          <WaysIn start={start} loading={loading} refused={refused} onToken={signIn} onKid={kidIn}
+            onKidWaiting={() => {
+              kidWaiting.current = true;
+            }}
+            onHide={onHide}
+          />
+        ) : (
+          <>
+            {/* Google draws its own button in here (it can't be restyled).
+                Hidden, not removed, while signing in: Google draws it once, so
+                it must still be there if the sign-in fails */}
+            <div id="signInDiv" className="paper-signin__google" hidden={loading}></div>
+            {loading && (
+              <p className="paper-signin__busy" role="status">
+                Signing you in…
+              </p>
+            )}
+            <button type="button" className="paper-signin__later" onClick={onHide}>
+              Not now
+            </button>
+          </>
         )}
-        <button type="button" className="paper-signin__later" onClick={onHide}>
-          Not now
-        </button>
       </div>
     </dialog>
   );

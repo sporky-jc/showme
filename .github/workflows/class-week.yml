@@ -1,0 +1,105 @@
+name: Class week on staging
+
+# Stage 4 (spec/SPEC-line-testing.md): 40 made-up kids write the held-out
+# sentences at home over 7 days, at any hour, and a made-up look-over
+# decides at 8pm Pacific, so the review line reads them as it would real
+# kids' (backend/reviewer/eval/classWeek.ts). Every 30 minutes, day and
+# night, a "tick" does whatever is due; a run GitHub skips or delays is
+# caught up by the next one, and Claude's daily check is the backup. Each
+# run's summary has the report so far (classWeekReport.ts).
+#
+#   start + date   plan a new week of 7 days from that date (refused while one is there)
+#   tick           do whatever is due now (what the schedule runs)
+#   report         the report so far
+#   clear          take the made-up kids away again
+#   trail + row    one held-out row's whole trail through the line (read only)
+#
+# Staging only: its database login can only reach the practice database
+# (ShowME-dev), and the script refuses the production one. Nothing happens
+# on a tick when no week is planned.
+on:
+  schedule:
+    # Every 30 minutes, around the clock, every day: kids write at night
+    # and at weekends too. At 7 and 37 past, not on the hour or half hour,
+    # when GitHub is busiest and may skip scheduled runs
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options:
+          - tick
+          - report
+          - start
+          - clear
+          - trail
+        default: report
+      start:
+        description: For "start", the first of the 7 days (YYYY-MM-DD)
+        type: string
+        default: ''
+      row:
+        description: For "trail", a held-out row (like h092)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One at a time, never two ticks at once (each waits for the last)
+concurrency:
+  group: class-week
+  cancel-in-progress: false
+
+jobs:
+  class-week:
+    name: Class week
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+        # With pipefail: a failed tick fails the run, even through tee
+        shell: bash
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set Up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24' # keep in sync with "engines" in backend/package.json
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Run
+        env:
+          DATABASE_ACCESS: ${{ secrets.STAGING_DATABASE_ACCESS }}
+          DATABASE_NAME: ShowME-dev
+          # The schedule has no inputs: it ticks
+          ACTION: ${{ inputs.action || 'tick' }}
+          START: ${{ inputs.start }}
+          ROW: ${{ inputs.row }}
+        run: |
+          case "$ACTION" in
+            start)
+              node lib/scripts/class-week.js start "$START" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            tick)
+              node lib/scripts/class-week.js tick | tee -a "$GITHUB_STEP_SUMMARY"
+              echo >> "$GITHUB_STEP_SUMMARY"
+              # The report goes in the log too, where Claude's checks can read it
+              node lib/scripts/class-week.js report | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            trail)
+              node lib/scripts/class-week.js trail "$ROW" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            report|clear)
+              node lib/scripts/class-week.js "$ACTION" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *)
+              echo "Unknown action" && exit 1 ;;
+          esac

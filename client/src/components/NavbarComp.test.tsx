@@ -19,6 +19,7 @@ beforeAll(() =>
     import("../pages/MyPage"),
     import("../pages/Collection"),
     import("../pages/Write"),
+    import("../pages/MyKids"),
   ])
 );
 
@@ -283,6 +284,72 @@ describe("the account button", () => {
   });
 });
 
+// A grown-up who signed up for their kids (the classCodes feature): no name,
+// not a teacher, and they don't write
+describe("a grown-up who signed up for their kids", () => {
+  const parent = { id: "g-parent", isAdmin: false, role: "grownUp" };
+  const renderParent = (route: string, user: object = parent, classCodes = true) =>
+    renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route,
+        state: { user, features: { senseHighlights: false, senseCoach: false, classCodes } },
+        respond: (config) => {
+          if (config.url === "/Login") return { status: 200, data: user };
+          if (config.url === "/features") return { status: 200, data: { senseHighlights: false, senseCoach: false, classCodes } };
+          if (config.url === "/Family") return { status: 200, data: [{ _id: "f1", code: "BCDF2345", kids: [] }] };
+          return { status: 200, data: [] };
+        },
+      }
+    );
+
+  it("gets Home, Gallery and My kids, and no My sentences", () => {
+    renderParent("/Gallery");
+
+    expect(mainLinks()).toEqual(["Home /", "Gallery /Gallery", "My kids /MyKids"]);
+  });
+
+  it("has an account button that says Grown-up, since no name is kept", async () => {
+    renderParent("/Gallery");
+
+    const button = screen.getByRole("button", { name: "Account: Grown-up" });
+    expect(button).toHaveTextContent("G");
+    await userEvent.click(button);
+    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
+  });
+
+  it.each([["/MySentences"], ["/Write"], ["/Write/abc"]])("is led from %s to My kids", async (route) => {
+    renderParent(route);
+
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/MyKids$/));
+    expect(await screen.findByRole("heading", { name: "My kids" })).toBeInTheDocument();
+  });
+
+  it("sees the welcome page at Home, with My kids where a visitor is asked to sign in", async () => {
+    renderParent("/");
+
+    const main = screen.getByRole("main");
+    expect(await within(main).findByRole("link", { name: "My kids" })).toHaveAttribute("href", "/MyKids");
+    expect(within(main).queryByRole("button", { name: /Sign in with Google/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start showing" })).not.toBeInTheDocument();
+  });
+
+  it("is an ordinary signed-in user while the feature is off", () => {
+    renderParent("/Gallery", { ...parent, firstName: "Ada" }, false);
+
+    expect(mainLinks()).toEqual(["Home /", "My sentences /MySentences", "Gallery /Gallery"]);
+  });
+
+  it("a teacher, who is a grown-up too, keeps the teacher's links", () => {
+    renderParent("/Gallery", { ...maya, isAdmin: true, role: "grownUp" });
+
+    expect(mainLinks()).toEqual(["Home /", "My sentences /MySentences", "Gallery /Gallery", "Teacher /admin"]);
+  });
+});
+
 describe("the pages' old addresses", () => {
   it("/Collections forwards to /Gallery", async () => {
     renderNav("/Collections", {});
@@ -296,5 +363,124 @@ describe("the pages' old addresses", () => {
 
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/MySentences$/));
     expect(await screen.findByRole("heading", { name: "My sentences" })).toBeInTheDocument();
+  });
+});
+
+// A kid's menu (spec/SPEC-family-sign-up.md): their whole picked name, "Let
+// someone else write" and "Forget me on this computer". No Log out.
+describe("a kid's account menu", () => {
+  const otter = { id: "kid-1", firstName: "Brave Otter", role: "kid" as const, isAdmin: false };
+  const renderKid = (answer: (url: string) => number | "offline" | undefined = () => undefined) => {
+    const sent: string[] = [];
+    const view = renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route: "/MySentences",
+        state: { user: otter, features: { senseHighlights: false, senseCoach: false, classCodes: true } },
+        respond: (config) => {
+          if (config.method !== "get") sent.push(`${config.method} ${config.url}`);
+          const own = answer(config.url ?? "");
+          if (own !== undefined) return own;
+          if (config.url === "/Login") return { status: 200, data: otter };
+          if (config.url === "/auth/device") return { status: 200, data: { kids: [] } };
+          return { status: 200, data: [] };
+        },
+      }
+    );
+    return { ...view, sent };
+  };
+  const openMenu = () => userEvent.click(screen.getByRole("button", { name: "Account: Brave Otter" }));
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  it("shows the whole picked name and the kid's two choices, and no Log out", async () => {
+    renderKid();
+    await openMenu();
+
+    expect(document.querySelector(".paper-account__name")).toHaveTextContent(/^Brave Otter$/);
+    expect(screen.getByRole("button", { name: "Let someone else write" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Forget me on this computer" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
+  });
+
+  it("keeps Log out, and none of a kid's choices, for everyone else", async () => {
+    renderNav("/", maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+
+    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Let someone else write" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Forget me on this computer" })).not.toBeInTheDocument();
+  });
+
+  it("\"Let someone else write\" ends the session here, keeps the device knowing them, and opens the sign-in pop-up", async () => {
+    window.localStorage.setItem("showme.draft:kid-1:day3", "Half a thought");
+    const { sent, store } = renderKid();
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: "Let someone else write" }));
+
+    expect(await screen.findByRole("dialog", { name: "Hi! Ready to write?" })).toBeInTheDocument();
+    expect(sent).toEqual(["post /Logout"]);
+    expect(store.getState().user).toEqual({});
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+    // Their unsaved words wait for them: the device still knows them
+    expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");
+  });
+
+  it("\"Forget me on this computer\" asks first, and does nothing until the kid says so", async () => {
+    const { sent, store } = renderKid();
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: "Forget me on this computer" }));
+
+    expect(screen.getByText("You will need your slip to get back in.")).toHaveFocus();
+    expect(sent).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Keep me" }));
+    expect(sent).toEqual([]);
+    expect(store.getState().user).toMatchObject({ id: "kid-1" });
+    expect(screen.queryByText("You will need your slip to get back in.")).not.toBeInTheDocument();
+    // Opened again, the menu starts from its first choices
+    await openMenu();
+    expect(screen.getByRole("button", { name: "Forget me on this computer" })).toBeInTheDocument();
+  });
+
+  it("\"Forget me\" takes the kid off this device only, with their unsaved words, and goes home", async () => {
+    window.localStorage.setItem("showme.draft:kid-1:day3", "Half a thought");
+    window.sessionStorage.setItem("showme.draft:kid-1:s1", "An edit");
+    window.localStorage.setItem("showme.draft:kid-2:day3", "A sister's words");
+    const { sent, store } = renderKid();
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: "Forget me on this computer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Forget me" }));
+
+    await waitFor(() => expect(store.getState().user).toEqual({}));
+    // Only this device's own route: no log-out that could reach another device
+    expect(sent).toEqual(["post /auth/device/forget"]);
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+    expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBeNull();
+    expect(window.sessionStorage.getItem("showme.draft:kid-1:s1")).toBeNull();
+    expect(window.localStorage.getItem("showme.draft:kid-2:day3")).toBe("A sister's words");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each<[string, string, string[]]>([
+    ["Let someone else write", "/Logout", ["Let someone else write"]],
+    ["Forget me", "/auth/device/forget", ["Forget me on this computer", "Forget me"]],
+  ])("says so and keeps the kid signed in when \"%s\" can't reach us", async (_name, url, presses) => {
+    window.localStorage.setItem("showme.draft:kid-1:day3", "Half a thought");
+    const { store } = renderKid((asked) => (asked === url ? "offline" : undefined));
+    await openMenu();
+    for (const name of presses) await userEvent.click(screen.getByRole("button", { name }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That didn't work. Check your internet, then try again."
+    );
+    expect(store.getState().user).toMatchObject({ id: "kid-1" });
+    expect(screen.getByTestId("where")).toHaveTextContent("/MySentences");
+    expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");
   });
 });

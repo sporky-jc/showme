@@ -12,7 +12,7 @@
 // sentences, none of which import anything but zod and types.
 import { z } from "zod";
 import { PRAISE, TIP_IDS, TIPS } from "../reviewer/tips.js";
-import { MAX_CHARACTERS, REASONS, REVIEWER_MODES, VERDICTS } from "../reviewer/contract.js";
+import { MAX_CHARACTERS, REASONS, REVIEWER_MODES, SUGGESTION_SOURCES, TRAIL_CHECKS, TRAIL_QUESTIONS, TRAIL_SAID, VERDICTS } from "../reviewer/contract.js";
 import { MECHANICS } from "../reviewer/mechanics.js";
 import { tellForTitle } from "../public/tellList.js";
 import { SENSE_KEYS } from "../tagger/senseTags.js";
@@ -48,7 +48,14 @@ const showSentence = z
 // request's preview runs against the staging backend), but the server never
 // uses it.
 // (`show` comes first, so a blank sentence is the problem reported first.)
+// `from`: who the page that sent it belongs to (their id). A kid's page
+// always says it; the server refuses a save whose `from` isn't who is signed
+// in, so with two kids in two tabs one kid's sentence can't land in the
+// other's notebook (controllers/routes.ts).
+const writerId = z.string().max(60).optional();
+
 export const NewSentenceBody = z.object({
+  from: writerId,
   show: showSentence,
   title: z
     .string({ error: TITLE_NOT_TEXT })
@@ -61,6 +68,7 @@ export const NewSentenceBody = z.object({
 // an object like {"$gt": ""} would be read by MongoDB as "any title". Only the
 // show sentence changes: its Tell stays the one stored with it.
 export const EditSentenceBody = z.object({
+  from: writerId,
   title: z.string({ error: TITLE_NOT_TEXT }),
   show: showSentence,
 });
@@ -129,9 +137,14 @@ export const UndoBody = z.object({
 // him back on, from the Teacher page (models/reviewerSwitch.ts). Only ever
 // true or false: the switch can pause him, never switch on a mode the
 // deploy didn't (REVIEWER_MODE).
-export const ReviewerSwitchBody = z.object({
-  paused: z.boolean({ error: "paused must be true or false" }),
-});
+export const ReviewerSwitchBody = z
+  .object({
+    paused: z.boolean({ error: "paused must be true or false" }).optional(),
+    // Which suggestions the cards show: the old reviewer's, the review
+    // line's, or the deploy's default again
+    suggestionsFrom: z.enum([...SUGGESTION_SOURCES, "default"], { error: "suggestionsFrom must be old, line or default" }).optional(),
+  })
+  .refine((body) => body.paused !== undefined || body.suggestionsFrom !== undefined, { error: "Say which setting to change" });
 
 // PATCH /Admin/owner (the site's owner only): turns the sense tagger on or
 // off
@@ -143,6 +156,13 @@ export const OwnerSettingsBody = z
   .refine((body) => body.senseTagger !== undefined || body.showAiHighlights !== undefined, {
     error: "Say which setting to change",
   });
+
+// A family's id and a kid's id, from the address of a /Family route. Both
+// go into database queries, so, like a sentence's id, each must be a real id
+// written as text. (A test parent's kids' ids start "test-": see
+// config/kidAccounts.ts.)
+export const FamilyIdParam = z.string().regex(/^[0-9a-f]{24}$/i, { error: "Invalid family id" });
+export const KidIdParam = z.string().regex(/^(test-)?kid-[0-9a-f-]{36}$/, { error: "Invalid kid id" });
 
 // PUT and DELETE /Collections/:id/like: the sentence to like or unlike, from
 // the address. It goes into a database query, so, like ReviewBody's, it
@@ -160,8 +180,38 @@ export const Look = z.object({
 });
 
 // POST /auth: the ID token Google's sign-in button gave the website
+// With the classCodes feature on, a grown-up signing up also sends
+// `signUp: true` (they came through the sign-up page) and `guardian: true`
+// (they ticked "I am this child's parent or guardian"). Anything but `true`
+// counts as not sent.
+const onlyTrue = z.literal(true).optional().catch(undefined);
 export const LoginBody = z.object({
   token: z.string().min(1),
+  signUp: onlyTrue,
+  guardian: onlyTrue,
+});
+
+// POST /auth/class: the family's code a kid typed. Small letters, spaces
+// and dashes don't matter. Anything that isn't text is no family's code.
+export const FamilyCodeBody = z.object({
+  code: z.string().max(40).transform((code) => code.replace(/[^a-z0-9]/gi, "").toUpperCase()),
+});
+// POST /auth/kid: the code again, the kid they tapped, and the secret words
+// they typed. Capitals and extra spaces in the words don't matter.
+export const KidLoginBody = FamilyCodeBody.extend({
+  kidId: z.string().max(60),
+  secret: z.string().max(200).transform((secret) => secret.trim().toLowerCase().split(/\s+/).join(" ")),
+});
+
+// POST /auth/tap: the kid whose name was tapped on a device that knows
+// them, with their secret words if their notebook is kept private
+export const TapBody = z.object({
+  kidId: z.string().max(60),
+  secret: z
+    .string()
+    .max(200)
+    .transform((secret) => secret.trim().toLowerCase().split(/\s+/).join(" "))
+    .optional(),
 });
 
 // POST /auth/test, the staging-only login for automated browser tests (see
@@ -213,8 +263,13 @@ export const TellSentence = z.object({
 
 // The signed-in user: GET /Login, and POST /auth as { user }
 export const User = z.object({
-  id: z.string(), // the Google account's id
-  firstName: z.string(),
+  id: z.string(), // the Google account's id, or a kid's app-made id
+  // A grown-up who signed up has none (an old profile might hold null)
+  firstName: z
+    .string()
+    .nullable()
+    .transform((name) => name ?? undefined)
+    .optional(),
   // Not required by the database: accounts made before last names were
   // saved, or whose Google account has none, may not have one. An old
   // account might hold null instead; that's sent as no last name.
@@ -223,8 +278,13 @@ export const User = z.object({
     .nullable()
     .transform((name) => name ?? undefined)
     .optional(),
-  email: z.string(),
+  // Only a student who signs in with Google is sent their own. Kids have
+  // none, and a grown-up's is never sent in any answer.
+  email: z.string().optional(),
   isAdmin: z.boolean(),
+  // Who the profile belongs to (models/profile.ts), so the website can show
+  // a grown-up My kids. A login saved by the website before this has none.
+  role: z.enum(["googleStudent", "kid", "grownUp"]).optional(),
   // The refreshers the student has seen (PUT /Login/refreshers/:technique):
   // each one opens by itself only the first time. This server always sends
   // it (older profiles: none), but a login saved by the website before it
@@ -264,7 +324,9 @@ export const OwnSentence = Sentence.extend({
 
 // Who wrote a sentence, as the Teacher page (admins only) shows it: only the
 // name, but all of it, so a teacher knows which Mia it is
-export const Author = User.pick({ firstName: true, lastName: true });
+// (Whoever wrote a sentence has a first name: only a grown-up who signed
+// up has none, and grown-ups don't write.)
+export const Author = z.object({ firstName: z.string(), lastName: User.shape.lastName });
 
 // The first letter of a last name, or none for no last name (or a blank one).
 // Array.from splits by letter, not by UTF-16 code unit, so a name starting
@@ -317,6 +379,26 @@ export const ScribblesSuggestion = z.object({
   // Words not in the dictionary, and capitals and punctuation to fix
   misspelled: z.array(z.string()).optional(),
   mechanics: z.array(z.object({ kind: z.enum(MECHANICS), text: z.string() })).optional(),
+  // From the review line only (reviewer/lineSuggestion.ts): it would send
+  // the sentence back or approve it and still tell the teacher ("worry" or
+  // "review"); it's still being read; and what each check said
+  teacher: z.enum(["worry", "review"]).optional(),
+  waiting: z.boolean().optional(),
+  trail: z
+    .array(
+      z.object({
+        check: z.enum(TRAIL_CHECKS),
+        question: z.enum(TRAIL_QUESTIONS),
+        said: z.enum(TRAIL_SAID),
+        // The model's name and short version, from the saved answer
+        model: z.string().optional(),
+        version: z.string().optional(),
+        found: z.array(z.string()).optional(),
+        hidden: z.number().int().optional(),
+        why: z.boolean(),
+      })
+    )
+    .optional(),
 });
 
 // A sentence in the review queue, with Scribbles' suggestion for its
@@ -359,6 +441,14 @@ export const ReviewerStatus = z.object({
   mode: z.enum(REVIEWER_MODES),
   paused: z.boolean(),
   pausedAt: z.iso.datetime().optional(),
+  // Which suggestions the cards show now, and the deploy's default
+  suggestionsFrom: z.enum(SUGGESTION_SOURCES).optional(),
+  suggestionsDefault: z.enum(SUGGESTION_SOURCES).optional(),
+  // The models the review line uses now, with the version each last
+  // answered with (none yet: no version)
+  models: z
+    .array(z.object({ reader: z.enum(["safety", "first", "second", "hosted"]), model: z.string(), version: z.string().optional() }))
+    .optional(),
 });
 
 // GET and PATCH /Admin/owner (the site's owner only): the Owner settings on
@@ -381,6 +471,44 @@ export const OwnerSettings = z.object({
     changedAt: z.iso.datetime().optional(),
   }),
 });
+
+// GET /Family and POST /Family/:id/kids (a grown-up, for their own family):
+// a family with its kids. A kid is only a picked name and an id; their
+// secret words are sent one at a time, when asked for (KidSecret). A parent
+// has one family; the site's owner may have several.
+export const FamilyKid = z.object({ id: z.string(), name: z.string() });
+// A kid as My kids lists them: how many devices know them, whether their
+// notebook is kept private, and whether "Pick another name" still works
+// (only until their first sign-in)
+export const MyKid = FamilyKid.extend({ devices: z.number().int(), private: z.boolean(), canRename: z.boolean() });
+export const Family = z.object({
+  _id: z.string(),
+  code: z.string(),
+  kids: z.array(MyKid),
+});
+export const Families = z.array(Family);
+// POST /auth/class: a family's kids' picked names, sent only for a right
+// code, so a kid can tap theirs. Nothing else about the family.
+export const FamilyRoster = z.object({ kids: z.array(FamilyKid) });
+// GET /auth/device: the kids this device knows, for "Who's writing?".
+// `private` kids type their secret words after tapping their name.
+export const DeviceKids = z.object({ kids: z.array(FamilyKid.extend({ private: z.boolean() })) });
+// A refused save (POST or PATCH /MyPage) or login check. `wrongWriter`: the
+// save was from one kid's page while another is signed in. `ended`: the
+// login was ended on purpose (logged out, "New secret", "Sign out on every
+// device"), not just run out.
+export const SaveRefused = z.object({
+  message: z.string(),
+  wrongWriter: z.literal(true).optional(),
+  ended: z.literal(true).optional(),
+});
+// A refused POST /auth/kid: why, and for a try that came too soon after
+// wrong ones, how many seconds to wait
+export const KidLoginRefused = z.object({ message: z.string(), waitSeconds: z.number().int().positive().optional() });
+// PUT /Family/kids/:id/private: "Keep this notebook private", on or off
+export const KidPrivateBody = z.object({ private: z.boolean() });
+// GET and POST /Family/kids/:id/secret: one kid's secret words
+export const KidSecret = z.object({ secret: z.string() });
 
 // An approved sentence's likes, as a signed-in student sees them: GET
 // /Collections/likes lists every approved sentence's, and PUT and DELETE
@@ -435,6 +563,18 @@ export type ReviewerSwitchBody = z.infer<typeof ReviewerSwitchBody>;
 export type ReviewerStatus = z.infer<typeof ReviewerStatus>;
 export type OwnerSettingsBody = z.infer<typeof OwnerSettingsBody>;
 export type OwnerSettings = z.infer<typeof OwnerSettings>;
+export type FamilyKid = z.infer<typeof FamilyKid>;
+export type Family = z.infer<typeof Family>;
+export type MyKid = z.infer<typeof MyKid>;
+export type KidPrivateBody = z.infer<typeof KidPrivateBody>;
+export type KidSecret = z.infer<typeof KidSecret>;
+export type FamilyCodeBody = z.input<typeof FamilyCodeBody>;
+export type KidLoginBody = z.input<typeof KidLoginBody>;
+export type FamilyRoster = z.infer<typeof FamilyRoster>;
+export type TapBody = z.input<typeof TapBody>;
+export type DeviceKids = z.infer<typeof DeviceKids>;
+export type KidLoginRefused = z.infer<typeof KidLoginRefused>;
+export type SaveRefused = z.infer<typeof SaveRefused>;
 export type SentenceLikes = z.infer<typeof SentenceLikes>;
 export type Look = z.infer<typeof Look>;
 export type Frame = (typeof FRAMES)[number];

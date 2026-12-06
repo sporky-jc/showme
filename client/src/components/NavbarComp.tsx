@@ -3,13 +3,18 @@ import { Routes, Route, Link, Navigate, NavLink, useLocation, useNavigate } from
 import Logo from "./Logo";
 import Home from "../pages/Home";
 import PageErrorBoundary from "./PageErrorBoundary";
+import { useFeature } from "../features";
+import { isParent } from "../grownUp";
 import PageLoading from "./PageLoading";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import LoadingOverlay from "react-loading-overlay-ts";
 import useAuthService from "../service/authService";
 import { OpenLoginContext } from "./loginPopup";
 import useReviewCount from "./useReviewCount";
-import type { RootState } from "../reducers/types";
+import type { AppDispatch, RootState } from "../reducers/types";
+import { forgetDevice } from "../api";
+import { logoutUser } from "../actions/user";
+import { clearAllSentences } from "../actions/usersentences";
 
 // Home is the first page most visitors see, so it ships with the main file.
 // Every other page has its own file, so the home page doesn't wait for code
@@ -22,6 +27,7 @@ const loadAdmin = () => import("../pages/Admin");
 const loadCollection = () => import("../pages/Collection");
 const loadFrame = () => import("../pages/Frame");
 const loadFilms = () => import("../pages/Films");
+const loadMyKids = () => import("../pages/MyKids");
 
 const About = lazy(loadAbout);
 const Login = lazy(loadLogin);
@@ -31,6 +37,7 @@ const Admin = lazy(loadAdmin);
 const Collection = lazy(loadCollection);
 const Frame = lazy(loadFrame);
 const Films = lazy(loadFilms);
+const MyKids = lazy(loadMyKids);
 
 // Once the first page is showing and the browser has nothing else to do,
 // download the other pages' files in the background, so opening them later
@@ -102,18 +109,46 @@ function TeacherLink({ checkIn, waiting }: { checkIn: number; waiting: number })
   );
 }
 
+// What a kid has typed and not saved on this device (pages/Write.tsx keeps
+// it): gone when the device forgets them
+const forgetDrafts = (kidId: string) => {
+  for (const store of ["localStorage", "sessionStorage"] as const) {
+    try {
+      const box = window[store];
+      Object.keys(box)
+        .filter((key) => key.startsWith(`showme.draft:${kidId}:`))
+        .forEach((key) => box.removeItem(key));
+    } catch {
+      // A device that keeps nothing has nothing to forget
+    }
+  }
+};
+
 // The account button (the signed-in person's initials) and its menu: who is
 // signed in, About, and Log out.
+// A kid (`kid`) has no Log out. Their menu shows their whole picked name, so
+// they can see whose notebook is open, then "Let someone else write" (back
+// to "Who's writing?"; this device still knows them) and "Forget me on this
+// computer", which asks first. Neither signs them out on another device.
 function AccountMenu({
   firstName,
   lastName,
   onLogOut,
+  kid,
 }: {
   firstName?: string;
   lastName?: string;
   onLogOut: () => void;
+  kid?: { onSomeoneElse: () => void; onForget: () => void };
 }) {
   const [open, setOpen] = useState(false);
+  // "Forget me on this computer" was pressed: the menu asks before it does it
+  const [askingToForget, setAskingToForget] = useState(false);
+  const forgetQuestion = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (askingToForget) forgetQuestion.current?.focus();
+  }, [askingToForget]);
+
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const name = [firstName, lastName].filter(Boolean).join(" ");
@@ -154,7 +189,11 @@ function AccountMenu({
         aria-label={`Account: ${name}`}
         aria-expanded={open}
         aria-controls="account-menu"
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setOpen(!open);
+          // Each time the menu opens it starts from its first choices
+          setAskingToForget(false);
+        }}
       >
         {initials(firstName, lastName)}
       </button>
@@ -171,15 +210,59 @@ function AccountMenu({
           >
             About
           </Link>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              onLogOut();
-            }}
-          >
-            Log out
-          </button>
+          {!kid && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onLogOut();
+              }}
+            >
+              Log out
+            </button>
+          )}
+          {kid && !askingToForget && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  kid.onSomeoneElse();
+                }}
+              >
+                Let someone else write
+              </button>
+              <button type="button" onClick={() => setAskingToForget(true)}>
+                Forget me on this computer
+              </button>
+            </>
+          )}
+          {kid && askingToForget && (
+            <>
+              <p ref={forgetQuestion} tabIndex={-1} className="paper-account__ask">
+                You will need your slip to get back in.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  kid.onForget();
+                }}
+              >
+                Forget me
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAskingToForget(false);
+                  button.current?.focus();
+                  setOpen(false);
+                }}
+              >
+                Keep me
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -190,6 +273,9 @@ function NavbarComp() {
   // get user from global react redux store
   const user = useSelector((state: RootState) => state.user);
   const location = useLocation();
+  const classCodes = useFeature("classCodes");
+  // A grown-up who signed up for their kids: My kids, and no writing
+  const parent = isParent(user, classCodes);
   const signedIn = Object.keys(user).length !== 0;
 
   const authService = useAuthService();
@@ -207,7 +293,9 @@ function NavbarComp() {
 
   // Function to handle showing the login modal (the same function between
   // draws, so OpenLogin's effect runs once)
-  const handleShowLoginModal = useCallback(() => {
+  const [loginStart, setLoginStart] = useState<"slip" | undefined>(undefined);
+  const handleShowLoginModal = useCallback((start?: unknown) => {
+    setLoginStart(start === "slip" ? "slip" : undefined);
     setShowLoginModal(true);
   }, []);
 
@@ -220,6 +308,37 @@ function NavbarComp() {
 
   // Sign out whoever is signed in, or open the sign-in pop-up
   const signInorOut = () => authService(user, setLoading, handleShowLoginModal, setLogOutFailed);
+
+  // A kid's menu (spec/SPEC-family-sign-up.md). For a kid the server's
+  // log-out only ends this device's session, and "forget" only takes this
+  // device off their list: neither signs them out anywhere else.
+  const isKid = user.role === "kid";
+  const dispatch = useDispatch<AppDispatch>();
+  const navigate = useNavigate();
+  const leave = async (how: () => Promise<boolean>, after?: () => void) => {
+    setLogOutFailed(false);
+    setLoading(true);
+    const left = await how();
+    setLoading(false);
+    if (!left) return setLogOutFailed(true);
+    dispatch(clearAllSentences());
+    navigate("/");
+    after?.();
+  };
+  // "Let someone else write": back to "Who's writing?"
+  const someoneElse = () => leave(() => dispatch(logoutUser()), handleShowLoginModal);
+  // "Forget me on this computer", once the kid said yes
+  const forgetMe = () =>
+    leave(async () => {
+      try {
+        await forgetDevice();
+      } catch {
+        return false;
+      }
+      if (user.id) forgetDrafts(user.id);
+      dispatch({ type: "LOGOUT" });
+      return true;
+    });
 
   // On a phone the main links are a bar along the bottom of the screen. It
   // steps aside on the Write page, where the keyboard needs the room (the
@@ -244,8 +363,9 @@ function NavbarComp() {
                 <NavLink to="/" end>
                   Home
                 </NavLink>
-                <NavLink to="/MySentences">My sentences</NavLink>
+                {!parent && <NavLink to="/MySentences">My sentences</NavLink>}
                 <NavLink to="/Gallery">Gallery</NavLink>
+                {parent && <NavLink to="/MyKids">My kids</NavLink>}
                 {user.isAdmin && (
                   <TeacherLink checkIn={counts?.checkIn ?? 0} waiting={counts?.waiting ?? 0} />
                 )}
@@ -263,7 +383,13 @@ function NavbarComp() {
             )}
           </nav>
           {signedIn ? (
-            <AccountMenu firstName={user.firstName} lastName={user.lastName} onLogOut={signInorOut} />
+            <AccountMenu
+              // A grown-up who signed up has no name here: only their email is kept
+              firstName={parent ? "Grown-up" : user.firstName}
+              lastName={user.lastName}
+              onLogOut={signInorOut}
+              kid={isKid ? { onSomeoneElse: someoneElse, onForget: forgetMe } : undefined}
+            />
           ) : (
             <button
               type="button"
@@ -282,7 +408,9 @@ function NavbarComp() {
         </header>
         {logOutFailed && signedIn && (
           <p className="paper-nav__failed" role="alert">
-            We couldn&apos;t log you out. Check your internet, then press Log out again.
+            {isKid
+              ? "That didn't work. Check your internet, then try again."
+              : "We couldn't log you out. Check your internet, then press Log out again."}
           </p>
         )}
         <main className={pageClass}>
@@ -298,16 +426,21 @@ function NavbarComp() {
                     path="/login"
                     element={<OpenLogin onOpen={handleShowLoginModal} />}
                   />
-                  <Route path="/MySentences" element={<MyPage />} />
+                  {/* A grown-up who signed up doesn't write: the writing
+                      pages lead them to My kids */}
+                  <Route path="/MySentences" element={parent ? <Navigate to="/MyKids" replace /> : <MyPage />} />
                   {/* The pages' old addresses (bookmarks, links in old emails) */}
                   <Route path="/Collections" element={<Navigate to="/Gallery" replace />} />
                   <Route path="/MyPage" element={<Navigate to="/MySentences" replace />} />
                   {/* A new sentence, or with an id, an edit of that one */}
-                  <Route path="/Write/:id?" element={<Write />} />
+                  <Route path="/Write/:id?" element={parent ? <Navigate to="/MyKids" replace /> : <Write />} />
                   {/* The frame an approved sentence has in the gallery */}
                   <Route path="/Frame/:id" element={<Frame />} />
                   {/* Every explainer film, for anyone */}
                   <Route path="/Films" element={<Films />} />
+                  {/* A grown-up's own family (the classCodes feature). No link
+                      leads here yet: it is reached by its address. */}
+                  {classCodes && <Route path="/MyKids" element={<MyKids />} />}
                   <Route path="/" element={<Home />} />
                 </Routes>
               </OpenLoginContext.Provider>
@@ -318,7 +451,7 @@ function NavbarComp() {
         {showLoginModal && (
           <PageErrorBoundary>
             <Suspense fallback={null}>
-              <Login show={showLoginModal} onHide={handleHideLoginModal} />
+              <Login show={showLoginModal} start={loginStart} onHide={handleHideLoginModal} />
             </Suspense>
           </PageErrorBoundary>
         )}

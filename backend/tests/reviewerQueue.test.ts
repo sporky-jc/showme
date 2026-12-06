@@ -684,5 +684,15 @@ describe("test-account sentences", () => {
     expect(await ReviewSuggestion.exists({ sentence: testSentence._id })).toBeNull();
     expect(ai.review).toHaveBeenCalledTimes(1);
   });
+
+  it("include what a test parent's kids write", async () => {
+    const kid = await createUser({ id: "test-kid-11111111-1111-1111-1111-111111111111", email: undefined, role: "kid" });
+    const kidSentence = await Sentence.create({ title: "Cold", tell: TELL, show: GOOD, author: kid._id, GID: kid.id });
+    const ai = approving();
+
+    expect(await reviewWaitingSentences(setupWith([ai]))).toEqual({ reviewed: 0 });
+    expect(await ReviewSuggestion.exists({ sentence: kidSentence._id })).toBeNull();
+    expect(ai.review).not.toHaveBeenCalled();
+  });
 });
 

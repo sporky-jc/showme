@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
@@ -6,6 +6,8 @@ import Write from "./Write";
 import { OpenLoginContext } from "../components/loginPopup";
 import type { InternalAxiosRequestConfig } from "axios";
 import { renderWithApp } from "../test/testUtils";
+import { API } from "../api";
+import { setupInterceptors } from "../api/interceptors";
 import type { Outcome } from "../test/testUtils";
 import type { Sentence, Technique, TellSentence } from "../api/types";
 
@@ -47,6 +49,7 @@ const renderWrite = ({
   mine = shows(2),
   list,
   save,
+  extra,
   coach = true,
 }: {
   // The senseCoach feature (see features.ts), on unless a test turns it off
@@ -54,10 +57,12 @@ const renderWrite = ({
   route?: string;
   tellCount?: number;
   tellList?: TellSentence[];
-  student?: typeof ada & { seenRefreshers?: Technique[] };
+  student?: typeof ada & { seenRefreshers?: Technique[]; role?: "kid" };
   mine?: Sentence[];
   list?: () => Outcome | Promise<Outcome>;
   save?: () => Outcome | Promise<Outcome>;
+  // Answers any request first, when it returns something
+  extra?: (config: InternalAxiosRequestConfig) => Outcome | undefined;
 } = {}) => {
   const requests: InternalAxiosRequestConfig[] = [];
   const view = renderWithApp(
@@ -70,11 +75,13 @@ const renderWrite = ({
         user: student,
         tellsentences: tellList ?? tells(tellCount),
         usersentences: [],
-        features: { senseHighlights: false, senseCoach: coach },
+        features: { senseHighlights: false, senseCoach: coach, classCodes: false },
       },
       route,
       respond: (config) => {
         requests.push(config);
+        const own = extra?.(config);
+        if (own !== undefined) return own;
         if (config.url === "/MyPage" && config.method === "get") {
           return list ? list() : { status: 200, data: mine };
         }
@@ -822,5 +829,235 @@ describe("Write", () => {
         expect(screen.getByRole("link", { name: "My sentences" })).toHaveAttribute("href", "/MySentences")
       );
     });
+  });
+});
+
+// A kid's page (spec/SPEC-family-sign-up.md): a session that runs out never
+// costs a kid their sentence
+describe("Write, for a kid", () => {
+  const otter = { id: "kid-1", firstName: "Brave Otter", lastName: "", role: "kid" as const };
+  const DRAFT = "showme.draft:kid-1:day3";
+  const bodyOf = (config: InternalAxiosRequestConfig) => JSON.parse(String(config.data));
+  // The real 401 rule, on the app's own network, for these tests
+  let rule: number | undefined;
+  const withRule = <T extends { store: Parameters<typeof setupInterceptors>[0] }>(view: T) => {
+    rule = setupInterceptors(view.store);
+    return view;
+  };
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+  // This device knows the kid, and their notebook isn't kept private
+  const ourDevice = (config: InternalAxiosRequestConfig): Outcome | undefined =>
+    config.url === "/auth/device" ? { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: false }] } } : undefined;
+  afterEach(() => {
+    if (rule !== undefined) API.interceptors.response.eject(rule);
+    rule = undefined;
+  });
+
+  // A pretend server whose session has run out until the kid gets back in
+  const ranOut = (kids: { id: string; name: string; private: boolean }[], signIn: Outcome = 200) => {
+    let signedIn = false;
+    return (config: InternalAxiosRequestConfig): Outcome | undefined => {
+      if (config.url === "/auth/device") return { status: 200, data: { kids } };
+      if (config.url === "/auth/tap" || config.url === "/auth/kid") {
+        if (signIn === 200) signedIn = true;
+        return signIn;
+      }
+      if (config.url === "/MyPage" && config.method !== "get" && !signedIn) return 401;
+      return undefined;
+    };
+  };
+  const typeAndSend = async (words = "Leaves crunched under my boots.") => {
+    await userEvent.type(await box(), words);
+    await userEvent.click(sendButton());
+  };
+
+  it("says which kid a new sentence and an edit are from", async () => {
+    const first = renderWrite({ student: otter });
+    await typeAndSend();
+    await screen.findByRole("heading", { name: "Scribbles is checking!" });
+    expect(bodyOf(first.saves()[0]).from).toBe("kid-1");
+    first.unmount();
+
+    const second = renderWrite({ student: otter, route: "/Write/s1" });
+    await typeAndSend(" More.");
+    await screen.findByRole("heading", { name: "Scribbles is checking!" });
+    expect(bodyOf(second.saves()[0])).toMatchObject({ from: "kid-1", title: "day1" });
+  });
+
+  it("doesn't say who a Google student's save is from", async () => {
+    const { saves } = renderWrite();
+    await typeAndSend();
+    await screen.findByRole("heading", { name: "Scribbles is checking!" });
+
+    expect(bodyOf(saves()[0])).not.toHaveProperty("from");
+  });
+
+  it("keeps what the kid typed on their family's device until it is saved, through a closed page", async () => {
+    const first = renderWrite({ student: otter, save: () => "offline", extra: ourDevice });
+    await waitFor(() => expect(first.requests.some((config) => config.url === "/auth/device")).toBe(true));
+    await userEvent.type(await box(), "Half a thought");
+    expect(window.localStorage.getItem(DRAFT)).toBe("Half a thought");
+    first.unmount();
+    // The tab was closed: the browser empties what was kept for the tab
+    window.sessionStorage.clear();
+
+    renderWrite({ student: otter, extra: ourDevice });
+    expect(await box()).toHaveValue("Half a thought");
+    await userEvent.type(await box(), ", finished.");
+    await userEvent.click(sendButton());
+    await screen.findByRole("heading", { name: "Scribbles is checking!" });
+    expect(window.localStorage.getItem(DRAFT)).toBeNull();
+    expect(window.sessionStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  // A school or library computer, a notebook kept private, or a device that
+  // can't be asked: nothing a kid typed outlives the tab
+  it.each<[string, Outcome]>([
+    ["a device that doesn't know the kid", { status: 200, data: { kids: [] } }],
+    ["a kid whose notebook is kept private", { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: true }] } }],
+    ["a device that knows only another kid", { status: 200, data: { kids: [{ id: "kid-2", name: "Calm Heron", private: false }] } }],
+    ["a device list that can't be loaded", "offline"],
+  ])("keeps the words only for the open tab on %s", async (_name, device) => {
+    const first = renderWrite({
+      student: otter,
+      save: () => "offline",
+      extra: (config) => (config.url === "/auth/device" ? device : undefined),
+    });
+    await waitFor(() => expect(first.requests.some((config) => config.url === "/auth/device")).toBe(true));
+    await userEvent.type(await box(), "Half a thought");
+
+    expect(Object.keys(window.localStorage)).toEqual([]);
+    expect(window.sessionStorage.getItem(DRAFT)).toBe("Half a thought");
+    first.unmount();
+
+    // A reload in the same tab still has them
+    renderWrite({ student: otter });
+    expect(await box()).toHaveValue("Half a thought");
+  });
+
+  it("keeps an edit apart from a new sentence, and each kid's words apart", async () => {
+    window.localStorage.setItem("showme.draft:kid-1:s1", "My edit, not saved");
+    window.localStorage.setItem("showme.draft:kid-2:day3", "Another kid's words");
+    renderWrite({ student: otter });
+
+    expect(await box()).toHaveValue("");
+  });
+
+  it("keeps nothing on the device for a Google student", async () => {
+    const { requests } = renderWrite({ save: () => "offline" });
+    await userEvent.type(await box(), "Half a thought");
+
+    expect(Object.keys(window.localStorage)).toEqual([]);
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+    expect(requests.some((config) => config.url === "/auth/device")).toBe(false);
+  });
+
+  it("saves with nothing asked when the hour ran out on a device that knows the kid", async () => {
+    const { requests } = withRule(
+      renderWrite({ student: otter, extra: ranOut([{ id: "kid-1", name: "Brave Otter", private: false }]) })
+    );
+    await typeAndSend();
+
+    expect(await screen.findByRole("heading", { name: "Scribbles is checking!" })).toBeInTheDocument();
+    expect(requests.filter((config) => config.url === "/auth/tap").map(bodyOf)).toEqual([{ kidId: "kid-1" }]);
+    expect(screen.queryByLabelText("Secret words")).not.toBeInTheDocument();
+  });
+
+  it("asks a private kid for their secret words, keeps their sentence, then saves it", async () => {
+    const { requests, saves } = withRule(
+      renderWrite({ student: otter, extra: ranOut([{ id: "kid-1", name: "Brave Otter", private: true }]) })
+    );
+    await typeAndSend();
+
+    expect(await screen.findByText("Your words are safe here. Type your secret words to keep going.")).toBeInTheDocument();
+    expect(await box()).toHaveValue("Leaves crunched under my boots.");
+    // Still signed in on the page: nothing was thrown away
+    expect(screen.queryByText("Sign in to write your own sentences.")).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Secret words"), "red kite river");
+    await userEvent.click(screen.getByRole("button", { name: "Keep going" }));
+
+    expect(await screen.findByRole("heading", { name: "Scribbles is checking!" })).toBeInTheDocument();
+    expect(requests.filter((config) => config.url === "/auth/tap").map(bodyOf)).toEqual([
+      { kidId: "kid-1", secret: "red kite river" },
+    ]);
+    expect(saves()).toHaveLength(2);
+    expect(bodyOf(saves()[1]).show).toBe("Leaves crunched under my boots.");
+  });
+
+  it("says why wrong secret words were refused, and keeps the sentence", async () => {
+    const line = "Those aren't the right words. Try again, or ask your grown-up.";
+    withRule(
+      renderWrite({
+        student: otter,
+        extra: ranOut([{ id: "kid-1", name: "Brave Otter", private: true }], { status: 401, data: { message: line, waitSeconds: 5 } }),
+      })
+    );
+    await typeAndSend();
+    await userEvent.type(await screen.findByLabelText("Secret words"), "not my words");
+    await userEvent.click(screen.getByRole("button", { name: "Keep going" }));
+
+    expect(await screen.findByText(`${line} You can try again in 5 seconds.`)).toHaveAttribute("role", "alert");
+    expect(await box()).toHaveValue("Leaves crunched under my boots.");
+    expect(window.sessionStorage.getItem(DRAFT)).toBe("Leaves crunched under my boots.");
+  });
+
+  it("asks for a slip sign-in on a device that doesn't know the kid, once the page has no code", async () => {
+    const openLogin = vi.fn();
+    const requests: InternalAxiosRequestConfig[] = [];
+    const answer = ranOut([]);
+    withRule(
+      renderWithApp(
+        <OpenLoginContext.Provider value={openLogin}>
+          <Write />
+        </OpenLoginContext.Provider>,
+        {
+          state: {
+            user: otter,
+            tellsentences: tells(12),
+            usersentences: [],
+            features: { senseHighlights: false, senseCoach: true, classCodes: true },
+          },
+          respond: (config) => {
+            requests.push(config);
+            const own = answer(config);
+            if (own !== undefined) return own;
+            if (config.url === "/MyPage") return { status: 200, data: shows(2) };
+            return 200;
+          },
+        }
+      )
+    );
+    await typeAndSend();
+
+    expect(await screen.findByText("Your words are safe here. Sign in with your slip to keep going.")).toBeInTheDocument();
+    expect(await box()).toHaveValue("Leaves crunched under my boots.");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(openLogin).toHaveBeenCalledWith("slip");
+    expect(requests.some((config) => config.url === "/auth/kid" || config.url === "/auth/tap")).toBe(false);
+  });
+
+  it("tells a kid whose sign-in was ended on purpose to ask their grown-up, and keeps their words", async () => {
+    const { requests } = withRule(
+      renderWrite({
+        student: otter,
+        extra: (config) =>
+          config.url === "/MyPage" && config.method !== "get"
+            ? { status: 401, data: { message: "Unauthorized", ended: true } }
+            : undefined,
+      })
+    );
+    await typeAndSend();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ask your grown-up to get you back in. Your words are safe here."
+    );
+    expect(await box()).toHaveValue("Leaves crunched under my boots.");
+    expect(window.sessionStorage.getItem(DRAFT)).toBe("Leaves crunched under my boots.");
+    expect(screen.queryByLabelText("Secret words")).not.toBeInTheDocument();
+    expect(requests.some((config) => config.url === "/auth/tap")).toBe(false);
   });
 });

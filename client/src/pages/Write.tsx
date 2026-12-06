@@ -7,6 +7,8 @@ import SignInPrompt from "../components/SignInPrompt";
 import { useStudentData } from "../components/useStudentData";
 import { createSentence, editSentences, type SaveResult } from "../actions/usersentences";
 import { fetchUser } from "../actions/user";
+import { fetchDeviceKids, kidSignIn, slipCodeFor, tapKid } from "../api";
+import { useOpenLogin } from "../components/loginPopup";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { dayOf, nextDay } from "../days";
 import { askOf, classicId, tellById, withoutAsk } from "../tells";
@@ -81,6 +83,44 @@ function problemFor(result: SaveResult, text: string): string {
   }
 }
 
+// What a kid has typed and not yet saved is kept until a save succeeds, so
+// it survives a reload, an hour that ran out, or a login that was ended on
+// purpose (spec/SPEC-family-sign-up.md). One box for each kid and sentence;
+// only that kid, signed in, is shown it. Only for kids.
+//
+// Where it is kept depends on the device:
+// - Always in this tab (sessionStorage), which the browser empties when the
+//   tab is closed. So nothing a kid typed is left behind on a school or
+//   library computer, or beside a notebook that is kept private.
+// - Also for good (localStorage), so it survives a closed page, only on a
+//   device that knows the kid and whose notebook isn't kept private: their
+//   family's own device (`lasting`).
+const draftKey = (kidId: string, sentence: string) => `showme.draft:${kidId}:${sentence}`;
+const readDraft = (key: string | null) => {
+  try {
+    return key ? (window.sessionStorage.getItem(key) ?? window.localStorage.getItem(key)) : null;
+  } catch {
+    return null;
+  }
+};
+const keepDraft = (key: string | null, text: string | null, lasting = false) => {
+  if (!key) return;
+  try {
+    if (text === null) {
+      window.sessionStorage.removeItem(key);
+      window.localStorage.removeItem(key);
+      return;
+    }
+    window.sessionStorage.setItem(key, text);
+    if (lasting) window.localStorage.setItem(key, text);
+  } catch {
+    // A device that keeps nothing: the words are still in the box
+  }
+};
+
+export const ASK_YOUR_GROWN_UP = "Ask your grown-up to get you back in. Your words are safe here.";
+const FAILED = "That didn't work. Check your internet connection, then try again.";
+
 // The Write page: the next Tell sentence and a big box to show it in, with
 // Scribbles beside it. Also where a sentence is edited (/Write/<its id>).
 // Once the server has the sentence, the page says Scribbles is checking it.
@@ -111,6 +151,32 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // server already has for this day.)
   const [problem, setProblem] = useState<{ message: string; open?: string } | null>(null);
   const [sent, setSent] = useState<{ sentence: Sent; again: boolean } | null>(null);
+  // A kid whose hour ran out, where the site couldn't start a new session by
+  // itself: they type their secret words here, and the save goes through
+  // (`known`: this device knows them). See api/interceptors.ts.
+  const [wordsNeeded, setWordsNeeded] = useState<{ known: boolean } | null>(null);
+  const [secret, setSecret] = useState("");
+  const [secretProblem, setSecretProblem] = useState<string | null>(null);
+  const openLogin = useOpenLogin();
+  const isKid = user.role === "kid" && typeof user.id === "string";
+  // Whether this is the kid's family's own device: it knows them, and their
+  // notebook isn't kept private. Only there are their unsaved words kept
+  // after the tab is closed (see keepDraft). Until the server says so: no.
+  const [ourDevice, setOurDevice] = useState(false);
+  const kidId = isKid ? user.id : undefined;
+  useEffect(() => {
+    if (!kidId) return;
+    let current = true;
+    fetchDeviceKids()
+      .then(({ data }) => {
+        const me = Array.isArray(data?.kids) ? data.kids.find((each) => each.id === kidId) : undefined;
+        if (current) setOurDevice(me !== undefined && !me.private);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [kidId]);
   // "Need an idea?": whether the help under the button is open. Null until
   // the student presses it; until then it's open only if a refresher opened
   // by itself (below), so its button is there when the refresher closes.
@@ -248,7 +314,10 @@ function WriteSentence({ id }: { id: string | undefined }) {
     );
   }
 
-  const text = typed ?? editing?.show ?? "";
+  // A kid's words not yet saved, kept on this device (see draftKey)
+  const draftBox =
+    isKid && user.id ? draftKey(user.id, editing ? editing._id : (tellEntry?.id ?? "")) : null;
+  const text = typed ?? readDraft(draftBox) ?? editing?.show ?? "";
   const words = countWords(text);
   const charactersLeft = MAX_LENGTH - text.length;
   const cheer =
@@ -285,8 +354,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // Send the sentence to the server. The words stay in the box until it
   // answers, so nothing is lost if it can't be reached; the button is off
   // meanwhile, so a double press can't send the same day twice.
-  async function send(event: React.FormEvent) {
-    event.preventDefault();
+  async function send(event?: React.FormEvent) {
+    event?.preventDefault();
     if (saving || !tell || text.trim() === "") return;
     // A new sentence is for its Tell, named by the Tell's id
     if (!editing && !tellEntry) return;
@@ -294,12 +363,27 @@ function WriteSentence({ id }: { id: string | undefined }) {
     setProblem(null);
     // The server sets the rest itself: the day's Tell (from the same list),
     // and an edit goes back to waiting to be checked, with a new date
+    // A kid's save says which kid it is from: the server refuses it if
+    // someone else is signed in by now (another kid, in another tab)
+    const from = isKid ? user.id : undefined;
     const result = editing
-      ? await dispatch(editSentences({ title: editing.title, show: text }))
+      ? await dispatch(editSentences({ from, title: editing.title, show: text }))
       : // The Tell goes along only for an older backend; the server looks it up itself
-        await dispatch(createSentence({ title: tellEntry?.id ?? "", show: text, tell: storedTell }));
+        await dispatch(createSentence({ from, title: tellEntry?.id ?? "", show: text, tell: storedTell }));
     setSaving(false);
+    setWordsNeeded(null);
+    if (result.kind === "words-needed") {
+      setSecret("");
+      setSecretProblem(null);
+      setWordsNeeded({ known: result.known });
+      return;
+    }
+    if (result.kind === "ended") {
+      setProblem({ message: ASK_YOUR_GROWN_UP });
+      return;
+    }
     if (result.kind === "saved") {
+      keepDraft(draftBox, null);
       dispatch(fetchUser());
       // As the server saved it (trimmed), with the Tell it stored
       setSent({ sentence: { ...result.sentence, tell: result.sentence.tell ?? storedTell ?? tell }, again: false });
@@ -309,6 +393,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
       if (result.sentence.show === text.trim()) {
         // This same sentence, saved by an earlier press whose answer was
         // lost on the way back: show it as the server has it
+        keepDraft(draftBox, null);
         setSent({ sentence: result.sentence, again: true });
         return;
       }
@@ -322,6 +407,36 @@ function WriteSentence({ id }: { id: string | undefined }) {
       return;
     }
     setProblem({ message: problemFor(result, text) });
+  }
+
+  // The kid typed their secret words: start a new session with them, then
+  // send the sentence again. On a device that knows them the words alone do
+  // it; otherwise the code from their slip goes along, if this page still
+  // has it.
+  const slipCode = isKid && user.id ? slipCodeFor(user.id) : undefined;
+  async function keepGoing(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving || !wordsNeeded || !user.id) return;
+    if (!secret.trim()) return setSecretProblem("Type your secret words.");
+    setSaving(true);
+    setSecretProblem(null);
+    try {
+      if (wordsNeeded.known) await tapKid(user.id, secret);
+      else await kidSignIn(slipCode ?? "", user.id, secret);
+    } catch (error) {
+      const data = (error as { response?: { data?: { message?: unknown; waitSeconds?: unknown } } } | null)?.response
+        ?.data;
+      const why = typeof data?.message === "string" && data.message ? data.message : FAILED;
+      const wait = typeof data?.waitSeconds === "number" ? data.waitSeconds : 0;
+      setSecretProblem(
+        wait > 0 ? `${why} You can try again in ${wait < 60 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minutes`}.` : why
+      );
+      setSaving(false);
+      return;
+    }
+    setSaving(false);
+    setSecret("");
+    await send();
   }
 
   return (
@@ -372,6 +487,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
               maxLength={MAX_LENGTH}
               onChange={(event) => {
                 setTyped(event.target.value);
+                keepDraft(draftBox, event.target.value, ourDevice);
                 setAsking(false);
               }}
             />
@@ -407,6 +523,53 @@ function WriteSentence({ id }: { id: string | undefined }) {
                   </>
                 )}
               </p>
+            )}
+            {/* A kid's hour ran out: their secret words get them going again,
+                and the sentence is sent. Their own form (the `form` attribute):
+                a form can't sit inside the sentence's. */}
+            {wordsNeeded && (wordsNeeded.known || slipCode) && (
+              <div className="paper-write__words">
+                <p className="paper-write__words-title" role="status">
+                  Your words are safe here. Type your secret words to keep going.
+                </p>
+                <label className="paper-write__label" htmlFor="write-secret">
+                  Secret words
+                </label>
+                <input
+                  id="write-secret"
+                  form="write-secret-form"
+                  className="paper-write__secret"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={200}
+                  value={secret}
+                  aria-invalid={secretProblem !== null}
+                  aria-describedby={secretProblem ? "write-secret-help" : undefined}
+                  onChange={(event) => setSecret(event.target.value)}
+                />
+                {secretProblem && (
+                  <p id="write-secret-help" className="paper-write__failed" role="alert">
+                    {secretProblem}
+                  </p>
+                )}
+                <button type="submit" form="write-secret-form" className="paper-btn" disabled={saving}>
+                  Keep going
+                </button>
+              </div>
+            )}
+            {/* On a device that doesn't know them, with no code left on the
+                page (it was reloaded): their slip gets them back in */}
+            {wordsNeeded && !wordsNeeded.known && !slipCode && (
+              <div className="paper-write__words">
+                <p className="paper-write__words-title" role="alert">
+                  Your words are safe here. Sign in with your slip to keep going.
+                </p>
+                <button type="button" className="paper-btn" onClick={() => openLogin("slip")}>
+                  Sign in
+                </button>
+              </div>
             )}
           </div>
 
@@ -489,6 +652,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
           )}
 
         </form>
+        <form id="write-secret-form" onSubmit={keepGoing} noValidate />
       </div>
     </div>
   );

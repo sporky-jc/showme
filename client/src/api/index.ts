@@ -1,6 +1,10 @@
 import axios from "axios";
 import type {
+  DeviceKids,
+  Family,
+  FamilyRoster,
   EditSentenceBody,
+  KidLoginBody,
   Features,
   GallerySentence,
   LoginBody,
@@ -19,6 +23,7 @@ import type {
   ReviewTipId,
   SentenceLikes,
   SentenceWithAuthor,
+  TapBody,
   Technique,
   TellSentence,
   UndoAnswer,
@@ -39,8 +44,38 @@ export const fetchFeatures = () => API.get<Features>("/features");
 export const fetchTellSentences = () => API.get<TellSentence[]>("/");
 
 // exchange the Google ID token for our login cookie
-export const loginUser = (token: string) =>
-  API.post("/auth", { token } satisfies LoginBody);
+// `signUp`: a grown-up signing up, who ticked "I am this child's parent or
+// guardian" (the classCodes feature)
+export const loginUser = (token: string, signUp = false) =>
+  API.post("/auth", (signUp ? { token, signUp: true, guardian: true } : { token }) satisfies LoginBody);
+
+// A kid's way in with their slip (the classCodes feature): the family's
+// code gets its kids' picked names, then the code, the name tapped and the
+// secret words sign the kid in
+export const findFamily = (code: string) => API.post<FamilyRoster>("/auth/class", { code });
+export const kidSignIn = async (code: string, kidId: string, secret: string) => {
+  const answer = await API.post("/auth/kid", { code, kidId, secret } satisfies KidLoginBody);
+  slipCode = { kidId, code };
+  return answer;
+};
+// The code the kid who is signed in typed from their slip, kept only while
+// this page stays open (never stored): if their hour runs out on a device
+// that doesn't know them, their secret words alone get them back in
+// (pages/Write.tsx). Gone with a reload, or when someone else signs in.
+let slipCode: { kidId: string; code: string } | null = null;
+export const slipCodeFor = (kidId: string) => (slipCode?.kidId === kidId ? slipCode.code : undefined);
+
+// "Who's writing?": the kids this device knows (the server reads the
+// device's cookie; the page can't), and the tap that gets one of them in,
+// with their secret words if their notebook is kept private
+export const fetchDeviceKids = () => API.get<DeviceKids>("/auth/device");
+export const tapKid = (kidId: string, secret?: string) =>
+  API.post("/auth/tap", (secret === undefined ? { kidId } : { kidId, secret }) satisfies TapBody);
+// "Forget me on this computer": this device stops knowing the signed-in
+// kid, and their session here ends. No other device is touched.
+export const forgetDevice = () => API.post("/auth/device/forget", {});
+// "Yes, it's ours": this device knows the signed-in kid from now on
+export const rememberDevice = () => API.post("/auth/device", {});
 
 // retrieve the signed-in user's info
 export const fetchUser = () => API.get<User>("/Login");
@@ -95,6 +130,10 @@ export const fetchReviewCounts = () => API.get<ReviewCounts>("/Admin/count");
 export const fetchReviewerStatus = () => API.get<ReviewerStatus>("/Admin/reviewer");
 export const setReviewerPaused = (paused: boolean) =>
   API.patch<ReviewerStatus>("/Admin/reviewer", { paused } satisfies ReviewerSwitchBody);
+// Which suggestions the Teacher page's cards show: the old reviewer's, the
+// review line's, or the deploy's default again
+export const setSuggestionsFrom = (suggestionsFrom: NonNullable<ReviewerSwitchBody["suggestionsFrom"]>) =>
+  API.patch<ReviewerStatus>("/Admin/reviewer", { suggestionsFrom } satisfies ReviewerSwitchBody);
 
 // The Owner settings on the Teacher page (components/OwnerSettings.tsx),
 // which only the site's owner gets an answer for: the sense tagger's two
@@ -114,6 +153,19 @@ export const undoDecision = (status: ReviewDecision, sentence: SentenceWithAutho
     // the words the page showed (see UndoBody)
     sentence: { _id: sentence._id, createdAt: sentence.createdAt },
   } satisfies UndoBody);
+
+// My kids (pages/MyKids.tsx): a grown-up's own family. Every change answers
+// with the family as it is now; a kid's secret words come one at a time.
+export const fetchFamilies = () => API.get<Family[]>("/Family");
+export const addKid = (familyId: string) => API.post<Family>(`/Family/${familyId}/kids`);
+export const renewFamilyCode = (familyId: string) => API.post<Family>(`/Family/${familyId}/code`);
+export const fetchKidSecret = (kidId: string) => API.get<{ secret: string }>(`/Family/kids/${kidId}/secret`);
+export const renewKidSecret = (kidId: string) => API.post<{ secret: string }>(`/Family/kids/${kidId}/secret`);
+export const renameKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/name`);
+export const setKidPrivate = (kidId: string, keepPrivate: boolean) =>
+  API.put<Family>(`/Family/kids/${kidId}/private`, { private: keepPrivate });
+export const forgetKidDevices = (kidId: string) => API.delete<Family>(`/Family/kids/${kidId}/devices`);
+
 
 // Likes on the gallery page, for signed-in users only: every approved
 // sentence's likes, and liking or unliking one (each answers with that

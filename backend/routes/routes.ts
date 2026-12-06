@@ -1,5 +1,7 @@
 import express from "express";
 import owner from "../middlewares/owner.js";
+import grownUp from "../middlewares/grownUp.js";
+import writer from "../middlewares/writer.js";
 import {
   getUserSentences,
   createNewUserSentence,
@@ -20,7 +22,11 @@ import {
 import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
+import { addKid, forgetKidDevices, getFamilies, getKidSecret, renameKid, renewFamilyCode, renewKidSecret, setKidPrivate } from "../controllers/classes.js";
+import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
 import { testLogin, testLoginDoor } from "../controllers/testLogin.js";
+import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
+import workerKey from "../middlewares/workerKey.js";
 import {
   getLikes,
   likeSentence,
@@ -32,6 +38,7 @@ import { Features } from "../contract/api.js";
 import { answer } from "../utils/answer.js";
 import admin from "../middlewares/admin.js";
 import {
+  classesRateLimit,
   decisionsRateLimit,
   likesRateLimit,
   lookRateLimit,
@@ -41,6 +48,7 @@ import {
   reviewTipsRateLimit,
   sentenceWritesRateLimit,
   testLoginRateLimit,
+  workerRateLimit,
 } from "../middlewares/rateLimit.js";
 
 const router = express.Router();
@@ -64,12 +72,27 @@ router.post("/auth", googleAuth); // Google authentication route
 // Login for automated browser tests; only works on staging (see controllers/testLogin.ts)
 router.post("/auth/test", testLoginDoor, testLoginRateLimit, testLogin);
 
+// A kid signs in with their slip (controllers/kidLogin.ts): the family's
+// code, then their name and secret words. Only while the classCodes feature
+// is on, and only as the site's own JSON requests. No request limit, on
+// purpose: see the controller.
+router.post("/auth/class", classCodesOn, fromSite, findFamily);
+router.post("/auth/kid", classCodesOn, fromSite, kidLogin);
+// The device cookie: the kids this device knows ("Who's writing?"), a tap
+// on a name, and the signed-in kid saying "Yes, it's ours" or "Forget me
+// on this computer" (those two are limited per signed-in kid, like My kids)
+router.get("/auth/device", classCodesOn, ownSite, deviceKids);
+router.post("/auth/tap", classCodesOn, fromSite, tapName);
+router.post("/auth/device", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, rememberDevice);
+router.post("/auth/device/forget", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, forgetDevice);
+
 // Route for create/update/fetch user sentences
 router.get("/MyPage", auth, getUserSentences);
 // Saving a sentence is limited per user (see middlewares/rateLimit.ts): each
-// save is sent to the AI reviewer
-router.post("/MyPage", sentenceWritesRateLimit, auth, createNewUserSentence);
-router.patch("/MyPage", sentenceWritesRateLimit, auth, editUserSentence);
+// save is sent to the AI reviewer. A grown-up who signed up can't save one
+// (middlewares/writer.ts).
+router.post("/MyPage", sentenceWritesRateLimit, auth, writer, createNewUserSentence);
+router.patch("/MyPage", sentenceWritesRateLimit, auth, writer, editUserSentence);
 // Pick how an approved sentence looks in the gallery: a frame and a sticker
 router.put("/MyPage/:id/look", lookRateLimit, auth, setSentenceLook);
 
@@ -111,8 +134,24 @@ router.patch("/Admin/reviewer", reviewerSwitchRateLimit, auth, admin, updateRevi
 // The site owner's settings (the sense tagger's switch): the owner only
 router.get("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, getOwnerSettings);
 router.patch("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, updateOwnerSettings);
+// My kids (controllers/classes.ts): a grown-up's own family, its kids, and
+// the kids' secret words. Only while the classCodes feature is on.
+router.get("/Family", classesRateLimit, auth, grownUp, getFamilies);
+router.post("/Family/:id/kids", classesRateLimit, auth, grownUp, addKid);
+router.get("/Family/kids/:id/secret", classesRateLimit, auth, grownUp, getKidSecret);
+router.post("/Family/kids/:id/secret", classesRateLimit, auth, grownUp, renewKidSecret);
+router.delete("/Family/kids/:id/devices", classesRateLimit, auth, grownUp, forgetKidDevices);
+router.post("/Family/kids/:id/name", classesRateLimit, auth, grownUp, renameKid);
+router.put("/Family/kids/:id/private", classesRateLimit, auth, grownUp, setKidPrivate);
+router.post("/Family/:id/code", classesRateLimit, auth, grownUp, renewFamilyCode);
 
 // Route for getting approved sentences
+// Scribbles' worker on the VM: work to read, and its answers (behind the
+// worker's key: no key set, and these answer as if they weren't there)
+router.post("/worker/work", workerRateLimit, workerKey, getWork);
+router.post("/worker/answers", workerRateLimit, workerKey, postAnswers);
+router.post("/worker/release", workerRateLimit, workerKey, releaseWork);
+
 router.get("/Collections", fetchApprovedSentences);
 
 // Likes on approved sentences: signed-in users only (see controllers/likes.ts),

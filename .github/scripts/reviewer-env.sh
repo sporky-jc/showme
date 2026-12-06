@@ -26,6 +26,22 @@
 #   REVIEWER_USE_GROQ       variable, optional: "yes" to add Groq (13+ only)
 #   CLOUDFLARE_REVIEW_MODEL variable, optional: another Workers AI model to
 #                           review with (e.g. @cf/meta/llama-3.1-8b-instruct-fast)
+#   WORKER_KEY              secret, optional: the key Scribbles' worker on the
+#                           VM sends (backend/middlewares/workerKey.ts); one per
+#                           backend, so a staging key never works on production.
+#                           At least 32 letters, digits, _ or - (e.g. openssl
+#                           rand -hex 32). Unset: the worker's routes let nobody in
+#   HOSTED_PER_DAY          variable, optional: the review line's share of
+#                           the hosted model's free allowance over 24 hours,
+#                           1 to 1000 (backend/reviewer/hosted.ts); 100 when
+#                           unset. 3 in 10 of it is kept for worries
+#   HOSTED_PER_KID          variable, optional: how many of those one child's
+#                           sentences may use over 24 hours, 1 to 100; 5 when
+#                           unset
+#   SUGGESTIONS_FROM        variable, optional: which suggestions the Teacher
+#                           page's cards show by default, "old" (the old
+#                           reviewer's, the default) or "line" (the review
+#                           line's); a teacher can switch it on the page
 #
 # Any of them missing just leaves the reviewer off or without that provider;
 # a deploy never fails for it. A value in the wrong shape is left out with a
@@ -99,5 +115,31 @@ if [ "${REVIEWER_USE_GROQ:-}" = "yes" ]; then
     line GROQ_API_KEY "$GROQ_API_KEY"
   else
     echo "::warning::REVIEWER_USE_GROQ is yes but GROQ_API_KEY is missing or not in the expected shape (gsk_...); Groq is left out" >&2
+  fi
+fi
+
+if [ -n "${WORKER_KEY:-}" ]; then
+  if [[ "$WORKER_KEY" =~ ^[A-Za-z0-9_-]{32,200}$ ]]; then
+    line WORKER_KEY "$WORKER_KEY"
+  else
+    echo "::warning::WORKER_KEY must be 32 to 200 letters, digits, _ or - (e.g. openssl rand -hex 32); the worker's routes let nobody in" >&2
+  fi
+fi
+
+for name in HOSTED_PER_DAY HOSTED_PER_KID; do
+  if [ -n "${!name:-}" ]; then
+    if [[ "${!name}" =~ ^[0-9]{1,4}$ ]]; then
+      line "$name" "${!name}"
+    else
+      echo "::warning::$name must be a whole number; the default is used" >&2
+    fi
+  fi
+done
+
+if [ -n "${SUGGESTIONS_FROM:-}" ]; then
+  if [[ "$SUGGESTIONS_FROM" =~ ^(old|line)$ ]]; then
+    line SUGGESTIONS_FROM "$SUGGESTIONS_FROM"
+  else
+    echo "::warning::SUGGESTIONS_FROM must be old or line; the old reviewer's suggestions are shown" >&2
   fi
 fi

@@ -13,6 +13,7 @@
 import nspell from "nspell";
 import dictionary from "dictionary-en";
 import britishDictionary from "dictionary-en-gb";
+import { HOME_WORDS } from "./homeWords.js";
 import { SOUND_WORDS } from "./soundWords.js";
 import { FIRST_NAMES, PRETEND_NAMES } from "./words.js";
 
@@ -84,8 +85,34 @@ const inEitherDictionary = (word: string) =>
 // A sound word, a dictionary word, or one of those stretched ("sooooo" is
 // "so", "nooooo" is "no"). A made-up word that only looks stretched
 // ("blorrrp") is still a mistake: neither "blorrp" nor "blorp" is a word.
-const isSpelledRight = (word: string) =>
-  isWrittenSound(word) || inEitherDictionary(word) || unstretched(word).some(inEitherDictionary);
+// Words an allusion names that the dictionaries lack ("kryptonite",
+// "Hogwarts"), in lower case: right with or without a capital. Only for the
+// writing checks, like soundWords.ts: the safety rules never read it.
+// Extend freely.
+export const STORY_WORDS = new Set([
+  "kryptonite", "hogwarts", "muggle", "muggles", "quidditch", "narnia", "excalibur", "gotham",
+  "batmobile", "jedi", "jedis", "lightsaber", "lightsabers", "wookiee", "pokemon", "pokeball",
+  "minecraft", "fortnite", "hercules", "achilles", "rapunzel", "cinderella", "pinocchio",
+  "superman", "batman", "spiderman", "wakanda", "asgard", "mjolnir", "hulk", "elsa", "moana",
+  "simba", "hakuna", "matata", "oompa", "loompa", "loompas", "wonka", "hobbit", "hobbits",
+]);
+
+// Without its accents: the dictionaries have "cafe", "naive" and "pinata",
+// not "café", "naïve" or "piñata"
+const folded = (word: string) => word.normalize("NFD").replace(/\p{M}/gu, "");
+
+const isSpelledRight = (word: string) => {
+  const plain = folded(word);
+  const listed = plain.toLowerCase().replace(/'s$/, "");
+  return (
+    isWrittenSound(plain) ||
+    STORY_WORDS.has(listed) ||
+    HOME_WORDS.has(listed) ||
+    inEitherDictionary(word) ||
+    inEitherDictionary(plain) ||
+    unstretched(plain).some(inEitherDictionary)
+  );
+};
 
 // Two halves of a sound that echo each other, with a hyphen:
 // "pitter-patter", "tick-tock", "splish-splash" (the same letters with
@@ -107,22 +134,26 @@ const isSoundPair = (pair: string) => {
 // anyway (below), but the first word always has one, so a name there was
 // read as a misspelled word
 const NAMES = new Set([...FIRST_NAMES, ...PRETEND_NAMES.filter((name) => !name.includes(" "))]);
-const isNameWithCapital = (word: string) => /^[A-Z]/.test(word) && NAMES.has(word.toLowerCase().replace(/'s$/, ""));
+const isNameWithCapital = (word: string) => /^\p{Lu}/u.test(word) && NAMES.has(word.toLowerCase().replace(/'s$/, ""));
 // The misspelled words, each once, as written. Words written with a capital
 // after the first word are names ("Lily", "Minecraft") and aren't checked;
 // nor are words with digits or symbols in them.
-export const misspelledWords = (text: string): string[] => {
+// Letters with accents count ("piñata", "café", "José"), written either
+// way (one character, or a letter and its accent): a word is never split
+// at an accent.
+export const misspelledWords = (given: string): string[] => {
+  const text = given.normalize("NFC");
   // Where the echoing sound pairs are, so their halves aren't checked
   const inPairs = new Set<number>();
-  for (const pair of text.matchAll(/(?<![A-Za-z'’-])[A-Za-z]+-[A-Za-z]+(?![A-Za-z'’-])/g)) {
+  for (const pair of text.matchAll(/(?<![\p{L}'’-])\p{L}+-\p{L}+(?![\p{L}'’-])/gu)) {
     if (isSoundPair(pair[0])) for (let at = pair.index; at < pair.index + pair[0].length; at++) inPairs.add(at);
   }
-  const words = [...text.matchAll(/[A-Za-z]+(?:['’][A-Za-z]+)*/g)];
+  const words = [...text.matchAll(/[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu)];
   const found = new Set<string>();
   words.forEach((match, index) => {
     const word = match[0];
     const plain = word.replace(/’/g, "'");
-    if (index > 0 && /^[A-Z]/.test(plain)) return;
+    if (index > 0 && /^\p{Lu}/u.test(plain)) return;
     if (isNameWithCapital(plain)) return;
     if (inPairs.has(match.index)) return;
     if (isSpelledRight(plain)) return;
