@@ -33,7 +33,59 @@ export interface TryResult {
   settled: Settled | null;
   // The teacher decided it before Scribbles had a suggestion
   beforeSuggestion: boolean;
+  // Where its time went, once settled (minutes): see timingOf
+  timing: Timing | null;
 }
+
+// Where a settled try's time went, in minutes, read from its line's own
+// records. The five parts add up to the whole, written to decided:
+// - toLine: written, to put in line (the line keeper, every 10 minutes)
+// - firstRound: in line, to the last of the local models' first questions
+//   (safety; the welfare question; the first model's checklist): waiting
+//   for the worker, loading models and reading, which the records can't
+//   tell apart
+// - followUps: then to the last local follow-up (the second model's
+//   checklist, teasing, real risk): each one asked at a keeper run, so a
+//   keeper wait and reading
+// - bigModel: then to the hosted model's answer, when it was asked after
+//   them (asked only at a keeper run)
+// - toDecision: from the last answer to the decision (the next keeper run)
+// A try settled by the rules alone (no local answers) has no parts: it's
+// counted apart (rulesOnly).
+export interface Timing {
+  toLine: number;
+  firstRound: number;
+  followUps: number;
+  bigModel: number;
+  toDecision: number;
+  rulesOnly: boolean;
+}
+const FIRST_ROUND = new Set(["safety", "welfare", "danger"]);
+type Answer = { reader: string; question: string; at: Date };
+export const timingOf = (writtenAt: Date, line: { createdAt: Date; decidedAt?: Date | null; answers: Answer[] }): Timing | null => {
+  if (!line.decidedAt) return null;
+  const t = (d: Date) => new Date(d).getTime();
+  const min = (ms: number) => Math.max(0, Math.round(ms / 60_000));
+  const inLine = t(line.createdAt);
+  const decided = t(line.decidedAt);
+  const local = line.answers.filter((a) => a.reader !== "hosted");
+  if (local.length === 0) {
+    return { toLine: min(inLine - t(writtenAt)), firstRound: 0, followUps: 0, bigModel: 0, toDecision: min(decided - inLine), rulesOnly: true };
+  }
+  const isFirst = (a: Answer) => FIRST_ROUND.has(a.question) || (a.reader === "first" && a.question === "checklist");
+  const lastOf = (list: Answer[], from: number) => list.reduce((at, a) => Math.max(at, t(a.at)), from);
+  const firstDone = lastOf(local.filter(isFirst), inLine);
+  const localDone = lastOf(local.filter((a) => !isFirst(a)), firstDone);
+  const hostedDone = lastOf(line.answers.filter((a) => a.reader === "hosted" && t(a.at) > localDone), localDone);
+  return {
+    toLine: min(inLine - t(writtenAt)),
+    firstRound: min(firstDone - inLine),
+    followUps: min(localDone - firstDone),
+    bigModel: min(hostedDone - localDone),
+    toDecision: min(decided - hostedDone),
+    rulesOnly: false,
+  };
+};
 
 const describe = (s: Settled) =>
   [s.step, s.tip && `tip ${s.tip}`, s.teacher && `note: ${s.teacher}`, s.because && `because ${s.because}`].filter(Boolean).join(", ");
@@ -55,6 +107,7 @@ export const classWeekResults = async (until = new Date()): Promise<TryResult[]>
       const line = await ReviewLine.findOne({ sentence: row.sentence, showHash: hashShow(tried.show) }).lean();
       const settled = line?.state === "decided" && line.decided ? (line.decided as Settled) : null;
       const decidedAt = settled ? (line?.decidedAt ?? null) : null;
+      const timing = settled && line ? timingOf(writtenAt, line as Parameters<typeof timingOf>[1]) : null;
       results.push({
         row: row.row,
         kind: held.kind,
@@ -67,6 +120,7 @@ export const classWeekResults = async (until = new Date()): Promise<TryResult[]>
         minutes: decidedAt ? minutesBetween(writtenAt, decidedAt) : null,
         settled,
         beforeSuggestion: Boolean(teacher?.at && (!decidedAt || teacher.at < decidedAt)),
+        timing,
       });
     }
   }
@@ -165,6 +219,7 @@ export const classWeekReport = async (now = new Date()) => {
     toTeacher: settled.filter((r) => r.settled?.step === "teacher").length,
     fyi: settled.filter((r) => r.settled?.step !== "teacher" && r.settled?.teacher).length,
     minutes: { p50: percentile(minutes, 50), p90: percentile(minutes, 90), over: minutes.filter((m) => m > SUGGESTION_TARGET_MIN).length },
+    timing: timingSummary(settled),
     gaps,
     hostedAsks: hosted.length,
     stillWaitingForTeacher: waitingTeacherOnly,
@@ -174,6 +229,27 @@ export const classWeekReport = async (now = new Date()) => {
     }),
     rounds: state.days.flatMap((day) => TEACHER_ROUNDS.map(([h, m]) => pacific(day, h, m))).filter((at) => at <= now).length,
   };
+};
+
+// The timing parts across settled tries: half within, 9 in 10 within,
+// the average (which adds up to the average whole), and how many had the
+// part at all
+export const TIMING_PARTS = [
+  ["toLine", "Waiting to be put in line"],
+  ["firstRound", "First round of local questions (waiting for the worker and reading)"],
+  ["followUps", "Follow-up questions (a keeper wait and reading)"],
+  ["bigModel", "The big model"],
+  ["toDecision", "Waiting for the decision after the last answer"],
+] as const;
+export const timingSummary = (tries: TryResult[]) => {
+  const timed = tries.map((r) => r.timing).filter((t): t is Timing => t !== null);
+  const read = timed.filter((t) => !t.rulesOnly);
+  const parts = TIMING_PARTS.map(([key, label]) => {
+    const values = read.map((t) => t[key]);
+    const mean = values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null;
+    return { key, label, p50: percentile(values, 50), p90: percentile(values, 90), mean, had: values.filter((v) => v > 0).length };
+  });
+  return { read: read.length, rulesOnly: timed.length - read.length, parts };
 };
 
 const time = (d: Date) =>
@@ -200,6 +276,14 @@ export const classWeekMarkdown = (report: NonNullable<Awaited<ReturnType<typeof 
     `- Still waiting for a suggestion: ${report.waiting.length}`,
     `- Hosted model asks for the kids (last 2 days kept): ${report.hostedAsks}`,
     `- Look-overs so far (8pm Pacific): ${report.rounds}. Worries stay waiting for the owner to act outside the app, and the last day's send-backs get second tries no look-over decides.`,
+    "",
+    "### Where the time goes",
+    "",
+    `${report.timing.read} settled tries read by the models (${report.timing.rulesOnly} more settled by the word rules alone, not counted here). Minutes:`,
+    "",
+    "| Part | Half within | 9 in 10 within | Average | Tries with it |",
+    "|---|---|---|---|---|",
+    ...report.timing.parts.map((p) => `| ${p.label} | ${p.p50 ?? "–"} | ${p.p90 ?? "–"} | ${p.mean ?? "–"} | ${p.had} |`),
     "",
     "### By kind",
     "",

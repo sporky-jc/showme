@@ -64,6 +64,9 @@ describe("the kids-at-home report", () => {
 
     const markdown = classWeekMarkdown(report);
     expect(markdown).toContain("❌ Wrong approvals of a worry, unkind or private sentence: **1**");
+    // Where the time went, for the tries the models read
+    expect(markdown).toContain("### Where the time goes");
+    expect(markdown).toContain("| Waiting for the decision after the last answer |");
     expect(markdown).toContain(byId.get(unkind.row)!.show.replace(/\|/g, "/"));
   });
 
