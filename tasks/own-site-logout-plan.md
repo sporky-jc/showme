@@ -1,4 +1,4 @@
-# Plan: only the site itself can log you out
+# Plan: another website can't log you out
 
 ## Size
 
@@ -7,47 +7,55 @@ sign-out behavior.
 
 ## Goal
 
-Another website can't sign a visitor out of Show ME, or sign them in to a
-test account. Today a page on another site can post a hidden form to
+Another website can't sign a visitor out of Show ME. Today a page on another site can post a hidden form to
 `/api/Logout`. The browser doesn't send the session cookie with it
 (`sameSite: "lax"`), but the answer still tells the browser to delete the
 cookie, so the visitor is signed out. A kid in the middle of writing would
-lose their place. `/api/auth/test` takes form posts too, but there it needs
-a valid pass, so it only matters if a pass leaks.
+lose their place.
 
 Found by the code review of #247 on December 6, 2026 (an "older" finding).
 
 How we'll know it worked after merge: QA Wolf's staging run passes,
-including the flows that log out (`admin-menu`), and a hand check on
-staging: Log out in the menu still signs you out.
+including the flows that log out (`admin-menu`); a hand check on staging
+(Log out in the menu still signs you out); and on staging,
+`curl -X POST -i .../api/Logout` with no cookie answers with no
+`Set-Cookie` that clears the session.
 
 ## What changes
 
-- `backend/routes/routes.ts`: put the `ownSite` check (already in
-  `controllers/kidLogin.ts`, used by the kid sign-in routes) in front of
-  `POST /Logout`. It refuses a request the browser marks as coming from
-  another site (`Sec-Fetch-Site`) with 403. Not `fromSite`: the app's
-  Log out button sends no body, so it has no JSON type.
-- `POST /auth/test`: the same `ownSite` check, **only if** QA Wolf's flows
-  still get through. Before building, read how the flows call it (Chi
-  Sandbox workspace, read only). A flow that calls it from a page on
-  another origin would get 403; then `/auth/test` is left out of this PR
-  and the reason is written here.
-- `ownSite` may move to a shared middleware file if routes need it from
-  outside `kidLogin.ts`; no change to what it does.
-- Tests first, in `backend/tests/`: a cross-site POST to `/Logout` gets
-  403 and leaves the cookie alone; same-origin and no-header requests log
-  out as before.
+Audit A offered two ways. This plan takes the smaller one, which doesn't
+depend on the browser at all:
+
+- `backend/controllers/routes.ts`, `logoutUser`: clear the cookie only when
+  the request carries one. A hidden form on another site can't send the
+  session cookie (`sameSite: "lax"`), so it can't clear it either. Every
+  real Log out sends the cookie (even an expired one), so it clears as
+  today. About 2 lines.
+- Tests first, in `backend/tests/`: a POST to `/Logout` with no cookie
+  answers 200 and sets no clearing cookie; with a cookie (current or
+  expired) it clears it and ends the session as today.
+
+The other way, for the owner to choose instead: put the `ownSite` check
+(already imported in `routes.ts`, used by the kid routes) in front of
+`/Logout`. Checked on December 6: Netlify passes the browser's
+`Sec-Fetch-Site` header to the backend (a cross-site GET to staging's
+`/api/auth/device` got 403, same-origin 200). But it does nothing for
+browsers that don't send the header, such as Safari before 16.4, so the
+cookie check is the better fit.
+
+`POST /auth/test` is left out: it needs a valid pass, and whether QA
+Wolf's flows could call it cross-site can't be settled from this repo. It
+goes on the follow-up list as its own PR.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The app's Log out button signs you out (same-origin `/api` through Netlify) | New test with `Sec-Fetch-Site: same-origin`; hand check on staging after merge | |
+| The app's Log out button signs you out (same-origin `/api` through Netlify, cookie sent) | New test with a cookie; hand check on staging after merge | |
+| An expired login still gets its cookie cleared on Log out | New test with an expired token in the cookie | |
 | Logout still ends every session of a grown-up or teacher, and never a kid's other devices | Existing logout tests pass unchanged | |
-| QA Wolf flows that sign in or log out still pass | Read the flows before building; QA Wolf staging run after merge | |
-| Old browsers that send no `Sec-Fetch-Site` can still log out | New test with no header | |
-| Kid sign-in routes and `POST /auth` unchanged | Diff touches only the two route lines (and a moved import) | |
+| QA Wolf flows that sign in or log out still pass | The `qa-wolf` label on the PR, added outside the quiet hours, so a break shows before merge; QA Wolf staging run after merge | |
+| Routes unchanged | The diff touches only `logoutUser` and tests | |
 
 ## Tools
 
@@ -68,4 +76,4 @@ The playbook's defaults:
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+
