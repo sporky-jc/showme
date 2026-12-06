@@ -71,6 +71,9 @@ export const slipCodeFor = (kidId: string) => (slipCode?.kidId === kidId ? slipC
 export const fetchDeviceKids = () => API.get<DeviceKids>("/auth/device");
 export const tapKid = (kidId: string, secret?: string) =>
   API.post("/auth/tap", (secret === undefined ? { kidId } : { kidId, secret }) satisfies TapBody);
+// "Forget me on this computer": this device stops knowing the signed-in
+// kid, and their session here ends. No other device is touched.
+export const forgetDevice = () => API.post("/auth/device/forget", {});
 // "Yes, it's ours": this device knows the signed-in kid from now on
 export const rememberDevice = () => API.post("/auth/device", {});
 

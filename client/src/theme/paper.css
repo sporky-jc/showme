@@ -5453,3 +5453,28 @@ html.paper-film-open {
   min-height: 48px;
   box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
 }
+
+/* A kid's menu: "You will need your slip to get back in." before the
+   device forgets them */
+.paper-account__ask {
+  margin: 0;
+  padding: 6px 12px;
+  max-width: 16em;
+  font-weight: 800;
+  color: var(--paper-ink);
+}
+
+.paper-account__ask:focus {
+  outline: none;
+}
+
+/* The account menu is as wide as its words need, up to the screen: with
+   very big text a kid's picked name and choices would break inside words */
+.paper-account__menu {
+  width: max-content;
+  max-width: calc(100vw - 40px);
+}
+
+.paper-account__name {
+  overflow-wrap: break-word;
+}
