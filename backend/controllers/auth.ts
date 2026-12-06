@@ -13,7 +13,6 @@ import {
   sessionCookieOptions,
 } from "../config/session.js";
 import { answer } from "../utils/answer.js";
-import { messageOf } from "../utils/errors.js";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -135,23 +134,30 @@ export const googleAuth = async (req: Request, res: Response) => {
         ? family_name.charAt(0).toUpperCase() + family_name.slice(1)
         : "";
 
-      user = new Profile({
-        id: sub,
-        firstName: fName,
-        lastName: lName,
-        email,
-      });
-
-      await user.save();
+      try {
+        user = await new Profile({
+          id: sub,
+          firstName: fName,
+          lastName: lName,
+          email,
+        }).save();
+      } catch (error) {
+        // Two first sign-ins at once: the other one saved the profile, and
+        // this save met the unique email. Find that profile by the Google
+        // id only, never by email: a different account whose email another
+        // profile holds finds none here, and fails below, signed in to
+        // nobody.
+        if (!isDuplicate(error)) throw error;
+        user = await Profile.findOne({ id: sub }).orFail();
+      }
     }
 
     startSession(res, user);
   } catch (error) {
     // Saved for this request's log line (see middlewares/requestLog.ts)
     res.locals.error = error;
-    res.status(500).json({
-      message: "Google authentication failed",
-      error: messageOf(error),
-    });
+    // The database's own words go to the log only: they can name the
+    // collection, the index and an email.
+    res.status(500).json({ message: "Google authentication failed" });
   }
 };

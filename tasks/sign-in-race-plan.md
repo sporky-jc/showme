@@ -55,14 +55,14 @@ run (sign-in flows) passes.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| First sign-in makes the profile with the name rules ("Student" when Google sends no first name) | Existing tests in `auth.test.ts` | |
-| Grown-up sign-up (`classCodes` on) unchanged | Existing sign-up tests; the diff doesn't touch that branch | |
-| The 500's `message` stays "Google authentication failed" | Existing test at `auth.test.ts:244` | |
-| The error is still logged | Test that `res.locals.error` is set (or the request log line) | |
-| A duplicate never signs anyone in to another account's profile | The different-id test above | |
-| The race leaves one profile, unchanged | `countDocuments({ id })` is 1 and fields unchanged, in the same-id test | |
-| The client doesn't read the `error` field | Checked: the client reads only `message` (`client/src/pages/Login.tsx:37`) | |
-| JSON-only check from #247 stays first | Existing #247 tests | |
+| First sign-in makes the profile with the name rules ("Student" when Google sends no first name) | Existing tests in `auth.test.ts` || ✅ |
+| Grown-up sign-up (`classCodes` on) unchanged | Existing sign-up tests; the diff doesn't touch that branch || ✅ |
+| The 500's `message` stays "Google authentication failed" | Existing test at `auth.test.ts:244` || ✅ |
+| The error is still logged | Test that `res.locals.error` is set (or the request log line) || ✅ `res.locals.error` is set before the answer, unchanged; the existing log-line tests pass |
+| A duplicate never signs anyone in to another account's profile | The different-id test above || ✅ |
+| The race leaves one profile, unchanged | `countDocuments({ id })` is 1 and fields unchanged, in the same-id test || ✅ |
+| The client doesn't read the `error` field | Checked: the client reads only `message` (`client/src/pages/Login.tsx:37`) || ✅ |
+| JSON-only check from #247 stays first | Existing #247 tests || ✅ |
 
 ## Out of scope (follow-ups, one PR each)
 
@@ -85,6 +85,10 @@ The "Family sign-up (kid login)" session plans to change this same
 function in its task 10 (`sign-up-guards`: the bot check and daily
 ceiling). This change is a few lines in the other branch of the function,
 so a merge conflict, if any, is small. Tell that session when this merges.
+
+## The owner's OK
+
+December 6, 2026, in the chat: "ok all three", the security scan OK'd too.
 
 ## Tools
 

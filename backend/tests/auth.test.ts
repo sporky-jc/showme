@@ -242,6 +242,43 @@ describe("POST /auth (exchange a Google ID token for our JWT)", () => {
 
     expect(res.status).toBe(500);
     expect(res.body.message).toBe("Google authentication failed");
+    // The database's own words stay in the log, never in the answer
+    expect(res.body.error).toBeUndefined();
+    expect(JSON.stringify(res.body)).not.toContain("DB down");
+  });
+
+  // Two first sign-ins at once (a double tap, two tabs): both looked and found
+  // no profile, the other one saved it first, so this save meets the unique
+  // email. This one signs in with the profile the other made.
+  it("signs in with the profile another sign-in just made, when both arrive at once", async () => {
+    await Profile.init(); // the unique email index is built
+    await createUser({ id: googlePayload.sub, email: googlePayload.email, firstName: "Lin" });
+    // This request looked before the other one saved
+    vi.spyOn(Profile, "findOne").mockResolvedValueOnce(null as never);
+
+    const res = await request(app).post("/auth").send({ token: "t" });
+
+    expect(res.status).toBe(200);
+    expect(decode(tokenFromLogin(res)).id).toBe(googlePayload.sub);
+    expect(await Profile.countDocuments({ id: googlePayload.sub })).toBe(1);
+    expect((await Profile.findOne({ id: googlePayload.sub }).orFail()).firstName).toBe("Lin");
+  });
+
+  // A different Google account whose email a profile already holds (a school
+  // email given to someone new). It must never sign in to that profile.
+  it("signs nobody in when another account already holds the email", async () => {
+    await Profile.init();
+    await createUser({ id: "someone-else", email: googlePayload.email, firstName: "Other" });
+
+    const res = await request(app).post("/auth").send({ token: "t" });
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ message: "Google authentication failed" });
+    expect(res.get("Set-Cookie") ?? []).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/^session=[^;]/)])
+    );
+    expect(await Profile.countDocuments({})).toBe(1);
+    expect((await Profile.findOne({ id: "someone-else" }).orFail()).firstName).toBe("Other");
   });
 });
 
