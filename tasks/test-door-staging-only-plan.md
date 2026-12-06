@@ -74,3 +74,4 @@ The playbook's defaults:
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A (fresh agent) | 1 important: `classes.test.ts` signs in through the test login with no project set and would go red. 4 nits: the deploy check can be ticked from the firebase-tools source; no-project test must blank both env values, and add a `FIREBASE_CONFIG` test; the Risk fallback was vague; the comment at lines 24-29 needs rewording. 1 older: nothing else needs the door open elsewhere | Plan fixed: `classes.test.ts` added, check reworded, deploy check ticked with its proof, tests listed, fallback replaced by revert, comment rewording added |
+| 2 | A (fresh agent), fixes only | All round-1 findings fixed; no fix broke the list or a house rule | None needed |
