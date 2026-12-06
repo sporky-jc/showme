@@ -2,8 +2,7 @@
 
 ## Size
 
-Big, because it changes `backend/routes/routes.ts` and sign-in and
-sign-out behavior.
+Big, because it changes `backend/controllers/routes.ts` (sign-out).
 
 ## Goal
 
@@ -27,7 +26,8 @@ Audit A offered two ways. This plan takes the smaller one, which doesn't
 depend on the browser at all:
 
 - `backend/controllers/routes.ts`, `logoutUser`: clear the cookie only when
-  the request carries one. A hidden form on another site can't send the
+  the request carries one with a value (`session=` with nothing
+  in it counts as none). A hidden form on another site can't send the
   session cookie (`sameSite: "lax"`), so it can't clear it either. Every
   real Log out sends the cookie (even an expired one), so it clears as
   today. About 2 lines.
@@ -41,7 +41,9 @@ The other way, for the owner to choose instead: put the `ownSite` check
 `Sec-Fetch-Site` header to the backend (a cross-site GET to staging's
 `/api/auth/device` got 403, same-origin 200). But it does nothing for
 browsers that don't send the header, such as Safari before 16.4, so the
-cookie check is the better fit.
+cookie check is the better fit. Both together would also cover very old
+browsers that ignore `SameSite` (there a forged Log out would also end
+every session of the account); that costs one more route line.
 
 `POST /auth/test` is left out: it needs a valid pass, and whether QA
 Wolf's flows could call it cross-site can't be settled from this repo. It
@@ -76,4 +78,6 @@ The playbook's defaults:
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A (fresh agent) | 1 important: if Netlify dropped `Sec-Fetch-Site`, the `ownSite` fix would silently do nothing. 4 nits: a smaller fix (clear the cookie only when one is sent) also covers old Safari; no need to move `ownSite`; `/auth/test` can't be settled from the repo, split it out; run QA Wolf before merge. 1 older: the kid routes rely on the same header | Checked the header live: Netlify passes it (403 cross-site, 200 same-origin). Switched the plan to the cookie check, left `ownSite` as the owner's alternative, moved `/auth/test` to a follow-up, added the `qa-wolf` label before merge and a curl check after |
+| 2 | A (fresh agent), fixes only | 1 important: this log was empty. The cookie approach holds (checked cookie name, parser, every Log out caller, the kid's device cookie, Chrome's Lax-on-POST exception). 3 nits: very old browsers that ignore SameSite still send the cookie, and adding `ownSite` too would cover them; "carries it" must mean non-empty; the Size line named the wrong file | Log filled in; non-empty rule and the Size line fixed; adding `ownSite` too is offered to the owner |
 
