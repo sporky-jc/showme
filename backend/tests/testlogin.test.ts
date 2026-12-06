@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import app from "../app.js";
+import { STAGING_PROJECT } from "../controllers/testLogin.js";
 import { TECHNIQUES } from "../contract/api.js";
 import Profile from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
@@ -350,6 +352,47 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
         .post("/auth/test")
         .send({ secret: pass("short"), role: "admin" });
       expect(res.status).toBe(404);
+    });
+
+    it("stays shut when the code can't tell which project it's in", async () => {
+      vi.stubEnv("TEST_LOGIN_KEY", KEY);
+      vi.stubEnv("GCLOUD_PROJECT", "");
+      vi.stubEnv("FIREBASE_CONFIG", "");
+
+      const res = await request(app)
+        .post("/auth/test")
+        .send({ secret: pass(), role: "admin" });
+      expect(res.status).toBe(404);
+    });
+
+    it("stays shut on any project but staging", async () => {
+      vi.stubEnv("TEST_LOGIN_KEY", KEY);
+      vi.stubEnv("GCLOUD_PROJECT", "showme-someone-else");
+
+      const res = await request(app)
+        .post("/auth/test")
+        .send({ secret: pass(), role: "admin" });
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe("how the door knows it's on staging", () => {
+    // If staging moves to a new project and only .firebaserc changes, the
+    // door would shut and every browser test would fail at sign-in
+    it("names the same staging project as the deploy does", () => {
+      const firebaserc = JSON.parse(readFileSync(new URL("../.firebaserc", import.meta.url), "utf8"));
+      expect(firebaserc.projects.staging).toBe(STAGING_PROJECT);
+    });
+
+    it("opens when Firebase names the project only in FIREBASE_CONFIG", async () => {
+      vi.stubEnv("TEST_LOGIN_KEY", KEY);
+      vi.stubEnv("GCLOUD_PROJECT", "");
+      vi.stubEnv("FIREBASE_CONFIG", JSON.stringify({ projectId: "showme-staging" }));
+
+      const res = await request(app)
+        .post("/auth/test")
+        .send({ secret: pass(), role: "student" });
+      expect(res.status).toBe(200);
     });
   });
 });
