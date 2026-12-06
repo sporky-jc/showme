@@ -36,6 +36,8 @@ npm-debug.log*
 !.claude/references/
 # The hooks .claude/settings.json runs (see the top of each file)
 !.claude/hooks/
+# The work path every task follows (see CLAUDE.md)
+!.claude/playbook.md
 
 # Editor and operating system files
 .vscode/
