@@ -50,21 +50,51 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
   function for it to call.)
 - `backend/controllers/kidLogin.ts`, `backend/routes/routes.ts`,
   `backend/contract/api.ts`: `POST /auth/number` (`classCodesOn`,
-  `fromSite`): body `{ number, code? }`. The family comes from the code,
-  or, with no code, from the kids this device knows when they are all of
-  one family. A right number is used up in one database step (find and
-  clear together), then: `once` starts a one-hour session for the kid and
-  touches no device cookie or device list; `ours` calls the existing
-  `knowKid(..., "grownUp")` for each ticked kid, and starts a session only
-  when exactly one kid was ticked (otherwise the answer says to show
-  "Who's writing?"). A wrong number adds one to the number's own count in
-  one step; the fifth kills it. One answer for wrong, used, ended, dead,
-  no family and paused, so nothing is learned from it (paused gets its own
-  words in task 17). It never reads or writes the secret-word counts.
+  `fromSite`): body `{ number, code? }`.
+  - **Which family.** From the code. With no code, from the kids this
+    device knows, counting only entries a tap would work for
+    (`deviceEntry`: key on the kid's list, date ahead), and only when
+    they are all of one family. `GET /auth/device` gains `oneFamily`
+    (true or false), so the pop-up knows whether to ask for the code
+    without the sign-in answer giving anything away.
+  - **Count first, in one step.** Every try first adds one to the
+    number's own count, in a single update that only matches a live
+    number (not ended, not dead, family not paused, count under 5). Only
+    a try that got its count is then compared. So tries sent together
+    can never get more than 5 looks. The fifth wrong one marks it dead.
+  - **A right number is used up in one more single step** (find the
+    number by its scrambled copy and clear it together), so two devices
+    can't both use it.
+  - **Then, each stored kid is checked again** (still role `kid`, still
+    of this family). `once` starts a one-hour session for the kid and
+    touches no device cookie or device list. `ours` uses a new
+    many-kid form of `knowKid` that reads the cookie once and writes it
+    once, so every ticked kid is kept, kids the device already knew stay
+    (up to 8, newest first), and each ticked kid gets exactly one new
+    device. It starts a session only when exactly one kid was ticked;
+    with more, any session cookie already on the device is ended and the
+    answer says to show "Who's writing?".
+  - Each kid who got in or became known is marked `signedIn`, as a slip
+    and a tap do, so "Pick another name" stops.
+  - If no stored kid is left, the number is still used up and the answer
+    is the one failure answer. If some are left, those are set up.
+  - One answer (401, under `/auth/`, which the client's log-out rule
+    skips) for wrong, used, ended, dead, no family and paused (paused
+    gets its own words in task 17). It never reads or writes the
+    secret-word counts.
+- `backend/controllers/testLogin.ts`: the test parent's `fresh` also
+  clears a number and its "died" mark.
+- `GET /Family` only gains fields; the My kids page as it is today keeps
+  working between 16a and 16b. The pull request says the two new routes
+  are live on staging with no screen yet.
 - Tests first: `backend/tests/kidLogin.test.ts` (right, wrong, used,
-  ended, dead after 5, two requests at once, another site, not JSON, flag
-  off, paused, a kid who is in a wait on secret words, `once` leaves
-  nothing, `ours` lasts a year, the clock moved 31 minutes),
+  ended, dead after 5, two right requests at once, 20 wrong at once then
+  the right one is refused, another site, not JSON, flag off, paused, a
+  kid who is in a wait on secret words, `once` leaves nothing, `ours`
+  lasts a year, 3 ticked and all 3 show in `GET /auth/device` with one
+  new device each, 6 ticked on a device already holding 8, a device
+  signed out everywhere can't use the no-code way, the clock moved 31
+  minutes),
   `backend/tests/classes.test.ts` (own family only, another family's kid,
   "New secret" and "New code" clear it), `backend/tests/privacy.test.ts`
   (no answer holds the stored number).
@@ -81,7 +111,8 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
   the number. "I forgot" stays as it is.
 - `client/src/api/index.ts`, `client/src/theme/paper.css` (tokens only).
 - Tests first: `client/src/pages/MyKids.test.tsx`,
-  `client/src/pages/Login.test.tsx`.
+  `client/src/pages/Login.test.tsx`, and one case in
+  `client/src/api/interceptors.test.ts` (a refused number logs nobody out).
 
 ## Questions for the owner (Understand)
 
@@ -94,7 +125,17 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
    Recommended: keep it that way (private stays private; with one kid
    ticked they go straight in). The other choice: a name list right after
    the number where any ticked kid goes in once without words.
-3. **After "Just this once", when the hour runs out** the kid is asked for
+3. **How does the pop-up know to skip the code?** Planned: the list for
+   "Who's writing?" also says whether this device's kids are all of one
+   family. Nothing else is told.
+4. **"Someone tried wrong numbers. Press New code."** Recommended: it
+   goes away on "New code" or when the next number is made.
+5. **Should "Sign out on every device" also end a live number?** The
+   spec lists only "New secret", "New code" and pause. Recommended:
+   leave it as the spec has it.
+6. **The scrambling key:** recommended: the server's existing secret
+   with the family's id mixed in, so no new secret is needed.
+7. **After "Just this once", when the hour runs out** the kid is asked for
    their secret words (task 14's rule for a device that doesn't know
    them), or needs a new number. Recommended: leave it; the message
    already says to ask their grown-up.
@@ -111,7 +152,12 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
 | A grown-up reaches only their own family and kids | `classes.test.ts`: another family's id, another family's kid in `kidIds` | |
 | No answer holds secret words, the stored number or a parent's email | `privacy.test.ts` | |
 | "Just this once" leaves nothing on the device or the kid's device list | `kidLogin.test.ts`: no device cookie set, `devices` unchanged | |
-| A device holds 8 kids at most, a kid 10 devices at most | `kidLogin.test.ts` with a full cookie and a full list | |
+| A device holds 8 kids at most, a kid 10 devices at most | `kidLogin.test.ts`: 6 ticked on a device already holding 8; a kid with a full list | |
+| Kids a device already knows stay known after an "ours" number | `kidLogin.test.ts` |  |
+| "Sign out on every device" still ends devices a number set up | `kidLogin.test.ts` | |
+| "Pick another name" stops once a kid has got in, by number too | `classes.test.ts` | |
+| My kids as it is today still loads between 16a and 16b | `MyKids.test.tsx` passes with no edits on 16a | |
+| The test parent's `fresh` leaves no number behind | `testlogin.test.ts` | |
 | Requests from another site, or not JSON, change nothing | `kidLogin.test.ts` | |
 | Test accounts still work: the test parent gets a number for a `test-kid-` | `testlogin.test.ts` | |
 | `backend/reviewer/` and `backend/tagger/` | `git diff --stat staging` shows neither | |
@@ -129,7 +175,7 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| 1 | A: the plan (fresh agent, doubt-driven) | 7 important: `knowKid` in a loop loses kids; parallel wrong guesses pass 5; a number never set `signedIn`; the pop-up can't know when to skip the code; stale cookie entries counted for the no-code way; used up but no kid left; gaps in the list. 8 nits: pause inside the one step; which key scrambles; a left-over session under "Who's writing?"; when the "wrong numbers" line goes; "Sign out on every device" and a live number; routes live with no screen; a client test for the 401; owner questions. 1 older: "New secret" and the number-clear are two writes (as today's code). | All 7 fixed in this plan. Nits: pause, left-over session, routes note and client test taken into the plan; the rest are questions 3 to 6. Older: listed for the owner. |
 
 ## The owner's OKs
 
