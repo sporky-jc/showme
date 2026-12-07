@@ -8,6 +8,14 @@ import Profile from "../models/profile.js";
 import { DEVICE_COOKIE, MAX_DEVICE_KIDS, jwtSecret } from "../config/session.js";
 import { NUMBER_REFUSED } from "../controllers/kidLogin.js";
 import { createUser, sessionCookie } from "./helpers.js";
+import { sameHash } from "../utils/familyNumber.js";
+
+// The compare is watched (and still does its work), so a test can count how
+// many tries a number was actually looked at for
+vi.mock("../utils/familyNumber.js", async (original) => {
+  const real = await original<typeof import("../utils/familyNumber.js")>();
+  return { ...real, sameHash: vi.fn(real.sameHash) };
+});
 
 // A number from the grown-up (spec/SPEC-family-sign-up.md, task 16): the
 // grown-up gets a 6-digit number on My kids, and a kid types it on their
@@ -226,6 +234,19 @@ describe("Just this once", () => {
     expect(kid).toMatchObject({ wrongTries: 12, knownWrongTries: 7, tryAgainAt: later, knownTryAgainAt: later });
   });
 
+  it("never touches the waits on secret words when it is wrong either", async () => {
+    const { parent, family } = await setUp();
+    const number = await numberFor(parent, family._id, "once", [OTTER]);
+    const wrong = number === "000000" ? "111111" : "000000";
+
+    for (let i = 0; i < NUMBER_TRIES; i++) await useNumber({ number: wrong, code: CODE });
+
+    const kid = await stored();
+    expect(kid.wrongTries ?? 0).toBe(0);
+    expect(kid.knownWrongTries ?? 0).toBe(0);
+    expect(kid.tryAgainAt).toBeUndefined();
+  });
+
   it("gets nobody in once the kid is gone, and is used up", async () => {
     const { parent, family } = await setUp();
     const number = await numberFor(parent, family._id, "once", [OTTER]);
@@ -278,8 +299,11 @@ describe("wrong numbers", () => {
     const number = await numberFor(parent, family._id, "once", [OTTER]);
     const wrong = number === "000000" ? "111111" : "000000";
 
+    vi.mocked(sameHash).mockClear();
+
     await Promise.all(Array.from({ length: 20 }, () => useNumber({ number: wrong, code: CODE })));
 
+    expect(vi.mocked(sameHash).mock.calls.length).toBeLessThanOrEqual(NUMBER_TRIES);
     expect((await useNumber({ number, code: CODE })).status).toBe(401);
     expect((await myFamily(parent)).number.died).toBe(true);
   });
@@ -406,6 +430,17 @@ describe("the code is skipped on a device that knows the family", () => {
 
     expect((await useNumber({ number }, device)).status).toBe(401);
     expect((await useNumber({ number, code: CODE }, device)).status).toBe(200);
+  });
+
+  it("leaves a paused family's kids out, as Who's writing? does", async () => {
+    const { parent, family } = await setUp();
+    const { family: theirs } = await setUpOther();
+    await Class.updateOne({ _id: theirs._id }, { $set: { paused: true } });
+    const device = await knownBy([FOX, OWL]);
+    expect((await names(device)).body.oneFamily).toBe(true);
+    const number = await numberFor(parent, family._id, "once", [OTTER]);
+
+    expect((await useNumber({ number, code: "" }, device)).status).toBe(200);
   });
 
   it("needs the code on a device signed out everywhere", async () => {

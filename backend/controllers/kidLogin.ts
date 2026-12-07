@@ -207,16 +207,15 @@ const lastsUntil = (by: Device["by"]) => new Date(Date.now() + DEVICE_DAYS[by] *
 // written once, so every kid is kept; kids it knew already stay, newest
 // first, up to the most a device holds, and a kid pushed past that has
 // this device's key taken off their list. Answers which kids were added.
-// With `sessionVersion` (one kid: the token version the kid's session was
-// checked against), the device is added only if that is still the kid's
-// version: a "Sign out on every device" or "New secret" that lands in
-// between wins, and nothing is added.
+// Each kid comes with the token version it was last read at: the device
+// is added for a kid only if that is still their version, so a "Sign out
+// on every device" or "New secret" that lands in between wins, and nothing
+// is added for them.
 const knowKids = async (
   req: Request,
   res: Response,
-  kids: { id: string }[],
-  by: Device["by"],
-  sessionVersion?: number
+  kids: { id: string; tokenVersion?: number | null }[],
+  by: Device["by"]
 ) => {
   const before = cookieEntries(req);
   const ids = new Set(kids.map((kid) => kid.id));
@@ -228,15 +227,15 @@ const knowKids = async (
   for (const entry of dropped) {
     await Profile.updateOne({ id: { $eq: entry.id }, role: "kid" }, { $pull: { devices: { keyHash: hashOf(entry.key) } } });
   }
-  const stillSignedIn =
-    sessionVersion === undefined ? {} : { tokenVersion: sessionVersion === 0 ? { $in: [0, null] } : sessionVersion };
+  const versionOf = new Map(kids.map((kid) => [kid.id, kid.tokenVersion ?? 0]));
+  const stillThe = (version: number) => ({ tokenVersion: version === 0 ? { $in: [0, null] } : version });
   const added = new Set<string>();
   // Only the new entries the cookie keeps get onto their kids' lists
   for (const entry of fresh.filter((each) => kept.includes(each))) {
     // Devices that no longer last come off first; then the newest so many stay
     await Profile.updateOne({ id: entry.id, role: "kid" }, { $pull: { devices: { until: { $lte: new Date() } } } });
     const pushed = await Profile.updateOne(
-      { id: entry.id, role: "kid", ...stillSignedIn },
+      { id: entry.id, role: "kid", ...stillThe(versionOf.get(entry.id) ?? 0) },
       { $push: { devices: { $each: [{ keyHash: hashOf(entry.key), until: lastsUntil(by), by }], $slice: -MAX_KID_DEVICES } } }
     );
     if (pushed.matchedCount === 1) added.add(entry.id);
@@ -247,8 +246,10 @@ const knowKids = async (
 };
 
 // One kid ("Yes, it's ours"). Answers whether the device was added.
-export const knowKid = async (req: Request, res: Response, kid: { id: string }, by: Device["by"], sessionVersion?: number) =>
-  (await knowKids(req, res, [kid], by, sessionVersion)).size === 1;
+// One kid ("Yes, it's ours"), at the token version their session was
+// checked against. Answers whether the device was added.
+export const knowKid = async (req: Request, res: Response, kid: { id: string }, by: Device["by"], sessionVersion: number) =>
+  (await knowKids(req, res, [{ id: kid.id, tokenVersion: sessionVersion }], by)).size === 1;
 
 // GET /auth/device: the kids this device knows, by name. Only ones a tap
 // would work for.
@@ -374,11 +375,16 @@ export const NUMBER_REFUSED = "That number didn't work. Ask your grown-up for a 
 // the one family of every kid this device knows (only kids a tap would
 // work for, as "Who's writing?" lists them)
 const familyForNumber = async (req: Request, code: string | undefined) => {
-  if (code !== undefined) return familyFor({ code });
+  // An empty code box is no code
+  if (code) return familyFor({ code });
   const ids = cookieEntries(req).map((entry) => entry.id);
   if (ids.length === 0) return null;
   const kids = await Profile.find({ id: { $in: ids }, role: "kid" }, { id: 1, classId: 1, devices: 1 }).lean();
-  const families = new Set(kids.filter((kid) => deviceEntry(req, kid)).map((kid) => String(kid.classId)));
+  const known = kids.filter((kid) => deviceEntry(req, kid));
+  // A paused family's kids don't count, as "Who's writing?" leaves them out
+  const paused = await Class.find({ _id: { $in: known.map((kid) => kid.classId) }, paused: true }, { _id: 1 }).lean();
+  const pausedIds = new Set(paused.map((family) => String(family._id)));
+  const families = new Set(known.map((kid) => String(kid.classId)).filter((id) => !pausedIds.has(id)));
   return families.size === 1 ? Class.findById([...families][0]).lean() : null;
 };
 
