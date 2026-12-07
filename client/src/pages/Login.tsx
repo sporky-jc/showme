@@ -4,7 +4,7 @@ import { useDispatch } from "react-redux";
 import { fetchUser } from "../actions/user";
 import { useLocation, useNavigate } from "react-router";
 import Scribbles from "../components/Scribbles";
-import { fetchDeviceKids, findFamily, kidSignIn, loginUser, rememberDevice, tapKid } from "../api";
+import { fetchDeviceKids, findFamily, kidSignIn, loginUser, numberSignIn, rememberDevice, tapKid } from "../api";
 import type { DeviceKids, FamilyKid, KidLoginRefused } from "../api/types";
 import { useFeature } from "../features";
 import { loadGoogle } from "../googleScript";
@@ -121,7 +121,9 @@ type Step =
   | "slipCode"
   | "slipName"
   | "slipWords"
-  | "ourDevice";
+  | "ourDevice"
+  | "numberCode"
+  | "number";
 
 // Small pictures for the ways in. Only for the eye: each button says it in
 // words. Their colors are the theme's (.paper-signin__pic in paper.css).
@@ -192,6 +194,8 @@ function WaysIn({
   // "Who's writing?": the kids this device knows. The server reads the
   // device's cookie; the page can't. (Not loaded yet, or no answer: none.)
   const [known, setKnown] = useState<DeviceKids["kids"]>([]);
+  // Whether all those kids are of one family: a number then needs no code
+  const [oneFamily, setOneFamily] = useState(false);
   // Whether the name was tapped on "Who's writing?" (not picked with a slip)
   const [tapped, setTapped] = useState(false);
   const untouched = useRef(true);
@@ -202,6 +206,7 @@ function WaysIn({
         const kids = Array.isArray(data?.kids) ? data.kids : [];
         if (!current || !kids.length) return;
         setKnown(kids);
+        setOneFamily(data.oneFamily === true);
         // Opened on a kid's first step (Write's way back for a kid the
         // device forgot) on a device that knows kids: their names come
         // first, unless a code is being typed already
@@ -220,6 +225,10 @@ function WaysIn({
   const [words, setWords] = useState("");
   const [busy, setBusy] = useState(false);
   const [slipProblem, setSlipProblem] = useState<string | null>(null);
+  // "I have a number": the number, and whether the family code goes with it
+  // (not on a device that knows kids of only one family)
+  const [number, setNumber] = useState("");
+  const [withCode, setWithCode] = useState(false);
 
   const toStep = (next: Step) => {
     setSlipProblem(null);
@@ -291,6 +300,48 @@ function WaysIn({
     }
   };
 
+  // "I have a number": the code first, unless the device knows one family
+  const toNumber = () => {
+    setWithCode(false);
+    toStep(oneFamily ? "number" : "numberCode");
+  };
+  const sendNumberCode = (event: FormEvent) => {
+    event.preventDefault();
+    // A code is letters and digits: dashes and spaces alone are no code
+    if (!/[a-z0-9]/i.test(code)) return setSlipProblem("Type the family code.");
+    setWithCode(true);
+    toStep("number");
+  };
+  const sendNumber = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!number.trim()) return setSlipProblem("Type the number.");
+    setBusy(true);
+    setSlipProblem(null);
+    try {
+      const { data } = await numberSignIn(number, withCode ? code : undefined);
+      setNumber("");
+      if (data && "whoIsWriting" in data && data.whoIsWriting === true) {
+        // A number for several kids: the device knows them now, and each
+        // taps their name on "Who's writing?"
+        const { data: device } = await fetchDeviceKids().catch(() => ({ data: { kids: [] } as DeviceKids }));
+        const names = Array.isArray(device?.kids) ? device.kids : [];
+        setKnown(names);
+        setOneFamily(device?.oneFamily === true);
+        setBusy(false);
+        toStep("start");
+        // The number is used up and the device knows them, but the names
+        // didn't come: opening the pop-up again asks for them again
+        if (!names.length) setSlipProblem("You're set up. Close this and open it again to see your names.");
+        return;
+      }
+      await onKid();
+    } catch (error) {
+      setSlipProblem(whyRefused(error));
+      setBusy(false);
+    }
+  };
+
   // "Is this your family's computer or tablet?"
   const answerOurDevice = async (ours: boolean) => {
     if (busy) return;
@@ -343,7 +394,7 @@ function WaysIn({
   };
 
   const backTo = (to: Step) => (
-    <button type="button" className="paper-signin__later" onClick={() => setStep(to)}>
+    <button type="button" className="paper-signin__later" onClick={() => toStep(to)}>
       Back
     </button>
   );
@@ -394,6 +445,77 @@ function WaysIn({
         <button type="button" className="paper-signin__later" onClick={() => toStep("kid")}>
           Back
         </button>
+      </form>
+    );
+  }
+
+  // "I have a number": the family code (skipped on a device that knows
+  // kids of only one family), then the number. The code is sent with the
+  // number, never alone.
+  if (step === "numberCode") {
+    return (
+      <form className="paper-signin__step" onSubmit={sendNumberCode} noValidate>
+        <p ref={top} tabIndex={-1}>
+          <label htmlFor="signin-number-code">Type your family code</label>
+        </p>
+        <p id="signin-number-code-help" className="paper-signin__sub">
+          Your grown-up has it. It&apos;s on your badge too.
+        </p>
+        <input
+          id="signin-number-code"
+          name="family-code"
+          className="paper-signin__year paper-signin__code"
+          autoComplete="off"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={40}
+          value={code}
+          aria-invalid={slipProblem !== null}
+          aria-describedby={slipProblem ? "signin-number-code-help signin-slip-help" : "signin-number-code-help"}
+          onChange={(event) => {
+            untouched.current = false;
+            setCode(event.target.value);
+          }}
+        />
+        {slipAlert}
+        <button type="submit" className="paper-btn paper-btn--action">
+          Next
+        </button>
+        <IForgot />
+        {backTo("kid")}
+      </form>
+    );
+  }
+
+  if (step === "number") {
+    return (
+      <form className="paper-signin__step" onSubmit={sendNumber} noValidate>
+        <p ref={top} tabIndex={-1}>
+          <label htmlFor="signin-number">Type the number from your grown-up</label>
+        </p>
+        <input
+          id="signin-number"
+          name="number"
+          className="paper-signin__year paper-signin__number"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={20}
+          value={number}
+          aria-invalid={slipProblem !== null}
+          aria-describedby={slipProblem ? "signin-slip-help" : undefined}
+          onChange={(event) => setNumber(event.target.value)}
+        />
+        {slipAlert}
+        <button type="submit" className="paper-btn paper-btn--action" aria-disabled={busy || undefined}>
+          Start writing
+        </button>
+        {!withCode && (
+          <button type="button" className="paper-signin__later" onClick={() => toStep("numberCode")}>
+            Use a code
+          </button>
+        )}
+        {backTo(withCode ? "numberCode" : "kid")}
       </form>
     );
   }
@@ -507,6 +629,23 @@ function WaysIn({
             <span id="signin-slip-name">{WAY_IN.badge}</span>
             <span id="signin-slip-what" className="paper-signin__sub">
               The paper with your code on it
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className="paper-btn paper-signin__way paper-signin__way--number"
+          aria-labelledby="signin-number-name"
+          aria-describedby="signin-number-what"
+          onClick={toNumber}
+        >
+          <span className="paper-signin__pic paper-signin__pic--number" aria-hidden="true">
+            123
+          </span>
+          <span className="paper-signin__way-words">
+            <span id="signin-number-name">{WAY_IN.number}</span>
+            <span id="signin-number-what" className="paper-signin__sub">
+              from my grown-up
             </span>
           </span>
         </button>
