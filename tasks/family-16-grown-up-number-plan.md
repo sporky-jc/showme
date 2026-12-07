@@ -115,9 +115,10 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
   number shown big in two groups of three with how long it lasts, and
   "Someone tried wrong numbers. Press New code." when one died.
 - `client/src/pages/Login.tsx`: "I have a number from my grown-up" on the
-  first step (not coral: "I have my slip" stays the one coral button),
-  then the code (skipped when the device knows kids of one family), then
-  the number. "I forgot" stays as it is.
+  kid's "How do you get in?" step (#355), under "I have my badge", which
+  stays the one coral button there; then the code (skipped when the device
+  knows kids of one family, with "Use a code"), then the number. "I
+  forgot" stays as it is. The button's words go in `client/src/wayIn.ts`.
 - `client/src/api/index.ts`, `client/src/theme/paper.css` (tokens only).
 - Tests first: `client/src/pages/MyKids.test.tsx`,
   `client/src/pages/Login.test.tsx`, and one case in
@@ -170,8 +171,8 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
 | Requests from another site, or not JSON, change nothing | `kidLogin.test.ts` | |
 | Test accounts still work: the test parent gets a number for a `test-kid-` | `testlogin.test.ts` | |
 | `backend/reviewer/` and `backend/tagger/` | `git diff --stat staging` shows neither | |
-| Names QA Wolf flows use on My kids and the pop-up ("My kids", "Add a kid", "Show secret for …", "Print slip for …", "New code", "I have my slip", "Who's writing?", "Start writing", "I forgot", "I'm a grown-up", "Not now") | the existing component tests pass with no edits; new names listed in the pull request; new names tried in a real browser for clashes | |
-| "I have my slip" is the only coral button in the pop-up | `Login.test.tsx`; a look at the page | |
+| Names QA Wolf flows use on My kids and the pop-up ("My kids", "Add a kid", "Show secret for …", "Print badge for …", "New code", "Let's write", "I'm a kid", "I have my badge", "Who's writing?", "Start writing", "I forgot", "I'm a grown-up", "Not now") | the existing component tests pass with no edits; new names listed in the pull request; new names tried in a real browser for clashes | |
+| One coral button per pop-up step ("I'm a kid" on "Who's here?", "I have my badge" on the kid's step) | `Login.test.tsx`; a look at the page | |
 | House rules: plain American words, paper.css tokens, 44px targets, real buttons and labels, reduced motion | `wording.test.ts`, `contrast.test.ts`, Audit B and the accessibility auditor on the built screens | |
 
 ## Tools
@@ -189,5 +190,19 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
 
 ## The owner's OKs
 
-- Plan:
-- Mockup:
+- Plan: 2026-12-07, in the chat: "plan OK, use your recommendations". So:
+  1. Two pull requests: 16a the server, 16b the screens.
+  2. "This is our device" with several kids: a private kid still types
+     their secret words on their tap.
+  3. The pop-up learns from "Who's writing?" whether the device's kids are
+     all of one family, and skips the code then, with "Use a code".
+  4. "Someone tried wrong numbers" goes away on "New code" or the next
+     number.
+  5. "Sign out on every device" does not end a live number.
+  6. The number is scrambled with the server's existing secret, the
+     family's id mixed in.
+  7. After "Just this once", when the hour is up, the kid types their
+     secret words or gets a new number.
+  The plan was written before the new way in (#355, #356); 16b's screen
+  lines above were brought up to the new layout after this OK.
+- Mockup (16b):
