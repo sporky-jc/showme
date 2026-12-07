@@ -78,8 +78,8 @@ describe("Welcome", () => {
     expect(openLogin).toHaveBeenCalledWith(undefined);
   });
 
-  // With the classCodes feature on, kids get in with their slip
-  it("says \"I have my slip\" when kids get in with slips, and opens the pop-up there", () => {
+  // With the classCodes feature on, one button for everyone: kids and grown-ups
+  it("says \"Let's write\" when kids get in with slips, and opens the pop-up on its first step", () => {
     const openLogin = vi.fn();
     render(
       <OpenLoginContext.Provider value={openLogin}>
@@ -88,9 +88,12 @@ describe("Welcome", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "I have my slip" }));
+    // Its own name: the top bar's "Sign in" is a different button
+    expect(screen.queryByRole("button", { name: /Sign in/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Let's write" }));
 
-    expect(openLogin).toHaveBeenCalledWith("slip");
+    expect(openLogin).toHaveBeenCalledTimes(1);
+    expect(openLogin).toHaveBeenCalledWith(undefined);
   });
 
   it("starts on the first example's Tell sentence, with its photo faded", () => {

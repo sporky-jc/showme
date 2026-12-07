@@ -59,13 +59,13 @@ describe("WelcomeFilm", () => {
     expect(first).toHaveFocus();
   });
 
-  it("says \"I have my slip\" under the film when kids get in with slips", async () => {
+  it("says \"Let's write\" under the film when kids get in with slips", async () => {
     const onSignIn = vi.fn();
     const user = userEvent.setup();
     render(<WelcomeFilm onSignIn={onSignIn} slips />);
     await user.click(screen.getByRole("button", { name: "Watch how it works" }));
 
-    await user.click(screen.getByRole("button", { name: "I have my slip" }));
+    await user.click(screen.getByRole("button", { name: "Let's write" }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
   });

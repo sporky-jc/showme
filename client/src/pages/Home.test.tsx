@@ -11,10 +11,10 @@ describe("Home page", () => {
     expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeInTheDocument();
   });
 
-  it("offers a visitor \"I have my slip\" when the classCodes feature is on", () => {
+  it("offers a visitor \"Let's write\" when the classCodes feature is on", () => {
     renderWithApp(<Home />, { state: { features: { senseHighlights: false, senseCoach: false, classCodes: true } } });
 
-    expect(screen.getByRole("button", { name: "I have my slip" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Let's write" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
   });
 

@@ -48,11 +48,12 @@ function ShowWords({ sentence }: { sentence: string }) {
 // `parent`: a grown-up who signed up for their kids is looking (Home.tsx).
 // They are signed in already, so "My kids" stands where "Sign in" does.
 // `slips`: the classCodes feature is on, so kids get in with their slip. The
-// big button says so and opens the pop-up on that step. (Grown-ups use
-// "Sign in" in the top bar.)
+// big button is "Let's write", for kids and grown-ups alike: the pop-up's
+// first step asks which they are. (Its own name: the top bar has "Sign in".)
 function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: boolean }) {
   const openLogin = useOpenLogin();
-  const signIn = () => openLogin(slips ? "slip" : undefined);
+  // On the pop-up's first screen, whichever button it is
+  const signIn = () => openLogin(undefined);
 
   // Which example is up, and which half of it
   const [index, setIndex] = useState(0);
@@ -138,7 +139,7 @@ function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: 
             onClick={signIn}
           >
             {slips ? (
-              "I have my slip"
+              "Let's write"
             ) : (
               <>
                 <span className="paper-welcome__g" aria-hidden>

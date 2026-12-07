@@ -53,6 +53,12 @@ describe("theme colors", () => {
     expect(contrast(token("brand-ink"), token("brand"))).toBeGreaterThanOrEqual(3);
   });
 
+  // The sign-in pop-up's step headings ("Who's here?", "For grown-ups"):
+  // big, bold text on white, at least 3:1
+  it.each(["brand", "frame-teal-shadow"])("%s headings on white are readable as big text", (color) => {
+    expect(contrast(token(color), token("white"))).toBeGreaterThanOrEqual(3);
+  });
+
   // Outlines of boxes and buttons: at least 3:1
   it.each(["white", "sky"])("the control edge stands out on %s", (background) => {
     expect(contrast(token("control-edge"), token(background))).toBeGreaterThanOrEqual(3);

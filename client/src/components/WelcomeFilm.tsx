@@ -10,7 +10,7 @@ import { popUpKeys } from "./popUpKeys";
 // goes back to the button that opened it.
 // (No `onSignIn`: whoever is watching is signed in already.)
 // `slips`: kids get in with their slip (the classCodes feature), so the
-// button says that, not Google.
+// button is "Let's write", for everyone, not Google.
 function WelcomeFilm({ onSignIn, slips = false }: { onSignIn?: () => void; slips?: boolean }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -74,7 +74,7 @@ function WelcomeFilm({ onSignIn, slips = false }: { onSignIn?: () => void; slips
                   }}
                 >
                   {slips ? (
-                    "I have my slip"
+                    "Let's write"
                   ) : (
                     <>
                       <span className="paper-welcome__g" aria-hidden>

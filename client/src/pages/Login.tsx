@@ -109,7 +109,60 @@ function IForgot() {
   );
 }
 
-type Step = "start" | "year" | "askAGrownUp" | "signUp" | "google" | "slipCode" | "slipName" | "slipWords" | "ourDevice";
+type Step =
+  | "start"
+  | "kid"
+  | "grownUp"
+  | "year"
+  | "askAGrownUp"
+  | "signUp"
+  | "google"
+  | "slipCode"
+  | "slipName"
+  | "slipWords"
+  | "ourDevice";
+
+// Small pictures for the ways in. Only for the eye: each button says it in
+// words. Their colors are the theme's (.paper-signin__pic in paper.css).
+const KidPicture = () => (
+  <svg aria-hidden="true" focusable="false" width="44" height="44" viewBox="0 0 60 60">
+    <rect className="paper-pic__paper" x="10" y="8" width="32" height="44" rx="5" />
+    <path className="paper-pic__lines" d="M17 20h18M17 28h18M17 36h12" />
+    <path className="paper-pic__pencil" d="M38 48 L52 14" />
+  </svg>
+);
+const GrownUpPicture = () => (
+  <svg aria-hidden="true" focusable="false" width="44" height="44" viewBox="0 0 60 60">
+    <path className="paper-pic__paper" d="M8 30 L30 10 L52 30 V52 H8 Z" />
+    <path className="paper-pic__heart" d="M30 46 C 18 38 20 28 26 28 C 28 28 30 30 30 32 C 30 30 32 28 34 28 C 40 28 42 38 30 46 Z" />
+  </svg>
+);
+// The colors of the first-letter circles on "Who's writing?", in turn.
+// Written out whole: the build keeps only class names it can find here.
+const INITIAL_COLORS = [
+  "paper-signin__initial paper-signin__initial--0",
+  "paper-signin__initial paper-signin__initial--1",
+  "paper-signin__initial paper-signin__initial--2",
+  "paper-signin__initial paper-signin__initial--3",
+];
+// A slip, taped down, with its code ringed: the thing to look for
+const SlipPicture = () => (
+  <svg aria-hidden="true" focusable="false" width="72" height="56" viewBox="0 0 72 56">
+    <g transform="rotate(-6 36 30)">
+      <rect className="paper-pic__paper" x="6" y="12" width="60" height="38" rx="5" />
+      <rect className="paper-pic__code" x="12" y="24" width="40" height="11" rx="3" />
+      <path className="paper-pic__lines" d="M14 42h30" />
+    </g>
+    <rect className="paper-pic__tape" x="26" y="4" width="24" height="9" transform="rotate(-12 38 8)" />
+  </svg>
+);
+const SlipsPicture = () => (
+  <svg aria-hidden="true" focusable="false" width="64" height="52" viewBox="0 0 64 52">
+    <rect className="paper-pic__paper" x="4" y="10" width="38" height="28" rx="4" transform="rotate(-10 23 24)" />
+    <rect className="paper-pic__paper" x="20" y="14" width="38" height="28" rx="4" transform="rotate(6 39 28)" />
+    <path className="paper-pic__code-line" d="M27 24 h22 M27 31 h14" transform="rotate(6 39 28)" />
+  </svg>
+);
 
 // The pop-up's inside while the classCodes feature is on
 // (spec/SPEC-family-sign-up.md). A grown-up signs up here: first "What year
@@ -148,8 +201,9 @@ function WaysIn({
         const kids = Array.isArray(data?.kids) ? data.kids : [];
         if (!current || !kids.length) return;
         setKnown(kids);
-        // The Welcome page's "I have my slip" on a device that knows kids:
-        // their names come first, unless a code is being typed already
+        // Opened on a kid's first step (Write's way back for a kid the
+        // device forgot) on a device that knows kids: their names come
+        // first, unless a code is being typed already
         if (untouched.current) setStep((now) => (now === "slipCode" ? "start" : now));
       })
       .catch(() => {});
@@ -255,11 +309,19 @@ function WaysIn({
   // Each step's first words take the keyboard when the step opens (not the
   // first one: the pop-up's greeting has it then)
   const top = useRef<HTMLParagraphElement>(null);
+  const ask = useRef<HTMLHeadingElement>(null);
   const firstStep = useRef(true);
   useEffect(() => {
     if (firstStep.current) firstStep.current = false;
-    else top.current?.focus();
+    else (top.current ?? ask.current)?.focus();
   }, [step]);
+  // Google's step goes back to where it was opened from: a kid's ways in,
+  // or a grown-up's
+  const [googleFrom, setGoogleFrom] = useState<"kid" | "grownUp">("grownUp");
+  const toGoogle = (from: "kid" | "grownUp") => {
+    setGoogleFrom(from);
+    setStep("google");
+  };
 
   const imAGrownUp = () => setStep(mustAskAGrownUp() ? "askAGrownUp" : "year");
 
@@ -279,11 +341,12 @@ function WaysIn({
     }
   };
 
-  const back = (
-    <button type="button" className="paper-signin__later" onClick={() => setStep("start")}>
+  const backTo = (to: Step) => (
+    <button type="button" className="paper-signin__later" onClick={() => setStep(to)}>
       Back
     </button>
   );
+  const back = backTo("grownUp");
   const busyOrRefused = (
     <>
       {loading && (
@@ -327,7 +390,7 @@ function WaysIn({
           Next
         </button>
         <IForgot />
-        <button type="button" className="paper-signin__later" onClick={() => toStep("start")}>
+        <button type="button" className="paper-signin__later" onClick={() => toStep("kid")}>
           Back
         </button>
       </form>
@@ -422,6 +485,75 @@ function WaysIn({
     );
   }
 
+  // "I'm a kid": how they get in
+  if (step === "kid") {
+    return (
+      <div className="paper-signin__step paper-signin__step--wide">
+        <h3 ref={ask} tabIndex={-1} className="paper-signin__ask">
+          How do you get in?
+        </h3>
+        <button
+          type="button"
+          className="paper-btn paper-btn--action paper-signin__way"
+          aria-labelledby="signin-slip-name"
+          aria-describedby="signin-slip-what"
+          onClick={() => toStep("slipCode")}
+        >
+          <span className="paper-signin__pic paper-signin__pic--slip">
+            <SlipPicture />
+          </span>
+          <span className="paper-signin__way-words">
+            <span id="signin-slip-name">I have my slip</span>
+            <span id="signin-slip-what" className="paper-signin__sub">
+              The paper with your code on it
+            </span>
+          </span>
+        </button>
+        <button type="button" className="paper-btn paper-signin__way" onClick={() => toGoogle("kid")}>
+          <span className="paper-signin__pic paper-signin__pic--google" aria-hidden="true">
+            G
+          </span>
+          <span className="paper-signin__way-words">I use Google</span>
+        </button>
+        <IForgot />
+        {backTo("start")}
+      </div>
+    );
+  }
+
+  // "I'm a grown-up": new here, or back again
+  if (step === "grownUp") {
+    return (
+      <div className="paper-signin__step paper-signin__step--wide">
+        <h3 ref={ask} tabIndex={-1} className="paper-signin__ask paper-signin__ask--grown-up">
+          For grown-ups
+        </h3>
+        <section className="paper-signin__panel paper-signin__panel--new" aria-labelledby="signin-new">
+          <div className="paper-signin__panel-top">
+            <SlipsPicture />
+            <div>
+              <h4 id="signin-new">New here?</h4>
+              <p>Sign up, add your kids, and print a slip for each.</p>
+            </div>
+          </div>
+          <button type="button" className="paper-btn paper-btn--action" onClick={imAGrownUp}>
+            Sign up
+          </button>
+        </section>
+        <section className="paper-signin__panel paper-signin__panel--back" aria-labelledby="signin-back">
+          <h4 id="signin-back">Been here before?</h4>
+          <button type="button" className="paper-btn" onClick={() => toGoogle("grownUp")}>
+            <span className="paper-signin__g" aria-hidden="true">
+              G
+            </span>
+            Sign in with Google
+          </button>
+        </section>
+        {backTo("start")}
+      </div>
+    );
+  }
+
   if (step === "year") {
     return (
       <form className="paper-signin__step" onSubmit={next} noValidate>
@@ -497,13 +629,13 @@ function WaysIn({
         </p>
         <GoogleButton hidden={loading} onToken={(token) => onToken(token, false)} />
         {busyOrRefused}
-        {back}
+        {backTo(googleFrom)}
       </div>
     );
   }
 
   return (
-    <div className={known.length ? "paper-signin__step paper-signin__step--wide" : "paper-signin__step"}>
+    <div className="paper-signin__step paper-signin__step--wide">
       {/* "Who's writing?": a button for each kid this device knows. Nothing
           here forgets a kid: only the kid who is signed in can do that. */}
       {known.length > 0 && (
@@ -511,10 +643,15 @@ function WaysIn({
           <p ref={top} tabIndex={-1} id="signin-who">
             Who&apos;s writing?
           </p>
-          <ul className="paper-signin__names" aria-labelledby="signin-who">
-            {known.map((each) => (
+          <ul className="paper-signin__names paper-signin__names--known" aria-labelledby="signin-who">
+            {known.map((each, index) => (
               <li key={each.id}>
                 <button type="button" className="paper-btn" disabled={busy} onClick={() => tapName(each)}>
+                  {/* The first letter in a circle of its own color, so each
+                      kid finds their button at a glance */}
+                  <span className={INITIAL_COLORS[index % INITIAL_COLORS.length]} aria-hidden="true">
+                    {Array.from(each.name)[0]}
+                  </span>
                   {each.name}
                 </button>
               </li>
@@ -523,16 +660,62 @@ function WaysIn({
         </>
       )}
       {slipAlert}
-      {/* The one coral button: most people here are kids with a slip */}
-      <button type="button" className="paper-btn paper-btn--action" onClick={() => toStep("slipCode")}>
-        I have my slip
-      </button>
-      <button type="button" className="paper-btn" onClick={imAGrownUp}>
-        I&apos;m a grown-up
-      </button>
-      <button type="button" className="paper-signin__later" onClick={() => setStep("google")}>
-        I sign in with Google
-      </button>
+      {known.length > 0 ? (
+        // Under the names, smaller: the same two ways in for anyone else
+        <>
+          <p className="paper-signin__or">Someone else?</p>
+          <div className="paper-signin__pair">
+            <button type="button" className="paper-btn paper-btn--action" onClick={() => toStep("kid")}>
+              I&apos;m a kid
+            </button>
+            <button type="button" className="paper-btn" onClick={() => toStep("grownUp")}>
+              I&apos;m a grown-up
+            </button>
+          </div>
+        </>
+      ) : (
+        // Each kind of person gets their own next step. The one coral
+        // button: most people here are kids.
+        <>
+          <h3 ref={ask} tabIndex={-1} className="paper-signin__ask">
+            Who&apos;s here?
+          </h3>
+          <button
+            type="button"
+            className="paper-btn paper-btn--action paper-signin__who"
+            aria-labelledby="signin-kid-name"
+            aria-describedby="signin-kid-what"
+            onClick={() => toStep("kid")}
+          >
+            <span className="paper-signin__pic paper-signin__pic--kid">
+              <KidPicture />
+            </span>
+            <span className="paper-signin__way-words">
+              <span id="signin-kid-name">I&apos;m a kid</span>
+              <span id="signin-kid-what" className="paper-signin__sub">
+                I want to write
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="paper-btn paper-signin__who paper-signin__who--grown-up"
+            aria-labelledby="signin-grown-up-name"
+            aria-describedby="signin-grown-up-what"
+            onClick={() => toStep("grownUp")}
+          >
+            <span className="paper-signin__pic paper-signin__pic--grown-up">
+              <GrownUpPicture />
+            </span>
+            <span className="paper-signin__way-words">
+              <span id="signin-grown-up-name">I&apos;m a grown-up</span>
+              <span id="signin-grown-up-what" className="paper-signin__sub">
+                Set up my kids
+              </span>
+            </span>
+          </button>
+        </>
+      )}
       <button type="button" className="paper-signin__later" onClick={onHide}>
         Not now
       </button>
@@ -540,7 +723,7 @@ function WaysIn({
   );
 }
 
-// `start`: "slip" opens it on a kid's first step (the Welcome page's button)
+// `start`: "slip" opens it on a kid's first step (Write's way back in)
 function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?: () => void }) {
   // dispatch for react redux
   const dispatch = useDispatch<AppDispatch>();
