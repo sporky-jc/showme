@@ -201,8 +201,9 @@ function WaysIn({
         const kids = Array.isArray(data?.kids) ? data.kids : [];
         if (!current || !kids.length) return;
         setKnown(kids);
-        // The Welcome page's "I have my slip" on a device that knows kids:
-        // their names come first, unless a code is being typed already
+        // Opened on a kid's first step (Write's way back for a kid the
+        // device forgot) on a device that knows kids: their names come
+        // first, unless a code is being typed already
         if (untouched.current) setStep((now) => (now === "slipCode" ? "start" : now));
       })
       .catch(() => {});
@@ -649,7 +650,7 @@ function WaysIn({
                   {/* The first letter in a circle of its own color, so each
                       kid finds their button at a glance */}
                   <span className={INITIAL_COLORS[index % INITIAL_COLORS.length]} aria-hidden="true">
-                    {each.name.charAt(0)}
+                    {Array.from(each.name)[0]}
                   </span>
                   {each.name}
                 </button>
@@ -722,7 +723,7 @@ function WaysIn({
   );
 }
 
-// `start`: "slip" opens it on a kid's first step (the Welcome page's button)
+// `start`: "slip" opens it on a kid's first step (Write's way back in)
 function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?: () => void }) {
   // dispatch for react redux
   const dispatch = useDispatch<AppDispatch>();
