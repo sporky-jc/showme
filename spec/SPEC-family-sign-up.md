@@ -324,7 +324,10 @@ So the owner is never the bottleneck:
 ## What V1 builds
 
 Each row is one small pull request into `staging` that leaves the site
-working. Everything is off unless the `classCodes` flag is on.
+working. The rows use the names as they were when each was built: since
+2026-12-07 the "slip" is the "sign-in badge", "I have my slip" is "I have
+my badge" (behind "I'm a kid"), and "I sign in with Google" is "I use
+Google" or "Sign in with Google". Everything is off unless the `classCodes` flag is on.
 
 | # | Id | What | Depends on |
 |---|---|---|---|
