@@ -231,7 +231,8 @@ const knowKids = async (
   const stillSignedIn =
     sessionVersion === undefined ? {} : { tokenVersion: sessionVersion === 0 ? { $in: [0, null] } : sessionVersion };
   const added = new Set<string>();
-  for (const entry of fresh) {
+  // Only the new entries the cookie keeps get onto their kids' lists
+  for (const entry of fresh.filter((each) => kept.includes(each))) {
     // Devices that no longer last come off first; then the newest so many stay
     await Profile.updateOne({ id: entry.id, role: "kid" }, { $pull: { devices: { until: { $lte: new Date() } } } });
     const pushed = await Profile.updateOne(

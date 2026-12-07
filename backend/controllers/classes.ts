@@ -13,6 +13,7 @@ import {
 import { newKidId } from "../config/kidAccounts.js";
 import { isTestAccount } from "../config/testAccounts.js";
 import Class, { MAX_KIDS, MAX_KIDS_OWNER } from "../models/class.js";
+import { MAX_DEVICE_KIDS } from "../config/session.js";
 import Profile from "../models/profile.js";
 import { isOwnerEmail } from "../middlewares/owner.js";
 import { answer } from "../utils/answer.js";
@@ -198,8 +199,10 @@ export const renewKidSecret = async (req: Request, res: Response) => {
     const kid = await myKid(req, res);
     if (!kid) return;
     const secret = newSecret();
-    await Profile.updateOne({ _id: kid._id }, { $set: { secret, wrongTries: 0, knownWrongTries: 0, devices: [] }, $unset: { tryAgainAt: 1, knownTryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
+    // The number first: one used in between could otherwise add a device
+    // after the list below is emptied
     await endFamilyNumber(kid.classId);
+    await Profile.updateOne({ _id: kid._id }, { $set: { secret, wrongTries: 0, knownWrongTries: 0, devices: [] }, $unset: { tryAgainAt: 1, knownTryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
     answer(res, 200, KidSecret, { secret });
   } catch (error) {
     failed(res, error);
@@ -276,6 +279,10 @@ export const makeNumber = async (req: Request, res: Response) => {
     if (!id.success) return res.status(400).json({ message: firstProblem(id.error) });
     const body = NumberRequestBody.safeParse(req.body ?? {});
     if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
+    // A device knows so many kids at most
+    if (body.data.kidIds.length > MAX_DEVICE_KIDS) {
+      return res.status(400).json({ message: `A device can know ${MAX_DEVICE_KIDS} kids at most` });
+    }
     const { _id: owner } = await me(req);
     const family = await Class.findOne({ _id: id.data, owner }).lean();
     if (!family) return res.status(404).json({ message: NO_FAMILY });

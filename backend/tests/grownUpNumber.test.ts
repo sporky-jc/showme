@@ -367,6 +367,15 @@ describe("This is our device", () => {
     for (const id of ids.filter((id) => others.includes(id))) expect((await stored(id)).devices).toHaveLength(1);
   });
 
+  it(`isn't given for more than ${MAX_DEVICE_KIDS} kids, the most a device knows`, async () => {
+    const { parent, family } = await setUp();
+    const many = Array.from({ length: MAX_DEVICE_KIDS + 1 }, (_, n) => `kid-6666666${n}-6666-6666-6666-666666666666`);
+    for (const id of many) await Profile.create({ id, firstName: `Kid ${id.slice(10, 11)}`, role: "kid", classId: family._id, secret: "a b c" });
+
+    expect((await getNumber(parent, family._id, { kind: "ours", kidIds: many })).status).toBe(400);
+    expect((await getNumber(parent, family._id, { kind: "ours", kidIds: many.slice(0, MAX_DEVICE_KIDS) })).status).toBe(201);
+  });
+
   it("is still undone by Sign out on every device", async () => {
     const { parent, family } = await setUp();
     const number = await numberFor(parent, family._id, "ours", [OTTER]);
