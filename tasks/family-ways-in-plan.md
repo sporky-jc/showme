@@ -195,5 +195,14 @@ match in the same pull request.
 
 ## The owner's OKs
 
-- Plan:
+- Plan: 2026-12-07, in the chat. The owner answered every question and
+  said "use your recommendations"; taken as the OK on the plan.
+  1. The word: "sign-in badge" (short: "badge") in place of "slip". So the
+     rename list under "What changes" applies, `kidLogin.ts` included, and
+     the scan covers it.
+  2. The home page button: "Let's write".
+  3. Task 12's "opens on the code step" is replaced: yes.
+  4. This goes before task 16b: yes.
+  5. Two pull requests (layout; then words, the printed badge, the server
+     messages and the spec): yes.
 - Mockup:
