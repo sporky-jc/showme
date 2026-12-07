@@ -191,7 +191,6 @@ match in the same pull request.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A: the plan (fresh agent, doubt-driven) | 7 important: Write's and the navbar's `"slip"` way in were missing; a home "Sign in" would clash with the navbar's; a returning grown-up's sign-in wasn't kept apart from the birth year; the "same words" check couldn't catch a mismatch; "no edits" claims that can't hold; old words only half found; printed slips would go wrong. 4 nits: the hidden number door; two Google buttons in C; one pull request is big; say the spec changes. 1 older: the spec says Google loads only after "I'm a grown-up", but the Google link already loads it. | All 7 fixed in this plan (printed slips: the flag is off in production, so only staging test slips, reprinted). Nits: door drawn not built; C has one Google way; split offered as question 5; spec change said. Older: the spec line is reworded in the words pull request. |
-
 | 2 | A: fixes only (fresh agent) | 3 of 7 fixed. 4 important: no test that a kid signing in from `/write` stays there; the button constant and the server message weren't tied by one written-out string; two "no edits" rows would break if "slip" is renamed; three more "slip" strings on My kids. 1 nit: name the new test. | All 4 fixed in this plan after the round, and the nit taken. These last fixes are not audited: after 2 rounds it's the owner's call. |
 
 ## The owner's OKs
