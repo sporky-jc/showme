@@ -5233,11 +5233,19 @@ html.paper-film-open {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 18px;
   box-shadow: 0 5px 0 var(--paper-hill-2), inset 0 0 0 2px var(--paper-hill-1);
 }
 
 .paper-kids__number h3 {
   margin: 0;
+}
+
+/* In a column, the note's row size would become a tall empty gap */
+.paper-kids__number .paper-kids__note {
+  flex: none;
 }
 
 .paper-kids__choice {

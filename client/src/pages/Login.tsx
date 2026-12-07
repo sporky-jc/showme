@@ -502,7 +502,7 @@ function WaysIn({
         />
         {slipAlert}
         <button type="submit" className="paper-btn paper-btn--action" disabled={busy}>
-          Sign in
+          Start writing
         </button>
         {!withCode && (
           <button type="button" className="paper-signin__later" onClick={() => toStep("numberCode")}>

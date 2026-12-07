@@ -843,7 +843,7 @@ describe("Login, with the classCodes feature on", () => {
       expect(box).toHaveAttribute("inputmode", "numeric");
       expect(box).toHaveAttribute("autocomplete", "one-time-code");
       await userEvent.type(box, "482 913");
-      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
 
       await waitFor(() => expect(onHide).toHaveBeenCalled());
       expect(numbersOf(requests)).toEqual([{ number: "482 913", code: "abcd 2345" }]);
@@ -859,7 +859,7 @@ describe("Login, with the classCodes feature on", () => {
 
       await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
       await userEvent.click(screen.getByRole("button", { name: "Next" }));
-      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
       expect(screen.getByRole("alert")).toHaveTextContent("Type the number.");
       expect(numbersOf(requests)).toEqual([]);
     });
@@ -874,7 +874,7 @@ describe("Login, with the classCodes feature on", () => {
       await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
       await userEvent.click(screen.getByRole("button", { name: "Next" }));
       await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482 931");
-      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent("That number didn't work. Ask your grown-up for a new one.");
       expect(screen.getByLabelText("Type the number from your grown-up")).toHaveAttribute("aria-invalid", "true");
@@ -891,7 +891,7 @@ describe("Login, with the classCodes feature on", () => {
 
       expect(screen.queryByLabelText("Type your family code")).not.toBeInTheDocument();
       await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482913");
-      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
 
       await waitFor(() => expect(onHide).toHaveBeenCalled());
       expect(numbersOf(requests)).toEqual([{ number: "482913" }]);
@@ -923,7 +923,7 @@ describe("Login, with the classCodes feature on", () => {
       await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
       await userEvent.click(screen.getByRole("button", { name: "Next" }));
       await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482913");
-      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
 
       expect(await screen.findByText("Who's writing?")).toHaveFocus();
       expect(screen.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
