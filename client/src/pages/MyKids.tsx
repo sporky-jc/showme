@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import * as api from "../api";
@@ -316,6 +316,167 @@ function KidCard({
   );
 }
 
+// Kids' names as one line: "Mia", "Mia and Leo", "Mia, Leo and Ava"
+const together = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+// The time a number stops working, in the grown-up's own clock
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const isNumber = (data: unknown): data is { number: string; until: string } =>
+  typeof (data as { number?: unknown } | null)?.number === "string" &&
+  typeof (data as { until?: unknown } | null)?.until === "string";
+
+// "Get a number for your kid": a number that gets a kid in on a new device
+// when the badge isn't there (backend/controllers/classes.ts). One number at
+// a time for the family; it works for 30 minutes and is shown only once.
+function GetNumber({
+  family,
+  busy,
+  onFamily,
+  onSaid,
+}: {
+  family: Family;
+  busy: boolean;
+  onFamily: (family: Family) => void;
+  onSaid: (words: string) => void;
+}) {
+  const [kind, setKind] = useState<"once" | "ours">("ours");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [shown, setShown] = useState<{ number: string; until: string; kind: "once" | "ours"; names: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const numberHeading = useRef<HTMLHeadingElement>(null);
+  const boxHeading = useRef<HTMLHeadingElement>(null);
+  const backToBox = useRef(false);
+  // The keyboard goes to the number when it shows, and back to the box after "Done"
+  useEffect(() => {
+    if (shown) numberHeading.current?.focus();
+    else if (backToBox.current) {
+      backToBox.current = false;
+      boxHeading.current?.focus();
+    }
+  }, [shown]);
+  // A number ended on the server ("New code", "Sign out on every device") goes from the page too
+  const live = family.number?.live === true;
+  const showing = shown && (!family.number || live) ? shown : null;
+
+  const pick = (id: string, on: boolean) =>
+    setPicked((now) => (kind === "once" ? [id] : on ? [...now, id] : now.filter((each) => each !== id)));
+  const pickKind = (next: "once" | "ours") => {
+    setKind(next);
+    if (next === "once") setPicked((now) => now.slice(0, 1));
+  };
+
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || asking) return;
+    const kids = family.kids.filter((kid) => picked.includes(kid.id));
+    if (kids.length === 0) return setProblem("Tick a kid.");
+    setAsking(true);
+    setProblem(null);
+    try {
+      const { data } = await api.makeNumber(family._id, { kind, kidIds: kids.map((kid) => kid.id) });
+      if (!isNumber(data)) throw new Error("Unexpected answer");
+      setShown({ number: data.number, until: data.until, kind, names: together(kids.map((kid) => kid.name)) });
+      onFamily({ ...family, number: { live: true, until: data.until, died: false } });
+      onSaid("The number is ready.");
+    } catch (error) {
+      setProblem(whyFailed(error));
+    }
+    setAsking(false);
+  };
+
+  if (showing) {
+    return (
+      <section className="paper-card paper-kids__number" aria-labelledby={`number-${family._id}`}>
+        <h3 id={`number-${family._id}`} ref={numberHeading} tabIndex={-1} translate="no">
+          Number for {showing.names}
+        </h3>
+        <p className="paper-kids__big" aria-hidden="true">
+          {showing.number.slice(0, 3)} {showing.number.slice(3)}
+        </p>
+        <p className="visually-hidden">
+          {spelled(showing.number.slice(0, 3))}, {spelled(showing.number.slice(3))}
+        </p>
+        <p>Works until {clock(showing.until)} (30 minutes).</p>
+        <p translate="no">
+          {showing.kind === "ours"
+            ? `The device they type it on will keep ${showing.names}.`
+            : `It works once. The device won't keep ${showing.names}.`}
+        </p>
+        <p className="paper-kids__note">
+          On that device, tap “{WAY_IN.start}”, then “{WAY_IN.kid}”, then “{WAY_IN.number}”.
+        </p>
+        <button
+          type="button"
+          className="paper-btn"
+          onClick={() => {
+            backToBox.current = true;
+            setShown(null);
+            setPicked([]);
+          }}
+        >
+          Done
+        </button>
+      </section>
+    );
+  }
+
+  const kidInput = kind === "once" ? "radio" : "checkbox";
+  return (
+    <>
+      {family.number?.died && (
+        <p className="paper-kids__warn">Someone tried wrong numbers, so that number stopped working. Press New code.</p>
+      )}
+      <form className="paper-card paper-kids__number" onSubmit={send} noValidate>
+        <h3 ref={boxHeading} tabIndex={-1}>
+          Get a number for your kid
+        </h3>
+        <p className="paper-kids__note">For a new phone or computer, when the badge isn&apos;t there. It works for 30 minutes.</p>
+        {live && family.number?.until && <p>A number works until {clock(family.number.until)}.</p>}
+        <fieldset className="paper-kids__choice">
+          <legend>Where will they use it?</legend>
+          <label>
+            <input type="radio" name={`number-kind-${family._id}`} checked={kind === "once"} onChange={() => pickKind("once")} />
+            <span>
+              Just this once
+              <small>A friend&apos;s or school device. It won&apos;t be kept.</small>
+            </span>
+          </label>
+          <label>
+            <input type="radio" name={`number-kind-${family._id}`} checked={kind === "ours"} onChange={() => pickKind("ours")} />
+            <span>
+              This is our device
+              <small>It keeps your kids, like a badge does.</small>
+            </span>
+          </label>
+        </fieldset>
+        <fieldset className="paper-kids__choice paper-kids__choice--kids">
+          <legend>{kind === "once" ? "Which kid?" : "Which kids? (tick any)"}</legend>
+          {family.kids.map((kid) => (
+            <label key={kid.id} translate="no">
+              <input
+                type={kidInput}
+                name={`number-kid-${family._id}`}
+                checked={picked.includes(kid.id)}
+                onChange={(event) => pick(kid.id, event.target.checked)}
+              />
+              <span>{kid.name}</span>
+            </label>
+          ))}
+        </fieldset>
+        {problem && (
+          <p className="paper-review__failed" role="alert">
+            {problem}
+          </p>
+        )}
+        <button type="submit" className="paper-btn paper-kids__get" disabled={busy || asking}>
+          {asking ? "Getting a number…" : "Get a number"}
+        </button>
+      </form>
+    </>
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="paper-kids">
@@ -412,6 +573,8 @@ function MyKids() {
               />
             </div>
           )}
+
+          {family.kids.length > 0 && <GetNumber family={family} busy={busy} onFamily={replace} onSaid={setSaid} />}
 
           {family.kids.length > 0 && (
             <ul className="paper-kids__list">

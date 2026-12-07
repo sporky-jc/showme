@@ -5,6 +5,10 @@ import type {
   FamilyRoster,
   EditSentenceBody,
   KidLoginBody,
+  NumberAnswer,
+  NumberBody,
+  NumberRequestBody,
+  NumberWhoIsWriting,
   Features,
   GallerySentence,
   LoginBody,
@@ -76,6 +80,15 @@ export const tapKid = (kidId: string, secret?: string) =>
 export const forgetDevice = () => API.post("/auth/device/forget", {});
 // "Yes, it's ours": this device knows the signed-in kid from now on
 export const rememberDevice = () => API.post("/auth/device", {});
+// "I have a number": the number from the grown-up, and the family's code
+// unless the device knows kids of only one family. A number for several
+// kids answers `whoIsWriting`: the device knows them now, and each taps
+// their name.
+export const numberSignIn = (number: string, code?: string) =>
+  API.post<NumberWhoIsWriting | Record<string, unknown>>(
+    "/auth/number",
+    (code === undefined ? { number } : { number, code }) satisfies NumberBody
+  );
 
 // retrieve the signed-in user's info
 export const fetchUser = () => API.get<User>("/Login");
@@ -165,6 +178,10 @@ export const renameKid = (kidId: string) => API.post<Family>(`/Family/kids/${kid
 export const setKidPrivate = (kidId: string, keepPrivate: boolean) =>
   API.put<Family>(`/Family/kids/${kidId}/private`, { private: keepPrivate });
 export const forgetKidDevices = (kidId: string) => API.delete<Family>(`/Family/kids/${kidId}/devices`);
+// "Get a number for your kid": one number at a time for the family, shown
+// only in this answer
+export const makeNumber = (familyId: string, body: NumberRequestBody) =>
+  API.post<NumberAnswer>(`/Family/${familyId}/number`, body);
 
 
 // Likes on the gallery page, for signed-in users only: every approved

@@ -10,4 +10,6 @@ export const WAY_IN = {
   kid: "I'm a kid",
   // A kid's way in with the paper their grown-up printed
   badge: "I have my badge",
+  // A kid's way in with the number their grown-up got on My kids
+  number: "I have a number",
 } as const;
