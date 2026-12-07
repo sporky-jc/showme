@@ -123,7 +123,8 @@ describe("a grown-up's family", () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(1);
-    expect(fieldsOf(res.body[0])).toEqual(["_id", "code", "kids"]);
+    expect(fieldsOf(res.body[0])).toEqual(["_id", "code", "kids", "number"]);
+    expect(res.body[0].number).toEqual({ live: false, died: false });
     expect(res.body[0].code).toMatch(A_CODE);
     expect(res.body[0].kids).toEqual([]);
     const saved = await Class.findOne().lean();
@@ -161,7 +162,14 @@ describe("a grown-up's family", () => {
 
     const res = await as(owner).get("/Family");
 
-    expect(res.body).toEqual([{ _id: String(old._id), code: "BCDFGH", kids: [{ id: KID, name: "Calm Owl", devices: 0, private: false, canRename: true }] }]);
+    expect(res.body).toEqual([
+      {
+        _id: String(old._id),
+        code: "BCDFGH",
+        kids: [{ id: KID, name: "Calm Owl", devices: 0, private: false, canRename: true }],
+        number: { live: false, died: false },
+      },
+    ]);
     const added = await as(owner).post(`/Family/${old._id}/kids`);
     expect(added.status).toBe(201);
     expect(added.body.kids).toHaveLength(2);
@@ -367,6 +375,19 @@ describe("the test parent (staging only)", () => {
     expect(await Profile.exists({ id: theirs.id })).toBeTruthy();
     // The places are free again
     for (let i = 0; i < MAX_KIDS; i++) expect((await addKid(parent)).status).toBe(201);
+  });
+
+  it("leaves no number from the grown-up behind after fresh: true", async () => {
+    const parent = { id: (await signIn()).body.user.id };
+    const { _id, kids } = (await addKid(parent)).body;
+    expect((await as(parent).post(`/Family/${_id}/number`, { kind: "once", kidIds: [kids[0].id] })).status).toBe(201);
+    await Class.updateOne({ _id }, { $set: { numberDied: true } });
+
+    expect((await signIn(true)).status).toBe(200);
+
+    expect((await as(parent).get("/Family")).body[0].number).toEqual({ live: false, died: false });
+    const stored = await Class.findById(_id).lean();
+    expect(stored?.number).toBeUndefined();
   });
 });
 

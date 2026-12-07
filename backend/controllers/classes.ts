@@ -1,14 +1,25 @@
 import type { Request, Response } from "express";
 import type { Types } from "mongoose";
-import { Families, Family, FamilyIdParam, KidIdParam, KidPrivateBody, KidSecret } from "../contract/api.js";
+import {
+  Families,
+  Family,
+  FamilyIdParam,
+  KidIdParam,
+  KidPrivateBody,
+  KidSecret,
+  NumberAnswer,
+  NumberRequestBody,
+} from "../contract/api.js";
 import { newKidId } from "../config/kidAccounts.js";
 import { isTestAccount } from "../config/testAccounts.js";
 import Class, { MAX_KIDS, MAX_KIDS_OWNER } from "../models/class.js";
+import { MAX_DEVICE_KIDS } from "../config/session.js";
 import Profile from "../models/profile.js";
 import { isOwnerEmail } from "../middlewares/owner.js";
 import { answer } from "../utils/answer.js";
 import { firstProblem, messageOf } from "../utils/errors.js";
 import { newClassCode, newPickedName, newSecret } from "../utils/kidWords.js";
+import { newNumber, numberHash, numberState, numberUntil } from "../utils/familyNumber.js";
 
 // My kids (spec/SPEC-family-sign-up.md), for a grown-up (middlewares/
 // grownUp.ts): their family, adding a kid, and looking up a kid's secret
@@ -52,13 +63,16 @@ export const familiesOf = async (owner: Types.ObjectId) => {
 };
 
 // A family with its kids, oldest first, as the contract sends it
-const withKids = async <T extends { _id: Types.ObjectId }>(family: T) => {
+const withKids = async <T extends { _id: Types.ObjectId; number?: { until: Date; tries?: number | null } | null; numberDied?: boolean | null }>(
+  family: T
+) => {
   const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1 })
     .sort({ dateJoined: 1, _id: 1 })
     .lean();
   const now = Date.now();
   return {
     ...family,
+    number: numberState(family),
     kids: kids.map((kid) => ({
       id: kid.id,
       name: kid.firstName,
@@ -169,6 +183,8 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);
     if (!kid) return;
+    // A live number ends too, so a lost tablet's number can't add it back
+    await endFamilyNumber(kid.classId);
     await Profile.updateOne({ _id: kid._id }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
     await answerFamilyOf(res, kid);
   } catch (error) {
@@ -176,11 +192,18 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
   }
 };
 
+// A family's live number stops working. "New secret", "New code", "Sign
+// out on every device" and (task 17) pausing the family each end it.
+export const endFamilyNumber = (familyId: unknown) => Class.updateOne({ _id: familyId }, { $unset: { number: 1 } });
+
 export const renewKidSecret = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);
     if (!kid) return;
     const secret = newSecret();
+    // The number first: one used in between could otherwise add a device
+    // after the list below is emptied
+    await endFamilyNumber(kid.classId);
     await Profile.updateOne({ _id: kid._id }, { $set: { secret, wrongTries: 0, knownWrongTries: 0, devices: [] }, $unset: { tryAgainAt: 1, knownTryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
     answer(res, 200, KidSecret, { secret });
   } catch (error) {
@@ -230,7 +253,13 @@ export const renewFamilyCode = async (req: Request, res: Response) => {
     const { _id: owner } = await me(req);
     for (let attempt = 1; ; attempt++) {
       try {
-        const family = await Class.findOneAndUpdate({ _id: id.data, owner }, { $set: { code: newClassCode() } }, { returnDocument: "after" }).lean();
+        // A live number ends with the old code, and the warning about
+        // wrong numbers goes: "New code" is what it told the grown-up to do
+        const family = await Class.findOneAndUpdate(
+          { _id: id.data, owner },
+          { $set: { code: newClassCode(), numberDied: false }, $unset: { number: 1 } },
+          { returnDocument: "after" }
+        ).lean();
         if (!family) return res.status(404).json({ message: NO_FAMILY });
         return answer(res, 200, Family, await withKids(family));
       } catch (error) {
@@ -238,6 +267,44 @@ export const renewFamilyCode = async (req: Request, res: Response) => {
         if (!isDuplicate(error) || attempt === 5) throw error;
       }
     }
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /Family/:id/number: "Get a number for your kid". A new number ends
+// the old one, and the warning about wrong numbers goes. The number is sent
+// only in this answer: the family keeps a scrambled copy.
+export const makeNumber = async (req: Request, res: Response) => {
+  try {
+    const id = FamilyIdParam.safeParse(req.params.id);
+    if (!id.success) return res.status(400).json({ message: firstProblem(id.error) });
+    const body = NumberRequestBody.safeParse(req.body ?? {});
+    if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
+    // A device knows so many kids at most
+    if (body.data.kidIds.length > MAX_DEVICE_KIDS) {
+      return res.status(400).json({ message: `A device can know ${MAX_DEVICE_KIDS} kids at most` });
+    }
+    const { _id: owner } = await me(req);
+    const family = await Class.findOne({ _id: id.data, owner }).lean();
+    if (!family) return res.status(404).json({ message: NO_FAMILY });
+    if (family.paused) return res.status(409).json({ message: "Writing is paused for now, so there are no numbers." });
+    // Every kid ticked is a kid of this family
+    const kids = await Profile.countDocuments({ id: { $in: body.data.kidIds }, role: "kid", classId: family._id });
+    if (kids !== body.data.kidIds.length) return res.status(404).json({ message: NO_KID });
+
+    const number = newNumber();
+    const until = numberUntil();
+    await Class.updateOne(
+      { _id: family._id },
+      {
+        $set: {
+          number: { hash: numberHash(family._id, number), until, kind: body.data.kind, kidIds: body.data.kidIds, tries: 0 },
+          numberDied: false,
+        },
+      }
+    );
+    answer(res, 201, NumberAnswer, { number, until });
   } catch (error) {
     failed(res, error);
   }
