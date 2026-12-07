@@ -339,6 +339,7 @@ describe("a device that knows a kid", () => {
         { id: FOX, name: "Atlas Fox", private: false },
         { id: OTTER, name: "Brave Otter", private: false },
       ],
+      oneFamily: true,
     });
     expect(JSON.stringify(list.body)).not.toMatch(/frog|pond|BCDF|key/i);
 

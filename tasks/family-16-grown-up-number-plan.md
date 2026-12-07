@@ -155,7 +155,7 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
 | Must not change | How it's checked | Done |
 |---|---|---|
 | With `classCodes` off, the new routes answer "Not found" and the site is as today | `kidLogin.test.ts`, `classes.test.ts`, `features.test.ts` | |
-| Slip sign-in, tap your name, "Yes, it's ours" and forget work as today | the existing `kidLogin.test.ts` cases pass; the only edit is the new `oneFamily` field in the two cases that match `GET /auth/device`'s whole answer | |
+| Slip sign-in, tap your name, "Yes, it's ours" and forget work as today | the existing `kidLogin.test.ts` cases pass; the only edit is `oneFamily: true` in the one case that matches a whole answer listing kids of one family (`oneFamily` is sent only when true, so every other answer stays as it is) | |
 | The waits on wrong secret words: a number, right or wrong, never reads or changes them | a new `kidLogin.test.ts` case, both ways | |
 | No session lasts longer than an hour | a test on the session cookie after each kind of number | |
 | A kid's sign-in by number never raises `tokenVersion` (nobody is signed out elsewhere) | `kidLogin.test.ts` | |

@@ -22,8 +22,8 @@ import {
 import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
-import { addKid, forgetKidDevices, getFamilies, getKidSecret, renameKid, renewFamilyCode, renewKidSecret, setKidPrivate } from "../controllers/classes.js";
-import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
+import { addKid, forgetKidDevices, getFamilies, getKidSecret, makeNumber, renameKid, renewFamilyCode, renewKidSecret, setKidPrivate } from "../controllers/classes.js";
+import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, numberLogin, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
 import { testLogin, testLoginDoor } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
 import workerKey from "../middlewares/workerKey.js";
@@ -83,6 +83,8 @@ router.post("/auth/kid", classCodesOn, fromSite, kidLogin);
 // on this computer" (those two are limited per signed-in kid, like My kids)
 router.get("/auth/device", classCodesOn, ownSite, deviceKids);
 router.post("/auth/tap", classCodesOn, fromSite, tapName);
+// A number from the grown-up (its tries are counted on the number itself)
+router.post("/auth/number", classCodesOn, fromSite, numberLogin);
 router.post("/auth/device", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, rememberDevice);
 router.post("/auth/device/forget", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, forgetDevice);
 
@@ -144,6 +146,7 @@ router.delete("/Family/kids/:id/devices", classesRateLimit, auth, grownUp, forge
 router.post("/Family/kids/:id/name", classesRateLimit, auth, grownUp, renameKid);
 router.put("/Family/kids/:id/private", classesRateLimit, auth, grownUp, setKidPrivate);
 router.post("/Family/:id/code", classesRateLimit, auth, grownUp, renewFamilyCode);
+router.post("/Family/:id/number", classesRateLimit, auth, grownUp, makeNumber);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the

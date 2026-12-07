@@ -214,6 +214,25 @@ export const TapBody = z.object({
     .optional(),
 });
 
+// POST /Family/:id/number: a number from the grown-up, for their kids.
+// "once": one kid gets in, and the device remembers nothing. "ours": the
+// ticked kids (one or more) are known on the device from then on.
+export const NumberRequestBody = z
+  .object({
+    kind: z.enum(["once", "ours"], { error: "Pick Just this once or This is our device" }),
+    kidIds: z.array(KidIdParam).min(1, { error: "Tick a kid" }).max(40),
+  })
+  .refine((body) => new Set(body.kidIds).size === body.kidIds.length, { error: "Each kid once" })
+  .refine((body) => body.kind === "ours" || body.kidIds.length === 1, { error: "Just this once is for one kid" });
+
+// POST /auth/number: the number a kid typed, and the family's code, which
+// is left out on a device that knows kids of only one family. Spaces and
+// dashes in the number don't matter.
+export const NumberBody = z.object({
+  number: z.string().max(20).transform((number) => number.replace(/[\s-]/g, "")),
+  code: FamilyCodeBody.shape.code.optional(),
+});
+
 // POST /auth/test, the staging-only login for automated browser tests (see
 // controllers/testLogin.ts). Anything but `fresh: true` means "keep the test
 // account's sentences", as it always has.
@@ -481,18 +500,37 @@ export const FamilyKid = z.object({ id: z.string(), name: z.string() });
 // notebook is kept private, and whether "Pick another name" still works
 // (only until their first sign-in)
 export const MyKid = FamilyKid.extend({ devices: z.number().int(), private: z.boolean(), canRename: z.boolean() });
+// Whether the family has a number from the grown-up that works now, until
+// when, and whether the last one died from wrong tries. Never the number.
+export const NumberState = z.object({
+  live: z.boolean(),
+  until: z.iso.datetime().optional(),
+  died: z.boolean(),
+});
 export const Family = z.object({
   _id: z.string(),
   code: z.string(),
   kids: z.array(MyKid),
+  number: NumberState.optional(),
 });
+// POST /Family/:id/number: the number, sent only this once, and when it
+// stops working
+export const NumberAnswer = z.object({ number: z.string(), until: z.iso.datetime() });
+// POST /auth/number for "This is our device" with more than one kid: the
+// device knows them now, and each taps their name on "Who's writing?"
+export const NumberWhoIsWriting = z.object({ whoIsWriting: z.literal(true) });
 export const Families = z.array(Family);
 // POST /auth/class: a family's kids' picked names, sent only for a right
 // code, so a kid can tap theirs. Nothing else about the family.
 export const FamilyRoster = z.object({ kids: z.array(FamilyKid) });
 // GET /auth/device: the kids this device knows, for "Who's writing?".
 // `private` kids type their secret words after tapping their name.
-export const DeviceKids = z.object({ kids: z.array(FamilyKid.extend({ private: z.boolean() })) });
+// `oneFamily`: sent only when every kid it lists is of one family, so a
+// number from the grown-up needs no code there
+export const DeviceKids = z.object({
+  kids: z.array(FamilyKid.extend({ private: z.boolean() })),
+  oneFamily: z.literal(true).optional(),
+});
 // A refused save (POST or PATCH /MyPage) or login check. `wrongWriter`: the
 // save was from one kid's page while another is signed in. `ended`: the
 // login was ended on purpose (logged out, "New secret", "Sign out on every
