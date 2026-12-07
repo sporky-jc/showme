@@ -20,6 +20,9 @@ const MISLEADING = [
   // Kids get in with their family's code, on a slip: there are no classes
   /your class/i,
   /class code/i,
+  // The paper a kid gets in with is their sign-in badge, not a slip
+  /\b(your|my|a|this|old|print|the) slips?\b/i,
+  /\bslips? (for|is ready)\b/i,
 ];
 
 // The app's own files, as written, without the tests

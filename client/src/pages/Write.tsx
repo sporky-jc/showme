@@ -564,7 +564,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
             {wordsNeeded && !wordsNeeded.known && !slipCode && (
               <div className="paper-write__words">
                 <p className="paper-write__words-title" role="alert">
-                  Your words are safe here. Sign in with your slip to keep going.
+                  Your words are safe here. Sign in with your badge to keep going.
                 </p>
                 <button type="button" className="paper-btn" onClick={() => openLogin("slip")}>
                   Sign in

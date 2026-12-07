@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import FilmPlayer from "./FilmPlayer";
 import { WELCOME_FILM } from "../films";
 import { popUpKeys } from "./popUpKeys";
+import { WAY_IN } from "../wayIn";
 
 // "Watch how it works" on the Welcome page: opens the Welcome film in a
 // pop-up, with the way to sign in under it. The film still waits for its
@@ -74,7 +75,7 @@ function WelcomeFilm({ onSignIn, slips = false }: { onSignIn?: () => void; slips
                   }}
                 >
                   {slips ? (
-                    "Let's write"
+                    WAY_IN.start
                   ) : (
                     <>
                       <span className="paper-welcome__g" aria-hidden>

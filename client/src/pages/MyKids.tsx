@@ -4,11 +4,12 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import * as api from "../api";
 import type { Family, MyKid } from "../api/types";
+import { WAY_IN } from "../wayIn";
 
 // My kids (spec/SPEC-family-sign-up.md): a grown-up's own family. They add
 // a kid with one press (the app picks the kid's name and secret words, so
 // no real name is ever typed in), look up or renew the secret words, print
-// a slip, see how many devices know a kid, and keep a notebook private.
+// a sign-in badge, see how many devices know a kid, and keep a notebook private.
 // The server answers only a signed-up grown-up, and only about their own
 // family (backend/controllers/classes.ts).
 
@@ -40,7 +41,7 @@ const whyFailed = (error: unknown) => {
   return response?.status === 409 && typeof response.data?.message === "string" ? `${response.data.message}.` : FAILED;
 };
 
-// A code in two groups of four, as it is printed on a slip
+// A code in two groups of four, as it is printed on a badge
 const inGroups = (code: string) => code.replace(/(.{4})(?=.)/g, "$1 ");
 // A code read out one letter at a time
 const spelled = (code: string) => code.split("").join(" ");
@@ -52,7 +53,7 @@ const devicesLine = (kid: MyKid) =>
       ? `1 device knows ${kid.name}.`
       : `${kid.devices} devices know ${kid.name}.`;
 
-// A press that breaks old slips asks first. The question's buttons go away
+// A press that breaks old badges asks first. The question's buttons go away
 // once it's answered: the keyboard goes to "keep" when the question opens,
 // and back to the button that asked when it closes.
 function AskFirst({
@@ -110,7 +111,7 @@ function AskFirst({
   );
 }
 
-// One slip, only ever on the printed page: the family's code, the kid's
+// One sign-in badge, only ever on the printed page: the family's code, the kid's
 // name and their secret words. It is forgotten once the print window closes.
 function Slip({ code, name, secret, onDone }: { code: string; name: string; secret: string; onDone: () => void }) {
   useEffect(() => {
@@ -120,11 +121,13 @@ function Slip({ code, name, secret, onDone }: { code: string; name: string; secr
   }, [onDone]);
 
   return createPortal(
-    <ul className="paper-slips" aria-label={`Slip for ${name}`}>
+    <ul className="paper-slips" aria-label={`Badge for ${name}`}>
       <li translate="no">
         <strong>Show ME</strong>
         <span>Go to {window.location.host}</span>
-        <span>Tap “I have my slip”</span>
+        <span>
+          Tap “{WAY_IN.start}”, then “{WAY_IN.kid}”, then “{WAY_IN.badge}”
+        </span>
         <span>
           Code: <b>{inGroups(code)}</b>
         </span>
@@ -134,7 +137,7 @@ function Slip({ code, name, secret, onDone }: { code: string; name: string; secr
         <span>
           Your secret words: <b>{secret}</b>
         </span>
-        <small>Keep this slip safe. Don&apos;t share your secret words.</small>
+        <small>Keep this badge safe. Don&apos;t share your secret words.</small>
       </li>
     </ul>,
     document.body
@@ -218,16 +221,16 @@ function KidCard({
         <button
           type="button"
           className="paper-btn"
-          aria-label={`Print slip for ${kid.name}`}
+          aria-label={`Print badge for ${kid.name}`}
           disabled={busy}
           onClick={() =>
             press(() => api.fetchKidSecret(kid.id), isSecret, (data) => {
               setSlip(data.secret);
-              onSaid(`${kid.name}'s slip is ready to print.`);
+              onSaid(`${kid.name}'s badge is ready to print.`);
             })
           }
         >
-          Print slip
+          Print badge
         </button>
         {kid.canRename && (
           <button
@@ -255,7 +258,7 @@ function KidCard({
           <AskFirst
             label={`New secret for ${kid.name}`}
             ask="New secret"
-            warning="Old slips stop working. Every device will forget this kid."
+            warning="Old badges stop working. Every device will forget this kid."
             yes="Yes, new secret"
             keep="Keep the old words"
             busy={busy}
@@ -384,7 +387,7 @@ function MyKids() {
   return (
     <Shell>
       <p className="paper-kids__lead">
-        Add a kid, and the app picks a name and three secret words for them. Print their slip: it has all they need to
+        Add a kid, and the app picks a name and three secret words for them. Print their sign-in badge: it has all they need to
         sign in.
       </p>
 
@@ -401,7 +404,7 @@ function MyKids() {
               <AskFirst
                 label="New code"
                 ask="New code"
-                warning="Old slips stop working. Print new ones for your kids."
+                warning="Old badges stop working. Print new ones for your kids."
                 yes="Yes, new code"
                 keep="Keep the old code"
                 busy={busy}

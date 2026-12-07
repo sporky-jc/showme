@@ -37,6 +37,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
+// The message names the buttons a kid presses in the pop-up, written out
+// here as client/src/wayIn.ts writes them, so the two can't drift apart
+describe("the No account yet message", () => {
+  it("names the kid's buttons as the pop-up says them", () => {
+    expect(NO_ACCOUNT).toContain("'I'm a kid'");
+    expect(NO_ACCOUNT).toContain("'I have my badge'");
+    expect(NO_ACCOUNT).not.toMatch(/slip/i);
+  });
+});
+
 describe("a grown-up signing up", () => {
   it("stores their Google account id and email, no name, and their one family", async () => {
     const res = await signUp();

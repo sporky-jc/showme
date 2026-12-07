@@ -5,6 +5,7 @@ import WelcomeFilm from "../components/WelcomeFilm";
 import { useOpenLogin } from "../components/loginPopup";
 import { phonePhotoMedia } from "../config";
 import examples from "../tellData";
+import { WAY_IN } from "../wayIn";
 
 // How long each half of an example stays up while they play by themselves:
 // its Tell sentence, then its Show sentence, then the next example. One the
@@ -139,7 +140,7 @@ function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: 
             onClick={signIn}
           >
             {slips ? (
-              "Let's write"
+              WAY_IN.start
             ) : (
               <>
                 <span className="paper-welcome__g" aria-hidden>

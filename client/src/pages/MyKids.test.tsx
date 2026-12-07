@@ -93,7 +93,7 @@ describe("My kids", () => {
     fireEvent.click(await within(otterCard).findByRole("button", { name: "New secret for Brave Otter" }));
 
     const ask = within(otterCard).getByRole("group", { name: "New secret for Brave Otter?" });
-    expect(ask).toHaveTextContent("Old slips stop working.");
+    expect(ask).toHaveTextContent("Old badges stop working.");
     expect(within(ask).getByRole("button", { name: "Keep the old words" })).toHaveFocus();
     fireEvent.click(within(ask).getByRole("button", { name: "Keep the old words" }));
     expect(sent()).toEqual(["get /Family/kids/kid-1/secret"]);
@@ -111,7 +111,7 @@ describe("My kids", () => {
     );
 
     fireEvent.click(await screen.findByRole("button", { name: "New code" }));
-    expect(screen.getByRole("group", { name: "New code?" })).toHaveTextContent("Old slips stop working.");
+    expect(screen.getByRole("group", { name: "New code?" })).toHaveTextContent("Old badges stop working.");
     expect(sent()).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Yes, new code" }));
 
@@ -168,21 +168,22 @@ describe("My kids", () => {
     expect(JSON.parse(put.data)).toEqual({ private: true });
   });
 
-  it("prints a slip with the code, the name and the secret words, then forgets it", async () => {
+  it("prints a badge with the code, the name and the secret words, then forgets it", async () => {
     const print = vi.spyOn(window, "print").mockImplementation(() => {});
     renderKids();
 
-    fireEvent.click(within(await card("Brave Otter")).getByRole("button", { name: "Print slip for Brave Otter" }));
+    fireEvent.click(within(await card("Brave Otter")).getByRole("button", { name: "Print badge for Brave Otter" }));
 
-    const slip = await screen.findByRole("list", { name: "Slip for Brave Otter" });
+    const slip = await screen.findByRole("list", { name: "Badge for Brave Otter" });
     expect(print).toHaveBeenCalledTimes(1);
     expect(slip).toHaveTextContent("Code: BCDF 2345");
     expect(slip).toHaveTextContent("Your name: Brave Otter");
     expect(slip).toHaveTextContent("Your secret words: frog map tent");
-    expect(slip).toHaveTextContent("I have my slip");
+    // The way in, button by button, in the pop-up's own words
+    expect(slip).toHaveTextContent("Tap “Let's write”, then “I'm a kid”, then “I have my badge”");
 
     fireEvent(window, new Event("afterprint"));
-    await waitFor(() => expect(screen.queryByRole("list", { name: "Slip for Brave Otter" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Badge for Brave Otter" })).not.toBeInTheDocument());
   });
 
   it("has the honest line about Google", async () => {
