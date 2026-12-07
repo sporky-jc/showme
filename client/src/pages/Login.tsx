@@ -9,6 +9,7 @@ import type { DeviceKids, FamilyKid, KidLoginRefused } from "../api/types";
 import { useFeature } from "../features";
 import { loadGoogle } from "../googleScript";
 import { isParent } from "../grownUp";
+import { WAY_IN } from "../wayIn";
 import type { AppDispatch } from "../reducers/types";
 
 // Someone under 18 who pressed "I'm a grown-up" gets the same answer on
@@ -90,7 +91,7 @@ const waitFor = (seconds: number) => {
   return minutes === 1 ? "1 minute" : `${minutes} minutes`;
 };
 
-const I_FORGOT = "Ask your grown-up. They can see your slip on My kids, or get you a number.";
+const I_FORGOT = "Ask your grown-up. They can see your badge on My kids, or get you a number.";
 
 // "I forgot", on a kid's steps: says what to do, and takes nothing away
 function IForgot() {
@@ -228,7 +229,7 @@ function WaysIn({
   const sendCode = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    if (!code.trim()) return setSlipProblem("Type the code on your slip.");
+    if (!code.trim()) return setSlipProblem("Type the code on your badge.");
     setBusy(true);
     setSlipProblem(null);
     try {
@@ -366,7 +367,7 @@ function WaysIn({
     return (
       <form className="paper-signin__step" onSubmit={sendCode} noValidate>
         <p ref={top} tabIndex={-1}>
-          <label htmlFor="signin-code">Type the code on your slip</label>
+          <label htmlFor="signin-code">Type the code on your badge</label>
         </p>
         <input
           id="signin-code"
@@ -503,7 +504,7 @@ function WaysIn({
             <SlipPicture />
           </span>
           <span className="paper-signin__way-words">
-            <span id="signin-slip-name">I have my slip</span>
+            <span id="signin-slip-name">{WAY_IN.badge}</span>
             <span id="signin-slip-what" className="paper-signin__sub">
               The paper with your code on it
             </span>
@@ -533,7 +534,7 @@ function WaysIn({
             <SlipsPicture />
             <div>
               <h4 id="signin-new">New here?</h4>
-              <p>Sign up, add your kids, and print a slip for each.</p>
+              <p>Sign up, add your kids, and print a badge for each.</p>
             </div>
           </div>
           <button type="button" className="paper-btn paper-btn--action" onClick={imAGrownUp}>
@@ -666,7 +667,7 @@ function WaysIn({
           <p className="paper-signin__or">Someone else?</p>
           <div className="paper-signin__pair">
             <button type="button" className="paper-btn paper-btn--action" onClick={() => toStep("kid")}>
-              I&apos;m a kid
+              {WAY_IN.kid}
             </button>
             <button type="button" className="paper-btn" onClick={() => toStep("grownUp")}>
               I&apos;m a grown-up
@@ -691,7 +692,7 @@ function WaysIn({
               <KidPicture />
             </span>
             <span className="paper-signin__way-words">
-              <span id="signin-kid-name">I&apos;m a kid</span>
+              <span id="signin-kid-name">{WAY_IN.kid}</span>
               <span id="signin-kid-what" className="paper-signin__sub">
                 I want to write
               </span>

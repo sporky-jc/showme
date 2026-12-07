@@ -436,13 +436,13 @@ describe("a kid's account menu", () => {
     await openMenu();
     await userEvent.click(screen.getByRole("button", { name: "Forget me on this computer" }));
 
-    expect(screen.getByText("You will need your slip to get back in.")).toHaveFocus();
+    expect(screen.getByText("You will need your badge to get back in.")).toHaveFocus();
     expect(sent).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "Keep me" }));
     expect(sent).toEqual([]);
     expect(store.getState().user).toMatchObject({ id: "kid-1" });
-    expect(screen.queryByText("You will need your slip to get back in.")).not.toBeInTheDocument();
+    expect(screen.queryByText("You will need your badge to get back in.")).not.toBeInTheDocument();
     // Opened again, the menu starts from its first choices
     await openMenu();
     expect(screen.getByRole("button", { name: "Forget me on this computer" })).toBeInTheDocument();

@@ -1033,7 +1033,7 @@ describe("Write, for a kid", () => {
     );
     await typeAndSend();
 
-    expect(await screen.findByText("Your words are safe here. Sign in with your slip to keep going.")).toBeInTheDocument();
+    expect(await screen.findByText("Your words are safe here. Sign in with your badge to keep going.")).toBeInTheDocument();
     expect(await box()).toHaveValue("Leaves crunched under my boots.");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(openLogin).toHaveBeenCalledWith("slip");

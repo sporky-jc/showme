@@ -6,4 +6,5 @@ found after merge.
 
 | Pull request | Size | Audit A (plan) | Audit B (mockup) | Audit C (code) | After merge |
 |---|---|---|---|---|---|
-| The way in, part 1: "Who's here?" (`family-ways-in`) | Big | R1: 7 important, 4 nits, 1 older. R2: 4 important, 1 nit | R1: 5 important, 7 nits, 1 older. Restyle: 0 important, 4 nits, 4 older | Review: 2 important, 5 nits, 3 older. Accessibility: 0 important, 3 nits, 2 older | |
+| The way in, part 1: "Who's here?" (#355, merged) | Big | R1: 7 important, 4 nits, 1 older. R2: 4 important, 1 nit | R1: 5 important, 7 nits, 1 older. Restyle: 0 important, 4 nits, 4 older | Review: 2 important, 5 nits, 3 older. Accessibility: 0 important, 3 nits, 2 older | |
+| The way in, part 2: the slip is a sign-in badge (`family-ways-in-words`) | Big (one string in `backend/controllers`) | the same plan as part 1 | no screen layout change | Review: 0 important, 6 nits | |

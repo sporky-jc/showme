@@ -255,7 +255,7 @@ export const deviceKids = async (req: Request, res: Response) => {
   }
 };
 
-export const NOT_KNOWN = "This computer doesn't know you any more. Use your slip, or ask your grown-up.";
+export const NOT_KNOWN = "This computer doesn't know you any more. Use your badge, or ask your grown-up.";
 
 // POST /auth/tap: a kid tapped their name on a device that knows them
 export const tapName = async (req: Request, res: Response) => {

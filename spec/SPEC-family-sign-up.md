@@ -4,8 +4,8 @@ Status: approved by the owner on 2026-12-03 (fifth draft, after three rounds of 
 
 ## Objective
 
-A parent signs up with Google, adds their kid or kids, and gets a slip for
-each. The kid gets in alone, most days with one tap on their name, and
+A parent signs up with Google, adds their kid or kids, and gets a sign-in
+badge for each. The kid gets in alone, most days with one tap on their name, and
 writes as kids do today.
 
 - **Who it's for.** Kids in grades 4 to 7 are the audience. Their parents
@@ -49,12 +49,14 @@ One set of words for everyone, with no school in them.
 | What kids type first | code | "your code" | `Class.code` |
 | A kid's name | picked name | "your name" | `firstName` on a `kid` profile |
 | A kid's password | secret words | "your secret words" | `secret` on a `kid` profile |
-| The paper with all three | slip | "your slip" | — |
+| The paper with all three | sign-in badge ("badge" for short) | "your badge" | — |
 | The grown-up's help | a number for your kid | "a number from your grown-up" | a set-up number |
 | The device | this device | "this computer or tablet" | the device cookie |
 
-Kid-facing buttons: "I have my slip", "I have a number from my grown-up",
-"Let someone else write", "Forget me on this computer".
+Kid-facing buttons: "I'm a kid", "I have my badge", "I have a number
+from my grown-up", "Let someone else write", "Forget me on this computer".
+The home page's button is "Let's write", for kids and grown-ups alike.
+(The badge was called a slip until 2026-12-07; the owner renamed it.)
 
 The site's wording test (`client/src/wording.test.ts`) keeps banning "your
 teacher" and gains "your class" and "class code", in the first pull
@@ -90,22 +92,26 @@ becomes the My kids page.
   reach a parent when it matters (a worrying sentence, a paused family,
   a problem with the account). Nothing shows it to anyone but the owner.
 - An unknown Google account that didn't come through the sign-up page
-  stores nothing and reads: "No account yet. Grown-ups can sign up. Got a
-  slip? Tap 'I have my slip'."
+  stores nothing and reads: "No account yet. Grown-ups can sign up. Kids
+  with a badge: tap 'I'm a kid', then 'I have my badge'."
 - A Google account the site already knows is just signed in. Signing in
   or signing up never changes what an existing profile is: a student
   stays a student. If one of them is really a parent, the owner presses
   "This one is a parent" on the "Still signing in with Google" list,
   which also deletes the name held for them.
-- While any of today's Google students is still unmoved, the pop-up keeps
-  a plain link, "I sign in with Google", so they get in exactly as today
-  without pressing "I'm a grown-up".
+- The pop-up first asks "Who's here?": "I'm a kid" or "I'm a grown-up".
+  A grown-up then picks "Sign up" (the birth-year question first) or
+  "Sign in with Google" (never the year: that is how a returning grown-up,
+  the owner included, gets back in). A kid picks "I have my badge" or, for
+  today's Google students, "I use Google", so they get in exactly as
+  today, without the birth-year question.
 - A deleted account can't sign up again for 30 days. (Only a scrambled
   copy of its Google id is kept for that, then dropped.)
 - A grown-up who isn't an admin lands on My kids, sees Home, Gallery and
   My kids in the menu, and their sentences are refused by the server.
 - Google never offers itself: no One Tap, no automatic sign-in. Its button
-  shows, and its script loads, only after "I'm a grown-up" is pressed.
+  shows, and its script loads, only on a Google step: a grown-up's (after
+  the box is ticked, on sign-up) or a Google student's.
 
 ### My kids
 
@@ -116,7 +122,7 @@ On the page:
 - With no kids yet: one button, "Add a kid".
 - "Add a kid" makes a kid with a picked name and secret words. "Pick
   another name" works until that kid has signed in once.
-- Per kid: show the secret words, "New secret", print the slip, remove
+- Per kid: show the secret words, "New secret", print the badge, remove
   the kid.
 - The family's code, and "New code".
 - "Get a number for your kid" (below).
@@ -127,7 +133,7 @@ On the page:
   kid then asks for their secret words when their name is tapped. Off to
   start. For a kid who shares a device and wants their writing kept from
   a brother or sister.
-- "New secret", "New code" and removing a kid each warn first: "Old slips
+- "New secret", "New code" and removing a kid each warn first: "Old badges
   stop working."
 - Removing a kid and "Delete my account" take 7 days to happen, show as
   waiting on the page, and can be cancelled there. So a press made by
@@ -184,10 +190,11 @@ The ways in, easiest first:
    device already knows a kid of that family), then the number. Nobody
    types a secret word. "This is our device" is also how a grown-up sets
    a device up for the first time, from their own phone.
-3. **Your slip.** "I have my slip": the code, tap your name, type your
-   secret words. For a new device with no grown-up near.
+3. **Your badge.** "I'm a kid", then "I have my badge": the code, tap
+   your name, type your secret words. For a new device with no grown-up
+   near.
 
-After a kid's first slip sign-in on a device, one question:
+After a kid's first badge sign-in on a device, one question:
 **"Is this your family's computer or tablet?"**
 
 - "Yes, it's ours": the device knows the kid from now on.
@@ -205,7 +212,7 @@ While signed in, a kid's menu has:
 - Their whole picked name, so they can see whose notebook is open.
 - "Let someone else write": back to "Who's writing?". The device still
   knows them.
-- "Forget me on this computer": asks first ("You will need your slip to
+- "Forget me on this computer": asks first ("You will need your badge to
   get back in"), then removes them from this device only.
 
 Kids have no "Log out", and for a kid the server's log-out only ends the
@@ -215,10 +222,10 @@ themselves on a device; nobody can forget someone else from "Who's
 writing?".
 
 "I forgot", on the join screens: "Ask your grown-up. They can see your
-slip on My kids, or get you a number."
+badge on My kids, or get you a number."
 
 A kid can't look up their own secret words: only their grown-up can. A
-kid alone who has lost both the device and the slip waits for a grown-up's
+kid alone who has lost both the device and the badge waits for a grown-up's
 number, which a grown-up can get from any phone.
 
 What ends a kid's sign-ins on every device: "New secret", "Sign out on
@@ -269,7 +276,7 @@ So the owner is never the bottleneck:
   waiting; no new ones can arrive.) Every way in then tells a kid:
   "Writing is paused for now. Ask your grown-up." The grown-up can't add
   kids, renew secrets or get numbers while paused.
-- After unpausing, kids get in again with a slip or a number.
+- After unpausing, kids get in again with a badge or a number.
 
 ### Remove
 
@@ -290,15 +297,15 @@ So the owner is never the bottleneck:
   each home has its own code, and one home never sees another's names.
   The owner's My kids page lists those families (60 at most) and makes a
   new one when a student from a new home is moved. In the same sitting the owner gets a number, sets up the
-  student's device, and the slip goes home.
+  student's device, and the badge goes home.
 - The move keeps the same profile document, so sentences, likes and seen
   refreshers stay. It gives the profile a new app-made `kid-` id, a
   picked name and secret words; rewrites that id on the student's
   sentences (`GID` and `dayKey`); deletes email, last name and grade; and
   ends the student's sign-ins.
 - It is all or nothing, or safe to run again after a failure.
-- Afterwards the same Google account reads "No account yet... Got a
-  slip?", and no document holds the old Google id.
+- Afterwards the same Google account reads "No account yet... Kids
+  with a badge...", and no document holds the old Google id.
 - Until moved, a student signs in with Google exactly as today.
 - The owner's My kids page lists "Still signing in with Google".
 - Later, a tutoring student's own parent can't take over yet: handing a
@@ -317,7 +324,10 @@ So the owner is never the bottleneck:
 ## What V1 builds
 
 Each row is one small pull request into `staging` that leaves the site
-working. Everything is off unless the `classCodes` flag is on.
+working. The rows use the names as they were when each was built: since
+2026-12-07 the "slip" is the "sign-in badge", "I have my slip" is "I have
+my badge" (behind "I'm a kid"), and "I sign in with Google" is "I use
+Google" or "Sign in with Google". Everything is off unless the `classCodes` flag is on.
 
 | # | Id | What | Depends on |
 |---|---|---|---|
@@ -344,10 +354,10 @@ working. Everything is off unless the `classCodes` flag is on.
 
 ## Success criteria
 
-1. Signed out, a grown-up can sign up, add a kid and see that kid's slip,
+1. Signed out, a grown-up can sign up, add a kid and see that kid's badge,
    using only the site. (Checked by hand by the owner on staging: test
    accounts can't use Google.)
-2. With that slip alone, on a device that has never seen the site, the kid
+2. With that badge alone, on a device that has never seen the site, the kid
    reaches the Write page.
 3. A kid's profile holds a picked name, an app-made id, its family and its
    secret words, and no email, last name or grade. A parent's profile
@@ -401,7 +411,7 @@ working. Everything is off unless the `classCodes` flag is on.
 20. Two homes the owner looks after have different codes, and neither can
     list the other's names.
 15. The existing QA Wolf flows still pass, and new flows cover: a test
-    parent adds a kid and shows the secret; a kid joins with a slip; a
+    parent adds a kid and shows the secret; a kid joins with a badge; a
     kid joins with a number; two kids take turns on one device.
 
 ## Tech stack and commands
@@ -483,7 +493,7 @@ the risk:
   kids out everywhere after an ordinary lost connection. Anyone able to
   copy the cookie can already tap the name on that device.
 - **A kid can't see their own secret words.** A kid alone, with no device
-  that knows them and no slip, has to reach a grown-up.
+  that knows them and no badge, has to reach a grown-up.
 - **Wrong words still slow a kid's next try.** It can't lock a kid out,
   and a grown-up's number gets past it.
 - **Someone who knows a family's code can kill each number as it is
@@ -522,4 +532,4 @@ the risk:
    name or school in a sentence. Nothing in V1 changes that.
 
 Settled by the owner: a parent's email is stored and their name is not;
-kids get no "My slip"; My kids has no lock number in V1.
+kids get no "My badge"; My kids has no lock number in V1.

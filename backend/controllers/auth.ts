@@ -52,7 +52,7 @@ export const forSelf = <T extends object>(user: T): T => {
   return rest as T;
 };
 
-export const NO_ACCOUNT = "No account yet. Grown-ups can sign up. Got a slip? Tap 'I have my slip'.";
+export const NO_ACCOUNT = "No account yet. Grown-ups can sign up. Kids with a badge: tap 'I'm a kid', then 'I have my badge'.";
 export const TICK_THE_BOX = "Tick the box to say you are this child's parent or guardian.";
 export const DELETED_NOT_LONG_AGO = "This account was deleted. You can sign up again 30 days after that.";
 

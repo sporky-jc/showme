@@ -240,7 +240,7 @@ function AccountMenu({
           {kid && askingToForget && (
             <>
               <p ref={forgetQuestion} tabIndex={-1} className="paper-account__ask">
-                You will need your slip to get back in.
+                You will need your badge to get back in.
               </p>
               <button
                 type="button"
