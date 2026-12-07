@@ -192,6 +192,7 @@ match in the same pull request.
 |---|---|---|---|
 | 1 | A: the plan (fresh agent, doubt-driven) | 7 important: Write's and the navbar's `"slip"` way in were missing; a home "Sign in" would clash with the navbar's; a returning grown-up's sign-in wasn't kept apart from the birth year; the "same words" check couldn't catch a mismatch; "no edits" claims that can't hold; old words only half found; printed slips would go wrong. 4 nits: the hidden number door; two Google buttons in C; one pull request is big; say the spec changes. 1 older: the spec says Google loads only after "I'm a grown-up", but the Google link already loads it. | All 7 fixed in this plan (printed slips: the flag is off in production, so only staging test slips, reprinted). Nits: door drawn not built; C has one Google way; split offered as question 5; spec change said. Older: the spec line is reworded in the words pull request. |
 | 2 | A: fixes only (fresh agent) | 3 of 7 fixed. 4 important: no test that a kid signing in from `/write` stays there; the button constant and the server message weren't tied by one written-out string; two "no edits" rows would break if "slip" is renamed; three more "slip" strings on My kids. 1 nit: name the new test. | All 4 fixed in this plan after the round, and the nit taken. These last fixes are not audited: after 2 rounds it's the owner's call. |
+| B | B: the mockups (fresh accessibility auditor) | 5 important: "I forgot my badge" would match loose lookups for "I forgot" (B, C); C's "Sign in with my badge" would match the menu's "Sign in"; three steps replaced the pop-up's "Hi! Ready to write?" heading; the phone sheets had no Close; B's "Back" under 44px. 7 nits: white notes on the dim fail contrast (design notes only, never app text); the coral ring around the code is 2.8:1; "Start writing" reused on the number step; "Who's writing?" must stay a list; long words at 200% text on a 320px phone (A); C's long sheet needs today's scrolling. 1 older: "Sign in with Google" contains "Sign in", as today's link does. Its view: A is clearest for kids and grown-ups. | All 5 fixed on the canvas; the ring uses the darker coral token. The other nits are for the build. Fixes not audited again. |
 
 ## The owner's OKs
 
@@ -205,4 +206,4 @@ match in the same pull request.
   4. This goes before task 16b: yes.
   5. Two pull requests (layout; then words, the printed badge, the server
      messages and the spec): yes.
-- Mockup:
+- Mockup: 3 options at https://claude.ai/artifact/3FKErGocLrAoPqBNZMvVpV; waiting for the owner's pick.
