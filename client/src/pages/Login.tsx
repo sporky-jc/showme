@@ -494,7 +494,7 @@ function WaysIn({
         <button
           type="button"
           className="paper-btn paper-btn--action paper-signin__way"
-          aria-label="I have my slip"
+          aria-labelledby="signin-slip-name"
           aria-describedby="signin-slip-what"
           onClick={() => toStep("slipCode")}
         >
@@ -502,7 +502,7 @@ function WaysIn({
             <SlipPicture />
           </span>
           <span className="paper-signin__way-words">
-            I have my slip
+            <span id="signin-slip-name">I have my slip</span>
             <span id="signin-slip-what" className="paper-signin__sub">
               The paper with your code on it
             </span>
@@ -682,7 +682,7 @@ function WaysIn({
           <button
             type="button"
             className="paper-btn paper-btn--action paper-signin__who"
-            aria-label="I'm a kid"
+            aria-labelledby="signin-kid-name"
             aria-describedby="signin-kid-what"
             onClick={() => toStep("kid")}
           >
@@ -690,7 +690,7 @@ function WaysIn({
               <KidPicture />
             </span>
             <span className="paper-signin__way-words">
-              I&apos;m a kid
+              <span id="signin-kid-name">I&apos;m a kid</span>
               <span id="signin-kid-what" className="paper-signin__sub">
                 I want to write
               </span>
@@ -699,7 +699,7 @@ function WaysIn({
           <button
             type="button"
             className="paper-btn paper-signin__who paper-signin__who--grown-up"
-            aria-label="I'm a grown-up"
+            aria-labelledby="signin-grown-up-name"
             aria-describedby="signin-grown-up-what"
             onClick={() => toStep("grownUp")}
           >
@@ -707,7 +707,7 @@ function WaysIn({
               <GrownUpPicture />
             </span>
             <span className="paper-signin__way-words">
-              I&apos;m a grown-up
+              <span id="signin-grown-up-name">I&apos;m a grown-up</span>
               <span id="signin-grown-up-what" className="paper-signin__sub">
                 Set up my kids
               </span>
