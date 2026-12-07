@@ -183,6 +183,8 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);
     if (!kid) return;
+    // A live number ends too, so a lost tablet's number can't add it back
+    await endFamilyNumber(kid.classId);
     await Profile.updateOne({ _id: kid._id }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
     await answerFamilyOf(res, kid);
   } catch (error) {
@@ -190,8 +192,8 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
   }
 };
 
-// A family's live number stops working. "New secret", "New code" and (task
-// 17) pausing the family each end it.
+// A family's live number stops working. "New secret", "New code", "Sign
+// out on every device" and (task 17) pausing the family each end it.
 export const endFamilyNumber = (familyId: unknown) => Class.updateOne({ _id: familyId }, { $unset: { number: 1 } });
 
 export const renewKidSecret = async (req: Request, res: Response) => {

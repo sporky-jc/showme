@@ -200,7 +200,9 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
      all of one family, and skips the code then, with "Use a code".
   4. "Someone tried wrong numbers" goes away on "New code" or the next
      number.
-  5. "Sign out on every device" does not end a live number.
+  5. "Sign out on every device" does not end a live number. Changed by
+     the owner on 2026-12-07, after the security audit: it does end it,
+     so a lost tablet's number can't add the tablet back.
   6. The number is scrambled with the server's existing secret, the
      family's id mixed in.
   7. After "Just this once", when the hour is up, the kid types their

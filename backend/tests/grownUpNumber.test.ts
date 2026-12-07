@@ -161,13 +161,14 @@ describe("a grown-up gets a number", () => {
     expect((await myFamily(parent)).number).toEqual({ live: false, died: false });
   });
 
-  it("isn't ended by Sign out on every device", async () => {
+  it("ends with Sign out on every device, so a lost tablet's number can't add it back", async () => {
     const { parent, family } = await setUp();
-    const number = await numberFor(parent, family._id, "once", [FOX]);
+    const number = await numberFor(parent, family._id, "ours", [OTTER]);
 
-    await request(app).delete(`/Family/kids/${OTTER}/devices`).set("Cookie", sessionCookie(parent));
+    expect((await request(app).delete(`/Family/kids/${OTTER}/devices`).set("Cookie", sessionCookie(parent))).status).toBe(200);
 
-    expect((await useNumber({ number, code: CODE })).status).toBe(200);
+    expect((await useNumber({ number, code: CODE })).status).toBe(401);
+    expect((await myFamily(parent)).number).toEqual({ live: false, died: false });
   });
 });
 
