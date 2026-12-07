@@ -150,11 +150,14 @@ function KidCard({
   code,
   onFamily,
   onSaid,
+  onNumberEnded,
 }: {
   kid: MyKid;
   code: string;
   onFamily: (family: Family) => void;
   onSaid: (said: string) => void;
+  // "New secret" ends the family's number on the server: the page says so too
+  onNumberEnded: () => void;
 }) {
   const [secret, setSecret] = useState<string | null>(null);
   const [slip, setSlip] = useState<string | null>(null);
@@ -265,6 +268,7 @@ function KidCard({
             onYes={() =>
               press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
                 setSecret(data.secret);
+                onNumberEnded();
                 onSaid(`${kid.name} has new secret words.`);
               })
             }
@@ -331,12 +335,12 @@ const isNumber = (data: unknown): data is { number: string; until: string } =>
 function GetNumber({
   family,
   busy,
-  onFamily,
+  onNumber,
   onSaid,
 }: {
   family: Family;
   busy: boolean;
-  onFamily: (family: Family) => void;
+  onNumber: (number: NonNullable<Family["number"]>) => void;
   onSaid: (words: string) => void;
 }) {
   const [kind, setKind] = useState<"once" | "ours">("ours");
@@ -347,6 +351,7 @@ function GetNumber({
   const numberHeading = useRef<HTMLHeadingElement>(null);
   const boxHeading = useRef<HTMLHeadingElement>(null);
   const backToBox = useRef(false);
+  const firstKid = useRef<HTMLInputElement>(null);
   // The keyboard goes to the number when it shows, and back to the box after "Done"
   useEffect(() => {
     if (shown) numberHeading.current?.focus();
@@ -356,7 +361,13 @@ function GetNumber({
     }
   }, [shown]);
   // A number ended on the server ("New code", "Sign out on every device") goes from the page too
-  const live = family.number?.live === true;
+  // The clock, read now and every 30 seconds, so a number whose time is up goes
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(tick);
+  }, []);
+  const live = family.number?.live === true && Date.parse(family.number.until ?? "") > now;
   const showing = shown && (!family.number || live) ? shown : null;
 
   const pick = (id: string, on: boolean) =>
@@ -370,14 +381,17 @@ function GetNumber({
     event.preventDefault();
     if (busy || asking) return;
     const kids = family.kids.filter((kid) => picked.includes(kid.id));
-    if (kids.length === 0) return setProblem("Tick a kid.");
+    if (kids.length === 0) {
+      setProblem("Pick a kid.");
+      return firstKid.current?.focus();
+    }
     setAsking(true);
     setProblem(null);
     try {
       const { data } = await api.makeNumber(family._id, { kind, kidIds: kids.map((kid) => kid.id) });
       if (!isNumber(data)) throw new Error("Unexpected answer");
       setShown({ number: data.number, until: data.until, kind, names: together(kids.map((kid) => kid.name)) });
-      onFamily({ ...family, number: { live: true, until: data.until, died: false } });
+      onNumber({ live: true, until: data.until, died: false });
       onSaid("The number is ready.");
     } catch (error) {
       setProblem(whyFailed(error));
@@ -450,11 +464,15 @@ function GetNumber({
             </span>
           </label>
         </fieldset>
-        <fieldset className="paper-kids__choice paper-kids__choice--kids">
-          <legend>{kind === "once" ? "Which kid?" : "Which kids? (tick any)"}</legend>
-          {family.kids.map((kid) => (
+        <fieldset
+          className="paper-kids__choice paper-kids__choice--kids"
+          aria-describedby={problem ? `number-problem-${family._id}` : undefined}
+        >
+          <legend>{kind === "once" ? "Which kid?" : "Which kids? (pick any)"}</legend>
+          {family.kids.map((kid, index) => (
             <label key={kid.id} translate="no">
               <input
+                ref={index === 0 ? firstKid : undefined}
                 type={kidInput}
                 name={`number-kid-${family._id}`}
                 checked={picked.includes(kid.id)}
@@ -465,11 +483,11 @@ function GetNumber({
           ))}
         </fieldset>
         {problem && (
-          <p className="paper-review__failed" role="alert">
+          <p id={`number-problem-${family._id}`} className="paper-review__failed" role="alert">
             {problem}
           </p>
         )}
-        <button type="submit" className="paper-btn paper-kids__get" disabled={busy || asking}>
+        <button type="submit" className="paper-btn paper-kids__get" disabled={busy} aria-disabled={asking || undefined}>
           {asking ? "Getting a number…" : "Get a number"}
         </button>
       </form>
@@ -531,6 +549,9 @@ function MyKids() {
   }
 
   const replace = (family: Family) => setFamilies((old) => (old ?? []).map((f) => (f._id === family._id ? family : f)));
+  // Only the family's number changes, on the newest copy of the family
+  const setNumber = (id: string, number: (old: Family["number"]) => Family["number"]) =>
+    setFamilies((old) => (old ?? []).map((f) => (f._id === id ? { ...f, number: number(f.number) } : f)));
   const change = async (family: Family, ask: () => Promise<{ data: unknown }>, tell: (saved: Family) => string) => {
     setBusy(true);
     setFailed(null);
@@ -574,12 +595,19 @@ function MyKids() {
             </div>
           )}
 
-          {family.kids.length > 0 && <GetNumber family={family} busy={busy} onFamily={replace} onSaid={setSaid} />}
+          {family.kids.length > 0 && <GetNumber family={family} busy={busy} onNumber={(number) => setNumber(family._id, () => number)} onSaid={setSaid} />}
 
           {family.kids.length > 0 && (
             <ul className="paper-kids__list">
               {family.kids.map((kid) => (
-                <KidCard key={kid.id} kid={kid} code={family.code} onFamily={replace} onSaid={setSaid} />
+                <KidCard
+                  key={kid.id}
+                  kid={kid}
+                  code={family.code}
+                  onFamily={replace}
+                  onSaid={setSaid}
+                  onNumberEnded={() => setNumber(family._id, (old) => ({ live: false, died: old?.died ?? false }))}
+                />
               ))}
             </ul>
           )}

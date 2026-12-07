@@ -931,6 +931,59 @@ describe("Login, with the classCodes feature on", () => {
       expect(onHide).not.toHaveBeenCalled();
     });
 
+    it("a device that knows kids of more than one family still asks for the code", async () => {
+      renderWays((config) =>
+        config.url === "/auth/device" && config.method === "get"
+          ? { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: false }] } }
+          : undefined
+      );
+      await screen.findByText("Who's writing?");
+      await toNumber();
+
+      expect(screen.getByLabelText("Type your family code")).toBeInTheDocument();
+    });
+
+    it("a code of only dashes or spaces counts as no code", async () => {
+      renderWays();
+      await toNumber();
+      await userEvent.type(screen.getByLabelText("Type your family code"), "- -");
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Type the family code.");
+    });
+
+    it("Back after a wrong number leaves the old message behind", async () => {
+      renderWays((config) =>
+        config.url === "/auth/number" ? { status: 401, data: { message: "That number didn't work. Ask your grown-up for a new one." } } : undefined
+      );
+      await toNumber();
+      await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+      await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482931");
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+      await screen.findByRole("alert");
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Type your family code")).not.toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("says what to do if the names can't be loaded after a number for several kids", async () => {
+      let asked = 0;
+      renderWays((config) => {
+        if (config.url === "/auth/device" && config.method === "get") return asked++ === 0 ? { status: 200, data: { kids: [] } } : 500;
+        if (config.url === "/auth/number") return { status: 200, data: { whoIsWriting: true } };
+        return undefined;
+      });
+      await toNumber();
+      await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+      await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482913");
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("You're set up. Close this and open it again to see your names.");
+    });
+
     it("goes back one step at a time", async () => {
       renderWays();
       await toNumber();

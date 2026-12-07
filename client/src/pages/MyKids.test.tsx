@@ -216,7 +216,7 @@ describe("My kids", () => {
   });
 
   describe("Get a number", () => {
-    const until = "2026-12-07T21:42:00.000Z";
+    const until = new Date(Date.now() + 30 * 60_000).toISOString();
     const time = new Date(until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     const two = family([otter, fox]);
     const numberFor = (config: InternalAxiosRequestConfig): Outcome | undefined =>
@@ -238,7 +238,7 @@ describe("My kids", () => {
 
       fireEvent.click(within(form).getByRole("button", { name: "Get a number" }));
 
-      expect(await within(form).findByRole("alert")).toHaveTextContent("Tick a kid.");
+      expect(await within(form).findByRole("alert")).toHaveTextContent("Pick a kid.");
       expect(sent()).toEqual([]);
     });
 
@@ -314,6 +314,35 @@ describe("My kids", () => {
 
       expect(await within(form).findByRole("alert")).toHaveTextContent("Your family is paused.");
       expect(screen.queryByRole("heading", { name: /Number for/ })).not.toBeInTheDocument();
+    });
+
+    it("New secret, New code or Sign out on every device ends the number on the page too", async () => {
+      renderKids(
+        (config) =>
+          numberFor(config) ??
+          (config.method === "post" && config.url === "/Family/kids/kid-1/secret" ? { status: 200, data: { secret: "sun jet pond" } } : undefined),
+        { status: 200, data: [two] }
+      );
+      const form = await box();
+      fireEvent.click(within(form).getByRole("checkbox", { name: "Brave Otter" }));
+      fireEvent.click(within(form).getByRole("button", { name: "Get a number" }));
+      await screen.findByRole("heading", { name: "Number for Brave Otter" });
+
+      const otterCard = await card("Brave Otter");
+      fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret for Brave Otter" }));
+      fireEvent.click(await within(otterCard).findByRole("button", { name: "New secret for Brave Otter" }));
+      fireEvent.click(within(otterCard).getByRole("button", { name: "Yes, new secret" }));
+
+      await waitFor(() => expect(screen.queryByRole("heading", { name: "Number for Brave Otter" })).not.toBeInTheDocument());
+      expect(screen.queryByText(`A number works until ${time}.`)).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Get a number for your kid" })).toBeInTheDocument();
+    });
+
+    it("says nothing about a number once its time is up", async () => {
+      renderKids(undefined, { status: 200, data: [{ ...two, number: { live: true, until: "2020-01-01T00:00:00.000Z", died: false } }] });
+
+      await box();
+      expect(screen.queryByText(/A number works until/)).not.toBeInTheDocument();
     });
 
     it("has no box for a family with no kids yet", async () => {

@@ -307,7 +307,8 @@ function WaysIn({
   };
   const sendNumberCode = (event: FormEvent) => {
     event.preventDefault();
-    if (!code.trim()) return setSlipProblem("Type the family code.");
+    // A code is letters and digits: dashes and spaces alone are no code
+    if (!/[a-z0-9]/i.test(code)) return setSlipProblem("Type the family code.");
     setWithCode(true);
     toStep("number");
   };
@@ -324,10 +325,15 @@ function WaysIn({
         // A number for several kids: the device knows them now, and each
         // taps their name on "Who's writing?"
         const { data: device } = await fetchDeviceKids().catch(() => ({ data: { kids: [] } as DeviceKids }));
-        setKnown(Array.isArray(device?.kids) ? device.kids : []);
+        const names = Array.isArray(device?.kids) ? device.kids : [];
+        setKnown(names);
         setOneFamily(device?.oneFamily === true);
         setBusy(false);
-        return toStep("start");
+        toStep("start");
+        // The number is used up and the device knows them, but the names
+        // didn't come: opening the pop-up again asks for them again
+        if (!names.length) setSlipProblem("You're set up. Close this and open it again to see your names.");
+        return;
       }
       await onKid();
     } catch (error) {
@@ -388,7 +394,7 @@ function WaysIn({
   };
 
   const backTo = (to: Step) => (
-    <button type="button" className="paper-signin__later" onClick={() => setStep(to)}>
+    <button type="button" className="paper-signin__later" onClick={() => toStep(to)}>
       Back
     </button>
   );
@@ -501,7 +507,7 @@ function WaysIn({
           onChange={(event) => setNumber(event.target.value)}
         />
         {slipAlert}
-        <button type="submit" className="paper-btn paper-btn--action" disabled={busy}>
+        <button type="submit" className="paper-btn paper-btn--action" aria-disabled={busy || undefined}>
           Start writing
         </button>
         {!withCode && (
