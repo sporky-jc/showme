@@ -236,8 +236,17 @@ describe("Login, with the classCodes feature on", () => {
     );
     return { requests, onHide };
   };
-  const answerYear = async (year: string) => {
+  // The grown-up's two ways: Sign up (the year first), or Sign in with Google
+  const toSignUp = async () => {
     await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign up" }));
+  };
+  const toGoogle = async () => {
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
+  };
+  const answerYear = async (year: string) => {
+    await toSignUp();
     await userEvent.type(screen.getByLabelText("What year were you born?"), year);
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
   };
@@ -247,12 +256,16 @@ describe("Login, with the classCodes feature on", () => {
 
   beforeEach(() => window.localStorage.clear());
 
-  it("keeps the greeting and Not now, and shows no Google until it is asked for", async () => {
+  it("keeps the greeting and Not now, asks who's here, and shows no Google until it is asked for", async () => {
     const { onHide } = renderWays();
 
     expect(screen.getByRole("dialog", { name: "Hi! Ready to write?" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "I'm a grown-up" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "I sign in with Google" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Who's here?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I'm a kid" })).toHaveAccessibleDescription("I want to write");
+    expect(screen.getByRole("button", { name: "I'm a grown-up" })).toHaveAccessibleDescription("Set up my kids");
+    // The ways in for each come on the next step, not here
+    expect(screen.queryByRole("button", { name: /Google/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "I have my slip" })).not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(google.accounts.id.initialize).not.toHaveBeenCalled();
     expect(google.accounts.id.prompt).not.toHaveBeenCalled();
@@ -264,7 +277,7 @@ describe("Login, with the classCodes feature on", () => {
   it("asks a grown-up what year they were born before anything else", async () => {
     renderWays();
 
-    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await toSignUp();
 
     expect(screen.getByLabelText("What year were you born?")).toBeInTheDocument();
     expect(google.accounts.id.initialize).not.toHaveBeenCalled();
@@ -273,7 +286,7 @@ describe("Login, with the classCodes feature on", () => {
 
   it.each([["85"], ["abcd"], ["1850"], [String(thisYear + 1)], [""]])("asks again for the year %j", async (year) => {
     renderWays();
-    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await toSignUp();
     if (year) await userEvent.type(screen.getByLabelText("What year were you born?"), year);
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
 
@@ -303,17 +316,39 @@ describe("Login, with the classCodes feature on", () => {
     window.localStorage.setItem("showme.askAGrownUpUntil", String(Date.now() + 60_000));
     renderWays();
 
-    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await toSignUp();
 
     expect(screen.getByText("Ask a grown-up to sign you up.")).toBeInTheDocument();
     expect(screen.queryByLabelText("What year were you born?")).not.toBeInTheDocument();
+  });
+
+  it("lets a grown-up sign in with Google with no year asked, even on a device that told someone to ask a grown-up", async () => {
+    window.localStorage.setItem("showme.askAGrownUpUntil", String(Date.now() + 60_000));
+    renderWays();
+
+    await toGoogle();
+
+    expect(screen.queryByLabelText("What year were you born?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ask a grown-up to sign you up.")).not.toBeInTheDocument();
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+  });
+
+  it("shows a grown-up their two ways, with Sign up the one coral button", async () => {
+    renderWays();
+    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+
+    expect(screen.getByRole("heading", { name: "For grown-ups" })).toHaveFocus();
+    const coral = screen.getAllByRole("button").filter((button) => button.classList.contains("paper-btn--action"));
+    expect(coral.map((button) => button.textContent)).toEqual(["Sign up"]);
+    expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeInTheDocument();
+    expect(google.accounts.id.initialize).not.toHaveBeenCalled();
   });
 
   it("asks the year again once the day is up", async () => {
     window.localStorage.setItem("showme.askAGrownUpUntil", String(Date.now() - 1));
     renderWays();
 
-    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
+    await toSignUp();
 
     expect(screen.getByLabelText("What year were you born?")).toBeInTheDocument();
   });
@@ -354,13 +389,15 @@ describe("Login, with the classCodes feature on", () => {
     expect(document.querySelector(".paper-signin__google")).toBeNull();
   });
 
-  it("signs in someone the site knows through I sign in with Google, sending no sign-up", async () => {
+  it("signs in a Google student through I'm a kid, then I use Google, sending no sign-up", async () => {
     const student = { role: "googleStudent", isAdmin: false, firstName: "Ada" };
     const { requests } = renderWays((config) =>
       config.url === "/auth" ? { status: 200, data: { user: student } } : config.url === "/Login" ? { status: 200, data: student } : undefined
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await userEvent.click(screen.getByRole("button", { name: "I'm a kid" }));
+    await userEvent.click(screen.getByRole("button", { name: "I use Google" }));
+    expect(screen.queryByLabelText("What year were you born?")).not.toBeInTheDocument();
     await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
     expect(google.accounts.id.prompt).not.toHaveBeenCalled();
     await googleSays();
@@ -377,7 +414,7 @@ describe("Login, with the classCodes feature on", () => {
       config.url === "/auth" ? { status: 200, data: { user } } : config.url === "/Login" ? { status: 200, data: user } : undefined
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await toGoogle();
     await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
     await googleSays();
 
@@ -388,7 +425,7 @@ describe("Login, with the classCodes feature on", () => {
     const line = "No account yet. Grown-ups can sign up. Got a slip? Tap 'I have my slip'.";
     const { onHide } = renderWays((config) => (config.url === "/auth" ? { status: 404, data: { message: line } } : undefined));
 
-    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await toGoogle();
     await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
     await googleSays();
 
@@ -400,23 +437,32 @@ describe("Login, with the classCodes feature on", () => {
   it("says so plainly when the sign-in can't reach us", async () => {
     renderWays((config) => (config.url === "/auth" ? "offline" : undefined));
 
-    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
+    await toGoogle();
     await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
     await googleSays();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn't work.");
   });
 
-  it("goes back to the start from any step", async () => {
+  it("goes back one step at a time, to where each step came from", async () => {
     renderWays();
+    const back = () => userEvent.click(screen.getByRole("button", { name: "Back" }));
 
-    await userEvent.click(screen.getByRole("button", { name: "I'm a grown-up" }));
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("button", { name: "I'm a grown-up" })).toBeInTheDocument();
+    await toSignUp();
+    await back();
+    expect(screen.getByRole("heading", { name: "For grown-ups" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
+    await back();
+    expect(screen.getByRole("heading", { name: "For grown-ups" })).toBeInTheDocument();
+    await back();
+    expect(screen.getByRole("heading", { name: "Who's here?" })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "I sign in with Google" }));
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("button", { name: "I sign in with Google" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "I'm a kid" }));
+    await userEvent.click(screen.getByRole("button", { name: "I use Google" }));
+    await back();
+    expect(screen.getByRole("heading", { name: "How do you get in?" })).toBeInTheDocument();
+    await back();
+    expect(screen.getByRole("heading", { name: "Who's here?" })).toBeInTheDocument();
   });
 
   // A kid's way in: the code on their slip, their picked name, their words
@@ -430,20 +476,50 @@ describe("Login, with the classCodes feature on", () => {
       if (config.url === "/Login") return { status: 200, data: { firstName: "Brave Otter", role: "kid" } };
       return undefined;
     };
-    const typeCode = async (code = "abcd 2345") => {
+    const toSlip = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "I'm a kid" }));
       await userEvent.click(screen.getByRole("button", { name: "I have my slip" }));
+    };
+    const typeCode = async (code = "abcd 2345") => {
+      await toSlip();
       await userEvent.type(screen.getByLabelText("Type the code on your slip"), code);
       await userEvent.click(screen.getByRole("button", { name: "Next" }));
     };
     const bodyOf = (config?: InternalAxiosRequestConfig) => JSON.parse(String(config?.data));
 
-    it("is the one coral button on the first screen", () => {
+    const corals = () => screen.getAllByRole("button").filter((button) => button.classList.contains("paper-btn--action"));
+
+    it("I'm a kid is the one coral button on the first screen, right after Close", () => {
       renderWays();
 
-      const coral = screen.getAllByRole("button").filter((button) => button.classList.contains("paper-btn--action"));
-      expect(coral).toHaveLength(1);
-      expect(coral[0]).toHaveAccessibleName("I have my slip");
-      expect(screen.getAllByRole("button")[1]).toBe(coral[0]); // right after Close
+      expect(corals()).toHaveLength(1);
+      expect(corals()[0]).toHaveAccessibleName("I'm a kid");
+      expect(screen.getAllByRole("button")[1]).toBe(corals()[0]);
+    });
+
+    it("then I have my slip is the one coral button, with the kid's other ways in", async () => {
+      renderWays();
+      await userEvent.click(screen.getByRole("button", { name: "I'm a kid" }));
+
+      expect(screen.getByRole("heading", { name: "How do you get in?" })).toHaveFocus();
+      expect(corals()).toHaveLength(1);
+      expect(corals()[0]).toHaveAccessibleName("I have my slip");
+      expect(corals()[0]).toHaveAccessibleDescription("The paper with your code on it");
+      expect(screen.getByRole("button", { name: "I use Google" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "I forgot" })).toBeInTheDocument();
+      expect(google.accounts.id.initialize).not.toHaveBeenCalled();
+    });
+
+    it("a kid who signs in from the Write page stays there", async () => {
+      const { onHide } = renderWays(family, "/write");
+      await typeCode();
+      await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+      await userEvent.type(screen.getByLabelText(/Type your secret words/), "red kite river");
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+      await userEvent.click(await screen.findByRole("button", { name: "No, it's at school or a library" }));
+
+      await waitFor(() => expect(onHide).toHaveBeenCalled());
+      expect(screen.getByTestId("where")).toHaveTextContent("/write");
     });
 
     it("asks for the code, then shows the family's names in two columns", async () => {
@@ -471,7 +547,7 @@ describe("Login, with the classCodes feature on", () => {
 
     it("asks for a code before sending anything", async () => {
       const { requests } = renderWays(family);
-      await userEvent.click(screen.getByRole("button", { name: "I have my slip" }));
+      await toSlip();
       await userEvent.click(screen.getByRole("button", { name: "Next" }));
 
       expect(screen.getByRole("alert")).toHaveTextContent("Type the code on your slip.");
@@ -513,7 +589,7 @@ describe("Login, with the classCodes feature on", () => {
 
     it("\"I forgot\" says what to do, on the code step and the words step", async () => {
       renderWays(family);
-      await userEvent.click(screen.getByRole("button", { name: "I have my slip" }));
+      await toSlip();
       await userEvent.click(screen.getByRole("button", { name: "I forgot" }));
       expect(screen.getByRole("status")).toHaveTextContent(
         "Ask your grown-up. They can see your slip on My kids, or get you a number."
@@ -534,6 +610,8 @@ describe("Login, with the classCodes feature on", () => {
       expect(screen.getByText("Tap your name")).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Back" }));
       expect(screen.getByLabelText("Type the code on your slip")).toHaveValue("abcd 2345");
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(screen.getByRole("heading", { name: "How do you get in?" })).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Back" }));
       expect(screen.getByRole("button", { name: "I'm a grown-up" })).toBeInTheDocument();
     });
@@ -646,7 +724,10 @@ describe("Login, with the classCodes feature on", () => {
         expect(names).toHaveClass("paper-signin__names");
         expect(screen.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "I have my slip" })).toHaveClass("paper-btn--action");
+        // Then someone else's way in, the same two as on any device
+        expect(screen.getByText("Someone else?")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "I'm a kid" })).toHaveClass("paper-btn--action");
+        expect(screen.getByRole("button", { name: "I'm a grown-up" })).toBeInTheDocument();
         // Nobody can forget another kid from here
         expect(screen.queryByRole("button", { name: /forget/i })).not.toBeInTheDocument();
       });
@@ -709,7 +790,7 @@ describe("Login, with the classCodes feature on", () => {
 
         expect(await screen.findByText("Who's writing?")).toBeInTheDocument();
         expect(screen.queryByLabelText("Type the code on your slip")).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "I have my slip" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "I'm a kid" })).toBeInTheDocument();
       });
     });
 

@@ -5478,3 +5478,255 @@ html.paper-film-open {
 .paper-account__name {
   overflow-wrap: break-word;
 }
+
+/* ---- The pop-up's first steps: "Who's here?", then a kid's or a grown-up's
+   ways in (Login.tsx). Each way has a small picture beside its words. ---- */
+
+.paper-signin__ask {
+  margin: 4px 0 0;
+  align-self: flex-start;
+  font-family: var(--paper-font-display);
+  font-weight: 800;
+  font-size: 1.4rem; /* large text: the violet and teal read at 3:1 and more */
+  color: var(--paper-brand);
+}
+
+.paper-signin__ask:focus {
+  outline: none;
+}
+
+.paper-signin__ask--grown-up {
+  color: var(--paper-frame-teal-shadow);
+}
+
+/* The big buttons: a picture, then the words, then a smaller line */
+.paper-signin__step .paper-signin__who,
+.paper-signin__step .paper-signin__way {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 12px 16px;
+  text-align: left;
+}
+
+.paper-signin__step .paper-signin__who {
+  min-height: 96px;
+  font-size: 1.5rem;
+}
+
+.paper-signin__step .paper-signin__way {
+  min-height: 64px;
+}
+
+.paper-signin__step .paper-signin__who--grown-up {
+  box-shadow: inset 0 0 0 3px var(--paper-frame-teal), 0 6px 0 var(--paper-frame-teal-shadow);
+}
+
+.paper-signin__way-words {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.paper-signin__sub {
+  font-family: var(--paper-font-body);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.paper-signin__pic {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  font-family: var(--paper-font-body);
+  font-weight: 800;
+  font-size: 1.3rem;
+}
+
+.paper-signin__pic--kid {
+  background: var(--paper-white);
+  box-shadow: 0 0 0 2px var(--paper-ink);
+}
+
+.paper-signin__pic--grown-up {
+  background: var(--paper-done-bg);
+}
+
+.paper-signin__pic--slip {
+  width: 84px;
+  height: 66px;
+  background: var(--paper-turn-bg);
+}
+
+.paper-signin__pic--google {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--paper-retry-bg);
+  color: var(--paper-retry-ink);
+}
+
+/* Where there isn't room (a small phone, big text), the picture goes above
+   the words, so no word is squeezed */
+@media (max-width: 380px) {
+  .paper-signin__step .paper-signin__who,
+  .paper-signin__step .paper-signin__way {
+    flex-wrap: wrap;
+  }
+}
+
+/* The pictures' colors */
+.paper-pic__paper {
+  fill: var(--paper-white);
+  stroke: var(--paper-ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.paper-pic__lines {
+  fill: none;
+  stroke: var(--paper-sense-hear);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.paper-pic__pencil {
+  fill: none;
+  stroke: var(--paper-sun);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.paper-pic__heart {
+  fill: var(--paper-action);
+}
+
+.paper-pic__code {
+  fill: none;
+  stroke: var(--paper-action-shadow);
+  stroke-width: 3;
+}
+
+.paper-pic__code-line {
+  fill: none;
+  stroke: var(--paper-action-shadow);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.paper-pic__tape {
+  fill: var(--paper-frame-sun);
+  opacity: 0.85;
+}
+
+/* A grown-up's two ways, each on a panel of its own */
+.paper-signin__panel {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 22px;
+  text-align: left;
+}
+
+.paper-signin__panel--new {
+  background: var(--paper-turn-bg);
+}
+
+.paper-signin__panel--back {
+  background: var(--paper-fyi-bg);
+}
+
+.paper-signin__panel-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.paper-signin__panel-top svg {
+  flex: none;
+}
+
+.paper-signin__panel h4 {
+  margin: 0;
+  font-family: var(--paper-font-display);
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+
+.paper-signin__panel .paper-btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.paper-signin__panel .paper-btn:not(.paper-btn--action) {
+  box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
+}
+
+.paper-signin__g {
+  color: var(--paper-retry-ink);
+  font-family: var(--paper-font-body);
+}
+
+/* On a device that knows kids: "Someone else?" between two lines, then the
+   same two ways in, side by side. One in a row when they don't fit. */
+.paper-signin__or {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.paper-signin__or::before,
+.paper-signin__or::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: var(--paper-edge);
+}
+
+.paper-signin__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.paper-signin__pair .paper-btn {
+  width: 100%;
+  min-width: 0;
+}
+
+.paper-signin__pair .paper-btn:not(.paper-btn--action) {
+  box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
+}
+
+/* "Who's writing?": each name under a letter in a colored circle */
+.paper-signin__names--known .paper-btn {
+  flex-direction: column;
+  gap: 8px;
+  min-height: 112px;
+}
+
+.paper-signin__initial {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+  color: var(--paper-ink);
+}
+
+.paper-signin__initial--0 { background: var(--paper-sense-see); }
+.paper-signin__initial--1 { background: var(--paper-sense-hear); }
+.paper-signin__initial--2 { background: var(--paper-sense-feel); }
+.paper-signin__initial--3 { background: var(--paper-sense-smell); }
