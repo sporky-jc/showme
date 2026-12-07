@@ -21,7 +21,7 @@ const MISLEADING = [
   /your class/i,
   /class code/i,
   // The paper a kid gets in with is their sign-in badge, not a slip
-  /\b(your|my|a|this|old|print|the) slips?\b/i,
+  /\b(your|my|their|a|this|old|print|the) slips?\b/i,
   /\bslips? (for|is ready)\b/i,
 ];
 

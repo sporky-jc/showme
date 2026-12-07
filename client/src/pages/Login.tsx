@@ -667,7 +667,7 @@ function WaysIn({
           <p className="paper-signin__or">Someone else?</p>
           <div className="paper-signin__pair">
             <button type="button" className="paper-btn paper-btn--action" onClick={() => toStep("kid")}>
-              I&apos;m a kid
+              {WAY_IN.kid}
             </button>
             <button type="button" className="paper-btn" onClick={() => toStep("grownUp")}>
               I&apos;m a grown-up
