@@ -211,4 +211,4 @@ before any screen uses it (as tasks 4 and 5 came before 12 and 13).
      secret words or gets a new number.
   The plan was written before the new way in (#355, #356); 16b's screen
   lines above were brought up to the new layout after this OK.
-- Mockup (16b):
+- Mockup (16b): 2026-12-07, in the chat: A, one box for the family ("this design works"), after seeing it with five kids. Canvas: https://claude.ai/artifact/64hnbw5oqQVDCcd2fLtNsZ
