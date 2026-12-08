@@ -122,3 +122,8 @@ with the owner's words.
   "not-teacher": either is right). To the hosted model: 51 → 55 of 484
   (11%). Unchanged: 0 wrong approvals, 0 missed worries, 2 good sentences
   sent back, 0 wrong tips, 0 sent to a teacher with no need.
+
+After the review's fixes (run 47991644317): the same four rows, plus #430
+(both say the grammar is wrong, the first alone says off topic), now go to
+the hosted model for the topic before a tip. To the hosted model: 51 → 56
+of 484 (11.6%, under Checkpoint A's 1 in 8). Everything else unchanged.
