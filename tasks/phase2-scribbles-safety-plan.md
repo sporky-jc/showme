@@ -243,6 +243,16 @@ that).
 - **A5 (5):** pause stops the models and the keeper keeps running
   (recommended), or the line keeps running and the page's words change.
 - **Model down (6):** the 5-minute rule and its known limits above.
+- **Nits from round 2, as built unless the owner says otherwise:**
+  - 5: the wait clocks keep running while paused. After an hour's pause a
+    split worry is sent back with the teacher told, without the hosted
+    check.
+  - 3: play only about named children ("Emma hit Liam with a snowball"),
+    when both models worry, goes to a teacher without the "is it real?"
+    question.
+  - 3: a trick or unkind sentence the rules held, only about a named child,
+    with the first model not saying "unkind", also moves from sent back to
+    a teacher.
 - **Scans:** eight "scan changes" at low, one per branch. Each asks its own
   Yes/No unless the OK says "run the scans".
 
@@ -251,6 +261,7 @@ that).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | The plan, a fresh agent, doubt-driven | 7 important: 1's cited test didn't exist and its guard would have changed the rules; 3's "else a teacher" really fell through to "is it real?", and its Check in count would disagree with the page; 4 would loop on decided records; 5 would hide a worrying phrase written during a pause; 6's one-hour rule didn't fix its own case and would leave a worry waiting. Nits on every pull request. Older: "I felt like crying" counts as a simile; a full VM outage already leaves a worry waiting; the worker's limit is counted per server. | All 7 fixed in the plan above: 1 uses a hosted-only guard; 3 goes straight to a teacher and leaves Check in alone; 4 re-opens only replaced records; 5 stops only the models; 6 uses a 5-minute rule and always counts for worried versions. Nits taken: dead play code deleted, pinned tests listed, simile rules made exact, branch order, test names. Round 2 checks these fixes. |
+| A2 | Round 2, a fresh agent, the fixes only | 7 of 7 fixed; no fix breaks the list. 8 nits. | Taken into the build: 5's pause check sits before work is claimed, and the comments in `watch.ts` are updated; 6's test saves the other answer first and leaves the hosted test alone; 3's count test already exists (`lineSuggestion.test.ts:136`), so none is added; 1's card may show a higher "details hidden" count. For the owner, under the choices: clocks during a pause (5), play only about named children (3), rules-held unkind or trick sentences (3). |
 
 ## The owner's OKs
 
