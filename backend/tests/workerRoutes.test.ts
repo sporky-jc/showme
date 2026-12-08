@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import mongoose from "mongoose";
 import request from "supertest";
 import app from "../app.js";
 import { ReviewLine, enterLine, hashShow } from "../models/reviewLine.js";
@@ -28,6 +29,15 @@ const waiting = async (show = "Clothes carpeted the floor.") => {
   await line.save();
   return { sentence, line };
 };
+
+// The first model just read another sentence: it's working, so a failed
+// try counts (models/reviewLine.ts, recordFailure)
+const firstModelWorks = () =>
+  ReviewLine.create({
+    sentence: new mongoose.Types.ObjectId(),
+    showHash: "0".repeat(64),
+    answers: [{ reader: "first", question: "welfare", model: GEMMA, questionVersion: WELFARE, answer: "no", at: new Date() }],
+  });
 
 beforeEach(() => vi.stubEnv("WORKER_KEY", KEY));
 afterEach(() => vi.unstubAllEnvs());
@@ -151,6 +161,7 @@ describe("here are answers", () => {
 
   it("reads the model's reply strictly: anything not in the exact form is a failed try, never an answer", async () => {
     const { line } = await waiting();
+    await firstModelWorks();
     const res = await asWorker("/worker/answers", {
       answers: [
         welfare(line, { raw: "maybe" }),
@@ -192,8 +203,21 @@ describe("here are answers", () => {
     expect(res.body.results[0].result).toBe("stale");
   });
 
+  it("a model that answers nothing readable for any sentence blames none of them", async () => {
+    const lines = [];
+    for (let i = 0; i < 3; i++) lines.push((await waiting(`Clothes carpeted floor number ${i}.`)).line);
+    const res = await asWorker("/worker/answers", { answers: lines.map((line) => welfare(line, { raw: "" })) });
+    expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "invalid"]);
+    for (const line of lines) {
+      const stored = await ReviewLine.findById(line._id).lean();
+      expect(stored?.failedTries?.first).toBe(0);
+      expect(stored?.state).toBe("waiting");
+    }
+  });
+
   it("counts a failure against that reader", async () => {
     const { line } = await waiting();
+    await firstModelWorks();
     await asWorker("/worker/answers", { failures: [{ line: String(line._id), reader: "first" }] });
     expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(1);
   });
