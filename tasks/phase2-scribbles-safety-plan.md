@@ -267,7 +267,8 @@ that).
 | C2 | Code, #376 (play) | 0 important; 3 nits; 1 older | Nits taken: comments, the spec's row, one more test. |
 | C4 | Code, #377 (same words) | 0 important; nits; 3 older | Nits taken: an old decision is cleared on re-entry. |
 | C1 | Code, #378 (hiding), 2 rounds | R1: 2 important (a first name after a title was hidden; any long number held the sentence back). R2: both fixed; nits | Fixed with tests; date check holds back less. |
-| C6 | Code, model down, round 1 | 1 important: the rule also caught time-outs the worker already holds back, so a sentence a model times out on would never be sent back | The rule now applies only to a reply that comes but can't be read. Round 2 running. |
+| C6 | Code, model down, round 1 | 1 important: the rule also caught time-outs the worker already holds back, so a sentence a model times out on would never be sent back | The rule now applies only to a reply that comes but can't be read. |
+| C6 | Code, model down, round 2 | Round 1's fix confirmed. 1 important: the worker asks a stuck sentence first and reads the others after, so on a quiet line the sentence never reached 3 tries | Each try's time is kept; an unreadable reply counts when the model has read another sentence since the last try. Round 3 (this fix only) running. |
 
 ## The owner's OKs
 
@@ -284,11 +285,12 @@ that).
 
 ## Where it stands (8 December, evening)
 
-- Draft pull requests: #374 (8), #375 (7), #376 (2), #377 (4), #378 (1).
+- Draft pull requests: #374 (8), #375 (7), #376 (2), #377 (4), #378 (1),
+  #379 (6).
   Each waits for its "scan changes" at low. The first scan's Yes/No got no
   answer, so none has run. No `qa-wolf` label on any.
-- 6 (`claude/model-down-blames-no-one`): built, round 2 of its code audit
-  running, not pushed yet.
+- 6 (#379): round 3 of its code audit, a check of the round 2 fix, is
+  running.
 - **5 (pause) is parked for the owner.** `spec/SPEC-line-testing.md` says
   the old reviewer is paused from the Teacher page during line tests and
   class week, while the line keeps running (the owner, 28 November). If
