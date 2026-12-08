@@ -229,6 +229,28 @@ const tipFor = (check: Check, checklist: ChecklistAnswer, facts: Facts): TipId =
 
 const sentBackOften = (check: Counted, facts: Facts) => (facts.sentBackFor?.[check] ?? 0) >= RECHECK_AFTER;
 
+// Both models say the grammar is wrong, but the second also says it
+// doesn't show or is off topic, where the first said it was fine (Stage 4's
+// h098, "his room was a big mess!!!"). Revising comes before cleaning up,
+// so the hosted model settles that tie first, as it settles any writing
+// tie: the revise tip if it agrees, and the clean-up tip as before if it
+// doesn't, or can't answer in time. Not once the child has been sent back
+// often for that check (no loop). The sentence goes back either way: only
+// the tip can change. (The owner's choice, Dec 7.)
+const REVISE_TIES = ["onTopic", "shows"] as const;
+const reviseFirst = (second: ChecklistAnswer, facts: Facts): Step | null => {
+  const tied = REVISE_TIES.filter((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
+  if (tied.length === 0) return null;
+  const judge = facts.hostedChecklist;
+  if (!judge) return (facts.writingWaitedMs ?? 0) < WRITING_WAIT_MS ? { step: "ask-hosted", about: "writing" } : null;
+  const fails = (check: ReviseCheck) => tied.includes(check as (typeof REVISE_TIES)[number]) && !passes(check, judge, facts);
+  if (fails("onTopic")) {
+    return judge.shows === "no" ? { step: "send-back", tip: "showNotTell", check: "shows" } : { step: "send-back", tip: "onTopic", check: "onTopic" };
+  }
+  if (fails("shows")) return { step: "send-back", tip: judge.detail, check: "shows" };
+  return null;
+};
+
 // An answer that isn't one of the allowed values (null from a database, a
 // half-saved checklist) is a missing one: asked again, never read as fine
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]) =>
@@ -454,6 +476,10 @@ export const decide = (given: Facts): Step => {
     // the Tell again ("I was super tired because I was so tired."), so the
     // tip is "show, don't tell" (the owner's choice)
     if (check === "onTopic" && checklist.shows === "no") return { step: "send-back", tip: "showNotTell", check: "shows" };
+    if (check === "grammar" && second) {
+      const revise = reviseFirst(second, facts);
+      if (revise) return revise;
+    }
     return { step: "send-back", tip: tipFor(check, checklist, facts), check };
   }
   if (facts.writingTip) return { step: "send-back", tip: facts.writingTip };
