@@ -267,8 +267,9 @@ export const classesRateLimit = rateLimit({
 
 // Scribbles' worker on the VM (POST /worker/work and /worker/answers): a
 // worker asks for a batch, then posts each sentence's answers, so a busy
-// one makes well under this. Counted per address, before the key is
-// checked, so it also slows anyone guessing the key.
+// one makes well under this. Counted only after the key is checked
+// (routes/routes.ts), so calls without the key can't use it up. The key is
+// 32 characters or more (workerKey.ts): guessing it needs no slowing.
 export const WORKER_REQUESTS_PER_MINUTE = 240;
 export const workerRateLimitStore = new MemoryStore();
 
