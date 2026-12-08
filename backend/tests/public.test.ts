@@ -139,6 +139,45 @@ describe("GET /Collections (approved sentences)", () => {
     expect((await logLineFor("/Collections")).severity).toBe("ERROR");
   });
 
+  // A few old sentences have no stored date, and one can still be approved.
+  // The gallery reads without the schema's fill-ins, so it fills these two
+  // in itself: one such sentence must not fail the list for everyone.
+  it.each([
+    ["no stored date", { $unset: { createdAt: "" } }],
+    ["a stored null for its date", { $set: { createdAt: null } }],
+    ["no stored toRedo", { $unset: { toRedo: "" } }],
+    ["a stored null for toRedo", { $set: { toRedo: null } }],
+  ])("still answers 200 when an approved sentence has %s", async (_, change) => {
+    const ada = await createUser();
+    const odd = await createSentence(ada, { show: "The odd one.", approved: true });
+    await Sentence.collection.updateOne({ _id: odd._id }, change);
+
+    const res = await request(app).get("/Collections");
+
+    expect(res.status).toBe(200);
+    expect(showsIn(res)).toEqual(["The odd one."]);
+    expect(res.body[0].toRedo).toBe(false);
+    expect(typeof res.body[0].createdAt).toBe("string");
+  });
+
+  // Its place in the list is when it was first saved (the time its id
+  // holds), and nothing is written back to the database
+  it("puts a sentence with no stored date where its first save belongs, and stores nothing", async () => {
+    const ada = await createUser();
+    await createSentence(ada, { show: "long ago", approved: true, createdAt: new Date("2020-01-01") });
+    const undated = await createSentence(ada, { show: "undated", approved: true });
+    await Sentence.collection.updateOne({ _id: undated._id }, { $unset: { createdAt: "", toRedo: "" } });
+    await createSentence(ada, { show: "far ahead", approved: true, createdAt: new Date("2999-01-01") });
+
+    const res = await request(app).get("/Collections");
+
+    expect(res.status).toBe(200);
+    expect(showsIn(res)).toEqual(["far ahead", "undated", "long ago"]);
+    const stored = await Sentence.collection.findOne({ _id: undated._id });
+    expect(stored).not.toHaveProperty("createdAt");
+    expect(stored).not.toHaveProperty("toRedo");
+  });
+
   it("keeps newest first even for sentences written within the same second", async () => {
     const user = await createUser();
     // Saved first, 350 ms older: the database would hand it back first
