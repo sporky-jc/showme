@@ -175,7 +175,8 @@ describe("My kids", () => {
     fireEvent.click(within(await card("Brave Otter")).getByRole("button", { name: "Print badge for Brave Otter" }));
 
     const slip = await screen.findByRole("list", { name: "Badge for Brave Otter" });
-    expect(print).toHaveBeenCalledTimes(1);
+    // The print window opens in an effect, a moment after the badge shows
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     expect(slip).toHaveTextContent("Code: BCDF 2345");
     expect(slip).toHaveTextContent("Your name: Brave Otter");
     expect(slip).toHaveTextContent("Your secret words: frog map tent");

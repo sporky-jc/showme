@@ -426,7 +426,8 @@ describe("a kid's account menu", () => {
     expect(await screen.findByRole("dialog", { name: "Hi! Ready to write?" })).toBeInTheDocument();
     expect(sent).toEqual(["post /Logout"]);
     expect(store.getState().user).toEqual({});
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+    // The move home shows a moment after the pop-up does
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
     // Their unsaved words wait for them: the device still knows them
     expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");
   });
