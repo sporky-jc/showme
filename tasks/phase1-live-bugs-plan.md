@@ -230,6 +230,6 @@ the same account only, or leave it.
 
 ## The owner's OKs
 
-- Plan: 
-- No mockup for the sign-in line (4): 
-- Security scans on 1, 2 and 6: 
+- Plan: OK, 8 December 2026, in the chat.
+- No mockup for the sign-in line (4): OK, 8 December 2026, in the chat.
+- Security scans on 1, 2 and 6: "run the scans", 8 December 2026, in the chat.
