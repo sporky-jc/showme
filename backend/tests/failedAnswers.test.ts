@@ -96,7 +96,7 @@ describe("a request that breaks on the server says one plain line", () => {
 
   it("a kid's sign-in (POST /auth/kid) doesn't either", async () => {
     vi.stubEnv("FEATURES", "classCodes");
-    const exec = vi.spyOn(mongoose.Query.prototype, "exec").mockRejectedValue(new Error("database is down"));
+    const exec = vi.spyOn(mongoose.Query.prototype, "exec").mockRejectedValueOnce(new Error("database is down"));
     onTestFinished(() => exec.mockRestore());
 
     plain(await request(app).post("/auth/kid").send({ code: "BCDF2345", kidId: "kid-1", secret: "frog map tent" }));
