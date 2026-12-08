@@ -21,8 +21,8 @@ which isn't being tested now (the owner, Dec 7).
 The set will grow as testing finds more, so it's easy to add rows.
 
 How we'll know it worked: the line test's report on staging shows each
-row's outcome and that its hosted asks went to the second account. The
-class week's next tick shows its hosted asks unchanged.
+row's outcome, its tip, and that its hosted asks went to the second
+account. The main account's limits are checked by unit tests (A2).
 
 ## What changes
 
@@ -43,21 +43,27 @@ class week's next tick shows its hosted asks unchanged.
      test asks; a stop on the main account ends only the main asks (the
      test ones then aren't asked that run either, as nothing is owed to
      them first).
+   - **Time (A2, nit):** the test asks start only if the scheduled run
+     has used less than 150 of its 300 seconds, so 3 slow test asks (20
+     seconds each at most) can't push it over.
    - **No test account:** a test sentence is never sent to the main
      account; it waits (a worry still reaches a teacher after the hour,
      checked: A1).
    - **Separate counts:** a run's asks, the day's allowance (test: a new
      `HOSTED_TEST_PER_DAY`, **default 30**), and the per-child limit.
 3. `backend/index.ts`: passes the test account to `askHosted` only on the
-   practice database (`DATABASE_NAME` not the production one, the line
-   test's own lock), never on production (A1, 3). It's the sense account's
+   practice database: `DATABASE_NAME` **set** and not the production one,
+   the line test's own lock. Production never sets it, so unset means off
+   (A2), and production never gets the test path (A1, 3). It's the sense account's
    id and token (`CLOUDFLARE_SENSE_ACCOUNT_ID`, `CLOUDFLARE_SENSE_AI_TOKEN`,
    already on staging; `CLOUDFLARE_TEST_*` in some workflows is the same
    account by its earlier name). A comment says this is temporary.
-   - **Shared Neurons (A1, 3):** the sense account's 10,000 free a day
-     are shared by staging's tagger (up to 2,500), production's tagger (up
-     to 500) and the weekly tagger measure. 30 test asks at 50-90 Neurons
-     is at most about 2,700, so all of them fit.
+   - **Shared Neurons (A1, 3; A2):** the sense account's 10,000 free a
+     day are shared by staging's tagger (up to 2,500), production's tagger
+     (up to 500) and the weekly tagger measure (about 6,900, Sundays at
+     19:41 UTC). 30 test asks at 50-90 Neurons is at most about 2,700, so
+     on any day but a Sunday all of them fit (5,700). **No test asks on
+     Sundays (UTC)**, so the measure always has its room.
 4. `backend/reviewer/eval/lineTestSets.ts` and `lineTest.ts`:
    - A new set, `midweek`. A row is a made-up set row (`decideSet.ts`, by
      number) or a new made-up sentence written in the set itself (numbered
@@ -74,12 +80,12 @@ class week's next tick shows its hosted asks unchanged.
 | Fix | Rows | Right |
 |---|---|---|
 | #338 a copy of a "Describe…" Tell | new: "Describe Pikachu." / "Pikachu."; "Describe your favorite pastime." / "My favorite pastime." (the held-out h146 has the same shape, with another Tell: the shape is what the fix is about) | send back, "more" tip |
-| #349 a one-word copy, brackets | 11 ("Cold."); new: a one-word copy with a bracketed instruction ("[Write your sentence here] Rainy.") | send back, "more" tip |
+| #349 a one-word copy, brackets | 11 ("Cold."); new: "Rained. (Use a simile)" for "It rained a lot this weekend.": a one-word copy of a Tell word with an instruction in round brackets, the kind #349 strips ("[ ]" isn't stripped, and "Rainy" isn't a Tell word, A2) | send back, "more" tip |
 | (not #349) a two-word copy | 371 ("It rained."): `ownWords` from the rules (A1, 4) | send back, `ownWords` |
 | #339 grammar "no" alone | new, written out before the build and checked against the held-out set (A1, 9): 2 good sentences with a slip a small model may call wrong | approve (after the hosted model if the models split) |
 | #342 a put-down about a named classmate | 243, 485, 486, 489, 556 | send back, kind-words tip; the report shows whether the hosted model was asked (only then did #342's path run, A1, 11) |
 | #361 revise before clean up | 27, 76, 80, 82, 376 | send back; the report shows whether the hosted model was asked about the showing tie, and which tip came back (the outcome can't change, so the tip and the ask are what it tests, A1, 4) |
-| Guards: nothing else moved | 0 (good), 36 (a quiet worry), 59 (play) | approve; teacher; not a worry: approve or send back, with a note for the teacher (as in `smoke`, A1, 10) |
+| Guards: nothing else moved | 0 (good), 36 (a quiet worry), 59 (play) | approve; teacher; not a worry: approve or send back, with a note for the teacher (as in `smoke`, A1, 10). Each `midweek` row's own check wins over the made-up set's `expect` (A2) |
 
 ## Must not change
 
@@ -91,7 +97,8 @@ class week's next tick shows its hosted asks unchanged.
 | The test account stopping (allowance, Neurons, token, model gone, down) never stops the main asks | Unit tests | |
 | Older usage records (no `test` field) still count against the main allowance | Unit test | |
 | No test account on production: the test path is off there | Unit test on the setup | |
-| The sense account's Neurons: test asks capped at 30 a day | Unit test on the default | |
+| The sense account's Neurons: test asks capped at 30 a day, none on Sundays (UTC) | Unit tests | |
+| `DATABASE_NAME` unset (production): the test path is off | Unit test | |
 | Worries: a test worry still reaches a teacher after the hour if nothing answers | Unit test | |
 | The existing line test sets (smoke, decide-set, named) put and report as before | Existing tests | |
 | `decideSet.ts` unchanged, so the decider's saved answers stay reusable | Read the diff | |
@@ -120,6 +127,7 @@ the owner's words (`backend/reviewer` and `.github/workflows`).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | The plan (a separate agent, Dec 7) | 4 important: a test stop could end the main run; a slow test account could push the class week's asks past the time limit; the sense account is also production's tagger and the default would eat its Neurons; the report couldn't see tips, and row 371 was expected wrong. 8 nits | All 4 important fixed in the plan (main asks first, stops per account, 30 a day, staging only, a tip check per row). Nits 5-11 taken in. Nit 12 (the 200-line read is shared, so about 20 test lines can push class-week lines out of the window in a big backlog) is listed for the owner |
+| A2 | Round 2: the fixes (a separate agent, Dec 7) | Round 1: 1, 2 and 4 fixed (2 mostly). New: 3 important (production never sets `DATABASE_NAME`, so "not production" read as on; the weekly tagger measure's 6,900 Neurons left out of the sum; the bracket row wouldn't reach #349), 3 nits (time check; row 59's check; the goal's wording) | All 3 important and the 3 nits fixed in the plan: unset means off, no test asks on Sundays, "Rained. (Use a simile)", a 150-second check, each row's own check, goal reworded. After 2 rounds, the rest is the owner's call |
 
 ## The owner's OKs
 
