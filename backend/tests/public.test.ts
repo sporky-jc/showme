@@ -133,7 +133,7 @@ describe("GET /Collections (approved sentences)", () => {
 
     const res = await request(app).get("/Collections");
 
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(500);
     expect(Object.keys(res.body)).toEqual(["message"]);
     expect(JSON.stringify(res.body)).not.toContain("A fine sentence.");
     expect((await logLineFor("/Collections")).severity).toBe("ERROR");

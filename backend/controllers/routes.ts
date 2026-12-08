@@ -58,7 +58,7 @@ export const getUserSentences = async (req: Request, res: Response) => {
   } catch (error) {
     // Saved for this request's log line (see middlewares/requestLog.ts)
     res.locals.error = error;
-    res.status(404).json({ message: messageOf(error) });
+    res.status(500).json({ message: messageOf(error) });
   }
 };
 
@@ -189,7 +189,8 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
     answer(res, 201, OwnSentence, newSentence);
   } catch (error) {
     res.locals.error = error;
-    res.status(409).json({ message: messageOf(error) });
+    // 500, not 409: the page reads 409 as "already sent for this day"
+    res.status(500).json({ message: messageOf(error) });
   }
 };
 
@@ -237,7 +238,7 @@ export const editUserSentence = async (req: Request, res: Response) => {
     answer(res, 201, OwnSentence, updateSentence);
   } catch (error) {
     res.locals.error = error;
-    res.status(409).json({ message: messageOf(error) });
+    res.status(500).json({ message: messageOf(error) });
   }
 };
 
@@ -474,7 +475,7 @@ export const getPendingApprovalSentences = async (
     answer(res, 200, ReviewQueue, await reviewQueueFor(req.userId));
   } catch (error) {
     res.locals.error = error;
-    res.status(409).json({ message: messageOf(error) });
+    res.status(500).json({ message: messageOf(error) });
   }
 };
 
@@ -557,7 +558,7 @@ export const fetchApprovedSentences = async (req: Request, res: Response) => {
     answer(res, 200, GallerySentences, approvedSentences);
   } catch (error) {
     res.locals.error = error;
-    res.status(409).json({ message: messageOf(error) });
+    res.status(500).json({ message: messageOf(error) });
   }
 };
 
