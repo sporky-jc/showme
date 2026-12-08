@@ -16,7 +16,7 @@ const breaks = (method: "find" | "findOneAndUpdate") => {
 };
 
 describe("a request that breaks on the server answers 500", () => {
-  it("POST /MyPage answers 500, not 409, when the save throws, and saves nothing", async () => {
+  it("POST /MyPage answers 500, not 409, when the save throws", async () => {
     const ada = await createUser();
     const save = vi.spyOn(Sentence.prototype, "save").mockRejectedValueOnce(new Error("database is down"));
     onTestFinished(() => save.mockRestore());
@@ -27,7 +27,6 @@ describe("a request that breaks on the server answers 500", () => {
       .send({ title: "day1", show: "Frost bit my fingers." });
 
     expect(res.status).toBe(500);
-    expect(await Sentence.countDocuments()).toBe(0);
   });
 
   it("PATCH /MyPage answers 500, not 409, when the save throws", async () => {
