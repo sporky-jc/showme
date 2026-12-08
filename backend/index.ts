@@ -11,7 +11,7 @@ import { prepareProfiles } from "./models/profile.js";
 import { messageOf } from "./utils/errors.js";
 import { RUN_DEADLINE_MS as REVIEW_DEADLINE_MS, reviewWaitingSentences } from "./reviewer/queue.js";
 import { keepLine } from "./reviewer/line.js";
-import { askHosted } from "./reviewer/hosted.js";
+import { askHosted, lineTestAccount } from "./reviewer/hosted.js";
 import { watchLine, watchLogEntry } from "./reviewer/watch.js";
 import { reviewerSetup } from "./reviewer/settings.js";
 import { isFullTick } from "./reviewer/tick.js";
@@ -121,9 +121,16 @@ export const reviewer = onSchedule(
       // (reviewer/hosted.ts): contact details hidden, worries first
       const { CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_AI_TOKEN: token } = process.env;
       if (full && accountId && token) {
-        const hosted = await askHosted({ accountId, token });
+        // The line test's sentences on its own account, on staging only
+        // (hosted.ts, lineTestAccount: temporary, the sense account)
+        const testAccount = lineTestAccount();
+        const hosted = await askHosted({ accountId, token }, testAccount ? { test: { settings: testAccount, startedAt: started } } : {});
         if (hosted.asked > 0 || hosted.held > 0 || hosted.stopped) {
           logger.info(`Review line, hosted model: ${hosted.asked} asked, ${hosted.saved} answered, ${hosted.held} held back, ${hosted.hidden} contact details hidden${hosted.stopped ? `, stopped: ${hosted.stopped}` : ""}`);
+        }
+        const onTest = hosted.test;
+        if (onTest && (onTest.asked > 0 || onTest.held > 0 || (onTest.stopped && onTest.stopped !== "time"))) {
+          logger.info(`Review line, hosted model on the line test's account: ${onTest.asked} asked, ${onTest.saved} answered, ${onTest.held} held back${onTest.stopped ? `, stopped: ${onTest.stopped}` : ""}`);
         }
       }
     }

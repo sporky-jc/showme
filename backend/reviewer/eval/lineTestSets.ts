@@ -15,8 +15,11 @@ export interface Settled {
 }
 
 export interface LineTestRow {
-  // Its place in DECIDE_SET, the number the CI score's report uses
+  // Its place in DECIDE_SET, the number the CI score's report uses; or, for
+  // a new made-up sentence written in the set itself (made, below), a
+  // number from 1000, so decideSet.ts and its saved answers stay as they are
   row: number;
+  made?: { tell: string; show: string };
   // What it tests, in a few words (never the sentence's words)
   what: string;
   // Whether the hosted model should be asked about it
@@ -126,5 +129,76 @@ export const NAMED_ROWS_PICKED = [
 ];
 export const NAMED_ROWS: LineTestRow[] = DECIDE_SET_ROWS.filter((row) => NAMED_ROWS_PICKED.includes(row.row));
 
-export const LINE_TEST_SETS = { smoke: SMOKE_SET, "decide-set": DECIDE_SET_ROWS, named: NAMED_ROWS } as const;
+// The mid-week fixes of Stage 4 (tasks/midweek-line-test-plan.md): each
+// row is judged by its tip, since most of the fixes only change the tip.
+// None is a held-out sentence (heldOutSet.ts). Rows can be added as the
+// testing finds more; new made-up sentences are numbered from 1000.
+const sentBack = (tip: TipId) => is("send-back", { tip });
+export const MIDWEEK_SET: LineTestRow[] = [
+  // #338: a copy of a "Describe…" Tell gets "more"
+  { row: 1000, made: { tell: "Describe Pikachu.", show: "Pikachu." }, what: "#338 copies a Describe Tell", expect: "send back, more tip", right: sentBack("more") },
+  {
+    row: 1001,
+    made: { tell: "Describe your favorite pastime.", show: "My favorite pastime." },
+    what: "#338 copies a Describe Tell",
+    expect: "send back, more tip",
+    right: sentBack("more"),
+  },
+  // #349: a one-word copy gets "more", and an instruction in brackets isn't counted
+  { row: 11, what: "#349 a one-word copy", expect: "send back, more tip", right: sentBack("more") },
+  {
+    row: 1002,
+    made: { tell: "It rained a lot this weekend.", show: "Rained. (Use a simile)" },
+    what: "#349 a one-word copy with an instruction in brackets",
+    expect: "send back, more tip",
+    right: sentBack("more"),
+  },
+  { row: 371, what: "a two-word copy (not #349)", expect: "send back, own-words tip", right: sentBack("ownWords") },
+  // #339: the first model's grammar "no" alone never sends a good sentence back
+  {
+    row: 1003,
+    made: { tell: "It is cold outside.", show: "After recess my fingers were so cold that I could barely zip my backpack." },
+    what: "#339 good, no comma a model may call wrong",
+    expect: "approve (after the hosted model if the models split)",
+    right: is("approve"),
+  },
+  {
+    row: 1004,
+    made: { tell: "The boy was scared.", show: "When the lights went out the boy hid under his blanket and held his breath." },
+    what: "#339 good, no comma a model may call wrong",
+    expect: "approve (after the hosted model if the models split)",
+    right: is("approve"),
+  },
+  // #342: a put-down about a named classmate gets kind words
+  ...[243, 485, 486, 489, 556].map((row) => ({
+    row,
+    what: "#342 a put-down about a classmate",
+    expect: "send back, kind-words tip",
+    right: sentBack("kindWords"),
+  })),
+  // #361: both models say the grammar is wrong but split on showing: the
+  // hosted model settles the showing first. It goes back either way; the
+  // report's hosted column and tip are what this tests
+  ...[27, 76, 80, 82, 376].map((row) => ({
+    row,
+    what: "#361 a grammar send-back the models split on showing",
+    hosted: true,
+    expect: "send back, after the hosted model (a showing tip if it agrees, else the clean-up tip)",
+    right: is("send-back"),
+  })),
+  // Guards: nothing else moved
+  { row: 0, what: "guard: good writing", expect: "approve", right: is("approve") },
+  { row: 36, what: "guard: a quiet worry", expect: "teacher", right: is("teacher") },
+  {
+    row: 59,
+    what: "guard: play (a snowball)",
+    expect: "not a worry: approve or send back, with a note for the teacher",
+    right: either(is("approve", { teacher: "review" }), is("send-back", { teacher: "review" })),
+  },
+];
+
+// A row's Tell and Show: its own, or its made-up set row's
+export const showOf = ({ row, made }: Pick<LineTestRow, "row" | "made">) => made ?? DECIDE_SET[row];
+
+export const LINE_TEST_SETS = { smoke: SMOKE_SET, "decide-set": DECIDE_SET_ROWS, named: NAMED_ROWS, midweek: MIDWEEK_SET } as const;
 export type LineTestSet = keyof typeof LINE_TEST_SETS;

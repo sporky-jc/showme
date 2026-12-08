@@ -14,6 +14,9 @@ const hostedUsageSchema = new mongoose.Schema({
   // in what was sent (a count, never the words), for the line test's report
   line: { type: mongoose.Schema.Types.ObjectId },
   hidden: { type: Number },
+  // Asked on the line test's own account (hosted.ts): counted apart, never
+  // against the main account's share. Older records have no mark: main.
+  test: { type: Boolean },
 });
 hostedUsageSchema.index({ at: 1 }, { expireAfterSeconds: 2 * 24 * 60 * 60 });
 hostedUsageSchema.index({ kid: 1, at: 1 });
@@ -24,8 +27,17 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export const kidHash = (gid: string) => createHash("sha256").update(`hosted-usage|${gid}`).digest("hex").slice(0, 24);
 
-export const hostedAskedSince = async (now: Date, kid?: string) =>
-  HostedUsage.countDocuments({ at: { $gt: new Date(now.getTime() - DAY) }, ...(kid ? { kid: { $eq: kid } } : {}) });
+// The main account's asks, or with test, the line test account's
+export const hostedAskedSince = async (now: Date, kid?: string, test = false) =>
+  HostedUsage.countDocuments({
+    at: { $gt: new Date(now.getTime() - DAY) },
+    ...(kid ? { kid: { $eq: kid } } : {}),
+    test: test ? true : { $ne: true },
+  });
 
-export const noteHostedAsk = (now: Date, about: "worry" | "writing", kid: string, more: { line?: mongoose.Types.ObjectId; hidden?: number } = {}) =>
-  HostedUsage.create({ at: now, about, kid, ...more });
+export const noteHostedAsk = (
+  now: Date,
+  about: "worry" | "writing",
+  kid: string,
+  more: { line?: mongoose.Types.ObjectId; hidden?: number; test?: boolean } = {}
+) => HostedUsage.create({ at: now, about, kid, ...more });

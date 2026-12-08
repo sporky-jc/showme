@@ -9,6 +9,10 @@ name: Line test on staging
 #   put + smoke       the 10 rows of Stage 1, one for each path
 #   put + decide-set  the whole made-up set (Stage 2)
 #   put + named       34 sentences that name someone (after the "teasing?" question)
+#   put + midweek     Stage 4's mid-week fixes, each judged by its tip
+#                     (tasks/midweek-line-test-plan.md). On staging, the
+#                     hosted model's asks for any line test go to its own
+#                     Cloudflare account (backend/reviewer/hosted.ts)
 #   report            how each row was settled so far (in the run's summary)
 #   clear             take the made-up sentences away again
 #
@@ -34,6 +38,7 @@ on:
           - smoke
           - decide-set
           - named
+          - midweek
         default: smoke
 
 permissions:

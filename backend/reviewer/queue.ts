@@ -26,6 +26,7 @@ import type { ReviewerSetup } from "./settings.js";
 import { messageOf } from "../utils/errors.js";
 import { readReviewerSwitch } from "../models/reviewerSwitch.js";
 import { TEST_SENTENCES } from "../config/testAccounts.js";
+import { LINE_TEST_STUDENT } from "../config/lineTestStudents.js";
 
 // At most this many sentences per run, so one run stays well inside the free
 // requests and the time a scheduled function may take
@@ -155,7 +156,10 @@ export const reviewWaitingSentences = async (
         // used up the whole free daily AI allowance within minutes of its
         // reset, leaving none for real or sample sentences. Their tests
         // don't need Scribbles' notes; the reviewer's own tests cover it.
-        GID: { $not: TEST_SENTENCES },
+        // Nor by the line test's made-up students (config/lineTestStudents.ts):
+        // the line test reports only the review line's decision, and their
+        // sentences mustn't use the main account's Neurons
+        GID: { $nin: [TEST_SENTENCES, LINE_TEST_STUDENT] },
         // No suggestion yet for these exact words
         $expr: { $ne: ["$reviewedShow", "$show"] },
       },

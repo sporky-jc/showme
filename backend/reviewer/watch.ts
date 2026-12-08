@@ -1,4 +1,5 @@
 import { CLAIM_MS, COOL_DOWN, ReviewLine } from "../models/reviewLine.js";
+import { LINE_TEST_STUDENT } from "../config/lineTestStudents.js";
 import { readReviewerSwitch } from "../models/reviewerSwitch.js";
 import { Sentence } from "../models/sentences.js";
 import { READERS } from "./decide.js";
@@ -43,7 +44,7 @@ const minutesSince = (then: Date | undefined | null, now: Date) =>
 // The made-up students a line test puts on staging (eval/lineTest.ts):
 // hundreds of their sentences wait at once, for hours, by design, so they
 // never count as "waited too long". The worker going quiet still counts.
-const LINE_TEST_STUDENT = /^linetest-/;
+// (LINE_TEST_STUDENT, config/lineTestStudents.ts)
 
 export const watchLine = async (now = new Date()): Promise<WatchReport> => {
   const { paused } = await readReviewerSwitch();
