@@ -74,6 +74,13 @@ account. The main account's limits are checked by unit tests (A2).
      does for `smoke` and `named`.
    - **The report shows which account each hosted ask went to (A1, 5).**
 5. `.github/workflows/line-test.yml`: `midweek` among the sets.
+6. `backend/reviewer/queue.ts`, the old reviewer: it skips line-test
+   students' sentences (`linetest-`), as it already skips QA Wolf's
+   (`test-`). Today it would read each one with the main account's 70B
+   model and safety model (about 90 Neurons each), from the same free
+   Neurons the class week's hosted asks need. The line test reports only
+   the line's decision, so nothing is lost. (Found Dec 7, after A2, while
+   answering the owner.)
 
 ### The `midweek` set (about 20 rows; none is a held-out h-row)
 
@@ -92,7 +99,8 @@ account. The main account's limits are checked by unit tests (A2).
 | Must not change | How it's checked | Done |
 |---|---|---|
 | The class week's and real kids' hosted asks: same account, same limits, same 10 a run, asked before any test sentence | Unit tests on `askHosted` (A1, 7: the class week's count can't show it) | |
-| A line test sentence is never sent to the main account | Unit test (no test account set: it waits) | |
+| A line test sentence is never sent to the main account: not by the line's hosted asks (no test account set: it waits), nor by the old reviewer | Unit tests | |
+| The old reviewer still reads every other sentence, class week's included, as before | Existing tests, and a unit test | |
 | Test asks never count against the main allowance or a real child's | Unit test on the counts | |
 | The test account stopping (allowance, Neurons, token, model gone, down) never stops the main asks | Unit tests | |
 | Older usage records (no `test` field) still count against the main allowance | Unit test | |
