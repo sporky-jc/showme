@@ -31,7 +31,7 @@ const waiting = async (show = "Clothes carpeted the floor.") => {
 };
 
 // The first model just read another sentence: it's working, so a failed
-// try counts (models/reviewLine.ts, recordFailure)
+// reply that can't be read counts (models/reviewLine.ts, recordFailure)
 const firstModelWorks = () =>
   ReviewLine.create({
     sentence: new mongoose.Types.ObjectId(),
@@ -215,9 +215,8 @@ describe("here are answers", () => {
     }
   });
 
-  it("counts a failure against that reader", async () => {
+  it("counts a failure the worker reports against that reader", async () => {
     const { line } = await waiting();
-    await firstModelWorks();
     await asWorker("/worker/answers", { failures: [{ line: String(line._id), reader: "first" }] });
     expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(1);
   });

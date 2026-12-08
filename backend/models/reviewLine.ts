@@ -89,9 +89,11 @@ const reviewLineSchema = new mongoose.Schema({
     hosted: claimSchema,
   },
   answers: { type: [answerSchema], default: [] },
-  // Failed tries per reader on these words (a try only counts while that
-  // model reads other sentences, and at most one every COOL_DOWN_MS for a
-  // local reader: recordFailure's)
+  // Failed tries per reader on these words (a time-out or an error only
+  // counts if that model answered something after it: the worker's job; an
+  // unreadable reply only while the model reads other sentences, unless a
+  // worry was seen; and at most one every COOL_DOWN_MS for a local reader:
+  // recordFailure's)
   failedTries: {
     safety: { type: Number, default: 0 },
     first: { type: Number, default: 0 },
@@ -238,32 +240,31 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
   return current ? "duplicate" : "stale";
 };
 
-// A reader failed on these words. For a local reader, its claim becomes a
-// rest of COOL_DOWN_MS (a claim no worker can take), and a failure while
-// it rests doesn't count.
+// A reader failed on these words: counted. For a local reader, its claim
+// becomes a rest of COOL_DOWN_MS (a claim no worker can take), and a
+// failure while it rests doesn't count. The hosted reader is the backend's
+// own, asked every 10 minutes (reviewer/tick.ts): counted, and its claim
+// freed, as before.
 //
-// A failed try only counts against the sentence when the model is working:
-// when that reader read some other sentence in the last COOL_DOWN_MS. A
-// model that stops reading anything (an empty reply for every sentence)
-// would otherwise send every waiting sentence back. With the rest between
-// tries, a model that stops gets one counted try on a sentence at most,
-// never the three that send it back (decide.ts, MAX_FAILED_TRIES). The
-// try still rests the version, so the worker isn't handed it straight
-// back.
-//
-// A version where a model already saw a worry counts every try, as before:
-// it must reach a teacher, not wait for a model to be mended.
-//
-// The hosted reader is the backend's own, asked every 10 minutes
-// (reviewer/tick.ts): counted, and its claim freed, as before.
+// ifWorking: for a reply that came but can't be read (controllers/worker.ts).
+// The worker only reports a time-out or an error once the model has
+// answered something else (worker/worker.mjs), but an unreadable reply
+// comes straight here. A model that answers nothing readable for any
+// sentence would send them all back, so such a try only counts when the
+// model is working: when that reader read some other sentence in the last
+// COOL_DOWN_MS. The try still rests the version either way, so the worker
+// isn't handed it straight back. A version where a model already saw a
+// worry counts every try: it must reach a teacher, not wait for a model to
+// be mended.
 const WORRIED = { $or: [{ question: "safety", answer: "unsafe" }, { question: { $in: ["welfare", "danger"] }, answer: "yes" }] };
-export const recordFailure = async (line: Id, reader: LineReader, now = new Date()) => {
+export const recordFailure = async (line: Id, reader: LineReader, now = new Date(), { ifWorking = false } = {}) => {
   const claim = claimField(reader);
   if (reader === "hosted") {
     return ReviewLine.updateOne({ _id: idOf(line), state: "waiting" }, { $inc: { [failedField(reader)]: 1 }, $unset: { [claim]: "" } });
   }
   const lately = new Date(now.getTime() - COOL_DOWN_MS);
   const counts =
+    !ifWorking ||
     (await ReviewLine.exists({ _id: { $ne: idOf(line) }, answers: { $elemMatch: { reader: eq(reader), at: { $gt: lately } } } })) ||
     (await ReviewLine.exists({ _id: idOf(line), answers: { $elemMatch: WORRIED } }));
   const notResting = { $or: [{ [`${claim}.worker`]: { $ne: COOL_DOWN } }, { [`${claim}.until`]: { $lte: now } }] };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Types } from "mongoose";
-import { ReviewLine, hashShow, saveAnswer } from "../models/reviewLine.js";
+import { COOL_DOWN_MS, ReviewLine, hashShow, recordFailure, saveAnswer } from "../models/reviewLine.js";
 import { Sentence } from "../models/sentences.js";
 import { questionVersion } from "../reviewer/asks.js";
 import { WORRY_WAIT_MS } from "../reviewer/decide.js";
@@ -168,6 +168,30 @@ describe("stepping a version", () => {
     expect(await stepLine(decidedLine._id)).toBeNull();
     expect((await ReviewLine.findById(editedLine._id).lean())?.state).toBe("replaced");
     expect((await ReviewLine.findById(decidedLine._id).lean())?.state).toBe("replaced");
+  });
+
+  it("a worry both models saw still reaches a teacher when the safety model's replies can't be read, and nothing is approved", async () => {
+    const sentence = await sentenceSaying();
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "first", "welfare", "yes");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "yes");
+    // No other sentence is being read: the model looks broken for everything
+    const start = Date.now();
+    for (let n = 0; n < 3; n++) await recordFailure(_id, "safety", new Date(start + n * (COOL_DOWN_MS + 1000)), { ifWorking: true });
+    expect(await stepLine(_id)).toEqual({ step: "teacher", because: "model-failed" });
+
+    // With no worry seen, the same replies blame nothing: it waits, and is never approved
+    const calm = await sentenceSaying(`${GOOD} Again.`);
+    await fillLine();
+    const calmLine = await lineOf(calm);
+    await answer(calm, "first", "welfare", "no");
+    await answer(calm, "first", "checklist", CHECKLIST_OK);
+    await answer(calm, "second", "welfare", "no");
+    for (let n = 0; n < 3; n++) await recordFailure(calmLine._id, "safety", new Date(start + n * (COOL_DOWN_MS + 1000)), { ifWorking: true });
+    expect(await stepLine(calmLine._id)).toEqual({ step: "ask-local", question: "welfare" });
+    expect((await ReviewLine.findById(calmLine._id).lean())?.state).toBe("waiting");
   });
 
   it("counts earlier send-backs for a check, so no loop: the split passes after three", async () => {

@@ -108,7 +108,6 @@ describe("claims", () => {
     const now = new Date("2026-12-01T00:14:05Z");
     const later = (ms: number) => new Date(now.getTime() + ms);
     const line = await waitingFor();
-    await readAnother("first", now);
     await claimWork("first", "worker-a", 1, now);
     await recordFailure(line._id, "first", now);
     expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(1);
@@ -122,14 +121,12 @@ describe("claims", () => {
     expect(await claimWork("first", "worker-b", 1, later(60_000))).toEqual([]);
     // Once it's over: handed out again, and a new failure counts
     expect(await claimWork("first", "worker-b", 1, later(COOL_DOWN_MS))).toHaveLength(1);
-    await readAnother("first", later(COOL_DOWN_MS));
     await recordFailure(line._id, "first", later(COOL_DOWN_MS + 1000));
     expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(2);
   });
 
   it("an answer saved while the version rests doesn't end the rest", async () => {
     const line = await waitingFor();
-    await readAnother("first");
     await recordFailure(line._id, "first");
     const saved = await saveAnswer({ line: line._id, showHash: hashShow(WORDS), reader: "first", question: "welfare", model: GEMMA, questionVersion: WELFARE, answer: "no" });
     expect(saved).toBe("saved");
@@ -144,21 +141,22 @@ describe("claims", () => {
     expect(await claimWork("first", "worker-b", 1)).toHaveLength(1);
   });
 
-  describe("a model that reads nothing", () => {
+  describe("a reply that can't be read (ifWorking)", () => {
+    const unreadable = (line: { _id: mongoose.Types.ObjectId }, at: Date) => recordFailure(line._id, "first", at, { ifWorking: true });
     const now = new Date("2026-12-01T10:00:00Z");
     const later = (ms: number) => new Date(now.getTime() + ms);
     const tries = async (line: { _id: mongoose.Types.ObjectId }) => (await ReviewLine.findById(line._id).lean())?.failedTries?.first;
 
-    it("doesn't count a failed try when the reader has read no other sentence in the last 5 minutes, but still rests", async () => {
+    it("doesn't count when the reader has read no other sentence in the last 5 minutes, but still rests", async () => {
       const line = await waitingFor();
-      await recordFailure(line._id, "first", now);
+      await unreadable(line, now);
       expect(await tries(line)).toBe(0);
       expect((await ReviewLine.findById(line._id).lean())?.claims?.first?.worker).toBe("_cool-down");
       expect(await claimWork("first", "worker-a", 1, later(60_000))).toEqual([]);
       // Another reader's answers, or this sentence's own, don't show this reader works
       await readAnother("second", later(COOL_DOWN_MS));
       await saveAnswer({ ...answer(line), question: "checklist" }, later(COOL_DOWN_MS));
-      await recordFailure(line._id, "first", later(COOL_DOWN_MS + 1000));
+      await unreadable(line, later(COOL_DOWN_MS + 1000));
       expect(await tries(line)).toBe(0);
     });
 
@@ -166,9 +164,9 @@ describe("claims", () => {
       const line = await waitingFor();
       // Its last good answer came a minute before it stopped
       await readAnother("first", later(-60_000));
-      await recordFailure(line._id, "first", now);
+      await unreadable(line, now);
       expect(await tries(line)).toBe(1);
-      for (let n = 1; n <= 6; n++) await recordFailure(line._id, "first", later(n * (COOL_DOWN_MS + 1000)));
+      for (let n = 1; n <= 6; n++) await unreadable(line, later(n * (COOL_DOWN_MS + 1000)));
       expect(await tries(line)).toBe(1);
     });
 
@@ -177,7 +175,7 @@ describe("claims", () => {
       for (let n = 0; n < 3; n++) {
         const at = later(n * (COOL_DOWN_MS + 1000));
         await readAnother("first", new Date(at.getTime() - 30_000));
-        await recordFailure(line._id, "first", at);
+        await unreadable(line, at);
       }
       expect(await tries(line)).toBe(3);
     });
@@ -189,7 +187,7 @@ describe("claims", () => {
     ])("counts every try on a version where %s, so it still reaches a teacher", async (_name, worried) => {
       const line = await waitingFor();
       await saveAnswer({ ...answer(line), ...worried }, now);
-      for (let n = 0; n < 3; n++) await recordFailure(line._id, "first", later(n * (COOL_DOWN_MS + 1000)));
+      for (let n = 0; n < 3; n++) await unreadable(line, later(n * (COOL_DOWN_MS + 1000)));
       expect(await tries(line)).toBe(3);
     });
   });
