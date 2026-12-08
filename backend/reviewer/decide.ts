@@ -243,9 +243,13 @@ const sentBackOften = (check: Counted, facts: Facts) => (facts.sentBackFor?.[che
 // (REVISE_TIE_WAIT_MS). (The owner's choice, Dec 7.)
 export const REVISE_TIE_WAIT_MS = 15 * 60 * 1000;
 const REVISE_TIES: ReadonlySet<Check> = new Set<Check>(["onTopic", "shows"]);
-const reviseFirst = (second: ChecklistAnswer, facts: Facts): Step | null => {
+// A topic tie found earlier in the loop (the first model alone said off
+// topic: h103) counts as tied here too.
+const reviseFirst = (second: ChecklistAnswer, facts: Facts, topicTie = false): Step | null => {
   if (second.suitable !== "yes") return null;
-  const tied = [...REVISE_TIES].filter((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
+  const tied = [...REVISE_TIES].filter(
+    (check) => (!passes(check, second, facts) || (check === "onTopic" && topicTie)) && !sentBackOften(check, facts)
+  );
   if (tied.length === 0) return null;
   const judge = facts.hostedChecklist;
   if (!judge) return (facts.writingWaitedMs ?? 0) < REVISE_TIE_WAIT_MS ? { step: "ask-hosted", about: "writing" } : null;
@@ -497,7 +501,7 @@ export const decide = (given: Facts): Step => {
     // tip is "show, don't tell" (the owner's choice)
     if (check === "onTopic" && checklist.shows === "no") return { step: "send-back", tip: "showNotTell", check: "shows" };
     if (check === "grammar" && second) {
-      const revise = reviseFirst(second, facts);
+      const revise = reviseFirst(second, facts, topicTie);
       if (revise) return revise;
     }
     return { step: "send-back", tip: tipFor(check, checklist, facts), check };
@@ -515,9 +519,11 @@ export const decide = (given: Facts): Step => {
   if (tied) {
     const { hostedChecklist } = facts;
     if (!hostedChecklist && (facts.writingWaitedMs ?? 0) < WRITING_WAIT_MS) return { step: "ask-hosted", about: "writing" };
-    // The hosted model's answer on the tied checks only (topic, shows,
-    // grammar). No answer in 6 hours: the second model's "no" stands, so a
-    // missing answer is never read as fine.
+    // The hosted model's answer on the writing checks (topic, shows,
+    // grammar). No answer in 6 hours: the second model's answer stands. Its
+    // "no" is never read as fine; on a grammar or topic tie, where the
+    // first model alone said no, its "yes" stands (the owner's choice, as
+    // for #339 and h103).
     const judge = hostedChecklist ?? second;
     for (const check of TIE_CHECKS) {
       if (!passes(check, judge, facts) && !sentBackOften(check, facts)) {

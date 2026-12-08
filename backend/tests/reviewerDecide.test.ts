@@ -496,9 +496,19 @@ describe("step 5: revise, first problem first", () => {
     });
 
     it("goes on to the other checks: a sentence going back for another reason gets that tip", () => {
-      // Both say the grammar is wrong, and the second says it shows: the clean-up tip
+      // Both say the grammar is wrong, and the second says it shows: the
+      // hosted model settles the topic first (revise before clean up, #361),
+      // then the clean-up tip if it says on topic
       const both = saying({ onTopic: "no", grammar: "no" });
-      expect(decide(allIn({ checklist: both, second: saying({ grammar: "no" }), writingTip: "capitals" }))).toEqual({
+      const second = saying({ grammar: "no" });
+      expect(decide(allIn({ checklist: both, second, writingTip: "capitals" }))).toEqual({ step: "ask-hosted", about: "writing" });
+      expect(decide(allIn({ checklist: both, second, writingTip: "capitals", hostedChecklist: GOOD }))).toEqual({
+        step: "send-back",
+        tip: "checkWriting",
+        check: "grammar",
+      });
+      // ... or after its 15-minute wait for a tip
+      expect(decide(allIn({ checklist: both, second, writingTip: "capitals", writingWaitedMs: REVISE_TIE_WAIT_MS }))).toEqual({
         step: "send-back",
         tip: "checkWriting",
         check: "grammar",
@@ -509,6 +519,18 @@ describe("step 5: revise, first problem first", () => {
         tip: "compare",
         check: "technique",
       });
+    });
+
+    it("settles the topic first when grammar is wrong too and the models split on showing (with #361)", () => {
+      const first = saying({ onTopic: "no", grammar: "no" });
+      const second = saying({ shows: "no", grammar: "no" });
+      expect(decide(allIn({ checklist: first, second }))).toEqual({ step: "ask-hosted", about: "writing" });
+      expect(decide(allIn({ checklist: first, second, hostedChecklist: saying({ onTopic: "no" }) }))).toEqual({
+        step: "send-back",
+        tip: "onTopic",
+        check: "onTopic",
+      });
+      expect(decide(allIn({ checklist: first, second, hostedChecklist: GOOD }))).toEqual({ step: "send-back", tip: "readAloud", check: "grammar" });
     });
 
     it("leaves a child sent back often for the topic to both models, as before", () => {

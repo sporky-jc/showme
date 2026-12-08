@@ -67,7 +67,7 @@ h103's answers: first off topic, shows yes, grammar no. The second model:
 |---|---|---|
 | off topic | `onTopic` | `onTopic` (both models agree) |
 | on topic, grammar fine | `onTopic` | the hosted model settles topic and grammar: its first problem's tip, or approve |
-| on topic, grammar wrong, shows | `onTopic` | the clean-up tip: `checkWriting` (the writing checks find the capital and end mark too), one of h103's right tips |
+| on topic, grammar wrong, shows | `onTopic` | the hosted model settles the topic first (revise before clean up, #361; C1, 1), within 15 minutes: off topic gives `onTopic` (two models of three agree), on topic gives the clean-up tip `checkWriting` (the writing checks find the capital and end mark too), one of h103's right tips |
 | on topic, grammar wrong, doesn't show | `onTopic` | #361: the hosted model settles showing, then a showing tip |
 
 The change is that the first model's "off topic" alone never chooses the
@@ -88,6 +88,10 @@ tip; what comes back depends on the second (and the hosted) model.
 | Held-out rows stay out of tests and the line test | Read the diff; the line test's own check | |
 | Every backend test passes | `npm test` in `backend` | |
 
+Change after the code review (C1, 1): when grammar is wrong too, the
+topic tie joins #361's "revise before clean up" check, so a topic tie is
+never dropped on a grammar send-back.
+
 ## Tools
 
 Defaults, and a Claude Security "scan changes" (low) before the merge,
@@ -98,6 +102,7 @@ with the owner's words.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | The plan (a separate agent, Dec 7) | 4 important: step 7 wouldn't count a topic tie (approved without the hosted model); the 6-hour timeout approves; two existing tests flip and weren't named; what h103 itself would get wasn't said. 2 nits (the line-test row depends on the hosted model; technique now runs after a topic tie). 1 older (both grammar "no" with the second saying it shows gives readAloud) | All 4 important and both nits taken into the plan: a `topicTie` flag, the timeout said plainly, the flipped tests named, a table for h103. The older one is listed for the owner |
+| C1 | Code review, high (a separate agent, Dec 7) | 0 important. 3 nits: a topic tie was dropped when grammar was wrong too (#361's check only looked at the second model); line-test row 1005 had a writing slip (so it never reached the hosted model) and was close to held-out h121; the step-7 comment said a missing answer is never read as fine. 1 older: the existing "off topic and doesn't show" path never sets a topic tie, so after RECHECK_AFTER shows send-backs it can approve without the hosted model | All 3 nits fixed: the topic tie joins #361's check (with a test), row 1005 is now a clean sentence on another Tell ("Dinner tonight was so good, like the best food ever."), the comment says what happens. The older one is listed for the owner. All 2,172 backend tests pass |
 
 ## The owner's OKs
 
