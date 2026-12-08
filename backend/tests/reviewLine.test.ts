@@ -180,6 +180,17 @@ describe("claims", () => {
       expect(await tries(line)).toBe(3);
     });
 
+    it("adds no more tries once a model stops reading, even after a counted try", async () => {
+      const line = await waitingFor();
+      await unreadable(line, now);
+      await readAnother("first", later(60_000));
+      await unreadable(line, later(COOL_DOWN_MS + 1000));
+      expect(await tries(line)).toBe(1);
+      // The model reads nothing from here on
+      for (let n = 2; n <= 6; n++) await unreadable(line, later(n * (COOL_DOWN_MS + 1000)));
+      expect(await tries(line)).toBe(1);
+    });
+
     it("counts in the worker's own order on a quiet line: the stuck sentence first, the others after, then a long gap", async () => {
       const line = await waitingFor();
       const cycle = 11 * 60_000;

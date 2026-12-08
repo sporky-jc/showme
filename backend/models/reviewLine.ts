@@ -269,9 +269,10 @@ const triedField = (reader: LineReader) => {
       return "triedAt.safety";
     case "first":
       return "triedAt.first";
-    default:
+    case "second":
       return "triedAt.second";
   }
+  throw new Error("Unknown reader");
 };
 const worksOrWorried = async (line: Id, reader: LineReader, now: Date) => {
   const stored = await ReviewLine.findById(idOf(line), { triedAt: 1 }).lean();
