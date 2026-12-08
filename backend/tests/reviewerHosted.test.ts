@@ -289,7 +289,8 @@ describe("the line test's own account", () => {
     expect(await askHosted(SETTINGS, { now, test: { settings: TEST } })).toMatchObject({ test: { asked: 0, stopped: "allowance" } });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(hostedTestLimits({}).perDay).toBe(HOSTED_TEST_PER_DAY);
-    expect(hostedTestLimits({ HOSTED_TEST_PER_DAY: "5" }).perDay).toBe(5);
+    // Not a deploy setting: the sense account's Neurons are counted on it
+    expect(hostedTestLimits({ HOSTED_TEST_PER_DAY: "500" }).perDay).toBe(HOSTED_TEST_PER_DAY);
   });
 
   it("the test account out of Neurons stops only the test asks", async () => {
@@ -308,6 +309,15 @@ describe("the line test's own account", () => {
       hidden: 0,
       test: { asked: 1, saved: 0, held: 0, hidden: 0, stopped: "out-of-neurons" },
     });
+  });
+
+  it("reads each account's waiting lines apart: a line test backlog never hides a real worry from the main account", async () => {
+    for (let i = 0; i < 3; i++) await inLine(WORRY, { firstWelfare: "yes" }, testKid());
+    await inLine(WORRY, { firstWelfare: "yes" });
+    const fetchMock = answering(worryAnswer);
+    // No test account: the main account still asks the real worry
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1 });
+    expect(urlOf(fetchMock, 0)).toContain("accounts/test-account/");
   });
 
   it("asks no test sentence once the run has used half its time", async () => {

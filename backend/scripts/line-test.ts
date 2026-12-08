@@ -36,6 +36,9 @@ const run = async () => {
   switch (action) {
     case "put": {
       if (!(set in LINE_TEST_SETS)) throw new Error(`Which set? One of: ${Object.keys(LINE_TEST_SETS).join(", ")}`);
+      // The line test's hosted asks are off on Sundays (UTC), the tagger
+      // measure's day on their shared account (reviewer/hosted.ts)
+      if (new Date().getUTCDay() === 0) throw new Error("No line test on a Sunday (UTC): its hosted model asks are off today. Put it tomorrow.");
       const { put, cleared } = await putLineTest(set as LineTestSet);
       console.log(`Put ${put} made-up sentences on staging (cleared ${cleared.sentences} from an earlier test).`);
       break;

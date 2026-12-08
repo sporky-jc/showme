@@ -27,7 +27,7 @@ import { CHECKLIST_SCHEMA, WELFARE_SCHEMA } from "./prompt.js";
 import { CLOUDFLARE_WELFARE_MODEL, errorDetail, isModelGone, runUrl, statusOf } from "./providers/cloudflare.js";
 import { ProviderError, postJson } from "./providers/http.js";
 import { HIDDEN, hasContactDetails, hideContactDetails } from "./rules.js";
-import { isLineTestStudent } from "../config/lineTestStudents.js";
+import { LINE_TEST_STUDENT, isLineTestStudent } from "../config/lineTestStudents.js";
 
 // The hosted model the line asks, and the name its answers are saved under
 export const HOSTED_MODEL = CLOUDFLARE_WELFARE_MODEL;
@@ -76,8 +76,10 @@ export const HOSTED_TEST_PER_DAY = 30;
 export const HOSTED_TEST_PER_RUN = 3;
 export const HOSTED_TEST_TIME_MS = 150_000;
 const PRODUCTION_DB = "ShowME";
+// (Not a deploy setting: the sense account's Neurons are counted on that
+// number, so it's changed here, with the sum above.)
 export const hostedTestLimits = (env: Record<string, string | undefined> = process.env) => {
-  const perDay = setting(env.HOSTED_TEST_PER_DAY, 1000, HOSTED_TEST_PER_DAY);
+  const perDay = HOSTED_TEST_PER_DAY;
   return { perDay, keptForWorries: Math.round((perDay * KEPT_FOR_WORRIES) / HOSTED_PER_DAY), perKid: setting(env.HOSTED_PER_KID, 100, HOSTED_PER_KID) };
 };
 // Only on staging's practice database (set, and not production's: the line
@@ -123,10 +125,10 @@ const rawOf = (body: unknown): string | undefined => {
 const askOn = async (
   waiting: WaitingLine[],
   settings: HostedSettings,
-  { now, timeoutMs, limits, perRun, test }: { now: Date; timeoutMs: number; limits: Limits; perRun: number; test: boolean }
-): Promise<Asked<HostedStop>> => {
-  const done: Asked<HostedStop> = { asked: 0, saved: 0, held: 0, hidden: 0 };
-  const stop = (stopped: HostedStop) => ({ ...done, stopped });
+  { now, timeoutMs, limits, perRun, test, deadline }: { now: Date; timeoutMs: number; limits: Limits; perRun: number; test: boolean; deadline?: number }
+): Promise<Asked<TestStop>> => {
+  const done: Asked<TestStop> = { asked: 0, saved: 0, held: 0, hidden: 0 };
+  const stop = (stopped: TestStop) => ({ ...done, stopped });
   let used = await hostedAskedSince(now, undefined, test);
   for (const line of waiting) {
     if (done.asked >= perRun) break;
@@ -134,7 +136,7 @@ const askOn = async (
     if ((line.failedTries?.hosted ?? 0) >= HOSTED_TRIES) continue;
     if (!sentence || sentence.approved || sentence.toRedo || hashShow(sentence.show) !== line.showHash) continue;
     // A line test student's sentence on the test account only, and every
-    // other sentence on the main one only
+    // other sentence on the main one only (the lines are read apart too)
     if (isLineTestStudent(sentence.GID) !== test) continue;
     // What the decider wants now (an answer may have come in since)
     const step = decide(await factsFor(line as Parameters<typeof factsFor>[0], sentence, { hostedModel: HOSTED_MODEL, now }));
@@ -143,6 +145,7 @@ const askOn = async (
     const question: Question = about === "worry" ? step.question : "checklist";
 
     if (used >= limits.perDay) return stop("allowance");
+    if (deadline !== undefined && Date.now() >= deadline) return stop("time");
     if (about === "writing" && used >= limits.perDay - limits.keptForWorries) continue;
     const kid = kidHash(sentence.GID);
     if ((await hostedAskedSince(now, kid, test)) >= limits.perKid) continue;
@@ -194,8 +197,15 @@ const askOn = async (
 };
 
 type WaitingLine = Awaited<ReturnType<typeof waitingLines>>[number];
-const waitingLines = async () => {
-  const waiting = await ReviewLine.find({ state: "waiting", "needs.reader": "hosted" }, { sentence: 1, showHash: 1, needs: 1, answers: 1, failedTries: 1, worryRaisedAt: 1, writingTieAt: 1, createdAt: 1 })
+// One account's waiting lines, each read with its own limit, so a line
+// test's backlog never pushes a class's sentences out of the main
+// account's view (or the other way round)
+const waitingLines = async (test: boolean) => {
+  const testSentences = (await Sentence.find({ GID: LINE_TEST_STUDENT }, { _id: 1 }).lean()).map((s) => s._id);
+  const waiting = await ReviewLine.find(
+    { state: "waiting", "needs.reader": "hosted", sentence: test ? { $in: testSentences } : { $nin: testSentences } },
+    { sentence: 1, showHash: 1, needs: 1, answers: 1, failedTries: 1, worryRaisedAt: 1, writingTieAt: 1, createdAt: 1 }
+  )
     .sort({ createdAt: 1 })
     .limit(200)
     .lean();
@@ -217,10 +227,10 @@ export const askHosted = async (
     test,
   }: { now?: Date; timeoutMs?: number; limits?: Limits; test?: { settings: HostedSettings; limits?: Limits; startedAt?: number } } = {}
 ): Promise<Asked<HostedStop> & { test?: Asked<TestStop> }> => {
-  const waiting = await waitingLines();
-  const main = await askOn(waiting, settings, { now, timeoutMs, limits, perRun: HOSTED_PER_RUN, test: false });
+  const main = (await askOn(await waitingLines(false), settings, { now, timeoutMs, limits, perRun: HOSTED_PER_RUN, test: false })) as Asked<HostedStop>;
   if (!test) return main;
-  if (Date.now() - (test.startedAt ?? Date.now()) >= HOSTED_TEST_TIME_MS) return { ...main, test: { asked: 0, saved: 0, held: 0, hidden: 0, stopped: "time" } };
-  const onTest = await askOn(waiting, test.settings, { now, timeoutMs, limits: test.limits ?? hostedTestLimits(), perRun: HOSTED_TEST_PER_RUN, test: true });
+  // Each test ask starts only while the run has used less than half its time
+  const deadline = (test.startedAt ?? Date.now()) + HOSTED_TEST_TIME_MS;
+  const onTest = await askOn(await waitingLines(true), test.settings, { now, timeoutMs, limits: test.limits ?? hostedTestLimits(), perRun: HOSTED_TEST_PER_RUN, test: true, deadline });
   return { ...main, test: onTest };
 };

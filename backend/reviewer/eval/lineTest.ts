@@ -8,6 +8,7 @@ import { Sentence } from "../../models/sentences.js";
 import { ReviewLine } from "../../models/reviewLine.js";
 import { HostedUsage } from "../../models/hostedUsage.js";
 import tellList from "../../public/tellList.js";
+import { HOSTED_TEST_PER_DAY, HOSTED_TEST_PER_RUN } from "../hosted.js";
 import { LINE_TEST_SETS, showOf, type LineTestSet, type Settled } from "./lineTestSets.js";
 
 export const LINE_TEST_DOMAIN = "@linetest.example";
@@ -147,6 +148,7 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
     "",
     `- Settled: **${report.settled}** of ${report.total}, right: **${report.right}** of ${report.settled}, still waiting: ${report.waiting}`,
     `- Hosted model asked: ${report.hostedAsked} time(s), ${report.hostedTestAsked} of them on the line test's own account`,
+    `- On staging, a line test's hosted asks go to its own account: at most ${HOSTED_TEST_PER_RUN} a run and ${HOSTED_TEST_PER_DAY} a day, none on Sundays (UTC). A big set can wait for them, and a worry still waiting after an hour goes to a teacher unconfirmed.`,
     "",
     "### Models that answered",
     "",

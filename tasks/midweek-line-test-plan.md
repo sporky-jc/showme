@@ -107,7 +107,7 @@ account. The main account's limits are checked by unit tests (A2).
 | The sense account's Neurons: test asks capped at 30 a day, none on Sundays (UTC) | Unit tests | |
 | `DATABASE_NAME` unset (production): the test path is off | Unit test | |
 | Worries: a test worry still reaches a teacher after the hour if nothing answers | Unit test | |
-| The existing line test sets (smoke, decide-set, named) put and report as before | Existing tests | |
+| The existing line test sets (smoke, decide-set, named) put and report as before. Their hosted asks are now on the test account's caps (3 a run, 30 a day, none on Sundays), so a big set waits longer for them: the report says so (C1, 2) | Existing tests | |
 | `decideSet.ts` unchanged, so the decider's saved answers stay reusable | Read the diff | |
 | Held-out rows stay out of the set | Read the diff | |
 | The sense tagger: untouched (it's off; the owner OK'd sharing its account for now) | Read the diff | |
@@ -135,6 +135,7 @@ the owner's words (`backend/reviewer` and `.github/workflows`).
 |---|---|---|---|
 | A1 | The plan (a separate agent, Dec 7) | 4 important: a test stop could end the main run; a slow test account could push the class week's asks past the time limit; the sense account is also production's tagger and the default would eat its Neurons; the report couldn't see tips, and row 371 was expected wrong. 8 nits | All 4 important fixed in the plan (main asks first, stops per account, 30 a day, staging only, a tip check per row). Nits 5-11 taken in. Nit 12 (the 200-line read is shared, so about 20 test lines can push class-week lines out of the window in a big backlog) is listed for the owner |
 | A2 | Round 2: the fixes (a separate agent, Dec 7) | Round 1: 1, 2 and 4 fixed (2 mostly). New: 3 important (production never sets `DATABASE_NAME`, so "not production" read as on; the weekly tagger measure's 6,900 Neurons left out of the sum; the bracket row wouldn't reach #349), 3 nits (time check; row 59's check; the goal's wording) | All 3 important and the 3 nits fixed in the plan: unset means off, no test asks on Sundays, "Rained. (Use a simile)", a 150-second check, each row's own check, goal reworded. After 2 rounds, the rest is the owner's call |
+| C1 | Code review, high (a separate agent, Dec 7) | 2 important: both accounts read one list of the 200 oldest waiting lines, so a line test backlog could hide real worries from the main account; line test sentences now wait under the test caps (and on Sundays) with no word of it. 4 nits: the time check only before the first test ask; HOSTED_TEST_PER_DAY never deployed; the watch's own copy of the prefix; reads of the other account's lines | Fixed: each account reads its own lines with its own limit; the time is checked before each test ask; the test day's share is a constant, not a setting; the watch uses the shared prefix; the report states the caps, and `put` refuses on a Sunday (UTC). All 2,166 backend tests pass |
 
 ## The owner's OKs
 
