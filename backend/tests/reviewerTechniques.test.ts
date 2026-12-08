@@ -18,6 +18,9 @@ describe("a simile", () => {
     "The line was as long as a bus.",
     "My blanket is soft like the snow.",
     "I threw it like a rocket.",
+    "Like a rocket, I zoomed down the hill.",
+    "It went like a rocket.",
+    "The giant like a mountain stood over us.",
     "He ran as fast as he could, as quick as lightning.",
   ])("is found in %s", (show) => {
     expect(hasSimile(show)).toBe(true);
@@ -34,6 +37,14 @@ describe("a simile", () => {
     "I'd like some hot cocoa.",
     "They don't like the cold.",
     "Do you like my hat?",
+    "I dont like the cold.",
+    "I don’t like the cold.",
+    "Id like some cocoa.",
+    "I'll like the new school.",
+    "I just like the snow.",
+    "Does he like the snow?",
+    "I LIKE THE SNOW.",
+    "He ran as fast as  he could.",
     // "as ... as" that compares nothing
     "He ran as fast as he could past the traps.",
     "As soon as the bell rang, we ran outside.",
