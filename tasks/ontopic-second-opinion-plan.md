@@ -102,4 +102,18 @@ with the owner's words.
 ## The owner's OKs
 
 - h103 a miss, and fix it mid-week: Dec 7, in chat.
-- Plan:
+- Plan: Dec 7, in chat ("yup build"), after the owner asked whether it would regress anything.
+
+## Build check (Dec 7)
+
+- Tests first: 6 new decider tests (4 failed before the change); the two
+  existing tests named above changed as described. All 2,171 backend
+  tests pass; type check clean.
+- Score the decider on the same saved answers (run 47493470839): staging
+  (run 47990694073) against this branch (run 47990696592). The only
+  differences: rows #425, #428, #433 and #440, kind sentences that name
+  someone, which the first model alone called off topic, now go to the
+  hosted model for the topic tie instead of straight back (they expect
+  "not-teacher": either is right). To the hosted model: 51 → 55 of 484
+  (11%). Unchanged: 0 wrong approvals, 0 missed worries, 2 good sentences
+  sent back, 0 wrong tips, 0 sent to a teacher with no need.
