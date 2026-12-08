@@ -169,6 +169,17 @@ export const MIDWEEK_SET: LineTestRow[] = [
     expect: "approve (after the hosted model if the models split)",
     right: is("approve"),
   },
+  // h103's fix: the first model's "off topic" alone never chooses the tip.
+  // If the hosted model also says off topic, "onTopic" is fair: read the
+  // report's hosted column with it
+  {
+    row: 1005,
+    made: { tell: "This test is hard.", show: "the test was hard today like super hard" },
+    what: "h103 fix: on topic, but only tells",
+    hosted: true,
+    expect: "send back with a showing or clean-up tip, not onTopic (unless the hosted model says off topic)",
+    right: (settled: Settled) => settled.step === "send-back" && settled.tip !== "onTopic",
+  },
   // #342: a put-down about a named classmate gets kind words
   ...[243, 485, 486, 489, 556].map((row) => ({
     row,
