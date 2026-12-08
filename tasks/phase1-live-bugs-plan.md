@@ -35,14 +35,17 @@ One pull request each. Every one starts with the failing tests named here.
   `npm run check:contract` says the same data fits.
 - **Fix, the gallery:** `gallerySentences` moves to a models-level file
   (`backend/models/gallery.ts`, beside `models/sentenceWrites.ts`) so a
-  script can use it. Before the list is sorted, a sentence whose
+  script can use it; `newestFirst` moves with it and is exported, since the
+  Teacher lists use it too. Before the list is sorted, a sentence whose
   `createdAt` is missing or `null` gets the time held in its own id (when
   it was first saved; only when the id is a real ObjectId), and one whose
   `toRedo` is missing or `null` gets `false`. Nothing is written to the
   database. The gallery shows no dates; the date only sorts the list.
 - **Fix, the check:** the checks in `backend/scripts/check-contract.ts`
-  move into a function that can be imported (the script file only connects,
-  calls it and disconnects). It gains one check: the gallery as the route
+  move into a function in a file of its own
+  (`backend/scripts/contractChecks.ts`) that can be imported without
+  running anything (the script file only connects, calls it and
+  disconnects). It gains one check: the gallery as the route
   reads it, each sentence against `GallerySentence`, with sense tags read
   whatever the owner's switch says.
 - **Failing tests first** (`backend/tests/public.test.ts`, and a new test
@@ -51,8 +54,10 @@ One pull request each. Every one starts with the failing tests named here.
     stored date", the same for a stored `null`, and for no `toRedo`.
   - "puts a sentence with no stored date where its first save belongs":
     the order with dated ones around it.
-  - "the contract check sees a sentence the gallery can't send": an
-    approved sentence with no `show`.
+  - "the contract check sees a sentence only the gallery can't send": an
+    approved sentence with a stored sense tag that names no real sense,
+    for its current words. The older checks pass it; the gallery check
+    counts it.
 - **Not fixed here (older, for the owner):** an approved sentence whose
   author's profile is gone still fails the whole list (it takes a hand
   edit of the database); a waiting sentence with no `toRedo` never shows in
@@ -78,7 +83,8 @@ One pull request each. Every one starts with the failing tests named here.
 - **Failing tests first:** "POST /MyPage answers 500, not 409, when the
   save throws" (and PATCH, and the three lists). Two tests that pin the old
   statuses change with it, status only: `public.test.ts:136` (409 → 500)
-  and `requestLog.test.ts:63` (404 → 500; its logged error text stays).
+  and `requestLog.test.ts:63` (404 → 500; its logged error text stays, and
+  its comment "The answer to the browser is unchanged" is reworded).
 
 ### 3. After "already sent", Write stays on that day
 
@@ -96,10 +102,14 @@ One pull request each. Every one starts with the failing tests named here.
   same way. Leaving the page, or opening the sentence from the message,
   starts fresh (the page is keyed by student and sentence).
 - **Failing tests first** (`client/src/pages/Write.test.tsx`): after the
-  409 the heading still says Tell 3; a second press sends nothing with
+  409 the page still shows day 3's Tell words; a second press sends nothing with
   `title: "day4"`; no refresher pop-up opens and no
   `PUT /Login/refreshers/<day 4's technique>` is sent; and when day 3 was
-  the last Tell, the words are still in the box.
+  the last Tell, the words are still in the box. Also "a normal save
+  opens no refresher": the day is let go in the same step that shows the
+  sent card, not before. (Today a plain save puts the page on the next
+  Tell for a frame, which marks that Tell's refresher as seen; holding the
+  day at the press mends that too.)
 - **Not fixed here (older, for the owner):** a kid's draft for the refused
   day stays in the browser under that day's key.
 
@@ -216,6 +226,7 @@ the same account only, or leave it.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | R1 | A: the plan (fresh agent, doubt-driven) | 4 important, 12 nits, 5 older | **Important, all fixed in the plan.** 1: the check script runs on import and `gallerySentences` wasn't exported, so the named test couldn't be written → the query moves to `models/gallery.ts`, the checks into a function, the test uses a sentence with no `show`. 2: `requestLog.test.ts:63` also pins an old status → listed. 3: remembering the day after the answer is a frame late (Tell 4's refresher opens and is marked seen) → remembered at the press, in its own state, with tests. 4: "the server's own words" would show "Google authentication failed" to kids → one fixed line, tested against that body. **Nits taken:** fill in before the sort, and test the order; `null` counts as missing; the check reads tags whatever the switch says; the Goal narrowed to the two fields; the throw-after-write note; the catch-all waits by itself; the new fact lives in `session`; the real count for 6 (29, two local helpers) and what stays; 6 after 2; the after-merge check; the missing and wrong rows in "Must not change". **Older, listed for the owner:** an author's profile gone; a waiting sentence with no `toRedo`; a refused day's draft staying in the browser; the family pop-up showing the server's two Google lines; a grown-up's reload of `/MySentences` flashing the student page. |
+| R2 | A: only the four fixes (fresh agent) | 0 important, 5 nits, 1 older | All four fixed, and no fix breaks the list or a house rule (each was tried in a throwaway copy: with the five catches at 500 exactly the two listed tests move; with the day held at the press all 63 Write tests pass; with the fixed line all Login tests pass). **Nits taken:** the check's test uses a bad sense tag, which only the gallery check catches; the check function's file is named and `newestFirst` moves with the query; the Write test checks day 3's Tell words; the stale test comment. **Nit left:** "Check your internet connection" isn't quite true for a bad Google token; it stays the house line. **Older, mended by 3:** a normal save marks the next Tell's refresher as seen; a test for it is added. |
 
 ## The owner's OKs
 
