@@ -6,6 +6,7 @@ import {
   RECHECK_AFTER,
   VOTERS,
   WORRY_WAIT_MS,
+  REVISE_TIE_WAIT_MS,
   WRITING_WAIT_MS,
   welfareQuestion,
   type Facts,
@@ -699,10 +700,17 @@ describe("step 6: clean up, once the idea is right", () => {
         tip: "onTopic",
         check: "onTopic",
       });
-      // Off topic and doesn't show: most often it only says the Tell again
+      // Off topic and doesn't show, both tied and both confirmed: most often
+      // it only says the Tell again
+      const bothSecond = saying({ grammar: "no", onTopic: "no", shows: "no" });
+      expect(
+        decide(allIn({ checklist: badGrammar, second: bothSecond, hostedChecklist: saying({ onTopic: "no", shows: "no" }) })),
+      ).toEqual({ step: "send-back", tip: "showNotTell", check: "shows" });
+      // Only the topic tied: the hosted model's "doesn't show" alone isn't
+      // counted for showing
       expect(
         decide(allIn({ checklist: badGrammar, second: offTopicSecond, hostedChecklist: saying({ onTopic: "no", shows: "no" }) })),
-      ).toEqual({ step: "send-back", tip: "showNotTell", check: "shows" });
+      ).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });
     });
 
     it("sends the clean-up tip back, as before, when the hosted model says it shows", () => {
@@ -718,8 +726,12 @@ describe("step 6: clean up, once the idea is right", () => {
       });
     });
 
-    it("sends the clean-up tip back, as before, when the hosted model can't answer in time", () => {
-      expect(decide(allIn({ checklist: badGrammar, second: noShowSecond, writingWaitedMs: WRITING_WAIT_MS }))).toEqual({
+    it("sends the clean-up tip back, as before, when the hosted model can't answer soon: a send-back never waits long for a tip", () => {
+      expect(decide(allIn({ checklist: badGrammar, second: noShowSecond, writingWaitedMs: REVISE_TIE_WAIT_MS - 1 }))).toEqual({
+        step: "ask-hosted",
+        about: "writing",
+      });
+      expect(decide(allIn({ checklist: badGrammar, second: noShowSecond, writingWaitedMs: REVISE_TIE_WAIT_MS }))).toEqual({
         step: "send-back",
         tip: "readAloud",
         check: "grammar",
@@ -739,6 +751,28 @@ describe("step 6: clean up, once the idea is right", () => {
           check: "grammar",
         });
       }
+    });
+
+    it("doesn't ask when the second model has a doubt about the gallery", () => {
+      expect(decide(allIn({ checklist: badGrammar, second: saying({ grammar: "no", shows: "no", suitable: "unsure" }) }))).toEqual({
+        step: "send-back",
+        tip: "readAloud",
+        check: "grammar",
+      });
+    });
+
+    it("never counts showing when only the topic is tied, even once sent back often for showing", () => {
+      const offTopicSecond = saying({ grammar: "no", onTopic: "no" });
+      const hostedNo = saying({ onTopic: "yes", shows: "no" });
+      expect(decide(allIn({ checklist: badGrammar, second: offTopicSecond, hostedChecklist: hostedNo }))).toEqual({
+        step: "send-back",
+        tip: "readAloud",
+        check: "grammar",
+      });
+      const bothNoSecond = saying({ grammar: "no", onTopic: "no", shows: "no" });
+      expect(
+        decide(allIn({ checklist: badGrammar, second: bothNoSecond, sentBackFor: { shows: RECHECK_AFTER }, hostedChecklist: saying({ onTopic: "no", shows: "no" }) })),
+      ).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });
     });
 
     it("leaves the writing checks' own send-back alone: the second model isn't asked for it", () => {

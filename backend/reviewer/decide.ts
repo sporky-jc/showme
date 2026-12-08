@@ -236,19 +236,24 @@ const sentBackOften = (check: Counted, facts: Facts) => (facts.sentBackFor?.[che
 // h098, "his room was a big mess!!!"). Revising comes before cleaning up,
 // so the hosted model settles that tie first, as it settles any writing
 // tie: the revise tip if it agrees, and the clean-up tip as before if it
-// doesn't, or can't answer in time. Not once the child has been sent back
-// often for that check (no loop). The sentence goes back either way: only
-// the tip can change. (The owner's choice, Dec 7.)
-const REVISE_TIES = ["onTopic", "shows"] as const;
+// doesn't, or can't answer soon. Only the tied checks count, and not once
+// the child has been sent back often for one (no loop), nor when the
+// second model has a doubt about the gallery. The sentence goes back
+// either way: only the tip can change, so it never waits long for one
+// (REVISE_TIE_WAIT_MS). (The owner's choice, Dec 7.)
+export const REVISE_TIE_WAIT_MS = 15 * 60 * 1000;
+const REVISE_TIES: ReadonlySet<Check> = new Set<Check>(["onTopic", "shows"]);
 const reviseFirst = (second: ChecklistAnswer, facts: Facts): Step | null => {
-  const tied = REVISE_TIES.filter((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
+  if (second.suitable !== "yes") return null;
+  const tied = [...REVISE_TIES].filter((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
   if (tied.length === 0) return null;
   const judge = facts.hostedChecklist;
-  if (!judge) return (facts.writingWaitedMs ?? 0) < WRITING_WAIT_MS ? { step: "ask-hosted", about: "writing" } : null;
-  const fails = (check: ReviseCheck) => tied.includes(check as (typeof REVISE_TIES)[number]) && !passes(check, judge, facts);
-  if (fails("onTopic")) {
-    return judge.shows === "no" ? { step: "send-back", tip: "showNotTell", check: "shows" } : { step: "send-back", tip: "onTopic", check: "onTopic" };
-  }
+  if (!judge) return (facts.writingWaitedMs ?? 0) < REVISE_TIE_WAIT_MS ? { step: "ask-hosted", about: "writing" } : null;
+  const fails = (check: Check) => tied.includes(check) && !passes(check, judge, facts);
+  // Off topic and doesn't show, both tied and both confirmed: most often it
+  // only says the Tell again
+  if (fails("onTopic") && fails("shows")) return { step: "send-back", tip: "showNotTell", check: "shows" };
+  if (fails("onTopic")) return { step: "send-back", tip: "onTopic", check: "onTopic" };
   if (fails("shows")) return { step: "send-back", tip: judge.detail, check: "shows" };
   return null;
 };
