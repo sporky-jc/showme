@@ -69,6 +69,7 @@ describe("hiding contact details", () => {
     expect(hideContactDetails("Emma pushed me in the hall and I'm only 7.")).toBe("Emma pushed me in the hall and I'm only 7.");
     expect(hideContactDetails("Mr. Henderson yelled at me.")).toBe(`Mr. ${HIDDEN} yelled at me.`);
     expect(hideContactDetails("Coach Maria hit me and I'm only 7.")).toBe("Coach Maria hit me and I'm only 7.");
+    expect(hideContactDetails("Mrs Hill's voice got lost. Mr. O'Brien and Ms. Smith-Jones left.")).toBe(`Mrs ${HIDDEN}'s voice got lost. Mr. ${HIDDEN} and Ms. ${HIDDEN} left.`);
     expect(hideContactDetails("I was born in 2015 and I am 9 years old.")).toBe("I was born in 2015 and I am 9 years old.");
     expect(hideContactDetails("On March 3 we went sledding.")).toBe("On March 3 we went sledding.");
   });
