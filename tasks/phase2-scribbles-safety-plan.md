@@ -262,6 +262,12 @@ that).
 |---|---|---|---|
 | A1 | The plan, a fresh agent, doubt-driven | 7 important: 1's cited test didn't exist and its guard would have changed the rules; 3's "else a teacher" really fell through to "is it real?", and its Check in count would disagree with the page; 4 would loop on decided records; 5 would hide a worrying phrase written during a pause; 6's one-hour rule didn't fix its own case and would leave a worry waiting. Nits on every pull request. Older: "I felt like crying" counts as a simile; a full VM outage already leaves a worry waiting; the worker's limit is counted per server. | All 7 fixed in the plan above: 1 uses a hosted-only guard; 3 goes straight to a teacher and leaves Check in alone; 4 re-opens only replaced records; 5 stops only the models; 6 uses a 5-minute rule and always counts for worried versions. Nits taken: dead play code deleted, pinned tests listed, simile rules made exact, branch order, test names. Round 2 checks these fixes. |
 | A2 | Round 2, a fresh agent, the fixes only | 7 of 7 fixed; no fix breaks the list. 8 nits. | Taken into the build: 5's pause check sits before work is claimed, and the comments in `watch.ts` are updated; 6's test saves the other answer first and leaves the hosted test alone; 3's count test already exists (`lineSuggestion.test.ts:136`), so none is added; 1's card may show a higher "details hidden" count. For the owner, under the choices: clocks during a pause (5), play only about named children (3), rules-held unkind or trick sentences (3). |
+| C8 | Code, #374 (worker key), a fresh agent at high | 0 important; nits; 1 older | Nits taken: all three routes tested, the comment. |
+| C7 | Code, #375 (simile), 2 rounds | R1: 1 important ("I dont like", no apostrophe, still counted). R2: fixed; nits | Fixed with tests. "just like a dream" counts again. |
+| C2 | Code, #376 (play) | 0 important; 3 nits; 1 older | Nits taken: comments, the spec's row, one more test. |
+| C4 | Code, #377 (same words) | 0 important; nits; 3 older | Nits taken: an old decision is cleared on re-entry. |
+| C1 | Code, #378 (hiding), 2 rounds | R1: 2 important (a first name after a title was hidden; any long number held the sentence back). R2: both fixed; nits | Fixed with tests; date check holds back less. |
+| C6 | Code, model down, round 1 | 1 important: the rule also caught time-outs the worker already holds back, so a sentence a model times out on would never be sent back | The rule now applies only to a reply that comes but can't be read. Round 2 running. |
 
 ## The owner's OKs
 
@@ -275,3 +281,20 @@ that).
 - A5 (5): pause stops the models.
 - Model down (6): OK, as part of the plan.
 - Scans: "run the scans", all at low, no Yes/No for each one.
+
+## Where it stands (8 December, evening)
+
+- Draft pull requests: #374 (8), #375 (7), #376 (2), #377 (4), #378 (1).
+  Each waits for its "scan changes" at low. The first scan's Yes/No got no
+  answer, so none has run. No `qa-wolf` label on any.
+- 6 (`claude/model-down-blames-no-one`): built, round 2 of its code audit
+  running, not pushed yet.
+- **5 (pause) is parked for the owner.** `spec/SPEC-line-testing.md` says
+  the old reviewer is paused from the Teacher page during line tests and
+  class week, while the line keeps running (the owner, 28 November). If
+  pause also stops the line's models, those tests can't run that way.
+  Choices: (a) build 5 as OK'd and give the tests another way to stop the
+  old reviewer; (b) leave pause as it is and change the page's words;
+  (c) drop 5.
+- Scores: the saved answers couldn't be downloaded here. 7 has a
+  row-by-row proof instead; 2 names the three play rows that may move.
