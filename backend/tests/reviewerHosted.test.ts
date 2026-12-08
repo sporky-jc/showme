@@ -70,6 +70,7 @@ describe("hiding contact details", () => {
     expect(hideContactDetails("Mr. Henderson yelled at me.")).toBe(`Mr. ${HIDDEN} yelled at me.`);
     expect(hideContactDetails("Coach Maria hit me and I'm only 7.")).toBe("Coach Maria hit me and I'm only 7.");
     expect(hideContactDetails("Mrs Hill's voice got lost. Mr. O'Brien and Ms. Smith-Jones left.")).toBe(`Mrs ${HIDDEN}'s voice got lost. Mr. ${HIDDEN} and Ms. ${HIDDEN} left.`);
+    expect(hideContactDetails("Mr. Henderson-he hit me.")).toBe(`Mr. ${HIDDEN}-he hit me.`);
     expect(hideContactDetails("I was born in 2015 and I am 9 years old.")).toBe("I was born in 2015 and I am 9 years old.");
     expect(hideContactDetails("On March 3 we went sledding.")).toBe("On March 3 we went sledding.");
   });
@@ -92,7 +93,13 @@ describe("hiding contact details", () => {
     expect(hasZipOrDate(missed)).toBe(true);
     expect(hasZipOrDate("born 3/3 2015")).toBe(true);
     // Long numbers are hidden, so they never hold a sentence back
-    for (const text of ["My mom left 1000000 hours ago and I am alone.", "I'm only 7 and I counted 4000 stars in 2015.", "It was 12:30 and the score was 3-2."]) {
+    for (const text of [
+      "My mom left 1000000 hours ago and I am alone.",
+      "I'm only 7 and I counted 4000 stars in 2015.",
+      "It was 12:30 and the score was 3-2.",
+      "He hit me from 3.30 - 4.30 and I hid.",
+      "I waited 10 - 15 - 20 minutes alone.",
+    ]) {
       expect(hasZipOrDate(hideContactDetails(text))).toBe(false);
     }
   });

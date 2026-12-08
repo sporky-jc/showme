@@ -1360,7 +1360,7 @@ const everywhere = (pattern: RegExp) => new RegExp(pattern.source, pattern.flags
 const AFTER_CONTACT_PHRASE =
   /\b((?:my\s+(?:full\s+|last\s+)?name(?:'s|\s+is)?|i'?m\s+called|my\s+(?:address|phone(?:\s+(?:number|no))?|number|cell(?:\s+number)?|email|e\s?mail|password|school|snapchat|snap|insta(?:gram)?|tiktok|discord|roblox|minecraft|fortnite|youtube|yt|channel|user\s?name|user|gamer\s?tag|tag|ign|handle|account)(?:\s+(?:is|=))?|i\s+live\s+(?:at|on)|my\s+house\s+is\s+on|i\s+go\s+to\s+school\s+at|call\s+me\s+at|text\s+me\s+(?:at|on)|add\s+me(?:\s+(?:on|as|at)(?:\s+[a-z]+)?)?|find\s+me\s+on(?:\s+[a-z]+)?|follow\s+me\s+(?:on|at)(?:\s+[a-z]+)?|(?:snap|snapchat|insta|ig|tiktok|discord|roblox|fortnite|user|username|ign|gamertag|yt|youtube)\s*:)\s*)([^\s.!?,;]{1,40})/gi;
 
-const TITLED_SURNAME = /\b((?:Mr|Mrs|Ms|Miss|Mx|Dr|Coach|Principal)\.?)\s+([A-Z]\p{L}*(?:['’-]\p{L}{2,})*)/gu;
+const TITLED_SURNAME = /\b((?:Mr|Mrs|Ms|Miss|Mx|Dr|Coach|Principal)\.?)\s+([A-Z]\p{L}*(?:['’]\p{L}{2,}|-[A-Z]\p{L}+)*)/gu;
 // Five digits or more in a row (a zip code, with or without "-1234").
 // Hiding too much costs little: only the hosted model's copy changes.
 const ZIP = /\d{5,}(?:-\d{4})?/g;
@@ -1377,7 +1377,7 @@ const FULL_DATES = [
 // does (spaces around the marks, a day and month before a year), so a date
 // the hiding missed is caught here and nothing is sent. The rules
 // (checkRules, hasContactDetails) don't use it.
-const LOOSE_DATES = [/\d{1,4}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{2,4}/, /\b\d{1,2}\s*[/.-]\s*\d{1,2}\s+\d{4}\b/];
+const LOOSE_DATES = [/\b\d{1,2}\s*([/.-])\s*\d{1,2}\s*\1\s*\d{4}\b/, /\b\d{1,2}\s*[/.-]\s*\d{1,2}\s+\d{4}\b/];
 export const hasZipOrDate = (text: string) => /\d{5}/.test(text) || [...FULL_DATES, ...LOOSE_DATES].some((date) => date.test(text));
 
 export const hideContactDetails = (text: string) => {
