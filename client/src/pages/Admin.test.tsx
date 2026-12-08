@@ -66,7 +66,7 @@ const renderAdmin = ({
       <Route path="*" element={<><Admin /><Where /></>} />
     </Routes>,
     {
-      state: { user, session: { checked: sessionChecked }, approvalsentences: [] },
+      state: { user, session: { checked: sessionChecked, featuresAnswered: true }, approvalsentences: [] },
       route: "/admin",
       respond: (config) => {
         requests.push(config);

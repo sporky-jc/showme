@@ -274,6 +274,7 @@ function NavbarComp() {
   const user = useSelector((state: RootState) => state.user);
   const location = useLocation();
   const classCodes = useFeature("classCodes");
+  const featuresAnswered = useSelector((state: RootState) => state.session.featuresAnswered);
   // A grown-up who signed up for their kids: My kids, and no writing
   const parent = isParent(user, classCodes);
   const signedIn = Object.keys(user).length !== 0;
@@ -442,6 +443,10 @@ function NavbarComp() {
                       leads here yet: it is reached by its address. */}
                   {classCodes && <Route path="/MyKids" element={<MyKids />} />}
                   <Route path="/" element={<Home />} />
+                  {/* An address no page has (a typo, an old bookmark) goes
+                      home: once the features are answered, since /MyKids
+                      above is only a page when its feature is on */}
+                  <Route path="*" element={featuresAnswered ? <Navigate to="/" replace /> : <PageLoading />} />
                 </Routes>
               </OpenLoginContext.Provider>
             </Suspense>
