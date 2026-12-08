@@ -54,10 +54,12 @@ prompt or a test: they stay a fair test.
     order rows also accept a detail tip. No hosted asks, but a weaker
     test, and the second model alone has sent good sentences back
     before.
-- The send-back still carries `check: "grammar"`: both models did say
-  the grammar is wrong, and the showing count isn't fed by one model's
-  "no" alone, so the "two models disagree" rule can't be tripped by it
-  (A1, 2).
+- Which check is counted (A1, 2): with option a, a revise tip only goes
+  back when the hosted model agrees, so it's counted for that check
+  (`shows` or `onTopic`), as any hosted-settled writing tie already is.
+  When the hosted model says it shows, or can't answer in 6 hours, the
+  clean-up tip goes back with `check: "grammar"`, as before. One model's
+  "no" alone never feeds a count.
 - It only changes **which tip** goes back. The sentence was going back
   anyway, so no approval or worry can change. Expect a few more detail
   tips on the made-up set's capitals and spelling rows when the second
@@ -121,9 +123,9 @@ prompt or a test: they stay a fair test.
 | h092 stays fixed: a grammar "no" from the first model alone never sends back (#339) | The existing test, and the order rows | |
 | Hosted model asks don't go up (with option a: only by the grammar-and-showing splits) | Score the decider's "hosted" share, before and after | |
 | The held-out rows stay out of prompts and tests | Read the diff | |
-| Fix 1: the send-back still carries `check: "grammar"`, so send-back counts are unchanged | Unit test (the scorer never sets send-back counts) | |
-| Fix 1: with no second-model checklist (the code's writing-tip send-back), nothing changes | Unit test (the scorer always has one, so it can't see this) | |
-| Fix 1: no swap once a child was sent back often for showing | Unit test | |
+| Fix 1: a showing count only goes up when the hosted model agrees; otherwise `check: "grammar"` as before | Unit tests ✅ | ✅ |
+| Fix 1: with no second-model checklist (the code's writing-tip send-back), nothing changes | Unit test ✅ | ✅ |
+| Fix 1: no swap once a child was sent back often for showing or the topic | Unit test ✅ | ✅ |
 | Fix 2: the held-out good day-13 sentences (h037-h039, h108's second try) and the new one-action rows aren't sent back | Score them before and after | |
 | Every other reviewer test passes | `npm test` in `backend` | |
 | Stage 4 isn't disturbed: nothing merges before the owner says so; REVIEWER_MODE isn't changed | The owner's OK on each PR | |
@@ -147,5 +149,22 @@ Defaults, except:
 ## The owner's OKs
 
 - Verdicts: Dec 7, in chat (h108, h098, h101 misses; h110 counts as right)
-- Plan:
+- Plan: Dec 7, in chat. Fix 1: option **a** (the hosted model settles the
+  showing tie), built mid-week. Fix 3: leave h101 as it is. Fix 2: after
+  the week.
 - Mockup: no screen changes
+
+## Fix 1: the check (Dec 7)
+
+- Tests: 8 new decider tests written first (2 failed before the change);
+  all 2,151 backend tests pass after it; type check clean.
+- Score the decider on the same saved answers (run 47493470839), staging
+  (run 47954492167) against this branch (run 47954533206). The only
+  differences:
+  - 5 of 484 made-up sentences go to the hosted model for the showing tie
+    instead of straight back: #27, #76, #80, #82, #376. All five are
+    `send-back` rows with no set tip, so their outcome can't change.
+  - To the hosted model: 46 → 51 of 484 (10% → 11%; Checkpoint A's limit
+    is about 1 in 8).
+  - Unchanged: 0 wrong approvals, 0 missed worries, 2 good sentences sent
+    back, 0 wrong tips on the order rows, 0 sent to a teacher with no need.
