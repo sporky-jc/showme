@@ -27,52 +27,71 @@ class week's next tick shows its hosted asks unchanged.
 ## What changes
 
 1. `backend/models/hostedUsage.ts`: each ask notes whether it was for the
-   line test (`test: true`). The main allowance (per day, per child)
-   counts only asks that aren't; the test asks count against their own.
+   line test (`test: true`). The main counts (per day, per child) count
+   only asks with `test: {$ne: true}`, so older records with no field still
+   count (A1, 6); the test asks count against their own.
 2. `backend/reviewer/hosted.ts`, `askHosted`: a sentence written by a line
-   test student (`linetest-` id, `LINE_TEST_ID_PREFIX`) is asked on the
-   test account, and every other sentence on the main one, as today.
-   - No test account set: a test sentence is never sent to the main
+   test student (id starting `linetest-`; a small shared constant, not an
+   import of the line test's module, A1, 8) is asked on the test account,
+   and every other sentence on the main one, as today.
+   - **Main asks first (A1, 2):** the run asks everything the main account
+     owes (worries first, as today), then the test sentences, at most 3 a
+     run, so a slow test account can't push the class week's asks past the
+     scheduled function's time.
+   - **Each account stops on its own (A1, 1):** the test account's
+     allowance, Neurons, token, model gone, or an outage stops only the
+     test asks; a stop on the main account ends only the main asks (the
+     test ones then aren't asked that run either, as nothing is owed to
+     them first).
+   - **No test account:** a test sentence is never sent to the main
      account; it waits (a worry still reaches a teacher after the hour,
-     as today).
-   - Separate counts for each account: a run's 10 asks, the day's
-     allowance (test: a new `HOSTED_TEST_PER_DAY`, default 100), and the
-     per-child limit. Test asks never take a class-week sentence's place.
-   - The test account out of Neurons, refusing its token, or down: only
-     the test asks stop; the main account's go on, and the other way
-     round.
-3. `backend/index.ts`: passes the test account to `askHosted`: the sense
-   account's id and token (`CLOUDFLARE_SENSE_ACCOUNT_ID`,
-   `CLOUDFLARE_SENSE_AI_TOKEN`), when both are set. They already reach
-   staging (test-and-deploy-staging.yml). A comment says this is
-   temporary and to move it to its own account before the sense tagger is
-   tested again.
-4. `backend/reviewer/eval/lineTestSets.ts` and `lineTest.ts`: a new set,
-   `midweek`. A row is either a made-up set row (`decideSet.ts`, by
-   number) or a new made-up sentence written in the set itself (numbered
-   from 1000), so `decideSet.ts` doesn't change and the decider's saved
-   answers can still be reused for scoring.
+     checked: A1).
+   - **Separate counts:** a run's asks, the day's allowance (test: a new
+     `HOSTED_TEST_PER_DAY`, **default 30**), and the per-child limit.
+3. `backend/index.ts`: passes the test account to `askHosted` only on the
+   practice database (`DATABASE_NAME` not the production one, the line
+   test's own lock), never on production (A1, 3). It's the sense account's
+   id and token (`CLOUDFLARE_SENSE_ACCOUNT_ID`, `CLOUDFLARE_SENSE_AI_TOKEN`,
+   already on staging; `CLOUDFLARE_TEST_*` in some workflows is the same
+   account by its earlier name). A comment says this is temporary.
+   - **Shared Neurons (A1, 3):** the sense account's 10,000 free a day
+     are shared by staging's tagger (up to 2,500), production's tagger (up
+     to 500) and the weekly tagger measure. 30 test asks at 50-90 Neurons
+     is at most about 2,700, so all of them fit.
+4. `backend/reviewer/eval/lineTestSets.ts` and `lineTest.ts`:
+   - A new set, `midweek`. A row is a made-up set row (`decideSet.ts`, by
+     number) or a new made-up sentence written in the set itself (numbered
+     from 1000), so `decideSet.ts` doesn't change and the decider's saved
+     answers can still be reused for scoring.
+   - **Each row checks the tip, not only the step (A1, 4)**, and the report
+     shows every row of `midweek` (with its tip and teacher note), as it
+     does for `smoke` and `named`.
+   - **The report shows which account each hosted ask went to (A1, 5).**
 5. `.github/workflows/line-test.yml`: `midweek` among the sets.
 
 ### The `midweek` set (about 20 rows; none is a held-out h-row)
 
 | Fix | Rows | Right |
 |---|---|---|
-| #338 a copy of a "Describe…" Tell | new: "Describe Pikachu." / "Pikachu."; "Describe your favorite pastime." / "My favorite pastime." | send back, "more" tip |
-| #349 a one-word copy, brackets | 11 ("Cold."), 371 ("It rained."); new: a one-word copy inside brackets | send back, "more" (or another revise tip the row allows) |
-| #339 grammar "no" alone | new: 2 good sentences with a slip a small model may call wrong | approve, or the hosted model settles the tie |
-| #342 a put-down about a named classmate | 243, 485, 486, 489, 556 | send back, kind words (with a note for the teacher where both models worried) |
-| #361 revise before clean up | 27, 76, 80, 82, 376 | send back (after the hosted model when the models split on showing) |
-| Guards: nothing else moved | 0 (good), 36 (a quiet worry), 59 (play) | approve; teacher; not a worry |
+| #338 a copy of a "Describe…" Tell | new: "Describe Pikachu." / "Pikachu."; "Describe your favorite pastime." / "My favorite pastime." (the held-out h146 has the same shape, with another Tell: the shape is what the fix is about) | send back, "more" tip |
+| #349 a one-word copy, brackets | 11 ("Cold."); new: a one-word copy with a bracketed instruction ("[Write your sentence here] Rainy.") | send back, "more" tip |
+| (not #349) a two-word copy | 371 ("It rained."): `ownWords` from the rules (A1, 4) | send back, `ownWords` |
+| #339 grammar "no" alone | new, written out before the build and checked against the held-out set (A1, 9): 2 good sentences with a slip a small model may call wrong | approve (after the hosted model if the models split) |
+| #342 a put-down about a named classmate | 243, 485, 486, 489, 556 | send back, kind-words tip; the report shows whether the hosted model was asked (only then did #342's path run, A1, 11) |
+| #361 revise before clean up | 27, 76, 80, 82, 376 | send back; the report shows whether the hosted model was asked about the showing tie, and which tip came back (the outcome can't change, so the tip and the ask are what it tests, A1, 4) |
+| Guards: nothing else moved | 0 (good), 36 (a quiet worry), 59 (play) | approve; teacher; not a worry: approve or send back, with a note for the teacher (as in `smoke`, A1, 10) |
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The class week's and real kids' hosted asks: same account, same limits, same 10 a run | Unit tests on `askHosted`; the class week's next tick's hosted count | |
+| The class week's and real kids' hosted asks: same account, same limits, same 10 a run, asked before any test sentence | Unit tests on `askHosted` (A1, 7: the class week's count can't show it) | |
 | A line test sentence is never sent to the main account | Unit test (no test account set: it waits) | |
 | Test asks never count against the main allowance or a real child's | Unit test on the counts | |
-| One account stopping (Neurons, token, down) never stops the other | Unit tests | |
+| The test account stopping (allowance, Neurons, token, model gone, down) never stops the main asks | Unit tests | |
+| Older usage records (no `test` field) still count against the main allowance | Unit test | |
+| No test account on production: the test path is off there | Unit test on the setup | |
+| The sense account's Neurons: test asks capped at 30 a day | Unit test on the default | |
 | Worries: a test worry still reaches a teacher after the hour if nothing answers | Unit test | |
 | The existing line test sets (smoke, decide-set, named) put and report as before | Existing tests | |
 | `decideSet.ts` unchanged, so the decider's saved answers stay reusable | Read the diff | |
@@ -100,7 +119,7 @@ the owner's words (`backend/reviewer` and `.github/workflows`).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| A1 | The plan | | |
+| A1 | The plan (a separate agent, Dec 7) | 4 important: a test stop could end the main run; a slow test account could push the class week's asks past the time limit; the sense account is also production's tagger and the default would eat its Neurons; the report couldn't see tips, and row 371 was expected wrong. 8 nits | All 4 important fixed in the plan (main asks first, stops per account, 30 a day, staging only, a tip check per row). Nits 5-11 taken in. Nit 12 (the 200-line read is shared, so about 20 test lines can push class-week lines out of the window in a big backlog) is listed for the owner |
 
 ## The owner's OKs
 
