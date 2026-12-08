@@ -11,10 +11,19 @@ const words = (show: string) => show.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) 
 // "like a cloud", "looked like", "as cold as ice". A bare "like" is often
 // the verb ("I like snow"), so it needs a word after it that starts a
 // thing, or a word before it that compares.
+//
+// Left to a model (a miss here only means a model judges, so when in doubt
+// it's left out):
+// - "like" with a subject or helper word right before it: "I like the
+//   snow", "we would like a dog", "they don't like the cold"
+// - "as soon as", and "as ... as" before a pronoun, "possible", "can",
+//   "could" or "ever": "as fast as he could", "as long as you want"
+const BEFORE_VERB_LIKE =
+  "(?:\\b(?:i|we|you|they|to|would|do|does|did|will|might|should|could|can|not|never|always|really|also|still|all|both)|'d|’d|n't|n’t)";
 const SIMILE = [
-  /\blike (?:a|an|the|my|his|her|their|our|your|some|two|tiny|little|big|giant|someone|something)\b/i,
+  new RegExp(`(?<!${BEFORE_VERB_LIKE}\\s+)\\blike (?:a|an|the|my|his|her|their|our|your|some|two|tiny|little|big|giant|someone|something)\\b`, "i"),
   /\b(?:looks?|looked|feels?|felt|sounds?|sounded|smells?|smelled|tastes?|tasted|seems?|seemed|acts?|acted|moves?|moved|ran|run|runs) like\b/i,
-  /\bas \w+ as\b/i,
+  /\bas (?!soon\b)\w+ as\b(?! (?:i|you|he|she|it|we|they|possible|can|could|ever)\b)/i,
 ];
 export const hasSimile = (show: string) => SIMILE.some((pattern) => pattern.test(show));
 
