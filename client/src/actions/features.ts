@@ -10,4 +10,7 @@ export const getFeatures = (): AppThunk => async (dispatch) => {
   } catch (error) {
     console.log((error as Error).message);
   }
+  // Answered or not, the asking is over: an address no page has can now go
+  // home (see NavbarComp.tsx)
+  dispatch({ type: "FEATURES_ANSWERED" });
 };
