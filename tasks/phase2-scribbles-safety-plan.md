@@ -65,7 +65,7 @@ go on with the record for the teacher, as for any other sentence.
 deleted, with their tests (`decide.ts`, `line.ts`, `rules.ts`,
 `eval/decideScore.ts`, `reviewerSafety.test.ts`).
 
-### 3. `claude/named-child-worry`
+### 3. `claude/named-child-worry` (dropped by the owner, 8 December)
 
 **Reverses an owner's choice** (pinned at `reviewerDecide.test.ts:227`).
 Both local models worried, the sentence is only about a named child, and
@@ -265,9 +265,13 @@ that).
 
 ## The owner's OKs
 
-- Plan:
-- Play (2):
-- A2 (3):
-- A5 (5):
-- Model down (6):
-- Scans:
+8 December 2026, in the session's question dialog:
+
+- Plan: OK.
+- Play (2): OK, as part of the plan.
+- A2 (3): **leave as it is.** Pull request 3 is dropped: a worry only about
+  a named child keeps being sent back with the kind-words tip and the
+  teacher told. So seven pull requests: 1, 2, 4, 5, 6, 7, 8.
+- A5 (5): pause stops the models.
+- Model down (6): OK, as part of the plan.
+- Scans: "run the scans", all at low, no Yes/No for each one.
