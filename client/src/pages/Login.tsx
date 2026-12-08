@@ -878,7 +878,8 @@ function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?
 
   // Whether a sign-in is being finished (Google has answered, our backend hasn't)
   const [loading, setLoading] = useState(false);
-  // Why our backend refused the last sign-in (the classCodes pop-up says it)
+  // Why our backend refused the last sign-in (the classCodes pop-up says
+  // it; the Google-only one just says it didn't work)
   const [refused, setRefused] = useState<string | null>(null);
 
   // Finish a sign-in Google has answered. If our backend takes the token,
@@ -1038,6 +1039,13 @@ function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?
             {loading && (
               <p className="paper-signin__busy" role="status">
                 Signing you in…
+              </p>
+            )}
+            {/* One plain line, not our backend's own words: for a Google
+                sign-in those aren't for kids */}
+            {refused && !loading && (
+              <p className="paper-signin__refused" role="alert">
+                {FAILED}
               </p>
             )}
             <button type="button" className="paper-signin__later" onClick={onHide}>
