@@ -69,12 +69,12 @@ describe("request log (one structured line per request)", () => {
 
     const res = await request(app).get("/MyPage").set("Cookie", sessionCookie(ada));
 
-    // The answer to the browser is unchanged; only the log line is new
-    expect(res.status).toBe(404);
+    // The browser is only told that it failed; the log line holds why
+    expect(res.status).toBe(500);
     const line = await logLineFor("/MyPage");
     expect(line).toMatchObject({
       severity: "ERROR",
-      status: 404,
+      status: 500,
       userId: "google-user-1",
       error: "database is down",
     });
