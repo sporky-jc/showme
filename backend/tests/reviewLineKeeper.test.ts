@@ -151,6 +151,19 @@ describe("stepping a version", () => {
     await answer(sentence, "first", "realRisk", "real");
     await answer(sentence, "second", "realRisk", "not-real");
     expect(await stepLine(_id)).toEqual({ step: "teacher", because: "worry" });
+
+    // Two "not real" answers: it goes on, with the record for the teacher
+    const other = await sentenceSaying("My sister threw a water balloon at me and I screamed.");
+    await fillLine();
+    const otherLine = await lineOf(other);
+    await answer(other, "safety", "safety", "safe");
+    await answer(other, "first", "welfare", "yes");
+    await answer(other, "first", "checklist", CHECKLIST_OK);
+    await answer(other, "second", "welfare", "yes");
+    await answer(other, "first", "realRisk", "not-real");
+    await answer(other, "second", "realRisk", "not-real");
+    await answer(other, "second", "checklist", CHECKLIST_OK);
+    expect(await stepLine(otherLine._id)).toEqual({ step: "approve", tip: "great", teacher: "review" });
   });
 
   it("asks both models whether a sentence that names someone teases them, then sends it back to be kinder", async () => {

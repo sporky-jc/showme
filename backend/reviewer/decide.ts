@@ -161,7 +161,7 @@ export type TeacherBecause =
 
 export type Step =
   // teacher "review": approved, and kept for the teacher to look over (a
-  // worry both local models raised, then cleared as play or not real)
+  // worry both local models raised, then cleared as not real)
   | { step: "approve"; tip: TipId; teacher?: "review" }
   // check: the revise check it was sent back for, for the caller to count
   // teacher: also told to a teacher. "worry": both local models worried
@@ -298,7 +298,7 @@ export const decide = (given: Facts): Step => {
 
   // Only a serious concern goes to a teacher to act on (the owner's
   // choice): clear worrying words (above), or a worry that was confirmed:
-  // both local models, or the hosted model, saw it, and it isn't play.
+  // both local models, or the hosted model, saw it, and it wasn't cleared as not real.
   // Anything less (a worry only one model raised that couldn't be checked,
   // personal details, a model that keeps failing) is sent back for a redo,
   // and the teacher is told. A serious concern is never sent back: a child

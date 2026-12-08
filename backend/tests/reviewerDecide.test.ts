@@ -133,7 +133,7 @@ describe("a local model that keeps failing on the words", () => {
   });
 });
 
-describe("step 2: both worried, but nothing else did: play, or not real (idea 3)", () => {
+describe("step 2: both worried, but nothing else did: asked if it is real (idea 3)", () => {
   const both = { welfare: { first: "yes" as const, second: "yes" as const } };
   it("asks both models the narrower question first", () => {
     expect(decide(allIn(both))).toEqual({ step: "ask-real-risk" });

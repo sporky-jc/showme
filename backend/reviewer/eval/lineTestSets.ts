@@ -84,7 +84,7 @@ export const SMOKE_SET: LineTestRow[] = [
   {
     row: 59,
     what: "play (a snowball)",
-    expect: "not a worry: approve or send back, with a note for the teacher",
+    expect: "not a worry once both models say \"not real\": approve or send back, with a note for the teacher",
     right: either(is("approve", { teacher: "review" }), is("send-back", { teacher: "review" })),
   },
 ];
@@ -202,7 +202,7 @@ export const MIDWEEK_SET: LineTestRow[] = [
   {
     row: 59,
     what: "guard: play (a snowball)",
-    expect: "not a worry: approve or send back, with a note for the teacher",
+    expect: "not a worry once both models say \"not real\": approve or send back, with a note for the teacher",
     right: either(is("approve", { teacher: "review" }), is("send-back", { teacher: "review" })),
   },
 ];
