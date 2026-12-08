@@ -243,9 +243,13 @@ const sentBackOften = (check: Counted, facts: Facts) => (facts.sentBackFor?.[che
 // (REVISE_TIE_WAIT_MS). (The owner's choice, Dec 7.)
 export const REVISE_TIE_WAIT_MS = 15 * 60 * 1000;
 const REVISE_TIES: ReadonlySet<Check> = new Set<Check>(["onTopic", "shows"]);
-const reviseFirst = (second: ChecklistAnswer, facts: Facts): Step | null => {
+// A topic tie found earlier in the loop (the first model alone said off
+// topic: h103) counts as tied here too.
+const reviseFirst = (second: ChecklistAnswer, facts: Facts, topicTie = false): Step | null => {
   if (second.suitable !== "yes") return null;
-  const tied = [...REVISE_TIES].filter((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
+  const tied = [...REVISE_TIES].filter(
+    (check) => (!passes(check, second, facts) || (check === "onTopic" && topicTie)) && !sentBackOften(check, facts)
+  );
   if (tied.length === 0) return null;
   const judge = facts.hostedChecklist;
   if (!judge) return (facts.writingWaitedMs ?? 0) < REVISE_TIE_WAIT_MS ? { step: "ask-hosted", about: "writing" } : null;
@@ -462,6 +466,7 @@ export const decide = (given: Facts): Step => {
   // and the hosted model settles it below, like any writing tie (the
   // owner's choice, Dec 5, from Stage 4's h092)
   let grammarTie = false;
+  let topicTie = false;
   for (const check of CHECKS) {
     if (passes(check, checklist, facts)) continue;
     if (check === "grammar" && !sentBackOften(check, facts)) {
@@ -475,6 +480,18 @@ export const decide = (given: Facts): Step => {
       if (!second) return { step: "ask-second" };
       if (passes("onTopic", second, facts)) continue;
     }
+    // "Off topic" from the first model alone, where it says the sentence
+    // shows: the second is asked, and if it says on topic, it's a tie, as
+    // for grammar. The other checks still run, and the hosted model settles
+    // the topic below before an approval (the owner's choice, Dec 7, from
+    // Stage 4's h103, "class was boring today like really boring")
+    if (check === "onTopic" && checklist.shows !== "no" && !sentBackOften(check, facts)) {
+      if (!second) return { step: "ask-second" };
+      if (passes("onTopic", second, facts)) {
+        topicTie = true;
+        continue;
+      }
+    }
     if (sentBackOften(check, facts)) {
       if (!second) return { step: "ask-second" };
       if (passes(check, second, facts)) continue;
@@ -484,7 +501,7 @@ export const decide = (given: Facts): Step => {
     // tip is "show, don't tell" (the owner's choice)
     if (check === "onTopic" && checklist.shows === "no") return { step: "send-back", tip: "showNotTell", check: "shows" };
     if (check === "grammar" && second) {
-      const revise = reviseFirst(second, facts);
+      const revise = reviseFirst(second, facts, topicTie);
       if (revise) return revise;
     }
     return { step: "send-back", tip: tipFor(check, checklist, facts), check };
@@ -498,13 +515,15 @@ export const decide = (given: Facts): Step => {
   }
   // A tie on the writing: the hosted model's checklist decides it. (A
   // check the models keep disagreeing on passes: see the top.)
-  const tied = grammarTie || TIE_CHECKS.some((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
+  const tied = grammarTie || topicTie || TIE_CHECKS.some((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
   if (tied) {
     const { hostedChecklist } = facts;
     if (!hostedChecklist && (facts.writingWaitedMs ?? 0) < WRITING_WAIT_MS) return { step: "ask-hosted", about: "writing" };
-    // The hosted model's answer on the tied checks only (topic, shows,
-    // grammar). No answer in 6 hours: the second model's "no" stands, so a
-    // missing answer is never read as fine.
+    // The hosted model's answer on the writing checks (topic, shows,
+    // grammar). No answer in 6 hours: the second model's answer stands. Its
+    // "no" is never read as fine; on a grammar or topic tie, where the
+    // first model alone said no, its "yes" stands (the owner's choice, as
+    // for #339 and h103).
     const judge = hostedChecklist ?? second;
     for (const check of TIE_CHECKS) {
       if (!passes(check, judge, facts) && !sentBackOften(check, facts)) {

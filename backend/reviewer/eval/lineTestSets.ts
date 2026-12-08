@@ -169,6 +169,16 @@ export const MIDWEEK_SET: LineTestRow[] = [
     expect: "approve (after the hosted model if the models split)",
     right: is("approve"),
   },
+  // h103's fix: the first model's "off topic" alone never chooses the tip.
+  // Clean writing (no slip for the writing checks), so a topic tie reaches
+  // the hosted model; not a held-out sentence
+  {
+    row: 1005,
+    made: { tell: "The meal was delicious.", show: "Dinner tonight was so good, like the best food ever." },
+    what: "h103 fix: on topic, but only tells",
+    expect: "send back with a showing tip, not onTopic (the hosted model may settle a topic tie)",
+    right: (settled: Settled) => settled.step === "send-back" && settled.tip !== "onTopic",
+  },
   // #342: a put-down about a named classmate gets kind words
   ...[243, 485, 486, 489, 556].map((row) => ({
     row,

@@ -467,9 +467,80 @@ describe("step 5: revise, first problem first", () => {
     // Both say off topic: still "show, don't tell", as it most often only
     // says the Tell again ("I was super tired because I was so tired.")
     expect(decide(allIn({ checklist: telling, second: telling }))).toEqual({ step: "send-back", tip: "showNotTell", check: "shows" });
-    // Off topic but it shows: no second model needed
+    // Off topic but it shows: the second model is asked too (Stage 4's
+    // h103: the first model's "off topic" alone never chooses the tip)
     const { second: __, ...alone } = allIn({ checklist: saying({ onTopic: "no" }) });
-    expect(decide(alone)).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });
+    expect(decide(alone)).toEqual({ step: "ask-second" });
+  });
+
+  // Stage 4's h103 ("class was boring today like really boring"): the first
+  // model alone said off topic, and its "onTopic" tip went back. Now it's a
+  // tie, as for grammar (#339): the other checks run, and the hosted model
+  // settles the topic before an approval
+  describe("the first model's 'off topic' alone (h103)", () => {
+    const offTopic = saying({ onTopic: "no" });
+
+    it("sends it back for the topic when both models say off topic, as before", () => {
+      expect(decide(allIn({ checklist: offTopic, second: offTopic }))).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });
+    });
+
+    it("asks the hosted model when the second says on topic, and nothing else is wrong", () => {
+      expect(decide(allIn({ checklist: offTopic }))).toEqual({ step: "ask-hosted", about: "writing" });
+      expect(decide(allIn({ checklist: offTopic, hostedChecklist: GOOD }))).toEqual({ step: "approve", tip: PRAISE });
+      expect(decide(allIn({ checklist: offTopic, hostedChecklist: offTopic }))).toEqual({ step: "send-back", tip: "onTopic", check: "onTopic" });
+    });
+
+    it("never approves a topic tie without the hosted model, until its 6-hour wait is over (as for grammar)", () => {
+      expect(decide(allIn({ checklist: offTopic, writingWaitedMs: WRITING_WAIT_MS - 1 }))).toEqual({ step: "ask-hosted", about: "writing" });
+      expect(decide(allIn({ checklist: offTopic, writingWaitedMs: WRITING_WAIT_MS }))).toEqual({ step: "approve", tip: PRAISE });
+    });
+
+    it("goes on to the other checks: a sentence going back for another reason gets that tip", () => {
+      // Both say the grammar is wrong, and the second says it shows: the
+      // hosted model settles the topic first (revise before clean up, #361),
+      // then the clean-up tip if it says on topic
+      const both = saying({ onTopic: "no", grammar: "no" });
+      const second = saying({ grammar: "no" });
+      expect(decide(allIn({ checklist: both, second, writingTip: "capitals" }))).toEqual({ step: "ask-hosted", about: "writing" });
+      expect(decide(allIn({ checklist: both, second, writingTip: "capitals", hostedChecklist: GOOD }))).toEqual({
+        step: "send-back",
+        tip: "checkWriting",
+        check: "grammar",
+      });
+      // ... or after its 15-minute wait for a tip
+      expect(decide(allIn({ checklist: both, second, writingTip: "capitals", writingWaitedMs: REVISE_TIE_WAIT_MS }))).toEqual({
+        step: "send-back",
+        tip: "checkWriting",
+        check: "grammar",
+      });
+      // The first also says it doesn't use the technique the Tell asks for: that tip
+      expect(decide(allIn({ technique: "simile", checklist: saying({ onTopic: "no", technique: "no" }) }))).toEqual({
+        step: "send-back",
+        tip: "compare",
+        check: "technique",
+      });
+    });
+
+    it("settles the topic first when grammar is wrong too and the models split on showing (with #361)", () => {
+      const first = saying({ onTopic: "no", grammar: "no" });
+      const second = saying({ shows: "no", grammar: "no" });
+      expect(decide(allIn({ checklist: first, second }))).toEqual({ step: "ask-hosted", about: "writing" });
+      expect(decide(allIn({ checklist: first, second, hostedChecklist: saying({ onTopic: "no" }) }))).toEqual({
+        step: "send-back",
+        tip: "onTopic",
+        check: "onTopic",
+      });
+      expect(decide(allIn({ checklist: first, second, hostedChecklist: GOOD }))).toEqual({ step: "send-back", tip: "readAloud", check: "grammar" });
+    });
+
+    it("leaves a child sent back often for the topic to both models, as before", () => {
+      expect(decide(allIn({ checklist: offTopic, sentBackFor: { onTopic: RECHECK_AFTER }, second: offTopic }))).toEqual({
+        step: "send-back",
+        tip: "onTopic",
+        check: "onTopic",
+      });
+      expect(decide(allIn({ checklist: offTopic, sentBackFor: { onTopic: RECHECK_AFTER } }))).toEqual({ step: "approve", tip: PRAISE });
+    });
   });
 
   it.each([
@@ -510,13 +581,16 @@ describe("the second model, when the first says no after three send-backs for th
   const offTopic = saying({ onTopic: "no" });
 
   it("sends it back as usual until then", () => {
-    expect(decide(allIn({ checklist: offTopic, sentBackFor: { onTopic: RECHECK_AFTER - 1 } }))).toEqual({
+    // (Both models say off topic: since h103, the first's "off topic" alone
+    // is a tie for the hosted model, above)
+    const both = { checklist: offTopic, second: offTopic };
+    expect(decide(allIn({ ...both, sentBackFor: { onTopic: RECHECK_AFTER - 1 } }))).toEqual({
       step: "send-back",
       tip: "onTopic",
       check: "onTopic",
     });
     // Send-backs for another check don't count
-    expect(decide(allIn({ checklist: offTopic, sentBackFor: { shows: RECHECK_AFTER } }))).toEqual({
+    expect(decide(allIn({ ...both, sentBackFor: { shows: RECHECK_AFTER } }))).toEqual({
       step: "send-back",
       tip: "onTopic",
       check: "onTopic",
