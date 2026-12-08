@@ -151,10 +151,11 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // server already has for this day.)
   const [problem, setProblem] = useState<{ message: string; open?: string } | null>(null);
   const [sent, setSent] = useState<{ sentence: Sent; again: boolean } | null>(null);
-  // The day a new sentence was sent for, held from the press until the
-  // server answers, and kept if it says that day was already sent. The list
-  // loads again by then, so without this the page would move on to the next
-  // Tell with this day's words still in the box.
+  // The day a new sentence was sent for, held from the first press on. When
+  // the server says that day was already sent, the list loads again, and
+  // without this the page would move on to the next Tell with this day's
+  // words still in the box. Never let go: every later press is for this day
+  // too, and leaving the page starts fresh.
   const [heldDay, setHeldDay] = useState<number | null>(null);
   // A kid whose hour ran out, where the site couldn't start a new session by
   // itself: they type their secret words here, and the save goes through
@@ -378,8 +379,6 @@ function WriteSentence({ id }: { id: string | undefined }) {
         await dispatch(createSentence({ from, title: tellEntry?.id ?? "", show: text, tell: storedTell }));
     setSaving(false);
     setWordsNeeded(null);
-    // Let go in the same step as whatever is shown next
-    if (result.kind !== "already-sent") setHeldDay(null);
     if (result.kind === "words-needed") {
       setSecret("");
       setSecretProblem(null);

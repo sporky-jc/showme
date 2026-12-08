@@ -646,6 +646,30 @@ describe("Write", () => {
       expect(await box()).toHaveValue("Written on the laptop.");
     });
 
+    // The day stays held whatever a later press is answered with
+    it("stays on that day when the next press fails another way", async () => {
+      const user = userEvent.setup();
+      let presses = 0;
+      const { saves, requests } = renderWrite({
+        tellList: simileOnDay4(12),
+        student: { ...ada, seenRefreshers: ["senses"] },
+        list: () => ({ status: 200, data: presses ? [...shows(2), other] : shows(2) }),
+        save: () => (++presses === 2 ? 500 : 409),
+      });
+      await user.type(await box(), "Written on the laptop.");
+      await user.click(sendButton());
+      await screen.findByRole("alert");
+
+      await user.click(sendButton());
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("We couldn't send your sentence."));
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tell 3");
+      await user.click(sendButton());
+
+      await waitFor(() => expect(saves()).toHaveLength(3));
+      expect(saves().map((r) => JSON.parse(r.data).title)).toEqual(["day3", "day3", "day3"]);
+      expect(requests.some((r) => r.url?.startsWith("/Login/refreshers/"))).toBe(false);
+    });
+
     it("opens no refresher for the next Tell, and doesn't mark it seen", async () => {
       const { requests } = await refused();
 
@@ -662,8 +686,8 @@ describe("Write", () => {
     });
   });
 
-  // The sent card comes up in the same step the day is let go, so the page
-  // is never on the next Tell in between
+  // The day is held while the sent card comes up, so the page is never on
+  // the next Tell in between
   it("a normal save opens no refresher for the next Tell", async () => {
     const user = userEvent.setup();
     const list = tells(12);
