@@ -180,7 +180,7 @@ describe("stepping a version", () => {
     expect(await stepLine(_id)).toBeNull();
     expect((await ReviewLine.findById(_id).lean())?.state).toBe("replaced");
     expect(await fillLine()).toBe(0);
-    // The child sends in the same words again: back in line, once
+    // The send-back is undone, with the same words: back in line, once
     await Sentence.updateOne({ _id: sentence._id }, { $set: { toRedo: false } });
     expect(await fillLine()).toBe(1);
     expect(await fillLine()).toBe(0);

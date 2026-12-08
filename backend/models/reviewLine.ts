@@ -177,7 +177,7 @@ export const enterLine = async (sentence: Id, show: string, now = new Date()) =>
     { sentence, showHash, state: "replaced" },
     {
       $set: { state: "waiting", needs: [], createdAt: now, failedTries: { safety: 0, first: 0, second: 0, hosted: 0 } },
-      $unset: { claims: "", worryRaisedAt: "", writingTieAt: "" },
+      $unset: { claims: "", worryRaisedAt: "", writingTieAt: "", decided: "", decidedAt: "" },
     },
     { new: true }
   );
