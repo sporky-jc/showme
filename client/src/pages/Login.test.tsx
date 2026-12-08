@@ -152,6 +152,44 @@ describe("Login", () => {
     expect(onHide).toHaveBeenCalledTimes(1);
   });
 
+  // One fixed line, never the server's own words ("Invalid Google token",
+  // "Google authentication failed"), which aren't for kids
+  it.each([
+    ["refuses it", { status: 401, data: { message: "Invalid Google token" } }],
+    ["can't finish it", { status: 500, data: { message: "Google authentication failed" } }],
+    ["doesn't answer", "offline"],
+  ] as const)("says the sign-in didn't work when our backend %s", async (_what, outcome) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    renderLogin({ respond: (c) => (c.url === "/auth" ? outcome : 200) });
+    await waitFor(() => expect(google.accounts.id.initialize).toHaveBeenCalled());
+    const { callback } = google.accounts.id.initialize.mock.calls[0][0];
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await act(() => callback!({ credential: "bad", select_by: "btn" }));
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("That didn't work. Check your internet connection, then try again.");
+    expect(alert).not.toHaveTextContent(/Google/);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("takes the line away while the next try is signing in", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let tries = 0;
+    renderLogin({
+      respond: (c) => (c.url === "/auth" ? (++tries === 1 ? 500 : new Promise(() => {})) : 200),
+    });
+    await waitFor(() => expect(google.accounts.id.initialize).toHaveBeenCalled());
+    const { callback } = google.accounts.id.initialize.mock.calls[0][0];
+    await act(() => callback!({ credential: "bad", select_by: "btn" }));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    act(() => void callback!({ credential: "good", select_by: "btn" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Signing you in…");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("keeps Google's button after a sign-in our backend refuses", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     renderLogin({ respond: (c) => (c.url === "/auth" ? 401 : 200) });
