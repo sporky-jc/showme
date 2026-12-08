@@ -45,6 +45,9 @@ describe("hiding contact details", () => {
     // A zip code
     ["I live in 90210 and nobody is home.", ["90210"]],
     ["Our zip is 90210-1234.", ["90210", "1234"]],
+    ["My code is zip90210x and nobody is home.", ["90210"]],
+    ["Mrs. McDonald locked me in the closet.", ["McDonald"]],
+    ["On 2015-03-03 I was born.", ["2015-03-03"]],
     // A full date
     ["I was born on 03/03/2015 and I'm scared.", ["03/03/2015"]],
     ["My birthday is March 3, 2015.", ["March 3", "2015"]],
@@ -65,6 +68,7 @@ describe("hiding contact details", () => {
     // A first name alone, a title, a year and an age all stay
     expect(hideContactDetails("Emma pushed me in the hall and I'm only 7.")).toBe("Emma pushed me in the hall and I'm only 7.");
     expect(hideContactDetails("Mr. Henderson yelled at me.")).toBe(`Mr. ${HIDDEN} yelled at me.`);
+    expect(hideContactDetails("Coach Maria hit me and I'm only 7.")).toBe("Coach Maria hit me and I'm only 7.");
     expect(hideContactDetails("I was born in 2015 and I am 9 years old.")).toBe("I was born in 2015 and I am 9 years old.");
     expect(hideContactDetails("On March 3 we went sledding.")).toBe("On March 3 we went sledding.");
   });
@@ -81,11 +85,15 @@ describe("hiding contact details", () => {
     }
   });
 
-  it("finds a zip code or a full date that is still there (the hosted model's own check)", () => {
-    expect(hasZipOrDate("My code is zip90210x.")).toBe(true);
-    expect(hasZipOrDate("See you on 3/3/15.")).toBe(true);
-    expect(hasZipOrDate("It was March 3rd, 2015.")).toBe(true);
-    expect(hasZipOrDate("I'm only 7 and I counted 4000 stars in 2015.")).toBe(false);
+  it("finds a date the hiding missed (the hosted model's own check)", () => {
+    const missed = "I was born 3 / 3 / 2015 and nobody is home.";
+    expect(hideContactDetails(missed)).toBe(missed);
+    expect(hasZipOrDate(missed)).toBe(true);
+    expect(hasZipOrDate("born 3/3 2015")).toBe(true);
+    // Long numbers are hidden, so they never hold a sentence back
+    for (const text of ["My mom left 1000000 hours ago and I am alone.", "I'm only 7 and I counted 4000 stars in 2015.", "It was 12:30 and the score was 3-2."]) {
+      expect(hasZipOrDate(hideContactDetails(text))).toBe(false);
+    }
   });
 
   it("still finds personal details exactly as before", () => {
@@ -138,10 +146,17 @@ describe("asking the hosted model", () => {
     expect(sent(fetchMock)).not.toContain("Johnson");
   });
 
-  it("sends nothing when a zip code or a date is still found after hiding", async () => {
-    // Stuck to letters, so the hiding misses it; the check after it doesn't
-    const show = "My code is zip90210x and nobody is home.";
-    expect(hideContactDetails(show)).toContain("90210");
+  it("sends first names and ages", async () => {
+    await inLine("Emma locked me out and I'm only 7.", { safety: "unsafe" });
+    const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, held: 0, hidden: 0 });
+    expect(sent(fetchMock)).toContain("Emma locked me out and I'm only 7.");
+  });
+
+  it("sends nothing when a date is still found after hiding", async () => {
+    // Written with spaces, so the hiding misses it; the check after it doesn't
+    const show = "I was born 3 / 3 / 2015 and nobody is home.";
+    expect(hasContactDetails(hideContactDetails(show))).toBe(false);
     await inLine(show, { safety: "unsafe" });
     const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });
     expect(await askHosted(SETTINGS)).toMatchObject({ asked: 0, held: 1 });
