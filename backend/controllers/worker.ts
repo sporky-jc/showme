@@ -105,8 +105,8 @@ export const postAnswers = async (req: Request, res: Response) => {
     const parsed = AnswersRequest.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Send answers and failures in their exact form." });
     const results = [];
-    // A nonsense reply is a failed try, counted only while the model reads
-    // other sentences (recordFailure, ifWorking). At most the first in a
+    // A nonsense reply is a failed try, counted only if the model has read
+    // another sentence since the last try (recordFailure, ifWorking). At most the first in a
     // post counts: it rests the version, so the others don't
     for (const { raw, ...item } of parsed.data.answers) {
       const said = { line: item.line, reader: item.reader, question: item.question };

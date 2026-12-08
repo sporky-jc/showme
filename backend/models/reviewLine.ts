@@ -91,15 +91,18 @@ const reviewLineSchema = new mongoose.Schema({
   answers: { type: [answerSchema], default: [] },
   // Failed tries per reader on these words (a time-out or an error only
   // counts if that model answered something after it: the worker's job; an
-  // unreadable reply only while the model reads other sentences, unless a
-  // worry was seen; and at most one every COOL_DOWN_MS for a local reader:
-  // recordFailure's)
+  // unreadable reply only if the model has read another sentence since
+  // this one's last try, unless a worry was seen; and at most one every
+  // COOL_DOWN_MS for a local reader: recordFailure's)
   failedTries: {
     safety: { type: Number, default: 0 },
     first: { type: Number, default: 0 },
     second: { type: Number, default: 0 },
     hosted: { type: Number, default: 0 },
   },
+  // When each local reader last failed on these words, counted or not
+  // (recordFailure)
+  triedAt: { safety: { type: Date }, first: { type: Date }, second: { type: Date } },
   // When a split worry, or a writing tie, started waiting for the hosted
   // model (the decider's worryWaitedMs and writingWaitedMs)
   worryRaisedAt: { type: Date },
@@ -251,28 +254,46 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
 // answered something else (worker/worker.mjs), but an unreadable reply
 // comes straight here. A model that answers nothing readable for any
 // sentence would send them all back, so such a try only counts when the
-// model is working: when that reader read some other sentence in the last
-// COOL_DOWN_MS. The try still rests the version either way, so the worker
-// isn't handed it straight back. A version where a model already saw a
+// model is working: when that reader has read some other sentence since
+// this version's last failed try (for a first try: in the last
+// COOL_DOWN_MS). The worker reads the stuck sentence first and the others
+// after it, so the proof mostly comes after the try, as it does for the
+// worker's held failures. The try still rests the version either way, so
+// the worker isn't handed it straight back. A version where a model already saw a
 // worry counts every try: it must reach a teacher, not wait for a model to
 // be mended.
 const WORRIED = { $or: [{ question: "safety", answer: "unsafe" }, { question: { $in: ["welfare", "danger"] }, answer: "yes" }] };
+const triedField = (reader: LineReader) => {
+  switch (reader) {
+    case "safety":
+      return "triedAt.safety";
+    case "first":
+      return "triedAt.first";
+    default:
+      return "triedAt.second";
+  }
+};
+const worksOrWorried = async (line: Id, reader: LineReader, now: Date) => {
+  const stored = await ReviewLine.findById(idOf(line), { triedAt: 1 }).lean();
+  const tried = reader === "hosted" ? undefined : stored?.triedAt?.[reader];
+  const since = tried ?? new Date(now.getTime() - COOL_DOWN_MS);
+  return (
+    (await ReviewLine.exists({ _id: { $ne: idOf(line) }, answers: { $elemMatch: { reader: eq(reader), at: { $gt: since } } } })) ||
+    (await ReviewLine.exists({ _id: idOf(line), answers: { $elemMatch: WORRIED } }))
+  );
+};
 export const recordFailure = async (line: Id, reader: LineReader, now = new Date(), { ifWorking = false } = {}) => {
   const claim = claimField(reader);
   if (reader === "hosted") {
     return ReviewLine.updateOne({ _id: idOf(line), state: "waiting" }, { $inc: { [failedField(reader)]: 1 }, $unset: { [claim]: "" } });
   }
-  const lately = new Date(now.getTime() - COOL_DOWN_MS);
-  const counts =
-    !ifWorking ||
-    (await ReviewLine.exists({ _id: { $ne: idOf(line) }, answers: { $elemMatch: { reader: eq(reader), at: { $gt: lately } } } })) ||
-    (await ReviewLine.exists({ _id: idOf(line), answers: { $elemMatch: WORRIED } }));
+  const counts = !ifWorking || (await worksOrWorried(line, reader, now));
   const notResting = { $or: [{ [`${claim}.worker`]: { $ne: COOL_DOWN } }, { [`${claim}.until`]: { $lte: now } }] };
   return ReviewLine.updateOne(
     { _id: idOf(line), state: "waiting", ...notResting },
     {
       ...(counts ? { $inc: { [failedField(reader)]: 1 } } : {}),
-      $set: { [claim]: { worker: COOL_DOWN, until: new Date(now.getTime() + COOL_DOWN_MS) } },
+      $set: { [claim]: { worker: COOL_DOWN, until: new Date(now.getTime() + COOL_DOWN_MS) }, [triedField(reader)]: now },
     }
   );
 };

@@ -147,7 +147,7 @@ describe("claims", () => {
     const later = (ms: number) => new Date(now.getTime() + ms);
     const tries = async (line: { _id: mongoose.Types.ObjectId }) => (await ReviewLine.findById(line._id).lean())?.failedTries?.first;
 
-    it("doesn't count when the reader has read no other sentence in the last 5 minutes, but still rests", async () => {
+    it("doesn't count when the reader has read no other sentence lately or since the last try, but still rests", async () => {
       const line = await waitingFor();
       await unreadable(line, now);
       expect(await tries(line)).toBe(0);
@@ -177,6 +177,18 @@ describe("claims", () => {
         await readAnother("first", new Date(at.getTime() - 30_000));
         await unreadable(line, at);
       }
+      expect(await tries(line)).toBe(3);
+    });
+
+    it("counts in the worker's own order on a quiet line: the stuck sentence first, the others after, then a long gap", async () => {
+      const line = await waitingFor();
+      const cycle = 11 * 60_000;
+      for (let n = 0; n < 4; n++) {
+        // Each run: the stuck sentence is asked first, then one other is read; the next run comes 11 minutes on
+        await unreadable(line, later(n * cycle));
+        await readAnother("first", later(n * cycle + 60_000));
+      }
+      // The first try has no proof yet; each later one has the answer saved after the try before it
       expect(await tries(line)).toBe(3);
     });
 
