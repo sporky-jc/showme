@@ -145,6 +145,8 @@ Defaults, except:
 |---|---|---|---|
 | A1 | The plan (a separate agent, Dec 7) | 4 important, 5 nits, 1 older. Important: fix 1 assumed the second model's answer is always there (not on the writing-tip path); which `check` it counts; fix 2's prompt example used h108's own held-out Tell; must-not-change missing unit-test rows. Older: on the grammar send-back the second model's "unkind"/"unsure" gallery answer isn't read | All 4 important fixed in this plan; nits 3, 4, 8, 9, 10 taken in. The older one is listed for the owner |
 | A2 | Round 2: the fixes (a separate agent, Dec 7) | Round 1's 4 important: all fixed. New: 1 important (fix 1 can fail the capitals and spelling order rows), 2 nits (a topic guard; h037-h039 are weak tests), 1 older (the same) | The nits taken in. The important one is the owner's call (a or b in fix 1), as the playbook says after 2 rounds |
+| C1 | Code review, high (a separate agent, Dec 7) | 2 important (a showing count with only the topic tied, even past RECHECK_AFTER; a send-back could wait 6 hours for a tip), 1 nit (test gaps), 1 older made worse (a gallery doubt still went to the hosted model) | All fixed in 92bffd1: only tied checks count, a 15-minute wait (REVISE_TIE_WAIT_MS), no ask on a gallery doubt, 4 more tests |
+| C2 | Round 2: the fixes (a separate agent, Dec 7) | All 4 fixed, 0 important. 2 nits: on a busy day most revise ties will time out to the clean-up tip (safe: still a send-back); no test drives the timeout through the line itself | Nits listed for the owner |
 
 ## The owner's OKs
 
