@@ -19,7 +19,7 @@ const words = (show: string) => show.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) 
 // - "as soon as", and "as ... as" before a pronoun, "possible", "can",
 //   "could" or "ever": "as fast as he could", "as long as you want"
 const BEFORE_VERB_LIKE =
-  "(?:\\b(?:i|we|you|they|he|she|to|would|do|does|did|will|might|may|must|should|could|can|not|never|always|really|also|still|just|only|even|all|both|id|(?:do|does|did|would|could|should|wo|ca)n['’]?t)|['’](?:d|ll))";
+  "(?:\\b(?:i|we|you|they|he|she|to|would|do|does|did|will|might|may|must|should|could|can|not|never|always|really|also|still|all|both|id|(?:do|does|did|would|could|should|wo|ca)n['’]?t)|['’](?:d|ll))";
 const AFTER_LIKE = "(?:a|an|the|my|his|her|their|our|your|some|two|tiny|little|big|giant|someone|something)";
 const SIMILE = [
   new RegExp(`(?<!${BEFORE_VERB_LIKE}\\s+)\\blike ${AFTER_LIKE}\\b`, "i"),

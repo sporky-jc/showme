@@ -20,6 +20,7 @@ describe("a simile", () => {
     "I threw it like a rocket.",
     "Like a rocket, I zoomed down the hill.",
     "It went like a rocket.",
+    "It was just like a dream.",
     "The giant like a mountain stood over us.",
     "He ran as fast as he could, as quick as lightning.",
   ])("is found in %s", (show) => {
@@ -41,7 +42,6 @@ describe("a simile", () => {
     "I don’t like the cold.",
     "Id like some cocoa.",
     "I'll like the new school.",
-    "I just like the snow.",
     "Does he like the snow?",
     "I LIKE THE SNOW.",
     "He ran as fast as  he could.",
