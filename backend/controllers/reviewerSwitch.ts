@@ -5,7 +5,7 @@ import { modelsInUse } from "../reviewer/line.js";
 import { reviewerMode } from "../reviewer/settings.js";
 import { isTestAccount } from "../config/testAccounts.js";
 import { answer } from "../utils/answer.js";
-import { firstProblem, messageOf } from "../utils/errors.js";
+import { failed, firstProblem } from "../utils/errors.js";
 
 // The Teacher page's off switch for Scribbles (models/reviewerSwitch.ts).
 // The admin middleware on these routes has already checked isAdmin.
@@ -27,9 +27,7 @@ export const getReviewerStatus = async (req: Request, res: Response) => {
   try {
     answer(res, 200, ReviewerStatus, await statusNow());
   } catch (error) {
-    // Saved for this request's log line (see middlewares/requestLog.ts)
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -53,7 +51,6 @@ export const updateReviewerSwitch = async (req: Request, res: Response) => {
     if (body.data.suggestionsFrom !== undefined) await setSuggestionSource(body.data.suggestionsFrom);
     answer(res, 200, ReviewerStatus, await statusNow());
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };

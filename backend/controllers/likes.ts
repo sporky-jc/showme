@@ -7,7 +7,7 @@ import {
 } from "../contract/api.js";
 import { Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
-import { firstProblem, messageOf } from "../utils/errors.js";
+import { failed, firstProblem } from "../utils/errors.js";
 import { answer } from "../utils/answer.js";
 
 // Likes on the Collections page. Only signed-in users see or give them (the
@@ -59,9 +59,7 @@ export const getLikes = async (req: Request, res: Response) => {
       sentences.map((sentence) => likesFor(sentence, me))
     );
   } catch (error) {
-    // Saved for this request's log line (see middlewares/requestLog.ts)
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -118,8 +116,7 @@ const changeLike =
 
       answer(res, 200, SentenceLikes, likesFor(updated, me));
     } catch (error) {
-      res.locals.error = error;
-      res.status(500).json({ message: messageOf(error) });
+      failed(res, error);
     }
   };
 

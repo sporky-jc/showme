@@ -14,7 +14,7 @@ import {
   releaseClaims,
   saveAnswer,
 } from "../models/reviewLine.js";
-import { messageOf } from "../utils/errors.js";
+import { failed } from "../utils/errors.js";
 
 // The routes Scribbles' worker uses (tasks/scribbles-worker-spec.md, T9),
 // behind the worker's key (middlewares/workerKey.ts): "give me work",
@@ -96,8 +96,7 @@ export const getWork = async (req: Request, res: Response) => {
     }
     return res.json({ work });
   } catch (error) {
-    res.locals.error = error;
-    return res.status(500).json({ message: messageOf(error) });
+    return failed(res, error);
   }
 };
 
@@ -127,8 +126,7 @@ export const postAnswers = async (req: Request, res: Response) => {
     for (const failure of parsed.data.failures) await recordFailure(failure.line, failure.reader);
     return res.json({ results });
   } catch (error) {
-    res.locals.error = error;
-    return res.status(500).json({ message: messageOf(error) });
+    return failed(res, error);
   }
 };
 
@@ -140,7 +138,6 @@ export const releaseWork = async (req: Request, res: Response) => {
     if (!parsed.success) return res.status(400).json({ message: "Send the worker's name." });
     return res.json({ released: await releaseClaims(parsed.data.worker) });
   } catch (error) {
-    res.locals.error = error;
-    return res.status(500).json({ message: messageOf(error) });
+    return failed(res, error);
   }
 };

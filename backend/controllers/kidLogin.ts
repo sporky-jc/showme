@@ -16,7 +16,7 @@ import {
 import Class, { NUMBER_TRIES } from "../models/class.js";
 import Profile from "../models/profile.js";
 import { answer } from "../utils/answer.js";
-import { messageOf } from "../utils/errors.js";
+import { failed } from "../utils/errors.js";
 import { readSession } from "../middlewares/auth.js";
 import { startSession } from "./auth.js";
 import { numberHash, sameHash } from "../utils/familyNumber.js";
@@ -98,11 +98,6 @@ export const kidOnly = async (req: Request, res: Response, next: NextFunction) =
   } catch (error) {
     failed(res, error);
   }
-};
-
-const failed = (res: Response, error: unknown) => {
-  res.locals.error = error;
-  res.status(500).json({ message: messageOf(error) });
 };
 
 // The family with this code, if the request holds one. The code goes into a
