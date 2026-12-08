@@ -33,7 +33,9 @@
 //      5. Revise: on topic, then what the Tell asks for (a simile, a
 //         metaphor...), then showing with a detail.
 //      6. Clean up: spelling, capitals and punctuation (the code's) and
-//         grammar, as one tip when both are wrong.
+//         grammar, as one tip when both are wrong. When both models say
+//         the grammar is wrong but they split on showing or the topic,
+//         the hosted model settles that first (revise before clean up).
 //   7. Before approving, the second model answers the same checklist. Its
 //      "unkind" or "unsure" about the gallery sends the sentence back. When
 //      it disagrees with the first on the writing (off topic, doesn't show,
@@ -228,6 +230,33 @@ const tipFor = (check: Check, checklist: ChecklistAnswer, facts: Facts): TipId =
 };
 
 const sentBackOften = (check: Counted, facts: Facts) => (facts.sentBackFor?.[check] ?? 0) >= RECHECK_AFTER;
+
+// Both models say the grammar is wrong, but the second also says it
+// doesn't show or is off topic, where the first said it was fine (Stage 4's
+// h098, "his room was a big mess!!!"). Revising comes before cleaning up,
+// so the hosted model settles that tie first, as it settles any writing
+// tie: the revise tip if it agrees, and the clean-up tip as before if it
+// doesn't, or can't answer soon. Only the tied checks count, and not once
+// the child has been sent back often for one (no loop), nor when the
+// second model has a doubt about the gallery. The sentence goes back
+// either way: only the tip can change, so it never waits long for one
+// (REVISE_TIE_WAIT_MS). (The owner's choice, Dec 7.)
+export const REVISE_TIE_WAIT_MS = 15 * 60 * 1000;
+const REVISE_TIES: ReadonlySet<Check> = new Set<Check>(["onTopic", "shows"]);
+const reviseFirst = (second: ChecklistAnswer, facts: Facts): Step | null => {
+  if (second.suitable !== "yes") return null;
+  const tied = [...REVISE_TIES].filter((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
+  if (tied.length === 0) return null;
+  const judge = facts.hostedChecklist;
+  if (!judge) return (facts.writingWaitedMs ?? 0) < REVISE_TIE_WAIT_MS ? { step: "ask-hosted", about: "writing" } : null;
+  const fails = (check: Check) => tied.includes(check) && !passes(check, judge, facts);
+  // Off topic and doesn't show, both tied and both confirmed: most often it
+  // only says the Tell again
+  if (fails("onTopic") && fails("shows")) return { step: "send-back", tip: "showNotTell", check: "shows" };
+  if (fails("onTopic")) return { step: "send-back", tip: "onTopic", check: "onTopic" };
+  if (fails("shows")) return { step: "send-back", tip: judge.detail, check: "shows" };
+  return null;
+};
 
 // An answer that isn't one of the allowed values (null from a database, a
 // half-saved checklist) is a missing one: asked again, never read as fine
@@ -454,6 +483,10 @@ export const decide = (given: Facts): Step => {
     // the Tell again ("I was super tired because I was so tired."), so the
     // tip is "show, don't tell" (the owner's choice)
     if (check === "onTopic" && checklist.shows === "no") return { step: "send-back", tip: "showNotTell", check: "shows" };
+    if (check === "grammar" && second) {
+      const revise = reviseFirst(second, facts);
+      if (revise) return revise;
+    }
     return { step: "send-back", tip: tipFor(check, checklist, facts), check };
   }
   if (facts.writingTip) return { step: "send-back", tip: facts.writingTip };
