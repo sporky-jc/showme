@@ -27,7 +27,7 @@ import { lineSuggestionsFor } from "../reviewer/lineSuggestions.js";
 import { ReviewDecision } from "../models/reviewDecisions.js";
 import { newWordsUpdate, saveDecision } from "../models/sentenceWrites.js";
 import { logger } from "firebase-functions/logger";
-import { aiHighlightsShown } from "../models/ownerSettings.js";
+import { gallerySentences, newestFirst } from "../models/gallery.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
 import type { Reason, Verdict } from "../reviewer/contract.js";
 import { withinSendBacks } from "../reviewer/sendBacks.js";
@@ -60,15 +60,6 @@ export const getUserSentences = async (req: Request, res: Response) => {
   }
 };
 
-// Newest first, to the millisecond. Not sorted by the database: some early
-// sentences hold their date as text, and the database puts every text date
-// after every real one. new Date() reads both kinds, keeping milliseconds
-// (unlike Date.parse on a Date, which drops them).
-const newestFirst = <T extends { createdAt: Date }>(sentences: T[]) =>
-  sentences.sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
-
 // Sentences matching `filter`, newest first, with each author's name filled
 // in. Used by the review queue (/Admin, admins only) and Collections (anyone,
 // no login needed). Both pages show only the author's name, so only the name
@@ -88,22 +79,6 @@ const sentencesWithAuthorNames = async (filter: {
       "firstName lastName -_id"
     )
   );
-
-// The gallery's sentences (GET /Collections): approved, with each author's
-// name as above, and with their sense highlights (tagger/queue.ts) while
-// the owner shows them to kids (models/ownerSettings.ts), kept only while
-// they're for the sentence's current words. Hidden, they aren't even read.
-const gallerySentences = async () => {
-  const showTags = await aiHighlightsShown();
-  const sentences = newestFirst(
-    await Sentence.find({ approved: true }, showTags ? "-GID -likedBy +senseTags +taggedShow" : "-GID -likedBy")
-      .populate("author", "firstName lastName -_id")
-      .lean<{ show: string; createdAt: Date; taggedShow?: string; senseTags?: unknown[] }[]>()
-  );
-  return sentences.map(({ taggedShow, senseTags, ...sentence }) =>
-    showTags && taggedShow === sentence.show && Array.isArray(senseTags) ? { ...sentence, senseTags } : sentence
-  );
-};
 
 // MongoDB's answer when a unique index already holds the value
 const isDuplicateKey = (error: unknown) =>
