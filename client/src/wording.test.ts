@@ -25,6 +25,22 @@ const MISLEADING = [
   /\bslips? (for|is ready)\b/i,
 ];
 
+// American spelling, as the house rules ask (CLAUDE.md). The British forms
+// most likely to slip in, each with its endings ("colours", "realised").
+// A list, not a rule like "-ise": "promise" and "noise" are fine.
+const BRITISH = new RegExp(
+  "\\b(" +
+    [
+      "colour", "favourite", "flavour", "neighbour", "honour", "humour", "behaviour", "rumour",
+      "harbour", "labour", "centre", "theatre", "metre", "litre", "fibre", "grey", "practise", "realise",
+      "recognise", "organise", "apologise", "memorise", "summarise", "cancelled", "cancelling", "travelled",
+      "travelling", "traveller", "programme", "mum", "whilst", "learnt", "spelt", "dreamt", "jewellery",
+      "pyjamas", "cosy", "tyre", "catalogue", "defence", "licence",
+    ].join("|") +
+    ")(s|d|r|rs|ed|ing|ly|ful|less)?\\b",
+  "i"
+);
+
 // The app's own files, as written, without the tests
 const sources = import.meta.glob(["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}", "!./test/**"], {
   query: "?raw",
@@ -35,6 +51,10 @@ const sources = import.meta.glob(["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}", "!
 // Comments are for developers, not visitors; drop them before looking
 const withoutComments = (code: string) =>
   code.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+// Sense words are what kids write, and a kid may spell them either way
+// ("grey" counts as a See word): those lists aren't the site's own words
+const KIDS_WORDS = /\/(senses|senseWordsAdded)\.ts$/;
 
 describe("the site's wording", () => {
   it("finds the app's files to check", () => {
@@ -51,4 +71,23 @@ describe("the site's wording", () => {
       expect(found).toEqual([]);
     }
   );
+
+  it("knows a British spelling when it sees one, and leaves American ones alone", () => {
+    for (const word of ["favourite", "colours", "realised", "grey", "Mum", "travelling"]) expect(word).toMatch(BRITISH);
+    for (const word of ["favorite", "colors", "promise", "noise", "center", "gray", "mummy", "traveling"]) {
+      expect(word).not.toMatch(BRITISH);
+    }
+  });
+
+  it("uses American spelling in everything the site shows", () => {
+    const found = Object.entries(sources)
+      .filter(([file]) => !KIDS_WORDS.test(file))
+      .flatMap(([file, code]) => {
+        const word = BRITISH.exec(withoutComments(code));
+        return word ? [`${file}: ${word[0]}`] : [];
+      });
+    const inHtml = BRITISH.exec(indexHtml);
+    if (inHtml) found.push(`index.html: ${inHtml[0]}`);
+    expect(found).toEqual([]);
+  });
 });
