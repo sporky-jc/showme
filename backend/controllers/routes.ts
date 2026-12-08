@@ -40,7 +40,7 @@ import { forSelf } from "./auth.js";
 import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 import { answer } from "../utils/answer.js";
 import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
-import { firstProblem, messageOf } from "../utils/errors.js";
+import { failed, firstProblem, messageOf } from "../utils/errors.js";
 import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 
 // Route for getting the Tell Sentences. The list lives in the code
@@ -56,9 +56,7 @@ export const getUserSentences = async (req: Request, res: Response) => {
 
     answer(res, 200, OwnSentences, userSentences);
   } catch (error) {
-    // Saved for this request's log line (see middlewares/requestLog.ts)
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -188,9 +186,8 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
     await user.save();
     answer(res, 201, OwnSentence, newSentence);
   } catch (error) {
-    res.locals.error = error;
     // 500, not 409: the page reads 409 as "already sent for this day"
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -237,8 +234,7 @@ export const editUserSentence = async (req: Request, res: Response) => {
 
     answer(res, 201, OwnSentence, updateSentence);
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -271,8 +267,7 @@ export const setSentenceLook = async (req: Request, res: Response) => {
 
     answer(res, 200, OwnSentence, updated);
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -297,8 +292,7 @@ export const markRefresherSeen = async (req: Request, res: Response) => {
     }
     answer(res, 200, User, forSelf(user));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -332,8 +326,7 @@ export const logoutUser = async (req: Request, res: Response) => {
 
     res.status(200).json({ message: "Logged out" });
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -349,8 +342,7 @@ export const getUserInfo = async (req: Request, res: Response) => {
     }
     answer(res, 200, User, forSelf(user));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -449,8 +441,7 @@ export const getReviewCounts = async (req: Request, res: Response) => {
   try {
     answer(res, 200, ReviewCounts, await reviewCountsFor(req.userId));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -474,8 +465,7 @@ export const getPendingApprovalSentences = async (
     // fetch all sentences that are not approved, newest (last edited) first
     answer(res, 200, ReviewQueue, await reviewQueueFor(req.userId));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -540,9 +530,8 @@ export const updatePendingApprovalSentences = async (
     // send back the updated queue, newest first
     answer(res, 201, ReviewQueue, await reviewQueueFor(req.userId));
   } catch (error) {
-    res.locals.error = error;
     // 500, not 409: the page reads 409 as "changed or already reviewed"
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -557,8 +546,7 @@ export const fetchApprovedSentences = async (req: Request, res: Response) => {
     // last initial only (see GalleryAuthor)
     answer(res, 200, GallerySentences, approvedSentences);
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -590,8 +578,7 @@ export const getRecentDecisions = async (req: Request, res: Response) => {
   try {
     answer(res, 200, RecentDecisions, await recentDecisionsFor(req.userId));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -689,8 +676,7 @@ export const undoDecision = async (req: Request, res: Response) => {
       decisions: await recentDecisionsFor(req.userId),
     });
   } catch (error) {
-    res.locals.error = error;
     // 500, not 409: the page reads 409 as "changed or already taken back"
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };

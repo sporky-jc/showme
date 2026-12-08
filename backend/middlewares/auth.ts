@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { SESSION_COOKIE, jwtSecret } from "../config/session.js";
 import Profile from "../models/profile.js";
-import { messageOf } from "../utils/errors.js";
+import { failed } from "../utils/errors.js";
 
 // What our login token holds: the user's Google account id, and their token
 // version (v) when it was signed (see controllers/auth.ts)
@@ -51,9 +51,7 @@ const auth = async (req: Request, res: Response, next: NextFunction) => {
     req.userId = session.id; // the Google id from our custom JWT
     next();
   } catch (error) {
-    // Saved for this request's log line (see middlewares/requestLog.ts)
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 

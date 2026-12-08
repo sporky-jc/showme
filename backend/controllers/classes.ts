@@ -17,7 +17,7 @@ import { MAX_DEVICE_KIDS } from "../config/session.js";
 import Profile from "../models/profile.js";
 import { isOwnerEmail } from "../middlewares/owner.js";
 import { answer } from "../utils/answer.js";
-import { firstProblem, messageOf } from "../utils/errors.js";
+import { failed, firstProblem } from "../utils/errors.js";
 import { newClassCode, newPickedName, newSecret } from "../utils/kidWords.js";
 import { newNumber, numberHash, numberState, numberUntil } from "../utils/familyNumber.js";
 
@@ -29,11 +29,6 @@ import { newNumber, numberHash, numberState, numberUntil } from "../utils/family
 
 const NO_FAMILY = "No family of yours has that id";
 const NO_KID = "No kid of yours has that id";
-
-const failed = (res: Response, error: unknown) => {
-  res.locals.error = error;
-  res.status(500).json({ message: messageOf(error) });
-};
 
 const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11000;
 

@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import Profile from "../models/profile.js";
-import { messageOf } from "../utils/errors.js";
+import { failed } from "../utils/errors.js";
 
 export const GROWN_UPS_DONT_WRITE = "This is for kids' writing. Grown-ups can't save a sentence.";
 
@@ -16,8 +16,7 @@ const writer = async (req: Request, res: Response, next: NextFunction) => {
     }
     next();
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
