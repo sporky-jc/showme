@@ -5,7 +5,8 @@ import { Sentence } from "./sentences.js";
 // Newest first, to the millisecond. Not sorted by the database: some early
 // sentences hold their date as text, and the database puts every text date
 // after every real one. new Date() reads both kinds, keeping milliseconds
-// (unlike Date.parse on a Date, which drops them).
+// (unlike Date.parse on a Date, which drops them). The Teacher's list of
+// waiting sentences uses it too.
 export const newestFirst = <T extends { createdAt: Date }>(sentences: T[]) =>
   sentences.sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -26,7 +27,9 @@ type Read = {
 // such sentence would fail the whole list (the contract needs both), so
 // they are filled in here, for the answer only: nothing is written. The
 // date is when the sentence was first saved, which its id holds; the
-// gallery shows no dates, it only sorts by them.
+// gallery shows no dates, it only sorts by them. (An id that isn't an
+// ObjectId holds no time: that date stays missing, and the contract check
+// reports it.)
 const filledIn = <T extends Read>(sentence: T) => ({
   ...sentence,
   createdAt:

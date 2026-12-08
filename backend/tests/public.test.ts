@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import mongoose from "mongoose";
 import request from "supertest";
 import app from "../app.js";
 import tellList from "../public/tellList.js";
@@ -164,15 +165,19 @@ describe("GET /Collections (approved sentences)", () => {
   // holds), and nothing is written back to the database
   it("puts a sentence with no stored date where its first save belongs, and stores nothing", async () => {
     const ada = await createUser();
-    await createSentence(ada, { show: "long ago", approved: true, createdAt: new Date("2020-01-01") });
-    const undated = await createSentence(ada, { show: "undated", approved: true });
-    await Sentence.collection.updateOne({ _id: undated._id }, { $unset: { createdAt: "", toRedo: "" } });
-    await createSentence(ada, { show: "far ahead", approved: true, createdAt: new Date("2999-01-01") });
+    await createSentence(ada, { show: "long ago", approved: true, createdAt: new Date("2022-01-01") });
+    // An id from 2023: "now" would put it first, not in the middle
+    const made = await createSentence(ada, { show: "undated", approved: true });
+    const { createdAt: _date, toRedo: _toRedo, ...raw } = (await Sentence.collection.findOne({ _id: made._id }))!;
+    const undated = { ...raw, _id: mongoose.Types.ObjectId.createFromTime(new Date("2023-01-01").getTime() / 1000) };
+    await Sentence.collection.deleteOne({ _id: made._id });
+    await Sentence.collection.insertOne(undated);
+    await createSentence(ada, { show: "later", approved: true, createdAt: new Date("2024-01-01") });
 
     const res = await request(app).get("/Collections");
 
     expect(res.status).toBe(200);
-    expect(showsIn(res)).toEqual(["far ahead", "undated", "long ago"]);
+    expect(showsIn(res)).toEqual(["later", "undated", "long ago"]);
     const stored = await Sentence.collection.findOne({ _id: undated._id });
     expect(stored).not.toHaveProperty("createdAt");
     expect(stored).not.toHaveProperty("toRedo");
