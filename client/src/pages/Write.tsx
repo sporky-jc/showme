@@ -151,6 +151,11 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // server already has for this day.)
   const [problem, setProblem] = useState<{ message: string; open?: string } | null>(null);
   const [sent, setSent] = useState<{ sentence: Sent; again: boolean } | null>(null);
+  // The day a new sentence was sent for, held from the press until the
+  // server answers, and kept if it says that day was already sent. The list
+  // loads again by then, so without this the page would move on to the next
+  // Tell with this day's words still in the box.
+  const [heldDay, setHeldDay] = useState<number | null>(null);
   // A kid whose hour ran out, where the site couldn't start a new session by
   // itself: they type their secret words here, and the save goes through
   // (`known`: this device knows them). See api/interceptors.ts.
@@ -265,7 +270,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // it, or the next new day's (see days.ts), with that day's Tell. A
   // sentence whose title isn't a day has no number.
   const editing = (id && userSentences.find((sentence) => sentence._id === id)) || null;
-  const day = editing ? dayOf(editing.title) : nextDay(userSentences, tellSentences.length);
+  const day = editing ? dayOf(editing.title) : (heldDay ?? nextDay(userSentences, tellSentences.length));
   // Its Tell in the list, by id: the edited sentence's title, or the next
   // day's on the Classic path (see tells.ts)
   const tellEntry = tellById(tellSentences, editing ? editing.title : day === undefined ? undefined : classicId(day));
@@ -361,6 +366,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
     if (!editing && !tellEntry) return;
     setSaving(true);
     setProblem(null);
+    if (!editing) setHeldDay(day ?? null);
     // The server sets the rest itself: the day's Tell (from the same list),
     // and an edit goes back to waiting to be checked, with a new date
     // A kid's save says which kid it is from: the server refuses it if
@@ -372,6 +378,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
         await dispatch(createSentence({ from, title: tellEntry?.id ?? "", show: text, tell: storedTell }));
     setSaving(false);
     setWordsNeeded(null);
+    // Let go in the same step as whatever is shown next
+    if (result.kind !== "already-sent") setHeldDay(null);
     if (result.kind === "words-needed") {
       setSecret("");
       setSecretProblem(null);

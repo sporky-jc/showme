@@ -601,6 +601,91 @@ describe("Write", () => {
     expect(screen.queryByRole("heading", { name: /already sent this one/ })).not.toBeInTheDocument();
   });
 
+  // The page then stays on that day. (It used to move on to the next Tell
+  // with the words still in the box, and a second press saved them there.)
+  describe("after a different sentence was already sent for the day", () => {
+    const other = { ...shows(3)[2], _id: "s3", show: "Written on the tablet." };
+    // Day 4 asks for a simile, which Ada hasn't met
+    const simileOnDay4 = (count: number) => {
+      const list = tells(count);
+      if (count > 3) list[3] = { ...list[3], technique: "simile" };
+      return list;
+    };
+    const refused = async (tellCount = 12) => {
+      const user = userEvent.setup();
+      let posted = false;
+      const view = renderWrite({
+        tellList: simileOnDay4(tellCount),
+        student: { ...ada, seenRefreshers: ["senses"] },
+        list: () => ({ status: 200, data: posted ? [...shows(2), other] : shows(2) }),
+        save: () => {
+          posted = true;
+          return 409;
+        },
+      });
+      await user.type(await box(), "Written on the laptop.");
+      await user.click(sendButton());
+      await screen.findByRole("alert");
+      return { ...view, user };
+    };
+
+    it("still shows that day's Tell", async () => {
+      await refused();
+
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tell 3");
+      expect(screen.queryByText("Tell 4")).not.toBeInTheDocument();
+    });
+
+    it("a second press is for that day too, never the next one", async () => {
+      const { user, saves } = await refused();
+
+      await user.click(sendButton());
+
+      await waitFor(() => expect(saves()).toHaveLength(2));
+      expect(saves().map((r) => JSON.parse(r.data).title)).toEqual(["day3", "day3"]);
+      expect(await box()).toHaveValue("Written on the laptop.");
+    });
+
+    it("opens no refresher for the next Tell, and doesn't mark it seen", async () => {
+      const { requests } = await refused();
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(ideasButton()).toHaveAttribute("aria-expanded", "false");
+      expect(requests.some((r) => r.url?.startsWith("/Login/refreshers/"))).toBe(false);
+    });
+
+    it("keeps the words when that day was the last Tell", async () => {
+      await refused(3);
+
+      expect(await box()).toHaveValue("Written on the laptop.");
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tell 3");
+    });
+  });
+
+  // The sent card comes up in the same step the day is let go, so the page
+  // is never on the next Tell in between
+  it("a normal save opens no refresher for the next Tell", async () => {
+    const user = userEvent.setup();
+    const list = tells(12);
+    list[3] = { ...list[3], technique: "simile" };
+    let posted = false;
+    const { requests } = renderWrite({
+      tellList: list,
+      student: { ...ada, seenRefreshers: ["senses"] },
+      list: () => ({ status: 200, data: posted ? shows(3) : shows(2) }),
+      save: () => {
+        posted = true;
+        return { status: 201, data: shows(3)[2] };
+      },
+    });
+
+    await user.type(await box(), "Show 3");
+    await user.click(sendButton());
+
+    await screen.findByRole("heading", { name: "Scribbles is checking!" });
+    expect(requests.some((r) => r.url?.startsWith("/Login/refreshers/"))).toBe(false);
+  });
+
   // The earlier press's sentence may have been checked since: say where it
   // really stands, not "checking"
   it.each([
