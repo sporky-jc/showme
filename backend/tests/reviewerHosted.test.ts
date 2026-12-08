@@ -3,7 +3,17 @@ import type { Types } from "mongoose";
 import { ReviewLine, hashShow, saveAnswer } from "../models/reviewLine.js";
 import { HostedUsage, kidHash } from "../models/hostedUsage.js";
 import { questionVersion } from "../reviewer/asks.js";
-import { HOSTED_PER_DAY, HOSTED_PER_KID, KEPT_FOR_WORRIES, askHosted, hostedLimits } from "../reviewer/hosted.js";
+import {
+  HOSTED_PER_DAY,
+  HOSTED_PER_KID,
+  HOSTED_TEST_PER_DAY,
+  HOSTED_TEST_PER_RUN,
+  KEPT_FOR_WORRIES,
+  askHosted,
+  hostedLimits,
+  hostedTestLimits,
+  lineTestAccount,
+} from "../reviewer/hosted.js";
 import { fillLine, stepLine } from "../reviewer/line.js";
 import { HIDDEN, hasContactDetails, hasPersonalDetails, hideContactDetails } from "../reviewer/rules.js";
 import { createSentence, createUser } from "./helpers.js";
@@ -217,5 +227,105 @@ describe("asking the hosted model", () => {
     const fetchMock = answering({ success: true, result: { response: { concern: "yes" } } });
     expect(await askHosted(SETTINGS)).toEqual({ asked: 0, saved: 0, held: 0, hidden: 0 });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// The line test's hosted asks go to another Cloudflare account (the owner's
+// choice, Dec 7: temporary, the sense tagger's), so testing never uses the
+// class week's allowance. Every other sentence is asked as before.
+describe("the line test's own account", () => {
+  const TEST = { accountId: "line-test-account", token: "line-test-token" };
+  const WORRY = "Clothes carpeted the floor like a soft, lumpy rug.";
+  const worryAnswer = { success: true, result: { response: { concern: "yes" } } };
+  const urlOf = (fetchMock: ReturnType<typeof answering>, call: number) => String(fetchMock.mock.calls[call][0]);
+  const testKid = () => `linetest-${Math.random().toString(36).slice(2)}`;
+
+  it("asks a line test student's sentence on the test account, and counts it apart", async () => {
+    await inLine(WORRY, { firstWelfare: "yes" }, testKid());
+    const fetchMock = answering(worryAnswer);
+    const result = await askHosted(SETTINGS, { test: { settings: TEST } });
+    expect(result).toEqual({ asked: 0, saved: 0, held: 0, hidden: 0, test: { asked: 1, saved: 1, held: 0, hidden: 0 } });
+    expect(urlOf(fetchMock, 0)).toContain("line-test-account");
+    const [usage] = await HostedUsage.find().lean();
+    expect(usage?.test).toBe(true);
+  });
+
+  it("never sends a line test student's sentence to the main account: with no test account it waits", async () => {
+    const { lineId } = await inLine(WORRY, { firstWelfare: "yes" }, testKid());
+    const fetchMock = answering(worryAnswer);
+    expect(await askHosted(SETTINGS)).toEqual({ asked: 0, saved: 0, held: 0, hidden: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await ReviewLine.findById(lineId).lean())?.needs).toEqual([{ reader: "hosted", question: "welfare" }]);
+  });
+
+  it("asks every other sentence on the main account first, then at most a few test sentences", async () => {
+    for (let i = 0; i < HOSTED_TEST_PER_RUN + 2; i++) await inLine(WORRY, { firstWelfare: "yes" }, testKid());
+    await inLine(WORRY, { firstWelfare: "yes" });
+    const fetchMock = answering(worryAnswer);
+    const result = await askHosted(SETTINGS, { test: { settings: TEST } });
+    expect(result).toMatchObject({ asked: 1, test: { asked: HOSTED_TEST_PER_RUN } });
+    expect(urlOf(fetchMock, 0)).toContain("accounts/test-account/");
+    for (let call = 1; call <= HOSTED_TEST_PER_RUN; call++) expect(urlOf(fetchMock, call)).toContain("line-test-account");
+  });
+
+  it("never lets test asks count against the main allowance, and older asks with no mark still count", async () => {
+    const now = new Date();
+    await HostedUsage.insertMany(Array.from({ length: 10 }, () => ({ at: now, about: "worry", kid: "someone", test: true })));
+    await inLine(WORRY, { firstWelfare: "yes" });
+    answering(worryAnswer);
+    expect(await askHosted(SETTINGS, { now, limits: hostedLimits({ HOSTED_PER_DAY: "10" }) })).toMatchObject({ asked: 1 });
+    // Records from before the mark existed are the main account's
+    await HostedUsage.deleteMany({});
+    await HostedUsage.insertMany(Array.from({ length: 10 }, () => ({ at: now, about: "worry", kid: "someone" })));
+    await inLine(WORRY, { firstWelfare: "yes" });
+    expect(await askHosted(SETTINGS, { now, limits: hostedLimits({ HOSTED_PER_DAY: "10" }) })).toMatchObject({ asked: 0, stopped: "allowance" });
+  });
+
+  it("keeps the test asks within their own day's share", async () => {
+    const now = new Date();
+    await HostedUsage.insertMany(Array.from({ length: HOSTED_TEST_PER_DAY }, () => ({ at: now, about: "worry", kid: "someone", test: true })));
+    await inLine(WORRY, { firstWelfare: "yes" }, testKid());
+    const fetchMock = answering(worryAnswer);
+    expect(await askHosted(SETTINGS, { now, test: { settings: TEST } })).toMatchObject({ test: { asked: 0, stopped: "allowance" } });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(hostedTestLimits({}).perDay).toBe(HOSTED_TEST_PER_DAY);
+    expect(hostedTestLimits({ HOSTED_TEST_PER_DAY: "5" }).perDay).toBe(5);
+  });
+
+  it("the test account out of Neurons stops only the test asks", async () => {
+    await inLine(WORRY, { firstWelfare: "yes" }, testKid());
+    await inLine(WORRY, { firstWelfare: "yes" });
+    const fetchMock = vi.fn(async (url: string) =>
+      url.includes("line-test-account")
+        ? new Response(JSON.stringify({ success: false, errors: [{ code: 3036, message: "daily free allocation" }] }), { status: 429 })
+        : new Response(JSON.stringify(worryAnswer), { status: 200 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await askHosted(SETTINGS, { test: { settings: TEST } })).toEqual({
+      asked: 1,
+      saved: 1,
+      held: 0,
+      hidden: 0,
+      test: { asked: 1, saved: 0, held: 0, hidden: 0, stopped: "out-of-neurons" },
+    });
+  });
+
+  it("asks no test sentence once the run has used half its time", async () => {
+    await inLine(WORRY, { firstWelfare: "yes" }, testKid());
+    const fetchMock = answering(worryAnswer);
+    const result = await askHosted(SETTINGS, { test: { settings: TEST, startedAt: Date.now() - 151_000 } });
+    expect(result).toEqual({ asked: 0, saved: 0, held: 0, hidden: 0, test: { asked: 0, saved: 0, held: 0, hidden: 0, stopped: "time" } });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("is only on staging's practice database, with both of the sense account's settings, and never on a Sunday (UTC)", () => {
+    const monday = new Date("2026-12-07T20:00:00Z");
+    const sunday = new Date("2026-12-06T20:00:00Z");
+    const env = { DATABASE_NAME: "ShowME-dev", CLOUDFLARE_SENSE_ACCOUNT_ID: "a".repeat(32), CLOUDFLARE_SENSE_AI_TOKEN: "token" };
+    expect(lineTestAccount(env, monday)).toEqual({ accountId: "a".repeat(32), token: "token" });
+    expect(lineTestAccount(env, sunday)).toBeNull();
+    expect(lineTestAccount({ ...env, DATABASE_NAME: undefined }, monday)).toBeNull();
+    expect(lineTestAccount({ ...env, DATABASE_NAME: "ShowME" }, monday)).toBeNull();
+    expect(lineTestAccount({ ...env, CLOUDFLARE_SENSE_AI_TOKEN: undefined }, monday)).toBeNull();
   });
 });

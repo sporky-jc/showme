@@ -21,6 +21,7 @@ vi.mock("../reviewer/line.js", () => ({
 }));
 vi.mock("../reviewer/hosted.js", () => ({
   askHosted: vi.fn(async () => (calls.push("hosted"), { asked: 0, saved: 0, held: 0, hidden: 0 })),
+  lineTestAccount: () => null,
 }));
 vi.mock("../reviewer/queue.js", () => ({
   RUN_DEADLINE_MS: 240_000,

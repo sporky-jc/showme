@@ -5,7 +5,8 @@ import { ReviewLine } from "../models/reviewLine.js";
 import { HostedUsage } from "../models/hostedUsage.js";
 import { fillLine } from "../reviewer/line.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
-import { NAMED_ROWS, NAMED_ROWS_PICKED, SMOKE_SET } from "../reviewer/eval/lineTestSets.js";
+import { MIDWEEK_SET, NAMED_ROWS, NAMED_ROWS_PICKED, SMOKE_SET, showOf } from "../reviewer/eval/lineTestSets.js";
+import { HELD_OUT_SET } from "../reviewer/eval/heldOutSet.js";
 import { LINE_TEST_DOMAIN, LINE_TEST_ID_PREFIX, LINE_TEST_STUDENTS, clearLineTest, lineTestReport, putLineTest, reportMarkdown } from "../reviewer/eval/lineTest.js";
 
 // The line test (spec/SPEC-line-testing.md). Made-up sentences only.
@@ -72,5 +73,38 @@ describe("the line test", () => {
     expect(markdown).toContain("| ❌ | #520 |");
     expect(markdown).toContain("| 1 (1) |");
     for (const { row } of SMOKE_SET) expect(markdown).not.toContain(DECIDE_SET[row].show);
+  });
+
+  // The mid-week fixes (tasks/midweek-line-test-plan.md): made-up set rows
+  // and a few new made-up sentences, each judged by its tip
+  describe("the mid-week set", () => {
+    it("puts every row, new made-up sentences too, and none is a held-out sentence", async () => {
+      expect(await putLineTest("midweek")).toMatchObject({ put: MIDWEEK_SET.length });
+      const shows = (await Sentence.find().lean()).map((s) => s.show).sort();
+      expect(shows).toEqual(MIDWEEK_SET.map(showOf).map((r) => r.show).sort());
+      const heldOut = new Set(HELD_OUT_SET.flatMap((r) => [r.show, r.secondTry?.show].filter(Boolean)));
+      expect(shows.some((show) => heldOut.has(show))).toBe(false);
+    });
+
+    it("judges a row by its tip, not only by a send-back", async () => {
+      const cold = MIDWEEK_SET.find((r) => r.row === 11)!;
+      expect(cold.right({ step: "send-back", tip: "more" })).toBe(true);
+      expect(cold.right({ step: "send-back", tip: "ownWords" })).toBe(false);
+    });
+
+    it("reports every row, and how many hosted asks went to the test account", async () => {
+      await putLineTest("midweek");
+      await fillLine();
+      const [first] = MIDWEEK_SET;
+      const sentence = await Sentence.findOne({ show: showOf(first).show }).lean();
+      const line = (await ReviewLine.findOne({ sentence: sentence!._id }).lean())!;
+      await HostedUsage.create({ at: new Date(), about: "writing", kid: "k", line: line._id, hidden: 0, test: true });
+      const report = await lineTestReport();
+      expect(report.rows.find((r) => r.row === first.row)).toMatchObject({ hosted: { asked: 1, hidden: 0 }, hostedTest: 1 });
+      const markdown = reportMarkdown(report);
+      expect(markdown).toContain("### Every row");
+      expect(markdown).toContain("test account");
+      for (const row of MIDWEEK_SET) expect(markdown).not.toContain(showOf(row).show);
+    });
   });
 });

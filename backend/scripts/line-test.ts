@@ -2,6 +2,7 @@
 //
 //   node lib/scripts/line-test.js put smoke        put the 10-row smoke set on staging
 //   node lib/scripts/line-test.js put decide-set   put the whole made-up set on staging
+//   node lib/scripts/line-test.js put midweek      put Stage 4's mid-week fixes on staging
 //   node lib/scripts/line-test.js report           how the line settled each row
 //   node lib/scripts/line-test.js clear            take it all away again
 //

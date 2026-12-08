@@ -40,9 +40,8 @@ account. The main account's limits are checked by unit tests (A2).
      scheduled function's time.
    - **Each account stops on its own (A1, 1):** the test account's
      allowance, Neurons, token, model gone, or an outage stops only the
-     test asks; a stop on the main account ends only the main asks (the
-     test ones then aren't asked that run either, as nothing is owed to
-     them first).
+     test asks; a stop on the main account ends only the main asks, and
+     the test asks still run after them.
    - **Time (A2, nit):** the test asks start only if the scheduled run
      has used less than 150 of its 300 seconds, so 3 slow test asks (20
      seconds each at most) can't push it over.
@@ -143,3 +142,14 @@ the owner's words (`backend/reviewer` and `.github/workflows`).
   sharing the sense account is fine: Dec 7, in chat.
 - Plan:
 - When to run:
+
+## Build check (Dec 7)
+
+- Tests first: 8 hosted-ask tests (the test account, no fallback to the
+  main account, main first and at most 3 test asks, counts apart and older
+  records still main, the test day's share, the test account running out
+  alone, the time check, staging only and no Sundays), 1 old-reviewer test,
+  3 line-test tests (every row put and none held out, a tip check, every
+  row and the test account in the report). The schedule test's stand-in
+  gained the new function.
+- All 2,165 backend tests pass; type check clean.

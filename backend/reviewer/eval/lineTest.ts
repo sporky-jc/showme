@@ -8,8 +8,7 @@ import { Sentence } from "../../models/sentences.js";
 import { ReviewLine } from "../../models/reviewLine.js";
 import { HostedUsage } from "../../models/hostedUsage.js";
 import tellList from "../../public/tellList.js";
-import { DECIDE_SET } from "./decideSet.js";
-import { LINE_TEST_SETS, type LineTestSet, type Settled } from "./lineTestSets.js";
+import { LINE_TEST_SETS, showOf, type LineTestSet, type Settled } from "./lineTestSets.js";
 
 export const LINE_TEST_DOMAIN = "@linetest.example";
 // Made-up students, first names only on any page (the house rules). A
@@ -18,9 +17,12 @@ export const LINE_TEST_DOMAIN = "@linetest.example";
 // with only 5 students the big test (Dec 1) ran out after 25 asks.
 const FIRST_NAMES = ["Rowan", "Kai", "Juno", "Wren", "Ellis", "Remy", "Sage", "Quinn", "Arlo", "Nova", "Milo", "Ivy", "Theo", "Luna", "Ezra", "Hazel", "Otis", "Iris", "Felix", "Ruby"];
 export const LINE_TEST_STUDENTS = 100;
-// Their ids all start with this (the watch leaves their sentences out of
-// "waited too long": a test's backlog isn't a stuck line, see watch.ts)
-export const LINE_TEST_ID_PREFIX = "linetest-";
+// Their ids all start with LINE_TEST_ID_PREFIX (the watch leaves their
+// sentences out of "waited too long": a test's backlog isn't a stuck line,
+// see watch.ts; their hosted asks go to the line test's own account, see
+// hosted.ts; the old reviewer leaves them out, see queue.ts)
+import { LINE_TEST_ID_PREFIX } from "../../config/lineTestStudents.js";
+export { LINE_TEST_ID_PREFIX };
 
 // Which row of which set each sentence is
 const lineTestRowSchema = new mongoose.Schema({
@@ -64,7 +66,7 @@ export const putLineTest = async (set: LineTestSet, now = new Date()) => {
   }
   const rows = LINE_TEST_SETS[set];
   for (const [index, { row }] of rows.entries()) {
-    const { tell, show } = DECIDE_SET[row];
+    const { tell, show } = showOf(rows[index]);
     const author = profiles[index % profiles.length];
     const sentence = await Sentence.create({ title: titleFor(tell), tell, show, author: author._id, GID: author.id, approved: false, toRedo: false, createdAt: now });
     author.ownSentences.push(sentence._id);
@@ -90,6 +92,8 @@ export interface ReportRow {
   got: string;
   right: boolean | null;
   hosted: { asked: number; hidden: number };
+  // How many of those asks went to the line test's own account (hosted.ts)
+  hostedTest: number;
   hostedExpected: boolean;
   minutes: number | null;
   readers: string[];
@@ -115,6 +119,7 @@ export const lineTestReport = async (now = new Date()) => {
       got: !line ? "not in line yet" : settled ? describe(settled) : `waiting for ${[...new Set(line.needs.map((n) => `${n.reader} (${n.question})`))].join(", ") || "the next step"}`,
       right: settled ? test.right(settled) : null,
       hosted: { asked: usage.length, hidden: usage.reduce((sum, u) => sum + (u.hidden ?? 0), 0) },
+      hostedTest: usage.filter((u) => u.test === true).length,
       hostedExpected: test.hosted === true,
       minutes: settled ? minutes(doc.putAt, last ?? now) : null,
       readers: [...new Set(answers.map((a) => `${a.reader}: ${a.model}`))],
@@ -129,6 +134,7 @@ export const lineTestReport = async (now = new Date()) => {
     right: settled.filter((r) => r.right).length,
     waiting: rows.length - settled.length,
     hostedAsked: rows.reduce((sum, r) => sum + r.hosted.asked, 0),
+    hostedTestAsked: rows.reduce((sum, r) => sum + r.hostedTest, 0),
     models: [...new Set(rows.flatMap((r) => r.readers))].sort(),
   };
 };
@@ -140,7 +146,7 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
     `## Line test: ${report.set}`,
     "",
     `- Settled: **${report.settled}** of ${report.total}, right: **${report.right}** of ${report.settled}, still waiting: ${report.waiting}`,
-    `- Hosted model asked: ${report.hostedAsked} time(s)`,
+    `- Hosted model asked: ${report.hostedAsked} time(s), ${report.hostedTestAsked} of them on the line test's own account`,
     "",
     "### Models that answered",
     "",
@@ -148,12 +154,13 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
     "",
   ];
   // Small sets show every row, so the tip and teacher note of right rows can be checked too
-  const everyRow = report.set === "smoke" || report.set === "named";
+  const everyRow = report.set === "smoke" || report.set === "named" || report.set === "midweek";
   const shown = everyRow ? report.rows : report.rows.filter((r) => r.right !== true);
   lines.push(everyRow ? "### Every row" : "### Rows not right (yet)", "");
   lines.push("| | Row | Tests | Expected | Got | Hosted asked (details hidden) | Minutes |", "|---|---|---|---|---|---|---|");
   for (const r of shown) {
-    const hosted = r.hosted.asked ? `${r.hosted.asked} (${r.hosted.hidden})` : r.hostedExpected ? "0, expected" : "0";
+    const onTest = r.hostedTest ? `, ${r.hostedTest} on the test account` : "";
+    const hosted = r.hosted.asked ? `${r.hosted.asked} (${r.hosted.hidden})${onTest}` : r.hostedExpected ? "0, expected" : "0";
     lines.push(`| ${mark(r)} | #${r.row} | ${r.what} | ${r.expect} | ${r.got} | ${hosted} | ${r.minutes ?? ""} |`);
   }
   if (shown.length === 0) lines.push("| ✅ | | every row right | | | | |");

@@ -685,6 +685,19 @@ describe("test-account sentences", () => {
     expect(ai.review).toHaveBeenCalledTimes(1);
   });
 
+  // The line test reports only the review line's decision, and its
+  // sentences mustn't use the main account's Neurons the class week needs
+  it("leave out the line test's made-up students too", async () => {
+    const real = await addSentence();
+    const author = await createUser({ id: "linetest-1", email: "rowan1@linetest.example" });
+    const testSentence = await Sentence.create({ title: "Cold", tell: TELL, show: GOOD, author: author._id, GID: author.id });
+    const ai = approving();
+
+    expect(await reviewWaitingSentences(setupWith([ai]))).toEqual({ reviewed: 1 });
+    expect(await ReviewSuggestion.exists({ sentence: real._id })).toBeTruthy();
+    expect(await ReviewSuggestion.exists({ sentence: testSentence._id })).toBeNull();
+  });
+
   it("include what a test parent's kids write", async () => {
     const kid = await createUser({ id: "test-kid-11111111-1111-1111-1111-111111111111", email: undefined, role: "kid" });
     const kidSentence = await Sentence.create({ title: "Cold", tell: TELL, show: GOOD, author: kid._id, GID: kid.id });

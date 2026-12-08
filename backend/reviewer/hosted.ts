@@ -27,6 +27,7 @@ import { CHECKLIST_SCHEMA, WELFARE_SCHEMA } from "./prompt.js";
 import { CLOUDFLARE_WELFARE_MODEL, errorDetail, isModelGone, runUrl, statusOf } from "./providers/cloudflare.js";
 import { ProviderError, postJson } from "./providers/http.js";
 import { HIDDEN, hasContactDetails, hideContactDetails } from "./rules.js";
+import { isLineTestStudent } from "../config/lineTestStudents.js";
 
 // The hosted model the line asks, and the name its answers are saved under
 export const HOSTED_MODEL = CLOUDFLARE_WELFARE_MODEL;
@@ -60,6 +61,44 @@ export interface HostedSettings {
   token: string;
 }
 
+// The line test's own account (the owner's choice, Dec 7): a made-up line
+// test student's sentence is asked there, every other sentence on the main
+// account as before, so testing never uses the class week's share.
+// TEMPORARY: it's the sense tagger's account, free while the tagger isn't
+// being tested; give the line test its own account before it is again.
+// Its 10,000 free Neurons a day are shared with staging's tagger (2,500),
+// production's (500) and the weekly tagger measure (about 6,900 on
+// Sundays): so at most HOSTED_TEST_PER_DAY asks (about 2,700 Neurons), and
+// none on a Sunday (UTC).
+export const HOSTED_TEST_PER_DAY = 30;
+// At most this many test asks a run, after the main account's, and only
+// while the scheduled run has used less than half its 300 seconds
+export const HOSTED_TEST_PER_RUN = 3;
+export const HOSTED_TEST_TIME_MS = 150_000;
+const PRODUCTION_DB = "ShowME";
+export const hostedTestLimits = (env: Record<string, string | undefined> = process.env) => {
+  const perDay = setting(env.HOSTED_TEST_PER_DAY, 1000, HOSTED_TEST_PER_DAY);
+  return { perDay, keptForWorries: Math.round((perDay * KEPT_FOR_WORRIES) / HOSTED_PER_DAY), perKid: setting(env.HOSTED_PER_KID, 100, HOSTED_PER_KID) };
+};
+// Only on staging's practice database (set, and not production's: the line
+// test's own lock), with both of the sense account's settings, and never on
+// a Sunday (UTC)
+export const lineTestAccount = (env: Record<string, string | undefined> = process.env, now = new Date()): HostedSettings | null => {
+  const { DATABASE_NAME: db, CLOUDFLARE_SENSE_ACCOUNT_ID: accountId, CLOUDFLARE_SENSE_AI_TOKEN: token } = env;
+  if (!db || db === PRODUCTION_DB || !accountId || !token || now.getUTCDay() === 0) return null;
+  return { accountId, token };
+};
+
+type Limits = ReturnType<typeof hostedLimits>;
+type TestStop = HostedStop | "time";
+interface Asked<Stop> {
+  asked: number;
+  saved: number;
+  held: number;
+  hidden: number;
+  stopped?: Stop;
+}
+
 // The Workers AI request for one question: the same instructions the local
 // models get (asks.ts), in Cloudflare's answer form
 const requestFor = (question: Question, tell: string, show: string) => {
@@ -79,58 +118,53 @@ const rawOf = (body: unknown): string | undefined => {
   return typeof response === "string" ? response : JSON.stringify(response);
 };
 
-export const askHosted = async (
+// One account's asks: the main one's (every sentence but the line test's),
+// or the line test account's (only its sentences)
+const askOn = async (
+  waiting: WaitingLine[],
   settings: HostedSettings,
-  { now = new Date(), timeoutMs = HOSTED_TIMEOUT_MS, limits = hostedLimits() } = {}
-): Promise<{ asked: number; saved: number; held: number; hidden: number; stopped?: HostedStop }> => {
-  const waiting = await ReviewLine.find({ state: "waiting", "needs.reader": "hosted" }, { sentence: 1, showHash: 1, needs: 1, answers: 1, failedTries: 1, worryRaisedAt: 1, writingTieAt: 1, createdAt: 1 })
-    .sort({ createdAt: 1 })
-    .limit(200)
-    .lean();
-  // Worries first, oldest first
-  const isWorry = (line: (typeof waiting)[number]) => line.needs.some((n) => n.reader === "hosted" && n.question !== "checklist");
-  const ordered = [...waiting.filter(isWorry), ...waiting.filter((line) => !isWorry(line))];
-
-  let asked = 0;
-  let saved = 0;
-  let held = 0;
-  // How many contact details were hidden in what was sent, in all
-  let hidden = 0;
-  let used = await hostedAskedSince(now);
-  for (const line of ordered) {
-    if (asked >= HOSTED_PER_RUN) break;
+  { now, timeoutMs, limits, perRun, test }: { now: Date; timeoutMs: number; limits: Limits; perRun: number; test: boolean }
+): Promise<Asked<HostedStop>> => {
+  const done: Asked<HostedStop> = { asked: 0, saved: 0, held: 0, hidden: 0 };
+  const stop = (stopped: HostedStop) => ({ ...done, stopped });
+  let used = await hostedAskedSince(now, undefined, test);
+  for (const line of waiting) {
+    if (done.asked >= perRun) break;
     const sentence = await Sentence.findById(line.sentence, { tell: 1, show: 1, GID: 1, approved: 1, toRedo: 1 }).lean();
     if ((line.failedTries?.hosted ?? 0) >= HOSTED_TRIES) continue;
     if (!sentence || sentence.approved || sentence.toRedo || hashShow(sentence.show) !== line.showHash) continue;
+    // A line test student's sentence on the test account only, and every
+    // other sentence on the main one only
+    if (isLineTestStudent(sentence.GID) !== test) continue;
     // What the decider wants now (an answer may have come in since)
     const step = decide(await factsFor(line as Parameters<typeof factsFor>[0], sentence, { hostedModel: HOSTED_MODEL, now }));
     if (step.step !== "ask-hosted") continue;
     const about = step.about;
     const question: Question = about === "worry" ? step.question : "checklist";
 
-    if (used >= limits.perDay) return { asked, saved, held, hidden, stopped: "allowance" };
+    if (used >= limits.perDay) return stop("allowance");
     if (about === "writing" && used >= limits.perDay - limits.keptForWorries) continue;
     const kid = kidHash(sentence.GID);
-    if ((await hostedAskedSince(now, kid)) >= limits.perKid) continue;
+    if ((await hostedAskedSince(now, kid, test)) >= limits.perKid) continue;
 
     // Contact details hidden; if any is still found, nothing is sent
     const show = hideContactDetails(sentence.show);
     if (hasContactDetails(show)) {
-      held++;
+      done.held++;
       continue;
     }
 
-    asked++;
+    done.asked++;
     used++;
     const marks = show.split(HIDDEN).length - 1;
-    hidden += marks;
-    await noteHostedAsk(now, about, kid, { line: line._id, hidden: marks });
+    done.hidden += marks;
+    await noteHostedAsk(now, about, kid, { line: line._id, hidden: marks, ...(test ? { test: true } : {}) });
     try {
       const body = await postJson(runUrl(settings.accountId, HOSTED_MODEL), settings.token, requestFor(question, sentence.tell, show), AbortSignal.timeout(timeoutMs), {
         statusOf,
         detailOf: errorDetail,
       });
-      if (statusOf(body, 200) === 429) return { asked, saved, held, hidden, stopped: "out-of-neurons" };
+      if (statusOf(body, 200) === 429) return stop("out-of-neurons");
       const answer = readAnswer(question, rawOf(body));
       if (answer === undefined) {
         await recordFailure(line._id, "hosted");
@@ -140,21 +174,53 @@ export const askHosted = async (
         { line: line._id, showHash: line.showHash, reader: "hosted", question, model: HOSTED_MODEL, questionVersion: questionVersion(question), answer },
         now
       );
-      if (result === "saved") saved++;
+      if (result === "saved") done.saved++;
     } catch (error) {
       const status = error instanceof ProviderError ? error.status : undefined;
-      if (status === 429) return { asked, saved, held, hidden, stopped: "out-of-neurons" };
-      if (status === 401 || status === 403) return { asked, saved, held, hidden, stopped: "credentials" };
-      if (error instanceof ProviderError && isModelGone(status, error.detail)) return { asked, saved, held, hidden, stopped: "model-gone" };
+      if (status === 429) return stop("out-of-neurons");
+      if (status === 401 || status === 403) return stop("credentials");
+      if (error instanceof ProviderError && isModelGone(status, error.detail)) return stop("model-gone");
       // Down, slow or busy (no answer, a time-out, a 5xx): an outage, not
-      // this sentence's fault. The run stops; it's tried again next run.
-      // (Its ask was already noted against the allowance above.)
+      // this sentence's fault. The account's run stops; it's tried again
+      // next run. (Its ask was already noted against the allowance above.)
       const answeredBadly = (error instanceof ProviderError && error.invalid) || error instanceof SyntaxError;
-      if (!answeredBadly && (status === undefined || status >= 500)) return { asked, saved, held, hidden, stopped: "unavailable" };
+      if (!answeredBadly && (status === undefined || status >= 500)) return stop("unavailable");
       // Refused for this request alone (another 4xx), or a reply not in
       // the form asked for: a failed try for this sentence
       await recordFailure(line._id, "hosted");
     }
   }
-  return { asked, saved, held, hidden };
+  return done;
+};
+
+type WaitingLine = Awaited<ReturnType<typeof waitingLines>>[number];
+const waitingLines = async () => {
+  const waiting = await ReviewLine.find({ state: "waiting", "needs.reader": "hosted" }, { sentence: 1, showHash: 1, needs: 1, answers: 1, failedTries: 1, worryRaisedAt: 1, writingTieAt: 1, createdAt: 1 })
+    .sort({ createdAt: 1 })
+    .limit(200)
+    .lean();
+  // Worries first, oldest first
+  const isWorry = (line: (typeof waiting)[number]) => line.needs.some((n) => n.reader === "hosted" && n.question !== "checklist");
+  return [...waiting.filter(isWorry), ...waiting.filter((line) => !isWorry(line))];
+};
+
+// The main account's asks first, as before; then, when the line test's own
+// account is given, its asks (at most HOSTED_TEST_PER_RUN, and only while
+// the run has time). Each account stops on its own: the test account
+// running out, refusing its token or down never stops the main asks.
+export const askHosted = async (
+  settings: HostedSettings,
+  {
+    now = new Date(),
+    timeoutMs = HOSTED_TIMEOUT_MS,
+    limits = hostedLimits(),
+    test,
+  }: { now?: Date; timeoutMs?: number; limits?: Limits; test?: { settings: HostedSettings; limits?: Limits; startedAt?: number } } = {}
+): Promise<Asked<HostedStop> & { test?: Asked<TestStop> }> => {
+  const waiting = await waitingLines();
+  const main = await askOn(waiting, settings, { now, timeoutMs, limits, perRun: HOSTED_PER_RUN, test: false });
+  if (!test) return main;
+  if (Date.now() - (test.startedAt ?? Date.now()) >= HOSTED_TEST_TIME_MS) return { ...main, test: { asked: 0, saved: 0, held: 0, hidden: 0, stopped: "time" } };
+  const onTest = await askOn(waiting, test.settings, { now, timeoutMs, limits: test.limits ?? hostedTestLimits(), perRun: HOSTED_TEST_PER_RUN, test: true });
+  return { ...main, test: onTest };
 };
