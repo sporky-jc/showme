@@ -33,7 +33,9 @@
 //      5. Revise: on topic, then what the Tell asks for (a simile, a
 //         metaphor...), then showing with a detail.
 //      6. Clean up: spelling, capitals and punctuation (the code's) and
-//         grammar, as one tip when both are wrong.
+//         grammar, as one tip when both are wrong. When both models say
+//         the grammar is wrong but they split on showing or the topic,
+//         the hosted model settles that first (revise before clean up).
 //   7. Before approving, the second model answers the same checklist. Its
 //      "unkind" or "unsure" about the gallery sends the sentence back. When
 //      it disagrees with the first on the writing (off topic, doesn't show,
