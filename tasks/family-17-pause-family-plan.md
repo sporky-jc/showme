@@ -160,6 +160,30 @@ A mockup comes before 17d and 17e (the card's tag and confirm, the paused
 list, My kids' notice, the kid's line), with its own audit and the
 owner's pick. 17a to 17c need none.
 
+## Build notes (from the plan audit, round 2)
+
+1. One rule for the list and the tap: a paused kid is listed, and a tap
+   gets the paused line, only where this device's entry on the kid's list
+   carries the pause's date (note 2). Otherwise the plain 401.
+2. Pausing sets each device entry that still lasts to one fixed old
+   date. An entry that had run out by itself keeps its own date, so its
+   device shows no name. A second pause changes nothing.
+3. The number's clean-up of run-out entries is tied to the kid's version
+   too, so it can't empty a list just after a pause.
+4. Unpause runs the kids' step first, then clears the mark, so a pause
+   that failed halfway can't leave a device that taps in.
+5. Approve and "Try again": the paused check is the last read before the
+   write. The "byte for byte" row is for presses after the pause is done;
+   one that lands in the same instant may win.
+6. A refused undo has its own line: "This family is paused. Unpause it to
+   take this back".
+7. "May pause" sits on each waiting sentence, beside the tag; the queue
+   stays a list. Pausing by a sentence with no family answers 404.
+8. The kids' and My kids' screens merge before the Teacher page's
+   button (the order below is 17a, 17b, 17c, then 17e, then 17d).
+9. Lines the server sends for a 409 never end in a period (the page adds
+   it). The tag is "four letters or digits".
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
@@ -242,6 +266,7 @@ owner's pick. 17a to 17c need none.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A, round 1 | A fresh agent, the doubt brief, plan against the code on `staging` | 6 important: a pause in the middle of a slip or a number left a kid signed in; a teacher could still approve a paused family's sentence; keeping names from the cookie alone undid "Sign out on every device"; the test login's `fresh` didn't clear a pause; the Scribbles warning was untrue (he only suggests); the routes' checks weren't written and the family id went to every teacher. 15 nits, 3 older | Plan rewritten: the paused check after the kid is read on every door; decisions and undo refused while paused; pausing runs device entries out, deletes none; `fresh` clears the pause; choice 5 put right; who-may rules written, pause by sentence id; five pull requests so pausing is never possible half-built; rows added to the list; choices 8 to 10 added |
+| A, round 2 | A fresh agent, the six fixes only | All 6 fixed; no row of the list or the spec broken: pass. 9 nits | All 9 taken as build notes above |
 
 ## The owner's OKs
 
