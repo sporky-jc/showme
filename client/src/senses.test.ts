@@ -9,6 +9,7 @@ import {
   senseWords,
   wordsOf,
 } from "./senses";
+import type { SenseKey, SenseTag } from "./senses";
 
 describe("senseWords", () => {
   it("finds the word that uses each sense", () => {
@@ -131,6 +132,59 @@ describe("sensePieces", () => {
 
   it("is nothing for an empty sentence", () => {
     expect(sensePieces("")).toEqual([]);
+  });
+});
+
+// The gallery's sense finder shows a card when any of its words uses the
+// pressed sense. A word on two senses' lists ("lick": feel and taste) must
+// then light in the pressed one, or the card has nothing lit in it.
+describe("sensePieces with a sense pressed", () => {
+  const CONE = "My cone melted faster than I could lick it, and my hands got sticky.";
+  const lit = (text: string, pressed?: SenseKey, tags?: SenseTag[]) =>
+    sensePieces(text, tags, pressed).filter((piece) => piece.sense).map((piece) => [piece.text, piece.sense]);
+
+  it("lights a word in the pressed sense when it uses that sense too", () => {
+    expect(lit(CONE)).toEqual([["lick", "feel"], ["sticky", "feel"]]);
+    expect(lit(CONE, "feel")).toEqual([["lick", "feel"], ["sticky", "feel"]]);
+    expect(lit(CONE, "taste")).toEqual([["lick", "taste"], ["sticky", "feel"]]);
+  });
+
+  it("leaves a word that doesn't use the pressed sense in its own", () => {
+    expect(lit(CONE, "hear")).toEqual(lit(CONE));
+    expect(lit("Frost crunched under my boots, and my ears were cold.", "taste")).toEqual([
+      ["crunched", "hear"],
+      ["cold", "feel"],
+    ]);
+  });
+
+  it("keeps a tagged word in its tagged sense, whatever is pressed", () => {
+    const tags = [{ word: "sweet", sense: "smell" as const }];
+    expect(lit("The roses were sweet.", "taste", tags)).toEqual([["sweet", "smell"]]);
+    expect(lit("One lick was enough.", "taste", [{ word: "lick", sense: "feel" as const }])).toEqual([["lick", "feel"]]);
+  });
+
+  it("changes nothing when no sense is pressed", () => {
+    const tags = [{ word: "sweet", sense: "smell" as const }];
+    for (const text of [CONE, "The roses were sweet.", "Frost crunched under my boots.", "Show 1", ""]) {
+      expect(sensePieces(text, tags, null)).toEqual(sensePieces(text, tags));
+      expect(sensePieces(text, undefined, undefined)).toEqual(sensePieces(text));
+    }
+  });
+
+  it("still reads as the whole sentence", () => {
+    expect(sensePieces(CONE, undefined, "taste").map((piece) => piece.text).join("")).toBe(CONE);
+  });
+
+  it("lights a word of the pressed sense in every sentence that sense finds", () => {
+    const sentences = [CONE, "My dog gave me a big lick.", "The soup smelled of garlic.", "Rain drummed on the cold roof.", "A sour lemon made me squint."];
+    for (const sense of SENSE_KEYS)
+      for (const text of sentences)
+        if (senseWords(text)[sense]) expect(sensePieces(text, undefined, sense).some((piece) => piece.sense === sense)).toBe(true);
+    // With the sense tagger's words, too
+    const tags = [{ word: "wailed", sense: "hear" as const }, { word: "sweet", sense: "smell" as const }];
+    const tagged = "Wind wailed, and one lick of the sweet cone was enough.";
+    for (const sense of SENSE_KEYS)
+      if (senseWords(tagged, tags)[sense]) expect(sensePieces(tagged, tags, sense).some((piece) => piece.sense === sense)).toBe(true);
   });
 });
 

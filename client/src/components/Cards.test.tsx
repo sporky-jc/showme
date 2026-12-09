@@ -103,6 +103,24 @@ describe("Cards", () => {
     expect(document.querySelector(".paper-gallery__card .paper-gallery__dot")).toBeNull();
   });
 
+  it("lights a word in the sense the finder has pressed, and names that sense", () => {
+    const [one] = approved(1);
+    const iceCream = { ...one, show: "One lick of the cone was enough." };
+    const { unmount } = renderWithApp(<Cards displaySentences={[iceCream]} />, {
+      state: { tellsentences, features: { senseHighlights: true, senseCoach: false, classCodes: false } },
+    });
+    expect(document.querySelector("mark")?.className).toBe("paper-gallery__sense paper-gallery__sense--feel");
+    expect(screen.getByText("Uses feel")).toBeInTheDocument();
+    unmount();
+
+    renderWithApp(<Cards displaySentences={[iceCream]} sense="taste" />, {
+      state: { tellsentences, features: { senseHighlights: true, senseCoach: false, classCodes: false } },
+    });
+    expect(document.querySelector("mark")).toHaveTextContent("lick");
+    expect(document.querySelector("mark")?.className).toBe("paper-gallery__sense paper-gallery__sense--taste");
+    expect(screen.getByText("Uses taste")).toBeInTheDocument();
+  });
+
   it("lights up the words two AI models agreed on, in the sense they agreed", () => {
     const [one] = approved(1);
     renderCards([
