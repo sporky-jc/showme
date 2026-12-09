@@ -282,8 +282,8 @@ owner's pick. 17a to 17c need none.
 |---|---|---|
 | 17a every door | #398, draft | Built. Audit C passed (round 2). Waits for the security scan, then the owner's merge |
 | 17b Teacher page, server | #399, draft | Built. Audit C passed. Waits for the security scan, then the owner's merge |
-| 17c pause and unpause | | Not started: it builds on 17a and 17b. Also carries the "may pause" mark on each waiting sentence |
-| 17e kids' and My kids' screens | | Mockup made (a design page, "Pause a family: mockup"); Audit B running; then the owner's pick |
+| 17c pause and unpause | #400, draft | Built on top of 17a and 17b (its diff shows theirs until they merge). Audit C running. Then the security scan and the owner's merge. Unpause takes the pause's dated device entries off (the plan said they stay): same for a family, and a later pause shows no name on a long-unused device |
+| 17e kids' and My kids' screens | | Mockup made (a design page, "Pause a family: mockup") and audited (B); waits for the owner's pick |
 | 17d Teacher page | | The same mockup |
 
 The 17a tests for the test login's `fresh` are in `classes.test.ts`, and
