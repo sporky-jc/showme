@@ -184,6 +184,34 @@ owner's pick. 17a to 17c need none.
 9. Lines the server sends for a 409 never end in a period (the page adds
    it). The tag is "four letters or digits".
 
+## Build notes for the screens (from Audit B)
+
+10. Button names one of a kind: each card's opener keeps its words and
+    gets a longer `aria-label` ("Pause Family QX7M: Brave Otter's
+    sentence"); only one confirm open at a time; "Unpause" buttons carry
+    the kids' names in their `aria-label`. New names go in the pull
+    request.
+11. The confirm is a `role="group"` with a name, as My kids' `Ask` is;
+    the focused button is described by the warning lines, so they are
+    heard. Focus: into the group on open; back to the opener on cancel;
+    after a pause, to the card now in that place or the heading; one line
+    in the page's hidden status ("Paused Family QX7M. 3 sentences are
+    hidden.").
+12. "Paused families" behind a button has `aria-expanded`, and the list
+    comes right after it. Rows are a list. After an unpause, focus goes
+    to the next row or back to the button.
+13. The slip and the number: the paused answer must not mark the code
+    wrong (`aria-invalid`). The page has to tell the paused answer from
+    the others, so the paused line moves into the contract (a small
+    server change in 17e's pull request).
+14. "Who's writing?": the paused line goes in a status box that is in
+    the page from the start, right after the heading. My kids' notice is
+    plain content after the `<h1>`, with no role.
+15. Counts are written for none and one too. Three or more names: "A, B
+    and C".
+16. White on the dark red fill gets a row in `contrast.test.ts`, or the
+    confirm uses the coral button with ink text.
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
@@ -284,6 +312,7 @@ files).
 | C, 17a, round 1 | `code-reviewer`, fresh, high, on #398 | 1 important: a number with no code could answer the paused line when a pause landed as the device's family was worked out. 8 nits. 18 changes to the code each failed a test | Fixed with a test. Nits fixed: a device's old key only comes off at the version read; a test for a whole pause landing during "Yes, it's ours"; comments. For 17c: the unpause's kids' step can take off entries left at the pause's date |
 | C, 17a, round 2 | A fresh agent, the fixes only | Pass. 1 nit (a kid not added by a number for several kids keeps an old entry no device holds the key to; harmless) | Left as it is |
 | C, 17b | `code-reviewer`, fresh, high, on #399 | Pass, no important. 6 nits, 3 older (a waiting sentence whose writer's profile is gone fails the Teacher page's list; the practice database's clean-up deletes old waiting sentences; two older 409 lines end in a period) | Nits fixed: one rule for "a family's kid" (a kid with a family) in the hide, the refusal and the tag, with a test; the undo's line moved to the contract; a test renamed. 17d must show the server's line on a refused undo |
+| B, the mockup | `accessibility-auditor`, fresh, on the design page "Pause a family: mockup" (eight artboards), drawn at full width, 320px and 200% zoom | Contrast, 44px targets, real elements, 320px and zoom all pass. Its picks: Teacher card A, paused list B, "Who's writing?" B. 8 important for the build, nits | Shown on the mockup now: the confirm names the kids and its button says "Yes, pause Family QX7M"; the closed "Paused families" button keeps a line when a "Check in" is hidden; the slip keeps today's label; My kids' notice reworded. The rest are build notes 10 to 16 below |
 
 ## The owner's OKs
 
