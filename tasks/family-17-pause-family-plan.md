@@ -248,6 +248,20 @@ owner's pick. 17a to 17c need none.
 10. **Undo while paused.** Proposed: refused; the decision stands until
     the family is unpaused.
 
+## Where it stands (9 December 2026)
+
+| Step | Pull request | State |
+|---|---|---|
+| 17a every door | #398, draft | Built. Audit C passed (round 2). Waits for the security scan, then the owner's merge |
+| 17b Teacher page, server | #399, draft | Built. Audit C passed. Waits for the security scan, then the owner's merge |
+| 17c pause and unpause | | Not started: it builds on 17a and 17b. Also carries the "may pause" mark on each waiting sentence |
+| 17e kids' and My kids' screens | | Mockup made (a design page, "Pause a family: mockup"); Audit B running; then the owner's pick |
+| 17d Teacher page | | The same mockup |
+
+The 17a tests for the test login's `fresh` are in `classes.test.ts`, and
+17b's tests are in `pausedQueue.test.ts` (the table below names other
+files).
+
 ## Tools
 
 | Job | Tool |
@@ -267,6 +281,9 @@ owner's pick. 17a to 17c need none.
 |---|---|---|---|
 | A, round 1 | A fresh agent, the doubt brief, plan against the code on `staging` | 6 important: a pause in the middle of a slip or a number left a kid signed in; a teacher could still approve a paused family's sentence; keeping names from the cookie alone undid "Sign out on every device"; the test login's `fresh` didn't clear a pause; the Scribbles warning was untrue (he only suggests); the routes' checks weren't written and the family id went to every teacher. 15 nits, 3 older | Plan rewritten: the paused check after the kid is read on every door; decisions and undo refused while paused; pausing runs device entries out, deletes none; `fresh` clears the pause; choice 5 put right; who-may rules written, pause by sentence id; five pull requests so pausing is never possible half-built; rows added to the list; choices 8 to 10 added |
 | A, round 2 | A fresh agent, the six fixes only | All 6 fixed; no row of the list or the spec broken: pass. 9 nits | All 9 taken as build notes above |
+| C, 17a, round 1 | `code-reviewer`, fresh, high, on #398 | 1 important: a number with no code could answer the paused line when a pause landed as the device's family was worked out. 8 nits. 18 changes to the code each failed a test | Fixed with a test. Nits fixed: a device's old key only comes off at the version read; a test for a whole pause landing during "Yes, it's ours"; comments. For 17c: the unpause's kids' step can take off entries left at the pause's date |
+| C, 17a, round 2 | A fresh agent, the fixes only | Pass. 1 nit (a kid not added by a number for several kids keeps an old entry no device holds the key to; harmless) | Left as it is |
+| C, 17b | `code-reviewer`, fresh, high, on #399 | Pass, no important. 6 nits, 3 older (a waiting sentence whose writer's profile is gone fails the Teacher page's list; the practice database's clean-up deletes old waiting sentences; two older 409 lines end in a period) | Nits fixed: one rule for "a family's kid" (a kid with a family) in the hide, the refusal and the tag, with a test; the undo's line moved to the contract; a test renamed. 17d must show the server's line on a refused undo |
 
 ## The owner's OKs
 
