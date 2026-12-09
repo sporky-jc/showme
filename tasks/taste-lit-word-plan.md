@@ -77,4 +77,4 @@ lit in it), but then a sentence about tasting would never show under Taste.
 ## The owner's OKs
 
 - Choice 1 (light the pressed sense first): 9 December 2026, in chat.
-- Plan:
+- Plan: 9 December 2026, in chat ("Plan OK; build it").
