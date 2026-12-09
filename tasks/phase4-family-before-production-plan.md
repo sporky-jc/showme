@@ -22,9 +22,9 @@ How we'll know it worked after merge: each pull request's own check below,
 on staging; the QA Wolf run after each merge stays green ("a test parent
 adds a kid", "two kids take turns on one device").
 
-## Part 1: seven fixes (this plan)
+## Part 1: seven fixes, eight pull requests (this plan)
 
-One pull request each, into `staging`.
+Each into `staging`.
 
 ### A. A profile with no name can't write (Big)
 
@@ -32,90 +32,130 @@ One pull request each, into `staging`.
   one such sentence makes the Teacher page and the gallery fail for
   everyone. A grown-up has no name by design; a teacher who signed up as a
   grown-up is the gap.
-- **What:** `backend/middlewares/writer.ts` refuses a save or an edit from
-  any profile with no first name, with the words grown-ups get today. The
+- **What:** `backend/middlewares/writer.ts` keeps today's rule (a grown-up
+  who isn't a teacher can't write) and, as well as it, refuses a save or
+  an edit from any profile with no first name, with the same words. The
   demo-account seeding (`backend/utils/sampleData.ts`) refuses a profile
-  with no first name, since it writes sentences under it.
+  with no first name before it deletes anything or makes it a teacher, and
+  the script says so in a line of its own.
 - **Not in this pull request:** showing a list when one author is missing.
   Task 18 (remove a kid) needs that and brings "Removed kid" with it.
-- **Before merge:** `check-contract` on staging, to see if such a sentence
-  is already there (the owner or a workflow with the database runs it; no
-  database address comes into the chat).
-- **Check:** new tests in `backend/tests/grownUpSignUp.test.ts` and for
-  the seeding; a teacher with a name still writes.
+- **Before merge:** the owner's `check-contract` run on staging (see G1).
+  If it finds such a sentence, taking it out is its own task, the owner's
+  call.
+- **Check:** new tests in `backend/tests/grownUpSignUp.test.ts` (a teacher
+  with no name can't save; a grown-up with a name who isn't a teacher
+  still can't; a teacher with a name still can) and for the seeding.
 
-### B. A kid's "remember me" never pushes a grown-up's device off (Big)
+### B. A kid's "Yes, it's ours" never undoes a grown-up's (Big)
 
-- **Why:** a kid's profile keeps at most 10 devices and drops the oldest,
-  whoever made the entry. A grown-up's "Yes, it's ours" (kept a year) can
-  be pushed off by entries a kid's session makes (kept 30 days).
-- **What:** in `backend/controllers/kidLogin.ts`, an entry made by a kid
-  only ever pushes off other kid-made entries. Grown-up entries leave when
-  they run out, when a grown-up entry pushes them off at the cap of 10, or
-  by "Sign out on every device" and "New secret", as today.
+- **Why:** a kid's profile keeps at most 10 devices, and a device knows at
+  most 8 kids; both drop the oldest, whoever made it. So an entry a
+  grown-up made (kept a year) can be pushed off by entries made from a
+  kid's session (kept 30 days).
+- **What:** in `backend/controllers/kidLogin.ts`, a call from a kid's
+  session never takes a grown-up-made entry off any kid's list:
+  - **The kid's own list (10):** a kid-made entry only pushes off the
+    oldest kid-made entry. When all 10 are a grown-up's, nothing is added,
+    the answer says so, and the device's cookie is not changed. Done as
+    one update, with today's "Sign out on every device" guard in that same
+    update, so two calls at once can't pass the cap or drop a grown-up's
+    entry.
+  - **The device (8 kids):** on a device that already knows 8 kids, a
+    kid's yes is refused; nobody is pushed out. A grown-up's number still
+    adds a kid there and drops the oldest, as today.
+  - **The same kid, a device a grown-up set up:** a kid's yes changes
+    nothing; the grown-up's year-long entry stays.
+- **What a refused kid sees:** nothing new; the page already says nothing
+  when "Yes, it's ours" fails, and the kid uses their badge next time (see
+  the owner's choices).
 - **Check:** `backend/tests/kidLogin.test.ts`: the "oldest goes" test now
-  says which kind goes; a new test fills the list from a kid's session and
-  the grown-up's device still gets in.
+  says which kind goes; new tests: a list full of grown-up entries, a full
+  device, the same kid on a grown-up's device, two calls at once.
 
-### C. "Forget me" ends that hour's power to remember a device (Big)
+### C. "Forget me" ends that session's power to remember a device (Big)
 
 - **Why:** "Forget me on this computer" takes the device off the kid's
   list, but a session from before it can still ask to be remembered again
   until its hour runs out.
-- **What:** the profile keeps the time of its last "Forget me". A session
-  that started at or before that time can't make a device entry
-  (`POST /auth/device` says no). A new sign-in can, as today.
-- **Known and accepted:** in that hour, the kid's other signed-in devices
-  can't press "remember me" either; they can after their next sign-in. A
-  kid's log-out still ends only that device's session, as the family plan
-  decided.
-- **Check:** `backend/tests/kidLogin.test.ts`: forget, then an old session
-  can't be remembered; a fresh sign-in can.
+- **What:** the profile keeps a count of "Forget me"s, and each kid's
+  session carries the count it was started with (`backend/controllers/auth.ts`,
+  `backend/middlewares/auth.ts`). A kid's "Yes, it's ours" adds its entry
+  only if the count is still the same, checked inside the same update as
+  B's. The count goes up only when "Forget me" really took a device off.
+  A grown-up's number is never held back by it. (A count, not a time:
+  sessions are stamped in whole seconds and servers' clocks differ.)
+- **Known and accepted:** after a "Forget me" that took a device off, the
+  kid's other signed-in devices can't say "Yes, it's ours" until their
+  next sign-in (an hour at most). A kid's log-out still ends only that
+  device's session, as the family plan decided.
+- **Check:** `backend/tests/kidLogin.test.ts`: forget, then the old
+  session can't be remembered; a fresh sign-in can, even in the same
+  second; a grown-up's number still works right after; "Forget me" on a
+  device that never knew the kid changes nothing.
 
-### D. My kids asks again after sign-in, and has "Try again" (Normal)
+### D. My kids asks again, and has "Try again" (Normal)
 
-- **What:** `client/src/pages/MyKids.tsx` asks for the family again when
-  someone signs in on the page, and when the answer never came (no
-  connection) it says so with a "Try again" button, the way the Teacher
-  page does. A refusal still shows today's line.
+- **What:** `client/src/pages/MyKids.tsx`:
+  - asks for the family again whenever the signed-in account changes (in,
+    out, or another account), and clears the old list first;
+  - a 401 or 403 shows today's line ("Sign in, then come back…");
+  - anything else (no connection, a server fault, an answer it can't
+    read) shows a new line with a "Try again" button, the way the Teacher
+    page does.
+- **Known limit:** on a slow connection, the signed-out first request can
+  be refused after the grown-up has signed in, and the site's rule for a
+  refusal signs them out on the page. They sign in again. Not changed
+  here: that rule guards every page.
 - **Names:** "My kids", "Add a kid", "Back to home" and the sign-in line
-  stay. New: "Try again" (the Teacher page's words).
+  stay. New: the line and "Try again".
 - **Check:** `client/src/pages/MyKids.test.tsx`; a look at the page.
 
 ### E. A name is taken away only when the server says so (Normal)
 
 - **What:** in `client/src/pages/Login.tsx`, a tap on a name takes the
-  name off the list only when the server answers that this device doesn't
-  know the kid (a 401). No connection, a server fault or "too soon" keep
-  the name and say "try again".
+  name off the list only when the server refuses it (a 401). No
+  connection, a server fault or "too soon" keep the name and say "try
+  again".
+- **Older, left as it is unless the owner says:** a kid made private
+  while the list is open loses the name on a tap and uses one try; a
+  private kid on a forgotten device keeps the name. Both are there today.
 - **Check:** `client/src/pages/Login.test.tsx`: the 401 test stays; new
   tests for no connection and a 500.
 
 ### F. An edit that opens on old words says so (Normal)
 
 - **What:** in `client/src/pages/Write.tsx`, when an edit opens on words
-  left from an earlier try that differ from the saved sentence, a short
-  line says so, with a "Start from my saved sentence" button that drops
-  the old words. A new sentence's draft works as today.
+  left from an earlier try that differ from the saved sentence (decided
+  once, as the edit opens; spaces at the ends don't count), a short line
+  says so and offers both: "Keep these words" and "Start from my saved
+  sentence". Typing never makes the line appear. A new sentence's draft
+  works as today.
 - **Names:** "Now show it", "Ask Scribbles" and the sentence heading stay.
-  New: the line and its button.
+  New: the line and its two buttons.
 - **Check:** `client/src/pages/Write.test.tsx`; the shared-device tests
-  ("keeps nothing on the device for a Google student", "after the login
-  runs out…") stay green; a look at the page.
+  stay green; a look at the page.
 
-### G. No two profiles share one id (Big)
+### G. No two profiles share one id (two pull requests)
 
 - **Why:** `Profile.id` has no index: every signed-in request scans the
   collection, and nothing stops two profiles with one id.
-- **What, in two steps:**
-  1. `check-contract` gains a row: profiles that share an id. The owner
-     (or a workflow with the database) runs it on staging and production.
-  2. Only with zero on both: a unique index on `id` in
-     `backend/models/profile.ts`. The start-up step fills in old roles
-     first, and a failed index build is logged, not fatal.
-- **Check:** `backend/tests/profile.test.ts` (index names, a second
-  profile with the same id is refused, the test login's upsert still
-  works); after the deploy, the start-up log shows no index error.
+- **G1 (Normal):** `check-contract` gains a row: how many ids are shared
+  by more than one profile. A count only; it prints nothing stored. The
+  owner runs `npm run check:contract` (staging) and
+  `npm run check:contract:production` in `backend/`. No workflow gets the
+  database address.
+- **G2 (Big), only with zero on both:** a unique index on `id` in
+  `backend/models/profile.ts`. The start-up step fills in old roles
+  first, and a failed index build is logged, not fatal.
+- **If the count isn't zero:** joining or deleting profiles is student
+  data: its own Big task, and G2 waits.
+- **Before G2 is promoted:** the owner runs the production check again,
+  since production gets the index only then.
+- **Check:** `backend/tests/profile.test.ts` (index names; a second
+  profile with the same id is refused); the sign-up, test-login and
+  add-a-kid tests build the index first; after the deploy, the start-up
+  log shows no index error.
 
 ## Part 2: what is left of the family plan
 
@@ -138,21 +178,29 @@ the "doesn't know you" answer, where task 17 wants them told why.
 
 ## Order
 
-D, E and F first (client only, apart from each other). Then A. Then B and
-C, one after the other: both change `kidLogin.ts`. G's step 1 any time;
-step 2 after the owner's check.
+G1 first, so one run of `check-contract` by the owner covers A and G. D, E
+and F next (client only, apart from each other). Then A. Then B, then C on
+top of it: both change the same update in `kidLogin.ts`. G2 after the
+owner's check.
+
+A merge into `staging` tests staging at once, at any hour (the owner's
+call of 9 December). The `qa-wolf` label on a pull request still waits
+for after 5:30pm PT or a weekend.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A teacher with a name still writes; a grown-up still can't | `grownUpSignUp.test.ts` | |
+| A teacher with a name still writes; a grown-up who isn't a teacher still can't, name or not | `grownUpSignUp.test.ts` | |
 | A kid's log-out ends only that device's session | `kidLogin.test.ts` "a kid's log-out ends only that device's session" | |
-| "Sign out on every device" and "New secret" still end every sign-in | `kidLogin.test.ts`, `classes.test.ts` | |
-| A grown-up's "Yes, it's ours" still remembers up to 8 kids on a device | `kidLogin.test.ts` | |
+| "Forget me on this computer" still takes this device off and ends its session | `kidLogin.test.ts` | |
+| "Sign out on every device" and "New secret" still end every sign-in, and win over a "Yes, it's ours" sent at the same time | `kidLogin.test.ts`, `classes.test.ts` | |
+| A grown-up's number still makes a device known, also right after a "Forget me" | `kidLogin.test.ts`, `grownUpNumber.test.ts` | |
+| A device knows at most 8 kids; a kid at most 10 devices | `kidLogin.test.ts` | |
 | Nothing of a Google student's is kept on a shared device | `Write.test.tsx` "keeps nothing on the device for a Google student" | |
-| A kid's unsent words survive a session that runs out | `Write.test.tsx` draft tests | |
-| A device the server forgot still loses the name | `Login.test.tsx` "takes the name away" | |
+| A kid's unsent words survive a session that runs out; a new sentence's draft works as today | `Write.test.tsx` draft tests | |
+| A device the server forgot still loses the name (a kid who isn't private) | `Login.test.tsx` "takes the name away" | |
+| The test login still signs QA Wolf in | `testLogin` tests, with the index built; the QA Wolf run after G2's merge | |
 | Headings, "Start showing", "Ask Scribbles", "My kids", "Add a kid", kid name buttons | QA Wolf run on staging after each merge | |
 | With `classCodes` off, nothing differs from today | the flag tests stay green | |
 | Production's flags stay empty | `promote-production.yml` untouched | |
@@ -162,27 +210,33 @@ step 2 after the owner's check.
 | Job | Tool |
 |---|---|
 | All | defaults |
-| Security scan | "scan changes" at low for A, B, C (`backend/middlewares`, `backend/controllers`), with the owner's words on time and tokens |
-| Mockup | one design page for D and F together (a small line and a button each); E changes no screen |
+| Security scan | "scan changes" at low for A, B, C and G2 (`backend/middlewares`, `backend/controllers`, student data), with the owner's words on time and tokens |
+| Mockup | one design page for D and F together (2 options each); E changes no screen |
 
 ## The owner's choices
 
 1. **Plan OK?**
 2. **Scope:** Part 1 now, Part 2 one task at a time after it (proposed).
-3. **C's trade:** for up to an hour after "Forget me", the kid's other
-   devices can't press "remember me". OK, or should "Forget me" stay as it
-   is?
-4. **Mockups for D and F:** a design page with 2 options each (the
-   playbook's stop), or skip it for D, which copies the Teacher page's
-   "Try again".
-5. **G:** who runs `check-contract` on staging and production.
-6. **Scans:** yes to three at low (A, B, C)?
+3. **B, a full device:** a kid's "Yes, it's ours" on a device that already
+   knows 8 kids is refused (proposed, simplest). The other way: it may
+   push out a kid-made name, never a grown-up-made one.
+4. **B and C, a refused "Yes, it's ours":** stays silent, as today
+   (proposed), or the kid reads a short line. A line is a screen change,
+   so it would join the mockup.
+5. **C's trade:** after "Forget me", the kid's other devices can't say
+   "Yes, it's ours" until their next sign-in. OK?
+6. **E, the two older cases** (a kid made private while the list is open):
+   leave them (proposed), or mark the "doesn't know you" answer on the
+   server, which makes E Big.
+7. **G:** the owner runs the two `check-contract` scripts, on staging and
+   on production.
+8. **Scans:** yes to four at low (A, B, C, G2)?
 
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| A, round 1 | A fresh agent, the doubt brief, plan against the code | 3 important (B: two more ways a kid's session undid a grown-up's entry; B: the cap needs one update and an answer for a full list; C: a time fails in the same second, so a count). 11 nits, 2 older | Plan rewritten: B and C as above; A keeps today's rule; G split into G1 and G2, the owner runs the scripts; D sorts its answers; F decided at open with two buttons; rows added to the list; G1 first. The two older ones are the owner's choices 4 and 6 |
 
 ## The owner's OKs
 
