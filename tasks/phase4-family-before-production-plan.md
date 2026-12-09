@@ -279,4 +279,12 @@ for after 5:30pm PT or a weekend.
   gives the count only.
 - Scans: yes to four at low (A, B, C, G2). The scan tool still wants the
   owner's own words on time and tokens, or its Yes/No, when they start.
-- Mockup for D and F: to come, the owner picks.
+
+9 December 2026, later in the chat ("D option 1, F option 2; yes to both
+wording choices"):
+
+- Mockup: D option 1 (a line, "Try again", "Back to home"); F option 2 (the
+  line above the box, with the saved sentence shown, and two buttons).
+- D's line: "We couldn't get your family. Try again in a bit." (read from
+  "yes" as the new words the audit offered; one string to flip if not).
+- F: the first key press counts as "Keep these words".
