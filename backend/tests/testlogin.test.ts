@@ -89,6 +89,16 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
       expect(await Profile.countDocuments({ id: "test-student" })).toBe(1);
     });
 
+    it("makes one account, and signs every one in, when first logins come at once", async () => {
+      await Profile.init(); // the unique id index is built
+      const login = () => request(app).post("/auth/test").send({ secret: pass(), role: "student" });
+
+      const answers = await Promise.all([login(), login(), login(), login()]);
+
+      expect(answers.map((res) => res.status)).toEqual([200, 200, 200, 200]);
+      expect(await Profile.countDocuments({ id: "test-student" })).toBe(1);
+    });
+
     it("with fresh: true, deletes the test account's sentences so it starts over at Day 1", async () => {
       const first = await request(app)
         .post("/auth/test")
