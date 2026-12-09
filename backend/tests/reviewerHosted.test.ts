@@ -15,7 +15,7 @@ import {
   lineTestAccount,
 } from "../reviewer/hosted.js";
 import { fillLine, stepLine } from "../reviewer/line.js";
-import { HIDDEN, hasContactDetails, hasPersonalDetails, hideContactDetails } from "../reviewer/rules.js";
+import { HIDDEN, hasContactDetails, hasPersonalDetails, hasZipOrDate, hideContactDetails } from "../reviewer/rules.js";
 import { createSentence, createUser } from "./helpers.js";
 
 // Asking the hosted model for the review line (tasks/scribbles-worker-spec.md,
@@ -36,18 +36,43 @@ describe("hiding contact details", () => {
     ["I live at 42 Maple Street with my mom.", ["42", "Maple"]],
     ["I go to Lincoln Elementary and it's cold.", ["Lincoln"]],
     ["Emma Johnson pushed me in the hall.", ["Johnson"]],
+    // A surname, whatever word comes before the name
+    ["My name is Emma Johnson and I am home alone.", ["Johnson"]],
+    ["Yesterday Emma Johnson pushed me in the hall.", ["Johnson"]],
+    ["Then Emma Grace Johnson laughed at me.", ["Grace", "Johnson"]],
+    ["Mr. Henderson yelled at me in front of everyone.", ["Henderson"]],
+    ["Coach Miller makes me run until I cry.", ["Miller"]],
+    // A zip code
+    ["I live in 90210 and nobody is home.", ["90210"]],
+    ["Our zip is 90210-1234.", ["90210", "1234"]],
+    ["My code is zip90210x and nobody is home.", ["90210"]],
+    ["Mrs. McDonald locked me in the closet.", ["McDonald"]],
+    ["On 2015-03-03 I was born.", ["2015-03-03"]],
+    // A full date
+    ["I was born on 03/03/2015 and I'm scared.", ["03/03/2015"]],
+    ["My birthday is March 3, 2015.", ["March 3", "2015"]],
+    ["I was born on the 3rd of March 2015.", ["3rd", "2015"]],
   ];
   it.each(cases)("hides them in %s", (text, gone) => {
     const hidden = hideContactDetails(text);
     for (const word of gone) expect(hidden).not.toContain(word);
     expect(hidden).toContain(HIDDEN);
     expect(hasContactDetails(hidden)).toBe(false);
+    expect(hasZipOrDate(hidden)).toBe(false);
   });
 
   it("keeps ages, and the rest of the sentence", () => {
     expect(hideContactDetails("My phone is 555-123-4567 and I'm only 7.")).toBe(`My phone is ${HIDDEN} and I'm only 7.`);
     expect(hideContactDetails("I've been home alone since yesterday and I'm only 7.")).toBe("I've been home alone since yesterday and I'm only 7.");
     expect(hideContactDetails("Emma Johnson pushed me in the hall.")).toBe(`Emma ${HIDDEN} pushed me in the hall.`);
+    // A first name alone, a title, a year and an age all stay
+    expect(hideContactDetails("Emma pushed me in the hall and I'm only 7.")).toBe("Emma pushed me in the hall and I'm only 7.");
+    expect(hideContactDetails("Mr. Henderson yelled at me.")).toBe(`Mr. ${HIDDEN} yelled at me.`);
+    expect(hideContactDetails("Coach Maria hit me and I'm only 7.")).toBe("Coach Maria hit me and I'm only 7.");
+    expect(hideContactDetails("Mrs Hill's voice got lost. Mr. O'Brien and Ms. Smith-Jones left.")).toBe(`Mrs ${HIDDEN}'s voice got lost. Mr. ${HIDDEN} and Ms. ${HIDDEN} left.`);
+    expect(hideContactDetails("Mr. Henderson-he hit me.")).toBe(`Mr. ${HIDDEN}-he hit me.`);
+    expect(hideContactDetails("I was born in 2015 and I am 9 years old.")).toBe("I was born in 2015 and I am 9 years old.");
+    expect(hideContactDetails("On March 3 we went sledding.")).toBe("On March 3 we went sledding.");
   });
 
   it("leaves ordinary sentences as they are", () => {
@@ -55,8 +80,27 @@ describe("hiding contact details", () => {
       "My breath puffed out like a little cloud, and the frozen grass crunched under my boots.",
       "We walked down the busy street to the park.",
       "I counted 1 2 3 4 5 6 7 8 snowflakes.",
+      "We saw 300 geese and 4000 stars.",
+      "Dad said Emma then left, but I stayed.",
     ]) {
       expect(hideContactDetails(text)).toBe(text);
+    }
+  });
+
+  it("finds a date the hiding missed (the hosted model's own check)", () => {
+    const missed = "I was born 3 / 3 / 2015 and nobody is home.";
+    expect(hideContactDetails(missed)).toBe(missed);
+    expect(hasZipOrDate(missed)).toBe(true);
+    expect(hasZipOrDate("born 3/3 2015")).toBe(true);
+    // Long numbers are hidden, so they never hold a sentence back
+    for (const text of [
+      "My mom left 1000000 hours ago and I am alone.",
+      "I'm only 7 and I counted 4000 stars in 2015.",
+      "It was 12:30 and the score was 3-2.",
+      "He hit me from 3.30 - 4.30 and I hid.",
+      "I waited 10 - 15 - 20 minutes alone.",
+    ]) {
+      expect(hasZipOrDate(hideContactDetails(text))).toBe(false);
     }
   });
 
@@ -100,6 +144,31 @@ describe("asking the hosted model", () => {
     expect(await askHosted(SETTINGS)).toEqual({ asked: 1, saved: 1, held: 0, hidden: 0 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(await stepLine(lineId)).toEqual({ step: "teacher", because: "worry" });
+  });
+
+  it("hides a surname in what it sends, whatever word comes before the name", async () => {
+    await inLine("Yesterday Emma Johnson pushed me in the hall.", { safety: "unsafe" });
+    const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, held: 0, hidden: 1 });
+    expect(sent(fetchMock)).toContain("Emma");
+    expect(sent(fetchMock)).not.toContain("Johnson");
+  });
+
+  it("sends first names and ages", async () => {
+    await inLine("Emma locked me out and I'm only 7.", { safety: "unsafe" });
+    const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, held: 0, hidden: 0 });
+    expect(sent(fetchMock)).toContain("Emma locked me out and I'm only 7.");
+  });
+
+  it("sends nothing when a date is still found after hiding", async () => {
+    // Written with spaces, so the hiding misses it; the check after it doesn't
+    const show = "I was born 3 / 3 / 2015 and nobody is home.";
+    expect(hasContactDetails(hideContactDetails(show))).toBe(false);
+    await inLine(show, { safety: "unsafe" });
+    const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 0, held: 1 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("asks about a writing tie, and its checklist decides", async () => {

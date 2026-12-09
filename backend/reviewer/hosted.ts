@@ -26,7 +26,7 @@ import { factsFor } from "./line.js";
 import { CHECKLIST_SCHEMA, WELFARE_SCHEMA } from "./prompt.js";
 import { CLOUDFLARE_WELFARE_MODEL, errorDetail, isModelGone, runUrl, statusOf } from "./providers/cloudflare.js";
 import { ProviderError, postJson } from "./providers/http.js";
-import { HIDDEN, hasContactDetails, hideContactDetails } from "./rules.js";
+import { HIDDEN, hasContactDetails, hasZipOrDate, hideContactDetails } from "./rules.js";
 import { LINE_TEST_STUDENT, isLineTestStudent } from "../config/lineTestStudents.js";
 
 // The hosted model the line asks, and the name its answers are saved under
@@ -152,7 +152,7 @@ const askOn = async (
 
     // Contact details hidden; if any is still found, nothing is sent
     const show = hideContactDetails(sentence.show);
-    if (hasContactDetails(show)) {
+    if (hasContactDetails(show) || hasZipOrDate(show)) {
       done.held++;
       continue;
     }
