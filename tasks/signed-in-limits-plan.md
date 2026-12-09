@@ -25,7 +25,7 @@ How we'll know it worked after merge:
   Teacher page work as before, and QA Wolf's flows stay green (run outside
   quiet hours).
 
-**Where it stands:** built, in draft pull request #403. Audit C and the security scan done, the scan's one low finding fixed. Waiting for the owner's ask to merge.
+**Where it stands:** merged into `staging` on 9 December 2026 (#403), on the owner's ask. Staging runs it: signed-out requests still get 401, never 429. After the merge the new tests made other test files fail to start now and then (they opened thousands of ports); #404 fixes that, test code only.
 
 ## What changes
 
