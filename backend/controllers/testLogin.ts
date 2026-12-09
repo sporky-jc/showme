@@ -197,8 +197,9 @@ export const testLogin = async (req: Request, res: Response) => {
         // what they wrote and the likes they gave. Only ever kids of this
         // test account's own families.
         const families = await Class.find({ owner: existing._id }, { _id: 1 }).lean();
-        // ...and no number from the grown-up is left from a run before
-        await Class.updateMany({ owner: existing._id }, { $unset: { number: 1 }, $set: { numberDied: false } });
+        // ...and no number from the grown-up, and no pause, is left from a
+        // run before
+        await Class.updateMany({ owner: existing._id }, { $unset: { number: 1 }, $set: { numberDied: false, paused: false } });
         const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) } }, { id: 1 }).lean();
         if (kids.length > 0) {
           await Sentence.deleteMany({ GID: { $in: kids.map((kid) => kid.id) } });

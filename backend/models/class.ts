@@ -20,7 +20,8 @@ const classSchema = new mongoose.Schema({
   // Someone in the family has had a sentence approved: from then on its
   // kids get the full daily writing budget (models/writingBudget.ts)
   hadApproved: { type: Boolean, default: false },
-  // The owner paused this family. Nothing reads it yet.
+  // The owner paused this family: no way in works for its kids, they can't
+  // write, and the Teacher page leaves their sentences out (task 17)
   paused: { type: Boolean, default: false },
   // The live number from the grown-up, if any (utils/familyNumber.ts): only
   // a scrambled copy of it, when it stops working, whether the device keeps

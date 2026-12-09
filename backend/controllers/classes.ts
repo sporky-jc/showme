@@ -14,6 +14,7 @@ import { newKidId } from "../config/kidAccounts.js";
 import { isTestAccount } from "../config/testAccounts.js";
 import Class, { MAX_KIDS, MAX_KIDS_OWNER } from "../models/class.js";
 import { MAX_DEVICE_KIDS } from "../config/session.js";
+import { isPaused } from "./kidLogin.js";
 import Profile from "../models/profile.js";
 import { isOwnerEmail } from "../middlewares/owner.js";
 import { answer } from "../utils/answer.js";
@@ -58,7 +59,7 @@ export const familiesOf = async (owner: Types.ObjectId) => {
 };
 
 // A family with its kids, oldest first, as the contract sends it
-const withKids = async <T extends { _id: Types.ObjectId; number?: { until: Date; tries?: number | null } | null; numberDied?: boolean | null }>(
+const withKids = async <T extends { _id: Types.ObjectId; paused?: boolean | null; number?: { until: Date; tries?: number | null } | null; numberDied?: boolean | null }>(
   family: T
 ) => {
   const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1 })
@@ -68,6 +69,8 @@ const withKids = async <T extends { _id: Types.ObjectId; number?: { until: Date;
   return {
     ...family,
     number: numberState(family),
+    // Only ever sent as true
+    paused: family.paused === true ? true : undefined,
     kids: kids.map((kid) => ({
       id: kid.id,
       name: kid.firstName,
@@ -121,6 +124,8 @@ export const addKid = async (req: Request, res: Response) => {
     const { _id: owner, mostKids } = await me(req);
     const family = await Class.findOne({ _id: id.data, owner }).lean();
     if (!family) return res.status(404).json({ message: NO_FAMILY });
+    // Before a place is taken, so the count of kids never drifts
+    if (family.paused) return res.status(409).json({ message: "Writing is paused for now, so you can't add a kid" });
 
     // A family from before the count was kept gets it now, once
     if (family.kidCount === undefined || family.kidCount === null) {
@@ -191,10 +196,16 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
 // out on every device" and (task 17) pausing the family each end it.
 export const endFamilyNumber = (familyId: unknown) => Class.updateOne({ _id: familyId }, { $unset: { number: 1 } });
 
+// A 409's line has no period at its end: the page adds it
+const NO_NUMBERS = "Writing is paused for now, so there are no numbers";
+
 export const renewKidSecret = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);
     if (!kid) return;
+    if (await isPaused(kid.classId)) {
+      return res.status(409).json({ message: "Writing is paused for now, so there are no new secrets" });
+    }
     const secret = newSecret();
     // The number first: one used in between could otherwise add a device
     // after the list below is emptied
@@ -217,7 +228,7 @@ export const renameKid = async (req: Request, res: Response) => {
     if (!name) throw new Error("Every picked name is taken");
     const renamed = await Profile.updateOne({ _id: kid._id, signedIn: { $ne: true } }, { $set: { firstName: name } });
     if (renamed.matchedCount !== 1) {
-      return res.status(409).json({ message: "This kid has signed in, so their name stays." });
+      return res.status(409).json({ message: "This kid has signed in, so their name stays" });
     }
     await answerFamilyOf(res, kid);
   } catch (error) {
@@ -283,15 +294,16 @@ export const makeNumber = async (req: Request, res: Response) => {
     const { _id: owner } = await me(req);
     const family = await Class.findOne({ _id: id.data, owner }).lean();
     if (!family) return res.status(404).json({ message: NO_FAMILY });
-    if (family.paused) return res.status(409).json({ message: "Writing is paused for now, so there are no numbers." });
+    if (family.paused) return res.status(409).json({ message: NO_NUMBERS });
     // Every kid ticked is a kid of this family
     const kids = await Profile.countDocuments({ id: { $in: body.data.kidIds }, role: "kid", classId: family._id });
     if (kids !== body.data.kidIds.length) return res.status(404).json({ message: NO_KID });
 
     const number = newNumber();
     const until = numberUntil();
-    await Class.updateOne(
-      { _id: family._id },
+    // Saved only if the family still isn't paused at this instant
+    const saved = await Class.updateOne(
+      { _id: family._id, paused: { $ne: true } },
       {
         $set: {
           number: { hash: numberHash(family._id, number), until, kind: body.data.kind, kidIds: body.data.kidIds, tries: 0 },
@@ -299,6 +311,7 @@ export const makeNumber = async (req: Request, res: Response) => {
         },
       }
     );
+    if (saved.matchedCount !== 1) return res.status(409).json({ message: NO_NUMBERS });
     answer(res, 201, NumberAnswer, { number, until });
   } catch (error) {
     failed(res, error);
