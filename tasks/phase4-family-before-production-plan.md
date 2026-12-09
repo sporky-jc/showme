@@ -270,8 +270,10 @@ for after 5:30pm PT or a weekend.
   so merge #393 first).
 - Scans due, with the owner's words on time and tokens: A, B and C now;
   G2 when built.
-- Now due: the owner's two `check-contract` runs. A and G2 wait
-  on the counts.
+- The owner's two `check-contract` runs (9 December, after #390): "Ids
+  held by more than one profile: 0" and everything fits, on both
+  databases. So A has no old sentence to deal with, and G2 is built:
+  #397, draft, in its code audit, scan due.
 
 ## The owner's OKs
 
