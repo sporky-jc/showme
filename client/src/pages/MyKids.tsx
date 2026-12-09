@@ -516,16 +516,21 @@ function Shell({ children, heading }: { children: ReactNode; heading?: Ref<HTMLH
 function MyKids() {
   const userId = useSelector((state: RootState) => state.user.id);
   const [attempt, setAttempt] = useState(0);
-  // The key made by "Try again". After it, focus follows the answer: the
-  // heading when the family came, the button when it failed again.
-  const [again, setAgain] = useState<string | null>(null);
-  const key = `${userId ?? ""}:${attempt}`;
+  // Set by "Try again". After it, focus follows the answer: the heading
+  // when the family came, the button when it failed again.
+  const [again, setAgain] = useState(false);
+  // A new sign-in is a first load again
+  const [seenUser, setSeenUser] = useState(userId);
+  if (seenUser !== userId) {
+    setSeenUser(userId);
+    setAgain(false);
+  }
   return (
     <MyFamily
-      key={key}
-      focusAfter={again === key}
+      key={`${userId ?? ""}:${attempt}`}
+      focusAfter={again}
       onTryAgain={() => {
-        setAgain(`${userId ?? ""}:${attempt + 1}`);
+        setAgain(true);
         setAttempt(attempt + 1);
       }}
     />
@@ -560,23 +565,33 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
     };
   }, []);
 
+  // After "Try again" (which takes the pressed button away), focus waits on
+  // the heading, then follows the answer once: it stays there when the
+  // family came, and goes back to the button when it failed again. Not if
+  // the person has moved on to something else by then.
   const focused = useRef(false);
   useEffect(() => {
-    if (families === undefined || !focusAfter || focused.current) return;
+    if (!focusAfter || focused.current) return;
+    if (families === undefined) {
+      heading.current?.focus();
+      return;
+    }
     focused.current = true;
+    const at = document.activeElement;
+    if (at && at !== document.body && at !== heading.current) return;
     (families === "noAnswer" ? tryAgain : heading).current?.focus();
   }, [families, focusAfter]);
 
   if (families === undefined) {
     return (
-      <Shell>
+      <Shell heading={heading}>
         <p role="status">Getting your family…</p>
       </Shell>
     );
   }
   if (families === "noAnswer") {
     return (
-      <Shell>
+      <Shell heading={heading}>
         <p role="alert">We couldn&apos;t get your family. Try again in a bit.</p>
         <div className="paper-kids__again">
           <button
@@ -596,7 +611,7 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
   }
   if (families === null) {
     return (
-      <Shell>
+      <Shell heading={heading}>
         <p>My kids is for grown-ups who have signed up. Sign in, then come back to this page.</p>
         <p>
           <Link to="/" className="paper-btn">

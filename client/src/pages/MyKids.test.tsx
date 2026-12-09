@@ -44,6 +44,8 @@ describe("My kids", () => {
 
     expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
     expect(screen.getAllByRole("button")).toHaveLength(1);
+    // A first load never moves focus
+    expect(document.body).toHaveFocus();
     expect(screen.queryByText(/Family code/)).not.toBeInTheDocument();
   });
 
@@ -221,15 +223,55 @@ describe("My kids", () => {
 
   it("asks again on Try again, and puts focus on the heading when the family comes", async () => {
     let online = false;
-    const { requests } = renderKids((config) => (config.url === "/Family" && !online ? "offline" : undefined));
+    const { requests } = renderKids((config) =>
+      config.url === "/Family" && !online
+        ? "offline"
+        : config.method === "post" && config.url === "/Family/f1/kids"
+          ? { status: 201, data: family([otter]) }
+          : undefined
+    );
     const again = await screen.findByRole("button", { name: "Try again" });
 
     online = true;
     fireEvent.click(again);
+    // While it asks, focus waits on the heading
+    expect(screen.getByRole("status")).toHaveTextContent("Getting your family…");
+    expect(screen.getByRole("heading", { name: "My kids" })).toHaveFocus();
 
-    expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+    const add = await screen.findByRole("button", { name: "Add a kid" });
     expect(screen.getByRole("heading", { name: "My kids" })).toHaveFocus();
     expect(requests.filter((r) => r.url === "/Family")).toHaveLength(2);
+
+    // Only once: a later change to the family leaves focus where it is
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.click(add);
+    await waitFor(() => expect(said()).toContain("is added."));
+    expect(screen.getByRole("heading", { name: "My kids" })).not.toHaveFocus();
+  });
+
+  it("leaves focus alone when the person moved on while it asked again", async () => {
+    renderKids(undefined, "offline");
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    await screen.findByRole("button", { name: "Try again" });
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
+  it("moves no focus for a new sign-in after a Try again", async () => {
+    let online = false;
+    const { store } = renderKids((config) => (config.url === "/Family" && !online ? "offline" : undefined));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus());
+
+    online = true;
+    act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-other", role: "grownUp" } as never }));
+
+    expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
   });
 
   it("puts focus back on Try again when asking again fails too", async () => {
