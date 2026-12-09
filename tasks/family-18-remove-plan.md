@@ -156,8 +156,11 @@ Files: `backend/models/profile.ts`, `backend/models/gallery.ts`,
 - **A test kid's sentence is never kept** (it would land in the real
   queue, where the test teacher can't see it). It is deleted.
 - **A sweep** for the timed step: delete any stand-in sentence that is
-  no longer waiting, with its records, and any reviewer record whose
-  sentence is gone.
+  no longer waiting, with its records. (A decision on one marks it
+  decided first, then deletes its records, then the sentence, so a stop
+  halfway leaves this sweep something to find. A kid's own deleted
+  sentences are remembered on the "to finish" entry until the last
+  sweep, so a reviewer's record that lands late is deleted too.)
 - Tests search every collection, by the kid's ids and by their words,
   for anything left; stop the carry-out after each step and run it
   again; and run a save, a like, a decision, an add and a cancel in the
