@@ -119,6 +119,9 @@ export const ReviewBody = z.object({
 // the words the teacher saw, never after the student has edited it.
 export const UNDO_STALE =
   "This sentence changed or its decision was already taken back. Here is the latest list.";
+// PATCH /Admin/undo for a paused family's sentence (task 17): the decision
+// stands until the unpause. No period: the page adds it.
+export const UNDO_PAUSED = "This family is paused. Unpause it to take this back";
 export const UndoBody = z.object({
   sentence: z.object(
     {
@@ -424,6 +427,9 @@ export const ScribblesSuggestion = z.object({
 // current words when there is one: GET and PATCH /Admin
 export const QueueSentence = SentenceWithAuthor.extend({
   suggestion: ScribblesSuggestion.optional(),
+  // "Family QX7M": which family the writer is in, when they are a family's
+  // kid. The same for every sentence from that family; says nothing else.
+  familyTag: z.string().optional(),
 });
 
 // The tips a teacher can send back with "Try again": GET /Admin/tips

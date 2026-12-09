@@ -15,6 +15,7 @@ import {
   ReviewQueue,
   ReviewTips,
   TellSentences,
+  UNDO_PAUSED,
   UNDO_STALE,
   UndoAnswer,
   UndoBody,
@@ -34,6 +35,8 @@ import { withinSendBacks } from "../reviewer/sendBacks.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
+import Class from "../models/class.js";
+import { familyTag } from "../utils/kidWords.js";
 import tellList, { tellForTitle } from "../public/tellList.js";
 import { readSession } from "../middlewares/auth.js";
 import { forSelf } from "./auth.js";
@@ -72,6 +75,7 @@ const sentencesWithAuthorNames = async (filter: {
   approved: boolean;
   toRedo?: boolean;
   GID?: RegExp | { $not: RegExp };
+  author?: { $nin: Types.ObjectId[] };
 }) =>
   newestFirst(
     await Sentence.find(filter, "-GID -likedBy").populate(
@@ -327,23 +331,71 @@ export const getUserInfo = async (req: Request, res: Response) => {
 // used it still couldn't touch a real person's sentence. A real teacher gets
 // everyone's but the test accounts', so the automated tests' leftovers on
 // staging never crowd their queue (production has no test accounts).
-const reviewQueue = (adminId: string | undefined) => ({
-  approved: false,
-  toRedo: false,
-  GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES },
-});
+//
+// Nobody gets a paused family's sentences (task 17): they wait, untouched,
+// off the page and out of its counts until the family is unpaused.
+const reviewQueue = async (adminId: string | undefined) => {
+  const paused = await pausedWriters();
+  return {
+    approved: false,
+    toRedo: false,
+    GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES },
+    ...(paused.length > 0 ? { author: { $nin: paused } } : {}),
+  };
+};
+
+// The kids of every paused family
+const pausedWriters = async () => {
+  const families = await Class.find({ paused: true }, { _id: 1 }).lean();
+  if (families.length === 0) return [];
+  const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) }, role: "kid" }, { _id: 1 }).lean();
+  return kids.map((kid) => kid._id);
+};
+
+// Whether this writer's family is paused. Asked last before a teacher's
+// decision, or its undo, is written.
+const writerIsPaused = async (author: unknown) => {
+  const writer = await Profile.findOne({ _id: { $eq: author }, role: "kid" }, { classId: 1 }).lean();
+  return writer?.classId ? (await Class.exists({ _id: writer.classId, paused: true })) !== null : false;
+};
+
+// Each waiting sentence written by a family's kid gets its family's tag
+// ("Family QX7M"), so a teacher can tell one family's sentences from
+// another's. Teachers only, and only on the queue.
+const familyTagsFor = async <T extends { _id: unknown }>(queue: T[]) => {
+  if (queue.length === 0) return new Map<string, string>();
+  const authors = await Sentence.find({ _id: { $in: queue.map((sentence) => sentence._id) } }, { author: 1 }).lean<
+    { _id: Types.ObjectId; author?: Types.ObjectId }[]
+  >();
+  const kids = await Profile.find(
+    { _id: { $in: authors.map((sentence) => sentence.author) }, role: "kid", classId: { $exists: true } },
+    { classId: 1 }
+  ).lean();
+  const familyOf = new Map(kids.map((kid) => [String(kid._id), kid.classId]));
+  return new Map(
+    authors.flatMap((sentence) => {
+      const family = familyOf.get(String(sentence.author));
+      return family ? [[String(sentence._id), familyTag(family)] as const] : [];
+    })
+  );
+};
 
 // The review queue for this admin, each sentence with Scribbles' suggestion
 // for its current words (saved by the scheduled reviewer, reviewer/queue.ts),
 // when there is one. A suggestion for words the student has since changed
 // isn't shown: it's about the old words.
 const reviewQueueFor = async (adminId: string | undefined) => {
-  const queue = await sentencesWithAuthorNames(reviewQueue(adminId));
+  const queue = await sentencesWithAuthorNames(await reviewQueue(adminId));
+  const tags = await familyTagsFor(queue);
   // The review line's suggestions instead, when the Teacher page's switch
   // or the deploy's default says so (models/reviewerSwitch.ts)
   if ((await readSuggestionSource()).now === "line") {
     const fromLine = await lineSuggestionsFor(queue);
-    return queue.map((sentence) => ({ ...sentence.toObject(), suggestion: fromLine.get(String(sentence._id)) }));
+    return queue.map((sentence) => ({
+      ...sentence.toObject(),
+      suggestion: fromLine.get(String(sentence._id)),
+      familyTag: tags.get(String(sentence._id)),
+    }));
   }
   const suggestions = await ReviewSuggestion.find(
     { sentence: { $in: queue.map((sentence) => sentence._id) } },
@@ -373,6 +425,7 @@ const reviewQueueFor = async (adminId: string | undefined) => {
     return {
       ...sentence.toObject(),
       suggestion: suggestion && withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0),
+      familyTag: tags.get(String(sentence._id)),
     };
   });
 };
@@ -391,7 +444,7 @@ type SavedSuggestion = { sentence: Types.ObjectId; show: string; verdict: Verdic
 // (models/sentences.ts), and their suggestions through the one on sentence
 // and show (models/reviewSuggestions.ts).
 const reviewCountsFor = async (adminId: string | undefined) => {
-  const queue = await Sentence.find(reviewQueue(adminId), { _id: 1, tell: 1, show: 1 }).lean<
+  const queue = await Sentence.find(await reviewQueue(adminId), { _id: 1, tell: 1, show: 1 }).lean<
     { _id: Types.ObjectId; tell: string; show: string }[]
   >();
   if (queue.length === 0) return { checkIn: 0, waiting: 0 };
@@ -473,7 +526,8 @@ export const updatePendingApprovalSentences = async (
       toRedo: 1,
       createdAt: 1,
       show: 1,
-    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string }>();
+      author: 1,
+    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
     }
@@ -488,6 +542,12 @@ export const updatePendingApprovalSentences = async (
       stored.createdAt === undefined ||
       new Date(stored.createdAt).getTime() === new Date(sentence.createdAt).getTime();
     if (stored.approved || stored.toRedo || !sameDate) {
+      return res.status(409).json({ message: REVIEW_STALE });
+    }
+
+    // A card loaded before its family was paused decides nothing: the page
+    // gets its list again, without the family. The last read before the write.
+    if (await writerIsPaused(stored.author)) {
       return res.status(409).json({ message: REVIEW_STALE });
     }
 
@@ -581,8 +641,8 @@ export const undoDecision = async (req: Request, res: Response) => {
     // updatePendingApprovalSentences: some early dates are text)
     const stored = await Sentence.findOne(
       { _id: { $eq: id }, ...testOnly },
-      { approved: 1, toRedo: 1, createdAt: 1, show: 1 }
-    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string }>();
+      { approved: 1, toRedo: 1, createdAt: 1, show: 1, author: 1 }
+    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
     }
@@ -597,6 +657,12 @@ export const undoDecision = async (req: Request, res: Response) => {
       new Date(stored.createdAt).getTime() === new Date(sentence.createdAt).getTime();
     if (!decided || !sameDate) {
       return res.status(409).json({ message: UNDO_STALE });
+    }
+
+    // A paused family's decision stands until the family is unpaused: taken
+    // back, its sentence would wait where no teacher sees it
+    if (await writerIsPaused(stored.author)) {
+      return res.status(409).json({ message: UNDO_PAUSED });
     }
 
     // One write, matching what was just checked, so nothing can change the
