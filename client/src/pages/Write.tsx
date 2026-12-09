@@ -450,9 +450,16 @@ function WriteSentence({ id }: { id: string | undefined }) {
       if (wordsNeeded.known) await tapKid(user.id, secret);
       else await kidSignIn(slipCode ?? "", user.id, secret);
     } catch (error) {
-      const data = (error as { response?: { data?: { message?: unknown; waitSeconds?: unknown } } } | null)?.response
-        ?.data;
+      const data = (error as { response?: { data?: { message?: unknown; waitSeconds?: unknown; paused?: unknown } } } | null)
+        ?.response?.data;
       const why = typeof data?.message === "string" && data.message ? data.message : FAILED;
+      // The family was paused meanwhile: no words can work, so the box
+      // goes and the page says why
+      if (data?.paused === true) {
+        setSaving(false);
+        setWordsNeeded(null);
+        return setProblem({ message: why });
+      }
       const wait = typeof data?.waitSeconds === "number" ? data.waitSeconds : 0;
       setSecretProblem(
         wait > 0 ? `${why} You can try again in ${wait < 60 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minutes`}.` : why

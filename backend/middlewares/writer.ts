@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { PAUSED, isPaused } from "../controllers/kidLogin.js";
+import { PAUSED_ANSWER, isPaused } from "../controllers/kidLogin.js";
 import Profile from "../models/profile.js";
 import { failed } from "../utils/errors.js";
 
@@ -19,7 +19,7 @@ const writer = async (req: Request, res: Response, next: NextFunction) => {
       return res.status(403).json({ message: GROWN_UPS_DONT_WRITE });
     }
     // No writing while the kid's family is paused
-    if (user?.role === "kid" && (await isPaused(user.classId))) return res.status(403).json({ message: PAUSED });
+    if (user?.role === "kid" && (await isPaused(user.classId))) return res.status(403).json(PAUSED_ANSWER);
     next();
   } catch (error) {
     failed(res, error);

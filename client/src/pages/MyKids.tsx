@@ -150,12 +150,15 @@ function Slip({ code, name, secret, onDone }: { code: string; name: string; secr
 function KidCard({
   kid,
   code,
+  paused,
   onFamily,
   onSaid,
   onNumberEnded,
 }: {
   kid: MyKid;
   code: string;
+  // The family is paused: no "New secret"
+  paused: boolean;
   onFamily: (family: Family) => void;
   onSaid: (said: string) => void;
   // "New secret" ends the family's number on the server: the page says so too
@@ -260,21 +263,23 @@ function KidCard({
           <span className="paper-kids__secret" translate="no">
             {secret}
           </span>
-          <AskFirst
-            label={`New secret for ${kid.name}`}
-            ask="New secret"
-            warning="Old badges stop working. Every device will forget this kid."
-            yes="Yes, new secret"
-            keep="Keep the old words"
-            busy={busy}
-            onYes={() =>
-              press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
-                setSecret(data.secret);
-                onNumberEnded();
-                onSaid(`${kid.name} has new secret words.`);
-              })
-            }
-          />
+          {!paused && (
+            <AskFirst
+              label={`New secret for ${kid.name}`}
+              ask="New secret"
+              warning="Old badges stop working. Every device will forget this kid."
+              yes="Yes, new secret"
+              keep="Keep the old words"
+              busy={busy}
+              onYes={() =>
+                press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
+                  setSecret(data.secret);
+                  onNumberEnded();
+                  onSaid(`${kid.name} has new secret words.`);
+                })
+              }
+            />
+          )}
         </div>
       )}
 
@@ -649,6 +654,17 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
 
       {families.map((family, index) => (
         <section key={family._id} className="paper-kids__family" aria-label={families.length > 1 ? `Family ${index + 1}` : "My family"}>
+          {family.paused && (
+            <div className="paper-kids__paused">
+              <p>
+                <strong>Writing is paused for now.</strong>
+              </p>
+              <p>
+                The site&apos;s owner paused your family. Your kids can&apos;t sign in or write until the owner turns it back on. You
+                can&apos;t add a kid, get a number or make new secret words until then. Your kids&apos; sentences are safe.
+              </p>
+            </div>
+          )}
           {family.kids.length > 0 && (
             <div className="paper-kids__code-line">
               <p>
@@ -669,7 +685,7 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
             </div>
           )}
 
-          {family.kids.length > 0 && <GetNumber family={family} busy={busy} onNumber={(number) => setNumber(family._id, () => number)} onSaid={setSaid} />}
+          {family.kids.length > 0 && !family.paused && <GetNumber family={family} busy={busy} onNumber={(number) => setNumber(family._id, () => number)} onSaid={setSaid} />}
 
           {family.kids.length > 0 && (
             <ul className="paper-kids__list">
@@ -678,6 +694,7 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
                   key={kid.id}
                   kid={kid}
                   code={family.code}
+                  paused={family.paused === true}
                   onFamily={replace}
                   onSaid={setSaid}
                   onNumberEnded={() => setNumber(family._id, (old) => ({ live: false, died: old?.died ?? false }))}
@@ -686,16 +703,18 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
             </ul>
           )}
 
-          <button
-            type="button"
-            className="paper-btn paper-btn--action"
-            disabled={busy}
-            onClick={() =>
-              change(family, () => api.addKid(family._id), (saved) => `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} is added.`)
-            }
-          >
-            {busy ? "Saving…" : "Add a kid"}
-          </button>
+          {!family.paused && (
+            <button
+              type="button"
+              className="paper-btn paper-btn--action"
+              disabled={busy}
+              onClick={() =>
+                change(family, () => api.addKid(family._id), (saved) => `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} is added.`)
+              }
+            >
+              {busy ? "Saving…" : "Add a kid"}
+            </button>
+          )}
           {failed?.at === family._id && (
             <p className="paper-review__failed" role="alert">
               {failed.why}

@@ -565,15 +565,21 @@ export const DeviceKids = z.object({
 // A refused save (POST or PATCH /MyPage) or login check. `wrongWriter`: the
 // save was from one kid's page while another is signed in. `ended`: the
 // login was ended on purpose (logged out, "New secret", "Sign out on every
-// device"), not just run out.
+// device"), not just run out. `paused`: the kid's family is paused.
 export const SaveRefused = z.object({
   message: z.string(),
   wrongWriter: z.literal(true).optional(),
   ended: z.literal(true).optional(),
+  paused: z.literal(true).optional(),
 });
 // A refused POST /auth/kid: why, and for a try that came too soon after
 // wrong ones, how many seconds to wait
-export const KidLoginRefused = z.object({ message: z.string(), waitSeconds: z.number().int().positive().optional() });
+// `paused`: the family is paused (every way in says so, with 403)
+export const KidLoginRefused = z.object({
+  message: z.string(),
+  waitSeconds: z.number().int().positive().optional(),
+  paused: z.literal(true).optional(),
+});
 // PUT /Family/kids/:id/private: "Keep this notebook private", on or off
 export const KidPrivateBody = z.object({ private: z.boolean() });
 // GET and POST /Family/kids/:id/secret: one kid's secret words

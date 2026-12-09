@@ -1219,6 +1219,23 @@ describe("Write, for a kid", () => {
     expect(window.sessionStorage.getItem(DRAFT)).toBe("Leaves crunched under my boots.");
   });
 
+  it("says the family is paused, and takes the box away, when the words meet a pause", async () => {
+    const line = "Writing is paused for now. Ask your grown-up.";
+    withRule(
+      renderWrite({
+        student: otter,
+        extra: ranOut([{ id: "kid-1", name: "Brave Otter", private: true }], { status: 403, data: { message: line, paused: true } }),
+      })
+    );
+    await typeAndSend();
+    await userEvent.type(await screen.findByLabelText("Secret words"), "red kite river");
+    await userEvent.click(screen.getByRole("button", { name: "Keep going" }));
+
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Secret words")).not.toBeInTheDocument();
+    expect(await box()).toHaveValue("Leaves crunched under my boots.");
+  });
+
   it("asks for a slip sign-in on a device that doesn't know the kid, once the page has no code", async () => {
     const openLogin = vi.fn();
     const requests: InternalAxiosRequestConfig[] = [];
