@@ -356,5 +356,6 @@ Files: `client/src/pages/MyKids.tsx` and its test, the API client.
 
 ## The owner's OKs
 
-- Plan:
+- Plan: 9 December 2026, in chat ("Plan OK; build it"), every choice as
+  picked in the plan.
 - Mockup:
