@@ -105,6 +105,33 @@ describe("a grown-up signing up", () => {
     expect((await request(app).get("/Admin").set("Cookie", sessionCookie(teacher))).status).toBe(200);
   });
 
+  // A teacher who signed up as a grown-up has no name either. One sentence
+  // under a profile with no name would fail the Teacher page and the
+  // gallery for everyone.
+  it("can't save or edit a sentence with no first name, even as a teacher", async () => {
+    const cookie = `session=${tokenFromLogin(await signUp())}`;
+    await Profile.updateOne({ role: "grownUp" }, { $set: { isAdmin: true } });
+
+    const saved = await request(app).post("/MyPage").set("Cookie", cookie).send({ title: "day1", show: "Frost bit my fingers." });
+    const edited = await request(app).patch("/MyPage").set("Cookie", cookie).send({ title: "day1", show: "Frost bit my nose." });
+
+    for (const res of [saved, edited]) {
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ message: GROWN_UPS_DONT_WRITE });
+    }
+    expect(await Sentence.countDocuments()).toBe(0);
+    expect((await request(app).get("/Admin").set("Cookie", cookie)).status).toBe(200);
+  });
+
+  it("can't save a sentence as a grown-up who isn't a teacher, name or not", async () => {
+    const parent = await createUser({ role: "grownUp", firstName: "Test" });
+
+    const res = await request(app).post("/MyPage").set("Cookie", sessionCookie(parent)).send({ title: "day1", show: "Frost bit my fingers." });
+
+    expect(res.status).toBe(403);
+    expect(await Sentence.countDocuments()).toBe(0);
+  });
+
   it("leaves a teacher, who is a grown-up too, able to write", async () => {
     const teacher = await createAdmin({ role: "grownUp" });
 

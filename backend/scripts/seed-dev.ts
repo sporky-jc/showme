@@ -68,6 +68,11 @@ const seed = async () => {
     if (!result) {
       console.error("No account with that email here yet: sign in to staging with it once, then run this again.");
       process.exitCode = 1;
+    } else if (result === "noName") {
+      console.error(
+        "That account signed up as a grown-up, so it has no name and can't hold sentences. Nothing was changed for it: use an account that signs in with Google as a student or a teacher."
+      );
+      process.exitCode = 1;
     } else {
       console.log(
         `The demo account got ${result.added} sample sentences and is a teacher` +
