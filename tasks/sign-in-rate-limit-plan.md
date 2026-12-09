@@ -1,6 +1,6 @@
 # Plan: a per-minute limit on kid sign-in
 
-Read `.claude/playbook.md` first. **Where it stands:** Audit A found the
+Read `.claude/playbook.md` first. **Where it stands:** closed on 9 December 2026: the owner chose C (leave it). The rest is kept in case it is picked up again. Audit A found the
 first draft couldn't be built as written. The plan is now two steps: find
 out the facts (step 1, changes nothing), then pick and plan a design
 (step 2, its own OK). Nothing is built until the owner OKs a step.
@@ -141,6 +141,6 @@ recommended B; the audit showed it is much bigger than it said.)
 
 ## The owner's OKs
 
-- Choice C (leave it), which ends this plan:
+- Choice C (leave it), which ends this plan: 9 December 2026, in chat. The owner dismisses the CodeQL alert. Plan closed; nothing built.
 - Or step 1 (find out):
 - Step 2 design:
