@@ -286,14 +286,19 @@ that).
 
 ## Where it stands (9 December)
 
-- Pull requests, all out of draft, into `staging`: #374 (8), #375 (7),
-  #376 (2), #377 (4), #378 (1), #379 (6). Each has its code audit and its
-  "scan changes" at low: 0 findings, verified, on each branch's head (the
-  owner asked for the six scans on 9 December, accepting the time and
-  tokens). No `qa-wolf` label on any. None merged.
+- **All seven are merged into `staging`** on the owner's ask ("merge all
+  seven into staging"): #374 (8), #375 (7), #376 (2), #377 (4), #378 (1),
+  #379 (6) and #380 (5's words). Each of the six code changes had its code
+  audit and its "scan changes" at low: 0 findings, verified.
+- #379 met a conflict in one test file with #377; staging was merged into
+  its branch, both sets of tests kept (2,244 backend tests pass), with no
+  change to the scanned code.
 - **5 (pause): the owner chose (b)** on 9 December: leave the pause as it
-  is and change the page's words. Done as a Tiny pull request, #380: the
-  panel now says the new review line keeps reading. "Pause stops the
-  models" is not built.
+  is and change the page's words (#380). "Pause stops the models" is not
+  built.
+- Small follow-up, not done: when the same words re-enter the line (#377)
+  the time of the last failed try (#379) is kept. Harmless: it can only
+  make a first unreadable try count.
+- Nothing promoted to production.
 - Scores: the saved answers couldn't be downloaded here. 7 has a
   row-by-row proof instead; 2 names the three play rows that may move.
