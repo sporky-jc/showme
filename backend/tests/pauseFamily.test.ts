@@ -59,6 +59,9 @@ describe("who may pause a family", () => {
     const { parent, otter, family } = await setUp();
     const sentence = await createSentence(otter);
     const student = await createUser();
+    const testStudent = await createUser({ id: `${TEST_ACCOUNT_PREFIX}student`, email: "qa-student@example.com" });
+    const test = await setUp(2, TEST_ACCOUNT_PREFIX);
+    const testSentence = await createSentence(test.otter);
 
     expect((await request(app).post("/Admin/family/pause").send({ sentence: String(sentence._id) })).status).toBe(401);
     expect((await request(app).get("/Admin/family/paused")).status).toBe(401);
@@ -67,7 +70,32 @@ describe("who may pause a family", () => {
       expect((await as(who).unpause(family._id)).status).toBe(403);
       expect((await as(who).paused()).status).toBe(403);
     }
+    // A test account that isn't the test teacher, on a test family
+    for (const who of [testStudent, test.parent, test.otter]) {
+      expect((await as(who).pause(testSentence._id)).status).toBe(403);
+      expect((await as(who).unpause(test.family._id)).status).toBe(403);
+    }
     expect((await Class.findById(family._id).lean())?.paused).toBe(false);
+    expect((await Class.findById(test.family._id).lean())?.paused).toBe(false);
+  });
+
+  it("goes by the family's grown-up, not by the label on the sentence", async () => {
+    const owner = await createOwner();
+    const testTeacher = await createTestTeacher();
+    const real = await setUp(1);
+    const test = await setUp(2, TEST_ACCOUNT_PREFIX);
+    // A real kid's sentence labeled as a test one, and the other way around
+    const realAsTest = await createSentence(real.otter, { GID: `${TEST_ACCOUNT_PREFIX}forged` });
+    const testAsReal = await createSentence(test.otter, { GID: "google-forged" });
+
+    const byTestTeacher = await as(testTeacher).pause(realAsTest._id);
+    const byOwner = await as(owner).pause(testAsReal._id);
+
+    expect(byTestTeacher.status).toBe(403);
+    expect(byTestTeacher.body).toEqual({ message: NOT_YOURS_TO_PAUSE });
+    expect(byOwner.status).toBe(403);
+    expect((await Class.findById(real.family._id).lean())?.paused).toBe(false);
+    expect((await Class.findById(test.family._id).lean())?.paused).toBe(false);
   });
 
   it("is not a teacher who isn't the owner: 403, nothing changes, no list, and no mark on the queue", async () => {
@@ -136,6 +164,7 @@ describe("who may pause a family", () => {
 
     expect((await as(owner).paused()).status).toBe(404);
     expect((await as(owner).pause("0".repeat(24))).status).toBe(404);
+    expect((await as(owner).unpause("0".repeat(24))).status).toBe(404);
   });
 });
 
@@ -148,14 +177,24 @@ describe("what a pause is asked with", () => {
     expect(res.status).toBe(400);
   });
 
-  it("finds no family for an unknown sentence, a Google student's, or one already decided", async () => {
+  it.each([[{}], [{ family: null }], [{ family: { $ne: "" } }], [{ family: "nope" }]])("refuses the unpause body %j in the site's own words", async (body) => {
+    const owner = await createOwner();
+
+    const res = await request(app).post("/Admin/family/unpause").set("Cookie", sessionCookie(owner)).send(body as object);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message: "Invalid family id" });
+  });
+
+  it("finds no family for an unknown sentence, a Google student's, one already decided, or one sent back", async () => {
     const owner = await createOwner();
     const student = await createUser();
     const { otter, family } = await setUp();
     const theirs = await createSentence(student);
     const decided = await createSentence(otter, { approved: true });
+    const sentBack = await createSentence(otter, { toRedo: true });
 
-    for (const id of ["0".repeat(24), theirs._id, decided._id]) expect((await as(owner).pause(id)).status).toBe(404);
+    for (const id of ["0".repeat(24), theirs._id, decided._id, sentBack._id]) expect((await as(owner).pause(id)).status).toBe(404);
     expect((await as(owner).unpause("0".repeat(24))).status).toBe(404);
     expect((await Class.findById(family._id).lean())?.paused).toBe(false);
   });
@@ -170,6 +209,12 @@ describe("what a pause is asked with", () => {
     expect((await post().set("Sec-Fetch-Site", "cross-site").send({ sentence: String(sentence._id) })).status).toBe(403);
     expect((await request(app).get("/Admin/family/paused").set("Cookie", sessionCookie(owner)).set("Sec-Fetch-Site", "cross-site")).status).toBe(403);
     expect((await Class.findById(family._id).lean())?.paused).toBe(false);
+
+    await Class.updateOne({ _id: family._id }, { $set: { paused: true } });
+    const unpause = () => request(app).post("/Admin/family/unpause").set("Cookie", sessionCookie(owner));
+    expect((await unpause().type("form").send({ family: String(family._id) })).status).toBe(403);
+    expect((await unpause().set("Sec-Fetch-Site", "cross-site").send({ family: String(family._id) })).status).toBe(403);
+    expect((await Class.findById(family._id).lean())?.paused).toBe(true);
   });
 
   it(`is limited to ${REVIEWER_SWITCH_REQUESTS_PER_MINUTE} requests a minute for one teacher`, async () => {
@@ -177,6 +222,8 @@ describe("what a pause is asked with", () => {
     for (let i = 0; i < REVIEWER_SWITCH_REQUESTS_PER_MINUTE; i++) expect((await as(owner).paused()).status).toBe(200);
 
     expect((await as(owner).paused()).status).toBe(429);
+    expect((await as(owner).pause("0".repeat(24))).status).toBe(429);
+    expect((await as(owner).unpause("0".repeat(24))).status).toBe(429);
   });
 });
 
@@ -265,6 +312,42 @@ describe("pausing a family", () => {
     const tap = await request(app).post("/auth/tap").set("Cookie", device).send({ kidId: otter.id });
     expect(tap.status).toBe(401);
     expect(tap.body).toEqual({ message: NOT_KNOWN });
+  });
+
+  it.each([["no device list", { $unset: { devices: 1 } }], ["an empty device list field", { $set: { devices: null } }]])(
+    "works for a kid made with %s, and the unpause does too",
+    async (_name, change) => {
+      const owner = await createOwner();
+      const { otter, fox, family } = await setUp();
+      const sentence = await createSentence(fox);
+      await Profile.collection.updateOne({ _id: otter._id }, change);
+
+      const res = await as(owner).pause(sentence._id);
+
+      expect(res.status).toBe(200);
+      expect((await Profile.findById(otter._id).lean())?.tokenVersion).toBe(1);
+      expect((await Profile.findById(fox._id).lean())?.tokenVersion).toBe(1);
+
+      await Profile.collection.updateOne({ _id: otter._id }, change);
+      expect((await as(owner).unpause(family._id)).status).toBe(200);
+      expect((await Class.findById(family._id).lean())?.paused).toBe(false);
+    }
+  );
+
+  it("sets its mark before anything else, and the unpause clears it last", async () => {
+    const owner = await createOwner();
+    const { otter, family } = await setUp();
+    const sentence = await createSentence(otter);
+    const fail = () => vi.spyOn(Profile, "updateMany").mockImplementationOnce(() => { throw new Error("database down"); });
+
+    fail();
+    expect((await as(owner).pause(sentence._id)).status).toBe(500);
+    expect((await Class.findById(family._id).lean())?.paused).toBe(true);
+
+    fail();
+    expect((await as(owner).unpause(family._id)).status).toBe(500);
+    expect((await Class.findById(family._id).lean())?.paused).toBe(true);
+    vi.restoreAllMocks();
   });
 
   it("leaves another family alone", async () => {

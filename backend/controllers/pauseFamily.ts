@@ -60,13 +60,18 @@ export const getPausedFamilies = async (req: Request, res: Response) => {
 // Every device entry of the family's kids that still lasts gets the
 // pause's one old date (so no tap works, yet the device can be told why),
 // and every session they have ends. Each kid in one update. Safe to run
-// again: a second run finds no entry that still lasts.
-const signKidsOut = (familyId: Types.ObjectId) =>
-  Profile.updateMany(
-    { classId: familyId, role: "kid" },
+// again: a second run finds no entry that still lasts. A kid made before
+// the device list existed gets an empty one first: the update below would
+// stop at a kid with no list, and sign nobody out.
+const signKidsOut = async (familyId: Types.ObjectId) => {
+  const kids = { classId: familyId, role: "kid" as const };
+  await Profile.updateMany({ ...kids, devices: { $not: { $type: "array" } } }, { $set: { devices: [] } });
+  await Profile.updateMany(
+    kids,
     { $set: { "devices.$[live].until": PAUSED_DEVICE_DATE }, $inc: { tokenVersion: 1 } },
     { arrayFilters: [{ "live.until": { $gt: new Date() } }] }
   );
+};
 
 export const pauseFamily = async (req: Request, res: Response) => {
   try {
