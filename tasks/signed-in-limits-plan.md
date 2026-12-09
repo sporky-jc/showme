@@ -25,7 +25,7 @@ How we'll know it worked after merge:
   Teacher page work as before, and QA Wolf's flows stay green (run outside
   quiet hours).
 
-**Where it stands:** built, in draft pull request #403. Audit C done. Waiting for the security scan (the owner's words on its cost) and the owner's ask to merge.
+**Where it stands:** built, in draft pull request #403. Audit C and the security scan done, the scan's one low finding fixed. Waiting for the owner's ask to merge.
 
 ## What changes
 
@@ -103,6 +103,7 @@ is the smallest change that closes them.
 | A r1 | Fresh code reviewer | 2 important: `POST /Logout` also reads the login and writes with no limit; the alerts-to-routes match wasn't checked. Nits: the teacher row's flow, say what a 429 would show, two missing table rows, too much detail for a public repo. Older: a refused login isn't counted but still costs a lookup. Confirmed: 300 is safe (worst real use about 120), no route is on a timer, skipping `test-` accounts and no-login requests is sound. | `/Logout` added; alerts matched by line; rows and wording fixed; the older item accepted in writing. |
 | A r2 | Fresh code reviewer, fixes only | All round 1 items dealt with. 1 new important: on the shared count, logging out with an already cancelled login answers 200, so it would stay on the count and could use up the real user's. Nit: say what a 429 on log out shows. | Log out gets its own small count; the table row and a test cover it; the nit is written in. |
 | C r1 | Fresh code reviewer, high, with probes against the app | No important finding. Nits: past the log-out limit the cookie wasn't cleared, and an old login's copy could keep log out failing for as long as it keeps sending (not "a minute"); log out didn't skip the test accounts; the 120-decisions test was weak; one comment; spelling. Older, for their own pull requests: with many requests at once, a canceled login's requests can hold up a small limit (seen on the tips limit); a request hung up before its answer is taken off the count. | Cookie now cleared past the limit; test accounts skipped on log out; tests and comments fixed. The two older items go to the owner. No round 2: nits only. |
+| Scan | Claude Security, "scan changes" at low, on `9b7a82f` | 1 finding, low, verified: log-outs with a copy of an old, canceled login could use up the count and keep the user's own log-out from canceling today's login (the same thing Audit C noted). | Fixed in `2fca4f6`: log-outs counted per login, with a test. The fix wasn't scanned again. |
 
 ## The owner's OKs
 
