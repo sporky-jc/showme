@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { InternalAxiosRequestConfig } from "axios";
 import MyKids from "./MyKids";
 import { renderWithApp } from "../test/testUtils";
@@ -20,7 +20,7 @@ const renderKids = (
   families: Outcome = { status: 200, data: [family()] }
 ) => {
   const requests: InternalAxiosRequestConfig[] = [];
-  renderWithApp(<MyKids />, {
+  const { store } = renderWithApp(<MyKids />, {
     respond: (config) => {
       requests.push(config);
       const own = respond(config);
@@ -31,7 +31,7 @@ const renderKids = (
     },
   });
   const sent = () => requests.filter((r) => r.url !== "/Family").map((r) => `${r.method} ${r.url}`);
-  return { sent, requests };
+  return { sent, requests, store };
 };
 const card = async (name: string) => (await screen.findByRole("heading", { name })).closest("li")!;
 const said = () => screen.getAllByRole("status").map((el) => el.textContent).join(" ");
@@ -44,6 +44,8 @@ describe("My kids", () => {
 
     expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
     expect(screen.getAllByRole("button")).toHaveLength(1);
+    // A first load never moves focus
+    expect(document.body).toHaveFocus();
     expect(screen.queryByText(/Family code/)).not.toBeInTheDocument();
   });
 
@@ -201,9 +203,109 @@ describe("My kids", () => {
     expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
   });
 
-  it("shows no family when the answer isn't one", async () => {
-    renderKids(undefined, { status: 200, data: [{ _id: "f1", code: "BCDF2345", kids: [{ id: "kid-1" }] }] });
+  // No answer, a server fault, or an answer that isn't a family: nothing
+  // says this grown-up isn't signed up, so the page offers to ask again
+  const NO_ANSWER = "We couldn't get your family. Try again in a bit.";
+  it.each([
+    ["there is no connection", "offline" as const],
+    ["the server has a fault", 500],
+    ["the answer isn't a family", { status: 200, data: [{ _id: "f1", code: "BCDF2345", kids: [{ id: "kid-1" }] }] }],
+  ])("says so, with Try again, when %s", async (_why, outcome) => {
+    renderKids(undefined, outcome);
 
+    expect(await screen.findByRole("alert")).toHaveTextContent(NO_ANSWER);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+    expect(screen.queryByText(/My kids is for grown-ups who have signed up/)).not.toBeInTheDocument();
+    // The line showed as the page opened: focus isn't moved
+    expect(document.body).toHaveFocus();
+  });
+
+  it("asks again on Try again, and puts focus on the heading when the family comes", async () => {
+    let online = false;
+    const { requests } = renderKids((config) =>
+      config.url === "/Family" && !online
+        ? "offline"
+        : config.method === "post" && config.url === "/Family/f1/kids"
+          ? { status: 201, data: family([otter]) }
+          : undefined
+    );
+    const again = await screen.findByRole("button", { name: "Try again" });
+
+    online = true;
+    fireEvent.click(again);
+    // While it asks, focus waits on the heading
+    expect(screen.getByRole("status")).toHaveTextContent("Getting your family…");
+    expect(screen.getByRole("heading", { name: "My kids" })).toHaveFocus();
+
+    const add = await screen.findByRole("button", { name: "Add a kid" });
+    expect(screen.getByRole("heading", { name: "My kids" })).toHaveFocus();
+    expect(requests.filter((r) => r.url === "/Family")).toHaveLength(2);
+
+    // Only once: a later change to the family leaves focus where it is
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.click(add);
+    await waitFor(() => expect(said()).toContain("is added."));
+    expect(screen.getByRole("heading", { name: "My kids" })).not.toHaveFocus();
+  });
+
+  it("leaves focus alone when the person moved on while it asked again", async () => {
+    renderKids(undefined, "offline");
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    await screen.findByRole("button", { name: "Try again" });
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
+  it("moves no focus for a new sign-in after a Try again", async () => {
+    let online = false;
+    const { store } = renderKids((config) => (config.url === "/Family" && !online ? "offline" : undefined));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus());
+
+    online = true;
+    act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-other", role: "grownUp" } as never }));
+
+    expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("puts focus back on Try again when asking again fails too", async () => {
+    renderKids(undefined, "offline");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    // A press on blank page while it asks: focus is on nothing
+    (document.activeElement as HTMLElement).blur();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus());
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_ANSWER);
+  });
+
+  it("asks again when someone signs in on the page", async () => {
+    let signedIn = false;
+    const { store } = renderKids((config) => (config.url === "/Family" && !signedIn ? 401 : undefined));
+    expect(await screen.findByText(/My kids is for grown-ups who have signed up/)).toBeInTheDocument();
+
+    signedIn = true;
+    act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-parent", role: "grownUp" } as never }));
+
+    expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+  });
+
+  it("drops the family at once when they sign out, and asks again", async () => {
+    let signedIn = true;
+    const { store } = renderKids((config) => (config.url === "/Family" && !signedIn ? 401 : undefined));
+    act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-parent", role: "grownUp" } as never }));
+    await card("Brave Otter");
+
+    signedIn = false;
+    act(() => void store.dispatch({ type: "LOGOUT" }));
+
+    expect(screen.queryByRole("heading", { name: "Brave Otter" })).not.toBeInTheDocument();
     expect(await screen.findByText(/My kids is for grown-ups who have signed up/)).toBeInTheDocument();
   });
 

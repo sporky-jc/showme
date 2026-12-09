@@ -5088,6 +5088,18 @@ html.paper-film-open {
   margin: 0;
 }
 
+/* "Try again" beside "Back to home", when no answer came */
+.paper-kids__again {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+/* Focus lands on the heading after "Try again"; it isn't a control */
+.paper-kids h1:focus {
+  outline: none;
+}
+
 .paper-kids__lead {
   font-size: 1.1rem;
 }
