@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 
 // The words kids' picked names, secret words and class codes are made
 // from. Kids never type a name: the app picks one, so no real name is
@@ -77,4 +77,12 @@ export const newPickedName = (taken: readonly string[]) => {
     (name) => !taken.includes(name)
   );
   return free.length > 0 ? pick(free) : undefined;
+};
+
+// A family's short tag on the Teacher page: "Family" and four letters or
+// digits, worked out from the family's id (the same every time), with no
+// look-alikes. It only tells one family's sentences from another's.
+export const familyTag = (familyId: unknown) => {
+  const hash = createHash("sha256").update(String(familyId)).digest();
+  return `Family ${[0, 1, 2, 3].map((i) => CODE_CHARACTERS[hash[i] % CODE_CHARACTERS.length]).join("")}`;
 };
