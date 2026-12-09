@@ -10,7 +10,8 @@ flag, like the rest of family sign-up.
 
 Big: it changes `backend/controllers`, deletes student data, ends kids'
 sign-ins, adds a timed step, and changes the My kids screen. Five small
-pull requests.
+pull requests and a notes one. (The spec has one row for task 18;
+CLAUDE.md asks for one small change each, so it is split.)
 
 ## Goal
 
@@ -27,16 +28,19 @@ When the 7 days are up, a timed step carries it out:
   decided. It moves to a stand-in author, "Removed kid", and is deleted
   once the owner has decided it.
 - **A deleted account:** every kid goes as above, then the family and
-  the grown-up's profile. Only a scrambled copy of the Google id is kept,
-  for 30 days, so that account can't sign up again in that time.
+  the grown-up's profile and likes. Only a scrambled copy of the Google
+  id is kept, for 30 days, so that account can't sign up again in that
+  time.
 
-How we'll know it worked after merge: on staging, with a test family:
-press remove, see the wait on My kids, cancel, see the kid as before;
-press again and, after the short test wait (choice 9), see the kid gone,
-a place free, their sentence out of the Gallery, and the kid's badge
-refused. The same for "Delete my account", then a sign-up with that test
-account is refused. Later a QA Wolf flow can do the same (outside quiet
-hours).
+How we'll know it worked after merge: on staging, with test families
+made for this (see 18d): press remove, see the wait on My kids, cancel,
+see the kid as before; press again and, about 6 minutes later (the
+one-minute test wait plus the 5-minute job), see the kid gone, a place
+free, their sentence out of the Gallery, and the kid's badge refused.
+The same for "Delete my account": the family is gone. The 30-day
+sign-up refusal can't be seen on staging (test accounts don't sign up
+with Google); backend tests check it end to end. Later a QA Wolf flow
+can cover the staging part (outside quiet hours).
 
 ## What is there today (checked on `staging`, 9 December)
 
@@ -45,151 +49,239 @@ hours).
   it exist and are tested. Nothing writes the record.
 - A kid's data lives in: their profile; their sentences (with copies of
   the words the reviewer worked on); the reviewer's suggestions,
-  decisions and line (each by sentence); the likes on other kids'
-  sentences (by the kid's profile id); the day's count of hosted
-  helper use (by a scrambled id, gone by itself in 2 days); the family's
-  count of kids and its sign-in number.
+  decisions and line (each by sentence, and holding old words too); the
+  likes on other kids' sentences (by the kid's profile id); the day's
+  count of hosted helper use (by a scrambled id, gone by itself in 2
+  days); the family's count of kids and its sign-in number.
+- A grown-up's data: their profile, their family, and any likes they
+  gave. A few grown-ups may have sentences of their own (an admin whose
+  flag was taken off; later, task 19's "This one is a parent").
 - A sentence whose author's profile is missing breaks the Teacher page,
   the Gallery, recent decisions and undo (they answer with an error).
-  The contract checker also counts it as a fault. So an author must
-  never be missing, not even for an instant.
-- The only timed job is the reviewer's, every 5 minutes.
+  The contract checker also counts it as a fault.
+- There are no database transactions to lean on. A kid's save, and a
+  like, each read the profile first and write after.
+- The only timed job is the reviewer's, every 5 minutes. It returns
+  early when the reviewer is off, on every other run, and when paused,
+  and a fault in one part stops the rest of that run.
 - My kids has a confirm pattern ("New secret" asks first). There is no
   account area.
 
 ## What changes
 
-Five small pull requests, each into `staging`, in this order. Nothing
-can be marked until the step that carries it out is in place and tested,
-so a mark can never sit with nothing to act on it.
+Each pull request goes into `staging`, in this order. Nothing can be
+marked until the steps that carry it out are in place and tested, so a
+mark can never sit with nothing to act on it.
 
-### 18a. Carry out a kid's removal (server; nothing calls it yet)
+### 18a. The app copes with a stand-in author (server; none exists yet)
 
-One function, given a kid, safe to run twice or to stop halfway and run
-again. It only ever acts on a profile that is a kid in a family, so a
-Google student who hasn't been moved can't be deleted by it. In order:
-
-1. End the kid's sign-ins (forget every device, end every session).
-2. Take the kid off the family's sign-in number.
-3. Find the kid's sentences that stay: waiting, and marked worrying for
-   the words they hold now. Move each to the stand-in author, and change
-   the fields that name the kid, so nothing of the kid is left on it and
-   the one-a-day rule can't clash.
-4. Delete the reviewer's suggestions, decisions and line entries for
-   every other sentence of the kid, then those sentences.
-5. Take the kid's likes off every sentence.
-6. Delete the kid's hosted-use count.
-7. Delete the profile, and free the place only if that delete removed
-   one (so the count of kids can't drift when it runs twice).
-
-Also in this pull request:
-
-- **The stand-in author:** one profile named "Removed kid", made the way
-  the other prepared profiles are, that fits the contract checker's
-  rules for a user. It can't sign in.
-- **The Gallery never shows a stand-in author's sentence**, whatever
-  happens to it.
-- **A kept sentence goes when the owner has decided it** (choice 3):
-  approve, "Try again" and the worry step each delete it and its
-  records in place of their usual change, and it leaves the queue. It
-  doesn't appear in recent decisions, so there is nothing to undo.
-- A kept sentence shows on the Teacher page even if its family was
+- **The stand-in author:** one profile named "Removed kid".
+  - A fixed id of its own, shaped so no rule for kids, test accounts or
+    Google students matches it. Role `kid`, in no family, no secret, so
+    it can't sign in and is on no roster, My kids list or pause list.
+  - Made on first use (not at start-up, so nothing new appears while the
+    flag is off), in a way that is safe when two runs make it at once.
+  - It fits the contract checker's rules for a user.
+- **A stand-in's sentence is left out** of the Gallery
+  (`backend/models/gallery.ts`), of liking, of recent decisions and of
+  undo. It shows only in the Teacher page's waiting queue.
+- **Deciding it deletes it** (choice 3): approve and "Try again" on a
+  stand-in's sentence delete the sentence and its records, matched on
+  author, words and date, in place of their usual change. The queue
+  comes back without it.
+- **An ordinary decision also matches the author** it read, so a
+  decision that lands just as a sentence moves to the stand-in changes
+  nothing and the page gets its usual "this changed" answer.
+- A stand-in's sentence shows on the Teacher page even if its family was
   paused: the stand-in has no family, and the owner needs to see it.
+- No file in `backend/reviewer/` or `backend/tagger/` changes.
+
+Files: `backend/models/profile.ts`, `backend/models/gallery.ts`,
+`backend/models/sentenceWrites.ts`, `backend/controllers/routes.ts`,
+`backend/controllers/likes.ts`, `backend/tests/`.
+
+### 18b. Carry out a kid's removal (server; nothing calls it yet)
+
+- **Fields:** on a kid's profile, the date the removal is due and a
+  claim mark (when a run took it up). On the family, a short list of
+  kids whose place has been freed and whose profile is not yet gone.
+- **Claim first.** One update takes a kid whose date has passed and who
+  isn't claimed (or whose claim is over 15 minutes old, so a run that
+  died is taken up again). Once claimed, a removal only goes forward:
+  it can't be canceled, and My kids routes refuse the kid for
+  everything but reading.
+- **The carry-out**, safe to run twice or to stop anywhere and run
+  again. It only ever acts on a profile that is a kid in a family, so a
+  Google student who hasn't been moved can't be deleted by it. In
+  order:
+  1. End the family's sign-in number (the code's own order: number
+     first).
+  2. One update on the kid: drop the secret words, forget every device,
+     end every session. With no secret, no badge, tap or number gets the
+     kid back in.
+  3. Move the sentences that stay to the stand-in: waiting, and marked
+     worrying for the words they hold now, by the same code the Teacher
+     page's "Check in" count uses (either source). One update for each,
+     which only lands if the sentence is still waiting with the same
+     words. The fields that name the kid are rewritten and the day key
+     is taken off, so the one-a-day rule can't clash. Records for its
+     older words are deleted; only those for its current words stay.
+  4. Delete the reviewer's suggestions, decisions and line entries for
+     every sentence still under the kid, then those sentences.
+  5. Take the kid's likes off every sentence.
+  6. Delete the kid's hosted-use count.
+  7. Free the place: one update on the family that lowers the count and
+     writes the kid on the freed list, only if the kid isn't on it yet
+     and the count is above 0. (A family from before counts is counted
+     first.)
+  8. Delete the profile.
+  9. Do steps 3 to 5 once more, by the kid's ids read before the delete.
+     A save or a like that was already under way when the kid was signed
+     out can land late; this sweeps it. So a sentence can be without an
+     author for a few milliseconds at most, never for longer.
+  10. Take the kid off the family's freed list.
+- **A test kid's sentence is never kept** (it would land in the real
+  queue, where the test teacher can't see it). It is deleted.
+- **A sweep** for the timed step: delete any stand-in sentence that is
+  no longer waiting, with its records.
 - Tests search every collection, by the kid's ids and by their words,
-  for anything left.
+  for anything left; stop the carry-out after each step and run it
+  again; and run a save, a like, a decision, an add and a cancel in the
+  middle.
 
 Files: a new `backend/controllers/removeKid.ts`,
-`backend/controllers/routes.ts` (the Gallery guard and the decide
-step), `backend/models/profile.ts`, `backend/tests/`.
+`backend/controllers/classes.ts` (the refusal for a claimed kid),
+`backend/models/profile.ts`, `backend/models/class.ts`,
+`backend/tests/`.
 
-### 18b. Carry out an account's deletion (server; nothing calls it yet)
+### 18c. Carry out an account's deletion (server; nothing calls it yet)
 
-One function, given a grown-up who isn't an admin, safe to run twice:
+- **Fields:** on a grown-up's profile, the date the deletion is due and
+  a claim mark, as for a kid.
+- **Never** for an admin or the site's owner, checked here again in case
+  that changed during the wait. **Never** for a grown-up who has
+  sentences of their own (choice 10): the step leaves the account as it
+  is and logs a count for the owner.
+- **The carry-out**, safe to run twice:
+  1. Claim the account and end the grown-up's sign-ins in the same
+     update. From here every `/Family` route refuses them, so no new
+     family or kid can appear halfway.
+  2. Carry out 18b for every kid of every family they own.
+  3. Delete each family, only when no profile still belongs to it. If
+     one does, stop; the next run goes on.
+  4. Take the grown-up's likes off every sentence.
+  5. Write the 30-day record (not for a test account).
+  6. Delete the grown-up's profile.
+- Tests search every collection by the grown-up's profile id, Google id
+  and email; one end-to-end test signs up, deletes, and is refused at
+  sign-up.
 
-1. Carry out 18a for every kid of every family they own.
-2. Delete the family (and its number).
-3. Write the 30-day record.
-4. Delete the grown-up's profile, which ends their sign-ins.
+Files: `backend/controllers/removeKid.ts`,
+`backend/controllers/classes.ts`, `backend/models/profile.ts`,
+`backend/tests/`.
 
-An admin's account is never deleted this way (choice 4).
+### 18d. Mark, cancel, and the timed step (server)
 
-Files: `backend/controllers/removeKid.ts`, `backend/tests/`.
-
-### 18c. Mark, cancel, and the timed step (server)
-
-- **Fields:** a date on a kid's profile (when the removal is due) and a
-  date on a grown-up's profile (when the deletion is due).
-- **Four routes** under `/Family`, with the checks every `/Family` route
-  has today (signed-in grown-up, own family only, rate limit, JSON, own
-  site):
-  - start removing a kid; cancel it;
-  - start deleting my account; cancel it.
-  Starting sets the date to now plus 7 days and never moves a date that
-  is already set. Canceling only works while the date is still ahead,
-  in one update, so a cancel and the timed step can't both win.
-- **`/Family` answers** carry each kid's date and the account's date.
+- **Four routes** under `/Family`: start removing a kid and cancel it;
+  start deleting my account and cancel it. Each needs a signed-in
+  grown-up acting on their own family, the family rate limit, and the
+  own-site check the kid sign-in routes use.
+  - Starting sets the date to now plus 7 days and never moves a date
+    that is already set.
+  - Canceling is one update that needs the item not to be claimed. (The
+    claim, not the clock, decides, so a cancel and the timed step can't
+    both win.)
+  - Starting a deletion is refused on the server for an admin, the
+    site's owner, and a grown-up with sentences of their own.
+- **`/Family` answers** carry each kid's date and the account's date,
+  both as fields the website may or may not get, so the live site keeps
+  working during a deploy.
 - **During the wait** everything works as today for the kid and the
   grown-up (choice 5). A paused family can still be marked and carried
   out (choice 2).
-- **The timed step** (choice 1): the reviewer's 5-minute job, after its
-  own work and guarded so a fault here never stops reviewing, asks for
-  kids and accounts whose date has passed and carries each out. A due
-  item is claimed in one update first, so two runs can't work on the
-  same one. It does a few each run and logs counts only, never names or
-  words.
-- **Test accounts** (choice 9): a test family's wait is one minute, on
-  staging only, so the whole path can be checked there. The test
-  login's `fresh` clears marks on the test family.
+- **The timed step** (choice 1) rides on the reviewer's 5-minute job
+  but doesn't depend on it:
+  - it runs on every run: reviewer on or off, either kind of run,
+    paused or not, and whether or not the reviewing part failed; a fault
+    in it never stops reviewing;
+  - it runs whether `classCodes` is on or off: a due removal is a
+    promise;
+  - it does a few items each run, starts none when under about 30
+    seconds are left, and logs counts only, never names or words.
+- **Test accounts** (choice 9):
+  - Two new test grown-ups with families of their own, one for remove
+    and one for delete, so the family other flows share is never marked.
+  - Their wait is one minute. That needs both: the family's owner, read
+    on the server, is a test account, and the server is the staging
+    one. A test checks that the wait is 7 days anywhere else.
+  - The test login's `fresh` clears dates and claims on them.
 
 Files: `backend/controllers/classes.ts`, `backend/routes/routes.ts`,
-`backend/models/profile.ts`, `backend/index.ts`, the shared contract
-types, `backend/tests/classes.test.ts`, `backend/tests/index.test.ts`.
+`backend/index.ts`, `backend/controllers/testLogin.ts`, the shared
+contract types, `backend/tests/` (`classes`, `reviewerSchedule`,
+`testlogin`, `index`).
 
-### 18d. My kids (client), after the mockup
+### 18e. My kids (client), after the mockup
 
 - Per kid: "Remove". It asks first, with the spec's warning: "Old
   badges stop working." A kid who is waiting shows the day it happens
   and a button to cancel.
-- At the foot of the page: "Delete my account", which asks first. While
-  it waits, the page says so at the top with the day and a button to
-  cancel.
+- At the foot of the page: "Delete my account", which asks first. It
+  doesn't show for an admin. While it waits, the page says so at the
+  top with the day and a button to cancel.
 - The exact words and layout are picked from the mockup. Component
   tests, the accessibility auditor, and a look at the page on a phone
   and a desktop.
 
 Files: `client/src/pages/MyKids.tsx` and its test, the API client.
 
-### 18e. Notes
+### 18f. Notes
 
 - The family plan's task 18 box is checked, and the privacy note for
-  task 20 gets one line (choice 6).
+  task 20 gets its lines (choice 6).
 
 ## Choices for the owner
 
-1. **Where the timed step runs.** Inside the reviewer's 5-minute job
-   (my pick: no new scheduler job, nothing new to deploy or pay for), or
-   a new job of its own once a day.
+1. **Where the timed step runs.** With the reviewer's 5-minute job, but
+   running whatever the reviewer's state (my pick: no new scheduler job,
+   nothing new to deploy or pay for), or a new job of its own once a
+   day.
 2. **A paused family.** Its grown-up can still remove a kid or delete
    the account (my pick: a pause shouldn't stop a family from leaving;
-   worrying sentences stay for you all the same). Or refuse while
-   paused.
+   worrying sentences stay for you all the same). Know that a deleted
+   account's pause goes with it: after 7 plus 30 days the same Google
+   account could sign up clean. Or refuse both while paused.
 3. **A kept worrying sentence.** Deleted as soon as you decide it, and
    never in the Gallery (my pick). Or kept for some days after.
 4. **Admin accounts** (you, teachers) can't use "Delete my account" (my
-   pick). The button doesn't show for them.
+   pick). The button doesn't show and the server refuses.
 5. **During the 7 days** the kid writes and signs in as usual (my pick;
    it is what makes a cancel lose nothing). Or sign the kid out at the
    press.
-6. **Request logs.** Google's logs of requests keep a kid's app-made id
-   in addresses for their usual time. Nothing with a name or words. I'd
-   note it on the privacy page (task 20), not change it here.
+6. **What stays in logs.** Google's request logs keep, for 30 days, the
+   kid's app-made id and the grown-up's Google id. No names, no words.
+   A kid's own device also keeps their app-made id in a cookie until it
+   is next used. I'd note both on the privacy page (task 20), not
+   change them here.
 7. **Mockup.** Two or three layouts for My kids come to you after this
-   plan is OK'd, before 18d is built.
-8. **Scans.** 18a, 18b and 18c each need "scan changes" at low. I'll
-   ask each time, since a scan costs tokens.
-9. **A one-minute wait for test accounts on staging** (my pick).
-   Without it the carry-out can only be seen 7 days after a press, and
-   no QA Wolf flow could cover it.
+   plan is OK'd, before 18e is built.
+8. **Scans.** 18a to 18d each need "scan changes" at low. I'll ask each
+   time, since a scan costs tokens.
+9. **A one-minute wait for the two new test families on staging** (my
+   pick). Without it the carry-out can only be seen 7 days after a
+   press, and no QA Wolf flow could cover it.
+10. **A grown-up with sentences of their own** can't delete their
+    account; the page tells them to ask you (my pick: rare, and deleting
+    the profile would break pages for everyone). Or treat those
+    sentences as a kid's.
+11. **Sentences Scribbles hasn't finished reading.** As the spec is
+    written, only a sentence already marked worrying is kept. A waiting
+    sentence that hasn't been read yet (written minutes before, or any
+    time the reviewer is off) is deleted unread. That follows the spec
+    (my pick: the kid kept writing for 7 days with the reviewer
+    watching). Or keep every waiting sentence under "Removed kid" until
+    you decide it, which is safer and leaves more of a removed kid's
+    words in place for longer.
 
 ## Must not change
 
@@ -198,32 +290,48 @@ Files: `client/src/pages/MyKids.tsx` and its test, the API client.
 | A Google student who hasn't been moved is never deleted | Tests: the carry-out refuses a profile that isn't a kid in a family | |
 | Another family's kids, sentences and likes are untouched | Tests: two families, remove in one, compare the other before and after | |
 | A kid who isn't marked, and a kid whose mark was canceled, keeps everything and stays signed in | Tests | |
-| The Teacher page, Gallery, recent decisions and undo never answer with an error because an author is gone | Tests after each step of the carry-out, and with it stopped halfway | |
-| Six places, exact, with requests at once | Tests: remove and add at once; the carry-out run twice | |
-| Pause works as in task 17 | `pauseFamily.test.ts` still passes unchanged | |
+| The Teacher page, Gallery, recent decisions and undo don't answer with an error because an author is gone | Tests after each step of the carry-out, with it stopped halfway, and with a late save and a late like | |
+| Six places, exact | Tests: remove and add at once; the carry-out run twice and stopped between steps; a family with no count; `fresh` in the middle | |
+| A stand-in's sentence is never approved, liked, tagged or undone, and is in no roster, My kids list or pause list | Tests | |
+| No file in `backend/reviewer/` or `backend/tagger/` changes | The diff | |
+| An admin or the owner can't be marked or deleted | Tests, at the press and at the carry-out | |
+| A real family's wait is always 7 days | Test with a production project name, and with a real owner | |
+| Pause works as in task 17 | `pauseFamily.test.ts` passes unchanged | |
+| `undo.test.ts`, `reviewerSchedule.test.ts` and `testlogin.test.ts` pass with their old cases unchanged | CI | |
 | `check-contract` still passes (the stand-in fits a user) | Its tests; the owner runs it on staging | |
 | Sign-up is refused for 30 days after a deletion, and works again after | `grownUpSignUp.test.ts`, plus one end-to-end test | |
-| Only the family's own grown-up can mark or cancel | Tests: another grown-up, a kid, signed out | |
-| With `classCodes` off nothing differs | Tests with the flag off | |
-| The reviewer's job still reviews when the new step fails | Test: the step throws, reviewing still ran | |
+| Only the family's own grown-up can mark or cancel | Tests: another grown-up, a kid, signed out, another site | |
+| With `classCodes` off no route or screen differs | Tests with the flag off | |
+| The reviewer's job reviews as before when the new step fails, and the step runs when reviewing is off or fails | `reviewerSchedule.test.ts`: off, the skipped run, a throw from each side | |
 | The backend still exports only its two functions | `tests/index.test.ts` | |
 | QA Wolf names: "My kids", "Add a kid", the kid name buttons, "New secret" | A look at the page; any new name is listed in the pull request | |
 | Logs hold no names or words | Read the diff; test on the log line | |
+
+## Older problems the audit met (not fixed here)
+
+- Today's `/Family` routes have no own-site check; the cookie's own
+  setting is the guard. The four new routes get the check. Adding it to
+  the old ones would be a small pull request of its own.
+- The test login's `fresh` deletes test sentences but leaves the
+  reviewer's records for them. 18b's tests will need to allow for it or
+  it gets a small fix first.
+- Nothing mends a family's count of kids if it is ever wrong.
+- A fault in one part of the reviewer's job stops the rest of that run.
 
 ## Tools
 
 | Job | Tool |
 |---|---|
 | Audit A, B, C | Fresh agents, as the playbook says; C at high |
-| Security | "scan changes" at low for 18a, 18b, 18c; result in each pull request |
-| Screen | Mockup, then the accessibility auditor and a look at the page for 18d |
+| Security | "scan changes" at low for 18a to 18d; result in each pull request |
+| Screen | Mockup, then the accessibility auditor and a look at the page for 18e |
 | Everything else | defaults |
 
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| 1 | A | 9 / 13 / 5. Important: no claim field, so a cancel could beat a carry-out already begun; sign-ins not fully ended and in the wrong order; a late save or like could leave a sentence with no author; the count of kids could drift; a decision in the middle could leave a stand-in sentence forever; a deleted account stayed signed in until the end; the grown-up's own likes and sentences missing; the timed step placed where it often wouldn't run; the staging check not doable and the shared test family at risk. | All taken: claim marks and "only forward"; number first, then the secret dropped with the sign-ins; a second sweep after the profile goes; the place freed before the profile, once; decisions match the author, and a sweep for stand-in sentences; the account claimed and signed out first; likes pulled, own sentences refused (choice 10); the step runs on every run; new test families, 30-day check in backend tests. Nits taken: the stand-in spelled out, 18a split in two, files and rows added, choices 2, 6 widened, choice 11 added. Older ones listed above. |
 
 ## The owner's OKs
 
