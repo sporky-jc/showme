@@ -220,6 +220,25 @@ tokens or permissions, or add a middleware). 2, 3b and 6 need no scan.
 | A1 | The plan | 5 important: (1) the tip check inside the deploy's queue lets an old run push a newer one out; (3) the lift label could start nothing with the `if` kept; (3, if D7 is Yes) the clock is unreliable here; (4) a job-level permissions block would drop `actions: write`; (5) Dependabot can't see `firebase-tools`. 16 nits, 2 older | Plan rewritten: the check is its own job outside the queue; the `if` change and who may lift are spelled out; D7's default is No, with the clock's weakness said; permissions listed in full; `firebase-tools` updates are by hand, said so. Nits taken: 2 is only `line-test.yml`; header values named; 7's cause reworded and 415 picked; 3 split in two; fewer scans; more must-not-change rows. Older, for the owner: `actions/checkout` and `setup-node` are not pinned to commits; GitHub mails a schedule's failures to whoever last switched it on, here the bot |
 
 | A2 | The plan, round 2 (fixes only) | 4 of 5 fixed; the fifth (D7) is fixed for "No" only: "Yes" has no design yet and would need its own audit. 7 nits | Nits taken: the queue name comes from the check's answer; the lift needs both labels and a first attempt; 3a is proven by a script, not by a push in quiet hours; CLAUDE.md gets two lines with 3a (the owner's OK); 5 also covers the preview workflow; the issue step skips cancelled runs; two rows reworded. `sporky-jc` is a user account, so the owner check works |
+| C2 | Code, line-test (#381) | 0 important | — |
+| C5 | Code, pins (#382) | 0 important; the commit ids match the tags | — |
+| C6 | Code, headers (#383) | 0 important | One comment added |
+| C3b | Code, allow list (#386) | 0 important | — |
+| C1 | Code, newest merge (#384), 2 rounds | R1: 1 important ("Re-run failed jobs" on an old run could deploy the old commit). R2: fixed | The deploy asks again itself; comments say which re-run to use; a clear message when the tip can't be read |
+| C4 | Code, tagger issue (#387), 2 rounds | R1: 2 important (wrong "switched off" text; a hung measure opened no issue). R2: fixed | Both fixed; the weekly run always counts as the default branch |
+| C3a | Code, quiet hours (#385), 2 rounds | R1: no bug; 1 important for the owner: GitHub can't tell the owner from a tool using the owner's login. R2: nits taken, nothing broken | The limits are named in the workflow, CLAUDE.md and the pull request. The owner decides: accept, a deny rule, or drop the lift |
+| C7 | Code, API (#388) | 0 important | Tests made stronger |
+
+## Where it stands (9 December)
+
+- Eight draft pull requests into `staging`: #381 (2), #382 (5), #383 (6),
+  #384 (1), #385 (3a), #386 (3b), #387 (4), #388 (7). Code audits done.
+- Scans at low still due for #384, #385, #387, #382 and #388; they wait for
+  the scan tool's Yes/No or the owner's words on time and tokens.
+- Open with the owner: the `qa-wolf-now` point on #385.
+- The tagger look: on 7 December the llama model named no words in any
+  sentence, with readable answers; cause still open (see #387).
+- No `qa-wolf` label on any. None merged.
 
 ## The owner's OKs
 
