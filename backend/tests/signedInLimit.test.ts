@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import type { Server } from "node:http";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import app from "../app.js";
 import Profile from "../models/profile.js";
@@ -9,12 +10,24 @@ import { createAdmin, createUser, sessionCookie } from "./helpers.js";
 // none: GET /MyPage, GET /Login, GET /Admin and PATCH /Admin share one count
 // per user; POST /Logout has its own.
 
+// One listening server for the whole file. These tests send a few thousand
+// requests; handing supertest the app would open a new port for each one,
+// and the other test files' throwaway databases pick their ports at the same
+// time (a port taken in between stops that file from starting).
+let server: Server;
+beforeAll(() => {
+  server = app.listen(0);
+});
+afterAll(() => {
+  server.close();
+});
+
 const get = (path: string, cookie?: string) => {
-  const asked = request(app).get(path);
+  const asked = request(server).get(path);
   return cookie ? asked.set("Cookie", cookie) : asked;
 };
 const logOut = (cookie?: string) => {
-  const asked = request(app).post("/Logout");
+  const asked = request(server).post("/Logout");
   return cookie ? asked.set("Cookie", cookie) : asked;
 };
 // The statuses of this many requests, one after another
@@ -36,7 +49,7 @@ describe("the signed-in limit", () => {
     expect((await get("/MyPage", cookie)).status).toBe(200);
 
     for (const path of paths) expect((await get(path, cookie)).status).toBe(429);
-    const decision = await request(app).patch("/Admin").set("Cookie", cookie).send({});
+    const decision = await request(server).patch("/Admin").set("Cookie", cookie).send({});
     expect(decision.status).toBe(429);
     // Plain words, and nothing about who asked
     expect(decision.body).toEqual({ message: "Too many requests. Wait a minute, then try again." });
@@ -76,7 +89,7 @@ describe("the signed-in limit", () => {
 
   it("lets a teacher decide 120 times in a minute", async () => {
     const cookie = sessionCookie(await createAdmin());
-    const decided = await statuses(120, () => request(app).patch("/Admin").set("Cookie", cookie).send({}));
+    const decided = await statuses(120, () => request(server).patch("/Admin").set("Cookie", cookie).send({}));
     // (An empty decision is refused as one, 400: it got past the limit)
     expect(decided).toEqual(all(120, 400));
     expect((await get("/Admin", cookie)).status).toBe(200);
