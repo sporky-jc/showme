@@ -231,14 +231,16 @@ tokens or permissions, or add a middleware). 2, 3b and 6 need no scan.
 
 ## Where it stands (9 December)
 
-- Eight draft pull requests into `staging`: #381 (2), #382 (5), #383 (6),
-  #384 (1), #385 (3a), #386 (3b), #387 (4), #388 (7). Code audits done.
-- Scans at low still due for #384, #385, #387, #382 and #388; they wait for
-  the scan tool's Yes/No or the owner's words on time and tokens.
+- Eight pull requests into `staging`, all out of draft: #381 (2), #382 (5),
+  #383 (6), #384 (1), #385 (3a), #386 (3b), #387 (4), #388 (7). Code audits
+  done.
+- Scans at low done for #384, #385, #387, #382 and #388 on the owner's words
+  ("run the five scans"): 0 findings each, verified. Each result is in its
+  pull request.
 - Open with the owner: the `qa-wolf-now` point on #385.
 - The tagger look: on 7 December the llama model named no words in any
   sentence, with readable answers; cause still open (see #387).
-- No `qa-wolf` label on any. None merged.
+- No `qa-wolf` label on any. None merged: merging waits for the owner's ask.
 
 ## The owner's OKs
 
