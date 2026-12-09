@@ -150,7 +150,7 @@ describe("the Teacher page with a paused family", () => {
       const res = await as(admin).undo({ status, sentence: asReviewed(sentence) });
 
       expect(res.status).toBe(409);
-      expect(res.body).toEqual({ message: UNDO_PAUSED });
+      expect(res.body).toEqual({ message: UNDO_PAUSED, paused: true });
       expect(await Sentence.collection.findOne({ _id: sentence._id })).toEqual(before);
       // It is still among the decisions, to take back after the unpause
       expect(showsIn(await as(admin).decisions())).toEqual(["from the kid"]);

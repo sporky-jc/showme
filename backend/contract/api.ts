@@ -432,6 +432,9 @@ export const QueueSentence = SentenceWithAuthor.extend({
   familyTag: z.string().optional(),
   // This teacher may pause that family (POST /Admin/family/pause)
   mayPause: z.literal(true).optional(),
+  // With `mayPause`: the picked names of every kid in that family, for the
+  // page's "are you sure?" (two families can share a tag by chance)
+  familyKids: z.array(z.string()).optional(),
 });
 
 // The tips a teacher can send back with "Try again": GET /Admin/tips

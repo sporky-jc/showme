@@ -363,9 +363,10 @@ const writerIsPaused = async (author: unknown) => {
 // Each waiting sentence written by a family's kid gets its family's tag
 // ("Family QX7M"), so a teacher can tell one family's sentences from
 // another's. Teachers only, and only on the queue. With it, for a teacher
-// who may pause that family (utils/whoMayPause.ts), the mark that says so.
+// who may pause that family (utils/whoMayPause.ts), the mark that says so
+// and the picked names of the family's kids, for the page's "are you sure?".
 const familyTagsFor = async <T extends { _id: unknown }>(queue: T[], adminId: string | undefined) => {
-  if (queue.length === 0) return new Map<string, { familyTag: string; mayPause?: true }>();
+  if (queue.length === 0) return new Map<string, { familyTag: string; mayPause?: true; familyKids?: string[] }>();
   const authors = await Sentence.find({ _id: { $in: queue.map((sentence) => sentence._id) } }, { author: 1 }).lean<
     { _id: Types.ObjectId; author?: Types.ObjectId }[]
   >();
@@ -375,11 +376,21 @@ const familyTagsFor = async <T extends { _id: unknown }>(queue: T[], adminId: st
   ).lean();
   const familyOf = new Map(kids.map((kid) => [String(kid._id), kid.classId]));
   const mine = await familiesMayPause(adminId, [...familyOf.values()]);
+  const kidsOf = new Map<string, string[]>();
+  if (mine.size > 0) {
+    const all = await Profile.find({ classId: { $in: [...mine] }, role: "kid" }, { classId: 1, firstName: 1 })
+      .sort({ dateJoined: 1, _id: 1 })
+      .lean();
+    for (const kid of all) kidsOf.set(String(kid.classId), [...(kidsOf.get(String(kid.classId)) ?? []), kid.firstName ?? ""]);
+  }
   return new Map(
     authors.flatMap((sentence) => {
       const family = familyOf.get(String(sentence.author));
       if (!family) return [];
-      const mark = { familyTag: familyTag(family), ...(mine.has(String(family)) ? { mayPause: true as const } : {}) };
+      const mark = {
+        familyTag: familyTag(family),
+        ...(mine.has(String(family)) ? { mayPause: true as const, familyKids: kidsOf.get(String(family)) ?? [] } : {}),
+      };
       return [[String(sentence._id), mark] as const];
     })
   );
@@ -671,7 +682,7 @@ export const undoDecision = async (req: Request, res: Response) => {
     // A paused family's decision stands until the family is unpaused: taken
     // back, its sentence would wait where no teacher sees it
     if (await writerIsPaused(stored.author)) {
-      return res.status(409).json({ message: UNDO_PAUSED });
+      return res.status(409).json({ message: UNDO_PAUSED, paused: true });
     }
 
     // One write, matching what was just checked, so nothing can change the

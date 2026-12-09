@@ -38,7 +38,8 @@ function RecentDecisions({
   const [decisions, setDecisions] = useState<SentenceWithAuthor[] | "failed" | null>(null);
   // Why the last undo didn't happen, if it didn't: it couldn't be saved, or
   // the sentence had changed or was already taken back ("stale")
-  const [failed, setFailed] = useState<false | "failed" | "stale">(false);
+  // or its writer's family is paused (the server's own line)
+  const [failed, setFailed] = useState<false | "failed" | "stale" | { line: string }>(false);
   const toggle = useRef<HTMLButtonElement>(null);
   // Set when an undo has been saved, and used (once) right after the redraw
   // that turns the buttons back on: a turned-off button can't take focus
@@ -83,8 +84,11 @@ function RecentDecisions({
       // once the buttons are turned back on (see below)
       focusToggle.current = true;
     } catch (error) {
-      const stale = (error as AxiosError).response?.status === 409;
-      setFailed(stale ? "stale" : "failed");
+      const response = (error as AxiosError<{ message?: string; paused?: boolean }>).response;
+      const pausedLine =
+        response?.data?.paused === true && typeof response.data.message === "string" && response.data.message;
+      const stale = response?.status === 409 && !pausedLine;
+      setFailed(pausedLine ? { line: `${pausedLine}.` } : stale ? "stale" : "failed");
       // The latest list, so the out-of-date entry doesn't stay to fail again
       if (stale) {
         try {
@@ -118,9 +122,11 @@ function RecentDecisions({
         <>
           {failed && (
             <p className="paper-review__failed" role="alert">
-              {failed === "stale"
-                ? "This sentence changed or its decision was already taken back. Here's the latest."
-                : "That didn't save. If the sentence is still here, press the button again."}
+              {typeof failed === "object"
+                ? failed.line
+                : failed === "stale"
+                  ? "This sentence changed or its decision was already taken back. Here's the latest."
+                  : "That didn't save. If the sentence is still here, press the button again."}
             </p>
           )}
           {decisions === null ? (
