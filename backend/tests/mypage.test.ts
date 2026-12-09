@@ -44,6 +44,62 @@ describe("/MyPage requires a valid token", () => {
   });
 });
 
+// A page on another site can post a form (or plain text) with the visitor's
+// browser, but not JSON. The login cookie already stays home on such a post
+// in today's browsers; this is the second layer.
+describe("POST and PATCH /MyPage take only JSON", () => {
+  it.each([
+    // Bodies that were saved before this rule
+    ["a form", "application/x-www-form-urlencoded", "title=day1&show=Sneaky words here."],
+    ["plain text shaped like JSON", "text/plain", JSON.stringify({ title: "day1", show: "Sneaky words here." })],
+  ])("refuse %s (415) and save nothing", async (_name, type, body) => {
+    const ada = await createUser();
+    const sentence = await createSentence(ada, { show: "Ada's sentence" });
+
+    const post = await request(app).post("/MyPage").set("Cookie", sessionCookie(ada)).set("Content-Type", type).send(body);
+    const patch = await request(app).patch("/MyPage").set("Cookie", sessionCookie(ada)).set("Content-Type", type).send(body);
+
+    expect(post.status).toBe(415);
+    expect(patch.status).toBe(415);
+    expect(await Sentence.countDocuments()).toBe(1);
+    expect((await Sentence.findById(sentence._id).lean())?.show).toBe("Ada's sentence");
+  });
+
+  it("still take JSON that names its character set", async () => {
+    const ada = await createUser();
+    const res = await request(app)
+      .post("/MyPage")
+      .set("Cookie", sessionCookie(ada))
+      .set("Content-Type", "application/json; charset=utf-8")
+      .send(JSON.stringify({ title: "day1", show: "Frost bit my fingers." }));
+    expect(res.status).toBe(201);
+  });
+
+  it("let a request with no type go on to the usual checks (nothing to read, so 400)", async () => {
+    const ada = await createUser();
+    const res = await request(app).post("/MyPage").set("Cookie", sessionCookie(ada));
+    expect(res.status).toBe(400);
+    expect(await Sentence.countDocuments()).toBe(0);
+  });
+});
+
+// The site calls the API on its own address (/api), so no other site's page
+// is told it may read the answers
+describe("other sites", () => {
+  it("get no permission to read the API's answers", async () => {
+    const get = await request(app).get("/Collections").set("Origin", "https://elsewhere.example");
+    const ask = await request(app)
+      .options("/MyPage")
+      .set("Origin", "https://elsewhere.example")
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type");
+
+    expect(get.headers["access-control-allow-origin"]).toBeUndefined();
+    expect(ask.headers["access-control-allow-origin"]).toBeUndefined();
+    expect(ask.headers["access-control-allow-methods"]).toBeUndefined();
+  });
+});
+
 describe("GET /MyPage", () => {
   it("returns only the signed-in user's sentences", async () => {
     const ada = await createUser();

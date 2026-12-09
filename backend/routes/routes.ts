@@ -2,6 +2,7 @@ import express from "express";
 import owner from "../middlewares/owner.js";
 import grownUp from "../middlewares/grownUp.js";
 import writer from "../middlewares/writer.js";
+import jsonOnly from "../middlewares/jsonOnly.js";
 import {
   getUserSentences,
   createNewUserSentence,
@@ -93,8 +94,8 @@ router.get("/MyPage", auth, getUserSentences);
 // Saving a sentence is limited per user (see middlewares/rateLimit.ts): each
 // save is sent to the AI reviewer. A grown-up who signed up can't save one
 // (middlewares/writer.ts).
-router.post("/MyPage", sentenceWritesRateLimit, auth, writer, createNewUserSentence);
-router.patch("/MyPage", sentenceWritesRateLimit, auth, writer, editUserSentence);
+router.post("/MyPage", jsonOnly, sentenceWritesRateLimit, auth, writer, createNewUserSentence);
+router.patch("/MyPage", jsonOnly, sentenceWritesRateLimit, auth, writer, editUserSentence);
 // Pick how an approved sentence looks in the gallery: a frame and a sticker
 router.put("/MyPage/:id/look", lookRateLimit, auth, setSentenceLook);
 
