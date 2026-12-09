@@ -478,3 +478,23 @@ describe("requests that aren't the site's own", () => {
     expect(res.body).toEqual({ message: "Not found" });
   });
 });
+
+// A kid's "Forget me" holds back only a kid's own "Yes, it's ours" from an
+// older session. A grown-up's number is never held back by it.
+describe("a grown-up's number, right after the kid's Forget me on this computer", () => {
+  it("still makes the device known", async () => {
+    const { parent, family } = await setUp();
+    const cookie = (res: request.Response, name: string) => res.get("Set-Cookie")?.find((c) => c.startsWith(`${name}=`))?.split(";")[0];
+    const signedIn = await request(app).post("/auth/kid").send({ code: CODE, kidId: OTTER, secret: "frog map tent" });
+    const session = cookie(signedIn, "session")!;
+    const device = cookie(await request(app).post("/auth/device").set("Cookie", session).send({}), DEVICE_COOKIE)!;
+    expect((await request(app).post("/auth/device/forget").set("Cookie", `${session}; ${device}`).send({})).status).toBe(200);
+
+    const number = await numberFor(parent, family._id, "ours", [OTTER]);
+    const res = await useNumber({ number, code: CODE });
+
+    expect(res.status).toBe(200);
+    const devices = (await Profile.findOne({ id: OTTER }).lean())?.devices ?? [];
+    expect(devices.map((each) => each.by)).toEqual(["grownUp"]);
+  });
+});

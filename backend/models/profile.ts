@@ -111,6 +111,11 @@ const profileSchema = new mongoose.Schema({
   // (PUT /Login/refreshers/:technique). Kept here, not in the browser:
   // students share school devices.
   seenRefreshers: [{ type: String, enum: TECHNIQUES }],
+  // How many times "Forget me on this computer" took a device off this
+  // kid's list (none yet: no field). A kid's session carries the count it
+  // started with, and can only make a device known while the count is
+  // still that (controllers/kidLogin.ts).
+  forgets: { type: Number },
   // Written into every login token. Logging out adds 1, so every token
   // issued before that (including stolen copies) stops matching.
   tokenVersion: {
