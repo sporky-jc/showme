@@ -131,7 +131,7 @@ jobs:
       # Staging) and removes it when the pull request closes.
       - name: Tell QA Wolf the preview was deployed
         if: steps.hours.outputs.now == 'open'
-        uses: qawolf/notify-qawolf-on-deploy-action@v3
+        uses: qawolf/notify-qawolf-on-deploy-action@2186ca1a145647fe00492a13253227fef7aec4be # v3.4.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

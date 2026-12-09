@@ -58,3 +58,21 @@
   for = "/sentenceimages/*"
   [headers.values]
     Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
+
+# Safety headers, on every page and file. They add to the cache headers
+# above (Netlify sends every matching block).
+# - X-Frame-Options: no other site may show ours inside a frame.
+# - X-Content-Type-Options: browsers take a file as the type we say it is.
+# - Referrer-Policy: other sites learn our address, never the page. (Google
+#   sign-in needs the address, so not "no-referrer".)
+# - Permissions-Policy: the site never uses the camera, microphone or
+#   location, so no page or frame on it may.
+# The /api answers come from the backend, forwarded: they don't get these.
+# No Content-Security-Policy yet: it needs a test of Google sign-in first.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
