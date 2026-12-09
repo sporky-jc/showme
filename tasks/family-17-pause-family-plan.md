@@ -270,5 +270,10 @@ owner's pick. 17a to 17c need none.
 
 ## The owner's OKs
 
-- Plan:
+- Plan: 9 December 2026, in the chat ("Plan OK; yes to all the proposed
+  choices"): the plan, and every choice as proposed (who may pause, the
+  tag, a number with no code, the gallery, Scribbles, "New code", the
+  scans, "Check in" counts on the confirm step, the parent's email later,
+  undo refused while paused). The scan tool still wants the owner's own
+  words on time and tokens when each scan starts.
 - Mockup:
