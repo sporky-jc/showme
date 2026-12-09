@@ -30,6 +30,8 @@ import { newNumber, numberHash, numberState, numberUntil } from "../utils/family
 
 const NO_FAMILY = "No family of yours has that id";
 const NO_KID = "No kid of yours has that id";
+// (A 409's line has no period at its end: the page adds it)
+export const BEING_REMOVED = "This kid is being removed";
 
 const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11000;
 
@@ -96,10 +98,16 @@ const myKid = async (req: Request, res: Response) => {
     res.status(400).json({ message: firstProblem(id.error) });
     return undefined;
   }
-  const kid = await Profile.findOne({ id: id.data, role: "kid" }, { classId: 1 }).lean();
+  const kid = await Profile.findOne({ id: id.data, role: "kid" }, { classId: 1, removingSince: 1 }).lean();
   const mine = kid?.classId && (await Class.exists({ _id: kid.classId, owner: (await me(req))._id }));
   if (!kid || !mine) {
     res.status(404).json({ message: NO_KID });
+    return undefined;
+  }
+  // A removal under way only goes forward (controllers/removeKid.ts):
+  // nothing here may give the kid new words, a new name or a way back in
+  if (kid.removingSince) {
+    res.status(409).json({ message: BEING_REMOVED });
     return undefined;
   }
   return kid;
@@ -296,7 +304,8 @@ export const makeNumber = async (req: Request, res: Response) => {
     if (!family) return res.status(404).json({ message: NO_FAMILY });
     if (family.paused) return res.status(409).json({ message: NO_NUMBERS });
     // Every kid ticked is a kid of this family
-    const kids = await Profile.countDocuments({ id: { $in: body.data.kidIds }, role: "kid", classId: family._id });
+    // (and none is being removed: a number would let them back in)
+    const kids = await Profile.countDocuments({ id: { $in: body.data.kidIds }, role: "kid", classId: family._id, removingSince: { $exists: false } });
     if (kids !== body.data.kidIds.length) return res.status(404).json({ message: NO_KID });
 
     const number = newNumber();
