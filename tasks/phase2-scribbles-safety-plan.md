@@ -284,19 +284,16 @@ that).
 - Model down (6): OK, as part of the plan.
 - Scans: "run the scans", all at low, no Yes/No for each one.
 
-## Where it stands (8 December, evening)
+## Where it stands (9 December)
 
-- Draft pull requests: #374 (8), #375 (7), #376 (2), #377 (4), #378 (1),
-  #379 (6).
-  Each waits for its "scan changes" at low. The first scan's Yes/No got no
-  answer, so none has run. No `qa-wolf` label on any.
-- 6 (#379): its code audit is done (three rounds, last one clean).
-- **5 (pause) is parked for the owner.** `spec/SPEC-line-testing.md` says
-  the old reviewer is paused from the Teacher page during line tests and
-  class week, while the line keeps running (the owner, 28 November). If
-  pause also stops the line's models, those tests can't run that way.
-  Choices: (a) build 5 as OK'd and give the tests another way to stop the
-  old reviewer; (b) leave pause as it is and change the page's words;
-  (c) drop 5.
+- Pull requests, all out of draft, into `staging`: #374 (8), #375 (7),
+  #376 (2), #377 (4), #378 (1), #379 (6). Each has its code audit and its
+  "scan changes" at low: 0 findings, verified, on each branch's head (the
+  owner asked for the six scans on 9 December, accepting the time and
+  tokens). No `qa-wolf` label on any. None merged.
+- **5 (pause): the owner chose (b)** on 9 December: leave the pause as it
+  is and change the page's words. Done as a Tiny pull request, #380: the
+  panel now says the new review line keeps reading. "Pause stops the
+  models" is not built.
 - Scores: the saved answers couldn't be downloaded here. 7 has a
   row-by-row proof instead; 2 names the three play rows that may move.
