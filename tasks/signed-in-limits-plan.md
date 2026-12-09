@@ -27,11 +27,13 @@ How we'll know it worked after merge:
 
 ## What changes
 
-One pull request, one limiter, the same way the other per-user limits work.
+One pull request, the same way the other per-user limits work: one limit
+for the four routes that run the login check, and a small one for logging
+out.
 
 - `backend/middlewares/rateLimit.ts`: `signedInRateLimit`, with its count
-  store. 300 requests a minute per signed-in user, counted over the five
-  routes together.
+  store. 300 requests a minute per signed-in user, counted over `GET /MyPage`,
+  `GET /Login`, `GET /Admin` and `PATCH /Admin` together.
   - Counted by the user in the login cookie, before the database lookup,
     like the likes limit.
   - A request with no valid login isn't counted: it gets its 401 as today,
@@ -40,13 +42,19 @@ One pull request, one limiter, the same way the other per-user limits work.
   - A request the login check then refuses (401) is taken off the count, as
     the other limits do. (It still costs its lookup; that is how the other
     limits work today and it stays.)
-  - Logging out with no login, or a cancelled one, answers as today.
   - The staging test accounts (ids starting `test-`) are skipped: every QA
     Wolf run shares them, so many runs at once could add up to the limit
     where no real user would. They only exist on staging.
   - Past the limit: 429, "Too many requests. Wait a minute, then try again."
     (the words the likes limit already uses).
-- `backend/routes/routes.ts`: the limiter goes first on the five routes.
+- `backend/middlewares/rateLimit.ts`: `logoutRateLimit`, with its own count:
+  30 a minute per user in the login cookie; no login, not counted. Its own
+  count, because logging out answers 200 even to a login that was already
+  cancelled, so those can't be taken off the count. Kept apart, a copy of an
+  old login can never use up the count the pages need. The most it could do
+  is make "log out" fail for a minute, with the line the app already shows
+  when logging out fails.
+- `backend/routes/routes.ts`: each limiter goes first on its routes.
 - `backend/tests/setup.ts`: the new count starts each test at zero.
 - `backend/tests/signedInLimit.test.ts` (new), written first.
 - No client change, no screen change, no new package. If a 429 ever did
@@ -69,11 +77,11 @@ is the smallest change that closes them.
 | The five routes answer as today under the limit | `mypage`, `auth`, `admin` and the other test files that call them pass untouched | |
 | A signed-out visitor still gets 401 from `GET /Login`, never 429, however many others ask | Test: 400 signed-out requests, all 401 | |
 | One user at the limit doesn't slow another | Test with two users | |
-| A cancelled login (401) doesn't use up its user's count | Test | |
+| A cancelled login doesn't use up its user's count for the four page routes, by any of the five routes | Test: 401s taken off; 40 log-outs with a cancelled login, then the pages still answer | |
 | A teacher clearing a long queue fast (one `PATCH /Admin` each) | Test: 120 decisions in a minute pass | |
 | A user who isn't a teacher still gets 403 from `/Admin` | `admin.test.ts` untouched | |
 | A cancelled login's 401 still says `ended: true` | Test | |
-| Logging out works, cancels the login and clears the cookie | `auth.test.ts` untouched; test: log out after 10 other requests | |
+| Logging out works, cancels the login and clears the cookie; with no login it answers as today | `auth.test.ts` untouched; test: log out after 10 other requests | |
 | QA Wolf's shared test accounts never hit it | Test: a `test-` account past 300 still passes; flows on staging | |
 | The app's "who is signed in" check on opening, and the quiet renewal | No client change; a look at staging | |
 | Other limits (likes, saves, tips, decisions, classes, test logins) | Their tests untouched; a separate count | |
@@ -91,6 +99,7 @@ is the smallest change that closes them.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A r1 | Fresh code reviewer | 2 important: `POST /Logout` also reads the login and writes with no limit; the alerts-to-routes match wasn't checked. Nits: the teacher row's flow, say what a 429 would show, two missing table rows, too much detail for a public repo. Older: a refused login isn't counted but still costs a lookup. Confirmed: 300 is safe (worst real use about 120), no route is on a timer, skipping `test-` accounts and no-login requests is sound. | `/Logout` added; alerts matched by line; rows and wording fixed; the older item accepted in writing. |
+| A r2 | Fresh code reviewer, fixes only | All round 1 items dealt with. 1 new important: on the shared count, logging out with an already cancelled login answers 200, so it would stay on the count and could use up the real user's. Nit: say what a 429 on log out shows. | Log out gets its own small count; the table row and a test cover it; the nit is written in. |
 
 ## The owner's OKs
 
