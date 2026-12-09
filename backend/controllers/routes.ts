@@ -37,6 +37,7 @@ import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
 import Class from "../models/class.js";
 import { familyTag } from "../utils/kidWords.js";
+import { familiesMayPause } from "../utils/whoMayPause.js";
 import tellList, { tellForTitle } from "../public/tellList.js";
 import { readSession } from "../middlewares/auth.js";
 import { forSelf } from "./auth.js";
@@ -361,9 +362,10 @@ const writerIsPaused = async (author: unknown) => {
 
 // Each waiting sentence written by a family's kid gets its family's tag
 // ("Family QX7M"), so a teacher can tell one family's sentences from
-// another's. Teachers only, and only on the queue.
-const familyTagsFor = async <T extends { _id: unknown }>(queue: T[]) => {
-  if (queue.length === 0) return new Map<string, string>();
+// another's. Teachers only, and only on the queue. With it, for a teacher
+// who may pause that family (utils/whoMayPause.ts), the mark that says so.
+const familyTagsFor = async <T extends { _id: unknown }>(queue: T[], adminId: string | undefined) => {
+  if (queue.length === 0) return new Map<string, { familyTag: string; mayPause?: true }>();
   const authors = await Sentence.find({ _id: { $in: queue.map((sentence) => sentence._id) } }, { author: 1 }).lean<
     { _id: Types.ObjectId; author?: Types.ObjectId }[]
   >();
@@ -372,10 +374,13 @@ const familyTagsFor = async <T extends { _id: unknown }>(queue: T[]) => {
     { classId: 1 }
   ).lean();
   const familyOf = new Map(kids.map((kid) => [String(kid._id), kid.classId]));
+  const mine = await familiesMayPause(adminId, [...familyOf.values()]);
   return new Map(
     authors.flatMap((sentence) => {
       const family = familyOf.get(String(sentence.author));
-      return family ? [[String(sentence._id), familyTag(family)] as const] : [];
+      if (!family) return [];
+      const mark = { familyTag: familyTag(family), ...(mine.has(String(family)) ? { mayPause: true as const } : {}) };
+      return [[String(sentence._id), mark] as const];
     })
   );
 };
@@ -384,9 +389,9 @@ const familyTagsFor = async <T extends { _id: unknown }>(queue: T[]) => {
 // for its current words (saved by the scheduled reviewer, reviewer/queue.ts),
 // when there is one. A suggestion for words the student has since changed
 // isn't shown: it's about the old words.
-const reviewQueueFor = async (adminId: string | undefined) => {
+export const reviewQueueFor = async (adminId: string | undefined) => {
   const queue = await sentencesWithAuthorNames(await reviewQueue(adminId));
-  const tags = await familyTagsFor(queue);
+  const tags = await familyTagsFor(queue, adminId);
   // The review line's suggestions instead, when the Teacher page's switch
   // or the deploy's default says so (models/reviewerSwitch.ts)
   if ((await readSuggestionSource()).now === "line") {
@@ -394,7 +399,7 @@ const reviewQueueFor = async (adminId: string | undefined) => {
     return queue.map((sentence) => ({
       ...sentence.toObject(),
       suggestion: fromLine.get(String(sentence._id)),
-      familyTag: tags.get(String(sentence._id)),
+      ...tags.get(String(sentence._id)),
     }));
   }
   const suggestions = await ReviewSuggestion.find(
@@ -425,7 +430,7 @@ const reviewQueueFor = async (adminId: string | undefined) => {
     return {
       ...sentence.toObject(),
       suggestion: suggestion && withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0),
-      familyTag: tags.get(String(sentence._id)),
+      ...tags.get(String(sentence._id)),
     };
   });
 };
@@ -443,8 +448,12 @@ type SavedSuggestion = { sentence: Types.ObjectId; show: string; verdict: Verdic
 // sentences come through the index on approved and toRedo
 // (models/sentences.ts), and their suggestions through the one on sentence
 // and show (models/reviewSuggestions.ts).
-const reviewCountsFor = async (adminId: string | undefined) => {
-  const queue = await Sentence.find(await reviewQueue(adminId), { _id: 1, tell: 1, show: 1 }).lean<
+const reviewCountsFor = async (adminId: string | undefined) => waitingCounts(await reviewQueue(adminId));
+
+// The same two counts for any set of waiting sentences (the paused
+// families' list counts each family's hidden ones, controllers/pauseFamily.ts)
+export const waitingCounts = async (filter: object) => {
+  const queue = await Sentence.find(filter, { _id: 1, tell: 1, show: 1 }).lean<
     { _id: Types.ObjectId; tell: string; show: string }[]
   >();
   if (queue.length === 0) return { checkIn: 0, waiting: 0 };

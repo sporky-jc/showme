@@ -23,6 +23,7 @@ import {
 import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
+import { getPausedFamilies, pauseFamily, unpauseFamily } from "../controllers/pauseFamily.js";
 import { addKid, forgetKidDevices, getFamilies, getKidSecret, makeNumber, renameKid, renewFamilyCode, renewKidSecret, setKidPrivate } from "../controllers/classes.js";
 import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, numberLogin, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
 import { testLogin, testLoginDoor } from "../controllers/testLogin.js";
@@ -137,6 +138,13 @@ router.patch("/Admin/reviewer", reviewerSwitchRateLimit, auth, admin, updateRevi
 // The site owner's settings (the sense tagger's switch): the owner only
 router.get("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, getOwnerSettings);
 router.patch("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, updateOwnerSettings);
+// Pause a family (controllers/pauseFamily.ts): the site's owner only (the
+// test teacher for test families), checked in the controller on every
+// call. Only while the classCodes feature is on, only as the site's own
+// JSON requests, and limited per user like the switch above.
+router.get("/Admin/family/paused", classCodesOn, ownSite, reviewerSwitchRateLimit, auth, admin, getPausedFamilies);
+router.post("/Admin/family/pause", classCodesOn, fromSite, reviewerSwitchRateLimit, auth, admin, pauseFamily);
+router.post("/Admin/family/unpause", classCodesOn, fromSite, reviewerSwitchRateLimit, auth, admin, unpauseFamily);
 // My kids (controllers/classes.ts): a grown-up's own family, its kids, and
 // the kids' secret words. Only while the classCodes feature is on.
 router.get("/Family", classesRateLimit, auth, grownUp, getFamilies);
