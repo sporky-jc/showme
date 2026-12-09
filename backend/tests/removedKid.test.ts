@@ -103,6 +103,26 @@ describe("a stand-in's sentence on the Teacher page", () => {
     expect(showsIn(await request(app).get("/Collections"))).toEqual([]);
   });
 
+  it("is off every page from the first write, even if the rest of the delete fails", async () => {
+    const admin = await createAdmin();
+    const sentence = await kept();
+    vi.spyOn(ReviewSuggestion, "deleteMany").mockImplementation((() => {
+      throw new Error("the database dropped");
+    }) as unknown as typeof ReviewSuggestion.deleteMany);
+
+    const res = await decide(admin, "approve", sentence);
+    vi.restoreAllMocks();
+
+    expect(res.status).toBe(500);
+    // Still stored, marked decided (never approved), for the timed step to finish
+    const left = await Sentence.findById(sentence._id);
+    expect(left?.approved).toBe(false);
+    expect(left?.toRedo).toBe(true);
+    expect(showsIn(await request(app).get("/Admin").set("Cookie", sessionCookie(admin)))).toEqual([]);
+    expect((await request(app).get("/Admin/decisions").set("Cookie", sessionCookie(admin))).body).toEqual([]);
+    expect(showsIn(await request(app).get("/Collections"))).toEqual([]);
+  });
+
   it("isn't deleted by a page that is out of date", async () => {
     const admin = await createAdmin();
     const sentence = await kept();

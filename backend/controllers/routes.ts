@@ -575,26 +575,32 @@ export const updatePendingApprovalSentences = async (
 
     // A removed kid's sentence, kept under the stand-in author until a
     // teacher has looked (models/removedKid.ts): either decision deletes it
-    // and the reviewer's records of it. One delete, matching what was just
-    // read, its author too. The sentence goes first: the other way round, a
-    // page that is out of date would strip a sentence that stays of its
-    // "worrying" mark. So if the records' delete fails, or a reviewer's run
-    // writes one a moment later, a record is left with no sentence: the
-    // timed step that removes kids sweeps those up.
+    // and the reviewer's records of it. First one write, matching what was
+    // just read (its author too), marks it decided: from then on no page
+    // shows it (the queue lists only waiting sentences; the gallery, likes,
+    // recent decisions and undo all leave the stand-in out). Then its
+    // records go, then the sentence. If that stops halfway, the timed step
+    // that removes kids finishes it: it deletes every stand-in sentence
+    // that is no longer waiting.
     if (stored.GID === REMOVED_KID_ID) {
-      const { deletedCount } = await Sentence.collection.deleteOne({
-        _id: new Types.ObjectId(sentence._id),
-        GID: REMOVED_KID_ID,
-        ...(stored.author ? { author: stored.author } : {}),
-        approved: false,
-        toRedo: false,
-        createdAt: stored.createdAt ?? { $exists: false },
-        show: stored.show,
-      });
-      if (deletedCount === 0) {
+      const _id = new Types.ObjectId(sentence._id);
+      const { matchedCount } = await Sentence.collection.updateOne(
+        {
+          _id,
+          GID: REMOVED_KID_ID,
+          ...(stored.author ? { author: stored.author } : {}),
+          approved: false,
+          toRedo: false,
+          createdAt: stored.createdAt ?? { $exists: false },
+          show: stored.show,
+        },
+        { $set: { toRedo: true, decidedAt: new Date() } }
+      );
+      if (matchedCount === 0) {
         return res.status(409).json({ message: REVIEW_STALE });
       }
-      await forgetReviewOf(new Types.ObjectId(sentence._id));
+      await forgetReviewOf(_id);
+      await Sentence.deleteOne({ _id, GID: REMOVED_KID_ID });
       return answer(res, 201, ReviewQueue, await reviewQueueFor(req.userId));
     }
 
