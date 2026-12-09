@@ -26,7 +26,7 @@ import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { readSuggestionSource } from "../models/reviewerSwitch.js";
 import { lineSuggestionsFor } from "../reviewer/lineSuggestions.js";
 import { ReviewDecision } from "../models/reviewDecisions.js";
-import { newWordsUpdate, saveDecision } from "../models/sentenceWrites.js";
+import { forgetReviewOf, newWordsUpdate, saveDecision } from "../models/sentenceWrites.js";
 import { logger } from "firebase-functions/logger";
 import { gallerySentences, newestFirst } from "../models/gallery.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
@@ -35,8 +35,7 @@ import { withinSendBacks } from "../reviewer/sendBacks.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
-import { REMOVED_KID_ID } from "../models/removedKid.js";
-import { ReviewLine } from "../models/reviewLine.js";
+import { notFromRemovedKid, REMOVED_KID_ID } from "../models/removedKid.js";
 import Class from "../models/class.js";
 import { familyTag } from "../utils/kidWords.js";
 import { familiesMayPause } from "../utils/whoMayPause.js";
@@ -576,12 +575,17 @@ export const updatePendingApprovalSentences = async (
 
     // A removed kid's sentence, kept under the stand-in author until a
     // teacher has looked (models/removedKid.ts): either decision deletes it
-    // and the reviewer's records of it, so nothing of the kid's is left. One
-    // delete, matching what was just read.
+    // and the reviewer's records of it. One delete, matching what was just
+    // read, its author too. The sentence goes first: the other way round, a
+    // page that is out of date would strip a sentence that stays of its
+    // "worrying" mark. So if the records' delete fails, or a reviewer's run
+    // writes one a moment later, a record is left with no sentence: the
+    // timed step that removes kids sweeps those up.
     if (stored.GID === REMOVED_KID_ID) {
       const { deletedCount } = await Sentence.collection.deleteOne({
         _id: new Types.ObjectId(sentence._id),
         GID: REMOVED_KID_ID,
+        ...(stored.author ? { author: stored.author } : {}),
         approved: false,
         toRedo: false,
         createdAt: stored.createdAt ?? { $exists: false },
@@ -615,15 +619,6 @@ export const updatePendingApprovalSentences = async (
   }
 };
 
-// Delete the reviewer's records of a sentence: its suggestions, the
-// teachers' decisions, and its place in the review line. Each holds a copy
-// of the words, or a scrambled one.
-export const forgetReviewOf = async (sentence: Types.ObjectId) => {
-  await ReviewSuggestion.deleteMany({ sentence: { $eq: sentence } });
-  await ReviewDecision.deleteMany({ sentence: { $eq: sentence } });
-  await ReviewLine.deleteMany({ sentence: { $eq: sentence } });
-};
-
 // fetch approved sentences from database
 export const fetchApprovedSentences = async (req: Request, res: Response) => {
   try {
@@ -655,7 +650,7 @@ const recentDecisionsFor = (adminId: string | undefined) =>
   Sentence.find(
     {
       $or: [{ approved: true }, { toRedo: true }],
-      GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, $ne: REMOVED_KID_ID },
+      GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, ...notFromRemovedKid.GID },
     },
     "-GID -likedBy"
   )

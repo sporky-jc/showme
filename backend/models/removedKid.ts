@@ -17,7 +17,9 @@ export const notFromRemovedKid = { GID: { $ne: REMOVED_KID_ID } };
 
 // The stand-in's profile, made the first time it's needed (never at
 // start-up: nothing new appears while no kid has been removed). Two calls
-// at once can both try to make it; the one that loses reads it.
+// at once can both try to make it; the one that loses reads it. (That
+// leans on the index that keeps ids apart, models/profile.ts. The contract
+// check reports an id held by two profiles.)
 export const removedKid = async () => {
   const find = () =>
     Profile.findOneAndUpdate(

@@ -7,7 +7,7 @@ import {
 } from "../contract/api.js";
 import { Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
-import { REMOVED_KID_ID } from "../models/removedKid.js";
+import { notFromRemovedKid, REMOVED_KID_ID } from "../models/removedKid.js";
 import { failed, firstProblem } from "../utils/errors.js";
 import { answer } from "../utils/answer.js";
 
@@ -54,7 +54,7 @@ export const getLikes = async (req: Request, res: Response) => {
     }
     // (Never a sentence under the stand-in author, models/removedKid.ts: the
     // gallery leaves it out too)
-    const sentences = await Sentence.find({ approved: true, GID: { $ne: REMOVED_KID_ID } }, LIKES_FIELDS);
+    const sentences = await Sentence.find({ approved: true, ...notFromRemovedKid }, LIKES_FIELDS);
     answer(
       res,
       200,

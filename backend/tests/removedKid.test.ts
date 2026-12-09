@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Types } from "mongoose";
 import app from "../app.js";
@@ -24,6 +24,8 @@ const kept = async (overrides: object = {}) => {
   const sentence = await createSentence(standIn, { show: WORDS, ...overrides });
   await ReviewSuggestion.create({ sentence: sentence._id, show: WORDS, verdict: "unsure", decidedBy: "rules", reasons: ["worrying"] });
   await ReviewLine.create({ sentence: sentence._id, showHash: hashShow(WORDS) });
+  // (An older decision, from before the kid changed the words)
+  await ReviewDecision.create({ sentence: sentence._id, show: "older words", status: "redo", tip: null, decidedAt: new Date(0) });
   return sentence;
 };
 
@@ -34,6 +36,8 @@ const recordsOf = async (sentence: { _id: Types.ObjectId }) =>
 
 const decide = (who: { id: string }, status: string, sentence: { _id: unknown; createdAt: Date }) =>
   request(app).patch("/Admin").set("Cookie", sessionCookie(who)).send({ status, sentence: asReviewed(sentence) });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("the stand-in's profile", () => {
   it("is made once, fits a user, and can't be a family's kid or sign in", async () => {
@@ -50,6 +54,11 @@ describe("the stand-in's profile", () => {
     expect(stored?.classId).toBeUndefined();
     expect(stored?.secret).toBeUndefined();
     expect(stored?.isAdmin).toBe(false);
+
+    // No door opens for it: a tap, and secret words with any family's code
+    const tap = await request(app).post("/auth/tap").send({ kidId: REMOVED_KID_ID });
+    expect(tap.status).toBeGreaterThanOrEqual(400);
+    expect(String(tap.headers["set-cookie"] ?? "")).not.toContain("session=ey");
   });
 
   it("isn't made by anything until it's asked for", async () => {
@@ -103,7 +112,7 @@ describe("a stand-in's sentence on the Teacher page", () => {
     expect(res.status).toBe(409);
     expect(res.body.message).toBe(REVIEW_STALE);
     expect(await Sentence.findById(sentence._id)).not.toBeNull();
-    expect(await recordsOf(sentence)).toBe(2);
+    expect(await recordsOf(sentence)).toBe(3);
   });
 
   it("can't be found by the test teacher", async () => {
@@ -158,6 +167,40 @@ describe("an ordinary decision", () => {
     expect(await saveDecision(read, "approve", null, { only: { author: user._id } })).toBe(false);
 
     expect((await Sentence.findById(sentence._id))?.approved).toBe(false);
+    expect(await ReviewDecision.countDocuments()).toBe(0);
+  });
+
+  it.each(["approve", "redo"])("from the Teacher page (%s) changes nothing when the sentence moves between its read and its write", async (status) => {
+    const admin = await createAdmin();
+    const user = await createUser();
+    const sentence = await createSentence(user);
+    const standIn = await removedKid();
+    // The route's last read before the write is the author's family: the
+    // sentence moves just then
+    const findOne = Profile.findOne.bind(Profile);
+    let moved = false;
+    vi.spyOn(Profile, "findOne").mockImplementation(((...args: Parameters<typeof Profile.findOne>) => {
+      const filter = args[0] as { role?: string } | undefined;
+      if (!moved && filter?.role === "kid") {
+        moved = true;
+        return {
+          lean: async () => {
+            await Sentence.updateOne({ _id: sentence._id }, { $set: { author: standIn._id } });
+            return null;
+          },
+        };
+      }
+      return findOne(...args);
+    }) as typeof Profile.findOne);
+
+    const res = await decide(admin, status, sentence);
+
+    expect(moved).toBe(true);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe(REVIEW_STALE);
+    const after = await Sentence.findById(sentence._id);
+    expect(after?.approved).toBe(false);
+    expect(after?.toRedo).toBe(false);
     expect(await ReviewDecision.countDocuments()).toBe(0);
   });
 
