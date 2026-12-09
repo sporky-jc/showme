@@ -255,15 +255,22 @@ for after 5:30pm PT or a weekend.
 | C, A | `code-reviewer`, high | 0 important, 5 nits, 2 older | 3 nits taken (the seeding's line, a spaces-only name, a title) |
 | C, B | `code-reviewer`, high, with 11 probe tests of its own | 0 important, 5 nits, 3 older (yeses at once from one device each add a kid-made entry; a yes with an older cookie beside a grown-up's number; a grown-up's new device drops the oldest whoever made it) | 2 nits taken (two more tests); the older ones are listed in #393 for the owner. G1 round 2: fixed |
 
+| C, C | `code-reviewer`, high, with races and odd tokens of its own | 0 important, 4 nits, 1 older (a session copied before a "Forget me" can still act before it) | 3 nits taken (two more tests, a note that the count is never null); the older one is in #394 for the owner |
+| C, D | `code-reviewer`, medium; then round 2, fixes only | Round 1: 1 important (no test held "a first load never moves focus"), 6 nits, 1 older. Round 2: pass, 1 nit | All fixed, the round 2 nit too |
+| D's screen | `accessibility-auditor`, the built page, 320 to 1440, reduced motion, 200% zoom | 0 important, 3 nits, 3 older (a small footer link, one tab title for every page, no skip link) | 2 nits taken (focus waits on the heading; an answer doesn't pull focus back). Not checked: a real screen reader's speech |
+| C, F | `code-reviewer`, medium | 1 important (kept words that are empty showed the notice), 3 nits, 1 older | The important one and 2 nits fixed; round 2 running |
+| F's screen | `accessibility-auditor`, the built page | 0 important, 4 nits, 3 older (the small logo link, button edges in forced colors, no contrast check for the edge on yellow) | 3 nits taken and the contrast check added. Not checked: a real screen reader's speech |
+
 ## Where it stands (9 December)
 
-- Pull requests: #390 (G1) and #391 (E), ready; #392 (A) and #393 (B),
-  draft until their scans. C is built on top of B, in its code audit.
-- The mockup for D and F (two options each) is a design page the owner
-  has; D and F are built after the owner picks.
-- Scans due, with the owner's words on time and tokens: A now; B, C and
+- Ready: #390 (G1), #391 (E), #395 (D).
+- Draft until their scans: #392 (A), #393 (B), #394 (C; it sits on #393,
+  so merge #393 first).
+- Draft until its round 2 audit: #396 (F).
+- Scans due, with the owner's words on time and tokens: A, B and C now;
   G2 when built.
-- After G1 merges: the owner's two `check-contract` runs.
+- After G1 merges: the owner's two `check-contract` runs. A and G2 wait
+  on the counts.
 
 ## The owner's OKs
 
