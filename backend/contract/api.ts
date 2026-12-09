@@ -512,6 +512,8 @@ export const Family = z.object({
   code: z.string(),
   kids: z.array(MyKid),
   number: NumberState.optional(),
+  // The owner paused this family (task 17)
+  paused: z.literal(true).optional(),
 });
 // POST /Family/:id/number: the number, sent only this once, and when it
 // stops working
@@ -525,10 +527,11 @@ export const Families = z.array(Family);
 export const FamilyRoster = z.object({ kids: z.array(FamilyKid) });
 // GET /auth/device: the kids this device knows, for "Who's writing?".
 // `private` kids type their secret words after tapping their name.
-// `oneFamily`: sent only when every kid it lists is of one family, so a
+// `oneFamily`: sent only when every kid it lists who isn't paused is of one family, so a
 // number from the grown-up needs no code there
 export const DeviceKids = z.object({
-  kids: z.array(FamilyKid.extend({ private: z.boolean() })),
+  // `paused`: the kid's family is paused, so a tap won't work for now
+  kids: z.array(FamilyKid.extend({ private: z.boolean(), paused: z.literal(true).optional() })),
   oneFamily: z.literal(true).optional(),
 });
 // A refused save (POST or PATCH /MyPage) or login check. `wrongWriter`: the
