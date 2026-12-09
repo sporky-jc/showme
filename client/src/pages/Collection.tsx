@@ -163,6 +163,7 @@ function Collection() {
           ) : (
             <Cards
               displaySentences={found}
+              sense={sense}
               likes={likes}
               onToggleLike={toggle}
               limit={limit}

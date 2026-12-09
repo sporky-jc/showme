@@ -199,10 +199,16 @@ export function senseWords(text: string, tags?: readonly SenseTag[]): Record<Sen
 
 // A sentence cut into pieces that read as the whole sentence again, each word
 // that uses a sense a piece of its own with that sense (as tagged, or else
-// the first one it matches), for the gallery to light up
+// the first one it matches), for the gallery to light up.
+//
+// `pressed` is the sense the gallery's finder is showing, if any. The finder
+// shows a sentence when any word uses that sense (senseWords), and a few
+// words are on two senses' lists ("lick": feel and taste). Such a word gets
+// the pressed sense here, by the finder's own rule, so every card the
+// finder shows has a word lit in the sense that found it.
 export type SensePiece = { text: string; sense: SenseKey | null };
 
-export function sensePieces(text: string, tags?: readonly SenseTag[]): SensePiece[] {
+export function sensePieces(text: string, tags?: readonly SenseTag[], pressed?: SenseKey | null): SensePiece[] {
   const tagged = taggedSenses(tags);
   const pieces: SensePiece[] = [];
   const add = (piece: string, sense: SenseKey | null) => {
@@ -214,7 +220,12 @@ export function sensePieces(text: string, tags?: readonly SenseTag[]): SensePiec
   // Words as wordsOf reads them, and everything between them as it is
   for (const part of text.split(/([A-Za-z'’‘]+)/)) {
     const word = wordsOf(part)[0];
-    const sense = word === undefined ? null : (tagged.get(word) ?? SENSE_KEYS.find((key) => matches(word, key)) ?? null);
+    const sense =
+      word === undefined
+        ? null
+        : pressed && uses(word, pressed, tagged)
+          ? pressed
+          : (tagged.get(word) ?? SENSE_KEYS.find((key) => matches(word, key)) ?? null);
     add(part, /[A-Za-z]/.test(part) ? sense : null);
   }
   return pieces;

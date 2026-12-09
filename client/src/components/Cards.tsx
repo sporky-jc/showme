@@ -8,6 +8,7 @@ import type { RootState } from "../reducers/types";
 import { frameStyle } from "../frames";
 import { tellById, withoutAsk } from "../tells";
 import { SENSE_KEYS, sensePieces } from "../senses";
+import type { SenseKey } from "../senses";
 import { LIT, authorName, usesLabel } from "./galleryWords";
 import { useFeature } from "../features";
 
@@ -28,6 +29,9 @@ function Cards(props: {
   onToggleLike?: (id: string) => void;
   // How many to show (Show more raises it)
   limit?: number;
+  // The sense the sense finder is showing, if any: a word that uses it is
+  // lit in its color (see sensePieces)
+  sense?: SenseKey | null;
 }) {
   const tellSentences = useSelector((state: RootState) => state.tellsentences);
   const lit = useFeature("senseHighlights");
@@ -38,7 +42,7 @@ function Cards(props: {
   return (
     <ul className="paper-gallery__cards">
       {sentences.map((sentence) => {
-        const pieces = lit ? sensePieces(sentence.show, sentence.senseTags) : [{ text: sentence.show, sense: null }];
+        const pieces = lit ? sensePieces(sentence.show, sentence.senseTags, props.sense) : [{ text: sentence.show, sense: null }];
         const senses = SENSE_KEYS.filter((sense) => pieces.some((piece) => piece.sense === sense));
         return (
           <li key={sentence._id}>
