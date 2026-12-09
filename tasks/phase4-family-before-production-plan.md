@@ -267,13 +267,13 @@ for after 5:30pm PT or a weekend.
 ## Where it stands (9 December)
 
 - Merged into `staging` on the owner's asks: #390 (G1), #391 (E), #395
-  (D), #396 (F), #392 (A), #393 (B), #394 (C). Nothing promoted to
-  production.
+  (D), #396 (F), #392 (A), #393 (B), #394 (C), #397 (G2). Nothing
+  promoted to production. Part 1 is done.
 - The owner's two `check-contract` runs (after #390): "Ids held by more
   than one profile: 0" and everything fits, on both databases.
-- Ready, waiting for a merge ask: #397 (G2). Before it is promoted, the
-  owner runs `npm run check:contract:production` once more.
-- Part 1 ends with #397. Part 2 (tasks 17, 18, 20, 10, 19) is next, one
+- Before G2 is promoted, the owner runs
+  `npm run check:contract:production` once more.
+- Part 2 (tasks 17, 18, 20, 10, 19) is next, one
   task at a time, each with its own plan, audits and OK.
 
 ## The owner's OKs
