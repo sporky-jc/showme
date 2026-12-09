@@ -3318,6 +3318,101 @@ h3,
   overflow-wrap: anywhere;
 }
 
+/* Pause a family (task 17): the family's tag by a kid's name, the "Pause
+   Family …" button and its question on a card (pages/Admin.tsx), and the
+   paused families' list (PausedFamilies.tsx) */
+.paper-review__name {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.paper-review__family {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--paper-fyi-bg);
+  box-shadow: inset 0 0 0 2px var(--paper-fyi-edge);
+  color: var(--paper-fyi-ink);
+  font-size: 0.9rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.paper-review__decide .paper-review__pause {
+  grid-column: 1 / -1;
+  font-size: 1rem;
+}
+
+.paper-review__ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-radius: 16px;
+  background: var(--paper-retry-bg);
+  box-shadow: inset 0 0 0 2px var(--paper-retry-edge);
+}
+
+.paper-review__ask p {
+  margin: 0 0 6px;
+  line-height: 1.45;
+}
+
+.paper-review__ask .paper-review__ask-title {
+  margin: 0;
+  color: var(--paper-retry-ink);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.paper-review__ask .paper-review__decide {
+  padding-top: 0;
+  border-top: 0;
+  justify-content: flex-start;
+}
+
+.paper-review__check-in {
+  color: var(--paper-retry-ink);
+}
+
+.paper-review__paused {
+  list-style: none;
+  margin: 0;
+  padding: 4px 18px;
+  border-radius: 24px;
+  background: var(--paper-white);
+  box-shadow: 0 6px 0 var(--paper-fyi-edge);
+}
+
+.paper-review__paused li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding: 14px 0;
+}
+
+.paper-review__paused li + li {
+  border-top: 2px dashed #e3f1ea;
+}
+
+.paper-review__paused p {
+  margin: 0 0 4px;
+}
+
+.paper-review__paused .paper-btn {
+  min-height: 48px;
+}
+
+@media (min-width: 576px) {
+  .paper-review__decide .paper-review__pause {
+    margin-right: auto;
+  }
+}
+
 /* Recent decisions, under the queue (RecentDecisions.tsx): closed until
    the teacher opens it, then the same cards as the queue's */
 .paper-review__recent {

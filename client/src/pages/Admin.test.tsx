@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router";
 import Admin from "./Admin";
 import { checkSession } from "../actions/user";
 import type { InternalAxiosRequestConfig } from "axios";
 import { renderWithApp } from "../test/testUtils";
 import type { Outcome } from "../test/testUtils";
-import type { QueueSentence, ReviewTip } from "../api/types";
+import type { PausedFamily, QueueSentence, ReviewTip } from "../api/types";
 import type { UserState } from "../reducers/user";
 
 // The Teacher page: the sentences waiting for a teacher, longest wait
@@ -46,6 +46,9 @@ const renderAdmin = ({
   decisions,
   undo,
   reviewer = 404,
+  paused,
+  pause,
+  unpause,
 }: {
   user?: UserState;
   sessionChecked?: boolean;
@@ -59,6 +62,10 @@ const renderAdmin = ({
   undo?: () => Outcome | Promise<Outcome>;
   // GET /Admin/reviewer, Scribbles' off switch (components/ReviewerSwitch.tsx)
   reviewer?: Outcome;
+  // GET /Admin/family/paused, POST /Admin/family/pause and /unpause
+  paused?: PausedFamily[];
+  pause?: () => Outcome | Promise<Outcome>;
+  unpause?: () => Outcome | Promise<Outcome>;
 } = {}) => {
   const requests: InternalAxiosRequestConfig[] = [];
   const view = renderWithApp(
@@ -75,6 +82,9 @@ const renderAdmin = ({
         if (config.url === "/Admin/decisions") return decisions ? decisions() : { status: 200, data: [] };
         if (config.url === "/Admin/undo") return undo ? undo() : 500;
         if (config.url === "/Admin/reviewer") return reviewer;
+        if (config.url === "/Admin/family/paused") return paused ? { status: 200, data: paused } : 404;
+        if (config.url === "/Admin/family/pause") return pause ? pause() : 500;
+        if (config.url === "/Admin/family/unpause") return unpause ? unpause() : 500;
         if (config.method === "get" && config.url === "/Admin") {
           return list ? list() : { status: 200, data: queue };
         }
@@ -723,6 +733,215 @@ describe("Admin: recent decisions", () => {
 });
 
 // Scribbles' off switch on the page (more in components/ReviewerSwitch.test.tsx)
+// Task 17: the site's owner pauses a family from a card, and unpauses it
+// from the list under the queue
+describe("Admin: pause a family", () => {
+  const kid = (id: string, firstName: string, show: string, more: Partial<QueueSentence> = {}): QueueSentence => ({
+    _id: id,
+    title: "day1",
+    tell: "It is cold outside.",
+    show,
+    author: { firstName },
+    ...pending,
+    familyTag: "Family QX7M",
+    mayPause: true,
+    familyKids: ["Brave Otter", "Sunny Fox"],
+    ...more,
+  });
+  const otter = kid("o", "Brave Otter", "The wind bit my nose.");
+  const fox = kid("f", "Sunny Fox", "Nobody talks to me.", {
+    suggestion: { verdict: "unsure", tip: null, reasons: ["worrying"] },
+  });
+  // Another family with the same tag by chance, and a Google student
+  const twin = kid("t", "Quiet Owl", "Snow hid the path.", { familyKids: ["Quiet Owl"] });
+  const family: PausedFamily = { _id: "a".repeat(24), tag: "Family QX7M", kids: ["Brave Otter", "Sunny Fox"], hidden: 2, checkIn: 1 };
+  const other: PausedFamily = { _id: "b".repeat(24), tag: "Family 8KD2", kids: ["Quiet Owl"], hidden: 0, checkIn: 0 };
+  const opener = (name: string) => screen.getByRole("button", { name: `Pause Family QX7M: ${name}'s sentence` });
+
+  it("shows the family's tag on a kid's card, and the pause button only to a teacher who may pause", async () => {
+    renderAdmin({ queue: [otter, { ...twin, mayPause: undefined, familyKids: undefined }, waiting[0]] });
+    await screen.findByText("Brave Otter");
+
+    expect(cards()[0]).toHaveTextContent("Family QX7M");
+    expect(opener("Brave Otter")).toHaveTextContent("Pause Family QX7M");
+    expect(cards()[1]).toHaveTextContent("Family QX7M");
+    expect(cards()[2]).not.toHaveTextContent("Family");
+    expect(screen.getAllByRole("button", { name: /^Pause Family/ })).toHaveLength(1);
+    // The names QA Wolf uses stay as they were
+    expect(approve("Brave Otter")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Paused families/ })).not.toBeInTheDocument();
+  });
+
+  it("asks first: the kids, what pausing does, and how many sentences go, counting only that family's", async () => {
+    const { requests } = renderAdmin({ queue: [otter, fox, twin, waiting[0]] });
+    await screen.findByText("Brave Otter");
+
+    fireEvent.click(opener("Brave Otter"));
+
+    const ask = screen.getByRole("group", { name: "Pause Family QX7M?" });
+    expect(ask).toHaveTextContent("Kids: Brave Otter and Sunny Fox.");
+    expect(ask).toHaveTextContent("They can't sign in or write until you unpause.");
+    expect(ask).toHaveTextContent("2 of their sentences will leave this page until you unpause. 1 of them is a \u201cCheck in\u201d. Nothing is deleted.");
+    const keep = screen.getByRole("button", { name: "Keep it as it is" });
+    await waitFor(() => expect(keep).toHaveFocus());
+    expect(keep).toHaveAccessibleDescription(/Kids: Brave Otter and Sunny Fox/);
+    expect(screen.getByRole("button", { name: "Yes, pause Family QX7M" })).toHaveAccessibleDescription(/Nothing is deleted/);
+    // Only one question open at a time
+    fireEvent.click(opener("Quiet Owl"));
+    const asks = screen.getAllByRole("group", { name: /^Pause Family/ });
+    expect(asks).toHaveLength(1);
+    expect(asks[0]).toHaveTextContent("Kid: Quiet Owl. They can't");
+    expect(asks[0]).toHaveTextContent("This sentence will leave this page until you unpause. Nothing is deleted.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep it as it is" }));
+
+    expect(screen.queryByRole("group", { name: /^Pause Family/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(opener("Quiet Owl")).toHaveFocus());
+    expect(requests.some((r) => r.method === "post")).toBe(false);
+  });
+
+  it("closes the question when Try again opens, and the other way around", async () => {
+    renderAdmin({ queue: [otter] });
+    await screen.findByText("Brave Otter");
+
+    fireEvent.click(opener("Brave Otter"));
+    fireEvent.click(screen.getByRole("button", { name: "Keep it as it is" }));
+    fireEvent.click(tryAgain("Brave Otter"));
+    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(approve("Brave Otter")).toHaveFocus());
+  });
+
+  it("pauses the family of that card's sentence, then shows the queue and the list the server answers", async () => {
+    const { requests, store } = renderAdmin({
+      queue: [otter, fox, waiting[0]],
+      pause: () => ({ status: 200, data: { queue: [waiting[0]], paused: [family] } }),
+    });
+    await screen.findByText("Brave Otter");
+
+    fireEvent.click(opener("Brave Otter"));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, pause Family QX7M" }));
+
+    expect(await screen.findByRole("button", { name: "Paused families (1)" })).toHaveAttribute("aria-expanded", "false");
+    const sent = requests.find((r) => r.url === "/Admin/family/pause")!;
+    expect(JSON.parse(sent.data)).toEqual({ sentence: "o" });
+    expect(store.getState().approvalsentences).toEqual([waiting[0]]);
+    expect(names()).toEqual(["Mia Torres"]);
+    expect(screen.getByRole("status")).toHaveTextContent("Paused Family QX7M. 2 sentences are hidden.");
+    // The keyboard goes to the card now in that place
+    await waitFor(() => expect(approve("Mia Torres")).toHaveFocus());
+    // Closed, a line still says a hidden sentence is a "Check in"
+    expect(screen.getByText("1 hidden sentence is a \u201cCheck in\u201d.")).toBeInTheDocument();
+  });
+
+  it("turns every button off while a pause is being saved", async () => {
+    let release!: (outcome: Outcome) => void;
+    renderAdmin({ queue: [otter, waiting[0]], pause: () => new Promise<Outcome>((resolve) => (release = resolve)) });
+    await screen.findByText("Brave Otter");
+
+    fireEvent.click(opener("Brave Otter"));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, pause Family QX7M" }));
+
+    expect(await screen.findByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(approve("Mia Torres")).toBeDisabled();
+    release({ status: 200, data: { queue: [waiting[0]], paused: [family] } });
+    await waitFor(() => expect(approve("Mia Torres")).toBeEnabled());
+  });
+
+  it("when the sentence was decided or its family paused somewhere else, says so and shows the latest", async () => {
+    let calls = 0;
+    renderAdmin({ list: () => ({ status: 200, data: calls++ === 0 ? [otter, waiting[0]] : [waiting[0]] }), pause: () => 404 });
+    await screen.findByText("Brave Otter");
+
+    fireEvent.click(opener("Brave Otter"));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, pause Family QX7M" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/changed or someone already reviewed it/);
+    expect(names()).toEqual(["Mia Torres"]);
+  });
+
+  it("when a pause can't be saved, says so and keeps the question open for another try", async () => {
+    renderAdmin({ queue: [otter], pause: () => 500 });
+    await screen.findByText("Brave Otter");
+
+    fireEvent.click(opener("Brave Otter"));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, pause Family QX7M" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't save/i);
+    expect(screen.getByRole("button", { name: "Yes, pause Family QX7M" })).toBeEnabled();
+  });
+
+  it("lists the paused families behind a button that says how many, with counts written for none and one", async () => {
+    renderAdmin({ paused: [family, other] });
+    const toggle = await screen.findByRole("button", { name: "Paused families (2)" });
+    expect(screen.queryByRole("list", { name: "Paused families" })).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const rows = within(screen.getByRole("list", { name: "Paused families" })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Family QX7M");
+    expect(rows[0]).toHaveTextContent("Brave Otter and Sunny Fox");
+    expect(rows[0]).toHaveTextContent("2 sentences hidden. 1 is a \u201cCheck in\u201d.");
+    expect(rows[1]).toHaveTextContent("No sentences hidden.");
+    expect(screen.getByRole("button", { name: "Unpause Family QX7M: Brave Otter and Sunny Fox" })).toHaveTextContent("Unpause Family QX7M");
+    expect(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" })).toBeEnabled();
+  });
+
+  it("unpauses a family: its sentences come back, and the keyboard goes to the next row", async () => {
+    const { requests, store } = renderAdmin({
+      queue: [waiting[0]],
+      paused: [family, other],
+      unpause: () => ({ status: 200, data: { queue: [otter, fox, waiting[0]], paused: [other] } }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Paused families (2)" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Unpause Family QX7M: Brave Otter and Sunny Fox" }));
+
+    expect(await screen.findByRole("button", { name: "Paused families (1)" })).toBeInTheDocument();
+    expect(JSON.parse(requests.find((r) => r.url === "/Admin/family/unpause")!.data)).toEqual({ family: family._id });
+    expect(store.getState().approvalsentences).toHaveLength(3);
+    expect(screen.getByRole("status")).toHaveTextContent("Unpaused Family QX7M. 2 sentences are back.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" })).toHaveFocus());
+  });
+
+  it("after the last unpause the list is gone, and the keyboard goes to the heading", async () => {
+    renderAdmin({ paused: [other], unpause: () => ({ status: 200, data: { queue: waiting, paused: [] } }) });
+    fireEvent.click(await screen.findByRole("button", { name: "Paused families (1)" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" }));
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Paused families/ })).not.toBeInTheDocument());
+    expect(screen.getByRole("status")).toHaveTextContent("Unpaused Family 8KD2.");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+  });
+
+  it("says so when an unpause didn't save, and keeps the family listed", async () => {
+    renderAdmin({ paused: [other], unpause: () => 500 });
+    fireEvent.click(await screen.findByRole("button", { name: "Paused families (1)" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't save/i);
+    expect(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" })).toBeEnabled();
+  });
+
+  it("shows the server's line when an undo is refused because the family is paused", async () => {
+    const decided: QueueSentence[] = [{ ...waiting[0], approved: true }];
+    renderAdmin({
+      decisions: () => ({ status: 200, data: decided }),
+      undo: () => ({ status: 409, data: { message: "This family is paused. Unpause it to take this back", paused: true } }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Recent decisions" }));
+    await screen.findByRole("list", { name: "Recent decisions" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Take out of gallery: Mia Torres's sentence" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This family is paused. Unpause it to take this back.");
+    expect(screen.getByRole("button", { name: "Take out of gallery: Mia Torres's sentence" })).toBeEnabled();
+  });
+});
+
 describe("Admin: Scribbles' switch", () => {
   it("shows near the top, under the heading and above the queue", async () => {
     renderAdmin({ reviewer: { status: 200, data: { mode: "suggest", paused: false } } });

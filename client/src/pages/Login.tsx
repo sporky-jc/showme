@@ -10,6 +10,7 @@ import { useFeature } from "../features";
 import { loadGoogle } from "../googleScript";
 import { isParent } from "../grownUp";
 import { WAY_IN } from "../wayIn";
+import { listed } from "../components/pauseWords";
 import type { AppDispatch } from "../reducers/types";
 
 // Someone under 18 who pressed "I'm a grown-up" gets the same answer on
@@ -38,9 +39,6 @@ const FAILED = "That didn't work. Check your internet connection, then try again
 // typed was wrong
 const refusedAsPaused = (error: unknown) =>
   (error as { response?: { data?: { paused?: unknown } } } | null)?.response?.data?.paused === true;
-// "A", "A and B", "A, B and C"
-const listed = (names: string[]) =>
-  names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 const whyRefused = (error: unknown) => {
   const message = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
   return typeof message === "string" && message ? message : FAILED;

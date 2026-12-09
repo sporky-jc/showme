@@ -111,6 +111,7 @@ describe("who may pause a family", () => {
     const queue = await as(teacher).queue();
     expect(queue.body[0].familyTag).toMatch(/^Family /);
     expect(queue.body[0]).not.toHaveProperty("mayPause");
+    expect(queue.body[0]).not.toHaveProperty("familyKids");
 
     // Paused by the owner: the teacher can't unpause it, and never sees its id
     const owner = await createOwner();
@@ -130,6 +131,8 @@ describe("who may pause a family", () => {
 
     // The mark on the queue says so
     expect((await as(owner).queue()).body.map((each: { show: string; mayPause?: true }) => [each.show, each.mayPause])).toEqual([["real", true]]);
+    // With the mark: every kid of the family by picked name, oldest first
+    expect((await as(owner).queue()).body[0].familyKids).toEqual(["Brave Otter", "Atlas Fox"]);
     expect((await as(testTeacher).queue()).body.map((each: { show: string; mayPause?: true }) => [each.show, each.mayPause])).toEqual([["test", true]]);
 
     // A sentence outside one's own queue is not found; a family that isn't one's to pause is refused
