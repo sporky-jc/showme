@@ -823,6 +823,21 @@ describe("Login, with the classCodes feature on", () => {
         expect(onHide).not.toHaveBeenCalled();
       });
 
+      // Only the server's "no" takes a name away. A bad connection, a
+      // server fault or "too soon" leave it there to tap again.
+      it.each([
+        ["there is no connection", "offline" as const, "That didn't work. Check your internet connection, then try again."],
+        ["the server has a fault", { status: 500, data: { message: "Something went wrong. Try again." } }, "Something went wrong. Try again."],
+        ["it is too soon to try again", { status: 429, data: { message: "Too many tries. Wait a bit." } }, "Too many tries. Wait a bit."],
+      ])("keeps the name when %s", async (_why, outcome, line) => {
+        renderWays((config) => (config.url === "/auth/tap" ? outcome : device(config)));
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(line);
+        expect(screen.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
+      });
+
       it("comes first when the Welcome page's button asked for the slip", async () => {
         renderWays(device, "/", "slip");
 
