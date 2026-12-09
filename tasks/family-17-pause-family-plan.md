@@ -280,11 +280,11 @@ owner's pick. 17a to 17c need none.
 
 | Step | Pull request | State |
 |---|---|---|
-| 17a every door | #398, draft | Built. Audit C passed (round 2). Waits for the security scan, then the owner's merge |
-| 17b Teacher page, server | #399, draft | Built. Audit C passed. Waits for the security scan, then the owner's merge |
-| 17c pause and unpause | #400, draft | Built on top of 17a and 17b (its diff shows theirs until they merge). Audit C passed (round 2). Waits for the security scan, then the owner's merge. Unpause takes the pause's dated device entries off (the plan said they stay): same for a family, and a later pause shows no name on a long-unused device |
-| 17e kids' and My kids' screens | #401, draft | Built on 17c, with the owner's pick ("Who's writing?" B). Audit C and the accessibility audit passed; their findings fixed. Waits for the security scan, then the owner's merge |
-| 17d Teacher page | #402, draft | Built on 17e, with the owner's picks (card A, paused families B). Audit C passed (round 2); the accessibility audit's findings fixed. Waits for the security scan, then the owner's merge. The queue answer now carries the kids' picked names for a teacher who may pause (the confirm needs them) |
+| 17a every door | #398, draft | Built. Audit C passed (round 2). Security scan: 0 findings. Waits for the owner's merge |
+| 17b Teacher page, server | #399, draft | Built. Audit C passed. Security scan: 0 findings. Waits for the owner's merge |
+| 17c pause and unpause | #400, draft | Built on top of 17a and 17b (its diff shows theirs until they merge). Audit C passed (round 2). Security scan: 0 findings. Waits for the owner's merge. Unpause takes the pause's dated device entries off (the plan said they stay): same for a family, and a later pause shows no name on a long-unused device |
+| 17e kids' and My kids' screens | #401, draft | Built on 17c, with the owner's pick ("Who's writing?" B). Audit C and the accessibility audit passed; their findings fixed. Security scan: 0 findings. Waits for the owner's merge |
+| 17d Teacher page | #402, draft | Built on 17e, with the owner's picks (card A, paused families B). Audit C passed (round 2); the accessibility audit's findings fixed. Security scan: 0 findings. Waits for the owner's merge. The queue answer now carries the kids' picked names for a teacher who may pause (the confirm needs them) |
 
 The 17a tests for the test login's `fresh` are in `classes.test.ts`, and
 17b's tests are in `pausedQueue.test.ts` (the table below names other
