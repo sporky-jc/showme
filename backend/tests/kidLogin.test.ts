@@ -1020,6 +1020,25 @@ describe("a paused family: Yes, it's ours and writing", () => {
     expect((await stored()).devices ?? []).toEqual([]);
   });
 
+  it("leaves no device that still lasts when the whole pause lands as Yes, it's ours is checked", async () => {
+    const { family } = await setUp();
+    const session = sessionOf(await signIn("frog map tent"));
+    // The pause lands after the session check, as the kid is looked up (kidOnly)
+    const exists = Profile.exists.bind(Profile);
+    const spy = vi.spyOn(Profile, "exists").mockImplementationOnce((...args: Parameters<typeof Profile.exists>) => {
+      const found = exists(...args);
+      const then = (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
+        pause(family._id).then(() => found).then(resolve, reject);
+      return { then } as ReturnType<typeof Profile.exists>;
+    });
+
+    const res = await request(app).post("/auth/device").set("Cookie", session).send({});
+    spy.mockRestore();
+
+    refusedAsPaused(res);
+    expect((await stored()).devices ?? []).toEqual([]);
+  });
+
   it("saves and edits nothing for a kid of a paused family, and says why", async () => {
     const { family } = await setUp();
     const session = sessionOf(await signIn("frog map tent"));

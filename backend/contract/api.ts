@@ -527,7 +527,7 @@ export const Families = z.array(Family);
 export const FamilyRoster = z.object({ kids: z.array(FamilyKid) });
 // GET /auth/device: the kids this device knows, for "Who's writing?".
 // `private` kids type their secret words after tapping their name.
-// `oneFamily`: sent only when every kid it lists is of one family, so a
+// `oneFamily`: sent only when every kid it lists who isn't paused is of one family, so a
 // number from the grown-up needs no code there
 export const DeviceKids = z.object({
   // `paused`: the kid's family is paused, so a tap won't work for now

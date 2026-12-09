@@ -600,6 +600,41 @@ describe("a number for a paused family", () => {
     expect((await stored()).devices ?? []).toEqual([]);
   });
 
+  it("keeps the one answer with no code when the pause lands as the device's family is worked out", async () => {
+    const { parent, family } = await setUp();
+    const device = await knownBy([FOX]);
+    const number = await numberFor(parent, family._id, "once", [OTTER]);
+    // The paused families are read, then the family: the mark lands between
+    const find = Class.find.bind(Class);
+    const spy = vi.spyOn(Class, "find").mockImplementationOnce((...args: Parameters<typeof Class.find>) => {
+      const then = (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
+        find(...args).lean().exec().then((families) => Class.updateOne({ _id: family._id }, { $set: { paused: true } }).then(() => families)).then(resolve, reject);
+      return { lean: () => ({ then }) } as never;
+    });
+
+    const res = await useNumber({ number }, device);
+    spy.mockRestore();
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ message: NUMBER_REFUSED });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("keeps a device's own entry when the kid's sessions were ended after the number was used", async () => {
+    const { parent, family } = await setUp();
+    const device = await knownBy([OTTER]);
+    const number = await numberFor(parent, family._id, "ours", [OTTER]);
+    const spy = asTheKidsAreRead(() =>
+      Profile.updateOne({ id: OTTER }, { $set: { "devices.$[].until": PAUSED_DEVICE_DATE }, $inc: { tokenVersion: 1 } })
+    );
+
+    const res = await useNumber({ number, code: CODE }, device);
+    spy.mockRestore();
+
+    expect(res.status).toBe(401);
+    expect((await stored()).devices?.map((each) => each.until)).toEqual([PAUSED_DEVICE_DATE]);
+  });
+
   it("takes no device off a kid's list when the kid's sessions were ended after the number was used", async () => {
     const { parent, family } = await setUp();
     await knownBy([OTTER]);

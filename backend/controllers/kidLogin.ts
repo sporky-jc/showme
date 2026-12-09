@@ -237,11 +237,14 @@ const knowKids = async (
   const kept = entries.slice(0, MAX_DEVICE_KIDS);
   // Keys this device no longer holds come off their kids' lists
   const dropped = [...before.filter((entry) => ids.has(entry.id)), ...entries.slice(MAX_DEVICE_KIDS)];
-  for (const entry of dropped) {
-    await Profile.updateOne({ id: { $eq: entry.id }, role: "kid" }, { $pull: { devices: { keyHash: hashOf(entry.key) } } });
-  }
   const versionOf = new Map(kids.map((kid) => [kid.id, kid.tokenVersion ?? 0]));
   const stillThe = (version: number) => ({ tokenVersion: version === 0 ? { $in: [0, null] } : version });
+  for (const entry of dropped) {
+    // A kid being added again: only at the version read, so a pause that
+    // landed since keeps its entry
+    const still = versionOf.has(entry.id) ? stillThe(versionOf.get(entry.id) ?? 0) : {};
+    await Profile.updateOne({ id: { $eq: entry.id }, role: "kid" as const, ...still }, { $pull: { devices: { keyHash: hashOf(entry.key) } } });
+  }
   const added = new Set<string>();
   // Only the new entries the cookie keeps get onto their kids' lists
   for (const entry of fresh.filter((each) => kept.includes(each))) {
@@ -512,7 +515,7 @@ const familyForNumber = async (req: Request, code: string | undefined) => {
   if (ids.length === 0) return null;
   const kids = await Profile.find({ id: { $in: ids }, role: "kid" }, { id: 1, classId: 1, devices: 1 }).lean();
   const known = kids.filter((kid) => deviceEntry(req, kid));
-  // A paused family's kids don't count, as "Who's writing?" leaves them out
+  // A paused family's kids don't count, as on "Who's writing?"
   const paused = await Class.find({ _id: { $in: known.map((kid) => kid.classId) }, paused: true }, { _id: 1 }).lean();
   const pausedIds = new Set(paused.map((family) => String(family._id)));
   const families = new Set(known.map((kid) => String(kid.classId)).filter((id) => !pausedIds.has(id)));
@@ -532,9 +535,9 @@ export const numberLogin = async (req: Request, res: Response) => {
     if (!body.success || !/^\d{6}$/.test(body.data.number)) return refuse();
     const family = await familyForNumber(req, body.data.code);
     if (!family) return refuse();
-    // With its code, a paused family is told why. With no code the family
-    // is never a paused one (familyForNumber).
-    if (family.paused) return refusePaused(res);
+    // With its code, a paused family is told why. With no code, the one
+    // answer (a pause can land as familyForNumber reads).
+    if (family.paused) return body.data.code ? refusePaused(res) : refuse();
 
     const counted = await Class.findOneAndUpdate(
       { _id: family._id, paused: { $ne: true }, "number.until": { $gt: new Date() }, "number.tries": { $lt: NUMBER_TRIES } },
