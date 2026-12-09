@@ -7,6 +7,7 @@ import {
 } from "../contract/api.js";
 import { Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
+import { REMOVED_KID_ID } from "../models/removedKid.js";
 import { failed, firstProblem } from "../utils/errors.js";
 import { answer } from "../utils/answer.js";
 
@@ -51,7 +52,9 @@ export const getLikes = async (req: Request, res: Response) => {
     if (!me) {
       return res.status(404).json({ message: "User not found" });
     }
-    const sentences = await Sentence.find({ approved: true }, LIKES_FIELDS);
+    // (Never a sentence under the stand-in author, models/removedKid.ts: the
+    // gallery leaves it out too)
+    const sentences = await Sentence.find({ approved: true, GID: { $ne: REMOVED_KID_ID } }, LIKES_FIELDS);
     answer(
       res,
       200,
@@ -90,7 +93,7 @@ const changeLike =
         { _id: id.data, approved: true },
         "GID"
       );
-      if (!sentence) {
+      if (!sentence || sentence.GID === REMOVED_KID_ID) {
         return res.status(404).json({ message: "Sentence not found" });
       }
       if (like && sentence.GID === me.id) {
@@ -103,7 +106,7 @@ const changeLike =
       // removes them, each in one step: two likes at once can't count twice.
       const updated = await Sentence.findOneAndUpdate(
         like
-          ? { _id: id.data, approved: true, GID: { $ne: me.id } }
+          ? { _id: id.data, approved: true, GID: { $nin: [me.id, REMOVED_KID_ID] } }
           : { _id: id.data, approved: true },
         like
           ? { $addToSet: { likedBy: me._id } }

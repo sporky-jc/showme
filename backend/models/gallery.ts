@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { aiHighlightsShown } from "./ownerSettings.js";
+import { notFromRemovedKid } from "./removedKid.js";
 import { Sentence } from "./sentences.js";
 
 // Newest first, to the millisecond. Not sorted by the database: some early
@@ -44,10 +45,11 @@ const filledIn = <T extends Read>(sentence: T) => ({
 // (models/ownerSettings.ts), kept only while they're for the sentence's
 // current words. Hidden, they aren't even read. `withTags` says whether to
 // read them, whatever the owner's switch says: the contract check
-// (scripts/contractChecks.ts) looks at them either way.
+// (scripts/contractChecks.ts) looks at them either way. Never a sentence
+// under the stand-in author (models/removedKid.ts), whatever became of it.
 export const gallerySentences = async (withTags?: boolean) => {
   const showTags = withTags ?? (await aiHighlightsShown());
-  const read = await Sentence.find({ approved: true }, showTags ? "-GID -likedBy +senseTags +taggedShow" : "-GID -likedBy")
+  const read = await Sentence.find({ approved: true, ...notFromRemovedKid }, showTags ? "-GID -likedBy +senseTags +taggedShow" : "-GID -likedBy")
     .populate("author", "firstName lastName -_id")
     .lean<Read[]>();
   // Filled in before the sort: a missing date can't be sorted

@@ -35,6 +35,8 @@ import { withinSendBacks } from "../reviewer/sendBacks.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
+import { REMOVED_KID_ID } from "../models/removedKid.js";
+import { ReviewLine } from "../models/reviewLine.js";
 import Class from "../models/class.js";
 import { familyTag } from "../utils/kidWords.js";
 import { familiesMayPause } from "../utils/whoMayPause.js";
@@ -547,7 +549,8 @@ export const updatePendingApprovalSentences = async (
       createdAt: 1,
       show: 1,
       author: 1,
-    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId }>();
+      GID: 1,
+    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId; GID?: string }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
     }
@@ -571,10 +574,32 @@ export const updatePendingApprovalSentences = async (
       return res.status(409).json({ message: REVIEW_STALE });
     }
 
+    // A removed kid's sentence, kept under the stand-in author until a
+    // teacher has looked (models/removedKid.ts): either decision deletes it
+    // and the reviewer's records of it, so nothing of the kid's is left. One
+    // delete, matching what was just read.
+    if (stored.GID === REMOVED_KID_ID) {
+      const { deletedCount } = await Sentence.collection.deleteOne({
+        _id: new Types.ObjectId(sentence._id),
+        GID: REMOVED_KID_ID,
+        approved: false,
+        toRedo: false,
+        createdAt: stored.createdAt ?? { $exists: false },
+        show: stored.show,
+      });
+      if (deletedCount === 0) {
+        return res.status(409).json({ message: REVIEW_STALE });
+      }
+      await forgetReviewOf(new Types.ObjectId(sentence._id));
+      return answer(res, 201, ReviewQueue, await reviewQueueFor(req.userId));
+    }
+
     // One write, matching the stored date and words exactly as read, then
-    // the decision's record for the shadow report (models/sentenceWrites.ts)
+    // the decision's record for the shadow report (models/sentenceWrites.ts).
+    // The author is matched too: a sentence that moved to the stand-in
+    // author since it was read isn't decided this way.
     const saved = await saveDecision({ _id: sentence._id, createdAt: stored.createdAt, show: stored.show }, status, tip, {
-      only: isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {},
+      only: { ...(isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {}), ...(stored.author ? { author: stored.author } : {}) },
       onRecordError: (error) => logger.warn(`Could not record a teacher's decision: ${messageOf(error)}`, { sentence: sentence._id }),
     });
     if (!saved) {
@@ -588,6 +613,15 @@ export const updatePendingApprovalSentences = async (
     // 500, not 409: the page reads 409 as "changed or already reviewed"
     failed(res, error);
   }
+};
+
+// Delete the reviewer's records of a sentence: its suggestions, the
+// teachers' decisions, and its place in the review line. Each holds a copy
+// of the words, or a scrambled one.
+export const forgetReviewOf = async (sentence: Types.ObjectId) => {
+  await ReviewSuggestion.deleteMany({ sentence: { $eq: sentence } });
+  await ReviewDecision.deleteMany({ sentence: { $eq: sentence } });
+  await ReviewLine.deleteMany({ sentence: { $eq: sentence } });
 };
 
 // fetch approved sentences from database
@@ -615,12 +649,13 @@ export const RECENT_DECISIONS = 50;
 // test admin sees only test accounts' decisions, a real teacher everyone's
 // but theirs. Sentences decided before decisions were dated have no
 // decidedAt; the database puts those after every dated one, newest written
-// first among themselves.
+// first among themselves. Never a sentence under the stand-in author
+// (models/removedKid.ts): it has no decision to take back.
 const recentDecisionsFor = (adminId: string | undefined) =>
   Sentence.find(
     {
       $or: [{ approved: true }, { toRedo: true }],
-      GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES },
+      GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, $ne: REMOVED_KID_ID },
     },
     "-GID -likedBy"
   )
@@ -661,10 +696,14 @@ export const undoDecision = async (req: Request, res: Response) => {
     // updatePendingApprovalSentences: some early dates are text)
     const stored = await Sentence.findOne(
       { _id: { $eq: id }, ...testOnly },
-      { approved: 1, toRedo: 1, createdAt: 1, show: 1, author: 1 }
-    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId }>();
+      { approved: 1, toRedo: 1, createdAt: 1, show: 1, author: 1, GID: 1 }
+    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId; GID?: string }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
+    }
+    // Nothing under the stand-in author is taken back (models/removedKid.ts)
+    if (stored.GID === REMOVED_KID_ID) {
+      return res.status(409).json({ message: UNDO_STALE });
     }
 
     // Only the decision the teacher's page showed, on the words it showed: a
