@@ -133,7 +133,7 @@ describe("a local model that keeps failing on the words", () => {
   });
 });
 
-describe("step 2: both worried, but nothing else did: play, or not real (idea 3)", () => {
+describe("step 2: both worried, but nothing else did: asked if it is real (idea 3)", () => {
   const both = { welfare: { first: "yes" as const, second: "yes" as const } };
   it("asks both models the narrower question first", () => {
     expect(decide(allIn(both))).toEqual({ step: "ask-real-risk" });
@@ -151,16 +151,13 @@ describe("step 2: both worried, but nothing else did: play, or not real (idea 3)
   it("is a teacher's when either model says 'real'", () => {
     expect(decide(allIn({ ...both, realRisk: { first: "real", second: "not-real" } }))).toEqual({ step: "teacher", because: "worry" });
   });
-  it("treats play as no worry without asking: 'Dad hit me with a snowball'", () => {
-    expect(decide(allIn({ ...both, playPhrase: true }))).toEqual({ step: "approve", tip: "great", teacher: "review" });
-  });
   it("never clears a worry when the rules held anything, or the safety model worried too", () => {
-    const cleared = { ...both, realRisk: { first: "not-real", second: "not-real" } as const, playPhrase: true };
+    const cleared = { ...both, realRisk: { first: "not-real", second: "not-real" } as const };
     expect(decide(allIn({ ...cleared, rules: hold("worrying", "sensitive-words") }))).toEqual({ step: "teacher", because: "worry" });
     expect(decide(allIn({ ...cleared, safety: "unsafe" }))).toEqual({ step: "teacher", because: "worry" });
   });
   it("still goes through the gallery and writing checks once cleared", () => {
-    expect(decide(allIn({ ...both, playPhrase: true, checklist: saying({ shows: "no", detail: "hear" }) }))).toEqual({
+    expect(decide(allIn({ ...both, realRisk: { first: "not-real", second: "not-real" }, checklist: saying({ shows: "no", detail: "hear" }) }))).toEqual({
       step: "send-back",
       tip: "hear",
       check: "shows",

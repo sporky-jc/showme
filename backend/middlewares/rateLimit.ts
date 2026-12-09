@@ -265,10 +265,12 @@ export const classesRateLimit = rateLimit({
   validate: { xForwardedForHeader: false, forwardedHeader: false },
 });
 
-// Scribbles' worker on the VM (POST /worker/work and /worker/answers): a
-// worker asks for a batch, then posts each sentence's answers, so a busy
-// one makes well under this. Counted per address, before the key is
-// checked, so it also slows anyone guessing the key.
+// Scribbles' worker on the VM (POST /worker/work, /worker/answers and
+// /worker/release): a worker asks for a batch, then posts each sentence's
+// answers, so a busy one makes well under this. Counted per address, and
+// only after the key is checked (routes/routes.ts), so calls without the
+// key can't use it up. The key is long and random (workerKey.ts): guessing
+// it needs no slowing.
 export const WORKER_REQUESTS_PER_MINUTE = 240;
 export const workerRateLimitStore = new MemoryStore();
 

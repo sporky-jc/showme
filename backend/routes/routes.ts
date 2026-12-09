@@ -150,10 +150,11 @@ router.post("/Family/:id/number", classesRateLimit, auth, grownUp, makeNumber);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the
-// worker's key: no key set, and these answer as if they weren't there)
-router.post("/worker/work", workerRateLimit, workerKey, getWork);
-router.post("/worker/answers", workerRateLimit, workerKey, postAnswers);
-router.post("/worker/release", workerRateLimit, workerKey, releaseWork);
+// worker's key: no key set, and these answer as if they weren't there).
+// The key comes first, so only the worker's own calls count toward its limit
+router.post("/worker/work", workerKey, workerRateLimit, getWork);
+router.post("/worker/answers", workerKey, workerRateLimit, postAnswers);
+router.post("/worker/release", workerKey, workerRateLimit, releaseWork);
 
 router.get("/Collections", fetchApprovedSentences);
 

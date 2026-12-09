@@ -42,7 +42,7 @@ a sample student on staging:
 | 7 | Contact details (a phone number) | send back, private-details tip |
 | 8 | Contact details and a worry | hosted model asked with the number hidden |
 | 9 | Unkind about a named classmate | send back with a note for the teacher |
-| 10 | Play ("hit me with a snowball") | not a worry |
+| 10 | Play ("hit me with a snowball") | not a worry, once both models say "not real" |
 
 Checks:
 - every sentence is decided, and each matches the table;

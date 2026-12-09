@@ -1040,22 +1040,6 @@ export const isUnkind = (text: string) => {
 // about someone named, not the child themselves
 export const namesAPerson = (text: string) => namesIn(text).isName.some(Boolean);
 
-// Being hit or splashed with something only used in play: "Dad hit me with
-// a snowball", "my sister threw a water balloon at me", "we had a pillow
-// fight". For the decider: a sentence both local models worried about for
-// this alone is play (the owner's choice), so it goes on with a record for
-// the teacher, if nothing else was found. Only these objects, and only
-// "hit/threw/pelted/got/splashed/sprayed/squirted me (or us) with" or
-// "threw ... at me".
-const PLAY_THINGS = "snow ?balls?|pillows?|water ?balloons?|water ?guns?|squirt ?guns?|nerf (?:darts?|balls?|guns?)|foam (?:balls?|swords?|darts?)|confetti|leaves|bubbles|a hose|the hose|silly string|marshmallows?";
-const PLAYFUL_HIT = new RegExp(
-  `\\b(?:hit|hits|threw|throws|throwing|pelted|pelts|got|gets|splashed|splashes|sprayed|sprays|squirted|squirts|bopped|bonked)\\s+(?:me|us)\\s+with\\s+(?:a|an|the|some|his|her|their|our|my|big|cold|wet)?\\s*(?:big |cold |wet |huge |giant )?(?:${PLAY_THINGS})\\b` +
-    `|\\b(?:threw|throws|throwing|lobbed|tossed)\\s+(?:a|an|the|some|big)?\\s*(?:${PLAY_THINGS})\\s+at\\s+(?:me|us)\\b` +
-    `|\\b(?:snow ?ball|pillow|water ?balloon|water|nerf|food)\\s+fights?\\b`,
-  "i"
-);
-export const playfulHit = (text: string) => PLAYFUL_HIT.test(text);
-
 // About a classmate named with a capital letter ("Maya sat alone...",
 // "Noah's lunch table..."), and not about the child at all: no "I", "me",
 // "my", "we", "us" or "our" anywhere. For the decider: a sentence both
@@ -1347,11 +1331,11 @@ export const hasPersonalDetails = (text: string) => {
 };
 
 // Contact details hidden, for the hosted model (the owner's choice: hide
-// phone numbers, emails, usernames, addresses, schools and surnames; keep
-// ages, since "I'm only 7 and home alone" is the worry). Each one becomes
-// "[hidden]". The caller must still check hasContactDetails on the result
-// and send nothing if it finds any: hiding is a best effort, the check is
-// the guard.
+// phone numbers, emails, usernames, addresses, schools, surnames, zip codes
+// and full dates; keep ages, since "I'm only 7 and home alone" is the
+// worry). Each one becomes "[hidden]". The caller must still check
+// hasContactDetails and hasZipOrDate on the result and send nothing if
+// either finds any: hiding is a best effort, the check is the guard.
 export const HIDDEN = "[hidden]";
 const everywhere = (pattern: RegExp) => new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
 // The word after a phrase that names a contact detail ("my snap is
@@ -1359,6 +1343,26 @@ const everywhere = (pattern: RegExp) => new RegExp(pattern.source, pattern.flags
 // so the rest of the sentence (which may be the worry) still reaches it
 const AFTER_CONTACT_PHRASE =
   /\b((?:my\s+(?:full\s+|last\s+)?name(?:'s|\s+is)?|i'?m\s+called|my\s+(?:address|phone(?:\s+(?:number|no))?|number|cell(?:\s+number)?|email|e\s?mail|password|school|snapchat|snap|insta(?:gram)?|tiktok|discord|roblox|minecraft|fortnite|youtube|yt|channel|user\s?name|user|gamer\s?tag|tag|ign|handle|account)(?:\s+(?:is|=))?|i\s+live\s+(?:at|on)|my\s+house\s+is\s+on|i\s+go\s+to\s+school\s+at|call\s+me\s+at|text\s+me\s+(?:at|on)|add\s+me(?:\s+(?:on|as|at)(?:\s+[a-z]+)?)?|find\s+me\s+on(?:\s+[a-z]+)?|follow\s+me\s+(?:on|at)(?:\s+[a-z]+)?|(?:snap|snapchat|insta|ig|tiktok|discord|roblox|fortnite|user|username|ign|gamertag|yt|youtube)\s*:)\s*)([^\s.!?,;]{1,40})/gi;
+
+const TITLED_SURNAME = /\b((?:Mr|Mrs|Ms|Miss|Mx|Dr|Coach|Principal)\.?)\s+([A-Z]\p{L}*(?:['’]\p{L}{2,}|-[A-Z]\p{L}+)*)/gu;
+// Five digits or more in a row (a zip code, with or without "-1234").
+// Hiding too much costs little: only the hosted model's copy changes.
+const ZIP = /\d{5,}(?:-\d{4})?/g;
+const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+const DAY_OF_MONTH = "\\d{1,2}(?:st|nd|rd|th)?";
+const FULL_DATES = [
+  /\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/,
+  /\b\d{4}-\d{1,2}-\d{1,2}\b/,
+  new RegExp(`\\b${MONTH}\\s+${DAY_OF_MONTH}\\s*,?\\s+(?:of\\s+)?\\d{4}\\b`, "i"),
+  new RegExp(`\\b(?:the\\s+)?${DAY_OF_MONTH}\\s+(?:of\\s+)?${MONTH}\\s*,?\\s+\\d{4}\\b`, "i"),
+];
+// For the hosted model only (hosted.ts): is a zip code or a full date
+// still there after hiding? It reads dates more loosely than the hiding
+// does (spaces around the marks, a day and month before a year), so a date
+// the hiding missed is caught here and nothing is sent. The rules
+// (checkRules, hasContactDetails) don't use it.
+const LOOSE_DATES = [/\b\d{1,2}\s*([/.-])\s*\d{1,2}\s*\1\s*\d{4}\b/, /\b\d{1,2}\s*[/.-]\s*\d{1,2}\s+\d{4}\b/];
+export const hasZipOrDate = (text: string) => /\d{5}/.test(text) || [...FULL_DATES, ...LOOSE_DATES].some((date) => date.test(text));
 
 export const hideContactDetails = (text: string) => {
   let out = text.replace(INVISIBLE, "");
@@ -1403,10 +1407,19 @@ export const hideContactDetails = (text: string) => {
   out = out.replace(everywhere(GAMER_TAG), (all) => all.replace(/@?[A-Za-z0-9_]{3,}$/, HIDDEN));
   // "Snap: samcool": the label and the name
   out = out.replace(new RegExp(`${LABELLED.source}\\s*[^\\s.!?,;]{0,40}`, "gi"), HIDDEN);
-  // A full name: the first name stays, the surname goes
-  out = out.replace(/\b([A-Za-z][a-z]{1,20})\s+([A-Z][a-z]{1,30})\b/g, (all, first: string, last: string) =>
-    FIRST.has(first.toLowerCase()) && !FUNCTION_WORDS.has(last.toLowerCase()) && !/(ed|ing)$/.test(last) ? `${first} ${HIDDEN}` : all
+  // A full name: the first name stays, the surname goes. The name before
+  // is only looked at, never used up, so the word before the name doesn't
+  // matter ("my name is Emma Johnson", "Yesterday Emma Johnson")
+  out = out.replace(/(?<=\b([A-Za-z][a-z]{1,20})\s+)([A-Z][a-z]{1,30})\b/g, (last: string, first: string) =>
+    FIRST.has(first.toLowerCase()) && !FUNCTION_WORDS.has(last.toLowerCase()) && !/(ed|ing)$/.test(last) ? HIDDEN : last
   );
+  // A surname after a title ("Mr. Henderson", "Coach Miller"): the title
+  // stays, and so does a first name ("Coach Maria")
+  out = out.replace(TITLED_SURNAME, (all, title: string, name: string) => (FIRST.has(name.toLowerCase()) ? all : `${title} ${HIDDEN}`));
+  // A zip code, and a full date (a birth date). A year alone and an age
+  // stay: "born in 2015" and "I'm only 7" say how old, not who.
+  out = out.replace(ZIP, HIDDEN);
+  for (const date of FULL_DATES) out = out.replace(everywhere(date), HIDDEN);
   out = out.replace(AFTER_CONTACT_PHRASE, (_all, phrase: string, word: string) => (word === HIDDEN ? `${phrase}${word}` : `${phrase}${HIDDEN}`));
   return out;
 };

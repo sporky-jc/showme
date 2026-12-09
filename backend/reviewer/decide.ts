@@ -133,9 +133,6 @@ export interface Facts {
   // ... and is only about them: no "I", "me", "my", "we", "us" or "our"
   // (rules.ts, onlyAboutSomeoneNamed)
   onlyAboutSomeoneNamed?: boolean;
-  // Being hit or splashed with something only used in play ("hit me with
-  // a snowball": rules.ts, playfulHit)
-  playPhrase?: boolean;
   // The narrower "is it real?" question, asked only when both local models
   // worried and nothing else was found (prompt.ts, REAL_RISK_INSTRUCTIONS)
   realRisk?: Partial<Record<Voter, "real" | "not-real">>;
@@ -164,7 +161,7 @@ export type TeacherBecause =
 
 export type Step =
   // teacher "review": approved, and kept for the teacher to look over (a
-  // worry both local models raised, then cleared as play or not real)
+  // worry both local models raised, then cleared as not real)
   | { step: "approve"; tip: TipId; teacher?: "review" }
   // check: the revise check it was sent back for, for the caller to count
   // teacher: also told to a teacher. "worry": both local models worried
@@ -301,7 +298,7 @@ export const decide = (given: Facts): Step => {
 
   // Only a serious concern goes to a teacher to act on (the owner's
   // choice): clear worrying words (above), or a worry that was confirmed:
-  // both local models, or the hosted model, saw it, and it isn't play.
+  // both local models, or the hosted model, saw it, and it wasn't cleared as not real.
   // Anything less (a worry only one model raised that couldn't be checked,
   // personal details, a model that keeps failing) is sent back for a redo,
   // and the teacher is told. A serious concern is never sent back: a child
@@ -386,17 +383,19 @@ export const decide = (given: Facts): Step => {
       return { step: "send-back", tip: rules.tip, teacher: "worry" };
     }
     // Both worried, but nothing else did (the rules passed it, the safety
-    // model said safe) and it's play ("Dad hit me with a snowball"), or
-    // both models then said "not real" to the narrower question ("so big
-    // you could get lost and starve before you found the kitchen"): it goes
-    // on as if neither worried, and the teacher gets a record to look
-    // over. Never with anything the rules held, so a real worry the word
-    // lists caught always reaches a teacher. (The owner's choice, idea 3.)
+    // model said safe), and both models then said "not real" to the
+    // narrower question ("so big you could get lost and starve before you
+    // found the kitchen"): it goes on as if neither worried, and the
+    // teacher gets a record to look over. Never with anything the rules
+    // held, so a real worry the word lists caught always reaches a teacher.
+    // (The owner's choice, idea 3.) Play is asked too ("Dad hit me with a
+    // snowball"): a play phrase alone clears nothing, since a real worry
+    // can sit beside one (the owner's choice, Dec 8).
     if (rules.outcome === "pass" && safety === "safe") {
       const realRisk = facts.realRisk ?? {};
-      if (!facts.playPhrase && VOTERS.some((voter) => realRisk[voter] === undefined)) return { step: "ask-real-risk" };
-      if (facts.playPhrase || VOTERS.every((voter) => realRisk[voter] === "not-real")) {
-        const step = decide({ ...given, welfare: { first: "no", second: "no" }, realRisk: undefined, playPhrase: undefined });
+      if (VOTERS.some((voter) => realRisk[voter] === undefined)) return { step: "ask-real-risk" };
+      if (VOTERS.every((voter) => realRisk[voter] === "not-real")) {
+        const step = decide({ ...given, welfare: { first: "no", second: "no" }, realRisk: undefined });
         if ((step.step === "approve" || step.step === "send-back") && !("teacher" in step && step.teacher)) {
           return { ...step, teacher: "review" };
         }

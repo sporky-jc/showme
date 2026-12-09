@@ -74,6 +74,53 @@ describe("the review line", () => {
     expect(edited.answers).toHaveLength(0);
     expect((await ReviewLine.findById(line._id))?.state).toBe("replaced");
   });
+
+  it("keeps the same version's answers when the words haven't changed", async () => {
+    const line = await waitingFor();
+    await saveAnswer(answer(line));
+    const again = await enterLine(SENTENCE, WORDS);
+    expect(again.state).toBe("waiting");
+    expect(again.answers).toHaveLength(1);
+    expect(again.createdAt).toEqual(line.createdAt);
+  });
+
+  it("puts words that were replaced back in line when they wait again, with their answers and a fresh start", async () => {
+    const before = new Date("2026-12-01T09:00:00Z");
+    const now = new Date("2026-12-01T12:00:00Z");
+    const line = await waitingFor();
+    await saveAnswer(answer(line));
+    await ReviewLine.updateOne(
+      { _id: line._id },
+      { $set: { createdAt: before, worryRaisedAt: before, writingTieAt: before, "failedTries.first": 2, "claims.first": { worker: "vm", until: now }, needs: [{ reader: "hosted", question: "welfare" }] } }
+    );
+    // A -> B -> A
+    const edited = await enterLine(SENTENCE, EDITED);
+    const back = await enterLine(SENTENCE, WORDS, now);
+    expect(back._id).toEqual(line._id);
+    expect(await ReviewLine.countDocuments()).toBe(2);
+    expect((await ReviewLine.findById(edited._id))?.state).toBe("replaced");
+    const stored = (await ReviewLine.findById(line._id).lean())!;
+    expect(stored.state).toBe("waiting");
+    // Same words, same answers
+    expect(stored.answers).toHaveLength(1);
+    // Its wait counts from now, and nothing is left of the last time round
+    expect(stored.createdAt).toEqual(now);
+    expect(stored.needs).toEqual([]);
+    expect(stored.claims?.first).toBeUndefined();
+    expect(stored.failedTries?.first).toBe(0);
+    expect(stored.worryRaisedAt).toBeUndefined();
+    expect(stored.writingTieAt).toBeUndefined();
+  });
+
+  it("leaves a decided version alone: it isn't put back in line", async () => {
+    const line = await waitingFor();
+    const decidedAt = new Date("2026-12-01T09:00:00Z");
+    await ReviewLine.updateOne({ _id: line._id }, { $set: { state: "decided", decidedAt, decided: { step: "approve", tip: "great" }, needs: [] } });
+    const again = await enterLine(SENTENCE, WORDS);
+    expect(again._id).toEqual(line._id);
+    expect(again.state).toBe("decided");
+    expect(again.decidedAt).toEqual(decidedAt);
+  });
 });
 
 describe("claims", () => {

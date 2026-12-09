@@ -12,6 +12,17 @@ describe("a simile", () => {
     "The mouse was as quick as lightning.",
     "The wind sounded like a whistle.",
     "She ran like the wind past the traps.",
+    "The pond looked like glass.",
+    "My fingers were as cold as ice.",
+    "He ran as fast as a cheetah past the traps.",
+    "The line was as long as a bus.",
+    "My blanket is soft like the snow.",
+    "I threw it like a rocket.",
+    "Like a rocket, I zoomed down the hill.",
+    "It went like a rocket.",
+    "It was just like a dream.",
+    "The giant like a mountain stood over us.",
+    "He ran as fast as he could, as quick as lightning.",
   ])("is found in %s", (show) => {
     expect(hasSimile(show)).toBe(true);
   });
@@ -21,6 +32,25 @@ describe("a simile", () => {
     "He moved quickly past all of the traps.",
     "The soup was lava that turned my tongue into a burning desert.",
     "We like it when it snows.",
+    // "like" as the verb, with a thing after it
+    "I like the snow because it is cold.",
+    "We would like a dog.",
+    "I'd like some hot cocoa.",
+    "They don't like the cold.",
+    "Do you like my hat?",
+    "I dont like the cold.",
+    "I don’t like the cold.",
+    "Id like some cocoa.",
+    "I'll like the new school.",
+    "Does he like the snow?",
+    "I LIKE THE SNOW.",
+    "He ran as fast as  he could.",
+    // "as ... as" that compares nothing
+    "He ran as fast as he could past the traps.",
+    "As soon as the bell rang, we ran outside.",
+    "You can stay as long as you want.",
+    "I ate as much as possible.",
+    "I ran as far as I could.",
   ])("isn't found in %s", (show) => {
     expect(hasSimile(show)).toBe(false);
   });
