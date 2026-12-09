@@ -44,8 +44,21 @@ describe("the worker's key", () => {
     expect(JSON.stringify(res.body)).not.toContain("Clothes");
   });
 
-  it("limits how often anyone can call, with or without the key, so guessing it is slow", async () => {
-    for (let i = 0; i < WORKER_REQUESTS_PER_MINUTE; i++) await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 1 }, "x".repeat(40));
+  it.each([
+    ["/worker/work", { reader: "first", worker: "vm", limit: 1 }],
+    ["/worker/answers", {}],
+    ["/worker/release", { worker: "vm" }],
+  ])("doesn't count calls to %s without the key against the worker's limit", async (path, body) => {
+    for (let i = 0; i < WORKER_REQUESTS_PER_MINUTE; i++) {
+      expect((await asWorker(path, body, "x".repeat(40))).status).toBe(404);
+    }
+    expect((await asWorker(path, body)).status).toBe(200);
+  });
+
+  it("limits how often the worker itself can call", async () => {
+    for (let i = 0; i < WORKER_REQUESTS_PER_MINUTE; i++) {
+      expect((await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 1 })).status).toBe(200);
+    }
     expect((await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 1 })).status).toBe(429);
   });
 
