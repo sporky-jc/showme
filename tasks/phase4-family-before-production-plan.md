@@ -261,19 +261,20 @@ for after 5:30pm PT or a weekend.
 | C, F | `code-reviewer`, medium | 1 important (kept words that are empty showed the notice), 3 nits, 1 older | All fixed. Round 2 (fixes only): pass, 3 nits; 2 taken, 1 is a choice for the owner in #396 (an emptied box stays empty on the next open) |
 | F's screen | `accessibility-auditor`, the built page | 0 important, 4 nits, 3 older (the small logo link, button edges in forced colors, no contrast check for the edge on yellow) | 3 nits taken and the contrast check added. Not checked: a real screen reader's speech |
 
+| C, G2 | `code-reviewer`, high; then round 2, fixes only | Round 1: 1 important (two first test logins at once could still answer 500 with the real databases' index order, and the new test didn't make the race happen), 4 nits, 5 older. Round 2: pass, 2 nits | Fixed: the test login tries once more, with tests; the contract check no longer builds indexes. The older ones are in #397 for the owner |
+| Scans | Claude Security, "scan changes" at low, on the owner's words ("I understand they take a while and use a lot of tokens") | A, B, C and G2: 0 findings each, verified | Results are in #392, #393, #394 and #397 |
+
 ## Where it stands (9 December)
 
-- Merged into `staging` on 9 December, on the owner's ask ("merge #390,
-  #391, #395 and #396 into staging"): #390 (G1), #391 (E), #395 (D),
-  #396 (F). Nothing promoted to production.
-- Draft until their scans: #392 (A), #393 (B), #394 (C; it sits on #393,
-  so merge #393 first).
-- Scans due, with the owner's words on time and tokens: A, B and C now;
-  G2 when built.
-- The owner's two `check-contract` runs (9 December, after #390): "Ids
-  held by more than one profile: 0" and everything fits, on both
-  databases. So A has no old sentence to deal with, and G2 is built:
-  #397, draft, in its code audit, scan due.
+- Merged into `staging` on the owner's asks: #390 (G1), #391 (E), #395
+  (D), #396 (F), #392 (A), #393 (B), #394 (C). Nothing promoted to
+  production.
+- The owner's two `check-contract` runs (after #390): "Ids held by more
+  than one profile: 0" and everything fits, on both databases.
+- Ready, waiting for a merge ask: #397 (G2). Before it is promoted, the
+  owner runs `npm run check:contract:production` once more.
+- Part 1 ends with #397. Part 2 (tasks 17, 18, 20, 10, 19) is next, one
+  task at a time, each with its own plan, audits and OK.
 
 ## The owner's OKs
 
