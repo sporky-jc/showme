@@ -156,7 +156,8 @@ Files: `backend/models/profile.ts`, `backend/models/gallery.ts`,
 - **A test kid's sentence is never kept** (it would land in the real
   queue, where the test teacher can't see it). It is deleted.
 - **A sweep** for the timed step: delete any stand-in sentence that is
-  no longer waiting, with its records.
+  no longer waiting, with its records, and any reviewer record whose
+  sentence is gone.
 - Tests search every collection, by the kid's ids and by their words,
   for anything left; stop the carry-out after each step and run it
   again; and run a save, a like, a decision, an add and a cancel in the
@@ -354,6 +355,7 @@ Files: `client/src/pages/MyKids.tsx` and its test, the API client.
 
 | 2 | A (fixes only) | 1 / 5 / 0. Six of nine fixed outright, three partly. Important and new: after a stop once the profile was gone, nothing found the last sweep again; the list write hung on the count; an account's deletion could drop a list with work left. Nits: "milliseconds" was a promise the code can't keep; a claimed grown-up could sign in again with Google; the reviewer's caller of the decision write; a past date left showing; where the account's date sits. | All taken: the "to finish" list holds both ids and is work the timed step takes up by itself; the kid is always listed, the count only lowered above 0; a family goes only with an empty list; the missing-author window is stated as it is; sign-in and `/Family` read the claim; the author match is an extra; the date is cleared; the date sits on each family. These last fixes were not audited again (the playbook stops at two rounds); Audit C at high reads the built code. |
 | 1 | B (mockup: three My kids layouts) | Shared: the ask said "Old badges stop working" while the wait said "nothing changes"; no ask said the press can be undone. A: the kid's wait sat at the foot of a long card; Remove sat close under the checkbox. B: delete had no heading; a waiting kid's card hid its buttons; "Leaving on" was vague. C: remove and delete buttons side by side; one shared date; no sign on the kid's card. Pick: A with three changes. | A fourth layout, D, drawn from the pick: the kid's wait at the top of the card, coral "Keep" buttons, Remove under a dashed line, delete in its own "Leaving Show ME" part. Words made true: badges stop working when the 7 days are up, and "You can change your mind until then." All four go to the owner. |
+| 1 | C on 18a (#407, high) | 1 / 9 / 2. Important: the route's author match had no test of its own. Nits: the stand-in's delete matched the id but not the author; the records helper sat in a controller; thin spots in the tests. For 18b: the move must set author and id in one write and leave the reviewer's marks as they are; reviewer records can be left with no sentence. | A test through `PATCH /Admin` that fails without the match; the delete matches the author; the helper moved to `models/`; tests made stronger. 18b takes the rest: one write for the move, and a sweep of records with no sentence. |
 
 ## The owner's OKs
 
