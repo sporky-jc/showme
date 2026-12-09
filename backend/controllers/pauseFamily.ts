@@ -113,7 +113,7 @@ export const unpauseFamily = async (req: Request, res: Response) => {
     if (!(await mayPauseAtAll(req.userId))) return res.status(403).json({ message: NOT_YOURS_TO_PAUSE });
     const body = UnpauseBody.safeParse(req.body ?? {});
     if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
-    const family = await Class.findById(body.data.family, { paused: 1 }).lean();
+    const family = await Class.findOne({ _id: { $eq: new Types.ObjectId(body.data.family) } }, { paused: 1 }).lean();
     if (!family) return res.status(404).json({ message: NO_FAMILY_TO_PAUSE });
     if (!(await familiesMayPause(req.userId, [family._id])).has(String(family._id))) {
       return res.status(403).json({ message: NOT_YOURS_TO_PAUSE });
