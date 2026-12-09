@@ -91,7 +91,9 @@ mark can never sit with nothing to act on it.
   comes back without it.
 - **An ordinary decision also matches the author** it read, so a
   decision that lands just as a sentence moves to the stand-in changes
-  nothing and the page gets its usual "this changed" answer.
+  nothing and the page gets its usual "this changed" answer. The author
+  is an extra the Teacher page's routes pass in; the reviewer's own
+  caller of the same write is not touched.
 - A stand-in's sentence shows on the Teacher page even if its family was
   paused: the stand-in has no family, and the owner needs to see it.
 - No file in `backend/reviewer/` or `backend/tagger/` changes.
@@ -103,8 +105,11 @@ Files: `backend/models/profile.ts`, `backend/models/gallery.ts`,
 ### 18b. Carry out a kid's removal (server; nothing calls it yet)
 
 - **Fields:** on a kid's profile, the date the removal is due and a
-  claim mark (when a run took it up). On the family, a short list of
-  kids whose place has been freed and whose profile is not yet gone.
+  claim mark (when a run took it up). On the family, a short "to
+  finish" list: kids whose place has been freed and whose last sweep
+  isn't done. Each entry holds both of the kid's ids (the profile's, for
+  likes; the app-made one, for sentences), so the work can go on after
+  the profile is gone.
 - **Claim first.** One update takes a kid whose date has passed and who
   isn't claimed (or whose claim is over 15 minutes old, so a run that
   died is taken up again). Once claimed, a removal only goes forward:
@@ -130,16 +135,24 @@ Files: `backend/models/profile.ts`, `backend/models/gallery.ts`,
      every sentence still under the kid, then those sentences.
   5. Take the kid's likes off every sentence.
   6. Delete the kid's hosted-use count.
-  7. Free the place: one update on the family that lowers the count and
-     writes the kid on the freed list, only if the kid isn't on it yet
-     and the count is above 0. (A family from before counts is counted
-     first.)
+  7. Free the place: one update on the family, only if the kid isn't on
+     the "to finish" list yet. It always writes the kid on the list, and
+     lowers the count only if the count is above 0. (A family from
+     before counts is counted first.)
   8. Delete the profile.
-  9. Do steps 3 to 5 once more, by the kid's ids read before the delete.
-     A save or a like that was already under way when the kid was signed
-     out can land late; this sweeps it. So a sentence can be without an
-     author for a few milliseconds at most, never for longer.
-  10. Take the kid off the family's freed list.
+  9. Do steps 3 to 5 once more, by the ids on the list. A save or a like
+     that was already under way when the kid was signed out can land
+     late; this sweeps it.
+  10. On the next run, sweep once more, then take the kid off the list.
+- **The "to finish" list is work of its own.** The timed step also
+  takes up every family whose list isn't empty and does steps 9 and 10
+  for each entry, with no claim needed (both are safe to repeat). So a
+  stop after the profile is gone is still finished.
+- **What is true about a missing author:** a late save can leave a
+  sentence with no author, almost always for under a second, and at
+  most until the next run (5 minutes). Pages could answer with an error
+  for that sentence's readers in that time. Stopping it fully would
+  need a change to how every save works, which is not in this task.
 - **A test kid's sentence is never kept** (it would land in the real
   queue, where the test teacher can't see it). It is deleted.
 - **A sweep** for the timed step: delete any stand-in sentence that is
@@ -161,24 +174,28 @@ Files: a new `backend/controllers/removeKid.ts`,
 - **Never** for an admin or the site's owner, checked here again in case
   that changed during the wait. **Never** for a grown-up who has
   sentences of their own (choice 10): the step leaves the account as it
-  is and logs a count for the owner.
+  is, clears its date so My kids stops showing a wait, and logs a count
+  for the owner.
 - **The carry-out**, safe to run twice:
   1. Claim the account and end the grown-up's sign-ins in the same
      update. From here every `/Family` route refuses them, so no new
      family or kid can appear halfway.
   2. Carry out 18b for every kid of every family they own.
-  3. Delete each family, only when no profile still belongs to it. If
-     one does, stop; the next run goes on.
+  3. Delete each family, only when no profile still belongs to it and
+     its "to finish" list is empty. If not, stop; the next run goes on.
   4. Take the grown-up's likes off every sentence.
   5. Write the 30-day record (not for a test account).
-  6. Delete the grown-up's profile.
+  6. Delete the grown-up's profile, then take their likes off once
+     more.
+- **A claimed account can't get back in:** Google sign-in refuses it,
+  and the `/Family` refusal reads the claim, not only the session.
 - Tests search every collection by the grown-up's profile id, Google id
   and email; one end-to-end test signs up, deletes, and is refused at
   sign-up.
 
 Files: `backend/controllers/removeKid.ts`,
-`backend/controllers/classes.ts`, `backend/models/profile.ts`,
-`backend/tests/`.
+`backend/controllers/classes.ts`, `backend/controllers/auth.ts`,
+`backend/models/profile.ts`, `backend/tests/`.
 
 ### 18d. Mark, cancel, and the timed step (server)
 
@@ -193,9 +210,10 @@ Files: `backend/controllers/removeKid.ts`,
     both win.)
   - Starting a deletion is refused on the server for an admin, the
     site's owner, and a grown-up with sentences of their own.
-- **`/Family` answers** carry each kid's date and the account's date,
-  both as fields the website may or may not get, so the live site keeps
-  working during a deploy.
+- **`/Family` answers** carry each kid's date on the kid and the
+  account's date on each family in the list (the answer stays a list).
+  Both are fields the website may or may not get, so the live site
+  keeps working during a deploy.
 - **During the wait** everything works as today for the kid and the
   grown-up (choice 5). A paused family can still be marked and carried
   out (choice 2).
@@ -214,7 +232,8 @@ Files: `backend/controllers/removeKid.ts`,
   - Their wait is one minute. That needs both: the family's owner, read
     on the server, is a test account, and the server is the staging
     one. A test checks that the wait is 7 days anywhere else.
-  - The test login's `fresh` clears dates and claims on them.
+  - The test login's `fresh` clears dates, claims and "to finish"
+    lists on them.
 
 Files: `backend/controllers/classes.ts`, `backend/routes/routes.ts`,
 `backend/index.ts`, `backend/controllers/testLogin.ts`, the shared
@@ -290,8 +309,8 @@ Files: `client/src/pages/MyKids.tsx` and its test, the API client.
 | A Google student who hasn't been moved is never deleted | Tests: the carry-out refuses a profile that isn't a kid in a family | |
 | Another family's kids, sentences and likes are untouched | Tests: two families, remove in one, compare the other before and after | |
 | A kid who isn't marked, and a kid whose mark was canceled, keeps everything and stays signed in | Tests | |
-| The Teacher page, Gallery, recent decisions and undo don't answer with an error because an author is gone | Tests after each step of the carry-out, with it stopped halfway, and with a late save and a late like | |
-| Six places, exact | Tests: remove and add at once; the carry-out run twice and stopped between steps; a family with no count; `fresh` in the middle | |
+| The Teacher page, Gallery, recent decisions and undo don't answer with an error because an author is gone, but for a late save until the next sweep | Tests after each step of the carry-out, with it stopped at every point (also after the profile is gone), and with a late save and a late like | |
+| Six places, exact | Tests: remove and add at once; the carry-out run twice and stopped between steps; a family with no count; a count of 0; `fresh` in the middle | |
 | A stand-in's sentence is never approved, liked, tagged or undone, and is in no roster, My kids list or pause list | Tests | |
 | No file in `backend/reviewer/` or `backend/tagger/` changes | The diff | |
 | An admin or the owner can't be marked or deleted | Tests, at the press and at the carry-out | |
@@ -332,6 +351,8 @@ Files: `client/src/pages/MyKids.tsx` and its test, the API client.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A | 9 / 13 / 5. Important: no claim field, so a cancel could beat a carry-out already begun; sign-ins not fully ended and in the wrong order; a late save or like could leave a sentence with no author; the count of kids could drift; a decision in the middle could leave a stand-in sentence forever; a deleted account stayed signed in until the end; the grown-up's own likes and sentences missing; the timed step placed where it often wouldn't run; the staging check not doable and the shared test family at risk. | All taken: claim marks and "only forward"; number first, then the secret dropped with the sign-ins; a second sweep after the profile goes; the place freed before the profile, once; decisions match the author, and a sweep for stand-in sentences; the account claimed and signed out first; likes pulled, own sentences refused (choice 10); the step runs on every run; new test families, 30-day check in backend tests. Nits taken: the stand-in spelled out, 18a split in two, files and rows added, choices 2, 6 widened, choice 11 added. Older ones listed above. |
+
+| 2 | A (fixes only) | 1 / 5 / 0. Six of nine fixed outright, three partly. Important and new: after a stop once the profile was gone, nothing found the last sweep again; the list write hung on the count; an account's deletion could drop a list with work left. Nits: "milliseconds" was a promise the code can't keep; a claimed grown-up could sign in again with Google; the reviewer's caller of the decision write; a past date left showing; where the account's date sits. | All taken: the "to finish" list holds both ids and is work the timed step takes up by itself; the kid is always listed, the count only lowered above 0; a family goes only with an empty list; the missing-author window is stated as it is; sign-in and `/Family` read the claim; the author match is an extra; the date is cleared; the date sits on each family. These last fixes were not audited again (the playbook stops at two rounds); Audit C at high reads the built code. |
 
 ## The owner's OKs
 
