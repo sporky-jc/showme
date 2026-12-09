@@ -249,6 +249,20 @@ for after 5:30pm PT or a weekend.
 |---|---|---|---|
 | A, round 1 | A fresh agent, the doubt brief, plan against the code | 3 important (B: two more ways a kid's session undid a grown-up's entry; B: the cap needs one update and an answer for a full list; C: a time fails in the same second, so a count). 11 nits, 2 older | Plan rewritten: B and C as above; A keeps today's rule; G split into G1 and G2, the owner runs the scripts; D sorts its answers; F decided at open with two buttons; rows added to the list; G1 first. The two older ones are the owner's choices 4 and 6 |
 | A, round 2 | A fresh agent, the three fixes only | All 3 fixed; no row of the list broken: pass. 6 nits, 1 older | Nits taken as build notes in B and C; the goal names "Forget me" |
+| B (mockup) | `accessibility-auditor`, the D and F design page | D: 3 important (focus after "Try again"; "Back to home" must stay a link; a white button's edge hid its focus ring). F: 5 important (the notice needs a name and a spoken result; focus goes to the box after a press; both buttons `type="button"`; the focus ring; option 2's notice came after the box). Nits and 1 older | Mockup redrawn: edges as inset shadows, the link, both F options above the box. The rest are build rules for D and F. Its picks: D option 1, F option 1 with the saved sentence shown (now option 2) |
+| C, G1 | `code-reviewer`, medium | 1 important (two links to `node_modules` committed by mistake), 3 nits, 1 older | Links taken out in a second commit; nits taken. Round 2 with B's audit |
+| C, E | `code-reviewer`, medium | 0 important, 1 nit, 2 older | None needed |
+| C, A | `code-reviewer`, high | 0 important, 5 nits, 2 older | 3 nits taken (the seeding's line, a spaces-only name, a title) |
+
+## Where it stands (9 December)
+
+- Draft pull requests: #390 (G1), #391 (E), #392 (A). B is built, in its
+  code audit. C comes on top of B.
+- The mockup for D and F (two options each) is a design page the owner
+  has; D and F are built after the owner picks.
+- Scans due, with the owner's words on time and tokens: A now; B, C and
+  G2 when built.
+- After G1 merges: the owner's two `check-contract` runs.
 
 ## The owner's OKs
 
