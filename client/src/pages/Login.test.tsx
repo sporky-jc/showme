@@ -843,6 +843,22 @@ describe("Login, with the classCodes feature on", () => {
           expect(screen.getByRole("button", { name: "Calm Heron" })).toBeEnabled();
           expect(screen.queryByRole("alert")).not.toBeInTheDocument();
           expect(onHide).not.toHaveBeenCalled();
+          // The pressed button is gone: the keyboard isn't left nowhere
+          expect(screen.getByText("Who's writing?")).toHaveFocus();
+        });
+
+        it("says the line, not 'wrong words', when a private kid's words meet a pause, and Back shows them as paused", async () => {
+          renderWays((config) => (config.url === "/auth/tap" ? { status: 403, data: { message: "Writing is paused for now. Ask your grown-up.", paused: true } } : device(config)));
+          await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
+          const box = screen.getByLabelText("Hi, Calm Heron! Type your secret words");
+          await userEvent.type(box, "red kite river");
+          await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+
+          expect(await screen.findByRole("alert")).toHaveClass("paper-signin__paused");
+          expect(box).toHaveAttribute("aria-invalid", "false");
+          await userEvent.click(screen.getByRole("button", { name: "Back" }));
+          expect((await screen.findByText(PAUSED_LINE)).closest("p")).toHaveTextContent("Calm Heron");
+          expect(screen.queryByRole("button", { name: "Calm Heron" })).not.toBeInTheDocument();
         });
       });
 

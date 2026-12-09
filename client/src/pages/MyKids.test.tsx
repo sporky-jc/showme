@@ -81,7 +81,7 @@ describe("My kids", () => {
 
       const notice = (await screen.findByText("Writing is paused for now.")).closest("div")!;
       expect(notice).toHaveTextContent("The site's owner paused your family.");
-      expect(notice).toHaveTextContent("You can't add a kid or get a number until then.");
+      expect(notice).toHaveTextContent("You can't add a kid, get a number or make new secret words until then. Your kids' sentences are safe.");
       expect(notice).not.toHaveAttribute("role");
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(document.body).toHaveFocus();
@@ -101,7 +101,8 @@ describe("My kids", () => {
 
       expect(screen.getByRole("button", { name: "New code" })).toBeInTheDocument();
       expect(within(otterCard).getByRole("checkbox")).toBeInTheDocument();
-      expect(within(otterCard).getAllByRole("button").length).toBeGreaterThanOrEqual(2);
+      expect(within(otterCard).getByRole("button", { name: /Show secret/ })).toBeInTheDocument();
+      expect(within(otterCard).getByRole("button", { name: /Print badge/ })).toBeInTheDocument();
     });
 
     it("says so for a paused family with no kids yet", async () => {
