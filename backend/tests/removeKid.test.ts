@@ -91,7 +91,7 @@ const fullKid = async () => {
 
 const remove = async (now = NOW) => {
   const kid = await claimDueKid(now);
-  if (kid) await carryOutKid(kid, now);
+  if (kid) await carryOutKid(kid, () => now);
   return kid;
 };
 
@@ -121,8 +121,9 @@ describe("taking up a removal", () => {
   });
 
   it("never takes a Google student, a grown-up, a kid in no family or the stand-in, whatever date they hold", async () => {
-    await createUser({ removeAt: DUE });
-    await createUser({ id: "google-parent-9", email: "p9@example.com", role: "grownUp", removeAt: DUE });
+    const { family } = await setUp();
+    await createUser({ removeAt: DUE, classId: family._id });
+    await createUser({ id: "google-parent-9", email: "p9@example.com", role: "grownUp", removeAt: DUE, classId: family._id });
     await Profile.create({ id: "kid-no-family", firstName: "Lone Kid", role: "kid", removeAt: DUE });
     await Profile.updateOne({ _id: (await removedKid())._id }, { $set: { removeAt: DUE } });
     const before = await Profile.countDocuments();
@@ -131,6 +132,25 @@ describe("taking up a removal", () => {
 
     expect(await Profile.countDocuments()).toBe(before);
     expect(await Profile.countDocuments({ removingSince: { $exists: true } })).toBe(0);
+  });
+});
+
+describe("the carry-out, called for someone it must not touch", () => {
+  it("leaves a Google student, a grown-up, a kid nobody is removing and a kid under another run's claim exactly as they are", async () => {
+    const { family, otter, fox } = await setUp();
+    const student = await createUser({ classId: family._id, removeAt: DUE, removingSince: NOW });
+    const grownUp = await createUser({ id: "google-parent-9", email: "p9@example.com", role: "grownUp", classId: family._id, removeAt: DUE, removingSince: NOW });
+    await Profile.updateOne({ _id: fox._id }, { $set: { removeAt: DUE, removingSince: new Date(NOW.getTime() + 5000) } });
+    for (const who of [student, grownUp, otter, fox]) await createSentence(who, { show: `words of ${who.id}`, approved: true, title: who.id });
+    const before = JSON.stringify(await everything());
+
+    for (const who of [student, grownUp, otter, fox]) {
+      await carryOutKid({ _id: who._id, id: who.id, classId: family._id, claimedAt: NOW }, () => NOW);
+    }
+    // ... nor under a family that isn't theirs
+    await carryOutKid({ _id: otter._id, id: otter.id, classId: new mongoose.Types.ObjectId(), claimedAt: NOW }, () => NOW);
+
+    expect(JSON.stringify(await everything())).toBe(before);
   });
 });
 
@@ -256,6 +276,56 @@ describe("carrying out a kid's removal", () => {
     expect(await Profile.countDocuments({ id: REMOVED_KID_ID })).toBe(0);
   });
 
+  it("doesn't keep words the kid changed between the read and the move: the next pass judges the new words", async () => {
+    const { otter } = await setUp();
+    const held = await createSentence(otter, { show: "worrying words" });
+    await worrying(held);
+    await due(otter);
+    const updateOne = Sentence.collection.updateOne.bind(Sentence.collection);
+    let once = false;
+    vi.spyOn(Sentence.collection, "updateOne").mockImplementation((async (...args: Parameters<typeof updateOne>) => {
+      if (!once) {
+        once = true;
+        await Sentence.updateOne({ _id: held._id }, { $set: { show: "new calm words" } });
+      }
+      return updateOne(...args);
+    }) as typeof updateOne);
+
+    await remove();
+
+    expect(once).toBe(true);
+    expect(await Sentence.countDocuments()).toBe(0);
+    expect(await ReviewSuggestion.countDocuments()).toBe(0);
+    expect(await Profile.countDocuments({ id: REMOVED_KID_ID })).toBe(1);
+  });
+
+  it("keeps a worrying sentence a teacher's decision was taken back on between the two reads", async () => {
+    const { otter } = await setUp();
+    const held = await createSentence(otter, { show: "approved, then taken back", approved: true });
+    await worrying(held);
+    await due(otter);
+    // Read as approved; back to waiting before the delete
+    const deleteMany = Sentence.deleteMany.bind(Sentence);
+    let once = false;
+    vi.spyOn(Sentence, "deleteMany").mockImplementation(((...args: Parameters<typeof deleteMany>) => {
+      if (!once) {
+        once = true;
+        return (async () => {
+          await Sentence.updateOne({ _id: held._id }, { $set: { approved: false } });
+          return deleteMany(...args);
+        })();
+      }
+      return deleteMany(...args);
+    }) as typeof deleteMany);
+
+    await remove();
+
+    expect(once).toBe(true);
+    const kept = await Sentence.findById(held._id);
+    expect(kept?.GID).toBe(REMOVED_KID_ID);
+    expect(await ReviewSuggestion.countDocuments({ sentence: held._id })).toBe(1);
+  });
+
   it("doesn't move a sentence that was decided between the read and the move", async () => {
     const { otter } = await setUp();
     const held = await createSentence(otter, { show: "worrying, then approved" });
@@ -293,13 +363,13 @@ describe("a removal that runs twice, or stops and runs again", () => {
 
   it("ends the same when the whole carry-out runs twice", async () => {
     const { kid, mine } = await fullKid();
-    const claimed = { _id: kid._id, id: kid.id, classId: mine.family._id };
+    const claimed = { _id: kid._id, id: kid.id, classId: mine.family._id, claimedAt: NOW };
     await remove();
     await finishRemovals(LATER);
     const once = await finalState();
 
-    await carryOutKid(claimed, NOW);
-    await carryOutKid(claimed, NOW);
+    await carryOutKid(claimed, () => NOW);
+    await carryOutKid(claimed, () => NOW);
     await finishRemovals(LATER);
     await finishRemovals(LATER);
 
@@ -310,7 +380,7 @@ describe("a removal that runs twice, or stops and runs again", () => {
   // Each of these makes the carry-out fail at one point, then lets a later
   // run take it up again
   it.each([
-    ["before the place is freed", () => vi.spyOn(Class.collection, "updateOne").mockRejectedValueOnce(new Error("stop"))],
+    ["before the place is freed", () => vi.spyOn(Profile, "countDocuments").mockImplementationOnce(() => { throw new Error("stop"); })],
     ["after the place is freed", () => vi.spyOn(Sentence, "find").mockImplementationOnce(() => { throw new Error("stop"); })],
     ["with the sentences gone, before the profile", () => vi.spyOn(HostedUsage, "deleteMany").mockImplementationOnce(() => { throw new Error("stop"); })],
     ["at the profile's delete", () => vi.spyOn(Profile, "deleteOne").mockImplementationOnce(() => { throw new Error("stop"); })],
@@ -322,10 +392,17 @@ describe("a removal that runs twice, or stops and runs again", () => {
     const whole = await finalState();
     for (const collection of await mongoose.connection.db!.collections()) await collection.deleteMany({});
 
-    const { kid } = await fullKid();
+    const { kid, mine, session } = await fullKid();
     stop();
     await expect(remove()).rejects.toThrow("stop");
     vi.restoreAllMocks();
+    // Already signed out everywhere, though the profile is still there
+    const stopped = await Profile.findById(kid._id).select("+secret").lean();
+    expect(stopped).not.toBeNull();
+    expect(stopped?.secret).toBeUndefined();
+    expect(stopped?.devices).toEqual([]);
+    expect((await request(app).get("/MyPage").set("Cookie", session)).status).toBe(401);
+    expect((await signIn(mine.code, kid.id, "frog map tent")).status).toBe(401);
     // Not taken up again at once; pages work meanwhile
     expect(await claimDueKid(new Date(NOW.getTime() + 1000))).toBeNull();
     const admin = await createAdmin();
@@ -369,6 +446,42 @@ describe("a removal that runs twice, or stops and runs again", () => {
     expect(await holding("saved just too late")).toEqual([]);
     expect((await Class.findById(mine.family._id).lean())?.toFinish ?? []).toEqual([]);
     expect((await Class.findById(mine.family._id).lean())?.kidCount).toBe(1);
+  });
+});
+
+describe("the last sweep's wait", () => {
+  it("counts from when the profile went, not from when the place was freed", async () => {
+    const { kid, mine } = await fullKid();
+    vi.spyOn(HostedUsage, "deleteMany").mockImplementationOnce(() => {
+      throw new Error("stop");
+    });
+    await expect(remove()).rejects.toThrow("stop");
+    vi.restoreAllMocks();
+    // Taken up again 15 minutes later: the profile goes then
+    const again = new Date(NOW.getTime() + REMOVAL_CLAIM_MS + 1000);
+    await remove(again);
+
+    expect(await finishRemovals(again)).toBe(0);
+    expect((await Class.findById(mine.family._id).lean())?.toFinish).toHaveLength(1);
+    expect(await finishRemovals(new Date(again.getTime() + LAST_SWEEP_AFTER_MS + 1000))).toBe(1);
+    expect(await holding(kid.id)).toEqual([]);
+  });
+
+  it("an older run stops at the profile's delete once a newer run has taken the removal up, and the place is freed once", async () => {
+    const { kid, mine } = await fullKid();
+    const older = (await claimDueKid(NOW))!;
+    const newer = (await claimDueKid(new Date(NOW.getTime() + REMOVAL_CLAIM_MS + 1000)))!;
+    expect(newer.id).toBe(kid.id);
+
+    await carryOutKid(older, () => NOW);
+    expect(await Profile.findById(kid._id)).not.toBeNull();
+    await carryOutKid(newer, () => NOW);
+    await carryOutKid(older, () => NOW);
+    await finishRemovals(LATER);
+
+    expect(await Profile.findById(kid._id)).toBeNull();
+    expect((await Class.findById(mine.family._id).lean())?.kidCount).toBe(1);
+    expect((await Class.findById(mine.family._id).lean())?.toFinish ?? []).toEqual([]);
   });
 });
 

@@ -32,6 +32,9 @@ const NO_FAMILY = "No family of yours has that id";
 const NO_KID = "No kid of yours has that id";
 // (A 409's line has no period at its end: the page adds it)
 export const BEING_REMOVED = "This kid is being removed";
+// Part of each write to a kid from My kids too, so one that read the kid
+// just before the removal was taken up changes nothing after
+const notBeingRemoved = { removingSince: { $exists: false } };
 
 const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11000;
 
@@ -193,7 +196,7 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
     if (!kid) return;
     // A live number ends too, so a lost tablet's number can't add it back
     await endFamilyNumber(kid.classId);
-    await Profile.updateOne({ _id: kid._id }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
+    await Profile.updateOne({ _id: kid._id, ...notBeingRemoved }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
     await answerFamilyOf(res, kid);
   } catch (error) {
     failed(res, error);
@@ -218,7 +221,8 @@ export const renewKidSecret = async (req: Request, res: Response) => {
     // The number first: one used in between could otherwise add a device
     // after the list below is emptied
     await endFamilyNumber(kid.classId);
-    await Profile.updateOne({ _id: kid._id }, { $set: { secret, wrongTries: 0, knownWrongTries: 0, devices: [] }, $unset: { tryAgainAt: 1, knownTryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
+    const saved = await Profile.updateOne({ _id: kid._id, ...notBeingRemoved }, { $set: { secret, wrongTries: 0, knownWrongTries: 0, devices: [] }, $unset: { tryAgainAt: 1, knownTryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
+    if (saved.matchedCount !== 1) return res.status(409).json({ message: BEING_REMOVED });
     answer(res, 200, KidSecret, { secret });
   } catch (error) {
     failed(res, error);
@@ -234,7 +238,7 @@ export const renameKid = async (req: Request, res: Response) => {
     const taken = (await Profile.find({ classId: kid.classId }, { firstName: 1 }).lean()).map((other) => other.firstName ?? "");
     const name = newPickedName(taken);
     if (!name) throw new Error("Every picked name is taken");
-    const renamed = await Profile.updateOne({ _id: kid._id, signedIn: { $ne: true } }, { $set: { firstName: name } });
+    const renamed = await Profile.updateOne({ _id: kid._id, signedIn: { $ne: true }, ...notBeingRemoved }, { $set: { firstName: name } });
     if (renamed.matchedCount !== 1) {
       return res.status(409).json({ message: "This kid has signed in, so their name stays" });
     }
@@ -251,7 +255,7 @@ export const setKidPrivate = async (req: Request, res: Response) => {
     if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
     const kid = await myKid(req, res);
     if (!kid) return;
-    await Profile.updateOne({ _id: kid._id }, { $set: { keepPrivate: body.data.private } });
+    await Profile.updateOne({ _id: kid._id, ...notBeingRemoved }, { $set: { keepPrivate: body.data.private } });
     await answerFamilyOf(res, kid);
   } catch (error) {
     failed(res, error);
