@@ -11,7 +11,11 @@ name: QA Wolf PR preview
 # having tested nothing, and its summary says so: re-run it after 5:30pm.
 # Only the repository's owner can lift this, for one run: with "qa-wolf"
 # already on the pull request, the owner adds the "qa-wolf-now" label. A
-# later push in quiet hours waits again; so does a re-run of the lifted run.
+# later push in quiet hours waits again; so does a re-run of the lifted run
+# (if the lifted run was cancelled or failed, take "qa-wolf-now" off and add
+# it again). GitHub can't tell the owner's click from a tool using the
+# owner's login, and a pull request that edits this file or the script runs
+# its own copy: the rule in CLAUDE.md still stands for both.
 #
 # Without the label nothing runs here. Every merge to staging is still tested
 # in full (test-and-deploy-staging.yml), so leaving the label off never skips
@@ -32,8 +36,8 @@ permissions:
 jobs:
   qawolf_preview:
     name: Test PR preview with QA Wolf
-    # Runs only when the pull request has the label; when a label is added, only
-    # when it's this one. Skips forks, and pushes by Dependabot: neither gets the
+    # Runs only when the pull request has the "qa-wolf" label; when a label is
+    # added, only when it's that one or "qa-wolf-now". Skips forks, and pushes by Dependabot: neither gets the
     # QA Wolf key. (You adding the label to a Dependabot pull request works.)
     if: >-
       contains(github.event.pull_request.labels.*.name, 'qa-wolf') &&
@@ -97,6 +101,10 @@ jobs:
           if [ "$now" = "quiet" ] && [ "$LIFTED" = "true" ]; then
             echo "Quiet hours, lifted by the owner for this one run." >> "$GITHUB_STEP_SUMMARY"
             now=open
+          fi
+          if [ "$now" != "quiet" ] && [ "$now" != "open" ]; then
+            echo "::error::The quiet-hours check answered neither quiet nor open, so QA Wolf was not told."
+            exit 1
           fi
           if [ "$now" = "quiet" ]; then
             echo "::notice::Quiet hours (weekdays 8:30am to 5:30pm Pacific): QA Wolf was not told, and nothing was tested."
