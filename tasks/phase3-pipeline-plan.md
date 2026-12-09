@@ -41,6 +41,11 @@ below.
 - Known and accepted: if the newer merge's checks fail, nothing deploys
   until it is fixed (today the older one would deploy). Promotion is safe
   either way: it refuses a commit staging doesn't run.
+- The deploy's queue name comes from the new job's answer (`staging-deploy`
+  for the newest, a throwaway name otherwise), so a skipped job can't
+  touch the real queue whatever GitHub does with skipped jobs. A small
+  window stays: a merge landing between the check and the deploy's start
+  is handled by the queue as today (older first, then newer).
 - **Check after merge:** two merges close together; the older run shows
   the two jobs skipped, `/version` shows the newer commit, and the newer
   run's QA Wolf job was not cancelled by the older run's skipped one.
@@ -73,7 +78,14 @@ below.
     labeling event itself). It counts for that one run: a later push in
     quiet hours is skipped again. The `if` changes in one place: a
     `labeled` event counts for `qa-wolf` or `qa-wolf-now`. The fork and
-    Dependabot clauses stay as they are.
+    Dependabot clauses stay as they are. The pull request needs both
+    labels. A re-run of the lifted run doesn't count (first attempt only).
+  - Spelled out in the pull request: Monday to Friday; 8:30am counts as
+    quiet, 5:30pm doesn't; a quiet-hours skip shows a green check that
+    tested nothing, and its summary says so.
+  - CLAUDE.md's QA Wolf section gets two lines in the same pull request:
+    agents never add `qa-wolf-now`, and what a push in quiet hours now
+    does. That file is the owner's to OK.
 - **3b, the allow list:** `.claude/settings.json` loses the bare
   `mcp__QA_Wolf` line, so only the listed QA Wolf tools run without
   asking. The scheduled tasks' own QA Wolf calls are checked against the
@@ -83,8 +95,10 @@ below.
 - **Staging merges (D7):** see the owner's choices. The plan's default is
   No: nothing changes for staging.
 - **QA Wolf names:** none change.
-- **Check after merge:** a labeled pull request pushed in quiet hours
-  shows the step skipped with its reason.
+- **Check:** the time test runs as a small script with made-up times
+  (both edges, a weekend, summer and winter) in the pull request. No push
+  in quiet hours is made to try it. The lift is tried by the owner when
+  they first need it.
 
 ### 4. A failed tagger measure is seen
 
@@ -92,8 +106,8 @@ below.
   was told.
 - **What:** `measure-tagger.yml` opens an issue when it fails or can't
   run, updates the same issue on the next failure and closes it on a pass,
-  the way `scribbles-watch.yml` does. The step runs `if: always()`, so an
-  earlier failed step is covered too. The workflow's permissions become
+  the way `scribbles-watch.yml` does. The step runs unless the run was
+  cancelled, so an earlier failed step is covered too. The workflow's permissions become
   `contents: read`, `actions: write` (kept: the last step switches the
   schedule back on) and `issues: write`.
 - **Also (a look, no code yet):** why the llama model named nothing, since
@@ -112,7 +126,8 @@ below.
   entry keeps proposing updates. `firebase-tools` gets one exact version
   in the three places it is named. Dependabot can't see it there, so the
   pull request and a comment say its updates are by hand.
-- The same strings go in the staging and the promotion workflows.
+- The same strings go in the staging, promotion and pull request preview
+  workflows (the preview one also uses the QA Wolf action).
   Promotion's lines are only proven at the next promotion; a bad pin fails
   before any deploy.
 - **Check after merge:** the staging deploy and the QA Wolf step run as
@@ -150,18 +165,18 @@ below.
 ## Order
 
 2, 5 and 6 first (small and apart), then 1, then 3a, 3b and 4, then 7. 1
-and 5 both touch `test-and-deploy-staging.yml`; the second one is rebased
-on the first.
+and 5 both touch `test-and-deploy-staging.yml`, and 5 and 3a both touch
+`qawolf-pr-preview.yml`; the later one is rebased on the earlier.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A merge into `staging` still deploys the backend and then tells QA Wolf, once | A read of the workflow by the code audit; the first merge after pull request 1 | |
+| The newest merge into `staging` still deploys the backend and then tells QA Wolf, once | A read of the workflow by the code audit; the first merge after pull request 1 | |
 | Production only changes through "Promote to production" | `promote-production.yml` is touched only by pull request 5, and only its two pinned lines | |
 | Production's flags stay empty | `promote-production.yml`'s flags step untouched | |
 | A pull request with the `qa-wolf` label is still tested outside quiet hours | The workflow's condition, tried with both times in a small script | |
-| Forks and Dependabot pushes still get no QA Wolf key | The existing `if` is kept as it is | |
+| Forks and Dependabot pushes still get no QA Wolf key | The fork and Dependabot clauses of the `if` are kept | |
 | No workflow gets more permissions than it needs | Each changed `permissions` block is listed in its pull request | |
 | The site still signs in, plays films and shows the gallery | QA Wolf's staging run after pull requests 6 and 7 | |
 | A preview still talks to the staging API | `use-staging-api.js` untouched; a preview opened after pull request 7 | |
@@ -204,10 +219,13 @@ tokens or permissions, or add a middleware). 2, 3b and 6 need no scan.
 |---|---|---|---|
 | A1 | The plan | 5 important: (1) the tip check inside the deploy's queue lets an old run push a newer one out; (3) the lift label could start nothing with the `if` kept; (3, if D7 is Yes) the clock is unreliable here; (4) a job-level permissions block would drop `actions: write`; (5) Dependabot can't see `firebase-tools`. 16 nits, 2 older | Plan rewritten: the check is its own job outside the queue; the `if` change and who may lift are spelled out; D7's default is No, with the clock's weakness said; permissions listed in full; `firebase-tools` updates are by hand, said so. Nits taken: 2 is only `line-test.yml`; header values named; 7's cause reworded and 415 picked; 3 split in two; fewer scans; more must-not-change rows. Older, for the owner: `actions/checkout` and `setup-node` are not pinned to commits; GitHub mails a schedule's failures to whoever last switched it on, here the bot |
 
+| A2 | The plan, round 2 (fixes only) | 4 of 5 fixed; the fifth (D7) is fixed for "No" only: "Yes" has no design yet and would need its own audit. 7 nits | Nits taken: the queue name comes from the check's answer; the lift needs both labels and a first attempt; 3a is proven by a script, not by a push in quiet hours; CLAUDE.md gets two lines with 3a (the owner's OK); 5 also covers the preview workflow; the issue step skips cancelled runs; two rows reworded. `sporky-jc` is a user account, so the owner check works |
+
 ## The owner's OKs
 
 - Plan:
 - D7:
 - Lifting quiet hours with `qa-wolf-now`:
 - 3b (the allow list):
+- 3a's two lines in CLAUDE.md:
 - Scans:
