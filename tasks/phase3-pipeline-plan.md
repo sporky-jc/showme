@@ -231,16 +231,19 @@ tokens or permissions, or add a middleware). 2, 3b and 6 need no scan.
 
 ## Where it stands (9 December)
 
-- Eight pull requests into `staging`, all out of draft: #381 (2), #382 (5),
-  #383 (6), #384 (1), #385 (3a), #386 (3b), #387 (4), #388 (7). Code audits
-  done.
-- Scans at low done for #384, #385, #387, #382 and #388 on the owner's words
-  ("run the five scans"): 0 findings each, verified. Each result is in its
-  pull request.
-- Open with the owner: the `qa-wolf-now` point on #385.
-- The tagger look: on 7 December the llama model named no words in any
-  sentence, with readable answers; cause still open (see #387).
-- No `qa-wolf` label on any. None merged: merging waits for the owner's ask.
+- All eight are merged into `staging` on the owner's ask ("merge all eight
+  into staging"): #381, #382, #383, #384, #386, #387, #388, then #385.
+  Nothing is promoted to production.
+- Scans at low for #384, #385, #387, #382 and #388: 0 findings each,
+  verified. #385 then took a merge of `staging` (one line, kept both: the
+  quiet-hours `if` and #382's pinned tool); its checks passed again.
+- Seen on staging after the merges: the last merge's run deployed and its
+  QA Wolf test passed; the two older runs skipped their deploy ("Still the
+  newest merge?" did its job). The four new headers are on the staging
+  site.
+- Still to do: run "measure tagger" by hand to see #387 work and to learn
+  why the llama model named no words on 7 December.
+- No `qa-wolf` label was used.
 
 ## The owner's OKs
 
@@ -255,3 +258,10 @@ rest"):
 - 3a's two lines in CLAUDE.md: yes.
 - Scans: yes to five at low. The scan tool still wants the owner's own
   words on time and tokens, or its Yes/No, when the scans start.
+
+9 December 2026, later in the chat ("accept qa-wolf-now as built; merge all
+eight into staging"):
+
+- `qa-wolf-now`: accepted as built. GitHub can't tell an agent's login from
+  the owner's; the rule in CLAUDE.md is what stops an agent.
+- Merge all eight into `staging`: yes.
