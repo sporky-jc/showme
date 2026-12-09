@@ -424,6 +424,9 @@ export const ScribblesSuggestion = z.object({
 // current words when there is one: GET and PATCH /Admin
 export const QueueSentence = SentenceWithAuthor.extend({
   suggestion: ScribblesSuggestion.optional(),
+  // "Family QX7M": which family the writer is in, when they are a family's
+  // kid. The same for every sentence from that family; says nothing else.
+  familyTag: z.string().optional(),
 });
 
 // The tips a teacher can send back with "Try again": GET /Admin/tips
