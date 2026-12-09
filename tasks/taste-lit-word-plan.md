@@ -18,11 +18,12 @@ but the card lights it in the first sense on the list only (See, Hear, Feel,
 Smell, Taste). So a card can show under Taste with its word lit as Feel.
 The owner chose the fix on 9 December 2026: light the pressed sense first.
 
-How we'll know it worked after merge: on staging, QA Wolf's flow "Visitor
-filters the Gallery by sense with the sense finder" passes again (it fails
-today on the check "Visible Gallery card 6 has a lit Taste word mark"). And
-the app's own sense code, run over the whole staging Gallery, finds no card
-under any sense without a word lit in that sense (today: 1 of 206).
+How we'll know it worked after merge: the app's own sense code, run over
+the whole staging Gallery with each sense pressed, finds no card without a
+word lit in that sense (today: 1 of 206, the "lick" card under Taste). That
+is the main check, because the Gallery opens shuffled, so which cards a
+QA Wolf run sees changes each time. Then QA Wolf's flow "Visitor filters the
+Gallery by sense with the sense finder" passes again on staging.
 
 ## What changes
 
@@ -32,10 +33,15 @@ under any sense without a word lit in that sense (today: 1 of 206).
   sense pressed, is read exactly as today.
 - `client/src/components/Cards.tsx`: takes the pressed sense and hands it on.
 - `client/src/pages/Collection.tsx`: hands the finder's sense to the cards.
-- Tests first: `client/src/senses.test.ts`, and the Gallery's page test.
-- No new element, color, name or wording: no mockup. The words screen
-  readers hear ("Uses feel and taste") come from the lit words, so they
-  follow by themselves.
+- Tests first: `client/src/senses.test.ts`, `client/src/components/Cards.test.tsx`
+  and `client/src/pages/Collection.test.tsx`, with a "lick" sentence.
+- What follows from the owner's choice: the same card can look different
+  under different senses. The "lick" card lights "lick" as Feel with no
+  sense pressed or under Feel, and as Taste under Taste; what screen readers
+  hear follows ("Uses feel", then "Uses taste").
+- Left alone: a word in letters outside plain A to Z that only look like
+  English ones lights nothing today, pressed or not. Kids don't type those.
+- No new element, color, name or wording: no mockup.
 
 A smaller way exists (show a card under a sense only if a word is already
 lit in it), but then a sentence about tasting would never show under Taste.
@@ -52,6 +58,8 @@ lit in it), but then a sentence about tasting would never show under Taste.
 | The Tell's text on a card (QA Wolf reads it), headings, the sense buttons' names | No change; the page test | |
 | With the `senseHighlights` feature off: plain sentences, no finder | Today's tests untouched | |
 | The Write page's sense coach (it uses `senseWords`, not this) | Untouched; its tests | |
+| The frame picker's preview card (it shows a card with no sense pressed) | `Cards.test.tsx`'s tests of today untouched | |
+| Show more and where the keyboard goes after it; likes; shuffled and newest order | `Collection.test.tsx`, `CollectionLikes.test.tsx` untouched | |
 | Colors and contrast | No CSS change; `contrast.test.ts` | |
 
 ## Tools
@@ -64,7 +72,7 @@ lit in it), but then a sentence about tasting would never show under Taste.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| A r1 | Fresh code reviewer, with a probe over every list word | No important finding. The bug's account is right; "lick" is the only word on two lists; the fix covers every card the finder shows; only the frame picker also shows cards, unchanged. Nits: name the Cards test, say the card looks different per sense, two table rows, make the whole-Gallery sweep the main check, one out-of-scope case. Older: a dog's "lick" shows under Taste. | Nits written in. The older item goes to the owner. |
 
 ## The owner's OKs
 
