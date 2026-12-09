@@ -430,6 +430,8 @@ export const QueueSentence = SentenceWithAuthor.extend({
   // "Family QX7M": which family the writer is in, when they are a family's
   // kid. The same for every sentence from that family; says nothing else.
   familyTag: z.string().optional(),
+  // This teacher may pause that family (POST /Admin/family/pause)
+  mayPause: z.literal(true).optional(),
 });
 
 // The tips a teacher can send back with "Try again": GET /Admin/tips
@@ -450,6 +452,26 @@ export const ReviewQueue = z.array(QueueSentence);
 export const RecentDecisions = z.array(SentenceWithAuthor);
 export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisions });
 export const ReviewTips = z.array(ReviewTip);
+
+// Pause a family (task 17). POST /Admin/family/pause takes one of the
+// family's waiting sentences: the server finds the family, so no family id
+// goes to a teacher who can't pause. POST /Admin/family/unpause takes the
+// family's id from the paused list.
+export const PauseBody = z.object({ sentence: sentenceId });
+export const UnpauseBody = z.object({ family: FamilyIdParam });
+// A paused family as the Teacher page lists it: its tag, its kids' picked
+// names, and how many of its sentences wait out of sight (and how many of
+// those Scribbles held as worrying). Only for a teacher who may unpause it.
+export const PausedFamily = z.object({
+  _id: z.string(),
+  tag: z.string(),
+  kids: z.array(z.string()),
+  hidden: z.number().int().nonnegative(),
+  checkIn: z.number().int().nonnegative(),
+});
+export const PausedFamilies = z.array(PausedFamily);
+// Both routes answer the queue and the paused list as they are now
+export const PauseAnswer = z.object({ queue: ReviewQueue, paused: PausedFamilies });
 
 // GET /Admin/count: how many sentences wait in this teacher's queue, and how
 // many of those Scribbles held as worrying ("Check in" on the Teacher page),
@@ -597,6 +619,10 @@ export type Sentence = z.infer<typeof Sentence>;
 export type OwnSentence = z.infer<typeof OwnSentence>;
 export type ScribblesSuggestion = z.infer<typeof ScribblesSuggestion>;
 export type QueueSentence = z.infer<typeof QueueSentence>;
+export type PausedFamily = z.infer<typeof PausedFamily>;
+export type PauseAnswer = z.infer<typeof PauseAnswer>;
+export type PauseBody = z.input<typeof PauseBody>;
+export type UnpauseBody = z.input<typeof UnpauseBody>;
 export type ReviewTip = z.infer<typeof ReviewTip>;
 export type Author = z.infer<typeof Author>;
 export type SentenceWithAuthor = z.infer<typeof SentenceWithAuthor>;
