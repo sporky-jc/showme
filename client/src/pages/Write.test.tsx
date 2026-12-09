@@ -1086,7 +1086,11 @@ describe("Write, for a kid", () => {
 
     it("keeps the words on Keep these words", async () => {
       const field = await openEdit();
+      // The notice goes and the page slides up: the box is kept on screen
+      const intoView = vi.fn();
+      field.scrollIntoView = intoView;
       await userEvent.click(screen.getByRole("button", { name: "Keep these words" }));
+      expect(intoView).toHaveBeenCalledTimes(1);
 
       expect(notice()).not.toBeInTheDocument();
       expect(field).toHaveValue("My edit, not sent");

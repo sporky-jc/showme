@@ -334,7 +334,9 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // A kid's words not yet saved, kept on this device (see draftKey)
   const draftBox =
     isKid && user.id ? draftKey(user.id, editing ? editing._id : (tellEntry?.id ?? "")) : null;
-  const draft = readDraft(draftBox);
+  // After "Start from my saved sentence" the kept words don't count, even on
+  // a device that wouldn't let go of them
+  const draft = leftWords === "saved" ? null : readDraft(draftBox);
   const text = typed ?? draft ?? editing?.show ?? "";
   // The edit opened on words left from an earlier try, not the saved
   // sentence: say so, until the kid picks or types. Typing never brings it
