@@ -103,4 +103,4 @@ is the smallest change that closes them.
 
 ## The owner's OKs
 
-- Plan:
+- Plan: 9 December 2026, in chat ("Plan OK; build it"). The security scan still waits for the owner's words on its time and tokens.
