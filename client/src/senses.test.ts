@@ -163,6 +163,14 @@ describe("sensePieces with a sense pressed", () => {
     expect(lit("One lick was enough.", "taste", [{ word: "lick", sense: "feel" as const }])).toEqual([["lick", "feel"]]);
   });
 
+  it("changes nothing when no sense is pressed", () => {
+    const tags = [{ word: "sweet", sense: "smell" as const }];
+    for (const text of [CONE, "The roses were sweet.", "Frost crunched under my boots.", "Show 1", ""]) {
+      expect(sensePieces(text, tags, null)).toEqual(sensePieces(text, tags));
+      expect(sensePieces(text, undefined, undefined)).toEqual(sensePieces(text));
+    }
+  });
+
   it("still reads as the whole sentence", () => {
     expect(sensePieces(CONE, undefined, "taste").map((piece) => piece.text).join("")).toBe(CONE);
   });
@@ -172,6 +180,11 @@ describe("sensePieces with a sense pressed", () => {
     for (const sense of SENSE_KEYS)
       for (const text of sentences)
         if (senseWords(text)[sense]) expect(sensePieces(text, undefined, sense).some((piece) => piece.sense === sense)).toBe(true);
+    // With the sense tagger's words, too
+    const tags = [{ word: "wailed", sense: "hear" as const }, { word: "sweet", sense: "smell" as const }];
+    const tagged = "Wind wailed, and one lick of the sweet cone was enough.";
+    for (const sense of SENSE_KEYS)
+      if (senseWords(tagged, tags)[sense]) expect(sensePieces(tagged, tags, sense).some((piece) => piece.sense === sense)).toBe(true);
   });
 });
 

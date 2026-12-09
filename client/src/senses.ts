@@ -202,10 +202,10 @@ export function senseWords(text: string, tags?: readonly SenseTag[]): Record<Sen
 // the first one it matches), for the gallery to light up.
 //
 // `pressed` is the sense the gallery's finder is showing, if any. The finder
-// shows a sentence when any word uses that sense (senseWords), and a few
-// words are on two senses' lists ("lick": feel and taste). Such a word gets
-// the pressed sense here, by the finder's own rule, so every card the
-// finder shows has a word lit in the sense that found it.
+// shows a sentence when any word uses that sense (senseWords), and a word
+// can be on two senses' lists (today only "lick": feel and taste). Such a
+// word gets the pressed sense here, by the finder's own rule, so every card
+// the finder shows has a word lit in the sense that found it.
 export type SensePiece = { text: string; sense: SenseKey | null };
 
 export function sensePieces(text: string, tags?: readonly SenseTag[], pressed?: SenseKey | null): SensePiece[] {
