@@ -881,6 +881,18 @@ describe("Admin: pause a family", () => {
     expect(screen.queryByRole("group", { name: /^Pause Family/ })).not.toBeInTheDocument();
   });
 
+  it("when the teacher may no longer pause, says so and closes the question", async () => {
+    renderAdmin({ queue: [otter], pause: () => 403, paused: [other] });
+    await screen.findByText("Brave Otter");
+
+    fireEvent.click(opener("Brave Otter"));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, pause Family QX7M" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Here's the latest/);
+    expect(screen.queryByRole("group", { name: /^Pause Family/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(approve("Brave Otter")).toHaveFocus());
+  });
+
   it("when a pause can't be saved, says so and keeps the question open for another try", async () => {
     renderAdmin({ queue: [otter], pause: () => 500 });
     await screen.findByText("Brave Otter");

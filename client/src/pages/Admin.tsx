@@ -264,13 +264,17 @@ function Admin() {
       const status = (error as AxiosError).response?.status;
       const gone = status === 404 || status === 403;
       const reloaded = await dispatch(fetchApprovalSentences());
-      api
-        .fetchPausedFamilies()
-        .then(({ data }) => {
-          if (Array.isArray(data)) setPaused(data);
-        })
-        .catch(() => {});
-      if (gone && reloaded) setAsking(null);
+      // Waited for, so an old answer can't land after a later pause's
+      try {
+        const { data } = await api.fetchPausedFamilies();
+        if (Array.isArray(data)) setPaused(data);
+      } catch {
+        // keep the list shown
+      }
+      // The question closes with its card, so it can't open by itself if
+      // the sentence comes back
+      const here = store.getState().approvalsentences.some((each) => each._id === sentence._id);
+      if ((gone && reloaded) || !here) setAsking(null);
       focusNext.current = gone && reloaded ? { id: sentence._id } : { id: sentence._id, pause: true };
       setFailed(gone && reloaded ? "stale" : "failed");
     }
