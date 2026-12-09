@@ -252,4 +252,16 @@ for after 5:30pm PT or a weekend.
 
 ## The owner's OKs
 
-- Plan:
+9 December 2026, in the chat ("Plan OK; yes to all the proposed choices"):
+
+- Plan: OK.
+- Scope: Part 1 now; Part 2 after it, one task at a time.
+- B, a full device: a kid's "Yes, it's ours" is refused.
+- A refused "Yes, it's ours" stays silent, as today.
+- C's trade: OK.
+- E's two older cases: left as they are.
+- G: the owner runs the two `check-contract` scripts after G1 merges and
+  gives the count only.
+- Scans: yes to four at low (A, B, C, G2). The scan tool still wants the
+  owner's own words on time and tokens, or its Yes/No, when they start.
+- Mockup for D and F: to come, the owner picks.
