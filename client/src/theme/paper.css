@@ -3368,6 +3368,7 @@ h3,
 }
 
 .paper-review__ask .paper-review__decide {
+  grid-template-columns: minmax(0, 1fr);
   padding-top: 0;
   border-top: 0;
   justify-content: flex-start;
