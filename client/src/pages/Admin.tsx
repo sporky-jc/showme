@@ -190,8 +190,9 @@ function Admin() {
     // its "Yes, pause" button
     const button =
       "pause" in target
-        ? (card?.querySelector("button[data-pause]") ?? card?.querySelector(".paper-review__ask button"))
-        : card?.querySelector("button:not([data-pause])");
+        ? (card?.querySelector<HTMLElement>("button[data-pause]") ??
+          card?.querySelector<HTMLElement>(".paper-review__ask button"))
+        : card?.querySelector<HTMLElement>("button:not([data-pause])");
     // No card left to go to (the queue is empty, or it couldn't be loaded):
     // the heading
     if (button) button.focus();
