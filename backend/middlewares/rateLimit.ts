@@ -2,6 +2,7 @@ import type { Request } from "express";
 import { MemoryStore, rateLimit } from "express-rate-limit";
 import { readSession } from "./auth.js";
 import { isTestAccount } from "../config/testAccounts.js";
+import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 
 // How many staging test logins the server takes in a minute, from everyone
 // together: a full QA Wolf suite needs a few dozen. One shared count, as these
@@ -278,6 +279,11 @@ export const classesRateLimit = rateLimit({
 // opens). The staging test login's accounts (ids starting "test-") aren't
 // counted either: every run of the automated browser tests shares them, so
 // many runs at once would add up where no one person would.
+//
+// (A 401 comes off the count only once it is answered, so a canceled login
+// could hold the count up only with this many requests in flight at once on
+// one server; a server takes far fewer at a time: see concurrency in
+// index.ts.)
 export const SIGNED_IN_REQUESTS_PER_MINUTE = 300;
 export const signedInRateLimitStore = new MemoryStore();
 
@@ -298,10 +304,15 @@ export const signedInRateLimit = rateLimit({
 });
 
 // How many times one signed-in user may log out (POST /Logout) in a minute.
-// Its own count: logging out answers 200 even to a login that was cancelled
+// Its own count: logging out answers 200 even to a login that was canceled
 // before, so those can't be taken off a count the way a 401 is. Kept apart,
 // a copy of an old login can't use up the count the pages above need. A
-// log-out with no login isn't counted: it touches nothing.
+// log-out with no login isn't counted: it touches nothing. Nor are the
+// staging test accounts, as above.
+//
+// Past the limit the browser is still told to delete its cookie, as every
+// log-out that brings one is (controllers/routes.ts): this computer is
+// signed out even when the login itself couldn't be canceled this time.
 export const LOGOUTS_PER_MINUTE = 30;
 export const logoutRateLimitStore = new MemoryStore();
 
@@ -310,10 +321,17 @@ export const logoutRateLimit = rateLimit({
   windowMs: 60 * 1000,
   limit: LOGOUTS_PER_MINUTE,
   keyGenerator: perUser,
-  skip: (req: Request) => !readSession(req),
+  skip: (req: Request) => {
+    const session = readSession(req);
+    return !session || isTestAccount(session.id);
+  },
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { message: "Too many tries. Wait a minute, then try again." },
+  handler: (_req, res, _next, options) => {
+    res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+    res.status(options.statusCode).json(options.message);
+  },
   validate: { xForwardedForHeader: false, forwardedHeader: false },
 });
 

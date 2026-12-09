@@ -60,7 +60,7 @@ describe("the signed-in limit", () => {
     expect((await get("/Admin")).status).toBe(401);
   });
 
-  it("takes a cancelled login's requests off the count, and still says it was ended", async () => {
+  it("takes a canceled login's requests off the count, and still says it was ended", async () => {
     const user = await createUser();
     const old = sessionCookie(user);
     await Profile.updateOne({ id: user.id }, { $inc: { tokenVersion: 1 } });
@@ -77,7 +77,8 @@ describe("the signed-in limit", () => {
   it("lets a teacher decide 120 times in a minute", async () => {
     const cookie = sessionCookie(await createAdmin());
     const decided = await statuses(120, () => request(app).patch("/Admin").set("Cookie", cookie).send({}));
-    expect(decided).not.toContain(429);
+    // (An empty decision is refused as one, 400: it got past the limit)
+    expect(decided).toEqual(all(120, 400));
     expect((await get("/Admin", cookie)).status).toBe(200);
   });
 
@@ -89,7 +90,7 @@ describe("the signed-in limit", () => {
 });
 
 describe("the log-out limit", () => {
-  it("still logs out after other requests: the login is cancelled and the cookie cleared", async () => {
+  it("still logs out after other requests: the login is canceled and the cookie cleared", async () => {
     const user = await createUser();
     const cookie = sessionCookie(user);
     await statuses(10, () => get("/Login", cookie));
@@ -105,9 +106,13 @@ describe("the log-out limit", () => {
     const user = await createUser();
     const cookie = sessionCookie(user);
 
-    // The first cancels the login; the rest carry the cancelled copy
+    // The first cancels the login; the rest carry the canceled copy
     const asked = await statuses(LOGOUTS_PER_MINUTE + 10, () => logOut(cookie));
     expect(asked).toEqual([...all(LOGOUTS_PER_MINUTE, 200), ...all(10, 429)]);
+    // Even past the limit, the browser is told to delete its cookie
+    const past = await logOut(cookie);
+    expect(past.status).toBe(429);
+    expect(String(past.headers["set-cookie"])).toMatch(/session=;/);
 
     // The pages' count is untouched: the user's new login gets in
     const now = sessionCookie({ id: user.id, tokenVersion: 1 });
@@ -118,6 +123,12 @@ describe("the log-out limit", () => {
   it("never counts a log-out with no login", async () => {
     const asked = await statuses(LOGOUTS_PER_MINUTE + 10, () => logOut());
     expect(asked).toEqual(all(LOGOUTS_PER_MINUTE + 10, 200));
+  });
+
+  it("skips the staging test accounts", async () => {
+    const cookie = sessionCookie(await createUser({ id: "test-student", email: "test-student@showme.test" }));
+    const asked = await statuses(LOGOUTS_PER_MINUTE + 5, () => logOut(cookie));
+    expect(asked).toEqual(all(LOGOUTS_PER_MINUTE + 5, 200));
   });
 
   it("doesn't let one user's log-outs block another's", async () => {
