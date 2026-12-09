@@ -9,9 +9,11 @@ import { failed } from "../utils/errors.js";
 export interface Session {
   id: string;
   v?: number;
+  // A kid's "Forget me" count when the session started; none in older tokens
+  f?: number;
 }
 
-// The contents ({ id, v }) of the login token in the session cookie, if it's
+// The contents ({ id, v, f }) of the login token in the session cookie, if it's
 // present, correctly signed and not expired; otherwise null.
 export const readSession = (req: Request): Session | null => {
   const token = req.cookies?.[SESSION_COOKIE];
@@ -22,7 +24,7 @@ export const readSession = (req: Request): Session | null => {
     if (typeof payload !== "object" || typeof payload.id !== "string") {
       return null;
     }
-    return { id: payload.id, v: payload.v };
+    return { id: payload.id, v: payload.v, f: typeof payload.f === "number" ? payload.f : undefined };
   } catch (error) {
     return null;
   }

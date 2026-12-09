@@ -168,11 +168,14 @@ export const DEMO_SENTENCES: DemoSentence[] = [
 // Gives the account with this email the demo sentences and makes it a
 // teacher, replacing the demo sentences it got before (found by their exact
 // words, so its own sentences are never touched). A Tell it already wrote a
-// sentence for is skipped. The account must have signed in once. Run after
+// sentence for is skipped. The account must have signed in once (null if
+// not), and must have a first name ("noName" if not: a grown-up who signed
+// up has none, and sentences under that profile can't be shown). Run after
 // seedSampleData, so the sample students can like its approved sentences.
 export const seedDemoAccount = async (email: string, now = Date.now()) => {
   const profile = await Profile.findOne({ email });
   if (!profile) return null;
+  if (!profile.firstName?.trim()) return "noName" as const;
 
   const demoShows = DEMO_SENTENCES.map(([, show]) => show);
   const old = (
