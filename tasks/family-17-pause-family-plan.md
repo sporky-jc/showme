@@ -322,4 +322,8 @@ files).
   scans, "Check in" counts on the confirm step, the parent's email later,
   undo refused while paused). The scan tool still wants the owner's own
   words on time and tokens when each scan starts.
-- Mockup:
+- Mockup: 9 December 2026, in the chat ("Mockup picks: A, B, B as the
+  audit recommends"): Teacher card A (the tag by the name, the pause
+  button on each of the family's cards), paused families B (behind a
+  button next to "Recent decisions"), "Who's writing?" B (one box with
+  the names and the line).
