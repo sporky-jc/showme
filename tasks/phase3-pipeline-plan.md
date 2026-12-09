@@ -223,9 +223,14 @@ tokens or permissions, or add a middleware). 2, 3b and 6 need no scan.
 
 ## The owner's OKs
 
-- Plan:
-- D7:
-- Lifting quiet hours with `qa-wolf-now`:
-- 3b (the allow list):
-- 3a's two lines in CLAUDE.md:
-- Scans:
+9 December 2026, in the chat ("Plan OK; No on staging merges; yes to the
+rest"):
+
+- Plan: OK.
+- D7: No. Staging merges in quiet hours don't count; a merge tests staging
+  at once, as today.
+- Lifting quiet hours with `qa-wolf-now`: yes.
+- 3b (the allow list): yes.
+- 3a's two lines in CLAUDE.md: yes.
+- Scans: yes to five at low. The scan tool still wants the owner's own
+  words on time and tokens, or its Yes/No, when the scans start.
