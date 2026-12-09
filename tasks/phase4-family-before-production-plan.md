@@ -14,7 +14,8 @@ student data and kids' sign-in. Each pull request below has its own size.
 
 Before the `classCodes` flag is ever on in production: a profile with no
 name can't put a sentence in front of teachers or the gallery; nothing a
-kid's session can do weakens a grown-up's choice about a device; the My
+kid's session can do, apart from "Forget me on this computer", weakens a
+grown-up's choice about a device; the My
 kids, "Who's writing?" and Write pages don't lose or hide things on a bad
 connection; and no two profiles can share one id.
 
@@ -66,11 +67,20 @@ Each into `staging`.
     adds a kid there and drops the oldest, as today.
   - **The same kid, a device a grown-up set up:** a kid's yes changes
     nothing; the grown-up's year-long entry stays.
+- **Build notes (from the audit):** "room for it" is part of the update's
+  filter, so no match means not added (a pipeline update needs Mongoose's
+  `updatePipeline: true`). This device's old key for the kid comes off in
+  that same update, never before it. "Knows 8 kids" counts names a tap
+  would still work for; dead entries leave the cookie. A kid already among
+  the 8 with a kid-made entry may say yes again and gets a fresh key, as
+  today. "Changes nothing" answers 200 and sets no cookie.
 - **What a refused kid sees:** nothing new; the page already says nothing
   when "Yes, it's ours" fails, and the kid uses their badge next time (see
   the owner's choices).
 - **Check:** `backend/tests/kidLogin.test.ts`: the "oldest goes" test now
-  says which kind goes; new tests: a list full of grown-up entries, a full
+  says which kind goes; the "8 kids" test's kid half becomes "the 9th is
+  refused, all 8 stay" (the drop stays covered by `grownUpNumber.test.ts`);
+  new tests: a list full of grown-up entries, a full
   device, the same kid on a grown-up's device, two calls at once.
 
 ### C. "Forget me" ends that session's power to remember a device (Big)
@@ -83,7 +93,8 @@ Each into `staging`.
   `backend/middlewares/auth.ts`). A kid's "Yes, it's ours" adds its entry
   only if the count is still the same, checked inside the same update as
   B's. The count goes up only when "Forget me" really took a device off.
-  A grown-up's number is never held back by it. (A count, not a time:
+  A grown-up's number is never held back by it. A missing count, on the
+  profile or in a session from before the deploy, is 0. (A count, not a time:
   sessions are stamped in whole seconds and servers' clocks differ.)
 - **Known and accepted:** after a "Forget me" that took a device off, the
   kid's other signed-in devices can't say "Yes, it's ours" until their
@@ -237,6 +248,7 @@ for after 5:30pm PT or a weekend.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A, round 1 | A fresh agent, the doubt brief, plan against the code | 3 important (B: two more ways a kid's session undid a grown-up's entry; B: the cap needs one update and an answer for a full list; C: a time fails in the same second, so a count). 11 nits, 2 older | Plan rewritten: B and C as above; A keeps today's rule; G split into G1 and G2, the owner runs the scripts; D sorts its answers; F decided at open with two buttons; rows added to the list; G1 first. The two older ones are the owner's choices 4 and 6 |
+| A, round 2 | A fresh agent, the three fixes only | All 3 fixed; no row of the list broken: pass. 6 nits, 1 older | Nits taken as build notes in B and C; the goal names "Forget me" |
 
 ## The owner's OKs
 
