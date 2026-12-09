@@ -289,6 +289,11 @@ describe("My kids", () => {
     expect(screen.getByRole("heading", { name: "My kids" })).toHaveFocus();
     expect(requests.filter((r) => r.url === "/Family")).toHaveLength(2);
 
+    // The button can be found a moment before the page has noted that focus
+    // followed the answer: let that finish, or the next change would be
+    // taken for the first answer and move focus after all
+    await act(async () => {});
+
     // Only once: a later change to the family leaves focus where it is
     (document.activeElement as HTMLElement).blur();
     fireEvent.click(add);
