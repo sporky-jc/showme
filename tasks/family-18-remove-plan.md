@@ -361,6 +361,7 @@ Files: `client/src/pages/MyKids.tsx` and its test, the API client.
 | 1 | C on 18a (#407, high) | 1 / 9 / 2. Important: the route's author match had no test of its own. Nits: the stand-in's delete matched the id but not the author; the records helper sat in a controller; thin spots in the tests. For 18b: the move must set author and id in one write and leave the reviewer's marks as they are; reviewer records can be left with no sentence. | A test through `PATCH /Admin` that fails without the match; the delete matches the author; the helper moved to `models/`; tests made stronger. 18b takes the rest: one write for the move, and a sweep of records with no sentence. |
 | 1 | Scan on 18a (#407, changes, low, `b099b4a`) | 0 findings. | Result put in the pull request. |
 | 1 | C on 18b (#408, high) | 3 / 9 / 4. Important: the carry-out would have cleared the sentences of anyone passed to it who wasn't a claimed kid; the last sweep's wait counted from when the place was freed, and a stale run could free a place twice; four guards had no test. | All three fixed: only a kid in the family under the run's own claim is touched; the wait counts from when the profile went, and only the newest claim deletes it; tests added, each checked by taking its guard out. Nits taken: My kids' writes and a number's sign-in check the claim; a sentence is deleted only as it was read. For 18d: cap and catch per item, log counts. |
+| 1 | Scan on 18b (#408, changes, low, `d799812`) | 0 findings. | Result put in the pull request. |
 
 ## The owner's OKs
 
