@@ -45,6 +45,7 @@ describe("ReviewerSwitch", () => {
 
     // Nothing is sent until the teacher says yes
     expect(screen.getByRole("group", { name: "Pause Scribbles?" })).toBeInTheDocument();
+    expect(screen.getByText(/The new review line keeps reading\./)).toBeInTheDocument();
     expect(button("Yes, pause Scribbles")).toHaveFocus();
     expect(patches()).toEqual([]);
 
@@ -72,6 +73,9 @@ describe("ReviewerSwitch", () => {
 
     expect(await screen.findByText("Scribbles: paused.")).toBeInTheDocument();
     expect(screen.getByText(/since /)).toBeInTheDocument();
+    // The pause only stops the old notes, and the page says so
+    expect(screen.getByText(/isn't writing old notes for new sentences/)).toBeInTheDocument();
+    expect(screen.getByText(/The new review line still reads them\./)).toBeInTheDocument();
     fireEvent.click(button("Turn Scribbles back on"));
 
     expect(await screen.findByText("Scribbles: on.")).toBeInTheDocument();

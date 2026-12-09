@@ -27,6 +27,8 @@ const when = (pausedAt: string) =>
 // Near the top of the Teacher page: whether Scribbles (the AI reviewer,
 // backend/reviewer/) is reading new sentences, and the big red button that
 // pauses him at once, with no deploy (backend/models/reviewerSwitch.ts).
+// The pause only stops the old notes (backend/reviewer/queue.ts): the new
+// review line keeps reading, and the words here say so.
 // Pausing asks first; turning him back on doesn't. His notes already on the
 // cards stay as they are: they're only suggestions, and the teacher decides.
 // With "off" (set by the deploy, as on the real site until Scribbles has
@@ -117,8 +119,8 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
       <p className="paper-review__switch-state">
         {status.paused ? (
           <>
-            <strong>Scribbles: paused.</strong> He isn&apos;t reading new sentences
-            {status.pausedAt ? ` (since ${when(status.pausedAt)})` : ""}.
+            <strong>Scribbles: paused.</strong> He isn&apos;t writing old notes for new sentences
+            {status.pausedAt ? ` (since ${when(status.pausedAt)})` : ""}. The new review line still reads them.
           </>
         ) : (
           <>
@@ -184,8 +186,9 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
       {confirming ? (
         <div className="paper-review__switch-confirm" role="group" aria-label="Pause Scribbles?">
           <p>
-            Pause Scribbles? He stops reading new sentences until you turn him back on, for every
-            teacher. His notes already on the cards stay.
+            Pause Scribbles? He stops writing old notes for new sentences until you turn him back
+            on, for every teacher. The new review line keeps reading. His notes already on the cards
+            stay.
           </p>
           <div className="paper-review__decide">
             <button
