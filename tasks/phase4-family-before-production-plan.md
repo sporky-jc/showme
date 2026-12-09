@@ -253,11 +253,12 @@ for after 5:30pm PT or a weekend.
 | C, G1 | `code-reviewer`, medium | 1 important (two links to `node_modules` committed by mistake), 3 nits, 1 older | Links taken out in a second commit; nits taken. Round 2 with B's audit |
 | C, E | `code-reviewer`, medium | 0 important, 1 nit, 2 older | None needed |
 | C, A | `code-reviewer`, high | 0 important, 5 nits, 2 older | 3 nits taken (the seeding's line, a spaces-only name, a title) |
+| C, B | `code-reviewer`, high, with 11 probe tests of its own | 0 important, 5 nits, 3 older (yeses at once from one device each add a kid-made entry; a yes with an older cookie beside a grown-up's number; a grown-up's new device drops the oldest whoever made it) | 2 nits taken (two more tests); the older ones are listed in #393 for the owner. G1 round 2: fixed |
 
 ## Where it stands (9 December)
 
-- Draft pull requests: #390 (G1), #391 (E), #392 (A). B is built, in its
-  code audit. C comes on top of B.
+- Pull requests: #390 (G1) and #391 (E), ready; #392 (A) and #393 (B),
+  draft until their scans. C is built on top of B, in its code audit.
 - The mockup for D and F (two options each) is a design page the owner
   has; D and F are built after the owner picks.
 - Scans due, with the owner's words on time and tokens: A now; B, C and
