@@ -126,8 +126,9 @@ jobs:
       # does. So a failed Sunday run is seen without reading the Actions tab.
       # Only for runs on the default branch: a try-out on another branch
       # doesn't open or close the shared issue.
+      # (The weekly run is always on the default branch.)
       - name: Open, update or close the issue
-        if: ${{ !cancelled() && github.ref_name == github.event.repository.default_branch }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch) }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
