@@ -263,12 +263,14 @@ for after 5:30pm PT or a weekend.
 
 ## Where it stands (9 December)
 
-- Ready: #390 (G1), #391 (E), #395 (D), #396 (F).
+- Merged into `staging` on 9 December, on the owner's ask ("merge #390,
+  #391, #395 and #396 into staging"): #390 (G1), #391 (E), #395 (D),
+  #396 (F). Nothing promoted to production.
 - Draft until their scans: #392 (A), #393 (B), #394 (C; it sits on #393,
   so merge #393 first).
 - Scans due, with the owner's words on time and tokens: A, B and C now;
   G2 when built.
-- After G1 merges: the owner's two `check-contract` runs. A and G2 wait
+- Now due: the owner's two `check-contract` runs. A and G2 wait
   on the counts.
 
 ## The owner's OKs
