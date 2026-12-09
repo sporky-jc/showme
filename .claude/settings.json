@@ -46,7 +46,6 @@
   },
   "permissions": {
     "allow": [
-      "mcp__QA_Wolf",
       "mcp__QA_Wolf__whoami",
       "mcp__QA_Wolf__skill_list",
       "mcp__QA_Wolf__skill_get",
