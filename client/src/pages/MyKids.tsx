@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, ReactNode, Ref } from "react";
 import { createPortal } from "react-dom";
+import { useSelector } from "react-redux";
 import { Link } from "react-router";
 import * as api from "../api";
 import type { Family, MyKid } from "../api/types";
+import type { RootState } from "../reducers/types";
 import { WAY_IN } from "../wayIn";
 
 // My kids (spec/SPEC-family-sign-up.md): a grown-up's own family. They add
@@ -495,43 +497,100 @@ function GetNumber({
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, heading }: { children: ReactNode; heading?: Ref<HTMLHeadingElement> }) {
   return (
     <div className="paper-kids">
-      <h1>My kids</h1>
+      {/* Focus comes here when the family shows after "Try again" */}
+      <h1 ref={heading} tabIndex={-1}>
+        My kids
+      </h1>
       {children}
     </div>
   );
 }
 
+// The family is asked for anew, and everything on the page starts over,
+// when who is signed in changes (someone signs in on this page, signs out,
+// or another account does) and on "Try again": the last account's family
+// never stays on the screen.
 function MyKids() {
-  // undefined: still asking. null: the server didn't answer with families
-  // (not signed in, not a grown-up, or no connection).
-  const [families, setFamilies] = useState<Family[] | null | undefined>(undefined);
+  const userId = useSelector((state: RootState) => state.user.id);
+  const [attempt, setAttempt] = useState(0);
+  // The key made by "Try again". After it, focus follows the answer: the
+  // heading when the family came, the button when it failed again.
+  const [again, setAgain] = useState<string | null>(null);
+  const key = `${userId ?? ""}:${attempt}`;
+  return (
+    <MyFamily
+      key={key}
+      focusAfter={again === key}
+      onTryAgain={() => {
+        setAgain(`${userId ?? ""}:${attempt + 1}`);
+        setAttempt(attempt + 1);
+      }}
+    />
+  );
+}
+
+function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain: () => void }) {
+  // undefined: still asking. null: the server said this isn't a signed-up
+  // grown-up. "noAnswer": nothing says so (no connection, a server fault,
+  // an answer that isn't a family), so the page offers to ask again.
+  const [families, setFamilies] = useState<Family[] | null | "noAnswer" | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   // Where the last press failed (a family's id), and why
   const [failed, setFailed] = useState<{ at: string; why: string } | null>(null);
   const [said, setSaid] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const tryAgain = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let current = true;
     api
       .fetchFamilies()
       .then(({ data }) => {
-        if (current) setFamilies(Array.isArray(data) && data.every(isFamily) ? data : null);
+        if (current) setFamilies(Array.isArray(data) && data.every(isFamily) ? data : "noAnswer");
       })
-      .catch(() => {
-        if (current) setFamilies(null);
+      .catch((error: unknown) => {
+        const status = (error as { response?: { status?: number } } | null)?.response?.status;
+        if (current) setFamilies(status === 401 || status === 403 || status === 404 ? null : "noAnswer");
       });
     return () => {
       current = false;
     };
   }, []);
 
+  const focused = useRef(false);
+  useEffect(() => {
+    if (families === undefined || !focusAfter || focused.current) return;
+    focused.current = true;
+    (families === "noAnswer" ? tryAgain : heading).current?.focus();
+  }, [families, focusAfter]);
+
   if (families === undefined) {
     return (
       <Shell>
         <p role="status">Getting your family…</p>
+      </Shell>
+    );
+  }
+  if (families === "noAnswer") {
+    return (
+      <Shell>
+        <p role="alert">We couldn&apos;t get your family. Try again in a bit.</p>
+        <div className="paper-kids__again">
+          <button
+            ref={tryAgain}
+            type="button"
+            className="paper-btn paper-btn--action"
+            onClick={onTryAgain}
+          >
+            Try again
+          </button>
+          <Link to="/" className="paper-btn">
+            Back to home
+          </Link>
+        </div>
       </Shell>
     );
   }
@@ -548,10 +607,10 @@ function MyKids() {
     );
   }
 
-  const replace = (family: Family) => setFamilies((old) => (old ?? []).map((f) => (f._id === family._id ? family : f)));
+  const replace = (family: Family) => setFamilies((old) => (Array.isArray(old) ? old : []).map((f) => (f._id === family._id ? family : f)));
   // Only the family's number changes, on the newest copy of the family
   const setNumber = (id: string, number: (old: Family["number"]) => Family["number"]) =>
-    setFamilies((old) => (old ?? []).map((f) => (f._id === id ? { ...f, number: number(f.number) } : f)));
+    setFamilies((old) => (Array.isArray(old) ? old : []).map((f) => (f._id === id ? { ...f, number: number(f.number) } : f)));
   const change = async (family: Family, ask: () => Promise<{ data: unknown }>, tell: (saved: Family) => string) => {
     setBusy(true);
     setFailed(null);
@@ -567,7 +626,7 @@ function MyKids() {
   };
 
   return (
-    <Shell>
+    <Shell heading={heading}>
       <p className="paper-kids__lead">
         Add a kid, and the app picks a name and three secret words for them. Print their sign-in badge: it has all they need to
         sign in.
