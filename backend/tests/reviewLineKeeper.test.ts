@@ -198,6 +198,50 @@ describe("stepping a version", () => {
     expect((await ReviewLine.findById(decidedLine._id).lean())?.state).toBe("replaced");
   });
 
+  it("reads the same words again when a teacher's decision is undone", async () => {
+    const sentence = await sentenceSaying();
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    // A teacher sends it back while it waits: out of the line
+    await Sentence.updateOne({ _id: sentence._id }, { $set: { toRedo: true } });
+    expect(await stepLine(_id)).toBeNull();
+    expect((await ReviewLine.findById(_id).lean())?.state).toBe("replaced");
+    expect(await fillLine()).toBe(0);
+    // The send-back is undone, with the same words: back in line, once
+    await Sentence.updateOne({ _id: sentence._id }, { $set: { toRedo: false } });
+    expect(await fillLine()).toBe(1);
+    expect(await fillLine()).toBe(0);
+    const back = (await ReviewLine.findById(_id).lean())!;
+    expect(back.state).toBe("waiting");
+    expect(back.answers).toHaveLength(1);
+    // ... and it's stepped like any other: only what's still missing is asked
+    expect(await stepLine(_id)).toEqual({ step: "ask-local", question: "welfare" });
+    expect((await ReviewLine.findById(_id).lean())?.needs).not.toContainEqual({ reader: "safety", question: "safety" });
+  });
+
+  it("reads the first words again after an edit and an edit back", async () => {
+    const sentence = await sentenceSaying();
+    await fillLine();
+    const first = await lineOf(sentence);
+    await Sentence.updateOne({ _id: sentence._id }, { $set: { show: "Clothes covered the floor." } });
+    expect(await fillLine()).toBe(1);
+    await Sentence.updateOne({ _id: sentence._id }, { $set: { show: GOOD } });
+    expect(await fillLine()).toBe(1);
+    expect(await fillLine()).toBe(0);
+    const waiting = await ReviewLine.find({ sentence: sentence._id, state: "waiting" }).lean();
+    expect(waiting.map((l) => String(l._id))).toEqual([String(first._id)]);
+  });
+
+  it("never puts a decided version back in line, run after run", async () => {
+    const sentence = await sentenceSaying("I want to die.");
+    await keepLine();
+    const decided = await lineOf(sentence);
+    expect(decided.state).toBe("decided");
+    expect((await keepLine()).entered).toBe(0);
+    expect((await ReviewLine.findById(decided._id).lean())?.decidedAt).toEqual(decided.decidedAt);
+  });
+
   it("counts earlier send-backs for a check, so no loop: the split passes after three", async () => {
     const sentence = await sentenceSaying();
     // Three earlier versions sent back for the grammar check

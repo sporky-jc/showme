@@ -236,8 +236,10 @@ export const fillLine = async (now = new Date()) => {
     for (const sentence of waiting) {
       if (entered >= ENTER_PER_RUN) break;
       const showHash = hashShow(sentence.show);
-      if (await ReviewLine.exists({ sentence: sentence._id, showHash })) continue;
-      await enterLine(sentence._id, sentence.show);
+      // Already waiting or decided for these words. Replaced ones go back
+      // in line: the same words are waiting again (enterLine)
+      if (await ReviewLine.exists({ sentence: sentence._id, showHash, state: { $ne: "replaced" } })) continue;
+      await enterLine(sentence._id, sentence.show, now);
       entered++;
     }
     after = waiting[waiting.length - 1];

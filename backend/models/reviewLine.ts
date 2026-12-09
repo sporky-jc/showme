@@ -164,9 +164,24 @@ const failedField = (reader: LineReader) => {
 // Put the sentence's current words in line. An older version still
 // waiting is replaced: its answers no longer count. The same words again
 // (a save that didn't change them) keep their place and answers.
-export const enterLine = async (sentence: Id, show: string) => {
+//
+// Words that were replaced and now wait again (an edit and an edit back,
+// or a teacher's send-back or approval undone) go back in line: the same
+// words, so their answers still count, but everything about the last wait
+// is cleared, and the wait is counted from now. A decided version is left
+// as it is: it already has its suggestion.
+export const enterLine = async (sentence: Id, show: string, now = new Date()) => {
   const showHash = hashShow(show);
   await ReviewLine.updateMany({ sentence, showHash: { $ne: showHash }, state: "waiting" }, { $set: { state: "replaced" } });
+  const back = await ReviewLine.findOneAndUpdate(
+    { sentence, showHash, state: "replaced" },
+    {
+      $set: { state: "waiting", needs: [], createdAt: now, failedTries: { safety: 0, first: 0, second: 0, hosted: 0 } },
+      $unset: { claims: "", worryRaisedAt: "", writingTieAt: "", decided: "", decidedAt: "" },
+    },
+    { new: true }
+  );
+  if (back) return back;
   return ReviewLine.findOneAndUpdate(
     { sentence, showHash },
     { $setOnInsert: { sentence, showHash, state: "waiting" } },
