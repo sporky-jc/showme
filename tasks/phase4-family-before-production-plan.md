@@ -258,15 +258,14 @@ for after 5:30pm PT or a weekend.
 | C, C | `code-reviewer`, high, with races and odd tokens of its own | 0 important, 4 nits, 1 older (a session copied before a "Forget me" can still act before it) | 3 nits taken (two more tests, a note that the count is never null); the older one is in #394 for the owner |
 | C, D | `code-reviewer`, medium; then round 2, fixes only | Round 1: 1 important (no test held "a first load never moves focus"), 6 nits, 1 older. Round 2: pass, 1 nit | All fixed, the round 2 nit too |
 | D's screen | `accessibility-auditor`, the built page, 320 to 1440, reduced motion, 200% zoom | 0 important, 3 nits, 3 older (a small footer link, one tab title for every page, no skip link) | 2 nits taken (focus waits on the heading; an answer doesn't pull focus back). Not checked: a real screen reader's speech |
-| C, F | `code-reviewer`, medium | 1 important (kept words that are empty showed the notice), 3 nits, 1 older | The important one and 2 nits fixed; round 2 running |
+| C, F | `code-reviewer`, medium | 1 important (kept words that are empty showed the notice), 3 nits, 1 older | All fixed. Round 2 (fixes only): pass, 3 nits; 2 taken, 1 is a choice for the owner in #396 (an emptied box stays empty on the next open) |
 | F's screen | `accessibility-auditor`, the built page | 0 important, 4 nits, 3 older (the small logo link, button edges in forced colors, no contrast check for the edge on yellow) | 3 nits taken and the contrast check added. Not checked: a real screen reader's speech |
 
 ## Where it stands (9 December)
 
-- Ready: #390 (G1), #391 (E), #395 (D).
+- Ready: #390 (G1), #391 (E), #395 (D), #396 (F).
 - Draft until their scans: #392 (A), #393 (B), #394 (C; it sits on #393,
   so merge #393 first).
-- Draft until its round 2 audit: #396 (F).
 - Scans due, with the owner's words on time and tokens: A, B and C now;
   G2 when built.
 - After G1 merges: the owner's two `check-contract` runs. A and G2 wait
