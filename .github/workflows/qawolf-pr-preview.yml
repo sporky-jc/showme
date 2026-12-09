@@ -6,6 +6,17 @@ name: QA Wolf PR preview
 #   - Push more commits while the label is on: QA Wolf tests again.
 #   - Remove the label: later pushes are not tested.
 #
+# Quiet hours: on weekdays from 8:30am to 5:30pm Pacific time this tells QA
+# Wolf nothing (.github/scripts/quiet-hours.sh). The job still ends green,
+# having tested nothing, and its summary says so: re-run it after 5:30pm.
+# Only the repository's owner can lift this, for one run: with "qa-wolf"
+# already on the pull request, the owner adds the "qa-wolf-now" label. A
+# later push in quiet hours waits again; so does a re-run of the lifted run
+# (if the lifted run was cancelled or failed, take "qa-wolf-now" off and add
+# it again). GitHub can't tell the owner's click from a tool using the
+# owner's login, and a pull request that edits this file or the script runs
+# its own copy: the rule in CLAUDE.md still stands for both.
+#
 # Without the label nothing runs here. Every merge to staging is still tested
 # in full (test-and-deploy-staging.yml), so leaving the label off never skips
 # testing before release.
@@ -25,12 +36,12 @@ permissions:
 jobs:
   qawolf_preview:
     name: Test PR preview with QA Wolf
-    # Runs only when the pull request has the label; when a label is added, only
-    # when it's this one. Skips forks, and pushes by Dependabot: neither gets the
+    # Runs only when the pull request has the "qa-wolf" label; when a label is
+    # added, only when it's that one or "qa-wolf-now". Skips forks, and pushes by Dependabot: neither gets the
     # QA Wolf key. (You adding the label to a Dependabot pull request works.)
     if: >-
       contains(github.event.pull_request.labels.*.name, 'qa-wolf') &&
-      (github.event.action != 'labeled' || github.event.label.name == 'qa-wolf') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'qa-wolf' || github.event.label.name == 'qa-wolf-now') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     # A newer push to the same pull request makes testing this one pointless
@@ -77,12 +88,37 @@ jobs:
         with:
           node-version: '24'
 
+      # Asked here, after the wait above (up to 10 minutes), so a job that
+      # started at 8:25am can't tell QA Wolf at 8:35am
+      - name: Quiet hours?
+        id: hours
+        env:
+          # The owner just added "qa-wolf-now" to this pull request: this one
+          # run goes ahead (never a re-run of it)
+          LIFTED: ${{ github.event.action == 'labeled' && github.event.label.name == 'qa-wolf-now' && github.event.sender.login == github.repository_owner && github.run_attempt == 1 }}
+        run: |
+          now=$(bash .github/scripts/quiet-hours.sh)
+          if [ "$now" = "quiet" ] && [ "$LIFTED" = "true" ]; then
+            echo "Quiet hours, lifted by the owner for this one run." >> "$GITHUB_STEP_SUMMARY"
+            now=open
+          fi
+          if [ "$now" != "quiet" ] && [ "$now" != "open" ]; then
+            echo "::error::The quiet-hours check answered neither quiet nor open, so QA Wolf was not told."
+            exit 1
+          fi
+          if [ "$now" = "quiet" ]; then
+            echo "::notice::Quiet hours (weekdays 8:30am to 5:30pm Pacific): QA Wolf was not told, and nothing was tested."
+            echo "Quiet hours (weekdays 8:30am to 5:30pm Pacific): QA Wolf was **not** told, and nothing was tested. Re-run this job after 5:30pm Pacific." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "now=$now" >> "$GITHUB_OUTPUT"
+
       # A short-lived test-login pass for the runs this deployment starts: the
       # pull request's QA Wolf environment is a copy made when it opened, so
       # its saved pass may have expired (see test-login-pass.mjs). A run
       # re-tried more than 1 hour later needs a new push (or re-labelling).
       # Kept short because QA Wolf's pull request comment shows it in public.
       - name: Mint a short-lived test-login pass for this deployment's runs
+        if: steps.hours.outputs.now == 'open'
         id: pass
         env:
           TEST_LOGIN_KEY: ${{ secrets.TEST_LOGIN_KEY }}
@@ -94,6 +130,7 @@ jobs:
       # short-lived environment (sporky-jc-showme-pr-<number>, copied from
       # Staging) and removes it when the pull request closes.
       - name: Tell QA Wolf the preview was deployed
+        if: steps.hours.outputs.now == 'open'
         uses: qawolf/notify-qawolf-on-deploy-action@2186ca1a145647fe00492a13253227fef7aec4be # v3.4.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

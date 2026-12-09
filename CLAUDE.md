@@ -15,6 +15,12 @@ A "show, don't tell" writing app for kids in grades 4–7. The client is in
   don't start a run by hand. Add the label after 5:30pm PT or on a weekend.
   Check the time first: `TZ=America/Los_Angeles date`. Only the owner can lift
   this, one pull request at a time.
+- The pull request preview workflow also holds this by itself: in quiet hours
+  it tells QA Wolf nothing, and its job ends green having tested nothing. The
+  rule above still stands; a run started by hand isn't stopped by it.
+- The owner lifts quiet hours for one run by adding the `qa-wolf-now` label.
+  Never add that label yourself: GitHub can't tell your login from the
+  owner's.
 - Flows find things by their names (headings, "Start showing", "Ask
   Scribbles", sense buttons, labels). Keep those names the same, or say in the
   pull request which ones changed.
