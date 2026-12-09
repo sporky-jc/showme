@@ -37,8 +37,10 @@ on:
   # that is not on staging. (Re-running an OLD staging run deploys nothing:
   # only the newest merge deploys, see "Still the newest merge?". "Re-run all
   # jobs" asks that again; "Re-run failed jobs" keeps the old answer, so the
-  # deploy asks once more itself and stops. Don't use "Re-run failed jobs" on
-  # an old run's QA Wolf job: it would cancel the newest run's test.)
+  # deploy asks once more itself and stops. On an old run, use "Re-run all
+  # jobs", never "Re-run failed jobs": that one still gets in the deploy's
+  # line, where it can push the newest merge's deploy out, and its QA Wolf
+  # job would cancel the newest run's test.)
   workflow_dispatch:
 
 # What GitHub's token may do in these jobs: read the code, nothing more. (The
@@ -214,6 +216,10 @@ jobs:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
         run: |
           tip=$(git ls-remote "$REPO_URL" refs/heads/staging | cut -f1)
+          if [ -z "$tip" ]; then
+            echo "::error::Couldn't read the tip of staging, so nothing is deployed. Re-run this job."
+            exit 1
+          fi
           if [ "$tip" != "$GITHUB_SHA" ]; then
             echo "::error::Not deployed: this commit is no longer the tip of staging (${tip:0:7} is). The newest merge's own run deploys."
             exit 1
