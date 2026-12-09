@@ -186,9 +186,12 @@ function Admin() {
       "id" in target
         ? list.current?.querySelector(`li[data-sentence="${CSS.escape(target.id)}"]`)
         : cards[Math.min(target.place, cards.length - 1)];
-    const button = card?.querySelector(
-      "pause" in target ? "button[data-pause]" : "button:not([data-pause])"
-    );
+    // After a pause that didn't save the question is still open: back to
+    // its "Yes, pause" button
+    const button =
+      "pause" in target
+        ? (card?.querySelector("button[data-pause]") ?? card?.querySelector(".paper-review__ask button"))
+        : card?.querySelector("button:not([data-pause])");
     // No card left to go to (the queue is empty, or it couldn't be loaded):
     // the heading
     if (button) button.focus();
@@ -216,6 +219,8 @@ function Admin() {
     }
     focusNext.current = { place };
     setChoosing(null);
+    // A question open on another card closes: the keyboard may land there
+    setAsking(null);
     setSaving(null);
     setDecided((n) => n + 1);
     // How many are left, so two decisions in a row never read the same
@@ -247,16 +252,26 @@ function Admin() {
       const { data } = await api.pauseFamily(sentence._id);
       focusNext.current = { place };
       setAsking(null);
-      afterPause(
-        data,
-        `Paused ${sentence.familyTag}. ${hidden === 1 ? "1 sentence is hidden." : `${hidden} sentences are hidden.`}`
-      );
+      // The server's count when its list has the family: a sentence may
+      // have come in while the question was open
+      const kids = (sentence.familyKids ?? []).join("\n");
+      const now = data.paused.find((each) => each.tag === sentence.familyTag && each.kids.join("\n") === kids)?.hidden ?? hidden;
+      afterPause(data, `Paused ${sentence.familyTag}. ${now === 1 ? "1 sentence is hidden." : `${now} sentences are hidden.`}`);
     } catch (error) {
-      // The sentence was decided, or its family paused, somewhere else: the
-      // latest queue, so its card doesn't stay to fail again
-      const gone = (error as AxiosError).response?.status === 404;
+      // The sentence was decided, or its family paused, somewhere else (or
+      // this teacher may no longer pause): the latest queue and list, so
+      // its card doesn't stay to fail again
+      const status = (error as AxiosError).response?.status;
+      const gone = status === 404 || status === 403;
       const reloaded = await dispatch(fetchApprovalSentences());
-      focusNext.current = { id: sentence._id, pause: true };
+      api
+        .fetchPausedFamilies()
+        .then(({ data }) => {
+          if (Array.isArray(data)) setPaused(data);
+        })
+        .catch(() => {});
+      if (gone && reloaded) setAsking(null);
+      focusNext.current = gone && reloaded ? { id: sentence._id } : { id: sentence._id, pause: true };
       setFailed(gone && reloaded ? "stale" : "failed");
     }
     setSaving(null);
@@ -537,15 +552,24 @@ function PauseAsk({
   const checkIn = theirs.filter(isCheckIn).length;
 
   return (
-    <div className="paper-review__ask" role="group" aria-label={`Pause ${tag}?`}>
+    <div
+      className="paper-review__ask"
+      role="group"
+      aria-label={`Pause ${tag}?`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !disabled) onKeep();
+      }}
+    >
       <p className="paper-review__ask-title" aria-hidden="true">
         Pause {tag}?
       </p>
       <div id={lines}>
         <p>
-          <strong>
-            {kids.length === 1 ? "Kid" : "Kids"}: <span translate="no">{listed(kids)}</span>.
-          </strong>{" "}
+          {kids.length > 0 && (
+            <strong>
+              {kids.length === 1 ? "Kid" : "Kids"}: <span translate="no">{listed(kids)}</span>.{" "}
+            </strong>
+          )}
           They can&apos;t sign in or write until you unpause. Their grown-up sees that the site&apos;s owner paused
           the family.
         </p>

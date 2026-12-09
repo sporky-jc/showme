@@ -3397,7 +3397,7 @@ h3,
 }
 
 .paper-review__paused li + li {
-  border-top: 2px dashed #e3f1ea;
+  border-top: 2px dashed var(--paper-edge);
 }
 
 .paper-review__paused p {
@@ -3495,6 +3495,7 @@ h3,
   color: var(--paper-ink);
 }
 
+.paper-review__recent .paper-btn:disabled,
 .paper-review__decide .paper-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;

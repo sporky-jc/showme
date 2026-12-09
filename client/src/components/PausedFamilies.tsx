@@ -55,6 +55,8 @@ function PausedFamilies({
       focusRow.current = place;
     } catch {
       setFailed(true);
+      // Back to the pressed button, once it is turned on again
+      focusRow.current = place;
     }
     onSaving(null);
   }
@@ -96,8 +98,10 @@ function PausedFamilies({
                       <strong translate="no">{kids}</strong>
                     </p>
                     <p>
-                      {hiddenLine(family.hidden)}{" "}
-                      <strong className="paper-review__check-in">{checkInLine(family.checkIn, family.hidden)}</strong>
+                      {hiddenLine(family.hidden)}
+                      {family.checkIn > 0 && (
+                        <strong className="paper-review__check-in"> {checkInLine(family.checkIn, family.hidden)}</strong>
+                      )}
                     </p>
                   </div>
                   <button

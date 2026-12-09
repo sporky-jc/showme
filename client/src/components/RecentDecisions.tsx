@@ -85,7 +85,8 @@ function RecentDecisions({
       focusToggle.current = true;
     } catch (error) {
       const response = (error as AxiosError<{ message?: string; paused?: boolean }>).response;
-      const pausedLine = response?.data?.paused === true && response.data.message;
+      const pausedLine =
+        response?.data?.paused === true && typeof response.data.message === "string" && response.data.message;
       const stale = response?.status === 409 && !pausedLine;
       setFailed(pausedLine ? { line: `${pausedLine}.` } : stale ? "stale" : "failed");
       // The latest list, so the out-of-date entry doesn't stay to fail again

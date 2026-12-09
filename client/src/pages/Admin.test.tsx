@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes, useLocation } from "react-router";
 import Admin from "./Admin";
 import { checkSession } from "../actions/user";
@@ -801,15 +801,32 @@ describe("Admin: pause a family", () => {
   });
 
   it("closes the question when Try again opens, and the other way around", async () => {
-    renderAdmin({ queue: [otter] });
+    renderAdmin({ queue: [otter, twin] });
     await screen.findByText("Brave Otter");
 
     fireEvent.click(opener("Brave Otter"));
-    fireEvent.click(screen.getByRole("button", { name: "Keep it as it is" }));
-    fireEvent.click(tryAgain("Brave Otter"));
+    fireEvent.click(tryAgain("Quiet Owl"));
     expect(screen.getByRole("radiogroup")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("group", { name: /^Pause Family/ })).not.toBeInTheDocument();
+
+    fireEvent.click(opener("Brave Otter"));
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Pause Family QX7M?" })).toBeInTheDocument();
+    // Escape keeps things as they are, and Approve is still the card's first stop
+    fireEvent.keyDown(screen.getByRole("button", { name: "Keep it as it is" }), { key: "Escape" });
+    expect(screen.queryByRole("group", { name: /^Pause Family/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(opener("Brave Otter")).toHaveFocus());
+  });
+
+  it("closes a question open on another card when a decision is saved, so the keyboard never lands on 'Yes, pause'", async () => {
+    renderAdmin({ queue: [waiting[0], { ...otter, createdAt: "2026-10-02T00:00:00.000Z" }], afterUpdate: [{ ...otter, createdAt: "2026-10-02T00:00:00.000Z" }] });
+    await screen.findByText("Brave Otter");
+
+    fireEvent.click(opener("Brave Otter"));
+    fireEvent.click(approve("Mia Torres"));
+
     await waitFor(() => expect(approve("Brave Otter")).toHaveFocus());
+    expect(screen.queryByRole("group", { name: /^Pause Family/ })).not.toBeInTheDocument();
   });
 
   it("pauses the family of that card's sentence, then shows the queue and the list the server answers", async () => {
@@ -844,13 +861,14 @@ describe("Admin: pause a family", () => {
 
     expect(await screen.findByRole("button", { name: "Saving…" })).toBeDisabled();
     expect(approve("Mia Torres")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Keep it as it is" })).toBeDisabled();
     release({ status: 200, data: { queue: [waiting[0]], paused: [family] } });
     await waitFor(() => expect(approve("Mia Torres")).toBeEnabled());
   });
 
   it("when the sentence was decided or its family paused somewhere else, says so and shows the latest", async () => {
     let calls = 0;
-    renderAdmin({ list: () => ({ status: 200, data: calls++ === 0 ? [otter, waiting[0]] : [waiting[0]] }), pause: () => 404 });
+    const { store } = renderAdmin({ list: () => ({ status: 200, data: calls++ === 0 ? [otter, waiting[0]] : [waiting[0]] }), pause: () => 404 });
     await screen.findByText("Brave Otter");
 
     fireEvent.click(opener("Brave Otter"));
@@ -858,6 +876,9 @@ describe("Admin: pause a family", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/changed or someone already reviewed it/);
     expect(names()).toEqual(["Mia Torres"]);
+    // Its question doesn't open again by itself if the sentence comes back
+    act(() => store.dispatch({ type: "UPDATE_APPROVAL_SENTENCES", payload: [otter, waiting[0]] }));
+    expect(screen.queryByRole("group", { name: /^Pause Family/ })).not.toBeInTheDocument();
   });
 
   it("when a pause can't be saved, says so and keeps the question open for another try", async () => {
@@ -868,7 +889,7 @@ describe("Admin: pause a family", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, pause Family QX7M" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/didn't save/i);
-    expect(screen.getByRole("button", { name: "Yes, pause Family QX7M" })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Yes, pause Family QX7M" })).toHaveFocus());
   });
 
   it("lists the paused families behind a button that says how many, with counts written for none and one", async () => {
@@ -923,7 +944,22 @@ describe("Admin: pause a family", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/didn't save/i);
-    expect(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" })).toHaveFocus());
+  });
+
+  it("turns every button off while an unpause is being saved", async () => {
+    let release!: (outcome: Outcome) => void;
+    renderAdmin({ queue: [otter], paused: [family, other], unpause: () => new Promise<Outcome>((resolve) => (release = resolve)) });
+    fireEvent.click(await screen.findByRole("button", { name: "Paused families (2)" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" }));
+
+    expect(await screen.findByRole("button", { name: "Saving: Family 8KD2" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Unpause Family QX7M: Brave Otter and Sunny Fox" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Paused families (2)" })).toBeDisabled();
+    expect(opener("Brave Otter")).toBeDisabled();
+    release({ status: 200, data: { queue: [otter], paused: [family] } });
+    await waitFor(() => expect(opener("Brave Otter")).toBeEnabled());
   });
 
   it("shows the server's line when an undo is refused because the family is paused", async () => {
