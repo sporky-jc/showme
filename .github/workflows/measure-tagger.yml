@@ -92,11 +92,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID && secrets.CLOUDFLARE_SENSE_AI_TOKEN && secrets.CLOUDFLARE_SENSE_ACCOUNT_ID || secrets.CLOUDFLARE_TEST_ACCOUNT_ID && secrets.CLOUDFLARE_TEST_AI_TOKEN && secrets.CLOUDFLARE_TEST_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID && secrets.CLOUDFLARE_SENSE_AI_TOKEN && secrets.CLOUDFLARE_SENSE_AI_TOKEN || secrets.CLOUDFLARE_TEST_ACCOUNT_ID && secrets.CLOUDFLARE_TEST_AI_TOKEN && secrets.CLOUDFLARE_TEST_AI_TOKEN || secrets.CLOUDFLARE_AI_TOKEN }}
         id: measure
+        # Under the job's 30 minutes: a measure that hangs fails here, with no
+        # verdict, so the issue step below still runs (a job that times out
+        # runs nothing more)
+        timeout-minutes: 25
         # The verdict decides what happens next, in the steps below
         continue-on-error: true
         run: npx tsx scripts/measure-tagger.ts
 
       - name: Switch AI highlights for kids off in staging
+        id: switch
         if: ${{ steps.measure.outputs.verdict == 'fail' }}
         working-directory: backend
         env:
@@ -119,17 +124,25 @@ jobs:
       # A failed measure (or one that couldn't run) opens an issue; the next
       # failure updates it; a pass closes it, the way scribbles-watch.yml
       # does. So a failed Sunday run is seen without reading the Actions tab.
+      # Only for runs on the default branch: a try-out on another branch
+      # doesn't open or close the shared issue.
       - name: Open, update or close the issue
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.ref_name == github.event.repository.default_branch }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERDICT: ${{ steps.measure.outputs.verdict }}
+          SWITCHED: ${{ steps.switch.outcome }}
         run: |
           case "$VERDICT" in
-            pass) said="The tagger passes on both practice sets." ;;
-            fail) said="The tagger missed the bar (or a model is gone). AI highlights for kids are switched off in staging." ;;
-            *) said="The measure couldn't run, so nothing was switched. It runs again next Sunday, or run it by hand." ;;
+            pass) said="The tagger passes on both practice sets. If AI highlights for kids were switched off, they stay off until you turn them back on in Owner settings." ;;
+            fail)
+              if [ "$SWITCHED" = "success" ]; then
+                said="The tagger missed the bar (or a model is gone). AI highlights for kids are switched off in staging."
+              else
+                said="The tagger missed the bar (or a model is gone), and switching AI highlights for kids off in staging did NOT work. Turn them off in Owner settings."
+              fi ;;
+            *) said="The measure couldn't run, so nothing was switched. It runs again next week, or run it by hand." ;;
           esac
           {
             echo "$said"
