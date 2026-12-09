@@ -8,7 +8,7 @@ name: Test, and deploy staging
 #     touched: each takes about a minute.
 #
 # Pull requests merge into the `staging` branch. After a merge, if every
-# check passed:
+# check passed and no newer merge is on staging ("Still the newest merge?"):
 #   1. "Deploy backend to staging" deploys backend/ to the STAGING backend
 #      (practice database, test login on). Netlify builds the staging site
 #      (staging--show-me-not-tell.netlify.app) from the same commit by itself.
@@ -35,7 +35,10 @@ on:
   # commit's run before it finished). On another branch, it only deploys that
   # branch's backend to staging, to try it out; promotion refuses anything
   # that is not on staging. (Re-running an OLD staging run deploys nothing:
-  # only the newest merge deploys, see "Still the newest merge?".)
+  # only the newest merge deploys, see "Still the newest merge?". "Re-run all
+  # jobs" asks that again; "Re-run failed jobs" keeps the old answer, so the
+  # deploy asks once more itself and stops. Don't use "Re-run failed jobs" on
+  # an old run's QA Wolf job: it would cancel the newest run's test.)
   workflow_dispatch:
 
 # What GitHub's token may do in these jobs: read the code, nothing more. (The
@@ -172,6 +175,7 @@ jobs:
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # No login needed: the repository is public
           tip=$(git ls-remote "$REPO_URL" refs/heads/staging | cut -f1)
           if [ -z "$tip" ]; then
             echo "::error::Couldn't read the tip of staging, so nothing is deployed. Re-run this job."
@@ -201,6 +205,20 @@ jobs:
         working-directory: backend
 
     steps:
+      # Asked again here, for "Re-run failed jobs" on an old run (it keeps
+      # the first answer above) and for a merge that landed since
+      - name: Stop if a newer merge is on staging
+        if: github.ref == 'refs/heads/staging'
+        working-directory: .
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          tip=$(git ls-remote "$REPO_URL" refs/heads/staging | cut -f1)
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::error::Not deployed: this commit is no longer the tip of staging (${tip:0:7} is). The newest merge's own run deploys."
+            exit 1
+          fi
+
       - name: Checkout Repository
         uses: actions/checkout@v7
 
@@ -319,7 +337,7 @@ jobs:
     # job (while it waits), never a deploy. (A run that deployed nothing is
     # skipped, under a throwaway name, so it cancels no one.)
     concurrency:
-      group: ${{ needs.newest.outputs.deploy == 'true' && 'qawolf-staging' || format('qawolf-staging-skipped-{0}', github.run_id) }}
+      group: ${{ needs.newest.outputs.deploy == 'true' && github.ref == 'refs/heads/staging' && 'qawolf-staging' || format('qawolf-staging-skipped-{0}', github.run_id) }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 15
