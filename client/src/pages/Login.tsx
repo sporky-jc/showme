@@ -34,11 +34,11 @@ const rememberToAskAGrownUp = () => {
 };
 
 const FAILED = "That didn't work. Check your internet connection, then try again.";
-// What our backend said when it refused a sign-in, or the plain line
 // Whether it refused because the kid's family is paused: nothing the kid
 // typed was wrong
 const refusedAsPaused = (error: unknown) =>
   (error as { response?: { data?: { paused?: unknown } } } | null)?.response?.data?.paused === true;
+// What our backend said when it refused a sign-in, or the plain line
 const whyRefused = (error: unknown) => {
   const message = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
   return typeof message === "string" && message ? message : FAILED;
@@ -234,7 +234,7 @@ function WaysIn({
   const [slipPaused, setSlipPaused] = useState(false);
   const setSlipProblem = (problem: string | null, paused = false) => {
     setSlipProblemText(problem);
-    setSlipPaused(problem !== null && paused);
+    setSlipPaused(paused);
   };
   const refuse = (error: unknown) => setSlipProblem(whyRefused(error), refusedAsPaused(error));
   // "I have a number": the number, and whether the family code goes with it
@@ -263,6 +263,10 @@ function WaysIn({
     setBusy(false);
   };
 
+  // A kid this device knows turned out to be paused: their name moves to
+  // the paused box on "Who's writing?"
+  const markPaused = (id: string) =>
+    setKnown((names) => names.map((name) => (name.id === id ? { ...name, paused: true } : name)));
   const sendWords = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !kid) return;
@@ -289,6 +293,7 @@ function WaysIn({
           : whyRefused(error),
         refusedAsPaused(error)
       );
+      if (tapped && refusedAsPaused(error)) markPaused(kid.id);
       setBusy(false);
     }
   };
@@ -309,13 +314,14 @@ function WaysIn({
       // Only the server's "no" (a 401) means this device doesn't know them
       // any more: their name goes. A bad connection, a server fault or "too
       // soon" keep the name, to tap again.
-      if ((error as { response?: { status?: number } } | null)?.response?.status === 401) {
-        setKnown((names) => names.filter((name) => name.id !== each.id));
-      }
+      const gone = (error as { response?: { status?: number } } | null)?.response?.status === 401;
+      if (gone) setKnown((names) => names.filter((name) => name.id !== each.id));
       setBusy(false);
+      // The pressed button is gone: the keyboard goes to "Who's writing?"
+      if (gone || refusedAsPaused(error)) top.current?.focus();
       // Paused since the names came: the name moves to the paused box,
       // which says why
-      if (refusedAsPaused(error)) return setKnown((names) => names.map((name) => (name.id === each.id ? { ...name, paused: true } : name)));
+      if (refusedAsPaused(error)) return markPaused(each.id);
       setSlipProblem(whyRefused(error));
     }
   };
@@ -812,28 +818,27 @@ function WaysIn({
       <div role="status">
         {pausedKids.length > 0 && (
           <p className="paper-signin__paused">
-            <strong translate="no">{listed(pausedKids.map((each) => each.name))}</strong>
+            <strong translate="no">{listed(pausedKids.map((each) => each.name))}</strong>{" "}
             <span>Writing is paused for now. Ask your grown-up.</span>
           </p>
         )}
       </div>
       {liveKids.length > 0 && (
-        <>
-          <ul className="paper-signin__names paper-signin__names--known" aria-labelledby="signin-who">
-            {liveKids.map((each, index) => (
-              <li key={each.id}>
-                <button type="button" className="paper-btn" disabled={busy} onClick={() => tapName(each)}>
-                  {/* The first letter in a circle of its own color, so each
-                      kid finds their button at a glance */}
-                  <span className={INITIAL_COLORS[index % INITIAL_COLORS.length]} aria-hidden="true">
-                    {Array.from(each.name)[0]}
-                  </span>
-                  {each.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="paper-signin__names paper-signin__names--known" aria-labelledby="signin-who">
+          {liveKids.map((each) => (
+            <li key={each.id}>
+              <button type="button" className="paper-btn" disabled={busy} onClick={() => tapName(each)}>
+                {/* The first letter in a circle of its own color, so each
+                    kid finds their button at a glance (the same color when
+                    a brother or sister is paused) */}
+                <span className={INITIAL_COLORS[known.indexOf(each) % INITIAL_COLORS.length]} aria-hidden="true">
+                  {Array.from(each.name)[0]}
+                </span>
+                {each.name}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {slipAlert}
       {known.length > 0 ? (

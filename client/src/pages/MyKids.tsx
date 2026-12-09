@@ -263,21 +263,23 @@ function KidCard({
           <span className="paper-kids__secret" translate="no">
             {secret}
           </span>
-          {!paused && <AskFirst
-            label={`New secret for ${kid.name}`}
-            ask="New secret"
-            warning="Old badges stop working. Every device will forget this kid."
-            yes="Yes, new secret"
-            keep="Keep the old words"
-            busy={busy}
-            onYes={() =>
-              press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
-                setSecret(data.secret);
-                onNumberEnded();
-                onSaid(`${kid.name} has new secret words.`);
-              })
-            }
-          />}
+          {!paused && (
+            <AskFirst
+              label={`New secret for ${kid.name}`}
+              ask="New secret"
+              warning="Old badges stop working. Every device will forget this kid."
+              yes="Yes, new secret"
+              keep="Keep the old words"
+              busy={busy}
+              onYes={() =>
+                press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
+                  setSecret(data.secret);
+                  onNumberEnded();
+                  onSaid(`${kid.name} has new secret words.`);
+                })
+              }
+            />
+          )}
         </div>
       )}
 
@@ -659,7 +661,7 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
               </p>
               <p>
                 The site&apos;s owner paused your family. Your kids can&apos;t sign in or write until the owner turns it back on. You
-                can&apos;t add a kid or get a number until then. Their sentences are safe.
+                can&apos;t add a kid, get a number or make new secret words until then. Your kids&apos; sentences are safe.
               </p>
             </div>
           )}

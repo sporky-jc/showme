@@ -164,10 +164,16 @@ describe("who may pause a family", () => {
   it("answers as if it weren't there with the classCodes feature off", async () => {
     vi.stubEnv("FEATURES", "senseCoach");
     const owner = await createOwner();
+    const waits = await setUp(1);
+    const sentence = await createSentence(waits.otter);
+    const isPaused = await setUp(2);
+    await Class.updateOne({ _id: isPaused.family._id }, { $set: { paused: true } });
 
     expect((await as(owner).paused()).status).toBe(404);
-    expect((await as(owner).pause("0".repeat(24))).status).toBe(404);
-    expect((await as(owner).unpause("0".repeat(24))).status).toBe(404);
+    expect((await as(owner).pause(sentence._id)).status).toBe(404);
+    expect((await as(owner).unpause(isPaused.family._id)).status).toBe(404);
+    expect((await Class.findById(waits.family._id).lean())?.paused).toBe(false);
+    expect((await Class.findById(isPaused.family._id).lean())?.paused).toBe(true);
   });
 });
 
@@ -317,7 +323,7 @@ describe("pausing a family", () => {
     expect(tap.body).toEqual({ message: NOT_KNOWN });
   });
 
-  it.each([["no device list", { $unset: { devices: 1 } }], ["an empty device list field", { $set: { devices: null } }]])(
+  it.each([["no device list", { $unset: { devices: 1 } }], ["an empty device list field", { $set: { devices: null } }], ["a device list that isn't a list", { $set: { devices: "x" } }]])(
     "works for a kid made with %s, and the unpause does too",
     async (_name, change) => {
       const owner = await createOwner();
@@ -337,7 +343,7 @@ describe("pausing a family", () => {
     }
   );
 
-  it("sets its mark before anything else, and the unpause clears it last", async () => {
+  it("sets its mark before it signs the kids out, and the unpause clears it after", async () => {
     const owner = await createOwner();
     const { otter, family } = await setUp();
     const sentence = await createSentence(otter);
