@@ -123,7 +123,17 @@ describe("a grown-up signing up", () => {
     expect((await request(app).get("/Admin").set("Cookie", cookie)).status).toBe(200);
   });
 
-  it("can't save a sentence as a grown-up who isn't a teacher, name or not", async () => {
+  it("counts a name of only spaces as no name", async () => {
+    const teacher = await createAdmin();
+    await Profile.updateOne({ _id: teacher._id }, { $set: { firstName: "  " } });
+
+    const res = await request(app).post("/MyPage").set("Cookie", sessionCookie(teacher)).send({ title: "day1", show: "Frost bit my fingers." });
+
+    expect(res.status).toBe(403);
+    expect(await Sentence.countDocuments()).toBe(0);
+  });
+
+  it("can't save a sentence as a grown-up who isn't a teacher, even with a name", async () => {
     const parent = await createUser({ role: "grownUp", firstName: "Test" });
 
     const res = await request(app).post("/MyPage").set("Cookie", sessionCookie(parent)).send({ title: "day1", show: "Frost bit my fingers." });

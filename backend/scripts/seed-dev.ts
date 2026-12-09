@@ -70,7 +70,7 @@ const seed = async () => {
       process.exitCode = 1;
     } else if (result === "noName") {
       console.error(
-        "That account signed up as a grown-up, so it has no name and can't hold sentences. Nothing was changed for it: use an account that signs in with Google as a student or a teacher."
+        "That account has no name here, so it can't hold sentences. Nothing was changed for it: use an account that already has a name here."
       );
       process.exitCode = 1;
     } else {
