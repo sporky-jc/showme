@@ -872,7 +872,7 @@ const pause = async (familyId: Types.ObjectId) => {
 };
 const refusedAsPaused = (res: request.Response) => {
   expect(res.status).toBe(403);
-  expect(res.body).toEqual({ message: PAUSED });
+  expect(res.body).toEqual({ message: PAUSED, paused: true });
   expect(res.headers["set-cookie"]).toBeUndefined();
 };
 
@@ -1051,7 +1051,7 @@ describe("a paused family: Yes, it's ours and writing", () => {
 
     for (const res of [more, edited]) {
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ message: PAUSED });
+      expect(res.body).toEqual({ message: PAUSED, paused: true });
     }
     expect((await Sentence.find({ GID: OTTER }).lean()).map((each) => each.show)).toEqual(["Frost bit my fingers."]);
   });

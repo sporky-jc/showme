@@ -519,7 +519,7 @@ describe("a grown-up's number, right after the kid's Forget me on this computer"
 describe("a number for a paused family", () => {
   const refusedAsPaused = (res: request.Response) => {
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ message: PAUSED });
+    expect(res.body).toEqual({ message: PAUSED, paused: true });
     expect(res.headers["set-cookie"]).toBeUndefined();
   };
   // The kids a number is for are read after the number is used: something

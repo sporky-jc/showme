@@ -214,7 +214,7 @@ describe("pausing a family", () => {
     expect((await request(app).post("/MyPage").set("Cookie", session).send({ from: otter.id, title: "day3", show: "More." })).status).toBe(401);
     const tap = await request(app).post("/auth/tap").set("Cookie", device).send({ kidId: otter.id });
     expect(tap.status).toBe(403);
-    expect(tap.body).toEqual({ message: PAUSED });
+    expect(tap.body).toEqual({ message: PAUSED, paused: true });
     expect((await request(app).get("/auth/device").set("Cookie", device)).body.kids).toEqual([{ id: otter.id, name: "Brave Otter", private: false, paused: true }]);
     expect((await signIn(code, otter.id, "frog map tent")).status).toBe(403);
     expect((await request(app).post("/auth/class").send({ code })).status).toBe(403);

@@ -73,6 +73,52 @@ describe("My kids", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("A family can have 6 kids at most.");
   });
 
+  describe("while the family is paused", () => {
+    const paused = { status: 200, data: [{ ...family(), paused: true }] } as Outcome;
+
+    it("says so once, under the heading, with no alert, and offers no Add a kid, number or New secret", async () => {
+      renderKids(undefined, paused);
+
+      const notice = (await screen.findByText("Writing is paused for now.")).closest("div")!;
+      expect(notice).toHaveTextContent("The site's owner paused your family.");
+      expect(notice).toHaveTextContent("You can't add a kid or get a number until then.");
+      expect(notice).not.toHaveAttribute("role");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+      expect(screen.queryByRole("button", { name: "Add a kid" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Get a number" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Get a number for your kid")).not.toBeInTheDocument();
+
+      const otterCard = await card("Brave Otter");
+      fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret for Brave Otter" }));
+      expect(await within(otterCard).findByText("frog map tent")).toBeInTheDocument();
+      expect(within(otterCard).queryByRole("button", { name: "New secret for Brave Otter" })).not.toBeInTheDocument();
+    });
+
+    it("keeps New code, the badge, Keep private and Sign out on every device", async () => {
+      renderKids(undefined, paused);
+      const otterCard = await card("Brave Otter");
+
+      expect(screen.getByRole("button", { name: "New code" })).toBeInTheDocument();
+      expect(within(otterCard).getByRole("checkbox")).toBeInTheDocument();
+      expect(within(otterCard).getAllByRole("button").length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("says so for a paused family with no kids yet", async () => {
+      renderKids(undefined, { status: 200, data: [{ ...family([]), paused: true }] });
+
+      expect(await screen.findByText("Writing is paused for now.")).toBeInTheDocument();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("shows no notice for a family that isn't paused", async () => {
+      renderKids();
+      await card("Brave Otter");
+
+      expect(screen.queryByText("Writing is paused for now.")).not.toBeInTheDocument();
+    });
+  });
+
   it("shows a kid's secret words only when asked, and hides them again", async () => {
     const { sent } = renderKids();
     const otterCard = await card("Brave Otter");

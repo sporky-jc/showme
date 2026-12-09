@@ -45,7 +45,9 @@ export const TOO_SOON = "Too many tries. Wait a bit, then try again.";
 // Every way in says this for a paused family, with 403: never 401, which
 // would take a name off "Who's writing?"
 export const PAUSED = "Writing is paused for now. Ask your grown-up.";
-const refusePaused = (res: Response) => res.status(403).json({ message: PAUSED });
+// `paused` lets the page tell this answer from a wrong code or wrong words
+export const PAUSED_ANSWER = { message: PAUSED, paused: true } as const;
+const refusePaused = (res: Response) => res.status(403).json(PAUSED_ANSWER);
 // Asked after the kid's profile is read, on every way in: so a pause that
 // lands in the middle of a sign-in still stops it
 export const isPaused = async (familyId: unknown) => (familyId ? (await Class.exists({ _id: familyId, paused: true })) !== null : false);

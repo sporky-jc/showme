@@ -43,7 +43,8 @@ const kidOf = (config: InternalAxiosRequestConfig | undefined): string | undefin
 //   share that one new session.
 // - a kid whose notebook is kept private, or on a device that doesn't know
 //   them, is asked for their secret words by the Write page ("words").
-// - a login ended on purpose says so ("ended").
+// - a login ended on purpose says so ("ended"), and so does a paused
+//   family: the kid asks their grown-up, and isn't asked for words.
 // The kid is not signed out of the page meanwhile, so their words stay.
 // Returns the interceptor's id so tests can remove it again.
 export const setupInterceptors = (
@@ -61,12 +62,16 @@ export const setupInterceptors = (
         const { data } = await api.get<DeviceKids>("/auth/device");
         const kid = Array.isArray(data?.kids) ? data.kids.find((each) => each.id === kidId) : undefined;
         known = kid !== undefined;
+        // Their family is paused: their words can't get them back in, so
+        // they aren't asked for them
+        if (kid?.paused) return { kind: "ended" };
         // Never a tap without words for a private kid: it would count as a
         // wrong try
         if (!kid || kid.private) return { kind: "words", known };
         await api.post("/auth/tap", { kidId });
         return "renewed";
-      } catch {
+      } catch (error) {
+        if ((error as AxiosError<SaveRefused>).response?.data?.paused === true) return { kind: "ended" };
         return { kind: "words", known };
       }
     })().finally(() => renewing.delete(kidId));
@@ -80,10 +85,11 @@ export const setupInterceptors = (
       const config = error.config as (InternalAxiosRequestConfig & { sentAgain?: boolean }) | undefined;
       const status = error.response?.status;
       const kidId = kidOf(config);
-      const refusedLogin = status === 401 || (status === 403 && error.response?.data?.wrongWriter === true);
+      const paused = status === 403 && error.response?.data?.paused === true;
+      const refusedLogin = status === 401 || paused || (status === 403 && error.response?.data?.wrongWriter === true);
       if (kidId && config && refusedLogin) {
         let problem: KidSaveProblem;
-        if (status === 401 && error.response?.data?.ended === true) {
+        if (paused || (status === 401 && error.response?.data?.ended === true)) {
           problem = { kind: "ended" };
         } else if (config.sentAgain) {
           // Renewed once already, and still refused: ask the kid
