@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSelector, useDispatch, useStore } from "react-redux";
 import Scribbles from "../components/Scribbles";
@@ -7,6 +7,8 @@ import { noteKind } from "../components/noteKind";
 import type { NoteKind } from "../components/noteKind";
 import PageLoading from "../components/PageLoading";
 import RecentDecisions from "../components/RecentDecisions";
+import PausedFamilies from "../components/PausedFamilies";
+import { listed } from "../components/pauseWords";
 import ReviewerSwitch from "../components/ReviewerSwitch";
 import AtAGlance, { type QueueFilter } from "../components/AtAGlance";
 import { groupOf, groupPlace, type GroupId } from "../components/queueGroups";
@@ -16,7 +18,8 @@ import {
   updatePendingApprovalSentences,
   fetchApprovalSentences,
 } from "../actions/approvalsentences";
-import type { QueueSentence, ReviewDecision, ReviewTip, ReviewTipId } from "../api/types";
+import type { AxiosError } from "axios";
+import type { PauseAnswer, PausedFamily, QueueSentence, ReviewDecision, ReviewTip, ReviewTipId } from "../api/types";
 import type { AppDispatch, RootState } from "../reducers/types";
 
 // Some accounts have no last name
@@ -106,6 +109,10 @@ function Admin() {
   // still being read are unfolded
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [showReading, setShowReading] = useState(false);
+  // The families paused now, for the teacher who may pause (nobody else is
+  // sent any), and the card whose "Pause Family …?" is open
+  const [paused, setPaused] = useState<PausedFamily[]>([]);
+  const [asking, setAsking] = useState<string | null>(null);
 
   // Retrieve all sentences pending approval (the server checks again), once
   // the user is an admin. Only when that changes (or on Try again), not on
@@ -140,6 +147,22 @@ function Admin() {
     };
   }, [isAdmin]);
 
+  // The paused families. Without them (an older server, or the feature is
+  // off) the page is as it was.
+  useEffect(() => {
+    if (!isAdmin) return;
+    let current = true;
+    api
+      .fetchPausedFamilies()
+      .then(({ data }) => {
+        if (current && Array.isArray(data)) setPaused(data);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [isAdmin, attempt]);
+
   // The server says this isn't an admin: send back to home page. Not before
   // it has answered, or a remembered student sends an admin away.
   useEffect(() => {
@@ -150,7 +173,9 @@ function Admin() {
   // pressed button if it didn't save, or to the card that took its place.
   // Set just before the redraw that turns the buttons back on, and used
   // (once) right after it.
-  const focusNext = useRef<{ id: string } | { place: number } | null>(null);
+  // `pause`: to that card's "Pause Family …" button, which opened the
+  // question that just closed.
+  const focusNext = useRef<{ id: string; pause?: true } | { place: number } | null>(null);
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const target = focusNext.current;
@@ -161,7 +186,13 @@ function Admin() {
       "id" in target
         ? list.current?.querySelector(`li[data-sentence="${CSS.escape(target.id)}"]`)
         : cards[Math.min(target.place, cards.length - 1)];
-    const button = card?.querySelector("button");
+    // After a pause that didn't save the question is still open: back to
+    // its "Yes, pause" button
+    const button =
+      "pause" in target
+        ? (card?.querySelector<HTMLElement>("button[data-pause]") ??
+          card?.querySelector<HTMLElement>(".paper-review__ask button"))
+        : card?.querySelector<HTMLElement>("button:not([data-pause])");
     // No card left to go to (the queue is empty, or it couldn't be loaded):
     // the heading
     if (button) button.focus();
@@ -189,6 +220,8 @@ function Admin() {
     }
     focusNext.current = { place };
     setChoosing(null);
+    // A question open on another card closes: the keyboard may land there
+    setAsking(null);
     setSaving(null);
     setDecided((n) => n + 1);
     // How many are left, so two decisions in a row never read the same
@@ -200,6 +233,53 @@ function Admin() {
         : `Sent ${nameOf(sentence)}'s sentence back to try again.`) +
         (left === 0 ? " All caught up!" : ` ${left} waiting.`)
     );
+  }
+
+  // The queue and the paused list as the server has them after a pause or
+  // an unpause
+  const afterPause = ({ queue, paused: now }: PauseAnswer, nowSaid: string) => {
+    dispatch({ type: "UPDATE_APPROVAL_SENTENCES", payload: queue });
+    setPaused(now);
+    setSaid(nowSaid);
+  };
+
+  // Pause the family of the sentence on this card. `hidden` is how many of
+  // its sentences the page showed waiting.
+  async function pause(sentence: QueueSentence, place: number, hidden: number) {
+    if (saving) return;
+    setSaving(sentence._id);
+    setFailed(false);
+    try {
+      const { data } = await api.pauseFamily(sentence._id);
+      focusNext.current = { place };
+      setAsking(null);
+      // The server's count when its list has the family: a sentence may
+      // have come in while the question was open
+      const kids = (sentence.familyKids ?? []).join("\n");
+      const now = data.paused.find((each) => each.tag === sentence.familyTag && each.kids.join("\n") === kids)?.hidden ?? hidden;
+      afterPause(data, `Paused ${sentence.familyTag}. ${now === 1 ? "1 sentence is hidden." : `${now} sentences are hidden.`}`);
+    } catch (error) {
+      // The sentence was decided, or its family paused, somewhere else (or
+      // this teacher may no longer pause): the latest queue and list, so
+      // its card doesn't stay to fail again
+      const status = (error as AxiosError).response?.status;
+      const gone = status === 404 || status === 403;
+      const reloaded = await dispatch(fetchApprovalSentences());
+      // Waited for, so an old answer can't land after a later pause's
+      try {
+        const { data } = await api.fetchPausedFamilies();
+        if (Array.isArray(data)) setPaused(data);
+      } catch {
+        // keep the list shown
+      }
+      // The question closes with its card, so it can't open by itself if
+      // the sentence comes back
+      const here = store.getState().approvalsentences.some((each) => each._id === sentence._id);
+      if ((gone && reloaded) || !here) setAsking(null);
+      focusNext.current = gone && reloaded ? { id: sentence._id } : { id: sentence._id, pause: true };
+      setFailed(gone && reloaded ? "stale" : "failed");
+    }
+    setSaving(null);
   }
 
   // Only render page if logged in user is admin; while the server is still
@@ -301,7 +381,10 @@ function Admin() {
                 // reused to show another one
                 <li className="paper-review__card" key={sentence._id} data-sentence={sentence._id}>
                   <div className="paper-review__who">
-                    <h2>{name}</h2>
+                    <div className="paper-review__name">
+                      <h2>{name}</h2>
+                      {sentence.familyTag && <span className="paper-review__family">{sentence.familyTag}</span>}
+                    </div>
                     <span className="paper-review__waited">
                       Sent {waitedSince(sentence.createdAt, now)}
                     </span>
@@ -331,8 +414,43 @@ function Admin() {
                       }}
                       onSend={() => decide(sentence, "redo", place, choosing.tip)}
                     />
+                  ) : asking === sentence._id && sentence.mayPause && sentence.familyTag ? (
+                    <PauseAsk
+                      tag={sentence.familyTag}
+                      kids={sentence.familyKids ?? []}
+                      // Every waiting sentence of that family: the same tag
+                      // and the same kids (two families can share a tag)
+                      theirs={all.filter(
+                        (each) =>
+                          each.familyTag === sentence.familyTag &&
+                          (each.familyKids ?? []).join("\n") === (sentence.familyKids ?? []).join("\n")
+                      )}
+                      isCheckIn={(each) => groupFor(each) === "needs-you"}
+                      saving={saving === sentence._id}
+                      disabled={saving !== null}
+                      onYes={(hidden) => pause(sentence, place, hidden)}
+                      onKeep={() => {
+                        focusNext.current = { id: sentence._id, pause: true };
+                        setAsking(null);
+                      }}
+                    />
                   ) : (
                   <div className="paper-review__decide">
+                    {sentence.mayPause && sentence.familyTag && (
+                      <button
+                        type="button"
+                        data-pause
+                        className="paper-btn paper-review__cancel paper-review__pause"
+                        aria-label={`Pause ${sentence.familyTag}: ${name}'s sentence`}
+                        disabled={saving !== null}
+                        onClick={() => {
+                          setChoosing(null);
+                          setAsking(sentence._id);
+                        }}
+                      >
+                        Pause {sentence.familyTag}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={
@@ -360,6 +478,7 @@ function Admin() {
                       onClick={() => {
                         // Scribbles' tip is chosen to start with, when he has one
                         const suggested = sentence.suggestion;
+                        setAsking(null);
                         setChoosing({
                           id: sentence._id,
                           tip: suggested?.verdict === "redo" ? suggested.tip?.id ?? null : null,
@@ -385,6 +504,15 @@ function Admin() {
       {/* Under the queue (or "All caught up!"): taking back an approval or
           a "Try again", which puts the sentence back in the queue above */}
       {loaded === "ready" && (
+        <PausedFamilies
+          families={paused}
+          onAnswer={afterPause}
+          onEmpty={() => heading.current?.focus()}
+          saving={saving}
+          onSaving={setSaving}
+        />
+      )}
+      {loaded === "ready" && (
         <RecentDecisions
           refresh={decided}
           onQueue={(queue) => dispatch({ type: "UPDATE_APPROVAL_SENTENCES", payload: queue })}
@@ -395,6 +523,97 @@ function Admin() {
       )}
       {/* At the bottom: the site owner's settings, which nobody else sees */}
       <OwnerSettings onSaid={setSaid} />
+    </div>
+  );
+}
+
+// "Pause Family QX7M", pressed: the card asks first. It names the family's
+// kids (two families can share a tag) and says what pausing does. The
+// keyboard lands on "Keep it as it is"; each button is described by the
+// lines above it, so a screen reader reads them.
+function PauseAsk({
+  tag,
+  kids,
+  theirs,
+  isCheckIn,
+  saving,
+  disabled,
+  onYes,
+  onKeep,
+}: {
+  tag: string;
+  kids: string[];
+  theirs: QueueSentence[];
+  isCheckIn: (sentence: QueueSentence) => boolean;
+  saving: boolean;
+  disabled: boolean;
+  onYes: (hidden: number) => void;
+  onKeep: () => void;
+}) {
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => keep.current?.focus(), []);
+  const lines = useId();
+  const hidden = theirs.length;
+  const checkIn = theirs.filter(isCheckIn).length;
+
+  return (
+    <div
+      className="paper-review__ask"
+      role="group"
+      aria-label={`Pause ${tag}?`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !disabled) onKeep();
+      }}
+    >
+      <p className="paper-review__ask-title" aria-hidden="true">
+        Pause {tag}?
+      </p>
+      <div id={lines}>
+        <p>
+          {kids.length > 0 && (
+            <strong>
+              {kids.length === 1 ? "Kid" : "Kids"}: <span translate="no">{listed(kids)}</span>.{" "}
+            </strong>
+          )}
+          They can&apos;t sign in or write until you unpause. Their grown-up sees that the site&apos;s owner paused
+          the family.
+        </p>
+        <p>
+          <strong>{hidden === 1 ? "This sentence" : `${hidden} of their sentences`}</strong> will leave this page
+          until you unpause.{" "}
+          {checkIn > 0 && (
+            <strong>
+              {hidden === 1
+                ? "It is a \u201cCheck in\u201d."
+                : checkIn === 1
+                  ? "1 of them is a \u201cCheck in\u201d."
+                  : `${checkIn} of them are \u201cCheck in\u201d.`}{" "}
+            </strong>
+          )}
+          Nothing is deleted.
+        </p>
+      </div>
+      <div className="paper-review__decide">
+        <button
+          type="button"
+          className="paper-btn paper-review__send"
+          aria-describedby={lines}
+          disabled={disabled}
+          onClick={() => onYes(hidden)}
+        >
+          {saving ? "Saving…" : `Yes, pause ${tag}`}
+        </button>
+        <button
+          ref={keep}
+          type="button"
+          className="paper-btn paper-review__cancel"
+          aria-describedby={lines}
+          disabled={disabled}
+          onClick={onKeep}
+        >
+          Keep it as it is
+        </button>
+      </div>
     </div>
   );
 }

@@ -21,6 +21,10 @@ import type {
   ReviewDecision,
   OwnerSettings,
   OwnerSettingsBody,
+  PauseAnswer,
+  PauseBody,
+  PausedFamily,
+  UnpauseBody,
   ReviewerStatus,
   ReviewerSwitchBody,
   ReviewTip,
@@ -166,6 +170,15 @@ export const undoDecision = (status: ReviewDecision, sentence: SentenceWithAutho
     // the words the page showed (see UndoBody)
     sentence: { _id: sentence._id, createdAt: sentence.createdAt },
   } satisfies UndoBody);
+
+// Pause a family (components/PausedFamilies.tsx, pages/Admin.tsx): the
+// paused families this teacher may unpause; pausing the family of a waiting
+// sentence; unpausing one. Both changes answer the queue and the list.
+export const fetchPausedFamilies = () => API.get<PausedFamily[]>("/Admin/family/paused");
+export const pauseFamily = (sentence: string) =>
+  API.post<PauseAnswer>("/Admin/family/pause", { sentence } satisfies PauseBody);
+export const unpauseFamily = (family: string) =>
+  API.post<PauseAnswer>("/Admin/family/unpause", { family } satisfies UnpauseBody);
 
 // My kids (pages/MyKids.tsx): a grown-up's own family. Every change answers
 // with the family as it is now; a kid's secret words come one at a time.

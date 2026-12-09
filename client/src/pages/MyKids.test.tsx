@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { InternalAxiosRequestConfig } from "axios";
 import MyKids from "./MyKids";
 import { renderWithApp } from "../test/testUtils";
@@ -20,7 +20,7 @@ const renderKids = (
   families: Outcome = { status: 200, data: [family()] }
 ) => {
   const requests: InternalAxiosRequestConfig[] = [];
-  renderWithApp(<MyKids />, {
+  const { store } = renderWithApp(<MyKids />, {
     respond: (config) => {
       requests.push(config);
       const own = respond(config);
@@ -31,7 +31,7 @@ const renderKids = (
     },
   });
   const sent = () => requests.filter((r) => r.url !== "/Family").map((r) => `${r.method} ${r.url}`);
-  return { sent, requests };
+  return { sent, requests, store };
 };
 const card = async (name: string) => (await screen.findByRole("heading", { name })).closest("li")!;
 const said = () => screen.getAllByRole("status").map((el) => el.textContent).join(" ");
@@ -44,6 +44,8 @@ describe("My kids", () => {
 
     expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
     expect(screen.getAllByRole("button")).toHaveLength(1);
+    // A first load never moves focus
+    expect(document.body).toHaveFocus();
     expect(screen.queryByText(/Family code/)).not.toBeInTheDocument();
   });
 
@@ -69,6 +71,53 @@ describe("My kids", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add a kid" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("A family can have 6 kids at most.");
+  });
+
+  describe("while the family is paused", () => {
+    const paused = { status: 200, data: [{ ...family(), paused: true }] } as Outcome;
+
+    it("says so once, under the heading, with no alert, and offers no Add a kid, number or New secret", async () => {
+      renderKids(undefined, paused);
+
+      const notice = (await screen.findByText("Writing is paused for now.")).closest("div")!;
+      expect(notice).toHaveTextContent("The site's owner paused your family.");
+      expect(notice).toHaveTextContent("You can't add a kid, get a number or make new secret words until then. Your kids' sentences are safe.");
+      expect(notice).not.toHaveAttribute("role");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+      expect(screen.queryByRole("button", { name: "Add a kid" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Get a number" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Get a number for your kid")).not.toBeInTheDocument();
+
+      const otterCard = await card("Brave Otter");
+      fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret for Brave Otter" }));
+      expect(await within(otterCard).findByText("frog map tent")).toBeInTheDocument();
+      expect(within(otterCard).queryByRole("button", { name: "New secret for Brave Otter" })).not.toBeInTheDocument();
+    });
+
+    it("keeps New code, the badge, Keep private and Sign out on every device", async () => {
+      renderKids(undefined, paused);
+      const otterCard = await card("Brave Otter");
+
+      expect(screen.getByRole("button", { name: "New code" })).toBeInTheDocument();
+      expect(within(otterCard).getByRole("checkbox")).toBeInTheDocument();
+      expect(within(otterCard).getByRole("button", { name: /Show secret/ })).toBeInTheDocument();
+      expect(within(otterCard).getByRole("button", { name: /Print badge/ })).toBeInTheDocument();
+    });
+
+    it("says so for a paused family with no kids yet", async () => {
+      renderKids(undefined, { status: 200, data: [{ ...family([]), paused: true }] });
+
+      expect(await screen.findByText("Writing is paused for now.")).toBeInTheDocument();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("shows no notice for a family that isn't paused", async () => {
+      renderKids();
+      await card("Brave Otter");
+
+      expect(screen.queryByText("Writing is paused for now.")).not.toBeInTheDocument();
+    });
   });
 
   it("shows a kid's secret words only when asked, and hides them again", async () => {
@@ -175,7 +224,8 @@ describe("My kids", () => {
     fireEvent.click(within(await card("Brave Otter")).getByRole("button", { name: "Print badge for Brave Otter" }));
 
     const slip = await screen.findByRole("list", { name: "Badge for Brave Otter" });
-    expect(print).toHaveBeenCalledTimes(1);
+    // The print window opens in an effect, a moment after the badge shows
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     expect(slip).toHaveTextContent("Code: BCDF 2345");
     expect(slip).toHaveTextContent("Your name: Brave Otter");
     expect(slip).toHaveTextContent("Your secret words: frog map tent");
@@ -200,9 +250,109 @@ describe("My kids", () => {
     expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
   });
 
-  it("shows no family when the answer isn't one", async () => {
-    renderKids(undefined, { status: 200, data: [{ _id: "f1", code: "BCDF2345", kids: [{ id: "kid-1" }] }] });
+  // No answer, a server fault, or an answer that isn't a family: nothing
+  // says this grown-up isn't signed up, so the page offers to ask again
+  const NO_ANSWER = "We couldn't get your family. Try again in a bit.";
+  it.each([
+    ["there is no connection", "offline" as const],
+    ["the server has a fault", 500],
+    ["the answer isn't a family", { status: 200, data: [{ _id: "f1", code: "BCDF2345", kids: [{ id: "kid-1" }] }] }],
+  ])("says so, with Try again, when %s", async (_why, outcome) => {
+    renderKids(undefined, outcome);
 
+    expect(await screen.findByRole("alert")).toHaveTextContent(NO_ANSWER);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+    expect(screen.queryByText(/My kids is for grown-ups who have signed up/)).not.toBeInTheDocument();
+    // The line showed as the page opened: focus isn't moved
+    expect(document.body).toHaveFocus();
+  });
+
+  it("asks again on Try again, and puts focus on the heading when the family comes", async () => {
+    let online = false;
+    const { requests } = renderKids((config) =>
+      config.url === "/Family" && !online
+        ? "offline"
+        : config.method === "post" && config.url === "/Family/f1/kids"
+          ? { status: 201, data: family([otter]) }
+          : undefined
+    );
+    const again = await screen.findByRole("button", { name: "Try again" });
+
+    online = true;
+    fireEvent.click(again);
+    // While it asks, focus waits on the heading
+    expect(screen.getByRole("status")).toHaveTextContent("Getting your family…");
+    expect(screen.getByRole("heading", { name: "My kids" })).toHaveFocus();
+
+    const add = await screen.findByRole("button", { name: "Add a kid" });
+    expect(screen.getByRole("heading", { name: "My kids" })).toHaveFocus();
+    expect(requests.filter((r) => r.url === "/Family")).toHaveLength(2);
+
+    // Only once: a later change to the family leaves focus where it is
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.click(add);
+    await waitFor(() => expect(said()).toContain("is added."));
+    expect(screen.getByRole("heading", { name: "My kids" })).not.toHaveFocus();
+  });
+
+  it("leaves focus alone when the person moved on while it asked again", async () => {
+    renderKids(undefined, "offline");
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    await screen.findByRole("button", { name: "Try again" });
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
+  it("moves no focus for a new sign-in after a Try again", async () => {
+    let online = false;
+    const { store } = renderKids((config) => (config.url === "/Family" && !online ? "offline" : undefined));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus());
+
+    online = true;
+    act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-other", role: "grownUp" } as never }));
+
+    expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("puts focus back on Try again when asking again fails too", async () => {
+    renderKids(undefined, "offline");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    // A press on blank page while it asks: focus is on nothing
+    (document.activeElement as HTMLElement).blur();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus());
+    expect(screen.getByRole("alert")).toHaveTextContent(NO_ANSWER);
+  });
+
+  it("asks again when someone signs in on the page", async () => {
+    let signedIn = false;
+    const { store } = renderKids((config) => (config.url === "/Family" && !signedIn ? 401 : undefined));
+    expect(await screen.findByText(/My kids is for grown-ups who have signed up/)).toBeInTheDocument();
+
+    signedIn = true;
+    act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-parent", role: "grownUp" } as never }));
+
+    expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+  });
+
+  it("drops the family at once when they sign out, and asks again", async () => {
+    let signedIn = true;
+    const { store } = renderKids((config) => (config.url === "/Family" && !signedIn ? 401 : undefined));
+    act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-parent", role: "grownUp" } as never }));
+    await card("Brave Otter");
+
+    signedIn = false;
+    act(() => void store.dispatch({ type: "LOGOUT" }));
+
+    expect(screen.queryByRole("heading", { name: "Brave Otter" })).not.toBeInTheDocument();
     expect(await screen.findByText(/My kids is for grown-ups who have signed up/)).toBeInTheDocument();
   });
 

@@ -10,6 +10,7 @@ import { useFeature } from "../features";
 import { loadGoogle } from "../googleScript";
 import { isParent } from "../grownUp";
 import { WAY_IN } from "../wayIn";
+import { listed } from "../components/pauseWords";
 import type { AppDispatch } from "../reducers/types";
 
 // Someone under 18 who pressed "I'm a grown-up" gets the same answer on
@@ -33,6 +34,10 @@ const rememberToAskAGrownUp = () => {
 };
 
 const FAILED = "That didn't work. Check your internet connection, then try again.";
+// Whether it refused because the kid's family is paused: nothing the kid
+// typed was wrong
+const refusedAsPaused = (error: unknown) =>
+  (error as { response?: { data?: { paused?: unknown } } } | null)?.response?.data?.paused === true;
 // What our backend said when it refused a sign-in, or the plain line
 const whyRefused = (error: unknown) => {
   const message = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
@@ -224,7 +229,14 @@ function WaysIn({
   const [kid, setKid] = useState<FamilyKid | null>(null);
   const [words, setWords] = useState("");
   const [busy, setBusy] = useState(false);
-  const [slipProblem, setSlipProblem] = useState<string | null>(null);
+  const [slipProblem, setSlipProblemText] = useState<string | null>(null);
+  // The line is "Writing is paused": what was typed isn't marked wrong
+  const [slipPaused, setSlipPaused] = useState(false);
+  const setSlipProblem = (problem: string | null, paused = false) => {
+    setSlipProblemText(problem);
+    setSlipPaused(paused);
+  };
+  const refuse = (error: unknown) => setSlipProblem(whyRefused(error), refusedAsPaused(error));
   // "I have a number": the number, and whether the family code goes with it
   // (not on a device that knows kids of only one family)
   const [number, setNumber] = useState("");
@@ -246,11 +258,15 @@ function WaysIn({
       setKids(data.kids);
       setStep("slipName");
     } catch (error) {
-      setSlipProblem(whyRefused(error));
+      refuse(error);
     }
     setBusy(false);
   };
 
+  // A kid this device knows turned out to be paused: their name moves to
+  // the paused box on "Who's writing?"
+  const markPaused = (id: string) =>
+    setKnown((names) => names.map((name) => (name.id === id ? { ...name, paused: true } : name)));
   const sendWords = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !kid) return;
@@ -274,8 +290,10 @@ function WaysIn({
       setSlipProblem(
         typeof wait === "number" && wait > 0
           ? `${whyRefused(error)} You can try again in ${waitFor(wait)}.`
-          : whyRefused(error)
+          : whyRefused(error),
+        refusedAsPaused(error)
       );
+      if (tapped && refusedAsPaused(error)) markPaused(kid.id);
       setBusy(false);
     }
   };
@@ -293,10 +311,18 @@ function WaysIn({
       await tapKid(each.id);
       await onKid();
     } catch (error) {
-      // This device doesn't know them any more: their name goes
-      setKnown((names) => names.filter((name) => name.id !== each.id));
-      setSlipProblem(whyRefused(error));
+      // Only the server's "no" (a 401) means this device doesn't know them
+      // any more: their name goes. A bad connection, a server fault or "too
+      // soon" keep the name, to tap again.
+      const gone = (error as { response?: { status?: number } } | null)?.response?.status === 401;
+      if (gone) setKnown((names) => names.filter((name) => name.id !== each.id));
       setBusy(false);
+      // The pressed button is gone: the keyboard goes to "Who's writing?"
+      if (gone || refusedAsPaused(error)) top.current?.focus();
+      // Paused since the names came: the name moves to the paused box,
+      // which says why
+      if (refusedAsPaused(error)) return markPaused(each.id);
+      setSlipProblem(whyRefused(error));
     }
   };
 
@@ -337,7 +363,7 @@ function WaysIn({
       }
       await onKid();
     } catch (error) {
-      setSlipProblem(whyRefused(error));
+      refuse(error);
       setBusy(false);
     }
   };
@@ -350,8 +376,9 @@ function WaysIn({
     await onKid();
   };
 
+  const slipWrong = slipProblem !== null && !slipPaused;
   const slipAlert = slipProblem && (
-    <p id="signin-slip-help" className="paper-signin__refused" role="alert">
+    <p id="signin-slip-help" className={slipPaused ? "paper-signin__paused" : "paper-signin__refused"} role="alert">
       {slipProblem}
     </p>
   );
@@ -430,7 +457,7 @@ function WaysIn({
           spellCheck={false}
           maxLength={40}
           value={code}
-          aria-invalid={slipProblem !== null}
+          aria-invalid={slipWrong}
           aria-describedby={slipProblem ? "signin-slip-help" : undefined}
           onChange={(event) => {
             untouched.current = false;
@@ -471,7 +498,7 @@ function WaysIn({
           spellCheck={false}
           maxLength={40}
           value={code}
-          aria-invalid={slipProblem !== null}
+          aria-invalid={slipWrong}
           aria-describedby={slipProblem ? "signin-number-code-help signin-slip-help" : "signin-number-code-help"}
           onChange={(event) => {
             untouched.current = false;
@@ -502,7 +529,7 @@ function WaysIn({
           autoComplete="one-time-code"
           maxLength={20}
           value={number}
-          aria-invalid={slipProblem !== null}
+          aria-invalid={slipWrong}
           aria-describedby={slipProblem ? "signin-slip-help" : undefined}
           onChange={(event) => setNumber(event.target.value)}
         />
@@ -569,7 +596,7 @@ function WaysIn({
           spellCheck={false}
           maxLength={200}
           value={words}
-          aria-invalid={slipProblem !== null}
+          aria-invalid={slipWrong}
           aria-describedby={slipProblem ? "signin-slip-help" : undefined}
           onChange={(event) => setWords(event.target.value)}
         />
@@ -774,30 +801,44 @@ function WaysIn({
     );
   }
 
+  const liveKids = known.filter((each) => !each.paused);
+  const pausedKids = known.filter((each) => each.paused);
   return (
     <div className="paper-signin__step paper-signin__step--wide">
       {/* "Who's writing?": a button for each kid this device knows. Nothing
           here forgets a kid: only the kid who is signed in can do that. */}
       {known.length > 0 && (
-        <>
-          <p ref={top} tabIndex={-1} id="signin-who">
-            Who&apos;s writing?
+        <p ref={top} tabIndex={-1} id="signin-who">
+          Who&apos;s writing?
+        </p>
+      )}
+      {/* Kids whose family is paused: their names and why, in one box, with
+          nothing to press. The box is here from the start, so a screen
+          reader says the line when it comes. */}
+      <div role="status">
+        {pausedKids.length > 0 && (
+          <p className="paper-signin__paused">
+            <strong translate="no">{listed(pausedKids.map((each) => each.name))}</strong>{" "}
+            <span>Writing is paused for now. Ask your grown-up.</span>
           </p>
-          <ul className="paper-signin__names paper-signin__names--known" aria-labelledby="signin-who">
-            {known.map((each, index) => (
-              <li key={each.id}>
-                <button type="button" className="paper-btn" disabled={busy} onClick={() => tapName(each)}>
-                  {/* The first letter in a circle of its own color, so each
-                      kid finds their button at a glance */}
-                  <span className={INITIAL_COLORS[index % INITIAL_COLORS.length]} aria-hidden="true">
-                    {Array.from(each.name)[0]}
-                  </span>
-                  {each.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
+        )}
+      </div>
+      {liveKids.length > 0 && (
+        <ul className="paper-signin__names paper-signin__names--known" aria-labelledby="signin-who">
+          {liveKids.map((each) => (
+            <li key={each.id}>
+              <button type="button" className="paper-btn" disabled={busy} onClick={() => tapName(each)}>
+                {/* The first letter in a circle of its own color, so each
+                    kid finds their button at a glance (the same color when
+                    a brother or sister is paused) */}
+                <span className={INITIAL_COLORS[known.indexOf(each) % INITIAL_COLORS.length]} aria-hidden="true">
+                  {Array.from(each.name)[0]}
+                </span>
+                {each.name}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {slipAlert}
       {known.length > 0 ? (
@@ -878,7 +919,8 @@ function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?
 
   // Whether a sign-in is being finished (Google has answered, our backend hasn't)
   const [loading, setLoading] = useState(false);
-  // Why our backend refused the last sign-in (the classCodes pop-up says it)
+  // Why our backend refused the last sign-in (the classCodes pop-up says
+  // it; the Google-only one just says it didn't work)
   const [refused, setRefused] = useState<string | null>(null);
 
   // Finish a sign-in Google has answered. If our backend takes the token,
@@ -1038,6 +1080,13 @@ function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?
             {loading && (
               <p className="paper-signin__busy" role="status">
                 Signing you in…
+              </p>
+            )}
+            {/* One plain line, not our backend's own words: for a Google
+                sign-in those aren't for kids */}
+            {refused && !loading && (
+              <p className="paper-signin__refused" role="alert">
+                {FAILED}
               </p>
             )}
             <button type="button" className="paper-signin__later" onClick={onHide}>

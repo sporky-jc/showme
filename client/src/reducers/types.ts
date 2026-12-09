@@ -19,6 +19,7 @@ export type AppAction =
   | { type: "FETCH_FEATURES"; payload: Features }
   | { type: "FIND_USER"; payload: User }
   | { type: "SESSION_CHECKED" }
+  | { type: "FEATURES_ANSWERED" }
   | { type: "SAW_REFRESHER"; payload: Technique }
   | { type: "LOGOUT" }
   | { type: "FETCH_ALL"; payload: OwnSentence[] }

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, ReactNode, Ref } from "react";
 import { createPortal } from "react-dom";
+import { useSelector } from "react-redux";
 import { Link } from "react-router";
 import * as api from "../api";
 import type { Family, MyKid } from "../api/types";
+import type { RootState } from "../reducers/types";
 import { WAY_IN } from "../wayIn";
 
 // My kids (spec/SPEC-family-sign-up.md): a grown-up's own family. They add
@@ -148,12 +150,15 @@ function Slip({ code, name, secret, onDone }: { code: string; name: string; secr
 function KidCard({
   kid,
   code,
+  paused,
   onFamily,
   onSaid,
   onNumberEnded,
 }: {
   kid: MyKid;
   code: string;
+  // The family is paused: no "New secret"
+  paused: boolean;
   onFamily: (family: Family) => void;
   onSaid: (said: string) => void;
   // "New secret" ends the family's number on the server: the page says so too
@@ -258,21 +263,23 @@ function KidCard({
           <span className="paper-kids__secret" translate="no">
             {secret}
           </span>
-          <AskFirst
-            label={`New secret for ${kid.name}`}
-            ask="New secret"
-            warning="Old badges stop working. Every device will forget this kid."
-            yes="Yes, new secret"
-            keep="Keep the old words"
-            busy={busy}
-            onYes={() =>
-              press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
-                setSecret(data.secret);
-                onNumberEnded();
-                onSaid(`${kid.name} has new secret words.`);
-              })
-            }
-          />
+          {!paused && (
+            <AskFirst
+              label={`New secret for ${kid.name}`}
+              ask="New secret"
+              warning="Old badges stop working. Every device will forget this kid."
+              yes="Yes, new secret"
+              keep="Keep the old words"
+              busy={busy}
+              onYes={() =>
+                press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
+                  setSecret(data.secret);
+                  onNumberEnded();
+                  onSaid(`${kid.name} has new secret words.`);
+                })
+              }
+            />
+          )}
         </div>
       )}
 
@@ -495,49 +502,121 @@ function GetNumber({
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, heading }: { children: ReactNode; heading?: Ref<HTMLHeadingElement> }) {
   return (
     <div className="paper-kids">
-      <h1>My kids</h1>
+      {/* Focus comes here when the family shows after "Try again" */}
+      <h1 ref={heading} tabIndex={-1}>
+        My kids
+      </h1>
       {children}
     </div>
   );
 }
 
+// The family is asked for anew, and everything on the page starts over,
+// when who is signed in changes (someone signs in on this page, signs out,
+// or another account does) and on "Try again": the last account's family
+// never stays on the screen.
 function MyKids() {
-  // undefined: still asking. null: the server didn't answer with families
-  // (not signed in, not a grown-up, or no connection).
-  const [families, setFamilies] = useState<Family[] | null | undefined>(undefined);
+  const userId = useSelector((state: RootState) => state.user.id);
+  const [attempt, setAttempt] = useState(0);
+  // Set by "Try again". After it, focus follows the answer: the heading
+  // when the family came, the button when it failed again.
+  const [again, setAgain] = useState(false);
+  // A new sign-in is a first load again
+  const [seenUser, setSeenUser] = useState(userId);
+  if (seenUser !== userId) {
+    setSeenUser(userId);
+    setAgain(false);
+  }
+  return (
+    <MyFamily
+      key={`${userId ?? ""}:${attempt}`}
+      focusAfter={again}
+      onTryAgain={() => {
+        setAgain(true);
+        setAttempt(attempt + 1);
+      }}
+    />
+  );
+}
+
+function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain: () => void }) {
+  // undefined: still asking. null: the server said this isn't a signed-up
+  // grown-up. "noAnswer": nothing says so (no connection, a server fault,
+  // an answer that isn't a family), so the page offers to ask again.
+  const [families, setFamilies] = useState<Family[] | null | "noAnswer" | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   // Where the last press failed (a family's id), and why
   const [failed, setFailed] = useState<{ at: string; why: string } | null>(null);
   const [said, setSaid] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const tryAgain = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let current = true;
     api
       .fetchFamilies()
       .then(({ data }) => {
-        if (current) setFamilies(Array.isArray(data) && data.every(isFamily) ? data : null);
+        if (current) setFamilies(Array.isArray(data) && data.every(isFamily) ? data : "noAnswer");
       })
-      .catch(() => {
-        if (current) setFamilies(null);
+      .catch((error: unknown) => {
+        const status = (error as { response?: { status?: number } } | null)?.response?.status;
+        if (current) setFamilies(status === 401 || status === 403 || status === 404 ? null : "noAnswer");
       });
     return () => {
       current = false;
     };
   }, []);
 
+  // After "Try again" (which takes the pressed button away), focus waits on
+  // the heading, then follows the answer once: it stays there when the
+  // family came, and goes back to the button when it failed again. Not if
+  // the person has moved on to something else by then.
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focusAfter || focused.current) return;
+    if (families === undefined) {
+      heading.current?.focus();
+      return;
+    }
+    focused.current = true;
+    const at = document.activeElement;
+    if (at && at !== document.body && at !== heading.current) return;
+    (families === "noAnswer" ? tryAgain : heading).current?.focus();
+  }, [families, focusAfter]);
+
   if (families === undefined) {
     return (
-      <Shell>
+      <Shell heading={heading}>
         <p role="status">Getting your family…</p>
+      </Shell>
+    );
+  }
+  if (families === "noAnswer") {
+    return (
+      <Shell heading={heading}>
+        <p role="alert">We couldn&apos;t get your family. Try again in a bit.</p>
+        <div className="paper-kids__again">
+          <button
+            ref={tryAgain}
+            type="button"
+            className="paper-btn paper-btn--action"
+            onClick={onTryAgain}
+          >
+            Try again
+          </button>
+          <Link to="/" className="paper-btn">
+            Back to home
+          </Link>
+        </div>
       </Shell>
     );
   }
   if (families === null) {
     return (
-      <Shell>
+      <Shell heading={heading}>
         <p>My kids is for grown-ups who have signed up. Sign in, then come back to this page.</p>
         <p>
           <Link to="/" className="paper-btn">
@@ -548,10 +627,10 @@ function MyKids() {
     );
   }
 
-  const replace = (family: Family) => setFamilies((old) => (old ?? []).map((f) => (f._id === family._id ? family : f)));
+  const replace = (family: Family) => setFamilies((old) => (Array.isArray(old) ? old : []).map((f) => (f._id === family._id ? family : f)));
   // Only the family's number changes, on the newest copy of the family
   const setNumber = (id: string, number: (old: Family["number"]) => Family["number"]) =>
-    setFamilies((old) => (old ?? []).map((f) => (f._id === id ? { ...f, number: number(f.number) } : f)));
+    setFamilies((old) => (Array.isArray(old) ? old : []).map((f) => (f._id === id ? { ...f, number: number(f.number) } : f)));
   const change = async (family: Family, ask: () => Promise<{ data: unknown }>, tell: (saved: Family) => string) => {
     setBusy(true);
     setFailed(null);
@@ -567,7 +646,7 @@ function MyKids() {
   };
 
   return (
-    <Shell>
+    <Shell heading={heading}>
       <p className="paper-kids__lead">
         Add a kid, and the app picks a name and three secret words for them. Print their sign-in badge: it has all they need to
         sign in.
@@ -575,6 +654,17 @@ function MyKids() {
 
       {families.map((family, index) => (
         <section key={family._id} className="paper-kids__family" aria-label={families.length > 1 ? `Family ${index + 1}` : "My family"}>
+          {family.paused && (
+            <div className="paper-kids__paused">
+              <p>
+                <strong>Writing is paused for now.</strong>
+              </p>
+              <p>
+                The site&apos;s owner paused your family. Your kids can&apos;t sign in or write until the owner turns it back on. You
+                can&apos;t add a kid, get a number or make new secret words until then. Your kids&apos; sentences are safe.
+              </p>
+            </div>
+          )}
           {family.kids.length > 0 && (
             <div className="paper-kids__code-line">
               <p>
@@ -595,7 +685,7 @@ function MyKids() {
             </div>
           )}
 
-          {family.kids.length > 0 && <GetNumber family={family} busy={busy} onNumber={(number) => setNumber(family._id, () => number)} onSaid={setSaid} />}
+          {family.kids.length > 0 && !family.paused && <GetNumber family={family} busy={busy} onNumber={(number) => setNumber(family._id, () => number)} onSaid={setSaid} />}
 
           {family.kids.length > 0 && (
             <ul className="paper-kids__list">
@@ -604,6 +694,7 @@ function MyKids() {
                   key={kid.id}
                   kid={kid}
                   code={family.code}
+                  paused={family.paused === true}
                   onFamily={replace}
                   onSaid={setSaid}
                   onNumberEnded={() => setNumber(family._id, (old) => ({ live: false, died: old?.died ?? false }))}
@@ -612,16 +703,18 @@ function MyKids() {
             </ul>
           )}
 
-          <button
-            type="button"
-            className="paper-btn paper-btn--action"
-            disabled={busy}
-            onClick={() =>
-              change(family, () => api.addKid(family._id), (saved) => `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} is added.`)
-            }
-          >
-            {busy ? "Saving…" : "Add a kid"}
-          </button>
+          {!family.paused && (
+            <button
+              type="button"
+              className="paper-btn paper-btn--action"
+              disabled={busy}
+              onClick={() =>
+                change(family, () => api.addKid(family._id), (saved) => `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} is added.`)
+              }
+            >
+              {busy ? "Saving…" : "Add a kid"}
+            </button>
+          )}
           {failed?.at === family._id && (
             <p className="paper-review__failed" role="alert">
               {failed.why}

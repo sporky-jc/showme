@@ -158,6 +158,25 @@ describe("a kid's save that comes back 401", () => {
     }
   });
 
+  it("tells a kid whose family is paused to ask their grown-up, and never asks for their words", async () => {
+    const paused = { status: 403, data: { message: "Writing is paused for now. Ask your grown-up.", paused: true } } as Outcome;
+    // The device says the kid is paused: no tap is tried
+    const listed = server([{ ...known[0], paused: true } as (typeof known)[number]]);
+    await expect(save(setup(listed.respond).api)).rejects.toMatchObject({ kidSave: { kind: "ended" } });
+    expect(listed.seen).not.toContain("post /auth/tap");
+    // Paused just after the names came: the tap says so
+    await expect(save(setup(server(known, paused).respond).api)).rejects.toMatchObject({ kidSave: { kind: "ended" } });
+    // Paused while still signed in: the save itself says so, and nothing else is tried
+    const seen: string[] = [];
+    const { api, store } = setup((config) => {
+      seen.push(`${config.method} ${config.url}`);
+      return paused;
+    });
+    await expect(save(api)).rejects.toMatchObject({ kidSave: { kind: "ended" } });
+    expect(seen).toEqual(["post /MyPage"]);
+    expect(store.dispatch).not.toHaveBeenCalled();
+  });
+
   it("says so when the login was ended on purpose, and tries nothing", async () => {
     const seen: string[] = [];
     const { api, store } = setup((config) => {

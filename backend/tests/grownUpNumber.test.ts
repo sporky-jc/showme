@@ -5,8 +5,8 @@ import jwt from "jsonwebtoken";
 import app from "../app.js";
 import Class, { NUMBER_MINUTES, NUMBER_TRIES } from "../models/class.js";
 import Profile from "../models/profile.js";
-import { DEVICE_COOKIE, MAX_DEVICE_KIDS, jwtSecret } from "../config/session.js";
-import { NUMBER_REFUSED } from "../controllers/kidLogin.js";
+import { DEVICE_COOKIE, MAX_DEVICE_KIDS, PAUSED_DEVICE_DATE, jwtSecret } from "../config/session.js";
+import { NUMBER_REFUSED, PAUSED } from "../controllers/kidLogin.js";
 import { createUser, sessionCookie } from "./helpers.js";
 import { sameHash } from "../utils/familyNumber.js";
 
@@ -144,7 +144,25 @@ describe("a grown-up gets a number", () => {
     const { parent, family } = await setUp();
     await Class.updateOne({ _id: family._id }, { $set: { paused: true } });
 
-    expect((await getNumber(parent, family._id, { kind: "once", kidIds: [OTTER] })).status).toBe(409);
+    const res = await getNumber(parent, family._id, { kind: "once", kidIds: [OTTER] });
+
+    expect(res.status).toBe(409);
+    // No period at its end: the page adds it
+    expect(res.body).toEqual({ message: "Writing is paused for now, so there are no numbers" });
+  });
+
+  it("isn't saved when the pause lands just after the family was read", async () => {
+    const { parent, family } = await setUp();
+    const notPausedYet = await Class.findById(family._id).lean();
+    await Class.updateOne({ _id: family._id }, { $set: { paused: true } });
+    const spy = vi.spyOn(Class, "findOne").mockImplementationOnce(() => ({ lean: () => Promise.resolve(notPausedYet) }) as never);
+
+    const res = await getNumber(parent, family._id, { kind: "once", kidIds: [OTTER] });
+    spy.mockRestore();
+
+    expect(res.status).toBe(409);
+    expect(res.body.number).toBeUndefined();
+    expect((await storedFamily()).number).toBeUndefined();
   });
 
   it.each([
@@ -259,7 +277,7 @@ describe("Just this once", () => {
 });
 
 describe("wrong numbers", () => {
-  it("gets one answer for wrong, no family, no number and paused, and nothing about which", async () => {
+  it("gets one answer for wrong, no family and no number, and nothing about which", async () => {
     const { parent, family } = await setUp();
     const number = await numberFor(parent, family._id, "once", [OTTER]);
     const wrong = number === "000000" ? "111111" : "000000";
@@ -271,8 +289,6 @@ describe("wrong numbers", () => {
       await useNumber({ number: { $ne: "" }, code: CODE }),
       await useNumber({ number: "12", code: CODE }),
     ];
-    await Class.updateOne({ _id: family._id }, { $set: { paused: true } });
-    answers.push(await useNumber({ number, code: CODE }));
 
     for (const res of answers) {
       expect(res.status).toBe(401);
@@ -476,5 +492,163 @@ describe("requests that aren't the site's own", () => {
 
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ message: "Not found" });
+  });
+});
+
+// A kid's "Forget me" holds back only a kid's own "Yes, it's ours" from an
+// older session. A grown-up's number is never held back by it.
+describe("a grown-up's number, right after the kid's Forget me on this computer", () => {
+  it("still makes the device known", async () => {
+    const { parent, family } = await setUp();
+    const cookie = (res: request.Response, name: string) => res.get("Set-Cookie")?.find((c) => c.startsWith(`${name}=`))?.split(";")[0];
+    const signedIn = await request(app).post("/auth/kid").send({ code: CODE, kidId: OTTER, secret: "frog map tent" });
+    const session = cookie(signedIn, "session")!;
+    const device = cookie(await request(app).post("/auth/device").set("Cookie", session).send({}), DEVICE_COOKIE)!;
+    expect((await request(app).post("/auth/device/forget").set("Cookie", `${session}; ${device}`).send({})).status).toBe(200);
+
+    const number = await numberFor(parent, family._id, "ours", [OTTER]);
+    const res = await useNumber({ number, code: CODE });
+
+    expect(res.status).toBe(200);
+    const devices = (await Profile.findOne({ id: OTTER }).lean())?.devices ?? [];
+    expect(devices.map((each) => each.by)).toEqual(["grownUp"]);
+  });
+});
+
+// Task 17: the owner paused the family
+describe("a number for a paused family", () => {
+  const refusedAsPaused = (res: request.Response) => {
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ message: PAUSED, paused: true });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  };
+  // The kids a number is for are read after the number is used: something
+  // lands just then
+  const asTheKidsAreRead = (lands: () => PromiseLike<unknown>) => {
+    const find = Profile.find.bind(Profile);
+    return vi.spyOn(Profile, "find").mockImplementationOnce((...args: Parameters<typeof Profile.find>) => {
+      const then = (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
+        find(...args).lean().exec().then((kids) => lands().then(() => kids)).then(resolve, reject);
+      return { lean: () => ({ then }) } as never;
+    });
+  };
+
+  it("says why with the family's code, right number or wrong, and uses no try", async () => {
+    const { parent, family } = await setUp();
+    const number = await numberFor(parent, family._id, "once", [OTTER]);
+    await Class.updateOne({ _id: family._id }, { $set: { paused: true } });
+
+    refusedAsPaused(await useNumber({ number, code: CODE }));
+    refusedAsPaused(await useNumber({ number: number === "000000" ? "111111" : "000000", code: CODE }));
+    expect((await storedFamily()).number?.tries).toBe(0);
+    expect(sameHash).not.toHaveBeenCalled();
+  });
+
+  it("keeps the one answer with no code, on a device that knew only that family", async () => {
+    const { parent, family } = await setUp();
+    const device = await knownBy([FOX]);
+    const number = await numberFor(parent, family._id, "once", [OTTER]);
+    await Class.updateOne({ _id: family._id }, { $set: { paused: true } });
+    await Profile.updateMany({ classId: family._id }, { $set: { "devices.$[].until": PAUSED_DEVICE_DATE }, $inc: { tokenVersion: 1 } });
+    expect((await names(device)).body).toEqual({ kids: [{ id: FOX, name: "Atlas Fox", private: false, paused: true }] });
+
+    const res = await useNumber({ number }, device);
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ message: NUMBER_REFUSED });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it.each([["once" as const], ["ours" as const]])(
+    "gets nobody in and remembers no device when the pause lands after the number (%s) was used",
+    async (kind) => {
+      const { parent, family } = await setUp();
+      const number = await numberFor(parent, family._id, kind, [OTTER]);
+      const spy = asTheKidsAreRead(() => Class.updateOne({ _id: family._id }, { $set: { paused: true } }));
+
+      const res = await useNumber({ number, code: CODE });
+      spy.mockRestore();
+
+      refusedAsPaused(res);
+      expect((await stored()).devices ?? []).toEqual([]);
+      expect((await stored()).signedIn).not.toBe(true);
+    }
+  );
+
+  it("keeps the one answer for a pause that lands after a number with no code was used", async () => {
+    const { parent, family } = await setUp();
+    const device = await knownBy([FOX]);
+    const number = await numberFor(parent, family._id, "ours", [OTTER]);
+    // The device's kids are read first (which family?), then the number's
+    const find = Profile.find.bind(Profile);
+    const spy = vi
+      .spyOn(Profile, "find")
+      .mockImplementationOnce((...args: Parameters<typeof Profile.find>) => find(...args))
+      .mockImplementationOnce((...args: Parameters<typeof Profile.find>) => {
+        const found = find(...args).lean();
+        const then = (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
+          Class.updateOne({ _id: family._id }, { $set: { paused: true } }).then(() => found).then(resolve, reject);
+        return { lean: () => ({ then }) } as never;
+      });
+
+    const res = await useNumber({ number }, device);
+    spy.mockRestore();
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ message: NUMBER_REFUSED });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect((await stored()).devices ?? []).toEqual([]);
+  });
+
+  it("keeps the one answer with no code when the pause lands as the device's family is worked out", async () => {
+    const { parent, family } = await setUp();
+    const device = await knownBy([FOX]);
+    const number = await numberFor(parent, family._id, "once", [OTTER]);
+    // The paused families are read, then the family: the mark lands between
+    const find = Class.find.bind(Class);
+    const spy = vi.spyOn(Class, "find").mockImplementationOnce((...args: Parameters<typeof Class.find>) => {
+      const then = (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
+        find(...args).lean().exec().then((families) => Class.updateOne({ _id: family._id }, { $set: { paused: true } }).then(() => families)).then(resolve, reject);
+      return { lean: () => ({ then }) } as never;
+    });
+
+    const res = await useNumber({ number }, device);
+    spy.mockRestore();
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ message: NUMBER_REFUSED });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("keeps a device's own entry when the kid's sessions were ended after the number was used", async () => {
+    const { parent, family } = await setUp();
+    const device = await knownBy([OTTER]);
+    const number = await numberFor(parent, family._id, "ours", [OTTER]);
+    const spy = asTheKidsAreRead(() =>
+      Profile.updateOne({ id: OTTER }, { $set: { "devices.$[].until": PAUSED_DEVICE_DATE }, $inc: { tokenVersion: 1 } })
+    );
+
+    const res = await useNumber({ number, code: CODE }, device);
+    spy.mockRestore();
+
+    expect(res.status).toBe(401);
+    expect((await stored()).devices?.map((each) => each.until)).toEqual([PAUSED_DEVICE_DATE]);
+  });
+
+  it("takes no device off a kid's list when the kid's sessions were ended after the number was used", async () => {
+    const { parent, family } = await setUp();
+    await knownBy([OTTER]);
+    const number = await numberFor(parent, family._id, "ours", [OTTER]);
+    // A pause's step for the kid, and the unpause's mark, land in between
+    const spy = asTheKidsAreRead(() =>
+      Profile.updateOne({ id: OTTER }, { $set: { "devices.$[].until": PAUSED_DEVICE_DATE }, $inc: { tokenVersion: 1 } })
+    );
+
+    const res = await useNumber({ number, code: CODE });
+    spy.mockRestore();
+
+    expect(res.status).toBe(401);
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect((await stored()).devices?.map((device) => device.until)).toEqual([PAUSED_DEVICE_DATE]);
   });
 });

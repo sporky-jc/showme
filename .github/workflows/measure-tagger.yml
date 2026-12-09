@@ -39,6 +39,8 @@ permissions:
   contents: read
   # To switch this workflow's own schedule back on (the last step)
   actions: write
+  # To open, update and close its own issue when the measure fails
+  issues: write
 
 concurrency:
   group: measure-tagger
@@ -90,11 +92,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID && secrets.CLOUDFLARE_SENSE_AI_TOKEN && secrets.CLOUDFLARE_SENSE_ACCOUNT_ID || secrets.CLOUDFLARE_TEST_ACCOUNT_ID && secrets.CLOUDFLARE_TEST_AI_TOKEN && secrets.CLOUDFLARE_TEST_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID && secrets.CLOUDFLARE_SENSE_AI_TOKEN && secrets.CLOUDFLARE_SENSE_AI_TOKEN || secrets.CLOUDFLARE_TEST_ACCOUNT_ID && secrets.CLOUDFLARE_TEST_AI_TOKEN && secrets.CLOUDFLARE_TEST_AI_TOKEN || secrets.CLOUDFLARE_AI_TOKEN }}
         id: measure
+        # Under the job's 30 minutes: a measure that hangs fails here, with no
+        # verdict, so the issue step below still runs (a job that times out
+        # runs nothing more)
+        timeout-minutes: 25
         # The verdict decides what happens next, in the steps below
         continue-on-error: true
         run: npx tsx scripts/measure-tagger.ts
 
       - name: Switch AI highlights for kids off in staging
+        id: switch
         if: ${{ steps.measure.outputs.verdict == 'fail' }}
         working-directory: backend
         env:
@@ -113,6 +120,48 @@ jobs:
             fail) echo "::error::The tagger missed the bar (or a model is gone): AI highlights for kids are off in staging. See the run's summary."; exit 1 ;;
             *) echo "::error::The measure couldn't run (see the Measure step), so nothing was switched. It runs again next week, or run it by hand."; exit 1 ;;
           esac
+
+      # A failed measure (or one that couldn't run) opens an issue; the next
+      # failure updates it; a pass closes it, the way scribbles-watch.yml
+      # does. So a failed Sunday run is seen without reading the Actions tab.
+      # Only for runs on the default branch: a try-out on another branch
+      # doesn't open or close the shared issue.
+      # (The weekly run is always on the default branch.)
+      - name: Open, update or close the issue
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERDICT: ${{ steps.measure.outputs.verdict }}
+          SWITCHED: ${{ steps.switch.outcome }}
+        run: |
+          case "$VERDICT" in
+            pass) said="The tagger passes on both practice sets. If AI highlights for kids were switched off, they stay off until you turn them back on in Owner settings." ;;
+            fail)
+              if [ "$SWITCHED" = "success" ]; then
+                said="The tagger missed the bar (or a model is gone). AI highlights for kids are switched off in staging."
+              else
+                said="The tagger missed the bar (or a model is gone), and switching AI highlights for kids off in staging did NOT work. Turn them off in Owner settings."
+              fi ;;
+            *) said="The measure couldn't run, so nothing was switched. It runs again next week, or run it by hand." ;;
+          esac
+          {
+            echo "$said"
+            echo ""
+            echo "_Measured $(date -u '+%Y-%m-%d %H:%M UTC') by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID): its summary has the numbers. This issue closes by itself when the measure passes again._"
+          } > "$RUNNER_TEMP/body.md"
+          gh label create measure-tagger --color D93F0B --description "The weekly tagger measure failed" --force > /dev/null
+          open=$(gh issue list --label measure-tagger --state open --json number --jq '.[0].number // empty')
+          if [ "$VERDICT" != "pass" ]; then
+            if [ -z "$open" ]; then
+              gh issue create --title "The weekly tagger measure failed" --label measure-tagger --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue edit "$open" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+            gh issue close "$open" --reason completed
+          fi
 
       # GitHub turns off scheduled workflows in a public repository after 60
       # days without commits. Switching it back on each run restarts that.

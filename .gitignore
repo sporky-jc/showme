@@ -15,10 +15,15 @@ backend/lib/
 .env
 .env.local
 .env.*.local
-# Staging secrets kept on this PC only (copied into GitHub secrets by hand)
-.env.staging
+# Staging secrets kept on this PC only (copied into GitHub secrets by hand),
+# and any other .env file Firebase reads for one project (.env.production,
+# .env.showme-staging, ...)
+.env.*
 # The Google credentials file the deploy workflows create while they run
 gha-creds-*.json
+
+# Claude Security's scan reports (see CLAUDE.md: never committed)
+CLAUDE-SECURITY-*/
 
 # Logs (npm's, and the Firebase emulator's firebase-debug.log and ui-debug.log)
 *.log

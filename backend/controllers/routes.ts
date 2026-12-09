@@ -15,6 +15,7 @@ import {
   ReviewQueue,
   ReviewTips,
   TellSentences,
+  UNDO_PAUSED,
   UNDO_STALE,
   UndoAnswer,
   UndoBody,
@@ -27,20 +28,23 @@ import { lineSuggestionsFor } from "../reviewer/lineSuggestions.js";
 import { ReviewDecision } from "../models/reviewDecisions.js";
 import { newWordsUpdate, saveDecision } from "../models/sentenceWrites.js";
 import { logger } from "firebase-functions/logger";
-import { aiHighlightsShown } from "../models/ownerSettings.js";
+import { gallerySentences, newestFirst } from "../models/gallery.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
 import type { Reason, Verdict } from "../reviewer/contract.js";
 import { withinSendBacks } from "../reviewer/sendBacks.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
+import Class from "../models/class.js";
+import { familyTag } from "../utils/kidWords.js";
+import { familiesMayPause } from "../utils/whoMayPause.js";
 import tellList, { tellForTitle } from "../public/tellList.js";
 import { readSession } from "../middlewares/auth.js";
 import { forSelf } from "./auth.js";
 import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 import { answer } from "../utils/answer.js";
 import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
-import { firstProblem, messageOf } from "../utils/errors.js";
+import { failed, firstProblem, messageOf } from "../utils/errors.js";
 import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 
 // Route for getting the Tell Sentences. The list lives in the code
@@ -56,20 +60,9 @@ export const getUserSentences = async (req: Request, res: Response) => {
 
     answer(res, 200, OwnSentences, userSentences);
   } catch (error) {
-    // Saved for this request's log line (see middlewares/requestLog.ts)
-    res.locals.error = error;
-    res.status(404).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
-
-// Newest first, to the millisecond. Not sorted by the database: some early
-// sentences hold their date as text, and the database puts every text date
-// after every real one. new Date() reads both kinds, keeping milliseconds
-// (unlike Date.parse on a Date, which drops them).
-const newestFirst = <T extends { createdAt: Date }>(sentences: T[]) =>
-  sentences.sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
 
 // Sentences matching `filter`, newest first, with each author's name filled
 // in. Used by the review queue (/Admin, admins only) and Collections (anyone,
@@ -83,6 +76,7 @@ const sentencesWithAuthorNames = async (filter: {
   approved: boolean;
   toRedo?: boolean;
   GID?: RegExp | { $not: RegExp };
+  author?: { $nin: Types.ObjectId[] };
 }) =>
   newestFirst(
     await Sentence.find(filter, "-GID -likedBy").populate(
@@ -90,22 +84,6 @@ const sentencesWithAuthorNames = async (filter: {
       "firstName lastName -_id"
     )
   );
-
-// The gallery's sentences (GET /Collections): approved, with each author's
-// name as above, and with their sense highlights (tagger/queue.ts) while
-// the owner shows them to kids (models/ownerSettings.ts), kept only while
-// they're for the sentence's current words. Hidden, they aren't even read.
-const gallerySentences = async () => {
-  const showTags = await aiHighlightsShown();
-  const sentences = newestFirst(
-    await Sentence.find({ approved: true }, showTags ? "-GID -likedBy +senseTags +taggedShow" : "-GID -likedBy")
-      .populate("author", "firstName lastName -_id")
-      .lean<{ show: string; createdAt: Date; taggedShow?: string; senseTags?: unknown[] }[]>()
-  );
-  return sentences.map(({ taggedShow, senseTags, ...sentence }) =>
-    showTags && taggedShow === sentence.show && Array.isArray(senseTags) ? { ...sentence, senseTags } : sentence
-  );
-};
 
 // MongoDB's answer when a unique index already holds the value
 const isDuplicateKey = (error: unknown) =>
@@ -188,8 +166,8 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
     await user.save();
     answer(res, 201, OwnSentence, newSentence);
   } catch (error) {
-    res.locals.error = error;
-    res.status(409).json({ message: messageOf(error) });
+    // 500, not 409: the page reads 409 as "already sent for this day"
+    failed(res, error);
   }
 };
 
@@ -236,8 +214,7 @@ export const editUserSentence = async (req: Request, res: Response) => {
 
     answer(res, 201, OwnSentence, updateSentence);
   } catch (error) {
-    res.locals.error = error;
-    res.status(409).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -270,8 +247,7 @@ export const setSentenceLook = async (req: Request, res: Response) => {
 
     answer(res, 200, OwnSentence, updated);
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -296,8 +272,7 @@ export const markRefresherSeen = async (req: Request, res: Response) => {
     }
     answer(res, 200, User, forSelf(user));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -331,8 +306,7 @@ export const logoutUser = async (req: Request, res: Response) => {
 
     res.status(200).json({ message: "Logged out" });
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -348,8 +322,7 @@ export const getUserInfo = async (req: Request, res: Response) => {
     }
     answer(res, 200, User, forSelf(user));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -359,23 +332,86 @@ export const getUserInfo = async (req: Request, res: Response) => {
 // used it still couldn't touch a real person's sentence. A real teacher gets
 // everyone's but the test accounts', so the automated tests' leftovers on
 // staging never crowd their queue (production has no test accounts).
-const reviewQueue = (adminId: string | undefined) => ({
-  approved: false,
-  toRedo: false,
-  GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES },
-});
+//
+// Nobody gets a paused family's sentences (task 17): they wait, untouched,
+// off the page and out of its counts until the family is unpaused.
+const reviewQueue = async (adminId: string | undefined) => {
+  const paused = await pausedWriters();
+  return {
+    approved: false,
+    toRedo: false,
+    GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES },
+    ...(paused.length > 0 ? { author: { $nin: paused } } : {}),
+  };
+};
+
+// The kids of every paused family
+const pausedWriters = async () => {
+  const families = await Class.find({ paused: true }, { _id: 1 }).lean();
+  if (families.length === 0) return [];
+  const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) }, role: "kid" }, { _id: 1 }).lean();
+  return kids.map((kid) => kid._id);
+};
+
+// Whether this writer's family is paused. Asked last before a teacher's
+// decision, or its undo, is written.
+const writerIsPaused = async (author: unknown) => {
+  const writer = await Profile.findOne({ _id: { $eq: author }, role: "kid" }, { classId: 1 }).lean();
+  return writer?.classId ? (await Class.exists({ _id: writer.classId, paused: true })) !== null : false;
+};
+
+// Each waiting sentence written by a family's kid gets its family's tag
+// ("Family QX7M"), so a teacher can tell one family's sentences from
+// another's. Teachers only, and only on the queue. With it, for a teacher
+// who may pause that family (utils/whoMayPause.ts), the mark that says so
+// and the picked names of the family's kids, for the page's "are you sure?".
+const familyTagsFor = async <T extends { _id: unknown }>(queue: T[], adminId: string | undefined) => {
+  if (queue.length === 0) return new Map<string, { familyTag: string; mayPause?: true; familyKids?: string[] }>();
+  const authors = await Sentence.find({ _id: { $in: queue.map((sentence) => sentence._id) } }, { author: 1 }).lean<
+    { _id: Types.ObjectId; author?: Types.ObjectId }[]
+  >();
+  const kids = await Profile.find(
+    { _id: { $in: authors.map((sentence) => sentence.author) }, role: "kid", classId: { $exists: true } },
+    { classId: 1 }
+  ).lean();
+  const familyOf = new Map(kids.map((kid) => [String(kid._id), kid.classId]));
+  const mine = await familiesMayPause(adminId, [...familyOf.values()]);
+  const kidsOf = new Map<string, string[]>();
+  if (mine.size > 0) {
+    const all = await Profile.find({ classId: { $in: [...mine] }, role: "kid" }, { classId: 1, firstName: 1 })
+      .sort({ dateJoined: 1, _id: 1 })
+      .lean();
+    for (const kid of all) kidsOf.set(String(kid.classId), [...(kidsOf.get(String(kid.classId)) ?? []), kid.firstName ?? ""]);
+  }
+  return new Map(
+    authors.flatMap((sentence) => {
+      const family = familyOf.get(String(sentence.author));
+      if (!family) return [];
+      const mark = {
+        familyTag: familyTag(family),
+        ...(mine.has(String(family)) ? { mayPause: true as const, familyKids: kidsOf.get(String(family)) ?? [] } : {}),
+      };
+      return [[String(sentence._id), mark] as const];
+    })
+  );
+};
 
 // The review queue for this admin, each sentence with Scribbles' suggestion
 // for its current words (saved by the scheduled reviewer, reviewer/queue.ts),
 // when there is one. A suggestion for words the student has since changed
 // isn't shown: it's about the old words.
-const reviewQueueFor = async (adminId: string | undefined) => {
-  const queue = await sentencesWithAuthorNames(reviewQueue(adminId));
+export const reviewQueueFor = async (adminId: string | undefined) => {
+  const queue = await sentencesWithAuthorNames(await reviewQueue(adminId));
+  const tags = await familyTagsFor(queue, adminId);
   // The review line's suggestions instead, when the Teacher page's switch
   // or the deploy's default says so (models/reviewerSwitch.ts)
   if ((await readSuggestionSource()).now === "line") {
     const fromLine = await lineSuggestionsFor(queue);
-    return queue.map((sentence) => ({ ...sentence.toObject(), suggestion: fromLine.get(String(sentence._id)) }));
+    return queue.map((sentence) => ({
+      ...sentence.toObject(),
+      suggestion: fromLine.get(String(sentence._id)),
+      ...tags.get(String(sentence._id)),
+    }));
   }
   const suggestions = await ReviewSuggestion.find(
     { sentence: { $in: queue.map((sentence) => sentence._id) } },
@@ -405,6 +441,7 @@ const reviewQueueFor = async (adminId: string | undefined) => {
     return {
       ...sentence.toObject(),
       suggestion: suggestion && withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0),
+      ...tags.get(String(sentence._id)),
     };
   });
 };
@@ -422,8 +459,12 @@ type SavedSuggestion = { sentence: Types.ObjectId; show: string; verdict: Verdic
 // sentences come through the index on approved and toRedo
 // (models/sentences.ts), and their suggestions through the one on sentence
 // and show (models/reviewSuggestions.ts).
-const reviewCountsFor = async (adminId: string | undefined) => {
-  const queue = await Sentence.find(reviewQueue(adminId), { _id: 1, tell: 1, show: 1 }).lean<
+const reviewCountsFor = async (adminId: string | undefined) => waitingCounts(await reviewQueue(adminId));
+
+// The same two counts for any set of waiting sentences (the paused
+// families' list counts each family's hidden ones, controllers/pauseFamily.ts)
+export const waitingCounts = async (filter: object) => {
+  const queue = await Sentence.find(filter, { _id: 1, tell: 1, show: 1 }).lean<
     { _id: Types.ObjectId; tell: string; show: string }[]
   >();
   if (queue.length === 0) return { checkIn: 0, waiting: 0 };
@@ -448,8 +489,7 @@ export const getReviewCounts = async (req: Request, res: Response) => {
   try {
     answer(res, 200, ReviewCounts, await reviewCountsFor(req.userId));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -473,8 +513,7 @@ export const getPendingApprovalSentences = async (
     // fetch all sentences that are not approved, newest (last edited) first
     answer(res, 200, ReviewQueue, await reviewQueueFor(req.userId));
   } catch (error) {
-    res.locals.error = error;
-    res.status(409).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -507,7 +546,8 @@ export const updatePendingApprovalSentences = async (
       toRedo: 1,
       createdAt: 1,
       show: 1,
-    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string }>();
+      author: 1,
+    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
     }
@@ -525,6 +565,12 @@ export const updatePendingApprovalSentences = async (
       return res.status(409).json({ message: REVIEW_STALE });
     }
 
+    // A card loaded before its family was paused decides nothing: the page
+    // gets its list again, without the family. The last read before the write.
+    if (await writerIsPaused(stored.author)) {
+      return res.status(409).json({ message: REVIEW_STALE });
+    }
+
     // One write, matching the stored date and words exactly as read, then
     // the decision's record for the shadow report (models/sentenceWrites.ts)
     const saved = await saveDecision({ _id: sentence._id, createdAt: stored.createdAt, show: stored.show }, status, tip, {
@@ -539,9 +585,8 @@ export const updatePendingApprovalSentences = async (
     // send back the updated queue, newest first
     answer(res, 201, ReviewQueue, await reviewQueueFor(req.userId));
   } catch (error) {
-    res.locals.error = error;
     // 500, not 409: the page reads 409 as "changed or already reviewed"
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -556,8 +601,7 @@ export const fetchApprovedSentences = async (req: Request, res: Response) => {
     // last initial only (see GalleryAuthor)
     answer(res, 200, GallerySentences, approvedSentences);
   } catch (error) {
-    res.locals.error = error;
-    res.status(409).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -589,8 +633,7 @@ export const getRecentDecisions = async (req: Request, res: Response) => {
   try {
     answer(res, 200, RecentDecisions, await recentDecisionsFor(req.userId));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -618,8 +661,8 @@ export const undoDecision = async (req: Request, res: Response) => {
     // updatePendingApprovalSentences: some early dates are text)
     const stored = await Sentence.findOne(
       { _id: { $eq: id }, ...testOnly },
-      { approved: 1, toRedo: 1, createdAt: 1, show: 1 }
-    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string }>();
+      { approved: 1, toRedo: 1, createdAt: 1, show: 1, author: 1 }
+    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
     }
@@ -634,6 +677,12 @@ export const undoDecision = async (req: Request, res: Response) => {
       new Date(stored.createdAt).getTime() === new Date(sentence.createdAt).getTime();
     if (!decided || !sameDate) {
       return res.status(409).json({ message: UNDO_STALE });
+    }
+
+    // A paused family's decision stands until the family is unpaused: taken
+    // back, its sentence would wait where no teacher sees it
+    if (await writerIsPaused(stored.author)) {
+      return res.status(409).json({ message: UNDO_PAUSED, paused: true });
     }
 
     // One write, matching what was just checked, so nothing can change the
@@ -688,8 +737,7 @@ export const undoDecision = async (req: Request, res: Response) => {
       decisions: await recentDecisionsFor(req.userId),
     });
   } catch (error) {
-    res.locals.error = error;
     // 500, not 409: the page reads 409 as "changed or already taken back"
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };

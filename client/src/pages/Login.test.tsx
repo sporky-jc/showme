@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import type { InternalAxiosRequestConfig } from "axios";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import Login from "./Login";
@@ -150,6 +150,44 @@ describe("Login", () => {
     fireEvent.pointerDown(dialog);
     fireEvent.click(dialog);
     expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  // One fixed line, never the server's own words ("Invalid Google token",
+  // "Google authentication failed"), which aren't for kids
+  it.each([
+    ["refuses it", { status: 401, data: { message: "Invalid Google token" } }],
+    ["can't finish it", { status: 500, data: { message: "Google authentication failed" } }],
+    ["doesn't answer", "offline"],
+  ] as const)("says the sign-in didn't work when our backend %s", async (_what, outcome) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    renderLogin({ respond: (c) => (c.url === "/auth" ? outcome : 200) });
+    await waitFor(() => expect(google.accounts.id.initialize).toHaveBeenCalled());
+    const { callback } = google.accounts.id.initialize.mock.calls[0][0];
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await act(() => callback!({ credential: "bad", select_by: "btn" }));
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("That didn't work. Check your internet connection, then try again.");
+    expect(alert).not.toHaveTextContent(/Google/);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("takes the line away while the next try is signing in", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let tries = 0;
+    renderLogin({
+      respond: (c) => (c.url === "/auth" ? (++tries === 1 ? 500 : new Promise(() => {})) : 200),
+    });
+    await waitFor(() => expect(google.accounts.id.initialize).toHaveBeenCalled());
+    const { callback } = google.accounts.id.initialize.mock.calls[0][0];
+    await act(() => callback!({ credential: "bad", select_by: "btn" }));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    act(() => void callback!({ credential: "good", select_by: "btn" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Signing you in…");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("keeps Google's button after a sign-in our backend refuses", async () => {
@@ -545,6 +583,19 @@ describe("Login, with the classCodes feature on", () => {
       expect(screen.getByLabelText("Type the code on your badge")).toHaveAccessibleDescription(line);
     });
 
+    it("says a paused family's line without marking the code wrong", async () => {
+      renderWays((config) => (config.url === "/auth/class" ? { status: 403, data: { message: "Writing is paused for now. Ask your grown-up.", paused: true } } : undefined));
+      await typeCode();
+
+      const line = await screen.findByRole("alert");
+      expect(line).toHaveTextContent("Writing is paused for now. Ask your grown-up.");
+      expect(line).toHaveClass("paper-signin__paused");
+      const box = screen.getByLabelText("Type the code on your badge");
+      expect(box).toHaveAccessibleDescription("Writing is paused for now. Ask your grown-up.");
+      expect(box).not.toBeInvalid();
+      expect(box).toHaveValue("abcd 2345");
+    });
+
     it("asks for a code before sending anything", async () => {
       const { requests } = renderWays(family);
       await toSlip();
@@ -732,6 +783,85 @@ describe("Login, with the classCodes feature on", () => {
         expect(screen.queryByRole("button", { name: /forget/i })).not.toBeInTheDocument();
       });
 
+      describe("with a paused family", () => {
+        const PAUSED_LINE = "Writing is paused for now. Ask your grown-up.";
+        const withPaused = (kids: object[]) => (config: InternalAxiosRequestConfig): Outcome | undefined =>
+          config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids } } : family(config);
+
+        it("puts paused names and the line in one box, with nothing to press, and keeps the others' buttons", async () => {
+          renderWays(withPaused([{ ...KNOWN[0], paused: true }, { id: "kid-3", name: "Sunny Fox", private: false, paused: true }, KNOWN[1]]));
+
+          const box = (await screen.findByText(PAUSED_LINE)).closest("p")!;
+          expect(box).toHaveTextContent("Brave Otter and Sunny Fox");
+          expect(box.closest('[role="status"]')).not.toBeNull();
+          expect(screen.queryByRole("button", { name: "Brave Otter" })).not.toBeInTheDocument();
+          expect(screen.queryByRole("button", { name: "Sunny Fox" })).not.toBeInTheDocument();
+          expect(within(screen.getByRole("list", { name: "Who's writing?" })).getAllByRole("button")).toHaveLength(1);
+          expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
+          // The box comes right after the heading, before the names
+          const heading = screen.getByText("Who's writing?");
+          expect(heading.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+          expect(box.compareDocumentPosition(screen.getByRole("list", { name: "Who's writing?" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        });
+
+        it("shows no list when every name is paused, and still offers the other ways in", async () => {
+          renderWays(withPaused([{ ...KNOWN[0], paused: true }]));
+
+          expect((await screen.findByText(PAUSED_LINE)).closest("p")).toHaveTextContent("Brave Otter");
+          expect(screen.getByText("Who's writing?")).toBeInTheDocument();
+          expect(screen.queryByRole("list")).not.toBeInTheDocument();
+          expect(screen.getByRole("button", { name: "I'm a kid" })).toBeInTheDocument();
+        });
+
+        it("writes three names with commas and an and", async () => {
+          renderWays(
+            withPaused([
+              { ...KNOWN[0], paused: true },
+              { ...KNOWN[1], paused: true },
+              { id: "kid-3", name: "Sunny Fox", private: false, paused: true },
+            ])
+          );
+
+          expect((await screen.findByText(PAUSED_LINE)).closest("p")).toHaveTextContent("Brave Otter, Calm Heron and Sunny Fox");
+        });
+
+        it("has the status box in the page before any name comes, and it is empty with nobody paused", async () => {
+          renderWays(device);
+
+          const box = document.querySelector('.paper-signin__step [role="status"]');
+          expect(box).not.toBeNull();
+          await screen.findByText("Who's writing?");
+          expect(box).toBeEmptyDOMElement();
+        });
+
+        it("moves a name into the box when a tap says the family was just paused", async () => {
+          const { onHide } = renderWays((config) => (config.url === "/auth/tap" ? { status: 403, data: { message: "Writing is paused for now. Ask your grown-up.", paused: true } } : device(config)));
+          await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+
+          expect((await screen.findByText(PAUSED_LINE)).closest("p")).toHaveTextContent("Brave Otter");
+          expect(screen.queryByRole("button", { name: "Brave Otter" })).not.toBeInTheDocument();
+          expect(screen.getByRole("button", { name: "Calm Heron" })).toBeEnabled();
+          expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+          expect(onHide).not.toHaveBeenCalled();
+          // The pressed button is gone: the keyboard isn't left nowhere
+          expect(screen.getByText("Who's writing?")).toHaveFocus();
+        });
+
+        it("says the line, not 'wrong words', when a private kid's words meet a pause, and Back shows them as paused", async () => {
+          renderWays((config) => (config.url === "/auth/tap" ? { status: 403, data: { message: "Writing is paused for now. Ask your grown-up.", paused: true } } : device(config)));
+          await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
+          const box = screen.getByLabelText("Hi, Calm Heron! Type your secret words");
+          await userEvent.type(box, "red kite river");
+          await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+
+          expect(await screen.findByRole("alert")).toHaveClass("paper-signin__paused");
+          expect(box).toHaveAttribute("aria-invalid", "false");
+          await userEvent.click(screen.getByRole("button", { name: "Back" }));
+          expect((await screen.findByText(PAUSED_LINE)).closest("p")).toHaveTextContent("Calm Heron");
+          expect(screen.queryByRole("button", { name: "Calm Heron" })).not.toBeInTheDocument();
+        });
+      });
+
       it("shows nothing extra on a device that knows nobody", async () => {
         const { requests } = renderWays(family);
         await waitFor(() => expect(requests.some((config) => config.url === "/auth/device")).toBe(true));
@@ -785,6 +915,21 @@ describe("Login, with the classCodes feature on", () => {
         expect(onHide).not.toHaveBeenCalled();
       });
 
+      // Only the server's "no" takes a name away. A bad connection, a
+      // server fault or "too soon" leave it there to tap again.
+      it.each([
+        ["there is no connection", "offline" as const, "That didn't work. Check your internet connection, then try again."],
+        ["the server has a fault", { status: 500, data: { message: "Something went wrong. Try again." } }, "Something went wrong. Try again."],
+        ["it is too soon to try again", { status: 429, data: { message: "Too many tries. Wait a bit." } }, "Too many tries. Wait a bit."],
+      ])("keeps the name when %s", async (_why, outcome, line) => {
+        renderWays((config) => (config.url === "/auth/tap" ? outcome : device(config)));
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(line);
+        expect(screen.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
+      });
+
       it("comes first when the Welcome page's button asked for the slip", async () => {
         renderWays(device, "/", "slip");
 
@@ -818,6 +963,18 @@ describe("Login, with the classCodes feature on", () => {
       config.url === "/auth/device" && config.method === "get"
         ? { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: false }], oneFamily: true } }
         : also(config);
+
+    it("says a paused family's line without marking the number wrong", async () => {
+      renderWays(oneFamily((config) => (config.url === "/auth/number" ? { status: 403, data: { message: "Writing is paused for now. Ask your grown-up.", paused: true } } : undefined)));
+      await screen.findByText("Who's writing?");
+      await toNumber();
+      const box = screen.getByRole("textbox");
+      await userEvent.type(box, "123456");
+      await userEvent.click(screen.getByRole("button", { name: /^(Next|Start writing|Go)$/ }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Writing is paused for now. Ask your grown-up.");
+      expect(box).not.toBeInvalid();
+    });
 
     it("sits under I have my badge, which stays the one coral button", async () => {
       renderWays();

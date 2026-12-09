@@ -31,7 +31,7 @@ import { CLOUDFLARE_WELFARE_MODEL } from "./providers/cloudflare.js";
 import { decide, welfareQuestion, type Facts, type Step } from "./decide.js";
 import { ChecklistAnswer } from "./contract.js";
 import { writingTipFor } from "./reviewer.js";
-import { checkRules, namesAPerson, onlyAboutSomeoneNamed, playfulHit } from "./rules.js";
+import { checkRules, namesAPerson, onlyAboutSomeoneNamed } from "./rules.js";
 import { techniqueFound } from "./techniques.js";
 
 // Sentences waiting longer than this aren't put in line: a teacher has long
@@ -125,7 +125,6 @@ export const factsFor = async (
     ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show) === true } : {}),
     namesAPerson: namesAPerson(sentence.show),
     onlyAboutSomeoneNamed: onlyAboutSomeoneNamed(sentence.show),
-    playPhrase: playfulHit(sentence.show),
     safety: answerOf(answers, "safety", "safety") as Facts["safety"],
     welfare: {
       first: answerOf(answers, "first", question) as "yes" | "no" | undefined,
@@ -237,8 +236,10 @@ export const fillLine = async (now = new Date()) => {
     for (const sentence of waiting) {
       if (entered >= ENTER_PER_RUN) break;
       const showHash = hashShow(sentence.show);
-      if (await ReviewLine.exists({ sentence: sentence._id, showHash })) continue;
-      await enterLine(sentence._id, sentence.show);
+      // Already waiting or decided for these words. Replaced ones go back
+      // in line: the same words are waiting again (enterLine)
+      if (await ReviewLine.exists({ sentence: sentence._id, showHash, state: { $ne: "replaced" } })) continue;
+      await enterLine(sentence._id, sentence.show, now);
       entered++;
     }
     after = waiting[waiting.length - 1];

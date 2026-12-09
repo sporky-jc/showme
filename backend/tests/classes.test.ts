@@ -377,6 +377,19 @@ describe("the test parent (staging only)", () => {
     for (let i = 0; i < MAX_KIDS; i++) expect((await addKid(parent)).status).toBe(201);
   });
 
+  it("leaves no pause behind after fresh: true, and keeps one without it", async () => {
+    const parent = { id: (await signIn()).body.user.id };
+    const { _id } = await familyOf(parent);
+    await Class.updateOne({ _id }, { $set: { paused: true } });
+
+    expect((await signIn()).status).toBe(200);
+    expect((await addKid(parent)).status).toBe(409);
+
+    expect((await signIn(true)).status).toBe(200);
+    expect((await Class.findById(_id).lean())?.paused).toBe(false);
+    expect((await addKid(parent)).status).toBe(201);
+  });
+
   it("leaves no number from the grown-up behind after fresh: true", async () => {
     const parent = { id: (await signIn()).body.user.id };
     const { _id, kids } = (await addKid(parent)).body;
@@ -478,5 +491,83 @@ describe("My kids: what the page needs for each kid", () => {
     const stored = await Profile.findOne({ id: kid.id }).lean();
     expect(stored).toMatchObject({ firstName: kid.name, keepPrivate: false });
     expect((await Class.findById(family._id).lean())!.code).toBe(family.code);
+  });
+});
+
+// Task 17: the owner paused the family
+describe("My kids while the family is paused", () => {
+  const pausedFamily = async () => {
+    const parent = await createParent();
+    const { _id, kids } = (await addKid(parent)).body;
+    await Class.updateOne({ _id }, { $set: { paused: true } });
+    return { parent, familyId: _id as string, kid: kids[0] as { id: string; name: string } };
+  };
+
+  it("says so on the family, and only then", async () => {
+    const parent = await createParent();
+    expect(fieldsOf((await addKid(parent)).body)).not.toContain("paused");
+
+    const { parent: theirs } = { parent: await createParent(2) };
+    const { _id } = (await addKid(theirs)).body;
+    await Class.updateOne({ _id }, { $set: { paused: true } });
+
+    expect((await familyOf(theirs)).paused).toBe(true);
+    expect(fieldsOf(await familyOf(parent))).not.toContain("paused");
+  });
+
+  it("adds no kid, and takes no place", async () => {
+    const { parent, familyId } = await pausedFamily();
+
+    const res = await as(parent).post(`/Family/${familyId}/kids`);
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ message: "Writing is paused for now, so you can't add a kid" });
+    expect((await Class.findById(familyId).lean())?.kidCount).toBe(1);
+    expect(await Profile.countDocuments({ classId: familyId })).toBe(1);
+  });
+
+  it("gives no new secret, and the old one, the devices and the sessions stay", async () => {
+    const { parent, kid } = await pausedFamily();
+    const before = await Profile.findOne({ id: kid.id }).select("+secret").lean();
+
+    const res = await as(parent).post(`/Family/kids/${kid.id}/secret`);
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ message: "Writing is paused for now, so there are no new secrets" });
+    const after = await Profile.findOne({ id: kid.id }).select("+secret").lean();
+    expect(after?.secret).toBe(before?.secret);
+    expect(after?.tokenVersion).toBe(before?.tokenVersion);
+  });
+
+  it("still renames, keeps private, shows the secret, gives a new code and signs out on every device", async () => {
+    const { parent, familyId, kid } = await pausedFamily();
+    await Profile.updateOne({ id: kid.id }, { $push: { devices: { keyHash: "one", until: new Date(Date.now() + 1000), by: "kid" } } });
+    const code = (await familyOf(parent)).code;
+
+    const renamed = await as(parent).post(`/Family/kids/${kid.id}/name`);
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.kids[0].name).not.toBe(kid.name);
+    const kept = await request(app).put(`/Family/kids/${kid.id}/private`).set("Cookie", sessionCookie(parent)).send({ private: true });
+    expect(kept.body.kids[0].private).toBe(true);
+    expect((await as(parent).get(`/Family/kids/${kid.id}/secret`)).status).toBe(200);
+    const renewed = await as(parent).post(`/Family/${familyId}/code`);
+    expect(renewed.status).toBe(200);
+    expect(renewed.body.code).not.toBe(code);
+    const signedOut = await request(app).delete(`/Family/kids/${kid.id}/devices`).set("Cookie", sessionCookie(parent));
+    expect(signedOut.status).toBe(200);
+    expect((await Profile.findOne({ id: kid.id }).lean())?.devices).toEqual([]);
+    // ...and each answer still says the family is paused
+    for (const res of [renamed, kept, renewed, signedOut]) expect(res.body.paused).toBe(true);
+  });
+
+  it("says why a signed-in kid's name stays, with no period at its end (the page adds it)", async () => {
+    const parent = await createParent();
+    const [kid] = (await addKid(parent)).body.kids;
+    await Profile.updateOne({ id: kid.id }, { $set: { signedIn: true } });
+
+    const res = await as(parent).post(`/Family/kids/${kid.id}/name`);
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ message: "This kid has signed in, so their name stays" });
   });
 });

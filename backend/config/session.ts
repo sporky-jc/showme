@@ -37,3 +37,6 @@ export const MAX_KID_DEVICES = 10;
 // How long a device keeps knowing a kid after its last use: a year if a
 // grown-up set it up, 30 days if the kid said "Yes, it's ours"
 export const DEVICE_DAYS = { grownUp: 365, kid: 30 } as const;
+// Pausing a family sets each device entry that still lasts to this one old
+// date: no tap works, yet the device can still be told why
+export const PAUSED_DEVICE_DATE = new Date("2000-01-01T00:00:00Z");

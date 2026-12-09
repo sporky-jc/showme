@@ -2,6 +2,7 @@ import express from "express";
 import owner from "../middlewares/owner.js";
 import grownUp from "../middlewares/grownUp.js";
 import writer from "../middlewares/writer.js";
+import jsonOnly from "../middlewares/jsonOnly.js";
 import {
   getUserSentences,
   createNewUserSentence,
@@ -22,6 +23,7 @@ import {
 import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
+import { getPausedFamilies, pauseFamily, unpauseFamily } from "../controllers/pauseFamily.js";
 import { addKid, forgetKidDevices, getFamilies, getKidSecret, makeNumber, renameKid, renewFamilyCode, renewKidSecret, setKidPrivate } from "../controllers/classes.js";
 import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, numberLogin, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
 import { testLogin, testLoginDoor } from "../controllers/testLogin.js";
@@ -93,8 +95,8 @@ router.get("/MyPage", auth, getUserSentences);
 // Saving a sentence is limited per user (see middlewares/rateLimit.ts): each
 // save is sent to the AI reviewer. A grown-up who signed up can't save one
 // (middlewares/writer.ts).
-router.post("/MyPage", sentenceWritesRateLimit, auth, writer, createNewUserSentence);
-router.patch("/MyPage", sentenceWritesRateLimit, auth, writer, editUserSentence);
+router.post("/MyPage", jsonOnly, sentenceWritesRateLimit, auth, writer, createNewUserSentence);
+router.patch("/MyPage", jsonOnly, sentenceWritesRateLimit, auth, writer, editUserSentence);
 // Pick how an approved sentence looks in the gallery: a frame and a sticker
 router.put("/MyPage/:id/look", lookRateLimit, auth, setSentenceLook);
 
@@ -136,6 +138,13 @@ router.patch("/Admin/reviewer", reviewerSwitchRateLimit, auth, admin, updateRevi
 // The site owner's settings (the sense tagger's switch): the owner only
 router.get("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, getOwnerSettings);
 router.patch("/Admin/owner", reviewerSwitchRateLimit, auth, admin, owner, updateOwnerSettings);
+// Pause a family (controllers/pauseFamily.ts): the site's owner only (the
+// test teacher for test families), checked in the controller on every
+// call. Only while the classCodes feature is on, only as the site's own
+// JSON requests, and limited per user like the switch above.
+router.get("/Admin/family/paused", classCodesOn, ownSite, reviewerSwitchRateLimit, auth, admin, getPausedFamilies);
+router.post("/Admin/family/pause", classCodesOn, fromSite, reviewerSwitchRateLimit, auth, admin, pauseFamily);
+router.post("/Admin/family/unpause", classCodesOn, fromSite, reviewerSwitchRateLimit, auth, admin, unpauseFamily);
 // My kids (controllers/classes.ts): a grown-up's own family, its kids, and
 // the kids' secret words. Only while the classCodes feature is on.
 router.get("/Family", classesRateLimit, auth, grownUp, getFamilies);
@@ -150,10 +159,11 @@ router.post("/Family/:id/number", classesRateLimit, auth, grownUp, makeNumber);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the
-// worker's key: no key set, and these answer as if they weren't there)
-router.post("/worker/work", workerRateLimit, workerKey, getWork);
-router.post("/worker/answers", workerRateLimit, workerKey, postAnswers);
-router.post("/worker/release", workerRateLimit, workerKey, releaseWork);
+// worker's key: no key set, and these answer as if they weren't there).
+// The key comes first, so only the worker's own calls count toward its limit
+router.post("/worker/work", workerKey, workerRateLimit, getWork);
+router.post("/worker/answers", workerKey, workerRateLimit, postAnswers);
+router.post("/worker/release", workerKey, workerRateLimit, releaseWork);
 
 router.get("/Collections", fetchApprovedSentences);
 

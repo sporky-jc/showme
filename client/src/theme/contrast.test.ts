@@ -60,7 +60,7 @@ describe("theme colors", () => {
   });
 
   // Outlines of boxes and buttons: at least 3:1
-  it.each(["white", "sky"])("the control edge stands out on %s", (background) => {
+  it.each(["white", "sky", "turn-bg"])("the control edge stands out on %s", (background) => {
     expect(contrast(token("control-edge"), token(background))).toBeGreaterThanOrEqual(3);
   });
 });

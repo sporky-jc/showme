@@ -601,6 +601,115 @@ describe("Write", () => {
     expect(screen.queryByRole("heading", { name: /already sent this one/ })).not.toBeInTheDocument();
   });
 
+  // The page then stays on that day. (It used to move on to the next Tell
+  // with the words still in the box, and a second press saved them there.)
+  describe("after a different sentence was already sent for the day", () => {
+    const other = { ...shows(3)[2], _id: "s3", show: "Written on the tablet." };
+    // Day 4 asks for a simile, which Ada hasn't met
+    const simileOnDay4 = (count: number) => {
+      const list = tells(count);
+      if (count > 3) list[3] = { ...list[3], technique: "simile" };
+      return list;
+    };
+    const refused = async (tellCount = 12) => {
+      const user = userEvent.setup();
+      let posted = false;
+      const view = renderWrite({
+        tellList: simileOnDay4(tellCount),
+        student: { ...ada, seenRefreshers: ["senses"] },
+        list: () => ({ status: 200, data: posted ? [...shows(2), other] : shows(2) }),
+        save: () => {
+          posted = true;
+          return 409;
+        },
+      });
+      await user.type(await box(), "Written on the laptop.");
+      await user.click(sendButton());
+      await screen.findByRole("alert");
+      return { ...view, user };
+    };
+
+    it("still shows that day's Tell", async () => {
+      await refused();
+
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tell 3");
+      expect(screen.queryByText("Tell 4")).not.toBeInTheDocument();
+    });
+
+    it("a second press is for that day too, never the next one", async () => {
+      const { user, saves } = await refused();
+
+      await user.click(sendButton());
+
+      await waitFor(() => expect(saves()).toHaveLength(2));
+      expect(saves().map((r) => JSON.parse(r.data).title)).toEqual(["day3", "day3"]);
+      expect(await box()).toHaveValue("Written on the laptop.");
+    });
+
+    // The day stays held whatever a later press is answered with
+    it("stays on that day when the next press fails another way", async () => {
+      const user = userEvent.setup();
+      let presses = 0;
+      const { saves, requests } = renderWrite({
+        tellList: simileOnDay4(12),
+        student: { ...ada, seenRefreshers: ["senses"] },
+        list: () => ({ status: 200, data: presses ? [...shows(2), other] : shows(2) }),
+        save: () => (++presses === 2 ? 500 : 409),
+      });
+      await user.type(await box(), "Written on the laptop.");
+      await user.click(sendButton());
+      await screen.findByRole("alert");
+
+      await user.click(sendButton());
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("We couldn't send your sentence."));
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tell 3");
+      await user.click(sendButton());
+
+      await waitFor(() => expect(saves()).toHaveLength(3));
+      expect(saves().map((r) => JSON.parse(r.data).title)).toEqual(["day3", "day3", "day3"]);
+      expect(requests.some((r) => r.url?.startsWith("/Login/refreshers/"))).toBe(false);
+    });
+
+    it("opens no refresher for the next Tell, and doesn't mark it seen", async () => {
+      const { requests } = await refused();
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(ideasButton()).toHaveAttribute("aria-expanded", "false");
+      expect(requests.some((r) => r.url?.startsWith("/Login/refreshers/"))).toBe(false);
+    });
+
+    it("keeps the words when that day was the last Tell", async () => {
+      await refused(3);
+
+      expect(await box()).toHaveValue("Written on the laptop.");
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Tell 3");
+    });
+  });
+
+  // The day is held while the sent card comes up, so the page is never on
+  // the next Tell in between
+  it("a normal save opens no refresher for the next Tell", async () => {
+    const user = userEvent.setup();
+    const list = tells(12);
+    list[3] = { ...list[3], technique: "simile" };
+    let posted = false;
+    const { requests } = renderWrite({
+      tellList: list,
+      student: { ...ada, seenRefreshers: ["senses"] },
+      list: () => ({ status: 200, data: posted ? shows(3) : shows(2) }),
+      save: () => {
+        posted = true;
+        return { status: 201, data: shows(3)[2] };
+      },
+    });
+
+    await user.type(await box(), "Show 3");
+    await user.click(sendButton());
+
+    await screen.findByRole("heading", { name: "Scribbles is checking!" });
+    expect(requests.some((r) => r.url?.startsWith("/Login/refreshers/"))).toBe(false);
+  });
+
   // The earlier press's sentence may have been checked since: say where it
   // really stands, not "checking"
   it.each([
@@ -946,6 +1055,111 @@ describe("Write, for a kid", () => {
     expect(await box()).toHaveValue("");
   });
 
+  // An edit that opens on words left from an earlier try
+  describe("an edit that opens on words not sent last time", () => {
+    const EDIT = "showme.draft:kid-1:s1";
+    const NAME = "The box has words you didn't send last time.";
+    const notice = () => screen.queryByRole("group", { name: NAME });
+    // The line a screen reader hears after a pick
+    const said = () => screen.getAllByRole("status").find((line) => line.id === "show-said")!;
+    const openEdit = async (left: string | null = "My edit, not sent") => {
+      if (left !== null) window.sessionStorage.setItem(EDIT, left);
+      renderWrite({ student: otter, route: "/Write/s1" });
+      return box();
+    };
+
+    it("says so above the box, shows the saved sentence, and offers both", async () => {
+      const field = await openEdit();
+
+      expect(field).toHaveValue("My edit, not sent");
+      const group = notice()!;
+      expect(within(group).getByText("Your saved sentence: “Show 1”")).toBeInTheDocument();
+      const buttons = within(group).getAllByRole("button");
+      expect(buttons.map((button) => button.textContent)).toEqual(["Keep these words", "Start from my saved sentence"]);
+      buttons.forEach((button) => expect(button).toHaveAttribute("type", "button"));
+      expect(group.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(said()).toBeEmptyDOMElement();
+      expect(field).not.toHaveFocus();
+      // Someone who jumps straight to the box hears the line too
+      expect(field).toHaveAccessibleDescription(new RegExp(`^${NAME} \\d+ words`));
+    });
+
+    it("keeps the words on Keep these words", async () => {
+      const field = await openEdit();
+      // The notice goes and the page slides up: the box is kept on screen
+      const intoView = vi.fn();
+      field.scrollIntoView = intoView;
+      await userEvent.click(screen.getByRole("button", { name: "Keep these words" }));
+      expect(intoView).toHaveBeenCalledTimes(1);
+
+      expect(notice()).not.toBeInTheDocument();
+      expect(field).toHaveValue("My edit, not sent");
+      expect(field).toHaveFocus();
+      expect(said()).toHaveTextContent("These words stay.");
+      // New letters go on the end, and the line heard is then taken back
+      await userEvent.keyboard("!");
+      expect(field).toHaveValue("My edit, not sent!");
+      expect(said()).toBeEmptyDOMElement();
+      expect(window.sessionStorage.getItem(EDIT)).toBe("My edit, not sent!");
+    });
+
+    it("puts the saved sentence in the box on Start from my saved sentence", async () => {
+      window.localStorage.setItem(EDIT, "My edit, not sent");
+      const field = await openEdit();
+      await userEvent.click(screen.getByRole("button", { name: "Start from my saved sentence" }));
+
+      expect(notice()).not.toBeInTheDocument();
+      expect(field).toHaveValue("Show 1");
+      expect(field).toHaveFocus();
+      expect(said()).toHaveTextContent("Your saved sentence is in the box.");
+      expect(window.sessionStorage.getItem(EDIT)).toBeNull();
+      expect(window.localStorage.getItem(EDIT)).toBeNull();
+    });
+
+    it("leaves Scribbles' line for a sent-back sentence as it was, on Start from my saved sentence", async () => {
+      window.sessionStorage.setItem(EDIT, "My edit, not sent");
+      renderWrite({ student: otter, route: "/Write/s1", mine: [{ ...shows(1)[0], toRedo: true }] });
+      await box();
+      const before = bubble().textContent;
+
+      await userEvent.click(screen.getByRole("button", { name: "Start from my saved sentence" }));
+
+      expect(await box()).toHaveValue("Show 1");
+      expect(bubble().textContent).toBe(before);
+    });
+
+    it("takes the first key press as keeping the words", async () => {
+      const field = await openEdit();
+      await userEvent.type(field, "!");
+
+      expect(notice()).not.toBeInTheDocument();
+      expect(field).toHaveValue("My edit, not sent!");
+      expect(said()).toBeEmptyDOMElement();
+    });
+
+    it.each([
+      ["the words are the saved sentence", "  Show 1 "],
+      ["the box was left empty", "  "],
+      ["nothing was left", null],
+    ])("says nothing when %s, and typing never makes it appear", async (_name, left) => {
+      const field = await openEdit(left);
+      expect(notice()).not.toBeInTheDocument();
+
+      await userEvent.type(field, " and more");
+      expect(window.sessionStorage.getItem(EDIT)).toContain("and more");
+      expect(field).toHaveAccessibleDescription(/^\d+ words/);
+      expect(notice()).not.toBeInTheDocument();
+    });
+
+    it("says nothing on a new sentence that opens on words left before", async () => {
+      window.sessionStorage.setItem(DRAFT, "Half a thought");
+      renderWrite({ student: otter });
+
+      expect(await box()).toHaveValue("Half a thought");
+      expect(notice()).not.toBeInTheDocument();
+    });
+  });
+
   it("keeps nothing on the device for a Google student", async () => {
     const { requests } = renderWrite({ save: () => "offline" });
     await userEvent.type(await box(), "Half a thought");
@@ -1003,6 +1217,23 @@ describe("Write, for a kid", () => {
     expect(await screen.findByText(`${line} You can try again in 5 seconds.`)).toHaveAttribute("role", "alert");
     expect(await box()).toHaveValue("Leaves crunched under my boots.");
     expect(window.sessionStorage.getItem(DRAFT)).toBe("Leaves crunched under my boots.");
+  });
+
+  it("says the family is paused, and takes the box away, when the words meet a pause", async () => {
+    const line = "Writing is paused for now. Ask your grown-up.";
+    withRule(
+      renderWrite({
+        student: otter,
+        extra: ranOut([{ id: "kid-1", name: "Brave Otter", private: true }], { status: 403, data: { message: line, paused: true } }),
+      })
+    );
+    await typeAndSend();
+    await userEvent.type(await screen.findByLabelText("Secret words"), "red kite river");
+    await userEvent.click(screen.getByRole("button", { name: "Keep going" }));
+
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Secret words")).not.toBeInTheDocument();
+    expect(await box()).toHaveValue("Leaves crunched under my boots.");
   });
 
   it("asks for a slip sign-in on a device that doesn't know the kid, once the page has no code", async () => {

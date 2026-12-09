@@ -21,11 +21,12 @@ const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 // both produce exactly the same kind of session.
 export const startSession = (
   res: Response,
-  user: { id: string; tokenVersion: number }
+  user: { id: string; tokenVersion: number; forgets?: number | null }
 ) => {
   // v = the user's current token version; logging out changes it.
+  // f = a kid's "Forget me" count as this session starts (models/profile.ts).
   const customToken = jwt.sign(
-    { id: user.id, v: user.tokenVersion },
+    { id: user.id, v: user.tokenVersion, f: user.forgets ?? 0 },
     jwtSecret(),
     { expiresIn: SESSION_SECONDS }
   );
@@ -143,7 +144,7 @@ export const googleAuth = async (req: Request, res: Response) => {
         }).save();
       } catch (error) {
         // Two first sign-ins at once: the other one saved the profile, and
-        // this save met the unique email. Find that profile by the Google
+        // this save met the unique id or email. Find that profile by the Google
         // id only, never by email: a different account whose email another
         // profile holds finds none here, and fails below, signed in to
         // nobody.

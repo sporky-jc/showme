@@ -11,7 +11,7 @@
     "typecheck": "tsc",
     "test": "vitest run",
     "test:watch": "vitest",
-    "emulators": "npm run build && npx --yes firebase-tools@15 emulators:start --only functions",
+    "emulators": "npm run build && npx --yes firebase-tools@15.38.1 emulators:start --only functions",
     "seed:dev": "npm run build && node --env-file=.env --env-file-if-exists=.env.local lib/scripts/seed-dev.js",
     "check:contract": "npm run build && node --env-file=.env --env-file-if-exists=.env.local lib/scripts/check-contract.js",
     "check:contract:production": "npm run build && node --env-file=.env lib/scripts/check-contract.js",
@@ -25,7 +25,6 @@
   "dependencies": {
     "compromise": "14.20.0",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.5",
     "dictionary-en": "4.0.0",
     "dictionary-en-gb": "3.0.0",
     "express": "^5.2.1",
@@ -44,7 +43,6 @@
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
-    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.19.2",

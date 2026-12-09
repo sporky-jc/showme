@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import NavbarComp from "./NavbarComp";
 import { renderWithApp } from "../test/testUtils";
+import { getFeatures } from "../actions/features";
 
 // Going to /login directly (an old bookmark, or typing the address) must open
 // the sign-in pop-up over the home page, like the navbar's Login link does,
@@ -366,6 +367,64 @@ describe("the pages' old addresses", () => {
   });
 });
 
+// An address no page has (a typo, an old bookmark) used to show an empty
+// page. It waits until the server has said which features are on, since one
+// of them adds a page (/MyKids), then goes home.
+describe("an address no page has", () => {
+  const features = (classCodes: boolean) => ({ senseHighlights: false, senseCoach: false, classCodes });
+  const renderAt = (route: string, answer: () => unknown) => {
+    const view = renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route,
+        state: { user: maya },
+        respond: (config) => {
+          if (config.url === "/Login") return { status: 200, data: maya };
+          if (config.url === "/features") return answer() as never;
+          if (config.url === "/Family") return { status: 200, data: [{ _id: "f1", code: "BCDF2345", kids: [] }] };
+          return { status: 200, data: [] };
+        },
+      }
+    );
+    // The app asks as it opens (App.tsx)
+    void view.store.dispatch(getFeatures());
+    return view;
+  };
+  const where = () => screen.getByTestId("where");
+
+  it("goes home once the features are answered, showing the loader until then", async () => {
+    let answer!: (value: unknown) => void;
+    renderAt("/nope", () => new Promise((resolve) => (answer = resolve)));
+
+    expect(await screen.findByText("Loading...")).toBeInTheDocument();
+    expect(where()).toHaveTextContent(/^\/nope$/);
+    answer({ status: 200, data: features(false) });
+
+    await waitFor(() => expect(where()).toHaveTextContent(/^\/$/));
+  });
+
+  it("a reload of /MyKids waits for a late answer, then is My kids, not home", async () => {
+    let answer!: (value: unknown) => void;
+    renderAt("/MyKids", () => new Promise((resolve) => (answer = resolve)));
+
+    expect(await screen.findByText("Loading...")).toBeInTheDocument();
+    answer({ status: 200, data: features(true) });
+
+    expect(await screen.findByRole("heading", { name: "My kids" })).toBeInTheDocument();
+    expect(where()).toHaveTextContent(/^\/MyKids$/);
+  });
+
+  it("goes home when the features can't be asked", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    renderAt("/MyKids", () => "offline");
+
+    await waitFor(() => expect(where()).toHaveTextContent(/^\/$/));
+  });
+});
+
 // A kid's menu (spec/SPEC-family-sign-up.md): their whole picked name, "Let
 // someone else write" and "Forget me on this computer". No Log out.
 describe("a kid's account menu", () => {
@@ -426,7 +485,8 @@ describe("a kid's account menu", () => {
     expect(await screen.findByRole("dialog", { name: "Hi! Ready to write?" })).toBeInTheDocument();
     expect(sent).toEqual(["post /Logout"]);
     expect(store.getState().user).toEqual({});
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+    // The move home shows a moment after the pop-up does
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
     // Their unsaved words wait for them: the device still knows them
     expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");
   });

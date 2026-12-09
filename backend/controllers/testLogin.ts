@@ -197,8 +197,9 @@ export const testLogin = async (req: Request, res: Response) => {
         // what they wrote and the likes they gave. Only ever kids of this
         // test account's own families.
         const families = await Class.find({ owner: existing._id }, { _id: 1 }).lean();
-        // ...and no number from the grown-up is left from a run before
-        await Class.updateMany({ owner: existing._id }, { $unset: { number: 1 }, $set: { numberDied: false } });
+        // ...and no number from the grown-up, and no pause, is left from a
+        // run before
+        await Class.updateMany({ owner: existing._id }, { $unset: { number: 1 }, $set: { numberDied: false, paused: false } });
         const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) } }, { id: 1 }).lean();
         if (kids.length > 0) {
           await Sentence.deleteMany({ GID: { $in: kids.map((kid) => kid.id) } });
@@ -213,14 +214,21 @@ export const testLogin = async (req: Request, res: Response) => {
     // login sets which refreshers it has seen: all of them, so none opens by
     // itself over a test's page, unless the test asks for a student new to
     // them (refreshers: "new"), to test the first one opening.
-    const user = await Profile.findOneAndUpdate(
-      { id: account.id },
-      {
-        $setOnInsert: account,
-        $set: { seenRefreshers: refreshers === "new" ? [] : [...TECHNIQUES] },
-      },
-      { upsert: true, returnDocument: "after" }
-    );
+    const signedIn = () =>
+      Profile.findOneAndUpdate(
+        { id: account.id },
+        {
+          $setOnInsert: account,
+          $set: { seenRefreshers: refreshers === "new" ? [] : [...TECHNIQUES] },
+        },
+        { upsert: true, returnDocument: "after" }
+      );
+    // Two first logins at once: the other one made the account, and this
+    // one met its id or email. A second go finds the account.
+    const user = await signedIn().catch((error: unknown) => {
+      if ((error as { code?: number }).code !== 11000) throw error;
+      return signedIn();
+    });
 
     startSession(res, user);
   } catch (error) {

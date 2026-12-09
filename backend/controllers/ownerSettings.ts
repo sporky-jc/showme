@@ -5,7 +5,7 @@ import { Sentence } from "../models/sentences.js";
 import { TAGS_PER_DAY, startOfToday } from "../tagger/queue.js";
 import { taggerSetup } from "../tagger/settings.js";
 import { answer } from "../utils/answer.js";
-import { firstProblem, messageOf } from "../utils/errors.js";
+import { failed, firstProblem } from "../utils/errors.js";
 
 // The Owner settings on the Teacher page (GET and PATCH /Admin/owner), for
 // the site's owner only (middlewares/owner.ts): the two feature flags in
@@ -40,8 +40,7 @@ export const getOwnerSettings = async (_req: Request, res: Response) => {
   try {
     answer(res, 200, OwnerSettings, await settingsAnswer(await readOwnerSettings()));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 
@@ -53,7 +52,6 @@ export const updateOwnerSettings = async (req: Request, res: Response) => {
     }
     answer(res, 200, OwnerSettings, await settingsAnswer(await saveOwnerSettings(body.data)));
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };

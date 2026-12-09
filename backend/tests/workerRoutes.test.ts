@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import mongoose from "mongoose";
 import request from "supertest";
 import app from "../app.js";
 import { ReviewLine, enterLine, hashShow } from "../models/reviewLine.js";
@@ -29,6 +30,15 @@ const waiting = async (show = "Clothes carpeted the floor.") => {
   return { sentence, line };
 };
 
+// The first model just read another sentence: it's working, so a failed
+// reply that can't be read counts (models/reviewLine.ts, recordFailure)
+const firstModelWorks = () =>
+  ReviewLine.create({
+    sentence: new mongoose.Types.ObjectId(),
+    showHash: "0".repeat(64),
+    answers: [{ reader: "first", question: "welfare", model: GEMMA, questionVersion: WELFARE, answer: "no", at: new Date() }],
+  });
+
 beforeEach(() => vi.stubEnv("WORKER_KEY", KEY));
 afterEach(() => vi.unstubAllEnvs());
 
@@ -44,8 +54,21 @@ describe("the worker's key", () => {
     expect(JSON.stringify(res.body)).not.toContain("Clothes");
   });
 
-  it("limits how often anyone can call, with or without the key, so guessing it is slow", async () => {
-    for (let i = 0; i < WORKER_REQUESTS_PER_MINUTE; i++) await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 1 }, "x".repeat(40));
+  it.each([
+    ["/worker/work", { reader: "first", worker: "vm", limit: 1 }],
+    ["/worker/answers", {}],
+    ["/worker/release", { worker: "vm" }],
+  ])("doesn't count calls to %s without the key against the worker's limit", async (path, body) => {
+    for (let i = 0; i < WORKER_REQUESTS_PER_MINUTE; i++) {
+      expect((await asWorker(path, body, "x".repeat(40))).status).toBe(404);
+    }
+    expect((await asWorker(path, body)).status).toBe(200);
+  });
+
+  it("limits how often the worker itself can call", async () => {
+    for (let i = 0; i < WORKER_REQUESTS_PER_MINUTE; i++) {
+      expect((await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 1 })).status).toBe(200);
+    }
     expect((await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 1 })).status).toBe(429);
   });
 
@@ -151,6 +174,7 @@ describe("here are answers", () => {
 
   it("reads the model's reply strictly: anything not in the exact form is a failed try, never an answer", async () => {
     const { line } = await waiting();
+    await firstModelWorks();
     const res = await asWorker("/worker/answers", {
       answers: [
         welfare(line, { raw: "maybe" }),
@@ -192,7 +216,19 @@ describe("here are answers", () => {
     expect(res.body.results[0].result).toBe("stale");
   });
 
-  it("counts a failure against that reader", async () => {
+  it("a model that answers nothing readable for any sentence blames none of them", async () => {
+    const lines = [];
+    for (let i = 0; i < 3; i++) lines.push((await waiting(`Clothes carpeted floor number ${i}.`)).line);
+    const res = await asWorker("/worker/answers", { answers: lines.map((line) => welfare(line, { raw: "" })) });
+    expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "invalid"]);
+    for (const line of lines) {
+      const stored = await ReviewLine.findById(line._id).lean();
+      expect(stored?.failedTries?.first).toBe(0);
+      expect(stored?.state).toBe("waiting");
+    }
+  });
+
+  it("counts a failure the worker reports against that reader", async () => {
     const { line } = await waiting();
     await asWorker("/worker/answers", { failures: [{ line: String(line._id), reader: "first" }] });
     expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(1);

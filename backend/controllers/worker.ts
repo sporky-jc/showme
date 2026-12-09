@@ -14,7 +14,7 @@ import {
   releaseClaims,
   saveAnswer,
 } from "../models/reviewLine.js";
-import { messageOf } from "../utils/errors.js";
+import { failed } from "../utils/errors.js";
 
 // The routes Scribbles' worker uses (tasks/scribbles-worker-spec.md, T9),
 // behind the worker's key (middlewares/workerKey.ts): "give me work",
@@ -96,8 +96,7 @@ export const getWork = async (req: Request, res: Response) => {
     }
     return res.json({ work });
   } catch (error) {
-    res.locals.error = error;
-    return res.status(500).json({ message: messageOf(error) });
+    return failed(res, error);
   }
 };
 
@@ -106,8 +105,9 @@ export const postAnswers = async (req: Request, res: Response) => {
     const parsed = AnswersRequest.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Send answers and failures in their exact form." });
     const results = [];
-    // A nonsense reply is a failed try. Only the first in a post counts: it
-    // rests the version (recordFailure), so the others don't
+    // A nonsense reply is a failed try, counted only if the model has read
+    // another sentence since the last try (recordFailure, ifWorking). At most the first in a
+    // post counts: it rests the version, so the others don't
     for (const { raw, ...item } of parsed.data.answers) {
       const said = { line: item.line, reader: item.reader, question: item.question };
       // Asked with an older prompt: it doesn't count
@@ -118,7 +118,7 @@ export const postAnswers = async (req: Request, res: Response) => {
       // Not in the question's exact form: a failed try, never an answer
       const answer = readAnswer(item.question, raw);
       if (answer === undefined) {
-        await recordFailure(item.line, item.reader);
+        await recordFailure(item.line, item.reader, new Date(), { ifWorking: true });
         results.push({ ...said, result: "invalid" });
         continue;
       }
@@ -127,8 +127,7 @@ export const postAnswers = async (req: Request, res: Response) => {
     for (const failure of parsed.data.failures) await recordFailure(failure.line, failure.reader);
     return res.json({ results });
   } catch (error) {
-    res.locals.error = error;
-    return res.status(500).json({ message: messageOf(error) });
+    return failed(res, error);
   }
 };
 
@@ -140,7 +139,6 @@ export const releaseWork = async (req: Request, res: Response) => {
     if (!parsed.success) return res.status(400).json({ message: "Send the worker's name." });
     return res.json({ released: await releaseClaims(parsed.data.worker) });
   } catch (error) {
-    res.locals.error = error;
-    return res.status(500).json({ message: messageOf(error) });
+    return failed(res, error);
   }
 };

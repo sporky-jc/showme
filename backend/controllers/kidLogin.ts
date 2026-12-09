@@ -9,6 +9,7 @@ import {
   DEVICE_DAYS,
   MAX_DEVICE_KIDS,
   MAX_KID_DEVICES,
+  PAUSED_DEVICE_DATE,
   SESSION_COOKIE,
   jwtSecret,
   sessionCookieOptions,
@@ -16,7 +17,7 @@ import {
 import Class, { NUMBER_TRIES } from "../models/class.js";
 import Profile from "../models/profile.js";
 import { answer } from "../utils/answer.js";
-import { messageOf } from "../utils/errors.js";
+import { failed } from "../utils/errors.js";
 import { readSession } from "../middlewares/auth.js";
 import { startSession } from "./auth.js";
 import { numberHash, sameHash } from "../utils/familyNumber.js";
@@ -41,6 +42,15 @@ import { numberHash, sameHash } from "../utils/familyNumber.js";
 export const NO_FAMILY = "No family has that code. Check it, then try again.";
 export const WRONG_WORDS = "Those aren't the right words. Try again, or ask your grown-up.";
 export const TOO_SOON = "Too many tries. Wait a bit, then try again.";
+// Every way in says this for a paused family, with 403: never 401, which
+// would take a name off "Who's writing?"
+export const PAUSED = "Writing is paused for now. Ask your grown-up.";
+// `paused` lets the page tell this answer from a wrong code or wrong words
+export const PAUSED_ANSWER = { message: PAUSED, paused: true } as const;
+const refusePaused = (res: Response) => res.status(403).json(PAUSED_ANSWER);
+// Asked after the kid's profile is read, on every way in: so a pause that
+// lands in the middle of a sign-in still stops it
+export const isPaused = async (familyId: unknown) => (familyId ? (await Class.exists({ _id: familyId, paused: true })) !== null : false);
 
 // Wrong secret words make a kid's next try wait; they never lock the kid
 // out. The first two wrong tries cost nothing (a typo). From the third, the
@@ -98,11 +108,6 @@ export const kidOnly = async (req: Request, res: Response, next: NextFunction) =
   } catch (error) {
     failed(res, error);
   }
-};
-
-const failed = (res: Response, error: unknown) => {
-  res.locals.error = error;
-  res.status(500).json({ message: messageOf(error) });
 };
 
 // The family with this code, if the request holds one. The code goes into a
@@ -200,6 +205,16 @@ const deviceEntry = (req: Request, kid: { id: string; devices?: Device[] | null 
   return kid.devices?.find((device) => device.keyHash === keyHash && device.until.getTime() > Date.now());
 };
 
+// The entry this device holds the key to, if a pause ended it: its date is
+// the pause's. One that ran out by itself, or that a grown-up took off,
+// isn't one, so that device learns nothing.
+const pausedEntry = (req: Request, kid: { id: string; devices?: Device[] | null }) => {
+  const key = cookieEntries(req).find((entry) => entry.id === kid.id)?.key;
+  if (!key) return undefined;
+  const keyHash = hashOf(key);
+  return kid.devices?.find((device) => device.keyHash === keyHash && device.until.getTime() === PAUSED_DEVICE_DATE.getTime());
+};
+
 const lastsUntil = (by: Device["by"]) => new Date(Date.now() + DEVICE_DAYS[by] * 24 * 60 * 60 * 1000);
 
 // This device knows these kids from now on. `by` says who chose that, and
@@ -224,18 +239,23 @@ const knowKids = async (
   const kept = entries.slice(0, MAX_DEVICE_KIDS);
   // Keys this device no longer holds come off their kids' lists
   const dropped = [...before.filter((entry) => ids.has(entry.id)), ...entries.slice(MAX_DEVICE_KIDS)];
-  for (const entry of dropped) {
-    await Profile.updateOne({ id: { $eq: entry.id }, role: "kid" }, { $pull: { devices: { keyHash: hashOf(entry.key) } } });
-  }
   const versionOf = new Map(kids.map((kid) => [kid.id, kid.tokenVersion ?? 0]));
   const stillThe = (version: number) => ({ tokenVersion: version === 0 ? { $in: [0, null] } : version });
+  for (const entry of dropped) {
+    // A kid being added again: only at the version read, so a pause that
+    // landed since keeps its entry
+    const still = versionOf.has(entry.id) ? stillThe(versionOf.get(entry.id) ?? 0) : {};
+    await Profile.updateOne({ id: { $eq: entry.id }, role: "kid" as const, ...still }, { $pull: { devices: { keyHash: hashOf(entry.key) } } });
+  }
   const added = new Set<string>();
   // Only the new entries the cookie keeps get onto their kids' lists
   for (const entry of fresh.filter((each) => kept.includes(each))) {
-    // Devices that no longer last come off first; then the newest so many stay
-    await Profile.updateOne({ id: entry.id, role: "kid" }, { $pull: { devices: { until: { $lte: new Date() } } } });
+    const still = { id: entry.id, role: "kid" as const, ...stillThe(versionOf.get(entry.id) ?? 0) };
+    // Devices that no longer last come off first; then the newest so many
+    // stay. Only at the version read too: a pause's entries stay.
+    await Profile.updateOne(still, { $pull: { devices: { until: { $lte: new Date() } } } });
     const pushed = await Profile.updateOne(
-      { id: entry.id, role: "kid", ...stillThe(versionOf.get(entry.id) ?? 0) },
+      still,
       { $push: { devices: { $each: [{ keyHash: hashOf(entry.key), until: lastsUntil(by), by }], $slice: -MAX_KID_DEVICES } } }
     );
     if (pushed.matchedCount === 1) added.add(entry.id);
@@ -245,14 +265,9 @@ const knowKids = async (
   return added;
 };
 
-// One kid ("Yes, it's ours"). Answers whether the device was added.
-// One kid ("Yes, it's ours"), at the token version their session was
-// checked against. Answers whether the device was added.
-export const knowKid = async (req: Request, res: Response, kid: { id: string }, by: Device["by"], sessionVersion: number) =>
-  (await knowKids(req, res, [{ id: kid.id, tokenVersion: sessionVersion }], by)).size === 1;
-
 // GET /auth/device: the kids this device knows, by name. Only ones a tap
-// would work for.
+// would work for, and ones a pause stopped it working for (marked paused:
+// the page says why). Paused names don't make a device one family's.
 export const deviceKids = async (req: Request, res: Response) => {
   try {
     const ids = cookieEntries(req).map((entry) => entry.id);
@@ -261,12 +276,18 @@ export const deviceKids = async (req: Request, res: Response) => {
       : [];
     const paused = await Class.find({ _id: { $in: kids.map((kid) => kid.classId) }, paused: true }, { _id: 1 }).lean();
     const pausedIds = new Set(paused.map((family) => String(family._id)));
+    const isPausedKid = (kid: (typeof kids)[number]) => pausedIds.has(String(kid.classId));
     const known = kids
-      .filter((kid) => deviceEntry(req, kid) && !pausedIds.has(String(kid.classId)))
+      .filter((kid) => (isPausedKid(kid) ? pausedEntry(req, kid) : deviceEntry(req, kid)))
       .sort((a, b) => (a.firstName ?? "").localeCompare(b.firstName ?? ""));
-    const families = new Set(known.map((kid) => String(kid.classId)));
+    const families = new Set(known.filter((kid) => !isPausedKid(kid)).map((kid) => String(kid.classId)));
     answer(res, 200, DeviceKids, {
-      kids: known.map((kid) => ({ id: kid.id, name: kid.firstName, private: kid.keepPrivate === true })),
+      kids: known.map((kid) => ({
+        id: kid.id,
+        name: kid.firstName,
+        private: kid.keepPrivate === true,
+        ...(isPausedKid(kid) ? { paused: true } : {}),
+      })),
       ...(families.size === 1 ? { oneFamily: true } : {}),
     });
   } catch (error) {
@@ -284,9 +305,12 @@ export const tapName = async (req: Request, res: Response) => {
       ? await Profile.findOne({ id: { $eq: body.data.kidId }, role: "kid" }).select("+secret").lean()
       : null;
     const device = kid ? deviceEntry(req, kid) : undefined;
-    const paused = kid && device ? await Class.exists({ _id: kid.classId, paused: true }) : null;
-    // One answer whatever is wrong: no kid, no entry, a wrong or old key,
-    // a paused family
+    const stopped = kid && !device ? pausedEntry(req, kid) : undefined;
+    const paused = kid && (device || stopped) ? await isPaused(kid.classId) : false;
+    // A device a pause stopped is told why
+    if (stopped && paused) return refusePaused(res);
+    // One answer whatever else is wrong: no kid, no entry, a wrong or old
+    // key, a family paused a moment ago
     if (!body.success || !kid || !device || paused) return res.status(401).json({ message: NOT_KNOWN });
 
     if (kid.keepPrivate && !(await rightWords(res, kid, body.data.secret ?? "", COUNTS.known))) return;
@@ -306,11 +330,112 @@ export const tapName = async (req: Request, res: Response) => {
   }
 };
 
+// A kid's own "Yes, it's ours" never undoes a grown-up's choice about a
+// device (a grown-up's entry lasts a year, a kid's 30 days):
+// - On a device a grown-up set up for this kid, it changes nothing.
+// - On a device that already knows the most kids it can, it is refused:
+//   nobody is pushed out. (Names a tap no longer works for don't count,
+//   and leave the cookie.)
+// - On the kid's own list, the new entry only ever pushes off the oldest
+//   entry a kid made. A list full of a grown-up's entries takes no more.
+// And never after a "Forget me on this computer" that came later than the
+// kid's session: the sign-in after it can again.
+// And never for a kid of a paused family.
+// Answers "added", "kept", "refused" or "paused" (only "added" changes anything).
+const kidKnowsDevice = async (req: Request, res: Response, kidId: string, session: { v?: number; f?: number } | null) => {
+  const sessionVersion = session?.v ?? 0;
+  const sessionForgets = session?.f ?? 0;
+  const before = cookieEntries(req);
+  const profiles = await Profile.find({ id: { $in: [kidId, ...before.map((entry) => entry.id)] }, role: "kid" }, { id: 1, devices: 1, classId: 1 }).lean();
+  const live = before.filter((entry) => {
+    const kid = profiles.find((each) => each.id === entry.id);
+    return kid && deviceEntry(req, kid);
+  });
+  const me = profiles.find((kid) => kid.id === kidId);
+  if (await isPaused(me?.classId)) return "paused" as const;
+  const mine = me ? deviceEntry(req, me) : undefined;
+  if (mine?.by === "grownUp") return "kept" as const;
+  const others = live.filter((entry) => entry.id !== kidId);
+  if (others.length >= MAX_DEVICE_KIDS) return "refused" as const;
+
+  const fresh = { id: kidId, key: randomBytes(32).toString("base64url") };
+  const oldKey = before.find((entry) => entry.id === kidId)?.key;
+  const now = new Date();
+  // One update, so two at once can't pass the cap or drop a grown-up's
+  // entry, and a "Sign out on every device" that lands first wins. What
+  // stays: entries that still last, without this device's old one (never a
+  // grown-up's). When the list is full, the oldest kid-made entry goes.
+  const lasting = {
+    $filter: {
+      input: { $ifNull: ["$devices", []] },
+      cond: {
+        $and: [
+          { $gt: ["$$this.until", now] },
+          { $or: [{ $eq: ["$$this.by", "grownUp"] }, { $ne: ["$$this.keyHash", oldKey ? hashOf(oldKey) : ""] }] },
+        ],
+      },
+    },
+  };
+  const grownUps = { $size: { $filter: { input: lasting, cond: { $eq: ["$$this.by", "grownUp"] } } } };
+  const pushed = await Profile.updateOne(
+    {
+      id: kidId,
+      role: "kid",
+      tokenVersion: sessionVersion === 0 ? { $in: [0, null] } : sessionVersion,
+      // No "Forget me" took a device off since this session started: a
+      // session from before one (a copy of its cookie, say) adds nothing
+      forgets: sessionForgets === 0 ? { $in: [0, null] } : sessionForgets,
+      // Room for one more: not every place is a grown-up's
+      $expr: { $lt: [grownUps, MAX_KID_DEVICES] },
+    },
+    [
+      {
+        $set: {
+          devices: {
+            $let: {
+              vars: { lasting },
+              in: {
+                $let: {
+                  vars: { oldestKids: { $indexOfArray: [{ $map: { input: "$$lasting", in: "$$this.by" } }, "kid"] } },
+                  in: {
+                    $concatArrays: [
+                      {
+                        $cond: [
+                          { $lt: [{ $size: "$$lasting" }, MAX_KID_DEVICES] },
+                          "$$lasting",
+                          {
+                            $map: {
+                              input: {
+                                $filter: { input: { $range: [0, { $size: "$$lasting" }] }, cond: { $ne: ["$$this", "$$oldestKids"] } },
+                              },
+                              in: { $arrayElemAt: ["$$lasting", "$$this"] },
+                            },
+                          },
+                        ],
+                      },
+                      [{ keyHash: hashOf(fresh.key), until: lastsUntil("kid"), by: "kid" }],
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
+    { updatePipeline: true }
+  );
+  if (pushed.matchedCount !== 1) return "refused" as const;
+  setCookieEntries(res, [fresh, ...others]);
+  return "added" as const;
+};
+
 // POST /auth/device: the signed-in kid said "Yes, it's ours"
 export const rememberDevice = async (req: Request, res: Response) => {
   try {
-    const added = await knowKid(req, res, { id: req.userId! }, "kid", readSession(req)?.v ?? 0);
-    if (!added) return res.status(401).json({ message: "Unauthorized" });
+    const outcome = await kidKnowsDevice(req, res, req.userId!, readSession(req));
+    if (outcome === "paused") return refusePaused(res);
+    if (outcome === "refused") return res.status(401).json({ message: "Unauthorized" });
     res.status(200).json({ message: "This computer knows you now" });
   } catch (error) {
     failed(res, error);
@@ -319,13 +444,20 @@ export const rememberDevice = async (req: Request, res: Response) => {
 
 // POST /auth/device/forget: "Forget me on this computer". Only the kid who
 // is signed in, and only this device: its key comes off their list, they
-// come out of its cookie, and its session ends.
+// come out of its cookie, and its session's cookie is cleared. A copy of
+// that session lasts out its hour, but can't make a device known again.
 export const forgetDevice = async (req: Request, res: Response) => {
   try {
     const entries = cookieEntries(req);
     const mine = entries.find((entry) => entry.id === req.userId);
     if (mine) {
-      await Profile.updateOne({ id: req.userId, role: "kid" }, { $pull: { devices: { keyHash: hashOf(mine.key) } } });
+      // The count goes up only when a device really came off, in the same
+      // update: sessions from before it can't make a device known again
+      const keyHash = hashOf(mine.key);
+      await Profile.updateOne(
+        { id: req.userId, role: "kid", "devices.keyHash": keyHash },
+        { $pull: { devices: { keyHash } }, $inc: { forgets: 1 } }
+      );
     }
     setCookieEntries(res, entries.filter((entry) => entry.id !== req.userId));
     res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
@@ -339,6 +471,8 @@ export const findFamily = async (req: Request, res: Response) => {
   try {
     const family = await familyFor(req.body);
     if (!family) return res.status(404).json({ message: NO_FAMILY });
+    // Before any name is listed
+    if (family.paused) return refusePaused(res);
     const kids = await Profile.find({ classId: family._id, role: "kid" }, { id: 1, firstName: 1 }).sort({ firstName: 1 }).lean();
     answer(res, 200, FamilyRoster, { kids: kids.map(({ id, firstName }) => ({ id, name: firstName })) });
   } catch (error) {
@@ -356,6 +490,8 @@ export const kidLogin = async (req: Request, res: Response) => {
       body.success && family
         ? await Profile.findOne({ id: { $eq: body.data.kidId }, classId: family._id, role: "kid" }).select("+secret").lean()
         : null;
+    // Before any words are checked, and asked after the kid is read
+    if (family && (await isPaused(family._id))) return refusePaused(res);
     if (!body.success || !kid?.secret) return res.status(401).json({ message: WRONG_WORDS });
 
     // A device that knows the kid has its own count
@@ -381,7 +517,7 @@ const familyForNumber = async (req: Request, code: string | undefined) => {
   if (ids.length === 0) return null;
   const kids = await Profile.find({ id: { $in: ids }, role: "kid" }, { id: 1, classId: 1, devices: 1 }).lean();
   const known = kids.filter((kid) => deviceEntry(req, kid));
-  // A paused family's kids don't count, as "Who's writing?" leaves them out
+  // A paused family's kids don't count, as on "Who's writing?"
   const paused = await Class.find({ _id: { $in: known.map((kid) => kid.classId) }, paused: true }, { _id: 1 }).lean();
   const pausedIds = new Set(paused.map((family) => String(family._id)));
   const families = new Set(known.map((kid) => String(kid.classId)).filter((id) => !pausedIds.has(id)));
@@ -401,6 +537,9 @@ export const numberLogin = async (req: Request, res: Response) => {
     if (!body.success || !/^\d{6}$/.test(body.data.number)) return refuse();
     const family = await familyForNumber(req, body.data.code);
     if (!family) return refuse();
+    // With its code, a paused family is told why. With no code, the one
+    // answer (a pause can land as familyForNumber reads).
+    if (family.paused) return body.data.code ? refusePaused(res) : refuse();
 
     const counted = await Class.findOneAndUpdate(
       { _id: family._id, paused: { $ne: true }, "number.until": { $gt: new Date() }, "number.tries": { $lt: NUMBER_TRIES } },
@@ -422,6 +561,8 @@ export const numberLogin = async (req: Request, res: Response) => {
     // The kids it was for, if they are still kids of this family
     const kids = await Profile.find({ id: { $in: used.number.kidIds }, role: "kid", classId: family._id }).lean();
     if (kids.length === 0) return refuse();
+    // Paused since the first look: nobody gets in, no device is remembered
+    if (await isPaused(family._id)) return body.data.code ? refusePaused(res) : refuse();
 
     if (used.number.kind === "ours") {
       const added = await knowKids(req, res, kids, "grownUp");

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import Profile, { EMAIL_INDEX, OLD_EMAIL_INDEX, prepareProfiles } from "../models/profile.js";
+import { afterEach, describe, expect, it } from "vitest";
+import Profile, { EMAIL_INDEX, ID_INDEX, OLD_EMAIL_INDEX, prepareProfiles } from "../models/profile.js";
 import { newKidId } from "../config/kidAccounts.js";
 import { isTestAccount } from "../config/testAccounts.js";
 
@@ -48,6 +48,16 @@ describe("Profiles without an email (kids who sign in with a class code)", () =>
   });
 });
 
+describe("One profile for each id", () => {
+  it("refuses a second profile with the same id", async () => {
+    await Profile.createIndexes();
+    await Profile.create({ id: "kid-1", firstName: "Brave Otter", role: "kid" });
+
+    await expect(Profile.create({ id: "kid-1", firstName: "Quiet Fox", role: "kid" })).rejects.toThrow("duplicate key");
+    expect(await Profile.countDocuments()).toBe(1);
+  });
+});
+
 describe("Kid ids", () => {
   it("are app-made, and never a Google account's", () => {
     const id = newKidId();
@@ -66,6 +76,11 @@ describe("Kid ids", () => {
 });
 
 describe("prepareProfiles (run each time a server starts)", () => {
+  // Some of these take an index off: put it back for whatever runs next
+  afterEach(async () => {
+    await Profile.deleteMany({});
+    await Profile.createIndexes();
+  });
   const indexNames = async () => (await Profile.collection.indexes()).map((index) => index.name);
   // The database as it was before: the old email index, and no roles
   const oldDatabase = async () => {
@@ -97,6 +112,33 @@ describe("prepareProfiles (run each time a server starts)", () => {
     await expect(
       Profile.collection.insertOne({ id: "444", firstName: "Imposter", email: "ada@example.com" })
     ).rejects.toThrow("duplicate key");
+  });
+
+  it("builds the id index on a database from before it", async () => {
+    await oldDatabase();
+    await Profile.collection.dropIndex(ID_INDEX).catch(() => {});
+
+    await prepareProfiles();
+
+    expect(await indexNames()).toContain(ID_INDEX);
+    await expect(Profile.collection.insertOne({ id: "111", firstName: "Imposter" })).rejects.toThrow("duplicate key");
+  });
+
+  // Not so on either database (the contract check counts them), but a
+  // server must still start
+  it("still gives roles and the email index when two old profiles share an id, and says the id index failed", async () => {
+    await oldDatabase();
+    await Profile.collection.dropIndex(ID_INDEX).catch(() => {});
+    await Profile.collection.insertOne({ id: "111", firstName: "Twin" });
+
+    await expect(prepareProfiles()).rejects.toThrow("duplicate key");
+
+    expect(await Profile.countDocuments({ role: { $exists: false } })).toBe(0);
+    const names = await indexNames();
+    expect(names).toContain(EMAIL_INDEX);
+    expect(names).not.toContain(OLD_EMAIL_INDEX);
+    expect(names).not.toContain(ID_INDEX);
+    expect(await Profile.countDocuments({ id: "111" })).toBe(2);
   });
 
   it("gives old profiles a role and keeps everything else they have", async () => {

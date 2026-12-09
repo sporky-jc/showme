@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import Profile from "../models/profile.js";
-import { messageOf } from "../utils/errors.js";
+import { failed } from "../utils/errors.js";
 import { isTestAccount } from "../config/testAccounts.js";
 
 // Lets through only the site's owner: the signed-in account whose email is
@@ -19,8 +19,7 @@ const owner = async (req: Request, res: Response, next: NextFunction) => {
     }
     return res.status(403).json({ message: "Only the site's owner can use these settings." });
   } catch (error) {
-    res.locals.error = error;
-    res.status(500).json({ message: messageOf(error) });
+    failed(res, error);
   }
 };
 

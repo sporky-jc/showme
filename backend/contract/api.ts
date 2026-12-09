@@ -119,6 +119,9 @@ export const ReviewBody = z.object({
 // the words the teacher saw, never after the student has edited it.
 export const UNDO_STALE =
   "This sentence changed or its decision was already taken back. Here is the latest list.";
+// PATCH /Admin/undo for a paused family's sentence (task 17): the decision
+// stands until the unpause. No period: the page adds it.
+export const UNDO_PAUSED = "This family is paused. Unpause it to take this back";
 export const UndoBody = z.object({
   sentence: z.object(
     {
@@ -161,7 +164,7 @@ export const OwnerSettingsBody = z
 // go into database queries, so, like a sentence's id, each must be a real id
 // written as text. (A test parent's kids' ids start "test-": see
 // config/kidAccounts.ts.)
-export const FamilyIdParam = z.string().regex(/^[0-9a-f]{24}$/i, { error: "Invalid family id" });
+export const FamilyIdParam = z.string({ error: "Invalid family id" }).regex(/^[0-9a-f]{24}$/i, { error: "Invalid family id" });
 export const KidIdParam = z.string().regex(/^(test-)?kid-[0-9a-f-]{36}$/, { error: "Invalid kid id" });
 
 // PUT and DELETE /Collections/:id/like: the sentence to like or unlike, from
@@ -424,6 +427,14 @@ export const ScribblesSuggestion = z.object({
 // current words when there is one: GET and PATCH /Admin
 export const QueueSentence = SentenceWithAuthor.extend({
   suggestion: ScribblesSuggestion.optional(),
+  // "Family QX7M": which family the writer is in, when they are a family's
+  // kid. The same for every sentence from that family; says nothing else.
+  familyTag: z.string().optional(),
+  // This teacher may pause that family (POST /Admin/family/pause)
+  mayPause: z.literal(true).optional(),
+  // With `mayPause`: the picked names of every kid in that family, for the
+  // page's "are you sure?" (two families can share a tag by chance)
+  familyKids: z.array(z.string()).optional(),
 });
 
 // The tips a teacher can send back with "Try again": GET /Admin/tips
@@ -444,6 +455,26 @@ export const ReviewQueue = z.array(QueueSentence);
 export const RecentDecisions = z.array(SentenceWithAuthor);
 export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisions });
 export const ReviewTips = z.array(ReviewTip);
+
+// Pause a family (task 17). POST /Admin/family/pause takes one of the
+// family's waiting sentences: the server finds the family, so no family id
+// goes to a teacher who can't pause. POST /Admin/family/unpause takes the
+// family's id from the paused list.
+export const PauseBody = z.object({ sentence: sentenceId });
+export const UnpauseBody = z.object({ family: FamilyIdParam });
+// A paused family as the Teacher page lists it: its tag, its kids' picked
+// names, and how many of its sentences wait out of sight (and how many of
+// those Scribbles held as worrying). Only for a teacher who may unpause it.
+export const PausedFamily = z.object({
+  _id: z.string(),
+  tag: z.string(),
+  kids: z.array(z.string()),
+  hidden: z.number().int().nonnegative(),
+  checkIn: z.number().int().nonnegative(),
+});
+export const PausedFamilies = z.array(PausedFamily);
+// Both routes answer the queue and the paused list as they are now
+export const PauseAnswer = z.object({ queue: ReviewQueue, paused: PausedFamilies });
 
 // GET /Admin/count: how many sentences wait in this teacher's queue, and how
 // many of those Scribbles held as worrying ("Check in" on the Teacher page),
@@ -512,6 +543,8 @@ export const Family = z.object({
   code: z.string(),
   kids: z.array(MyKid),
   number: NumberState.optional(),
+  // The owner paused this family (task 17)
+  paused: z.literal(true).optional(),
 });
 // POST /Family/:id/number: the number, sent only this once, and when it
 // stops working
@@ -525,24 +558,31 @@ export const Families = z.array(Family);
 export const FamilyRoster = z.object({ kids: z.array(FamilyKid) });
 // GET /auth/device: the kids this device knows, for "Who's writing?".
 // `private` kids type their secret words after tapping their name.
-// `oneFamily`: sent only when every kid it lists is of one family, so a
+// `oneFamily`: sent only when every kid it lists who isn't paused is of one family, so a
 // number from the grown-up needs no code there
 export const DeviceKids = z.object({
-  kids: z.array(FamilyKid.extend({ private: z.boolean() })),
+  // `paused`: the kid's family is paused, so a tap won't work for now
+  kids: z.array(FamilyKid.extend({ private: z.boolean(), paused: z.literal(true).optional() })),
   oneFamily: z.literal(true).optional(),
 });
 // A refused save (POST or PATCH /MyPage) or login check. `wrongWriter`: the
 // save was from one kid's page while another is signed in. `ended`: the
 // login was ended on purpose (logged out, "New secret", "Sign out on every
-// device"), not just run out.
+// device"), not just run out. `paused`: the kid's family is paused.
 export const SaveRefused = z.object({
   message: z.string(),
   wrongWriter: z.literal(true).optional(),
   ended: z.literal(true).optional(),
+  paused: z.literal(true).optional(),
 });
 // A refused POST /auth/kid: why, and for a try that came too soon after
 // wrong ones, how many seconds to wait
-export const KidLoginRefused = z.object({ message: z.string(), waitSeconds: z.number().int().positive().optional() });
+// `paused`: the family is paused (every way in says so, with 403)
+export const KidLoginRefused = z.object({
+  message: z.string(),
+  waitSeconds: z.number().int().positive().optional(),
+  paused: z.literal(true).optional(),
+});
 // PUT /Family/kids/:id/private: "Keep this notebook private", on or off
 export const KidPrivateBody = z.object({ private: z.boolean() });
 // GET and POST /Family/kids/:id/secret: one kid's secret words
@@ -588,6 +628,10 @@ export type Sentence = z.infer<typeof Sentence>;
 export type OwnSentence = z.infer<typeof OwnSentence>;
 export type ScribblesSuggestion = z.infer<typeof ScribblesSuggestion>;
 export type QueueSentence = z.infer<typeof QueueSentence>;
+export type PausedFamily = z.infer<typeof PausedFamily>;
+export type PauseAnswer = z.infer<typeof PauseAnswer>;
+export type PauseBody = z.input<typeof PauseBody>;
+export type UnpauseBody = z.input<typeof UnpauseBody>;
 export type ReviewTip = z.infer<typeof ReviewTip>;
 export type Author = z.infer<typeof Author>;
 export type SentenceWithAuthor = z.infer<typeof SentenceWithAuthor>;

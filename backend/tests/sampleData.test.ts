@@ -101,12 +101,13 @@ describe("sample sentences for a real staging account", () => {
     const result = await seedDemoAccount("me@example.com");
 
     expect(result).toMatchObject({ added: DEMO_SENTENCES.length, skipped: 0 });
+    if (!result || result === "noName") throw new Error("The demo account wasn't seeded");
     const mine = await Sentence.find({ GID: "g-me" }).lean();
     expect(mine.filter((s) => s.approved).every((s) => s.tip === PRAISE && s.likedBy.length > 0)).toBe(true);
     expect(mine.filter((s) => s.toRedo).map((s) => s.tip ?? null)).toEqual(
       expect.arrayContaining(["taste", "spelling", null])
     );
-    expect(mine.filter((s) => !s.approved && !s.toRedo)).toHaveLength(result!.waiting.length);
+    expect(mine.filter((s) => !s.approved && !s.toRedo)).toHaveLength(result.waiting.length);
     const profile = await Profile.findById(me._id).lean();
     expect(profile?.isAdmin).toBe(true);
     expect(profile?.ownSentences).toHaveLength(DEMO_SENTENCES.length);
@@ -122,6 +123,17 @@ describe("sample sentences for a real staging account", () => {
     expect(again).toMatchObject({ added: DEMO_SENTENCES.length - 1, skipped: 1 });
     expect(await Sentence.findById(own._id).lean()).toMatchObject({ show: "My own words." });
     expect(await Sentence.countDocuments({ GID: "g-me" })).toBe(DEMO_SENTENCES.length);
+  });
+
+  // A grown-up who signed up has no name. Demo sentences under that
+  // profile couldn't be shown, and would fail the Teacher page and the
+  // gallery for everyone.
+  it("refuse an account with no first name, before changing anything", async () => {
+    await Profile.create({ id: "g-parent", email: "parent@example.com", role: "grownUp" });
+
+    expect(await seedDemoAccount("parent@example.com")).toBe("noName");
+    expect(await Sentence.countDocuments()).toBe(0);
+    expect((await Profile.findOne({ id: "g-parent" }).lean())?.isAdmin).toBeFalsy();
   });
 
   it("need the account to have signed in once", async () => {

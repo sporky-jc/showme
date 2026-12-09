@@ -53,21 +53,27 @@ Every task ends the same way, so it isn't repeated below:
 
 ## Task list
 
+Where it stands on 8 December 2026: 15 of 20 merged into `staging`. Open:
+10 (it waits for the owner's Turnstile keys), 17, 18, 19 and 20. Merged as
+#326 (1), #325 (2), #328 (3), #329 (4), #331 (5), #333 (6), #335 (7),
+#340 (8), #341 (9), #343 (11), #344 (12), #345 (13), #346 (14), #347 (15),
+#357 and #358 (16).
+
 ### Phase 1: Ground
 
-- [ ] **1. `flag`** (S). The `classCodes` flag, server and client.
+- [x] **1. `flag`** (S). The `classCodes` flag, server and client.
   - Done when: `GET /features` sends it; the client knows it; with it off
     nothing on the site or in `/auth` differs from today.
   - Check: `backend/tests/features.test.ts`, `client/src/features.test.tsx`.
   - Files: `backend/config/features.ts`, `client/src/features.ts`, the six
     client test setups that list every flag.
-- [ ] **2. `longer-code`** (S). Codes are 8 characters, shown as two
+- [x] **2. `longer-code`** (S). Codes are 8 characters, shown as two
   groups of four.
   - Done when: new codes are 8 characters with no look-alikes or vowels;
     a code typed with a space, a dash or small letters is accepted.
   - Check: `backend/tests/classes.test.ts`.
   - Files: `backend/utils/kidWords.ts`, `backend/contract/api.ts`.
-- [ ] **3. `family-model`** (M). One family per grown-up; `/Family`
+- [x] **3. `family-model`** (M). One family per grown-up; `/Family`
   routes; the cap; the paused mark; test kids.
   - Done when: a grown-up has at most one family, made on first use, with
     no name or grade (the owner may have more; a family made before this
@@ -89,7 +95,7 @@ new is reachable in production (flag off there, on in staging).
 
 ### Phase 2: A kid's sign-in, on the server
 
-- [ ] **4. `kid-sign-in`** (M). The slip routes, from
+- [x] **4. `kid-sign-in`** (M). The slip routes, from
   `class-code-kid-login`, changed.
   - Done when: `POST /auth/class` and `/auth/kid` work (257 words, two
     wrong-try counts, no shared ceiling, one answer for every failure);
@@ -102,7 +108,7 @@ new is reachable in production (flag off there, on in staging).
   - Files: `backend/controllers/kidLogin.ts`, `backend/models/profile.ts`,
     `backend/utils/kidWords.ts`, `backend/routes/routes.ts`,
     `backend/controllers/routes.ts`.
-- [ ] **5. `device-cookie`** (M). The device cookie, the server's list of
+- [x] **5. `device-cookie`** (M). The device cookie, the server's list of
   devices, and "tap your name" on the server.
   - Done when: a cookie entry is (kid id, the device's key) and nothing
     else; the kid's profile lists the devices that know them (10 at
@@ -124,7 +130,7 @@ new is reachable in production (flag off there, on in staging).
 
 ### Phase 3: A grown-up signs up
 
-- [ ] **6. `grown-up-sign-up`** (M). The server side.
+- [x] **6. `grown-up-sign-up`** (M). The server side.
   - Done when: sign-up with the box ticked stores a profile holding the
     Google account id and email and no name, and its family; without the
     box, or outside sign-up, an unknown account stores nothing; a known
@@ -135,7 +141,7 @@ new is reachable in production (flag off there, on in staging).
   - Check: `backend/tests/auth.test.ts`, `backend/tests/privacy.test.ts`.
   - Files: `backend/controllers/auth.ts`, `backend/contract/api.ts`,
     `backend/models/profile.ts`.
-- [ ] **7. `my-kids-page`** (M). The page, from `MyClass.tsx` and the
+- [x] **7. `my-kids-page`** (M). The page, from `MyClass.tsx` and the
   slips branch. Reachable only by its address until task 8.
   - Done when: with no kids there is one button, "Add a kid"; each kid has
     show secret, "New secret", how many devices know them and "Sign out
@@ -149,7 +155,7 @@ new is reachable in production (flag off there, on in staging).
   - Files: `client/src/components/MyClass.tsx` (renamed), a new page under
     `client/src/pages/`, `client/src/api/index.ts`,
     `client/src/theme/paper.css`, `backend/controllers/classes.ts`.
-- [ ] **8. `grown-up-home`** (S). Where a grown-up lands, and what they
+- [x] **8. `grown-up-home`** (S). Where a grown-up lands, and what they
   can't do.
   - Done when: a grown-up who isn't an admin lands on My kids, sees Home,
     Gallery and My kids in the menu, and their attempt to save a sentence
@@ -157,7 +163,7 @@ new is reachable in production (flag off there, on in staging).
   - Check: `backend/tests/mypage.test.ts`, `client/src/components/NavbarComp.test.tsx`.
   - Files: `backend/controllers/routes.ts`, `client/src/components/NavbarComp.tsx`,
     `client/src/pages/Login.tsx`.
-- [ ] **9. `sign-up-page`** (M). The page a grown-up signs up on.
+- [x] **9. `sign-up-page`** (M). The page a grown-up signs up on.
   - Done when: "I'm a grown-up" asks "What year were you born?" first;
     under 18 reads "Ask a grown-up to sign you up", Google never shows,
     and the device gives the same answer for a day; nothing typed there
@@ -182,7 +188,7 @@ new is reachable in production (flag off there, on in staging).
   - Files: `backend/controllers/auth.ts`, `backend/models/ownerSettings.ts`,
     `backend/controllers/ownerSettings.ts`, `client/src/components/OwnerSettings.tsx`,
     `.github/scripts/reviewer-env.sh`.
-- [ ] **11. `writing-budget`** (S). A kid's daily saves, counted in the
+- [x] **11. `writing-budget`** (S). A kid's daily saves, counted in the
   database.
   - Done when: a kid past their budget (10 a day; 5 until their family's
     first approved sentence; an edit counts) can't save more that Pacific
@@ -196,7 +202,7 @@ hand and adds a kid (success criterion 1).
 
 ### Phase 4: The screens kids use
 
-- [ ] **12. `join-screens`** (M). The pop-up for kids.
+- [x] **12. `join-screens`** (M). The pop-up for kids.
   - Done when: "I have my slip" is the one coral button and leads through
     code, tap your name (two columns), secret words; "I forgot" says what
     to do; the Welcome page's button follows; the wording test bans "your
@@ -206,7 +212,7 @@ hand and adds a kid (success criterion 1).
   - Files: `client/src/pages/Login.tsx`, `client/src/api/index.ts`,
     `client/src/theme/paper.css`, `client/src/wording.test.ts`,
     `client/src/components/WelcomeFilm.tsx`.
-- [ ] **13. `who-is-writing`** (M). The name buttons and the question.
+- [x] **13. `who-is-writing`** (M). The name buttons and the question.
   - Done when: a device that knows kids shows "Who's writing?" with a
     button each; tapping gets the kid in, after their secret words if
     their notebook is kept private; nobody can forget another kid; after
@@ -217,7 +223,7 @@ hand and adds a kid (success criterion 1).
     take turns on one device.
   - Files: `client/src/pages/Login.tsx`, a new component,
     `client/src/api/index.ts`, `client/src/theme/paper.css`.
-- [ ] **14. `keep-writing`** (M). A session that runs out never costs a
+- [x] **14. `keep-writing`** (M). A session that runs out never costs a
   sentence.
   - Done when: every save says which kid it is from and the server
     refuses a mismatch; what a kid has typed and not saved is kept on the
@@ -232,13 +238,13 @@ hand and adds a kid (success criterion 1).
     `client/src/pages/Write.test.tsx`, `backend/tests/mypage.test.ts`.
   - Files: `client/src/api/interceptors.ts`, `client/src/pages/Write.tsx`,
     `backend/controllers/routes.ts`, `backend/contract/api.ts`.
-- [ ] **15. `kid-menu`** (S). What a signed-in kid's menu holds.
+- [x] **15. `kid-menu`** (S). What a signed-in kid's menu holds.
   - Done when: it shows the whole picked name, "Let someone else write"
     and "Forget me on this computer" (which asks first); kids have no
     "Log out"; neither ever signs a kid out on another device.
   - Check: `client/src/components/NavbarComp.test.tsx`.
   - Files: `client/src/components/NavbarComp.tsx`.
-- [ ] **16. `grown-up-number`** (M). A number from the grown-up.
+- [x] **16. `grown-up-number`** (M). A number from the grown-up.
   - Done when: My kids gives a 6-digit number, one live per family, kept
     scrambled, good for 30 minutes, either "Just this once" for one kid
     (the device remembers nothing) or "This is our device" for the ticked
