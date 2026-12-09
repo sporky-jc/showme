@@ -239,7 +239,7 @@ jobs:
       # Writes a credentials file (gha-creds-*.json) to the repository's root,
       # outside backend/, so the deploy below never uploads it
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           credentials_json: ${{ secrets.STAGING_FIREBASE_SERVICE_ACCOUNT }}
 
@@ -250,8 +250,11 @@ jobs:
       # (`firebase functions:artifacts:setpolicy`): --force tried to set it
       # on every deploy but never managed to, warning "could not set up
       # cleanup policy" each time.
+      # firebase-tools is pinned to one version (the same in
+      # promote-production.yml and backend/package.json's "emulators").
+      # Dependabot can't see it here: update the three by hand.
       - name: Deploy Functions to Staging
-        run: npx --yes firebase-tools@15 deploy --only functions --project staging --non-interactive --force
+        run: npx --yes firebase-tools@15.38.1 deploy --only functions --project staging --non-interactive --force
 
       - name: Check staging now runs this commit
         run: |
@@ -344,7 +347,7 @@ jobs:
         run: node .github/scripts/test-login-pass.mjs output
 
       - name: Tell QA Wolf staging was deployed
-        uses: qawolf/notify-qawolf-on-deploy-action@v3
+        uses: qawolf/notify-qawolf-on-deploy-action@2186ca1a145647fe00492a13253227fef7aec4be # v3.4.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
