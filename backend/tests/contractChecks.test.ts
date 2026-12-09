@@ -73,6 +73,14 @@ describe("the contract check", () => {
     expect(said).not.toContain(ada.id);
   });
 
+  it("counts profiles with no id at all as sharing one", async () => {
+    await createUser();
+    await Profile.collection.insertOne({ firstName: "Nobody", role: "googleStudent" });
+    await Profile.collection.insertOne({ firstName: "No one", role: "googleStudent", id: null });
+
+    expect((await run()).said).toContain("Ids held by more than one profile: 1");
+  });
+
   it("says 0 when every profile has an id of its own", async () => {
     await createUser();
     await createUser({ id: "google-user-2", email: "bea@example.com" });
