@@ -293,8 +293,12 @@ function WaysIn({
       await tapKid(each.id);
       await onKid();
     } catch (error) {
-      // This device doesn't know them any more: their name goes
-      setKnown((names) => names.filter((name) => name.id !== each.id));
+      // Only the server's "no" (a 401) means this device doesn't know them
+      // any more: their name goes. A bad connection, a server fault or "too
+      // soon" keep the name, to tap again.
+      if ((error as { response?: { status?: number } } | null)?.response?.status === 401) {
+        setKnown((names) => names.filter((name) => name.id !== each.id));
+      }
       setSlipProblem(whyRefused(error));
       setBusy(false);
     }
