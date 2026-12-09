@@ -15,6 +15,7 @@ import {
   ReviewQueue,
   ReviewTips,
   TellSentences,
+  UNDO_PAUSED,
   UNDO_STALE,
   UndoAnswer,
   UndoBody,
@@ -347,23 +348,21 @@ const reviewQueue = async (adminId: string | undefined) => {
 const pausedWriters = async () => {
   const families = await Class.find({ paused: true }, { _id: 1 }).lean();
   if (families.length === 0) return [];
-  const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) } }, { _id: 1 }).lean();
+  const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) }, role: "kid" }, { _id: 1 }).lean();
   return kids.map((kid) => kid._id);
 };
 
 // Whether this writer's family is paused. Asked last before a teacher's
 // decision, or its undo, is written.
 const writerIsPaused = async (author: unknown) => {
-  const writer = await Profile.findOne({ _id: { $eq: author } }, { classId: 1 }).lean();
+  const writer = await Profile.findOne({ _id: { $eq: author }, role: "kid" }, { classId: 1 }).lean();
   return writer?.classId ? (await Class.exists({ _id: writer.classId, paused: true })) !== null : false;
 };
-
-export const UNDO_PAUSED = "This family is paused. Unpause it to take this back";
 
 // Each waiting sentence written by a family's kid gets its family's tag
 // ("Family QX7M"), so a teacher can tell one family's sentences from
 // another's. Teachers only, and only on the queue.
-const withFamilyTags = async <T extends { _id: unknown }>(queue: T[]) => {
+const familyTagsFor = async <T extends { _id: unknown }>(queue: T[]) => {
   if (queue.length === 0) return new Map<string, string>();
   const authors = await Sentence.find({ _id: { $in: queue.map((sentence) => sentence._id) } }, { author: 1 }).lean<
     { _id: Types.ObjectId; author?: Types.ObjectId }[]
@@ -387,7 +386,7 @@ const withFamilyTags = async <T extends { _id: unknown }>(queue: T[]) => {
 // isn't shown: it's about the old words.
 const reviewQueueFor = async (adminId: string | undefined) => {
   const queue = await sentencesWithAuthorNames(await reviewQueue(adminId));
-  const tags = await withFamilyTags(queue);
+  const tags = await familyTagsFor(queue);
   // The review line's suggestions instead, when the Teacher page's switch
   // or the deploy's default says so (models/reviewerSwitch.ts)
   if ((await readSuggestionSource()).now === "line") {

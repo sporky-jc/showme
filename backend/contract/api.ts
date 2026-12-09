@@ -119,6 +119,9 @@ export const ReviewBody = z.object({
 // the words the teacher saw, never after the student has edited it.
 export const UNDO_STALE =
   "This sentence changed or its decision was already taken back. Here is the latest list.";
+// PATCH /Admin/undo for a paused family's sentence (task 17): the decision
+// stands until the unpause. No period: the page adds it.
+export const UNDO_PAUSED = "This family is paused. Unpause it to take this back";
 export const UndoBody = z.object({
   sentence: z.object(
     {

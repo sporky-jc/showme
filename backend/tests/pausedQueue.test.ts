@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Types } from "mongoose";
 import request from "supertest";
 import app from "../app.js";
-import { REVIEW_STALE } from "../contract/api.js";
-import { UNDO_PAUSED } from "../controllers/routes.js";
+import { REVIEW_STALE, UNDO_PAUSED } from "../contract/api.js";
 import Class from "../models/class.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { Sentence } from "../models/sentences.js";
@@ -227,7 +226,21 @@ describe("the family tag on a waiting sentence", () => {
     expect((await as(admin).queue()).body[0].familyTag).toMatch(/^Family /);
   });
 
-  it("is never on a recent decision, nor on the queue a decision or an undo sends back for a student", async () => {
+  it("only counts a kid as a family's: a student who somehow has a family is never hidden, refused or tagged", async () => {
+    const admin = await createAdmin();
+    const { family } = await setUp();
+    const student = await createUser({ classId: family._id } as never);
+    const sentence = await createSentence(student, { show: "from a student" });
+    await pause(family);
+
+    const res = await as(admin).queue();
+
+    expect(showsIn(res)).toEqual(["from a student"]);
+    expect(res.body[0]).not.toHaveProperty("familyTag");
+    expect((await as(admin).decide({ status: "approve", sentence: asReviewed(sentence) })).status).toBe(201);
+  });
+
+  it("is never on a recent decision; back in the queue after an undo, it has its tag again", async () => {
     const admin = await createAdmin();
     const { kid } = await setUp();
     const sentence = await createSentence(kid, { show: "one", approved: true });
