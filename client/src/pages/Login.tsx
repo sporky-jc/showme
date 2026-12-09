@@ -39,7 +39,6 @@ const FAILED = "That didn't work. Check your internet connection, then try again
 const refusedAsPaused = (error: unknown) =>
   (error as { response?: { data?: { paused?: unknown } } } | null)?.response?.data?.paused === true;
 // What our backend said when it refused a sign-in, or the plain line
-// What our backend said when it refused a sign-in, or the plain line
 const whyRefused = (error: unknown) => {
   const message = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
   return typeof message === "string" && message ? message : FAILED;
