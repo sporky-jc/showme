@@ -25,6 +25,8 @@ is the main check, because the Gallery opens shuffled, so which cards a
 QA Wolf run sees changes each time. Then QA Wolf's flow "Visitor filters the
 Gallery by sense with the sense finder" passes again on staging.
 
+**Where it stands:** built, in draft pull request #406. Audit C and the accessibility check done. Waiting for the owner's ask to merge.
+
 ## What changes
 
 - `client/src/senses.ts`: `sensePieces` takes one more thing, the pressed
@@ -73,6 +75,8 @@ lit in it), but then a sentence about tasting would never show under Taste.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A r1 | Fresh code reviewer, with a probe over every list word | No important finding. The bug's account is right; "lick" is the only word on two lists; the fix covers every card the finder shows; only the frame picker also shows cards, unchanged. Nits: name the Cards test, say the card looks different per sense, two table rows, make the whole-Gallery sweep the main check, one out-of-scope case. Older: a dog's "lick" shows under Taste. | Nits written in. The older item goes to the owner. |
+| C r1 | Fresh code reviewer, medium, with a probe of 60,000 made-up sentences | No important finding: every sentence the finder finds has a word lit in the pressed sense; nothing changes with no sense pressed. Nits: one comment, two tests to add. Older: color alone tells sighted readers which sense a lit word is; a dog's "lick" shows under Taste. | Nits fixed. No round 2: nits only. Older items go to the owner. |
+| Accessibility | Fresh accessibility auditor, this change only | No new failure; better than before for screen readers (a found card now names the pressed sense). Older: sense by color alone for sighted readers; Feel pink and Taste orange sit close. Not checked: a real screen reader. | Nothing to fix here. The older item goes to the owner. |
 
 ## The owner's OKs
 
