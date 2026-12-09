@@ -90,7 +90,10 @@ means Ollama couldn't load a model within 15 minutes: check memory with
 means a model stopped answering partway (Ollama stopped or restarting):
 no sentence is blamed, and it's tried again on the next pass. A sentence
 counts a failed try (`"failed":true`) only once the model has answered
-something after it. `backend-error`
+something after it. A reply that comes but can't be read is checked by the
+backend: it counts only if that model has read another sentence since this
+one's last try (or in the 5 minutes before a first try), unless a
+worry was already seen on the sentence. `backend-error`
 means the backend couldn't be reached or refused the key; the worker waits
 longer after each one, up to 10 minutes, and carries on by itself.
 

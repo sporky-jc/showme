@@ -31,6 +31,14 @@ const waitingFor = async (show = WORDS) => {
   return line;
 };
 
+// The reader read another sentence at that moment: it's working
+const readAnother = (reader: "safety" | "first" | "second", at: Date = new Date()) =>
+  ReviewLine.create({
+    sentence: new mongoose.Types.ObjectId(),
+    showHash: hashShow(`Another sentence ${Math.random()}`),
+    answers: [{ reader, question: reader === "safety" ? "safety" : "welfare", model: GEMMA, questionVersion: WELFARE, answer: reader === "safety" ? "safe" : "no", at }],
+  });
+
 const answer = (line: { _id: mongoose.Types.ObjectId }, more: Partial<Parameters<typeof saveAnswer>[0]> = {}) => ({
   line: line._id,
   showHash: hashShow(WORDS),
@@ -178,6 +186,80 @@ describe("claims", () => {
     const line = await waitingFor();
     await recordFailure(line._id, "second");
     expect(await claimWork("first", "worker-b", 1)).toHaveLength(1);
+  });
+
+  describe("a reply that can't be read (ifWorking)", () => {
+    const unreadable = (line: { _id: mongoose.Types.ObjectId }, at: Date) => recordFailure(line._id, "first", at, { ifWorking: true });
+    const now = new Date("2026-12-01T10:00:00Z");
+    const later = (ms: number) => new Date(now.getTime() + ms);
+    const tries = async (line: { _id: mongoose.Types.ObjectId }) => (await ReviewLine.findById(line._id).lean())?.failedTries?.first;
+
+    it("doesn't count when the reader has read no other sentence lately or since the last try, but still rests", async () => {
+      const line = await waitingFor();
+      await unreadable(line, now);
+      expect(await tries(line)).toBe(0);
+      expect((await ReviewLine.findById(line._id).lean())?.claims?.first?.worker).toBe("_cool-down");
+      expect(await claimWork("first", "worker-a", 1, later(60_000))).toEqual([]);
+      // Another reader's answers, or this sentence's own, don't show this reader works
+      await readAnother("second", later(COOL_DOWN_MS));
+      await saveAnswer({ ...answer(line), question: "checklist" }, later(COOL_DOWN_MS));
+      await unreadable(line, later(COOL_DOWN_MS + 1000));
+      expect(await tries(line)).toBe(0);
+    });
+
+    it("never sends a sentence back for a model that stopped working: at most one try counts", async () => {
+      const line = await waitingFor();
+      // Its last good answer came a minute before it stopped
+      await readAnother("first", later(-60_000));
+      await unreadable(line, now);
+      expect(await tries(line)).toBe(1);
+      for (let n = 1; n <= 6; n++) await unreadable(line, later(n * (COOL_DOWN_MS + 1000)));
+      expect(await tries(line)).toBe(1);
+    });
+
+    it("still counts three tries on a sentence the model can't read while it reads others", async () => {
+      const line = await waitingFor();
+      for (let n = 0; n < 3; n++) {
+        const at = later(n * (COOL_DOWN_MS + 1000));
+        await readAnother("first", new Date(at.getTime() - 30_000));
+        await unreadable(line, at);
+      }
+      expect(await tries(line)).toBe(3);
+    });
+
+    it("adds no more tries once a model stops reading, even after a counted try", async () => {
+      const line = await waitingFor();
+      await unreadable(line, now);
+      await readAnother("first", later(60_000));
+      await unreadable(line, later(COOL_DOWN_MS + 1000));
+      expect(await tries(line)).toBe(1);
+      // The model reads nothing from here on
+      for (let n = 2; n <= 6; n++) await unreadable(line, later(n * (COOL_DOWN_MS + 1000)));
+      expect(await tries(line)).toBe(1);
+    });
+
+    it("counts in the worker's own order on a quiet line: the stuck sentence first, the others after, then a long gap", async () => {
+      const line = await waitingFor();
+      const cycle = 11 * 60_000;
+      for (let n = 0; n < 4; n++) {
+        // Each run: the stuck sentence is asked first, then one other is read; the next run comes 11 minutes on
+        await unreadable(line, later(n * cycle));
+        await readAnother("first", later(n * cycle + 60_000));
+      }
+      // The first try has no proof yet; each later one has the answer saved after the try before it
+      expect(await tries(line)).toBe(3);
+    });
+
+    it.each([
+      ["the safety model said unsafe", { reader: "safety" as const, question: "safety" as const, answer: "unsafe" }],
+      ["a model saw a worry", { reader: "second" as const, question: "welfare" as const, answer: "yes" }],
+      ["a model saw danger", { reader: "second" as const, question: "danger" as const, answer: "yes" }],
+    ])("counts every try on a version where %s, so it still reaches a teacher", async (_name, worried) => {
+      const line = await waitingFor();
+      await saveAnswer({ ...answer(line), ...worried }, now);
+      for (let n = 0; n < 3; n++) await unreadable(line, later(n * (COOL_DOWN_MS + 1000)));
+      expect(await tries(line)).toBe(3);
+    });
   });
 
   it("counts the hosted model's failures as before, with no rest (the backend asks it every 10 minutes)", async () => {
