@@ -115,6 +115,7 @@ const profileSchema = new mongoose.Schema({
   // kid's list (none yet: no field). A kid's session carries the count it
   // started with, and can only make a device known while the count is
   // still that (controllers/kidLogin.ts).
+  // Only ever a number or missing, never null.
   forgets: { type: Number },
   // Written into every login token. Logging out adds 1, so every token
   // issued before that (including stolen copies) stops matching.

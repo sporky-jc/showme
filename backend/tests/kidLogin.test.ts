@@ -770,7 +770,10 @@ describe("Yes, it's ours, after Forget me on this computer", () => {
     const res = await yes(sessionOf(await signIn("frog map tent")));
 
     expect(res.status).toBe(200);
-    expect((await tap(cookieOf(res, DEVICE_COOKIE)!)).status).toBe(200);
+    // A tap carries the new count too: its session can say yes on another device
+    const tapped = await tap(cookieOf(res, DEVICE_COOKIE)!);
+    expect(tapped.status).toBe(200);
+    expect((await yes(sessionOf(tapped))).status).toBe(200);
   });
 
   it("holds the kid's other signed-in devices back only until their next sign-in", async () => {
@@ -792,6 +795,20 @@ describe("Yes, it's ours, after Forget me on this computer", () => {
     const res = await request(app).post("/auth/device/forget").set("Cookie", here).send({});
 
     expect(res.status).toBe(200);
+    expect((await yes(elsewhere)).status).toBe(200);
+  });
+
+  it("changes nothing when this device's key is on no list", async () => {
+    await setUp();
+    const device = await knownDevice();
+    const elsewhere = sessionOf(await signIn("frog map tent"));
+    const here = sessionOf(await tap(device));
+    await Profile.collection.updateOne({ id: OTTER }, { $set: { devices: [] } });
+
+    const res = await forget(here, device);
+
+    expect(res.status).toBe(200);
+    expect((await stored()).forgets).toBeUndefined();
     expect((await yes(elsewhere)).status).toBe(200);
   });
 
