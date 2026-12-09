@@ -104,23 +104,31 @@ describe("taking up a deletion", () => {
     await createSentence(writer, { show: "a grown-up's own words", approved: true });
     const student = await createUser({ id: "google-student", email: "s@example.com", deleteAt: DUE });
     await Profile.updateOne({ _id: otter._id }, { $set: { deleteAt: DUE } });
+    // Sentences told by the author alone, and a grown-up with a second
+    // family (only the owner has those), whose earlier claim went stale
+    const writer2 = await createUser({ id: "google-writer-2", email: "w2@example.com", role: "grownUp", deleteAt: DUE });
+    await createSentence({ _id: writer2._id, id: "someone-else" }, { show: "told by the author alone", approved: true, title: "day2" });
+    const homes = await createUser({ id: "google-homes", email: "h@example.com", role: "grownUp", deleteAt: DUE, deletingSince: new Date(0) });
+    await Class.create({ code: "BCDF2398", owner: homes._id, main: true, kidCount: 0 });
+    await Class.create({ code: "BCDF2397", owner: homes._id, kidCount: 0 });
     const versions = async () => (await Profile.find().sort({ id: 1 }).lean()).map((p) => `${p.id} ${p.tokenVersion} ${p.role}`);
     const before = await versions();
 
     const { account, refused } = await claimDueAccount(NOW);
 
     expect(account).toBeNull();
-    expect(refused).toBe(3);
+    expect(refused).toBe(5);
     expect(await versions()).toEqual(before);
-    for (const who of [teacher, owner, writer]) {
+    for (const who of [teacher, owner, writer, writer2, homes]) {
       const stored = await Profile.findById(who._id).lean();
       expect(stored?.deleteAt).toBeUndefined();
       expect(stored?.deletingSince).toBeUndefined();
     }
     // (A kid's or a student's date means nothing here, and stays)
     expect((await Profile.findById(student._id).lean())?.deleteAt).toEqual(DUE);
-    expect(await Profile.countDocuments()).toBe(7);
-    expect(await Sentence.countDocuments()).toBe(1);
+    expect(await Profile.countDocuments()).toBe(9);
+    expect(await Sentence.countDocuments()).toBe(2);
+    expect(await Class.countDocuments()).toBe(3);
   });
 
   it("takes a test grown-up even if it holds the owner's email: a test account is never the owner", async () => {
@@ -188,8 +196,12 @@ describe("carrying out a deletion", () => {
     await Class.updateOne({ _id: paused.family._id }, { $set: { paused: true } });
     await due(paused.parent);
 
-    expect((await run(NOW)).outcome).toBe("done");
+    // Even with no kids, never in the run that first takes it up
     expect((await run(NOW)).outcome).toBe("waiting");
+    expect((await run(NOW)).outcome).toBe("waiting");
+    expect(await Profile.countDocuments({ role: "grownUp" })).toBe(2);
+    expect(await Class.countDocuments()).toBe(2);
+    expect((await run(after(5 * 60 * 1000))).outcome).toBe("done");
     expect((await run(after(5 * 60 * 1000))).outcome).toBe("done");
 
     expect(await Profile.countDocuments()).toBe(0);
@@ -239,7 +251,7 @@ describe("carrying out a deletion", () => {
     const before = JSON.stringify(await everything());
 
     for (const who of [teacher, student, parent]) {
-      expect(await carryOutAccount({ _id: who._id, id: who.id, claimedAt: NOW }, () => NOW)).toBe("left");
+      expect(await carryOutAccount({ _id: who._id, id: who.id, claimedAt: NOW, first: false }, () => NOW)).toBe("left");
     }
 
     expect(JSON.stringify(await everything())).toBe(before);
@@ -261,20 +273,104 @@ describe("carrying out a deletion", () => {
     expect(await Class.countDocuments()).toBe(1);
   });
 
-  it("doesn't delete a family that still has someone in it: a kid added in the middle is removed by the next run", async () => {
+  it("doesn't delete a family that still has someone in it: a kid who lands in the middle is removed by the next run", async () => {
     const { parent, family } = await setUp();
     await due(parent);
     expect((await run(NOW)).outcome).toBe("waiting");
-    // A request that was already past the door adds a kid now
-    const late = await Profile.create({ id: "kid-late-1111-1111-1111-111111111111", firstName: "Late Kid", role: "kid", classId: family._id, secret: "a b c" });
+    // A kid lands after the kids were gone through and before the family is looked at
+    const exists = Profile.exists.bind(Profile);
+    let late: { _id: unknown } | undefined;
+    vi.spyOn(Profile, "exists").mockImplementation(((filter: Record<string, unknown>) => {
+      // (The look for anyone left in a family, just before its delete)
+      if (late || !("classId" in filter)) return exists(filter);
+      const made = Profile.create({ id: "kid-late-1111-1111-1111-111111111111", firstName: "Late Kid", role: "kid", classId: family._id, secret: "a b c" });
+      return { then: (ok: (found: unknown) => unknown, no: (why: unknown) => unknown) => made.then(async (kid) => { late = kid; return exists(filter); }).then(ok, no) };
+    }) as never);
 
-    expect((await run(after(5 * 60 * 1000))).outcome).toBe("waiting");
+    const second = await run(after(5 * 60 * 1000));
+    vi.restoreAllMocks();
+
+    expect(late).toBeDefined();
+    expect(second.outcome).toBe("waiting");
     expect(await Class.findById(family._id)).not.toBeNull();
-    expect(await Profile.findById(late._id)).toBeNull();
-    expect((await run(after(10 * 60 * 1000))).outcome).toBe("done");
+    expect(await Profile.findById(parent._id)).not.toBeNull();
+    expect((await run(after(10 * 60 * 1000))).outcome).toBe("waiting");
+    expect(await Profile.findById(late!._id)).toBeNull();
+    expect((await run(after(15 * 60 * 1000))).outcome).toBe("done");
 
     expect(await Profile.countDocuments()).toBe(0);
     expect(await Class.countDocuments()).toBe(0);
+  });
+
+  it("what lands in the first moments after the claim is gone by the end: a new family, a like", async () => {
+    const lone = await createUser({ id: "google-parent-lone", email: "lone@example.com", role: "grownUp", deleteAt: DUE });
+    const other = await setUp(2);
+    const liked = await createSentence(other.otter, { show: "another family's words", approved: true });
+    expect((await run(NOW)).outcome).toBe("waiting");
+    // Requests that were already past the door land now
+    await Class.create({ code: "BCDF2399", owner: lone._id, main: true, kidCount: 0 });
+    await Sentence.updateOne({ _id: liked._id }, { $addToSet: { likedBy: lone._id } });
+
+    expect((await run(after(5 * 60 * 1000))).outcome).toBe("done");
+
+    expect(await Class.countDocuments({ owner: lone._id })).toBe(0);
+    expect((await Sentence.findById(liked._id))?.likedBy).toEqual([]);
+    expect(await holding(String(lone._id))).toEqual([]);
+  });
+
+  it("stops at the profile's delete when a newer run has taken the deletion up", async () => {
+    const lone = await createUser({ id: "google-parent-lone", email: "lone@example.com", role: "grownUp", deleteAt: DUE });
+    await run(NOW);
+    const older = (await claimDueAccount(after(5 * 60 * 1000))).account!;
+    const newer = (await claimDueAccount(after(10 * 60 * 1000))).account!;
+    expect([older.first, newer.first]).toEqual([false, false]);
+
+    expect(await carryOutAccount(older, () => NOW)).toBe("left");
+    expect(await Profile.findById(lone._id)).not.toBeNull();
+    expect(await DeletedAccount.countDocuments()).toBe(0);
+    expect(await carryOutAccount(newer, () => NOW)).toBe("done");
+  });
+
+  it("a kid the deletion began on is still removed if the deletion is then called off", async () => {
+    const { parent, family, otter, fox } = await setUp();
+    await due(parent);
+    expect((await run(NOW)).outcome).toBe("waiting");
+    await Profile.updateOne({ _id: parent._id }, { $set: { isAdmin: true } });
+    // One kid's removal had stopped halfway
+    const stuck = await Profile.create({ id: "kid-stuck-1111-1111-1111-111111111111", firstName: "Stuck Kid", role: "kid", classId: family._id, removingSince: NOW, removeAt: NOW });
+
+    expect((await run(after(5 * 60 * 1000))).refused).toBe(1);
+    const { claimDueKid, carryOutKid } = await import("../controllers/removeKid.js");
+    const again = after(20 * 60 * 1000);
+    const kid = await claimDueKid(again);
+    expect(kid?.id).toBe(stuck.id);
+    await carryOutKid(kid!, () => again);
+
+    expect(await Profile.countDocuments({ _id: { $in: [otter._id, fox._id, stuck._id] } })).toBe(0);
+    const stored = await Profile.findById(parent._id).lean();
+    expect(stored?.deleteAt).toBeUndefined();
+    expect(stored?.deletingSince).toBeUndefined();
+    expect(await Class.findById(family._id)).not.toBeNull();
+  });
+});
+
+describe("taking up one family kid's removal for a deleted account", () => {
+  it("takes only a kid of that family, and makes the removal due", async () => {
+    const { claimKidOf } = await import("../controllers/removeKid.js");
+    const mine = await setUp();
+    const others = await setUp(2);
+
+    expect(await claimKidOf(mine.family._id, others.otter._id, NOW)).toBeNull();
+    expect(await claimKidOf(mine.family._id, mine.parent._id, NOW)).toBeNull();
+    const student = await createUser({ id: "google-student", email: "s@example.com", classId: mine.family._id });
+    expect(await claimKidOf(mine.family._id, student._id, NOW)).toBeNull();
+    expect(await Profile.countDocuments({ removingSince: { $exists: true } })).toBe(0);
+
+    const claimed = await claimKidOf(mine.family._id, mine.otter._id, NOW);
+    expect(claimed?.id).toBe(mine.otter.id);
+    const stored = await Profile.findById(mine.otter._id).lean();
+    expect(stored?.removingSince).toEqual(NOW);
+    expect(stored?.removeAt).toEqual(NOW);
   });
 });
 
@@ -313,7 +409,8 @@ describe("signing up again", () => {
     const parent = await Profile.findOne({ id: "google-parent-new" });
     await due(parent!);
 
-    expect((await run(NOW)).outcome).toBe("done");
+    expect((await run(NOW)).outcome).toBe("waiting");
+    expect((await run(after(5 * 60 * 1000))).outcome).toBe("done");
 
     expect(await Profile.countDocuments()).toBe(0);
     expect(await Class.countDocuments()).toBe(0);

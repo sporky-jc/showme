@@ -22,14 +22,17 @@ import { carryOutKid, claimKidOf } from "./removeKid.js";
 // kids' last sweep goes on with the next run.
 export const DELETION_CLAIM_MS = 4 * 60 * 1000;
 
-type Account = { _id: Types.ObjectId; id: string; claimedAt: Date };
+// A deletion a run has taken up. `first`: no run had taken it up before.
+type Account = { _id: Types.ObjectId; id: string; claimedAt: Date; first: boolean };
 
-// Who can never be deleted this way: a teacher, the site's owner, or a
-// grown-up with sentences of their own (deleting their profile would leave
-// those with no author)
+// Who can never be deleted this way: a teacher, the site's owner (also told
+// by a family that isn't their one main family: only the owner has those,
+// one for each home they look after), or a grown-up with sentences of their
+// own (deleting their profile would leave those with no author)
 const cantBeDeleted = async (account: { _id: Types.ObjectId; id: string; email?: string | null; isAdmin?: boolean | null }) =>
   account.isAdmin === true ||
   (!isTestAccount(account.id) && isOwnerEmail(account.email ?? undefined)) ||
+  (await Class.exists({ owner: account._id, main: { $ne: true } })) !== null ||
   (await Sentence.exists({ $or: [{ GID: account.id }, { author: account._id }] })) !== null;
 
 // Take up one deletion that is due. Only ever a grown-up who may be deleted:
@@ -39,21 +42,29 @@ const cantBeDeleted = async (account: { _id: Types.ObjectId; id: string; email?:
 export const claimDueAccount = async (now = new Date()): Promise<{ account: Account | null; refused: number }> => {
   const free = { $or: [{ deletingSince: { $exists: false } }, { deletingSince: { $lt: new Date(now.getTime() - DELETION_CLAIM_MS) } }] };
   let refused = 0;
+  // Nobody is looked at twice in one call, so it always ends
+  const seen: Types.ObjectId[] = [];
   for (;;) {
-    const due = await Profile.findOne({ role: "grownUp", deleteAt: { $lte: now }, ...free }, { id: 1, email: 1, isAdmin: 1 }).lean();
+    const due = await Profile.findOne(
+      { _id: { $nin: seen }, role: "grownUp", deleteAt: { $lte: now }, ...free },
+      { id: 1, email: 1, isAdmin: 1 }
+    ).lean();
     if (!due) return { account: null, refused };
+    seen.push(due._id);
     if (await cantBeDeleted(due)) {
       await Profile.updateOne({ _id: due._id }, { $unset: { deleteAt: "", deletingSince: "" } });
       refused++;
       continue;
     }
-    const claimed = await Profile.findOneAndUpdate(
+    // (The profile as it was before this write says whether this is the
+    // first time the deletion is taken up)
+    const was = await Profile.findOneAndUpdate(
       { _id: due._id, role: "grownUp", isAdmin: { $ne: true }, deleteAt: { $lte: now }, ...free },
       { $set: { deletingSince: now }, $inc: { tokenVersion: 1 } },
-      { returnDocument: "after", projection: { id: 1 } }
+      { returnDocument: "before", projection: { id: 1, deletingSince: 1 } }
     ).lean();
     // (Another run took it first: look for the next one)
-    if (claimed) return { account: { _id: claimed._id, id: claimed.id, claimedAt: now }, refused };
+    if (was) return { account: { _id: was._id, id: was.id, claimedAt: now, first: !was.deletingSince }, refused };
   }
 };
 
@@ -70,14 +81,22 @@ const deleteEmptyFamilies = async (owner: Types.ObjectId) => {
 };
 
 // Carry out a deletion that claimDueAccount took up. Safe to run again.
-// "done": the account is gone. "waiting": a kid's last sweep isn't done
-// yet (it waits a minute after their profile goes), so a later run goes on.
-// "left": nothing was touched (not this run's to delete).
+// "done": the account is gone. "waiting": a later run goes on. "left": not
+// this run's to delete.
+//
+// It always takes two runs or more. The run that first takes a deletion up
+// only signs the grown-up out (the claim) and removes their kids: a request
+// of theirs that was already past the door (a new kid, a new family, a
+// like) may still land in the next moments. The families and the profile
+// go on a later run, minutes after, when nothing of theirs can still be
+// under way and each kid's last sweep is done.
 export const carryOutAccount = async (account: Account, clock = () => new Date()): Promise<"done" | "waiting" | "left"> => {
   const mine = { _id: account._id, role: "grownUp" as const, isAdmin: { $ne: true }, deletingSince: account.claimedAt };
   const profile = await Profile.findOne(mine, { id: 1, email: 1, isAdmin: 1 }).lean();
   if (!profile) return "left";
-  // Checked again: a teacher's flag or a sentence may be newer than the claim
+  // Checked again: a teacher's flag or a sentence may be newer than the
+  // claim. (Kids an earlier run began on are still removed: each is a due
+  // removal of their own by then, claimKidOf.)
   if (await cantBeDeleted(profile)) {
     await Profile.updateOne(mine, { $unset: { deleteAt: "", deletingSince: "" } });
     return "left";
@@ -90,6 +109,7 @@ export const carryOutAccount = async (account: Account, clock = () => new Date()
       if (claimed) await carryOutKid(claimed, clock);
     }
   }
+  if (account.first) return "waiting";
   // 2. Each family, once no profile belongs to it and its "to finish" list
   //    is empty (the last sweep empties it on a later run)
   if (!(await deleteEmptyFamilies(account._id))) return "waiting";
@@ -99,13 +119,14 @@ export const carryOutAccount = async (account: Account, clock = () => new Date()
   // 4. The 30-day record: a scrambled copy of the Google account id, and
   //    nothing else. (Never for a test account: it doesn't sign up.)
   if (!isTestAccount(account.id)) {
-    await DeletedAccount.updateOne({ idHash: hashOfAccount(account.id) }, { $setOnInsert: { at: clock() } }, { upsert: true });
+    // (Its date is written again if a run stopped here before: the 30 days
+    // count from the run that finishes)
+    await DeletedAccount.updateOne({ idHash: hashOfAccount(account.id) }, { $set: { at: clock() } }, { upsert: true });
   }
   // 5. The profile, under this run's own claim
   const { deletedCount } = await Profile.deleteOne(mine);
   if (deletedCount === 0) return "left";
-  // 6. Once more, for a like or a new family that was already under way
-  //    when they were signed out
+  // 6. Once more, as a spare
   await noLikesOf(account._id);
   await deleteEmptyFamilies(account._id);
   return "done";

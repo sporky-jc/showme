@@ -59,7 +59,9 @@ export const claimDueKid = async (now = new Date()): Promise<Kid | null> => {
 export const claimKidOf = async (family: Types.ObjectId, kid: Types.ObjectId, now = new Date()): Promise<Kid | null> => {
   const claimed = await Profile.findOneAndUpdate(
     { _id: kid, role: "kid", classId: family },
-    { $set: { removingSince: now } },
+    // Due now, too: if the account's deletion is called off after this, the
+    // kid's removal still finishes by itself (claimDueKid)
+    { $set: { removingSince: now }, $min: { removeAt: now } },
     { returnDocument: "after", projection: { id: 1 } }
   ).lean();
   return claimed ? { _id: claimed._id, id: claimed.id, classId: family, claimedAt: now } : null;
