@@ -164,7 +164,7 @@ export const OwnerSettingsBody = z
 // go into database queries, so, like a sentence's id, each must be a real id
 // written as text. (A test parent's kids' ids start "test-": see
 // config/kidAccounts.ts.)
-export const FamilyIdParam = z.string().regex(/^[0-9a-f]{24}$/i, { error: "Invalid family id" });
+export const FamilyIdParam = z.string({ error: "Invalid family id" }).regex(/^[0-9a-f]{24}$/i, { error: "Invalid family id" });
 export const KidIdParam = z.string().regex(/^(test-)?kid-[0-9a-f-]{36}$/, { error: "Invalid kid id" });
 
 // PUT and DELETE /Collections/:id/like: the sentence to like or unlike, from
