@@ -143,7 +143,7 @@ export const googleAuth = async (req: Request, res: Response) => {
         }).save();
       } catch (error) {
         // Two first sign-ins at once: the other one saved the profile, and
-        // this save met the unique email. Find that profile by the Google
+        // this save met the unique id or email. Find that profile by the Google
         // id only, never by email: a different account whose email another
         // profile holds finds none here, and fails below, signed in to
         // nobody.

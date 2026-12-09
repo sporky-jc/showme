@@ -74,8 +74,8 @@ export const checkContract = async (say: (line: string) => void = console.log) =
   // has that id, so nobody can sign in as one; it would only be leftover data.
   const placeholders = await Profile.countDocuments({ id: "test" });
   say(`Profiles with the old placeholder id "test": ${placeholders}`);
-  // Also not about the contract: nothing stops two profiles from holding
-  // one id yet. A unique index on `id` can only be built once this is 0.
+  // Also not about the contract: the unique index on `id`
+  // (models/profile.ts) can only be built while this is 0.
   // A count only: an id is a Google account's own id, or a kid's. (Profiles
   // with no id at all count as sharing one.)
   const shared = await Profile.aggregate([

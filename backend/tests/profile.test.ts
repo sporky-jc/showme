@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import Profile, { EMAIL_INDEX, ID_INDEX, OLD_EMAIL_INDEX, prepareProfiles } from "../models/profile.js";
 import { newKidId } from "../config/kidAccounts.js";
 import { isTestAccount } from "../config/testAccounts.js";
@@ -76,6 +76,11 @@ describe("Kid ids", () => {
 });
 
 describe("prepareProfiles (run each time a server starts)", () => {
+  // Some of these take an index off: put it back for whatever runs next
+  afterEach(async () => {
+    await Profile.deleteMany({});
+    await Profile.createIndexes();
+  });
   const indexNames = async () => (await Profile.collection.indexes()).map((index) => index.name);
   // The database as it was before: the old email index, and no roles
   const oldDatabase = async () => {

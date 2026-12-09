@@ -63,6 +63,7 @@ describe("the contract check", () => {
   // stopped two profiles from holding one id. The index can only be built
   // once this count is 0.
   const beforeTheIndex = async () => {
+    await Profile.init();
     await Profile.createIndexes();
     await Profile.collection.dropIndex(ID_INDEX);
   };

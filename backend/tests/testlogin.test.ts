@@ -89,14 +89,31 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
       expect(await Profile.countDocuments({ id: "test-student" })).toBe(1);
     });
 
-    it("makes one account, and signs every one in, when first logins come at once", async () => {
-      await Profile.init(); // the unique id index is built
-      const login = () => request(app).post("/auth/test").send({ secret: pass(), role: "student" });
+    // Two first logins at once: the database refuses the second account
+    // (its id or email is taken), and that login must still get in
+    it("signs in a first login that another first login beat to making the account", async () => {
+      await Profile.init();
+      const real = Profile.findOneAndUpdate.bind(Profile);
+      const upsert = vi.spyOn(Profile, "findOneAndUpdate").mockImplementationOnce(((...args: Parameters<typeof real>) => {
+        // The other login's account lands first; this one then meets it
+        const made = real(...args).then(() => Promise.reject(Object.assign(new Error("E11000 duplicate key"), { code: 11000 })));
+        return made;
+      }) as never);
 
-      const answers = await Promise.all([login(), login(), login(), login()]);
+      const res = await request(app).post("/auth/test").send({ secret: pass(), role: "student" });
+      upsert.mockRestore();
 
-      expect(answers.map((res) => res.status)).toEqual([200, 200, 200, 200]);
+      expect(res.status).toBe(200);
       expect(await Profile.countDocuments({ id: "test-student" })).toBe(1);
+    });
+
+    it("still fails a login on any other database fault", async () => {
+      const upsert = vi.spyOn(Profile, "findOneAndUpdate").mockImplementationOnce((() => Promise.reject(new Error("down"))) as never);
+
+      const res = await request(app).post("/auth/test").send({ secret: pass(), role: "student" });
+      upsert.mockRestore();
+
+      expect(res.status).toBe(500);
     });
 
     it("with fresh: true, deletes the test account's sentences so it starts over at Day 1", async () => {
