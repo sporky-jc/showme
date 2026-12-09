@@ -67,6 +67,7 @@
 #   sign-in needs the address, so not "no-referrer".)
 # - Permissions-Policy: the site never uses the camera, microphone or
 #   location, so no page or frame on it may.
+# The /api answers come from the backend, forwarded: they don't get these.
 # No Content-Security-Policy yet: it needs a test of Google sign-in first.
 [[headers]]
   for = "/*"
