@@ -1,5 +1,4 @@
 import express from "express";
-import cors from "cors";
 import cookieParser from "cookie-parser";
 import routerUrls from "./routes/routes.js";
 import requestLog from "./middlewares/requestLog.js";
@@ -32,7 +31,9 @@ app.use((req, res, next) => {
 // (Outside Cloud Functions, e.g. in tests, these limits apply as well.)
 app.use(express.json({ limit: MAX_BODY_BYTES }));
 app.use(express.urlencoded({ limit: MAX_BODY_BYTES, extended: true }));
-app.use(cors());
+// No cors(): the site calls this API on its own address (Netlify forwards
+// /api here), local dev goes through Vite's proxy, and the worker isn't a
+// browser. So no other site's page is told it may read the answers.
 // Turns the browser's "Cookie: a=1; b=2" header into req.cookies = { a, b }
 app.use(cookieParser());
 

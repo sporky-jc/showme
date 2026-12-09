@@ -44,6 +44,44 @@ describe("/MyPage requires a valid token", () => {
   });
 });
 
+// A page on another site can post a form (or plain text) with the visitor's
+// browser, but not JSON. The login cookie already stays home on such a post
+// in today's browsers; this is the second layer.
+describe("POST and PATCH /MyPage take only JSON", () => {
+  it.each([
+    ["a form", "application/x-www-form-urlencoded", "show=Sneaky&day=1"],
+    ["plain text shaped like JSON", "text/plain", JSON.stringify({ show: "Sneaky", day: 1 })],
+  ])("refuse %s (415) and save nothing", async (_name, type, body) => {
+    const ada = await createUser();
+    const sentence = await createSentence(ada, { show: "Ada's sentence" });
+
+    const post = await request(app).post("/MyPage").set("Cookie", sessionCookie(ada)).set("Content-Type", type).send(body);
+    const patch = await request(app).patch("/MyPage").set("Cookie", sessionCookie(ada)).set("Content-Type", type).send(body);
+
+    expect(post.status).toBe(415);
+    expect(patch.status).toBe(415);
+    expect(await Sentence.countDocuments()).toBe(1);
+    expect((await Sentence.findById(sentence._id).lean())?.show).toBe("Ada's sentence");
+  });
+});
+
+// The site calls the API on its own address (/api), so no other site's page
+// is told it may read the answers
+describe("other sites", () => {
+  it("get no permission to read the API's answers", async () => {
+    const get = await request(app).get("/Gallery").set("Origin", "https://elsewhere.example");
+    const ask = await request(app)
+      .options("/MyPage")
+      .set("Origin", "https://elsewhere.example")
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type");
+
+    expect(get.headers["access-control-allow-origin"]).toBeUndefined();
+    expect(ask.headers["access-control-allow-origin"]).toBeUndefined();
+    expect(ask.headers["access-control-allow-methods"]).toBeUndefined();
+  });
+});
+
 describe("GET /MyPage", () => {
   it("returns only the signed-in user's sentences", async () => {
     const ada = await createUser();
