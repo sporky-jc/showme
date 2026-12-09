@@ -43,12 +43,14 @@ import {
   classesRateLimit,
   decisionsRateLimit,
   likesRateLimit,
+  logoutRateLimit,
   lookRateLimit,
   refresherRateLimit,
   reviewCountRateLimit,
   reviewerSwitchRateLimit,
   reviewTipsRateLimit,
   sentenceWritesRateLimit,
+  signedInRateLimit,
   testLoginRateLimit,
   workerRateLimit,
 } from "../middlewares/rateLimit.js";
@@ -91,7 +93,7 @@ router.post("/auth/device", classCodesOn, fromSite, classesRateLimit, auth, kidO
 router.post("/auth/device/forget", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, forgetDevice);
 
 // Route for create/update/fetch user sentences
-router.get("/MyPage", auth, getUserSentences);
+router.get("/MyPage", signedInRateLimit, auth, getUserSentences);
 // Saving a sentence is limited per user (see middlewares/rateLimit.ts): each
 // save is sent to the AI reviewer. A grown-up who signed up can't save one
 // (middlewares/writer.ts).
@@ -103,17 +105,17 @@ router.put("/MyPage/:id/look", lookRateLimit, auth, setSentenceLook);
 // // Route for fetching Tell sentences
 // router.get("/Login", getTellSentences);
 // Route for getting user info
-router.get("/Login", auth, getUserInfo);
+router.get("/Login", signedInRateLimit, auth, getUserInfo);
 // The student has seen a refresher, so it won't open by itself again
 router.put("/Login/refreshers/:technique", refresherRateLimit, auth, markRefresherSeen);
 
-// Route for logging out user
-router.post("/Logout", logoutUser);
+// Route for logging out user (its own count: see middlewares/rateLimit.ts)
+router.post("/Logout", logoutRateLimit, logoutUser);
 
 // Route for getting sentences awaiting approval
-router.get("/Admin", auth, admin, getPendingApprovalSentences);
+router.get("/Admin", signedInRateLimit, auth, admin, getPendingApprovalSentences);
 // Route for updating status on sentences awaiting approval
-router.patch("/Admin", auth, admin, updatePendingApprovalSentences);
+router.patch("/Admin", signedInRateLimit, auth, admin, updatePendingApprovalSentences);
 // The sentences approved or sent back most recently, and taking one of those
 // decisions back (out of the gallery, or no longer sent back), so it waits
 // for review again. Protected like the decisions themselves, and limited

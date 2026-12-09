@@ -6,6 +6,7 @@ import {
   classesRateLimitStore,
   decisionsRateLimitStore,
   likesRateLimitStore,
+  logoutRateLimitStore,
   lookRateLimitStore,
   refresherRateLimitStore,
   reviewCountRateLimitStore,
@@ -13,6 +14,7 @@ import {
   reviewTipsRateLimitStore,
   sentenceWritesPerDayStore,
   sentenceWritesPerMinuteStore,
+  signedInRateLimitStore,
   testLoginRateLimitStore,
   workerRateLimitStore,
 } from "../middlewares/rateLimit.js";
@@ -50,6 +52,8 @@ afterEach(async () => {
   await reviewerSwitchRateLimitStore.resetAll();
   await testLoginRateLimitStore.resetAll();
   await workerRateLimitStore.resetAll();
+  await signedInRateLimitStore.resetAll();
+  await logoutRateLimitStore.resetAll();
 });
 
 afterAll(async () => {
