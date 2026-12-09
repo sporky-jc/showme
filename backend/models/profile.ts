@@ -121,6 +121,11 @@ const profileSchema = new mongoose.Schema({
   // still that (controllers/kidLogin.ts).
   // Only ever a number or missing, never null.
   forgets: { type: Number },
+  // Removing a kid (controllers/removeKid.ts): when their grown-up's
+  // "Remove" is due, 7 days after the press, and when a run of the timed
+  // step took the removal up. Once taken up it only goes forward.
+  removeAt: { type: Date },
+  removingSince: { type: Date },
   // Written into every login token. Logging out adds 1, so every token
   // issued before that (including stolen copies) stops matching.
   tokenVersion: {

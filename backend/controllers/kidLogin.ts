@@ -558,8 +558,9 @@ export const numberLogin = async (req: Request, res: Response) => {
     const used = await Class.findOneAndUpdate({ _id: family._id, "number.hash": hash }, { $unset: { number: 1 } }).lean();
     if (!used?.number) return refuse();
 
-    // The kids it was for, if they are still kids of this family
-    const kids = await Profile.find({ id: { $in: used.number.kidIds }, role: "kid", classId: family._id }).lean();
+    // The kids it was for, if they are still kids of this family (and not
+    // being removed, controllers/removeKid.ts)
+    const kids = await Profile.find({ id: { $in: used.number.kidIds }, role: "kid", classId: family._id, removingSince: { $exists: false } }).lean();
     if (kids.length === 0) return refuse();
     // Paused since the first look: nobody gets in, no device is remembered
     if (await isPaused(family._id)) return body.data.code ? refusePaused(res) : refuse();

@@ -465,13 +465,22 @@ const reviewCountsFor = async (adminId: string | undefined) => waitingCounts(awa
 // The same two counts for any set of waiting sentences (the paused
 // families' list counts each family's hidden ones, controllers/pauseFamily.ts)
 export const waitingCounts = async (filter: object) => {
-  const queue = await Sentence.find(filter, { _id: 1, tell: 1, show: 1 }).lean<
-    { _id: Types.ObjectId; tell: string; show: string }[]
-  >();
+  const queue = await Sentence.find(filter, { _id: 1, tell: 1, show: 1 }).lean<Waiting[]>();
   if (queue.length === 0) return { checkIn: 0, waiting: 0 };
-  if ((await readSuggestionSource()).now === "line") {
-    const fromLine = await lineSuggestionsFor(queue);
-    return { checkIn: [...fromLine.values()].filter((s) => s.reasons.includes("worrying")).length, waiting: queue.length };
+  const fromLine = (await readSuggestionSource()).now === "line";
+  return { checkIn: (await worryingAmong(queue, fromLine)).size, waiting: queue.length };
+};
+
+type Waiting = { _id: Types.ObjectId; tell: string; show: string };
+
+// Which of these waiting sentences are held as worrying for the words they
+// hold now, going by the review line's records or by the saved suggestions.
+// (Removing a kid asks both: controllers/removeKid.ts.)
+export const worryingAmong = async (queue: Waiting[], fromLine: boolean) => {
+  if (queue.length === 0) return new Set<string>();
+  if (fromLine) {
+    const suggestions = await lineSuggestionsFor(queue);
+    return new Set([...suggestions].filter(([, s]) => s.reasons.includes("worrying")).map(([id]) => id));
   }
   const worrying = await ReviewSuggestion.find(
     { sentence: { $in: queue.map((s) => s._id) }, reasons: { $eq: "worrying" } },
@@ -479,10 +488,7 @@ export const waitingCounts = async (filter: object) => {
   ).lean<{ sentence: Types.ObjectId; show: string }[]>();
   // A suggestion about words the student has since changed doesn't count
   const current = new Set(queue.map((s) => `${String(s._id)} ${s.show}`));
-  return {
-    checkIn: worrying.filter((s) => current.has(`${String(s.sentence)} ${s.show}`)).length,
-    waiting: queue.length,
-  };
+  return new Set(worrying.filter((s) => current.has(`${String(s.sentence)} ${s.show}`)).map((s) => String(s.sentence)));
 };
 
 // Route for the badge on the Teacher link (admins only)
