@@ -536,6 +536,18 @@ describe("a device that knows a kid", () => {
     expect((await tap(device)).status).toBe(200);
   });
 
+  it("lets a kid the full device already knows say yes again, for one fresh key", async () => {
+    const { family } = await setUp();
+    const device = await moreKids(family, MAX_DEVICE_KIDS - 1, await knownDevice());
+
+    const again = await knownDevice(OTTER, "frog map tent", device);
+
+    expect(entriesIn(again)).toHaveLength(MAX_DEVICE_KIDS);
+    expect((await stored()).devices).toHaveLength(1);
+    expect((await tap(device)).status).toBe(401);
+    expect((await tap(again)).status).toBe(200);
+  });
+
   it("doesn't count a name a tap no longer works for, and takes it out of the cookie", async () => {
     const { family } = await setUp();
     const device = await moreKids(family, MAX_DEVICE_KIDS - 1, await knownDevice());
@@ -576,6 +588,21 @@ describe("a device that knows a kid", () => {
     expect(devices.filter((device) => device.by === "grownUp")).toHaveLength(1);
     expect((await tap(grownUps)).status).toBe(200);
     expect((await tap(kids)).status).toBe(401);
+  });
+
+  it("takes the oldest kid-made one from the middle of the list, and keeps the order of the rest", async () => {
+    await setUp();
+    for (let n = 0; n < MAX_KID_DEVICES; n++) await knownDevice();
+    // A grown-up's, a grown-up's, a kid's, a grown-up's, then kids'
+    const before = (await stored()).devices;
+    const grownUps = [0, 1, 3].map((at) => before[at].keyHash);
+    await madeByGrownUp({ "each.keyHash": { $in: grownUps } });
+
+    await knownDevice();
+
+    const after = (await stored()).devices.map((device) => device.keyHash);
+    expect(after.slice(0, MAX_KID_DEVICES - 1)).toEqual(before.map((device) => device.keyHash).filter((_, at) => at !== 2));
+    expect(after).toHaveLength(MAX_KID_DEVICES);
   });
 
   it("adds nothing, and leaves the cookie alone, when every place is a grown-up's", async () => {
