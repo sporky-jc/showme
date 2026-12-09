@@ -278,6 +278,8 @@ describe("My kids", () => {
     renderKids(undefined, "offline");
 
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    // A press on blank page while it asks: focus is on nothing
+    (document.activeElement as HTMLElement).blur();
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus());
     expect(screen.getByRole("alert")).toHaveTextContent(NO_ANSWER);
