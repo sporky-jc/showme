@@ -22,7 +22,8 @@ if (!databaseAccess) {
 }
 
 try {
-  await mongoose.connect(databaseAccess, { dbName: process.env.DATABASE_NAME });
+  // Read only: the models must not build their indexes here
+  await mongoose.connect(databaseAccess, { dbName: process.env.DATABASE_NAME, autoIndex: false, autoCreate: false });
   console.log(`Checking database "${mongoose.connection.name}" (read only).`);
   if (!(await checkContract())) process.exitCode = 1;
 } catch (error) {

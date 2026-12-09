@@ -213,14 +213,21 @@ export const testLogin = async (req: Request, res: Response) => {
     // login sets which refreshers it has seen: all of them, so none opens by
     // itself over a test's page, unless the test asks for a student new to
     // them (refreshers: "new"), to test the first one opening.
-    const user = await Profile.findOneAndUpdate(
-      { id: account.id },
-      {
-        $setOnInsert: account,
-        $set: { seenRefreshers: refreshers === "new" ? [] : [...TECHNIQUES] },
-      },
-      { upsert: true, returnDocument: "after" }
-    );
+    const signedIn = () =>
+      Profile.findOneAndUpdate(
+        { id: account.id },
+        {
+          $setOnInsert: account,
+          $set: { seenRefreshers: refreshers === "new" ? [] : [...TECHNIQUES] },
+        },
+        { upsert: true, returnDocument: "after" }
+      );
+    // Two first logins at once: the other one made the account, and this
+    // one met its id or email. A second go finds the account.
+    const user = await signedIn().catch((error: unknown) => {
+      if ((error as { code?: number }).code !== 11000) throw error;
+      return signedIn();
+    });
 
     startSession(res, user);
   } catch (error) {

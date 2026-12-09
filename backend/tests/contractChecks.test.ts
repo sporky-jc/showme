@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import Profile from "../models/profile.js";
+import Profile, { ID_INDEX } from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import { checkContract } from "../scripts/contractChecks.js";
 import { createSentence, createUser } from "./helpers.js";
@@ -59,9 +59,17 @@ describe("the contract check", () => {
     expect(said).not.toContain("sixth");
   });
 
-  // Nothing in the database stops two profiles from holding one id yet. A
-  // unique index can only be built once this count is 0.
+  // A database from before the id index (models/profile.ts), where nothing
+  // stopped two profiles from holding one id. The index can only be built
+  // once this count is 0.
+  const beforeTheIndex = async () => {
+    await Profile.init();
+    await Profile.createIndexes();
+    await Profile.collection.dropIndex(ID_INDEX);
+  };
+
   it("counts the ids more than one profile holds, without printing them", async () => {
+    await beforeTheIndex();
     const ada = await createUser();
     await createUser({ id: "google-user-2", email: "bea@example.com" });
     await Profile.collection.insertOne({ id: ada.id, firstName: "Twin", role: "googleStudent" });
@@ -74,6 +82,7 @@ describe("the contract check", () => {
   });
 
   it("counts profiles with no id at all as sharing one", async () => {
+    await beforeTheIndex();
     await createUser();
     await Profile.collection.insertOne({ firstName: "Nobody", role: "googleStudent" });
     await Profile.collection.insertOne({ firstName: "No one", role: "googleStudent", id: null });

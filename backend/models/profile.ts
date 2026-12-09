@@ -18,6 +18,9 @@ export const EMAIL_INDEX = "email_when_set";
 // The index it replaces (see prepareProfiles): it counted a missing email as
 // an email too, so only one profile could have had none.
 export const OLD_EMAIL_INDEX = "email_1";
+// The index that keeps two profiles from having the same id, and finds a
+// profile by its id without reading them all
+export const ID_INDEX = "id_one_each";
 
 // User profile Schema
 const profileSchema = new mongoose.Schema({
@@ -27,6 +30,7 @@ const profileSchema = new mongoose.Schema({
   id: {
     type: String,
     required: true,
+    index: { name: ID_INDEX, unique: true },
   },
   // A grown-up who signs up has none: only their Google account id and
   // email are kept (controllers/auth.ts). Everyone else has one.
@@ -133,18 +137,22 @@ export type ProfileFields = mongoose.InferSchemaType<typeof profileSchema>;
 // Run once each time a server starts, after it connects (index.ts). Safe to
 // run again and again, and by several servers at once.
 export const prepareProfiles = async () => {
+  // Profiles from before roles: teachers are grown-ups, everyone else is a
+  // student who signs in with Google. Only fills in a missing role. First,
+  // so roles never wait on an index.
+  await Profile.updateMany({ role: { $exists: false }, isAdmin: true }, { $set: { role: "grownUp" } });
+  await Profile.updateMany({ role: { $exists: false } }, { $set: { role: "googleStudent" } });
+
   // Swap the old email index for the new one. The new one first, so emails
   // stay checked the whole time; a database too old to hold both at once
   // refuses that, so it's built again once the old one is gone.
   await Profile.createIndexes().catch(() => {});
   // (Another server may drop it first: then there's nothing left to drop)
   await Profile.collection.dropIndex(OLD_EMAIL_INDEX).catch(() => {});
+  // Builds what is still missing, the id index too. If one can't be built
+  // (two profiles with one id), the others still are, and this throws: the
+  // server logs it and goes on (index.ts).
   await Profile.createIndexes();
-
-  // Profiles from before roles: teachers are grown-ups, everyone else is a
-  // student who signs in with Google. Only fills in a missing role.
-  await Profile.updateMany({ role: { $exists: false }, isAdmin: true }, { $set: { role: "grownUp" } });
-  await Profile.updateMany({ role: { $exists: false } }, { $set: { role: "googleStudent" } });
 };
 
 export default Profile;
