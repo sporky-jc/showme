@@ -303,8 +303,12 @@ export const tapName = async (req: Request, res: Response) => {
 //   and leave the cookie.)
 // - On the kid's own list, the new entry only ever pushes off the oldest
 //   entry a kid made. A list full of a grown-up's entries takes no more.
+// And never after a "Forget me on this computer" that came later than the
+// kid's session: the sign-in after it can again.
 // Answers "added", "kept" (nothing changed) or "refused" (nothing changed).
-const kidKnowsDevice = async (req: Request, res: Response, kidId: string, sessionVersion: number) => {
+const kidKnowsDevice = async (req: Request, res: Response, kidId: string, session: { v?: number; f?: number } | null) => {
+  const sessionVersion = session?.v ?? 0;
+  const sessionForgets = session?.f ?? 0;
   const before = cookieEntries(req);
   const profiles = await Profile.find({ id: { $in: [kidId, ...before.map((entry) => entry.id)] }, role: "kid" }, { id: 1, devices: 1 }).lean();
   const live = before.filter((entry) => {
@@ -341,6 +345,9 @@ const kidKnowsDevice = async (req: Request, res: Response, kidId: string, sessio
       id: kidId,
       role: "kid",
       tokenVersion: sessionVersion === 0 ? { $in: [0, null] } : sessionVersion,
+      // No "Forget me" took a device off since this session started: a
+      // session from before one (a copy of its cookie, say) adds nothing
+      forgets: sessionForgets === 0 ? { $in: [0, null] } : sessionForgets,
       // Room for one more: not every place is a grown-up's
       $expr: { $lt: [grownUps, MAX_KID_DEVICES] },
     },
@@ -389,7 +396,7 @@ const kidKnowsDevice = async (req: Request, res: Response, kidId: string, sessio
 // POST /auth/device: the signed-in kid said "Yes, it's ours"
 export const rememberDevice = async (req: Request, res: Response) => {
   try {
-    const outcome = await kidKnowsDevice(req, res, req.userId!, readSession(req)?.v ?? 0);
+    const outcome = await kidKnowsDevice(req, res, req.userId!, readSession(req));
     if (outcome === "refused") return res.status(401).json({ message: "Unauthorized" });
     res.status(200).json({ message: "This computer knows you now" });
   } catch (error) {
@@ -399,13 +406,20 @@ export const rememberDevice = async (req: Request, res: Response) => {
 
 // POST /auth/device/forget: "Forget me on this computer". Only the kid who
 // is signed in, and only this device: its key comes off their list, they
-// come out of its cookie, and its session ends.
+// come out of its cookie, and its session's cookie is cleared. A copy of
+// that session lasts out its hour, but can't make a device known again.
 export const forgetDevice = async (req: Request, res: Response) => {
   try {
     const entries = cookieEntries(req);
     const mine = entries.find((entry) => entry.id === req.userId);
     if (mine) {
-      await Profile.updateOne({ id: req.userId, role: "kid" }, { $pull: { devices: { keyHash: hashOf(mine.key) } } });
+      // The count goes up only when a device really came off, in the same
+      // update: sessions from before it can't make a device known again
+      const keyHash = hashOf(mine.key);
+      await Profile.updateOne(
+        { id: req.userId, role: "kid", "devices.keyHash": keyHash },
+        { $pull: { devices: { keyHash } }, $inc: { forgets: 1 } }
+      );
     }
     setCookieEntries(res, entries.filter((entry) => entry.id !== req.userId));
     res.clearCookie(SESSION_COOKIE, sessionCookieOptions);

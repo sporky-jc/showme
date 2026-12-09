@@ -740,6 +740,87 @@ describe("Forget me on this computer", () => {
   });
 });
 
+// "Forget me" takes the device off the kid's list. A session from before it
+// (a copy of its cookie, say) must not be able to put a device back.
+describe("Yes, it's ours, after Forget me on this computer", () => {
+  const yes = (session: string, device = "") => request(app).post("/auth/device").set("Cookie", [session, device].filter(Boolean).join("; ")).send({});
+  const forget = (session: string, device: string) => request(app).post("/auth/device/forget").set("Cookie", `${session}; ${device}`).send({});
+
+  it("is refused for a session from before it, and adds nothing", async () => {
+    await setUp();
+    const device = await knownDevice();
+    const session = sessionOf(await tap(device));
+
+    await forget(session, device);
+    const res = await yes(session);
+
+    expect(res.status).toBe(401);
+    expect(cookieOf(res, DEVICE_COOKIE)).toBeUndefined();
+    expect((await stored()).devices).toEqual([]);
+    // The old session still reads and writes for its hour, as a kid's log-out leaves it
+    expect((await request(app).get("/MyPage").set("Cookie", session)).status).toBe(200);
+  });
+
+  it("works for a sign-in after it, even in the same second", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: START });
+    await setUp();
+    const device = await knownDevice();
+    await forget(sessionOf(await tap(device)), device);
+
+    const res = await yes(sessionOf(await signIn("frog map tent")));
+
+    expect(res.status).toBe(200);
+    // A tap carries the new count too: its session can say yes on another device
+    const tapped = await tap(cookieOf(res, DEVICE_COOKIE)!);
+    expect(tapped.status).toBe(200);
+    expect((await yes(sessionOf(tapped))).status).toBe(200);
+  });
+
+  it("holds the kid's other signed-in devices back only until their next sign-in", async () => {
+    await setUp();
+    const device = await knownDevice();
+    const elsewhere = sessionOf(await signIn("frog map tent"));
+
+    await forget(sessionOf(await tap(device)), device);
+
+    expect((await yes(elsewhere)).status).toBe(401);
+    expect((await yes(sessionOf(await signIn("frog map tent")))).status).toBe(200);
+  });
+
+  it("changes nothing when this device never knew the kid", async () => {
+    await setUp();
+    const elsewhere = sessionOf(await signIn("frog map tent"));
+    const here = sessionOf(await signIn("frog map tent"));
+
+    const res = await request(app).post("/auth/device/forget").set("Cookie", here).send({});
+
+    expect(res.status).toBe(200);
+    expect((await yes(elsewhere)).status).toBe(200);
+  });
+
+  it("changes nothing when this device's key is on no list", async () => {
+    await setUp();
+    const device = await knownDevice();
+    const elsewhere = sessionOf(await signIn("frog map tent"));
+    const here = sessionOf(await tap(device));
+    await Profile.collection.updateOne({ id: OTTER }, { $set: { devices: [] } });
+
+    const res = await forget(here, device);
+
+    expect(res.status).toBe(200);
+    expect((await stored()).forgets).toBeUndefined();
+    expect((await yes(elsewhere)).status).toBe(200);
+  });
+
+  it("counts a session and a profile from before this count as 0", async () => {
+    await setUp();
+    await Profile.collection.updateOne({ id: OTTER }, { $unset: { forgets: "" } });
+    const old = `session=${jwt.sign({ id: OTTER, v: 0 }, jwtSecret(), { expiresIn: 3600 })}`;
+
+    expect((await yes(old)).status).toBe(200);
+  });
+});
+
 describe("device requests that aren't the site's own", () => {
   it("are refused, and change nothing", async () => {
     await setUp();
