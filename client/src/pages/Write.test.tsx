@@ -1080,6 +1080,8 @@ describe("Write, for a kid", () => {
       expect(group.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(said()).toBeEmptyDOMElement();
       expect(field).not.toHaveFocus();
+      // Someone who jumps straight to the box hears the line too
+      expect(field).toHaveAccessibleDescription(new RegExp(`^${NAME} \\d+ words`));
     });
 
     it("keeps the words on Keep these words", async () => {
@@ -1090,7 +1092,11 @@ describe("Write, for a kid", () => {
       expect(field).toHaveValue("My edit, not sent");
       expect(field).toHaveFocus();
       expect(said()).toHaveTextContent("These words stay.");
-      expect(window.sessionStorage.getItem(EDIT)).toBe("My edit, not sent");
+      // New letters go on the end, and the line heard is then taken back
+      await userEvent.keyboard("!");
+      expect(field).toHaveValue("My edit, not sent!");
+      expect(said()).toBeEmptyDOMElement();
+      expect(window.sessionStorage.getItem(EDIT)).toBe("My edit, not sent!");
     });
 
     it("puts the saved sentence in the box on Start from my saved sentence", async () => {
@@ -1106,6 +1112,18 @@ describe("Write, for a kid", () => {
       expect(window.localStorage.getItem(EDIT)).toBeNull();
     });
 
+    it("leaves Scribbles' line for a sent-back sentence as it was, on Start from my saved sentence", async () => {
+      window.sessionStorage.setItem(EDIT, "My edit, not sent");
+      renderWrite({ student: otter, route: "/Write/s1", mine: [{ ...shows(1)[0], toRedo: true }] });
+      await box();
+      const before = bubble().textContent;
+
+      await userEvent.click(screen.getByRole("button", { name: "Start from my saved sentence" }));
+
+      expect(await box()).toHaveValue("Show 1");
+      expect(bubble().textContent).toBe(before);
+    });
+
     it("takes the first key press as keeping the words", async () => {
       const field = await openEdit();
       await userEvent.type(field, "!");
@@ -1117,6 +1135,7 @@ describe("Write, for a kid", () => {
 
     it.each([
       ["the words are the saved sentence", "  Show 1 "],
+      ["the box was left empty", "  "],
       ["nothing was left", null],
     ])("says nothing when %s, and typing never makes it appear", async (_name, left) => {
       const field = await openEdit(left);
@@ -1124,6 +1143,7 @@ describe("Write, for a kid", () => {
 
       await userEvent.type(field, " and more");
       expect(window.sessionStorage.getItem(EDIT)).toContain("and more");
+      expect(field).toHaveAccessibleDescription(/^\d+ words/);
       expect(notice()).not.toBeInTheDocument();
     });
 

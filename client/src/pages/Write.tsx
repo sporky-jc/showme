@@ -199,6 +199,13 @@ function WriteSentence({ id }: { id: string | undefined }) {
     if (sent) sentHeading.current?.focus();
   }, [sent]);
 
+  // When the notice above the box goes (a pick, or the first key), the page
+  // slides up: keep the box on the screen
+  const touched = typed !== null || leftWords !== null;
+  useEffect(() => {
+    if (touched) showBox.current?.scrollIntoView?.({ block: "nearest" });
+  }, [touched]);
+
   if (!signedIn) {
     return (
       <div className="paper-write">
@@ -333,7 +340,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // sentence: say so, until the kid picks or types. Typing never brings it
   // up: `typed` is null only until the first key press.
   const openedOnLeftWords =
-    editing && typed === null && leftWords === null && draft !== null && draft.trim() !== editing.show.trim();
+    editing && typed === null && leftWords === null && draft !== null && draft.trim() !== "" && draft.trim() !== editing.show.trim();
   const words = countWords(text);
   const charactersLeft = MAX_LENGTH - text.length;
   const cheer =
@@ -501,7 +508,9 @@ function WriteSentence({ id }: { id: string | undefined }) {
                     className="paper-btn"
                     onClick={() => {
                       setLeftWords("kept");
+                      // Go on from the end of the kept words
                       showBox.current?.focus();
+                      showBox.current?.setSelectionRange(text.length, text.length);
                     }}
                   >
                     Keep these words
@@ -510,7 +519,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
                     type="button"
                     className="paper-btn"
                     onClick={() => {
-                      setTyped(editing.show);
+                      // With the kept words gone, the box shows the saved sentence
                       keepDraft(draftBox, null);
                       setLeftWords("saved");
                       showBox.current?.focus();
@@ -534,10 +543,11 @@ function WriteSentence({ id }: { id: string | undefined }) {
               rows={4}
               value={text}
               placeholder="Don't just tell me, instead SHOW ME!"
-              aria-describedby="show-count"
+              aria-describedby={openedOnLeftWords ? "show-left show-count" : "show-count"}
               maxLength={MAX_LENGTH}
               onChange={(event) => {
                 setTyped(event.target.value);
+                setLeftWords(null);
                 keepDraft(draftBox, event.target.value, ourDevice);
                 setAsking(false);
               }}
