@@ -240,12 +240,6 @@ const knowKids = async (
   return added;
 };
 
-// One kid ("Yes, it's ours"). Answers whether the device was added.
-// One kid ("Yes, it's ours"), at the token version their session was
-// checked against. Answers whether the device was added.
-export const knowKid = async (req: Request, res: Response, kid: { id: string }, by: Device["by"], sessionVersion: number) =>
-  (await knowKids(req, res, [{ id: kid.id, tokenVersion: sessionVersion }], by)).size === 1;
-
 // GET /auth/device: the kids this device knows, by name. Only ones a tap
 // would work for.
 export const deviceKids = async (req: Request, res: Response) => {
@@ -301,11 +295,102 @@ export const tapName = async (req: Request, res: Response) => {
   }
 };
 
+// A kid's own "Yes, it's ours" never undoes a grown-up's choice about a
+// device (a grown-up's entry lasts a year, a kid's 30 days):
+// - On a device a grown-up set up for this kid, it changes nothing.
+// - On a device that already knows the most kids it can, it is refused:
+//   nobody is pushed out. (Names a tap no longer works for don't count,
+//   and leave the cookie.)
+// - On the kid's own list, the new entry only ever pushes off the oldest
+//   entry a kid made. A list full of a grown-up's entries takes no more.
+// Answers "added", "kept" (nothing changed) or "refused" (nothing changed).
+const kidKnowsDevice = async (req: Request, res: Response, kidId: string, sessionVersion: number) => {
+  const before = cookieEntries(req);
+  const profiles = await Profile.find({ id: { $in: [kidId, ...before.map((entry) => entry.id)] }, role: "kid" }, { id: 1, devices: 1 }).lean();
+  const live = before.filter((entry) => {
+    const kid = profiles.find((each) => each.id === entry.id);
+    return kid && deviceEntry(req, kid);
+  });
+  const me = profiles.find((kid) => kid.id === kidId);
+  const mine = me ? deviceEntry(req, me) : undefined;
+  if (mine?.by === "grownUp") return "kept" as const;
+  const others = live.filter((entry) => entry.id !== kidId);
+  if (others.length >= MAX_DEVICE_KIDS) return "refused" as const;
+
+  const fresh = { id: kidId, key: randomBytes(32).toString("base64url") };
+  const oldKey = before.find((entry) => entry.id === kidId)?.key;
+  const now = new Date();
+  // One update, so two at once can't pass the cap or drop a grown-up's
+  // entry, and a "Sign out on every device" that lands first wins. What
+  // stays: entries that still last, without this device's old one (never a
+  // grown-up's). When the list is full, the oldest kid-made entry goes.
+  const lasting = {
+    $filter: {
+      input: { $ifNull: ["$devices", []] },
+      cond: {
+        $and: [
+          { $gt: ["$$this.until", now] },
+          { $or: [{ $eq: ["$$this.by", "grownUp"] }, { $ne: ["$$this.keyHash", oldKey ? hashOf(oldKey) : ""] }] },
+        ],
+      },
+    },
+  };
+  const grownUps = { $size: { $filter: { input: lasting, cond: { $eq: ["$$this.by", "grownUp"] } } } };
+  const pushed = await Profile.updateOne(
+    {
+      id: kidId,
+      role: "kid",
+      tokenVersion: sessionVersion === 0 ? { $in: [0, null] } : sessionVersion,
+      // Room for one more: not every place is a grown-up's
+      $expr: { $lt: [grownUps, MAX_KID_DEVICES] },
+    },
+    [
+      {
+        $set: {
+          devices: {
+            $let: {
+              vars: { lasting },
+              in: {
+                $let: {
+                  vars: { oldestKids: { $indexOfArray: [{ $map: { input: "$$lasting", in: "$$this.by" } }, "kid"] } },
+                  in: {
+                    $concatArrays: [
+                      {
+                        $cond: [
+                          { $lt: [{ $size: "$$lasting" }, MAX_KID_DEVICES] },
+                          "$$lasting",
+                          {
+                            $map: {
+                              input: {
+                                $filter: { input: { $range: [0, { $size: "$$lasting" }] }, cond: { $ne: ["$$this", "$$oldestKids"] } },
+                              },
+                              in: { $arrayElemAt: ["$$lasting", "$$this"] },
+                            },
+                          },
+                        ],
+                      },
+                      [{ keyHash: hashOf(fresh.key), until: lastsUntil("kid"), by: "kid" }],
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
+    { updatePipeline: true }
+  );
+  if (pushed.matchedCount !== 1) return "refused" as const;
+  setCookieEntries(res, [fresh, ...others]);
+  return "added" as const;
+};
+
 // POST /auth/device: the signed-in kid said "Yes, it's ours"
 export const rememberDevice = async (req: Request, res: Response) => {
   try {
-    const added = await knowKid(req, res, { id: req.userId! }, "kid", readSession(req)?.v ?? 0);
-    if (!added) return res.status(401).json({ message: "Unauthorized" });
+    const outcome = await kidKnowsDevice(req, res, req.userId!, readSession(req)?.v ?? 0);
+    if (outcome === "refused") return res.status(401).json({ message: "Unauthorized" });
     res.status(200).json({ message: "This computer knows you now" });
   } catch (error) {
     failed(res, error);

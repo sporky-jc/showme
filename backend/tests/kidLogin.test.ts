@@ -4,6 +4,7 @@ import app from "../app.js";
 import Class from "../models/class.js";
 import Profile from "../models/profile.js";
 import jwt from "jsonwebtoken";
+import type { Types } from "mongoose";
 import { DEVICE_COOKIE, MAX_DEVICE_KIDS, MAX_KID_DEVICES, jwtSecret } from "../config/session.js";
 import {
   LONGEST_KNOWN_WAIT_SECONDS,
@@ -502,27 +503,123 @@ describe("a device that knows a kid", () => {
     expect(LONGEST_KNOWN_WAIT_SECONDS).toBe(300);
   });
 
-  it(`knows ${MAX_DEVICE_KIDS} kids at most, and the one it drops is dropped from that kid's list too`, async () => {
-    const { family } = await setUp();
-    let device = await knownDevice();
-    for (let n = 0; n < MAX_DEVICE_KIDS; n++) {
+  // A kid's own "Yes, it's ours" pushes nobody out: a grown-up may have set
+  // the device up for those kids. (A grown-up's number still drops the
+  // oldest: grownUpNumber.test.ts.)
+  const moreKids = async (family: { _id: Types.ObjectId }, count: number, device: string) => {
+    for (let n = 0; n < count; n++) {
       const id = `kid-0000000${n}-0000-0000-0000-000000000000`;
       await Profile.create({ id, firstName: `Kid ${n}`, role: "kid", classId: family._id, secret: "red fox den" });
       device = await knownDevice(id, "red fox den", device);
     }
+    return device;
+  };
+  const NINTH = "kid-99999999-0000-0000-0000-000000000000";
+  const ninthSaysYes = async (family: { _id: Types.ObjectId }, device: string) => {
+    await Profile.create({ id: NINTH, firstName: "Kid 9", role: "kid", classId: family._id, secret: "red fox den" });
+    const session = sessionOf(await signIn("red fox den", NINTH));
+    return request(app).post("/auth/device").set("Cookie", `${session}; ${device}`).send({});
+  };
 
-    expect(entriesIn(device)).toHaveLength(MAX_DEVICE_KIDS);
-    expect((await names(device)).body.kids.map((kid: { name: string }) => kid.name)).not.toContain("Brave Otter");
-    expect((await stored()).devices).toEqual([]);
+  it(`knows ${MAX_DEVICE_KIDS} kids at most: one more kid's yes is refused, and all ${MAX_DEVICE_KIDS} stay`, async () => {
+    const { family } = await setUp();
+    const device = await moreKids(family, MAX_DEVICE_KIDS - 1, await knownDevice());
+
+    const res = await ninthSaysYes(family, device);
+
+    expect(res.status).toBe(401);
+    expect(cookieOf(res, DEVICE_COOKIE)).toBeUndefined();
+    expect((await Profile.findOne({ id: NINTH }).lean())?.devices).toEqual([]);
+    const known = (await names(device)).body.kids.map((kid: { name: string }) => kid.name);
+    expect(known).toHaveLength(MAX_DEVICE_KIDS);
+    expect(known).toContain("Brave Otter");
+    expect((await tap(device)).status).toBe(200);
   });
 
-  it(`is one of ${MAX_KID_DEVICES} at most for a kid: the oldest goes`, async () => {
+  it("doesn't count a name a tap no longer works for, and takes it out of the cookie", async () => {
+    const { family } = await setUp();
+    const device = await moreKids(family, MAX_DEVICE_KIDS - 1, await knownDevice());
+    // "Sign out on every device" for the first kid
+    await Profile.updateOne({ id: OTTER }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
+
+    const res = await ninthSaysYes(family, device);
+
+    expect(res.status).toBe(200);
+    const after = cookieOf(res, DEVICE_COOKIE)!;
+    expect(entriesIn(after)).toHaveLength(MAX_DEVICE_KIDS);
+    expect(JSON.stringify(entriesIn(after))).not.toContain(OTTER);
+    expect((await tap(after, NINTH)).status).toBe(200);
+  });
+
+  it(`is one of ${MAX_KID_DEVICES} at most for a kid: the oldest one a kid made goes`, async () => {
     await setUp();
     const first = await knownDevice();
     for (let n = 0; n < MAX_KID_DEVICES; n++) await knownDevice();
 
     expect((await stored()).devices).toHaveLength(MAX_KID_DEVICES);
     expect((await tap(first)).status).toBe(401);
+  });
+
+  // A grown-up's "Yes, it's ours" lasts a year; a kid's lasts 30 days
+  const madeByGrownUp = (filter: object = {}) =>
+    Profile.updateOne({ id: OTTER }, { $set: { "devices.$[each].by": "grownUp" } }, { arrayFilters: [{ "each.keyHash": { $exists: true }, ...filter }] });
+
+  it("never pushes off a device a grown-up set up, however many the kid adds", async () => {
+    await setUp();
+    const grownUps = await knownDevice();
+    await madeByGrownUp();
+    const kids = await knownDevice();
+    for (let n = 0; n < MAX_KID_DEVICES; n++) await knownDevice();
+
+    const { devices } = await stored();
+    expect(devices).toHaveLength(MAX_KID_DEVICES);
+    expect(devices.filter((device) => device.by === "grownUp")).toHaveLength(1);
+    expect((await tap(grownUps)).status).toBe(200);
+    expect((await tap(kids)).status).toBe(401);
+  });
+
+  it("adds nothing, and leaves the cookie alone, when every place is a grown-up's", async () => {
+    await setUp();
+    for (let n = 0; n < MAX_KID_DEVICES; n++) await knownDevice();
+    await madeByGrownUp();
+    const before = (await stored()).devices;
+
+    const session = sessionOf(await signIn("frog map tent"));
+    const res = await request(app).post("/auth/device").set("Cookie", session).send({});
+
+    expect(res.status).toBe(401);
+    expect(cookieOf(res, DEVICE_COOKIE)).toBeUndefined();
+    expect((await stored()).devices).toEqual(before);
+  });
+
+  it("changes nothing on a device a grown-up set up for this kid", async () => {
+    await setUp();
+    const device = await knownDevice();
+    await madeByGrownUp();
+    const before = (await stored()).devices;
+
+    const session = sessionOf(await signIn("frog map tent"));
+    const res = await request(app).post("/auth/device").set("Cookie", `${session}; ${device}`).send({});
+
+    expect(res.status).toBe(200);
+    expect(cookieOf(res, DEVICE_COOKIE)).toBeUndefined();
+    expect((await stored()).devices).toEqual(before);
+    expect((await tap(device)).status).toBe(200);
+  });
+
+  it("keeps to the most, and keeps a grown-up's device, when yeses come at once", async () => {
+    await setUp();
+    const grownUps = await knownDevice();
+    await madeByGrownUp();
+    for (let n = 0; n < MAX_KID_DEVICES - 2; n++) await knownDevice();
+    const session = sessionOf(await signIn("frog map tent"));
+
+    const sent = await Promise.all([1, 2, 3, 4].map(() => request(app).post("/auth/device").set("Cookie", session).send({})));
+
+    expect(sent.map((res) => res.status)).toEqual([200, 200, 200, 200]);
+    const { devices } = await stored();
+    expect(devices).toHaveLength(MAX_KID_DEVICES);
+    expect((await tap(grownUps)).status).toBe(200);
   });
 
   it("gets one fresh key when the kid says yes again, not a second entry", async () => {
