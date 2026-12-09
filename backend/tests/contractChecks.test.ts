@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import Profile from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import { checkContract } from "../scripts/contractChecks.js";
 import { createSentence, createUser } from "./helpers.js";
@@ -56,5 +57,26 @@ describe("the contract check", () => {
     expect(said).toContain("senseTags.0.sense");
     expect(said).not.toContain("crunched");
     expect(said).not.toContain("sixth");
+  });
+
+  // Nothing in the database stops two profiles from holding one id yet. A
+  // unique index can only be built once this count is 0.
+  it("counts the ids more than one profile holds, without printing them", async () => {
+    const ada = await createUser();
+    await createUser({ id: "google-user-2", email: "bea@example.com" });
+    await Profile.collection.insertOne({ id: ada.id, firstName: "Twin", role: "googleStudent" });
+    await Profile.collection.insertOne({ id: ada.id, firstName: "Triplet", role: "googleStudent" });
+
+    const { said } = await run();
+
+    expect(said).toContain("Ids held by more than one profile: 1");
+    expect(said).not.toContain(ada.id);
+  });
+
+  it("says 0 when every profile has an id of its own", async () => {
+    await createUser();
+    await createUser({ id: "google-user-2", email: "bea@example.com" });
+
+    expect((await run()).said).toContain("Ids held by more than one profile: 0");
   });
 });

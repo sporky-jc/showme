@@ -74,6 +74,15 @@ export const checkContract = async (say: (line: string) => void = console.log) =
   // has that id, so nobody can sign in as one; it would only be leftover data.
   const placeholders = await Profile.countDocuments({ id: "test" });
   say(`Profiles with the old placeholder id "test": ${placeholders}`);
+  // Also not about the contract: nothing stops two profiles from holding
+  // one id yet. A unique index on `id` can only be built once this is 0.
+  // A count only: an id is a Google account's own id.
+  const shared = await Profile.aggregate([
+    { $group: { _id: "$id", profiles: { $sum: 1 } } },
+    { $match: { profiles: { $gt: 1 } } },
+    { $count: "ids" },
+  ]);
+  say(`Ids held by more than one profile: ${shared[0]?.ids ?? 0}`);
   const allFit = profilesFit && sentencesFit && withAuthorsFit && galleryFits;
   say(allFit ? "Everything fits the contract." : "Some documents don't fit: requests that send them would fail.");
   return allFit;
