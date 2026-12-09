@@ -25,7 +25,7 @@ is the main check, because the Gallery opens shuffled, so which cards a
 QA Wolf run sees changes each time. Then QA Wolf's flow "Visitor filters the
 Gallery by sense with the sense finder" passes again on staging.
 
-**Where it stands:** built, in draft pull request #406. Audit C and the accessibility check done. Waiting for the owner's ask to merge.
+**Where it stands:** merged into `staging` on 9 December 2026 (#406), on the owner's ask. Both checks done on staging: the sweep over the whole Gallery (202 sentences that day) finds no card without a word lit in the pressed sense, and QA Wolf's run after the merge passed every flow.
 
 ## What changes
 
