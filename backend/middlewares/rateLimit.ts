@@ -306,9 +306,13 @@ export const signedInRateLimit = rateLimit({
 // How many times one signed-in user may log out (POST /Logout) in a minute.
 // Its own count: logging out answers 200 even to a login that was canceled
 // before, so those can't be taken off a count the way a 401 is. Kept apart,
-// a copy of an old login can't use up the count the pages above need. A
-// log-out with no login isn't counted: it touches nothing. Nor are the
-// staging test accounts, as above.
+// a copy of an old login can't use up the count the pages above need. And
+// counted per login, not just per user (the token's version goes into the
+// key): log-outs sent with a copy of a login that was canceled before must
+// not use up the count of the user's login of today, or its own log-out
+// would be refused and the login never canceled. A log-out with no login
+// isn't counted: it touches nothing. Nor are the staging test accounts, as
+// above.
 //
 // Past the limit the browser is still told to delete its cookie, as every
 // log-out that brings one is (controllers/routes.ts): this computer is
@@ -320,7 +324,10 @@ export const logoutRateLimit = rateLimit({
   store: logoutRateLimitStore,
   windowMs: 60 * 1000,
   limit: LOGOUTS_PER_MINUTE,
-  keyGenerator: perUser,
+  keyGenerator: (req: Request) => {
+    const session = readSession(req);
+    return session ? `user:${session.id}:${session.v ?? 0}` : "signed-out";
+  },
   skip: (req: Request) => {
     const session = readSession(req);
     return !session || isTestAccount(session.id);

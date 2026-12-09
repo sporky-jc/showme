@@ -120,6 +120,18 @@ describe("the log-out limit", () => {
     expect(pages).toEqual(all(SIGNED_IN_REQUESTS_PER_MINUTE, 200));
   });
 
+  it("doesn't let an old, canceled login's log-outs stop today's login from being canceled", async () => {
+    const user = await createUser();
+    const old = sessionCookie(user);
+    await Profile.updateOne({ id: user.id }, { $inc: { tokenVersion: 1 } });
+    const now = sessionCookie({ id: user.id, tokenVersion: 1 });
+    await statuses(LOGOUTS_PER_MINUTE + 10, () => logOut(old));
+
+    expect((await logOut(now)).status).toBe(200);
+    expect((await Profile.findOne({ id: user.id }))?.tokenVersion).toBe(2);
+    expect((await get("/Login", now)).status).toBe(401);
+  });
+
   it("never counts a log-out with no login", async () => {
     const asked = await statuses(LOGOUTS_PER_MINUTE + 10, () => logOut());
     expect(asked).toEqual(all(LOGOUTS_PER_MINUTE + 10, 200));
