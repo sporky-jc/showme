@@ -1055,6 +1055,87 @@ describe("Write, for a kid", () => {
     expect(await box()).toHaveValue("");
   });
 
+  // An edit that opens on words left from an earlier try
+  describe("an edit that opens on words not sent last time", () => {
+    const EDIT = "showme.draft:kid-1:s1";
+    const NAME = "The box has words you didn't send last time.";
+    const notice = () => screen.queryByRole("group", { name: NAME });
+    // The line a screen reader hears after a pick
+    const said = () => screen.getAllByRole("status").find((line) => line.id === "show-said")!;
+    const openEdit = async (left: string | null = "My edit, not sent") => {
+      if (left !== null) window.sessionStorage.setItem(EDIT, left);
+      renderWrite({ student: otter, route: "/Write/s1" });
+      return box();
+    };
+
+    it("says so above the box, shows the saved sentence, and offers both", async () => {
+      const field = await openEdit();
+
+      expect(field).toHaveValue("My edit, not sent");
+      const group = notice()!;
+      expect(within(group).getByText("Your saved sentence: “Show 1”")).toBeInTheDocument();
+      const buttons = within(group).getAllByRole("button");
+      expect(buttons.map((button) => button.textContent)).toEqual(["Keep these words", "Start from my saved sentence"]);
+      buttons.forEach((button) => expect(button).toHaveAttribute("type", "button"));
+      expect(group.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(said()).toBeEmptyDOMElement();
+      expect(field).not.toHaveFocus();
+    });
+
+    it("keeps the words on Keep these words", async () => {
+      const field = await openEdit();
+      await userEvent.click(screen.getByRole("button", { name: "Keep these words" }));
+
+      expect(notice()).not.toBeInTheDocument();
+      expect(field).toHaveValue("My edit, not sent");
+      expect(field).toHaveFocus();
+      expect(said()).toHaveTextContent("These words stay.");
+      expect(window.sessionStorage.getItem(EDIT)).toBe("My edit, not sent");
+    });
+
+    it("puts the saved sentence in the box on Start from my saved sentence", async () => {
+      window.localStorage.setItem(EDIT, "My edit, not sent");
+      const field = await openEdit();
+      await userEvent.click(screen.getByRole("button", { name: "Start from my saved sentence" }));
+
+      expect(notice()).not.toBeInTheDocument();
+      expect(field).toHaveValue("Show 1");
+      expect(field).toHaveFocus();
+      expect(said()).toHaveTextContent("Your saved sentence is in the box.");
+      expect(window.sessionStorage.getItem(EDIT)).toBeNull();
+      expect(window.localStorage.getItem(EDIT)).toBeNull();
+    });
+
+    it("takes the first key press as keeping the words", async () => {
+      const field = await openEdit();
+      await userEvent.type(field, "!");
+
+      expect(notice()).not.toBeInTheDocument();
+      expect(field).toHaveValue("My edit, not sent!");
+      expect(said()).toBeEmptyDOMElement();
+    });
+
+    it.each([
+      ["the words are the saved sentence", "  Show 1 "],
+      ["nothing was left", null],
+    ])("says nothing when %s, and typing never makes it appear", async (_name, left) => {
+      const field = await openEdit(left);
+      expect(notice()).not.toBeInTheDocument();
+
+      await userEvent.type(field, " and more");
+      expect(window.sessionStorage.getItem(EDIT)).toContain("and more");
+      expect(notice()).not.toBeInTheDocument();
+    });
+
+    it("says nothing on a new sentence that opens on words left before", async () => {
+      window.sessionStorage.setItem(DRAFT, "Half a thought");
+      renderWrite({ student: otter });
+
+      expect(await box()).toHaveValue("Half a thought");
+      expect(notice()).not.toBeInTheDocument();
+    });
+  });
+
   it("keeps nothing on the device for a Google student", async () => {
     const { requests } = renderWrite({ save: () => "offline" });
     await userEvent.type(await box(), "Half a thought");

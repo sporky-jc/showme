@@ -142,6 +142,10 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // server is being asked, what went wrong if it didn't save, and the
   // sentence it has (again: it already had one for this day).
   const [typed, setTyped] = useState<string | null>(null);
+  // An edit that opened on words not sent last time: what the kid picked
+  // ("kept" or "saved"), said once to a screen reader. null: not picked.
+  const [leftWords, setLeftWords] = useState<"kept" | "saved" | null>(null);
+  const showBox = useRef<HTMLTextAreaElement>(null);
   const [sense, setSense] = useState<{ index: number; turn: number } | null>(null);
   // Whether Scribbles' bubble still shows that sense's question: typing
   // after asking brings back what he thinks of the sentence
@@ -323,7 +327,13 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // A kid's words not yet saved, kept on this device (see draftKey)
   const draftBox =
     isKid && user.id ? draftKey(user.id, editing ? editing._id : (tellEntry?.id ?? "")) : null;
-  const text = typed ?? readDraft(draftBox) ?? editing?.show ?? "";
+  const draft = readDraft(draftBox);
+  const text = typed ?? draft ?? editing?.show ?? "";
+  // The edit opened on words left from an earlier try, not the saved
+  // sentence: say so, until the kid picks or types. Typing never brings it
+  // up: `typed` is null only until the first key press.
+  const openedOnLeftWords =
+    editing && typed === null && leftWords === null && draft !== null && draft.trim() !== editing.show.trim();
   const words = countWords(text);
   const charactersLeft = MAX_LENGTH - text.length;
   const cheer =
@@ -481,11 +491,45 @@ function WriteSentence({ id }: { id: string | undefined }) {
           </div>
 
           <div className="paper-write__writing">
+            {openedOnLeftWords && (
+              <div className="paper-write__notice paper-write__left" role="group" aria-labelledby="show-left">
+                <p id="show-left">The box has words you didn't send last time.</p>
+                <p className="paper-write__left-saved">Your saved sentence: “{editing.show}”</p>
+                <div className="paper-write__left-picks">
+                  <button
+                    type="button"
+                    className="paper-btn"
+                    onClick={() => {
+                      setLeftWords("kept");
+                      showBox.current?.focus();
+                    }}
+                  >
+                    Keep these words
+                  </button>
+                  <button
+                    type="button"
+                    className="paper-btn"
+                    onClick={() => {
+                      setTyped(editing.show);
+                      keepDraft(draftBox, null);
+                      setLeftWords("saved");
+                      showBox.current?.focus();
+                    }}
+                  >
+                    Start from my saved sentence
+                  </button>
+                </div>
+              </div>
+            )}
+            <p id="show-said" className="visually-hidden" role="status">
+              {leftWords === "kept" ? "These words stay." : leftWords === "saved" ? "Your saved sentence is in the box." : ""}
+            </p>
             <label className="paper-write__label" htmlFor="show-sentence">
               Now show it
             </label>
             <textarea
               id="show-sentence"
+              ref={showBox}
               className="paper-write__box"
               rows={4}
               value={text}
