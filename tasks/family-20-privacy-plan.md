@@ -359,5 +359,9 @@ can hold an email or a sentence's words: "Found on the way", 1.)
     checklist in the pull request, to fill before production.
   - Choice 8 (the house rule in `CLAUDE.md`): recommended, not yet said
     yes to in the owner's own words. Asked again with the mockup.
-- Mockup:
+- Mockup: December 10. The owner picked **B** (a short box, then parts
+  that open), because it is not lengthy. Built with the audit's fixes
+  for B: each part's name is a real heading with a button in it, every
+  part prints, the phone's bottom menu doesn't cover a part's button,
+  the plus mark isn't read out, and all parts start shut.
 - The page's words:
