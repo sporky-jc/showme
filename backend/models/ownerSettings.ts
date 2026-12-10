@@ -27,6 +27,9 @@ const ownerSettingsSchema = new mongoose.Schema({
   // When each was last turned on or off, for the panel
   senseTaggerChangedAt: { type: Date },
   showAiHighlightsChangedAt: { type: Date },
+  // The most new grown-ups who may sign up in one Pacific day
+  // (models/signUpDay.ts). Never set: SIGN_UP_CEILING. 0 closes sign-up.
+  signUpCeiling: { type: Number },
 });
 
 const OwnerSettings = mongoose.model("OwnerSettings", ownerSettingsSchema);
@@ -34,9 +37,20 @@ const OwnerSettings = mongoose.model("OwnerSettings", ownerSettingsSchema);
 export const OWNER_FLAGS = ["senseTagger", "showAiHighlights"] as const;
 export type OwnerFlag = (typeof OWNER_FLAGS)[number];
 
-export type StoredOwnerSettings = Record<OwnerFlag, boolean> & Partial<Record<`${OwnerFlag}ChangedAt`, Date>>;
+// The daily ceiling on new sign-ups: what it is until the owner changes it,
+// and the most it can be set to
+export const SIGN_UP_CEILING = 50;
+export const SIGN_UP_CEILING_MOST = 500;
 
-type StoredDocument = Partial<Record<OwnerFlag, unknown> & Record<`${OwnerFlag}ChangedAt`, Date>>;
+export type StoredOwnerSettings = Record<OwnerFlag, boolean> &
+  Partial<Record<`${OwnerFlag}ChangedAt`, Date>> & { signUpCeiling: number };
+
+type StoredDocument = Partial<Record<OwnerFlag, unknown> & Record<`${OwnerFlag}ChangedAt`, Date>> & {
+  signUpCeiling?: unknown;
+};
+
+const isCeiling = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= SIGN_UP_CEILING_MOST;
 
 export const readOwnerSettings = async (): Promise<StoredOwnerSettings> => {
   const stored = await OwnerSettings.findById(SETTINGS_ID).lean<StoredDocument>();
@@ -47,14 +61,17 @@ export const readOwnerSettings = async (): Promise<StoredOwnerSettings> => {
     const changedAt = stored?.[`${flag}ChangedAt`];
     if (changedAt) settings[`${flag}ChangedAt`] = changedAt;
   }
+  // Only a stored whole number in range counts
+  settings.signUpCeiling = isCeiling(stored?.signUpCeiling) ? stored.signUpCeiling : SIGN_UP_CEILING;
   return settings;
 };
 
-// Turns the given flags on or off, noting when, and leaves the others as
-// they are
-export const saveOwnerSettings = async (changes: Partial<Record<OwnerFlag, boolean>>) => {
+// Turns the given flags on or off, noting when, sets the sign-up ceiling if
+// one is given, and leaves the others as they are
+export const saveOwnerSettings = async (changes: Partial<Record<OwnerFlag, boolean>> & { signUpCeiling?: number }) => {
   const now = new Date();
-  const set: Record<string, boolean | Date> = {};
+  const set: Record<string, boolean | Date | number> = {};
+  if (isCeiling(changes.signUpCeiling)) set.signUpCeiling = changes.signUpCeiling;
   for (const flag of OWNER_FLAGS) {
     const on = changes[flag];
     if (typeof on !== "boolean") continue;
