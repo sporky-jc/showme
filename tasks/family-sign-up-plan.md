@@ -176,7 +176,7 @@ new is reachable in production (flag off there, on in staging).
   - Files: `client/src/pages/Login.tsx`, `client/index.html`,
     `client/src/api/index.ts`, `backend/controllers/routes.ts` (says
     whether any Google student is left).
-- [ ] **10. `sign-up-guards`** (M). The bot check and the daily ceiling.
+- [ ] **10. `sign-up-guards`** (M). The bot check and the daily ceiling. Changes the Privacy page (`client/src/pages/Privacy.tsx`) in the same pull request.
   - Done when: sign-up without a passed bot check is refused; past the
     ceiling (counted in the database, by Pacific day) sign-up is refused,
     one log line says so, and the Teacher page shows it; the owner can
@@ -292,7 +292,7 @@ number, write past the hour.
   - Files: `backend/controllers/classes.ts`, `backend/models/profile.ts`,
     `backend/models/sentences.ts`, `backend/index.ts` (the daily step
     that carries out what has waited 7 days), the My kids page.
-- [ ] **19. `move-students`** (M).
+- [ ] **19. `move-students`** (M). Changes the Privacy page (`client/src/pages/Privacy.tsx`) in the same pull request.
   - Done when: the owner's My kids lists their families (60 at most) and
     makes a new one for a new home; the owner moves a Google student into
     one of them; the profile keeps its sentences, likes and seen

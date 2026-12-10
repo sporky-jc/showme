@@ -6083,6 +6083,11 @@ html.paper-film-open {
   font-size: 2.2rem;
 }
 
+/* The page's name takes focus when the page opens; it is not a control */
+.paper-privacy__title:focus {
+  outline: none;
+}
+
 .paper-privacy p {
   margin: 0 0 12px;
 }
@@ -6173,7 +6178,7 @@ html.paper-film-open {
    keyboard has just moved to */
 @media (max-width: 767.98px) {
   html:has(.paper-privacy) {
-    scroll-padding-bottom: 96px;
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 }
 
@@ -6184,6 +6189,13 @@ html.paper-film-open {
   }
 
   .paper-privacy__mark {
+    display: none;
+  }
+
+  /* The menus are for the screen: on paper the phone's fixed one would sit
+     over the words on every sheet */
+  html:has(.paper-privacy) .paper-nav,
+  html:has(.paper-privacy) .paper-footer {
     display: none;
   }
 }

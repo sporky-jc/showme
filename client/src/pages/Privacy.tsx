@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 // One part of the page: its name, and what it says
 type Part = { id: string; title: string; body: React.ReactNode };
@@ -54,7 +54,7 @@ const PARTS: Part[] = [
     title: "What kids write",
     body: (
       <ul>
-        <li>A person at Show ME reads every sentence before anyone else sees it.</li>
+        <li>A person at Show ME reads every sentence before it can show in the Gallery.</li>
         <li>
           A sentence that is approved shows in the Gallery with your kid&apos;s picked name. Anyone can open the
           Gallery. What the Gallery sends to a browser also holds the time the sentence was written or last changed.
@@ -125,16 +125,19 @@ const PARTS: Part[] = [
           <li>MongoDB Atlas: the database.</li>
           <li>Netlify: the website. Everything your browser sends to the server passes through it.</li>
           <li>Cloudflare: computer models may run there.</li>
-          <li>One more computer that Show ME sets up for itself: other computer models may run there.</li>
+          <li>Groq: a computer model may run there.</li>
+          <li>One more computer, set up by the person who runs Show ME: other computer models may run there.</li>
+          <li>Grafana: charts for the person who runs Show ME read the server&apos;s logs, with account ids.</li>
           <li>Google Fonts: your browser gets the page&apos;s letters from Google.</li>
           <li>
-            GitHub: when the person who runs Show ME tests the computer helpers, sentences are read on GitHub&apos;s
-            computers, and short pieces of them can stay in its notes.
+            GitHub: the person who runs Show ME tests the computer helpers and gathers sense words there. Sentences
+            are read on GitHub&apos;s computers. Short pieces of them can stay in its notes, and single words kids
+            wrote can be saved with the app&apos;s code.
           </li>
         </ul>
         <p>
-          Show ME has no ads, and uses no tracking tools of its own. What we keep goes only to the companies on this
-          page.
+          Show ME has no ads, and uses no tracking tools of its own. What we keep goes only to the companies and
+          computers on this page.
         </p>
       </>
     ),
@@ -177,7 +180,8 @@ const PARTS: Part[] = [
           One thing is kept: a sentence held because it worried us, that a person hasn&apos;t decided on yet. It stays
           with no name on it until they decide, then it is deleted.
         </li>
-        <li>The server&apos;s logs still hold account ids until they run out. No names and no words.</li>
+        <li>The server&apos;s logs still hold account ids until they run out.</li>
+        <li>Short pieces and single words already saved on GitHub also stay.</li>
         <li>There is no button to delete one sentence.</li>
       </ul>
     ),
@@ -196,7 +200,7 @@ const PARTS: Part[] = [
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 10, 2026.</p>,
+    body: <p>This page was last changed on December 9, 2026.</p>,
   },
 ];
 
@@ -207,18 +211,19 @@ const Privacy = () => {
   // Which parts are open. All start shut, so the list of parts fits a screen.
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
-  // The sign-up step opens this page in a new tab: give that tab its own name
+  // The links to this page sit at the foot of other pages, and the app keeps
+  // its place on a move: start at the top, on the page's name
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    const before = document.title;
-    document.title = `Privacy - ${before}`;
-    return () => {
-      document.title = before;
-    };
+    window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
   }, []);
 
   return (
     <div className="paper-privacy">
-      <h1 className="paper-privacy__title">Privacy</h1>
+      <h1 className="paper-privacy__title" ref={title} tabIndex={-1}>
+        Privacy
+      </h1>
       <p>This page is for grown-ups. It says what Show ME keeps about you and your kids, who can see it, and how to delete it.</p>
       <p>One person runs Show ME. There is no address to write to them yet.</p>
 
@@ -226,7 +231,7 @@ const Privacy = () => {
         <h2 id="privacy-short">The short of it</h2>
         <ul>
           <li>We never ask for your kid&apos;s real name, email, grade or age.</li>
-          <li>A person reads every sentence before anyone else sees it.</li>
+          <li>A person reads every sentence before it can show in the Gallery.</li>
           <li>An approved sentence shows in the Gallery with a picked name. Anyone can open the Gallery.</li>
           <li>Show ME has no ads, and uses no tracking tools of its own.</li>
           <li>You can remove a kid or delete your account on My kids.</li>

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -64,7 +65,9 @@ describe("Privacy", () => {
     expect(words).toContain("a sentence held because it worried us");
     expect(words).toContain("with no name on it");
     expect(words).toContain("For 30 days after that we keep a scrambled copy of your Google account id");
-    expect(words).toContain("The server's logs still hold account ids until they run out. No names and no words.");
+    expect(words).toContain("The server's logs still hold account ids until they run out.");
+    // The logs can hold more than ids in rare error lines: the page makes no promise about that
+    expect(words).not.toContain("No names and no words");
     expect(words).toContain("a cookie that lets your kids tap their name");
   });
 
@@ -76,14 +79,31 @@ describe("Privacy", () => {
     expect(words).toContain("We keep them readable");
     expect(words).toContain("No check catches everything.");
     expect(words).toContain("There is no button to delete one sentence.");
-    for (const company of ["Google", "MongoDB Atlas", "Netlify", "Cloudflare", "Google Fonts", "GitHub"]) expect(words).toContain(company);
+    for (const company of ["Google", "MongoDB Atlas", "Netlify", "Cloudflare", "Groq", "Grafana", "Google Fonts", "GitHub"]) expect(words).toContain(company);
   });
 
-  it("names its own tab, and gives the name back on leaving", () => {
-    document.title = "Show ME";
-    const { unmount } = renderPrivacy();
-    expect(document.title).toBe("Privacy - Show ME");
-    unmount();
-    expect(document.title).toBe("Show ME");
+  it("opens at the top, with its name in focus", () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    renderPrivacy();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toHaveFocus();
+  });
+
+  // Every word on the page is a promise. A change to any of them shows up
+  // here, to be made on purpose (and read by the owner).
+  it("says exactly the words that were agreed", () => {
+    const { container } = renderPrivacy();
+    expect(container.textContent).toMatchSnapshot();
+  });
+
+  // The page can't go to families in production with no way to write to
+  // anyone: fill the address in before family sign-up is turned on there.
+  it("has an address to write to before production turns family sign-up on", () => {
+    const { container } = renderPrivacy();
+    const blank = container.textContent!.includes("There is no address to write to them yet.");
+    const production = readFileSync("../.github/workflows/promote-production.yml", "utf8");
+    const features = /^\s*FEATURES:\s*"([^"]*)"/m.exec(production);
+    expect(features).not.toBeNull();
+    if (blank) expect(features![1]).not.toContain("classCodes");
   });
 });

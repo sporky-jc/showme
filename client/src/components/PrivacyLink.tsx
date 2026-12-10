@@ -1,6 +1,6 @@
 import React from "react";
 import { useSelector } from "react-redux";
-import { Link } from "react-router";
+import { NavLink } from "react-router";
 import { useFeature } from "../features";
 import type { RootState } from "../reducers/types";
 
@@ -12,8 +12,8 @@ export default function PrivacyLink() {
   const user = useSelector((state: RootState) => state.user);
   if (!classCodes || user.role === "kid") return null;
   return (
-    <Link to="/privacy" className="paper-privacy-link">
+    <NavLink to="/privacy" className="paper-privacy-link">
       Privacy
-    </Link>
+    </NavLink>
   );
 }
