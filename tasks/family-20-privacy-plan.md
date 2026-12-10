@@ -343,6 +343,20 @@ can hold an email or a sentence's words: "Found on the way", 1.)
 
 ## The owner's OKs
 
-- Plan:
+- Plan: December 10. The owner asked for my recommendation, got it, and
+  answered its two questions. Taken as: the plan is OK with my picks
+  (choices 1, 3, 5, 6, 7, 9).
+  - Choice 2: the owner runs Show ME by themself for now, so the page
+    says "one person runs Show ME". There is no address yet: the page
+    is built with that line as a marked blank, and it must not go to
+    production while the blank is empty (the pull request says so, and
+    the page's test fails if the blank's words ship with sign-up on in
+    production's settings file).
+  - Choice 4: not answered now. Lines about helpers and companies say
+    "may" and list all the code can use. The database's place, how long
+    logs are kept and who can read them stay as marked blanks, on a
+    checklist in the pull request, to fill before production.
+  - Choice 8 (the house rule in `CLAUDE.md`): recommended, not yet said
+    yes to in the owner's own words. Asked again with the mockup.
 - Mockup:
 - The page's words:
