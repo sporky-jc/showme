@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Types } from "mongoose";
 import * as deleteAccount from "../controllers/deleteAccount.js";
 import * as removeKid from "../controllers/removeKid.js";
 import { LATE_AFTER_MS, MOST_ACCOUNTS, MOST_KIDS, removalsLogLine, runRemovals } from "../controllers/timedRemovals.js";
@@ -110,10 +111,20 @@ describe("the timed step", () => {
     const { kids } = await family(1, 3);
     await Profile.updateMany({ _id: { $in: kids.map((kid) => kid._id) } }, { $set: { removeAt: DUE } });
 
+    const lone = await createUser({ id: "google-lone", email: "lone@example.com", role: "grownUp", deleteAt: DUE });
+    const standIn = await removedKid();
+    await createSentence({ _id: standIn._id, id: REMOVED_KID_ID }, { show: "kept, then decided", toRedo: true });
+    const gone = { profile: new Types.ObjectId(), id: "kid-99999999-1111-1111-1111-111111111111", at: new Date(0), sentences: [] };
+    await Class.updateOne({}, { $set: { toFinish: [gone] } });
+
     const none = await runRemovals(0, at(0));
     expect(none).toEqual({ ...NOTHING, stopped: "time" });
+    expect((await Profile.findById(lone._id))?.deletingSince).toBeUndefined();
+    expect(await Sentence.countDocuments()).toBe(1);
+    expect((await Class.findOne())?.toFinish).toHaveLength(1);
+    await Profile.updateOne({ _id: lone._id }, { $unset: { deleteAt: 1 } });
     expect(removalsLogLine(none)?.message).toMatch(/stopped: time$/);
-    expect(await Profile.countDocuments({ role: "kid" })).toBe(3);
+    expect(await Profile.countDocuments({ role: "kid", classId: { $exists: true } })).toBe(3);
 
     // Time runs out during the first kid: the others wait for the next run
     let clock = 1_000;
@@ -124,7 +135,7 @@ describe("the timed step", () => {
       return carryOutKid(...args);
     });
     expect(await runRemovals(30_000, at(0))).toMatchObject({ kids: 1, stopped: "time" });
-    expect(await Profile.countDocuments({ role: "kid" })).toBe(2);
+    expect(await Profile.countDocuments({ role: "kid", classId: { $exists: true } })).toBe(2);
   });
 
   it("a fault in one item or one part is counted, and the rest go on", async () => {
@@ -151,6 +162,36 @@ describe("the timed step", () => {
 
     vi.spyOn(deleteAccount, "claimDueAccount").mockRejectedValue(new Error("down"));
     expect(await runRemovals(30_000, at(20))).toMatchObject({ kids: 1, faults: MOST_ACCOUNTS });
+  });
+
+  it("a fault in one last sweep or one stand-in sentence is counted, and the others still go", async () => {
+    const { home } = await family(1, 0);
+    const entry = (n: number) => ({ profile: new Types.ObjectId(), id: `kid-9999999${n}-1111-1111-1111-111111111111`, at: new Date(0), sentences: [] });
+    await Class.updateOne({ _id: home._id }, { $set: { toFinish: [entry(1), entry(2), entry(3)] } });
+    const standIn = await removedKid();
+    for (const show of ["one", "two", "three"]) await createSentence({ _id: standIn._id, id: REMOVED_KID_ID }, { show, toRedo: true });
+    const exists = Profile.exists.bind(Profile);
+    vi.spyOn(Profile, "exists").mockImplementationOnce((() => {
+      throw new Error("down");
+    }) as never);
+    const deleteOne = Sentence.deleteOne.bind(Sentence);
+    vi.spyOn(Sentence, "deleteOne").mockImplementationOnce((() => {
+      throw new Error("down");
+    }) as never);
+
+    expect(await runRemovals(30_000, at(0))).toEqual({ ...NOTHING, finished: 2, swept: 2, faults: 2 });
+    expect((await Class.findById(home._id))?.toFinish).toHaveLength(1);
+    expect(await Sentence.countDocuments()).toBe(1);
+    void exists;
+    void deleteOne;
+  });
+
+  it("doesn't count a kid who is still here after their run", async () => {
+    const { kids } = await family(1, 1);
+    await Profile.updateOne({ _id: kids[0]._id }, { $set: { removeAt: DUE } });
+    vi.spyOn(removeKid, "carryOutKid").mockResolvedValueOnce(undefined as never);
+
+    expect(await runRemovals(30_000, at(0))).toEqual(NOTHING);
   });
 
   it("counts what was due over half an hour ago and is still here, as a warning", async () => {

@@ -199,22 +199,33 @@ export const carryOutKid = async (kid: Kid, clock = () => new Date()) => {
 // removal under way, which claimDueKid takes up again): their sentences
 // and likes once more, any reviewer's record that landed late, then off
 // the list. How many it finished.
-export const finishRemovals = async (now = new Date()) => {
+//
+// For the timed step: `stop` is asked before each one (none is started once
+// it says so), and a fault in one is handed to `onFault` and the rest go on
+// (without `onFault` the fault is thrown).
+type OneByOne = { stop?: () => boolean; onFault?: () => void };
+export const finishRemovals = async (now = new Date(), { stop, onFault }: OneByOne = {}) => {
   const before = new Date(now.getTime() - LAST_SWEEP_AFTER_MS);
   const families = await Class.find({ toFinish: { $elemMatch: { at: { $lte: before } } } }, { toFinish: 1 }).lean();
   let finished = 0;
   for (const family of families) {
     for (const entry of family.toFinish ?? []) {
       if (entry.at > before) continue;
-      if (await Profile.exists({ _id: entry.profile })) continue;
-      const kid = { _id: entry.profile, id: entry.id, classId: family._id };
-      await clearSentences(kid);
-      // Read again: the sweep above may have added to it
-      const listed = await Class.findOne({ _id: family._id }, { toFinish: 1 }).lean();
-      await forgetReviewOfGone(listed?.toFinish?.find((e) => e.id === entry.id)?.sentences ?? []);
-      await HostedUsage.deleteMany({ kid: kidHash(entry.id) });
-      await Class.updateOne({ _id: family._id }, { $pull: { toFinish: { id: entry.id } } });
-      finished++;
+      if (stop?.()) return finished;
+      try {
+        if (await Profile.exists({ _id: entry.profile })) continue;
+        const kid = { _id: entry.profile, id: entry.id, classId: family._id };
+        await clearSentences(kid);
+        // Read again: the sweep above may have added to it
+        const listed = await Class.findOne({ _id: family._id }, { toFinish: 1 }).lean();
+        await forgetReviewOfGone(listed?.toFinish?.find((e) => e.id === entry.id)?.sentences ?? []);
+        await HostedUsage.deleteMany({ kid: kidHash(entry.id) });
+        await Class.updateOne({ _id: family._id }, { $pull: { toFinish: { id: entry.id } } });
+        finished++;
+      } catch (error) {
+        if (!onFault) throw error;
+        onFault();
+      }
     }
   }
   return finished;
@@ -223,11 +234,19 @@ export const finishRemovals = async (now = new Date()) => {
 // A stand-in's sentence that is no longer waiting has been decided
 // (PATCH /Admin marks it, then deletes it): finish any such delete that
 // stopped halfway. How many it deleted.
-export const sweepStandIn = async () => {
+export const sweepStandIn = async ({ stop, onFault }: OneByOne = {}) => {
   const decided = await Sentence.find({ GID: REMOVED_KID_ID, $or: [{ approved: true }, { toRedo: true }] }, { _id: 1 }).lean();
+  let swept = 0;
   for (const sentence of decided) {
-    await forgetReviewOf(sentence._id);
-    await Sentence.deleteOne({ _id: sentence._id, GID: REMOVED_KID_ID });
+    if (stop?.()) return swept;
+    try {
+      await forgetReviewOf(sentence._id);
+      await Sentence.deleteOne({ _id: sentence._id, GID: REMOVED_KID_ID });
+      swept++;
+    } catch (error) {
+      if (!onFault) throw error;
+      onFault();
+    }
   }
-  return decided.length;
+  return swept;
 };

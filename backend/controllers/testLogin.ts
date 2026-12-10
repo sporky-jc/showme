@@ -209,8 +209,12 @@ export const testLogin = async (req: Request, res: Response) => {
         // test account's own families.
         const families = await Class.find({ owner: existing._id }, { _id: 1, toFinish: 1 }).lean();
         // ...nor anything of a kid whose removal was still being finished
-        const finishing = families.flatMap((family) => (family.toFinish ?? []).map((entry) => entry.id));
-        if (finishing.length > 0) await Sentence.deleteMany({ GID: { $in: finishing } });
+        const finishing = families.flatMap((family) => family.toFinish ?? []);
+        if (finishing.length > 0) {
+          const gone = finishing.map((entry) => entry.profile);
+          await Sentence.deleteMany({ GID: { $in: finishing.map((entry) => entry.id) } });
+          await Sentence.updateMany({ likedBy: { $in: gone } }, { $pull: { likedBy: { $in: gone } } });
+        }
         // ...and no number from the grown-up, and no pause, is left from a
         // run before
         await Class.updateMany({ owner: existing._id }, { $unset: { number: 1, toFinish: 1 }, $set: { numberDied: false, paused: false } });

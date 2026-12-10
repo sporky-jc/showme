@@ -55,6 +55,8 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
         const gone = { profile: new mongoose.Types.ObjectId(), id: "test-kid-22222222-2222-2222-2222-222222222222", at: new Date(), sentences: [] };
         await Class.updateOne({ _id: family._id }, { $set: { toFinish: [gone], kidCount: 1 } });
         await createSentence({ _id: gone.profile, id: gone.id }, { show: "landed late" });
+        const liked = await createSentence(await createUser({ id: "google-writer", email: "w@example.com" }), { show: "liked late", approved: true });
+        await Sentence.updateOne({ _id: liked._id }, { $set: { likedBy: [gone.profile] } });
         await Profile.updateOne({ _id: parent._id }, { $set: { deleteAt: new Date(0), deletingSince: new Date() } });
         const other = await createUser({ id: "google-parent", email: "p@example.com", role: "grownUp", deleteAt: new Date(0), deletingSince: new Date(0) });
 
@@ -71,7 +73,7 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
         expect(now.deleteAt).toBeUndefined();
         expect(now.deletingSince).toBeUndefined();
         expect(await Profile.findById(kid._id)).toBeNull();
-        expect(await Sentence.countDocuments()).toBe(0);
+        expect(await Sentence.find().lean()).toMatchObject([{ show: "liked late", likedBy: [] }]);
         const home = await Class.findById(family._id).lean().orFail();
         expect(home.toFinish ?? []).toEqual([]);
         expect(home.kidCount).toBe(0);

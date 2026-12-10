@@ -8,7 +8,7 @@ import Profile from "../models/profile.js";
 // classCodes feature is on or off.
 //
 // Each part and each item is on its own: a fault in one is counted and the
-// rest go on. Whatever didn't finish is taken up again by a later run
+// rest go on (a kid's last sweep and a stand-in sentence are items too). Whatever didn't finish is taken up again by a later run
 // (controllers/removeKid.ts, controllers/deleteAccount.ts).
 
 // The most it starts in one run, and it starts nothing new once its time
@@ -49,9 +49,11 @@ export const runRemovals = async (budgetMs = REMOVALS_BUDGET_MS, clock = () => n
     }
   };
 
+  const oneByOne = { stop: timeIsUp, onFault: () => void counts.faults++ };
+
   // Kids' last sweeps first, so an account that waits on them can go on
   await part(async () => {
-    counts.finished = await finishRemovals(clock());
+    counts.finished = await finishRemovals(clock(), oneByOne);
   });
   for (let n = 0; n < MOST_KIDS && !timeIsUp(); n++) {
     let none = false;
@@ -59,7 +61,8 @@ export const runRemovals = async (budgetMs = REMOVALS_BUDGET_MS, clock = () => n
       const kid = await claimDueKid(clock());
       if (!kid) return void (none = true);
       await carryOutKid(kid, clock);
-      counts.kids++;
+      // (Counted only if they are gone: a run can leave one for a later run)
+      if (!(await Profile.exists({ _id: kid._id }))) counts.kids++;
     });
     if (none) break;
   }
@@ -76,7 +79,7 @@ export const runRemovals = async (budgetMs = REMOVALS_BUDGET_MS, clock = () => n
     if (none) break;
   }
   await part(async () => {
-    counts.swept = await sweepStandIn();
+    counts.swept = await sweepStandIn(oneByOne);
   });
   await part(async () => {
     const late = new Date(clock().getTime() - LATE_AFTER_MS);
