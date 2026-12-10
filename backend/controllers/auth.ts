@@ -3,7 +3,10 @@ import jwt from "jsonwebtoken";
 import { OAuth2Client, type LoginTicket } from "google-auth-library";
 import { LoginAnswer, LoginBody } from "../contract/api.js";
 import { features } from "../config/features.js";
+import { logger } from "firebase-functions/logger";
 import DeletedAccount, { hashOfAccount } from "../models/deletedAccount.js";
+import { readOwnerSettings } from "../models/ownerSettings.js";
+import { SIGN_UP_FULL, firstRefusalToday, givePlaceBack, signUpsToday, takePlace } from "../models/signUpDay.js";
 import { familiesOf } from "./classes.js";
 import Profile from "../models/profile.js";
 import { BEING_DELETED } from "../middlewares/grownUp.js";
@@ -119,10 +122,33 @@ export const googleAuth = async (req: Request, res: Response) => {
       if (await DeletedAccount.exists({ idHash: hashOfAccount(sub) })) {
         return res.status(403).json({ message: DELETED_NOT_LONG_AGO });
       }
+      // The daily ceiling on new sign-ups (models/signUpDay.ts): every
+      // other check has passed, so this account takes one of today's
+      // places, if one is left
+      const { signUpCeiling } = await readOwnerSettings();
+      // One clock reading, so a try at midnight stays on one day
+      const now = new Date();
+      const day = await takePlace(signUpCeiling, now);
+      if (!day) {
+        // One line a day, with counts only, that an alert can be set on.
+        // None while the owner has closed sign-up (0): that isn't news.
+        if (signUpCeiling > 0 && (await firstRefusalToday(now))) {
+          logger.warn("Sign-up is full for today", {
+            signUpCeiling: "reached",
+            signUps: await signUpsToday(now),
+            ceiling: signUpCeiling,
+          });
+        }
+        return res.status(429).json({ message: SIGN_UP_FULL });
+      }
       // Their Google account id and email, and no name
       try {
         user = await Profile.create({ id: sub, email, role: "grownUp" });
       } catch (error) {
+        // The account wasn't made here: its place goes back
+        // (if that fails, the place stays taken until midnight, and the
+        // fault below is still the one that's told)
+        await givePlaceBack(day).catch(() => {});
         // Two sign-ups at once: the other one made the profile
         if (!isDuplicate(error)) throw error;
         user = await Profile.findOne({ id: sub }).orFail();
