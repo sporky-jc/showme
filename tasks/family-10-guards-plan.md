@@ -289,5 +289,5 @@ owner's own words accepting the time and tokens.
 
 ## The owner's OKs
 
-- Plan:
+- Plan: December 9 (Pacific), in chat: "Plan 10 OK", with my picks for choices 1 to 9. The widgets and keys (choice 8) are the owner's to make before 10b merges.
 - Mockup:
