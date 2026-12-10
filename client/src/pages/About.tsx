@@ -2,6 +2,7 @@ import React from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router";
 import Scribbles from "../components/Scribbles";
+import PrivacyLink from "../components/PrivacyLink";
 import { useOpenLogin } from "../components/loginPopup";
 import { useFeature } from "../features";
 import { phonePhotoMedia } from "../config";
@@ -159,7 +160,9 @@ const About = () => {
       </section>
 
       {/* Phones have no footer (the main links sit there), so it's here */}
-      <p className="paper-about__copyright">&copy; {new Date().getFullYear()} Show ME</p>
+      <p className="paper-about__copyright">
+        &copy; {new Date().getFullYear()} Show ME <PrivacyLink />
+      </p>
     </div>
   );
 };

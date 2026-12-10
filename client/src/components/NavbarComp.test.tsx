@@ -307,6 +307,12 @@ describe("a grown-up who signed up for their kids", () => {
       }
     );
 
+  it("opens the Privacy page while family sign-up is on", async () => {
+    renderParent("/privacy", {});
+    expect(await screen.findByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
+    expect(screen.getByTestId("where")).toHaveTextContent("/privacy");
+  });
+
   it("gets Home, Gallery and My kids, and no My sentences", () => {
     renderParent("/Gallery");
 
@@ -415,6 +421,13 @@ describe("an address no page has", () => {
 
     expect(await screen.findByRole("heading", { name: "My kids" })).toBeInTheDocument();
     expect(where()).toHaveTextContent(/^\/MyKids$/);
+  });
+
+  it("has no Privacy page while family sign-up is off: /privacy goes home", async () => {
+    renderAt("/privacy", () => ({ status: 200, data: features(false) }));
+
+    await waitFor(() => expect(where()).toHaveTextContent(/^\/$/));
+    expect(screen.queryByRole("heading", { level: 1, name: "Privacy" })).not.toBeInTheDocument();
   });
 
   it("goes home when the features can't be asked", async () => {

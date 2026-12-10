@@ -6063,3 +6063,139 @@ html.paper-film-open {
 .paper-signin__initial--1 { background: var(--paper-sense-hear); }
 .paper-signin__initial--2 { background: var(--paper-sense-feel); }
 .paper-signin__initial--3 { background: var(--paper-sense-smell); }
+
+/* ---- Privacy page (for grown-ups) ---- */
+
+.paper-privacy {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 20px 56px;
+  text-align: left;
+  color: var(--paper-ink);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.paper-privacy__title {
+  margin: 0 0 8px;
+  font-family: var(--paper-font-display);
+  font-weight: 800;
+  font-size: 2.2rem;
+}
+
+/* The page's name takes focus when the page opens; it is not a control */
+.paper-privacy__title:focus {
+  outline: none;
+}
+
+.paper-privacy p {
+  margin: 0 0 12px;
+}
+
+.paper-privacy ul {
+  margin: 0 0 12px;
+  padding-left: 1.3em;
+}
+
+.paper-privacy li {
+  margin-bottom: 8px;
+}
+
+.paper-privacy__short {
+  margin: 16px 0 8px;
+  padding: 16px 20px 8px;
+  border: 2px solid var(--paper-fyi-edge);
+  border-radius: var(--paper-radius);
+  background: var(--paper-fyi-bg);
+}
+
+.paper-privacy__short h2 {
+  margin: 0 0 8px;
+  font-family: var(--paper-font-display);
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+
+.paper-privacy__part {
+  margin-top: 12px;
+  border: 2px solid var(--paper-control-edge);
+  border-radius: 16px;
+  background: var(--paper-white);
+}
+
+.paper-privacy__part h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.paper-privacy__part button {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--paper-ink);
+  font: inherit;
+  font-family: var(--paper-font-display);
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.paper-privacy__mark {
+  flex: none;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.paper-privacy__body {
+  padding: 0 18px 8px;
+}
+
+.paper-privacy__part button:focus-visible,
+.paper-privacy-link:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 2px;
+}
+
+/* The link to the Privacy page: on its own, with a full-size target */
+.paper-privacy-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--paper-ink);
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+/* On a phone the fixed bottom menu must not cover a part's button that the
+   keyboard has just moved to */
+@media (max-width: 767.98px) {
+  html:has(.paper-privacy) {
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Paper holds the whole page: every part prints, open or shut */
+@media print {
+  .paper-privacy__body[hidden] {
+    display: block !important;
+  }
+
+  .paper-privacy__mark {
+    display: none;
+  }
+
+  /* The menus are for the screen: on paper the phone's fixed one would sit
+     over the words on every sheet */
+  html:has(.paper-privacy) .paper-nav,
+  html:has(.paper-privacy) .paper-footer {
+    display: none;
+  }
+}
