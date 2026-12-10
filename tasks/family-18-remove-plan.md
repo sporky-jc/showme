@@ -368,6 +368,7 @@ Files: `client/src/pages/MyKids.tsx` and its test, the API client.
 | 1 | Scan on 18d (#410, changes, low, `de87190`) | 0 findings. | Result put in the pull request. Merged 10 December on the owner's ask; staging's checks green. |
 | 1 | C on 18e (#411) | 1 / 7 / 2. Important: a refused delete and a late "Keep my account" said "check your internet". | Fixed: the page shows the server's own words. Nits taken: the account's date survives an older answer about one family; spacing; the tests' day holds in every time zone. |
 | 1 | Accessibility on 18e (#411; the page run with the keyboard, no screen reader) | 2 / 4 / 4. Important: a failed "Keep" left the keyboard nowhere; on a short phone a button the keyboard was sent to could sit under the bar of links. | Both fixed and checked again at 320 by 568. Nit taken: the warning is read with each question. Left and listed in the pull request: "Yes, remove" is the same name in each card (the mockup's words); the account's notice has no heading. |
+| - | 18e merged (#411), 10 December, on the owner's ask | Staging's checks green. | 18f (notes only, Tiny) is up as #412. |
 
 ## The owner's OKs
 
