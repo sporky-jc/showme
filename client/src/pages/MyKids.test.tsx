@@ -514,7 +514,8 @@ describe("My kids", () => {
   // Task 18: "Remove" a kid and "Delete my account". Each waits 7 days,
   // and "Keep" calls it off.
   describe("removing a kid", () => {
-    const DAY = "2026-12-16T18:00:00.000Z";
+    // (Midday, so it is Wednesday in every time zone the tests may run in)
+    const DAY = "2026-12-16T12:00:00.000Z";
     const waiting = { ...fox, removeAt: DAY };
     const posts = (requests: InternalAxiosRequestConfig[]) => requests.filter((r) => r.method === "post");
 
@@ -525,6 +526,8 @@ describe("My kids", () => {
       fireEvent.click(within(fox1).getByRole("button", { name: "Remove Quiet Fox" }));
 
       const ask = within(fox1).getByRole("group", { name: "Remove Quiet Fox?" });
+      // The warning is read with the question
+      expect(ask).toHaveAccessibleDescription(/deleted for good/);
       expect(ask).toHaveTextContent(
         "Remove Quiet Fox? In 7 days, Quiet Fox and all their sentences are deleted for good, and old badges stop working. You can change your mind until then."
       );
@@ -588,8 +591,12 @@ describe("My kids", () => {
         { status: 200, data: [family([otter, waiting])] }
       );
       const fox1 = await card("Quiet Fox");
-      fireEvent.click(within(fox1).getByRole("button", { name: "Keep Quiet Fox" }));
-      expect(await within(fox1).findByRole("alert")).toHaveTextContent("This kid is being removed.");
+      const keep = within(fox1).getByRole("button", { name: "Keep Quiet Fox" });
+      keep.focus();
+      fireEvent.click(keep);
+      // Beside the button, and the keyboard is still on it
+      expect(await within(keep.closest("div")!).findByRole("alert")).toHaveTextContent("This kid is being removed.");
+      expect(keep).toHaveFocus();
 
       const otter1 = await card("Brave Otter");
       fireEvent.click(within(otter1).getByRole("button", { name: "Remove Brave Otter" }));
@@ -600,7 +607,8 @@ describe("My kids", () => {
   });
 
   describe("deleting my account", () => {
-    const DAY = "2026-12-16T18:00:00.000Z";
+    // (Midday, so it is Wednesday in every time zone the tests may run in)
+    const DAY = "2026-12-16T12:00:00.000Z";
     const leaving = () => screen.getByRole("region", { name: "Leaving Show ME" });
 
     it("sits in its own part at the page's foot, and asks first", async () => {
@@ -663,8 +671,47 @@ describe("My kids", () => {
       fireEvent.click(within(leaving()).getByRole("button", { name: "Delete my account" }));
       fireEvent.click(within(leaving()).getByRole("button", { name: "Yes, delete it" }));
 
-      expect(await within(leaving()).findByRole("alert")).toHaveTextContent("That didn't work.");
+      // The server's own words, not "check your internet"
+      expect(await within(leaving()).findByRole("alert")).toHaveTextContent(/^This account can't be deleted here\.$/);
       expect(screen.queryByText(/will be deleted on/)).not.toBeInTheDocument();
+    });
+
+    it("says so when Keep comes too late, beside the button, and when the internet is down", async () => {
+      let answer: Outcome = { status: 403, data: { message: "This account is being deleted." } };
+      renderKids((config) => (config.url === "/Family/keep" ? answer : undefined), { status: 200, data: [{ ...family(), deleteAt: DAY }] });
+      const keep = await screen.findByRole("button", { name: "Keep my account" });
+      const notice = keep.closest("div")!;
+
+      keep.focus();
+      fireEvent.click(keep);
+      expect(await within(notice).findByRole("alert")).toHaveTextContent(/^This account is being deleted\.$/);
+      expect(keep).toHaveFocus();
+      expect(screen.getByText("Your account will be deleted on Wednesday, December 16.")).toBeInTheDocument();
+
+      answer = "offline";
+      fireEvent.click(keep);
+      await waitFor(() => expect(within(notice).getByRole("alert")).toHaveTextContent("That didn't work."));
+    });
+
+    it("keeps the account's date when an answer about one family comes after it", async () => {
+      renderKids(
+        (config) =>
+          config.url === "/Family/delete"
+            ? { status: 200, data: [{ ...family(), deleteAt: DAY }] }
+            : config.url === "/Family/kids/kid-1/name"
+              ? { status: 200, data: family([{ ...otter, name: "Calm Owl" }]) }
+              : undefined
+      );
+      const otter1 = await card("Brave Otter");
+      fireEvent.click(within(leaving()).getByRole("button", { name: "Delete my account" }));
+      fireEvent.click(within(leaving()).getByRole("button", { name: "Yes, delete it" }));
+      await screen.findByRole("button", { name: "Keep my account" });
+
+      // (An answer made before the press, without the date)
+      fireEvent.click(within(otter1).getByRole("button", { name: "Pick another name for Brave Otter" }));
+
+      expect(await screen.findByRole("heading", { name: "Calm Owl" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Keep my account" })).toBeInTheDocument();
     });
 
     it("a first load never moves focus, even with a wait showing", async () => {

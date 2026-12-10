@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode, Ref } from "react";
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
@@ -83,6 +83,7 @@ function AskFirst({
   const askButton = useRef<HTMLButtonElement>(null);
   const keepButton = useRef<HTMLButtonElement>(null);
   const wasAsking = useRef(false);
+  const warningId = useId();
   useEffect(() => {
     if (asking) keepButton.current?.focus();
     else if (wasAsking.current) askButton.current?.focus();
@@ -97,8 +98,8 @@ function AskFirst({
     );
   }
   return (
-    <div className="paper-kids__ask" role="group" aria-label={`${label}?`}>
-      <p>{warning}</p>
+    <div className="paper-kids__ask" role="group" aria-label={`${label}?`} aria-describedby={warningId}>
+      <p id={warningId}>{warning}</p>
       <button
         type="button"
         className="paper-btn paper-btn--action"
@@ -212,6 +213,14 @@ function KidCard({
       onSaid(said(family));
     });
 
+  // Why the last press failed: beside "Keep" while the kid waits, else at
+  // the card's foot
+  const failedLine = failed && (
+    <p className="paper-review__failed" role="alert">
+      {failed}
+    </p>
+  );
+
   return (
     <li className="paper-card paper-kids__kid">
       <h3 className="paper-kids__name" translate="no">
@@ -226,14 +235,18 @@ function KidCard({
             </strong>
           </p>
           <p>Until then nothing changes. After that, their sentences are deleted for good and old badges stop working.</p>
+          {/* Not `disabled` while it saves: the keyboard stays on it if the press fails */}
           <button
             type="button"
             className="paper-btn paper-btn--action"
-            disabled={busy}
-            onClick={() => changeRemoval(() => api.keepKid(kid.id), () => `${kid.name} will not be removed.`)}
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              if (!busy) changeRemoval(() => api.keepKid(kid.id), () => `${kid.name} will not be removed.`);
+            }}
           >
             Keep {kid.name}
           </button>
+          {failedLine}
         </div>
       )}
 
@@ -379,11 +392,7 @@ function KidCard({
         </div>
       )}
 
-      {failed && (
-        <p className="paper-review__failed" role="alert">
-          {failed}
-        </p>
-      )}
+      {!kid.removeAt && failedLine}
       {slip !== null && <Slip code={code} name={kid.name} secret={slip} onDone={() => setSlip(null)} />}
     </li>
   );
@@ -704,7 +713,10 @@ function MyFamily({ focusAfter, canLeave, onTryAgain }: { focusAfter: boolean; c
     );
   }
 
-  const replace = (family: Family) => setFamilies((old) => (Array.isArray(old) ? old : []).map((f) => (f._id === family._id ? family : f)));
+  // (The account's date stays as the page has it: an answer about one
+  // family may be older than a "Delete my account" or "Keep" press)
+  const replace = (family: Family) =>
+    setFamilies((old) => (Array.isArray(old) ? old : []).map((f) => (f._id === family._id ? { ...family, deleteAt: f.deleteAt } : f)));
   // Only the family's number changes, on the newest copy of the family
   const setNumber = (id: string, number: (old: Family["number"]) => Family["number"]) =>
     setFamilies((old) => (Array.isArray(old) ? old : []).map((f) => (f._id === id ? { ...f, number: number(f.number) } : f)));
@@ -734,7 +746,11 @@ function MyFamily({ focusAfter, canLeave, onTryAgain }: { focusAfter: boolean; c
       setFamilies(data);
       setSaid(tell(data.find((f) => f.deleteAt)?.deleteAt));
     } catch (error) {
-      setFailed({ at: "account", why: whyFailed(error) });
+      // The server's own words when it says no: the account can't be
+      // deleted here, or "Keep" came too late
+      const response = (error as { response?: { status?: number; data?: { message?: unknown } } } | null)?.response;
+      const refused = response?.status === 403 && typeof response.data?.message === "string" ? response.data.message : undefined;
+      setFailed({ at: "account", why: refused ?? whyFailed(error) });
     }
     setBusy(false);
   };
@@ -760,8 +776,10 @@ function MyFamily({ focusAfter, canLeave, onTryAgain }: { focusAfter: boolean; c
           <button
             type="button"
             className="paper-btn paper-btn--action"
-            disabled={busy}
-            onClick={() => leave(api.keepMyAccount, () => "Your account will not be deleted.")}
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              if (!busy) leave(api.keepMyAccount, () => "Your account will not be deleted.");
+            }}
           >
             Keep my account
           </button>

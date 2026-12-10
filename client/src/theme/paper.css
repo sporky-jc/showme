@@ -5490,6 +5490,19 @@ html.paper-film-open {
   margin-top: 10px;
 }
 
+.paper-kids__wait .paper-review__failed {
+  margin-top: 14px;
+}
+
+/* The keyboard is sent to these buttons after a press: none may land under
+   the bar of links fixed to a phone's foot */
+.paper-kids__wait .paper-btn,
+.paper-kids__ask .paper-btn,
+.paper-kids__remove .paper-btn,
+.paper-kids__leaving .paper-btn {
+  scroll-margin-bottom: 96px;
+}
+
 /* "Remove" sits apart, at the foot of a kid's card */
 .paper-kids__remove {
   padding-top: 12px;
