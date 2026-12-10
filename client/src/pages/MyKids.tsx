@@ -12,6 +12,8 @@ import { WAY_IN } from "../wayIn";
 // a kid with one press (the app picks the kid's name and secret words, so
 // no real name is ever typed in), look up or renew the secret words, print
 // a sign-in badge, see how many devices know a kid, and keep a notebook private.
+// They can remove a kid, or delete their account: each waits 7 days, and
+// "Keep" calls it off until then.
 // The server answers only a signed-up grown-up, and only about their own
 // family (backend/controllers/classes.ts).
 
@@ -42,6 +44,8 @@ const whyFailed = (error: unknown) => {
   const response = (error as { response?: { status?: number; data?: { message?: unknown } } } | null)?.response;
   return response?.status === 409 && typeof response.data?.message === "string" ? `${response.data.message}.` : FAILED;
 };
+// The day a removal or a deletion happens: "Wednesday, December 16"
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
 // A code in two groups of four, as it is printed on a badge
 const inGroups = (code: string) => code.replace(/(.{4})(?=.)/g, "$1 ");
@@ -191,11 +195,47 @@ function KidCard({
       onSaid(said(family));
     });
 
+  // "Yes, remove" and "Keep" each take their own button away: the keyboard
+  // goes to the button that came in its place
+  const wait = useRef<HTMLDivElement>(null);
+  const remove = useRef<HTMLDivElement>(null);
+  const pressedRemoveOrKeep = useRef(false);
+  useEffect(() => {
+    if (!pressedRemoveOrKeep.current) return;
+    pressedRemoveOrKeep.current = false;
+    (kid.removeAt ? wait : remove).current?.querySelector("button")?.focus();
+  }, [kid.removeAt]);
+  const changeRemoval = (ask: () => Promise<{ data: unknown }>, said: (family: Family) => string) =>
+    press(ask, isFamily, (family) => {
+      pressedRemoveOrKeep.current = true;
+      onFamily(family);
+      onSaid(said(family));
+    });
+
   return (
     <li className="paper-card paper-kids__kid">
       <h3 className="paper-kids__name" translate="no">
         {kid.name}
       </h3>
+
+      {kid.removeAt && (
+        <div ref={wait} className="paper-kids__paused paper-kids__wait">
+          <p>
+            <strong>
+              {kid.name} will be removed on {dayOf(kid.removeAt)}.
+            </strong>
+          </p>
+          <p>Until then nothing changes. After that, their sentences are deleted for good and old badges stop working.</p>
+          <button
+            type="button"
+            className="paper-btn paper-btn--action"
+            disabled={busy}
+            onClick={() => changeRemoval(() => api.keepKid(kid.id), () => `${kid.name} will not be removed.`)}
+          >
+            Keep {kid.name}
+          </button>
+        </div>
+      )}
 
       <div className="paper-kids__row">
         {secret === null ? (
@@ -316,6 +356,28 @@ function KidCard({
           <small>A device that knows {kid.name} will still ask for their secret words.</small>
         </span>
       </label>
+
+      {!kid.removeAt && (
+        <div ref={remove} className="paper-kids__remove">
+          <AskFirst
+            label={`Remove ${kid.name}`}
+            ask={`Remove ${kid.name}`}
+            warning={`Remove ${kid.name}? In 7 days, ${kid.name} and all their sentences are deleted for good, and old badges stop working. You can change your mind until then.`}
+            yes="Yes, remove"
+            keep={`Keep ${kid.name}`}
+            busy={busy}
+            onYes={() =>
+              changeRemoval(
+                () => api.removeKid(kid.id),
+                (family) => {
+                  const day = family.kids.find((k) => k.id === kid.id)?.removeAt;
+                  return day ? `${kid.name} will be removed on ${dayOf(day)}.` : `${kid.name} will be removed.`;
+                }
+              )
+            }
+          />
+        </div>
+      )}
 
       {failed && (
         <p className="paper-review__failed" role="alert">
@@ -520,6 +582,8 @@ function Shell({ children, heading }: { children: ReactNode; heading?: Ref<HTMLH
 // never stays on the screen.
 function MyKids() {
   const userId = useSelector((state: RootState) => state.user.id);
+  // A teacher's account can't be deleted here, so the page doesn't offer it
+  const isAdmin = useSelector((state: RootState) => state.user.isAdmin === true);
   const [attempt, setAttempt] = useState(0);
   // Set by "Try again". After it, focus follows the answer: the heading
   // when the family came, the button when it failed again.
@@ -534,6 +598,7 @@ function MyKids() {
     <MyFamily
       key={`${userId ?? ""}:${attempt}`}
       focusAfter={again}
+      canLeave={!isAdmin}
       onTryAgain={() => {
         setAgain(true);
         setAttempt(attempt + 1);
@@ -542,7 +607,7 @@ function MyKids() {
   );
 }
 
-function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain: () => void }) {
+function MyFamily({ focusAfter, canLeave, onTryAgain }: { focusAfter: boolean; canLeave: boolean; onTryAgain: () => void }) {
   // undefined: still asking. null: the server said this isn't a signed-up
   // grown-up. "noAnswer": nothing says so (no connection, a server fault,
   // an answer that isn't a family), so the page offers to ask again.
@@ -586,6 +651,18 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
     if (at && at !== document.body && at !== heading.current) return;
     (families === "noAnswer" ? tryAgain : heading).current?.focus();
   }, [families, focusAfter]);
+
+  // "Yes, delete it" and "Keep my account" each take their own button
+  // away: the keyboard goes to the button that came in its place
+  const deleteAt = Array.isArray(families) ? families.find((family) => family.deleteAt)?.deleteAt : undefined;
+  const leavingWait = useRef<HTMLDivElement>(null);
+  const leavingPart = useRef<HTMLElement>(null);
+  const pressedLeaveOrKeep = useRef(false);
+  useEffect(() => {
+    if (!pressedLeaveOrKeep.current) return;
+    pressedLeaveOrKeep.current = false;
+    (deleteAt ? leavingWait : leavingPart).current?.querySelector("button")?.focus();
+  }, [deleteAt]);
 
   if (families === undefined) {
     return (
@@ -645,12 +722,52 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
     setBusy(false);
   };
 
+  // "Delete my account" and its "Keep": the answer is every family, each
+  // with the account's date or without it
+  const leave = async (ask: () => Promise<{ data: unknown }>, tell: (day: string | undefined) => string) => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      const { data } = await ask();
+      if (!Array.isArray(data) || !data.every(isFamily)) throw new Error("Unexpected answer");
+      pressedLeaveOrKeep.current = true;
+      setFamilies(data);
+      setSaid(tell(data.find((f) => f.deleteAt)?.deleteAt));
+    } catch (error) {
+      setFailed({ at: "account", why: whyFailed(error) });
+    }
+    setBusy(false);
+  };
+  const leaveFailed = failed?.at === "account" && (
+    <p className="paper-review__failed" role="alert">
+      {failed.why}
+    </p>
+  );
+
   return (
     <Shell heading={heading}>
       <p className="paper-kids__lead">
         Add a kid, and the app picks a name and three secret words for them. Print their sign-in badge: it has all they need to
         sign in.
       </p>
+
+      {deleteAt && (
+        <div ref={leavingWait} className="paper-kids__paused paper-kids__wait">
+          <p>
+            <strong>Your account will be deleted on {dayOf(deleteAt)}.</strong>
+          </p>
+          <p>Until then nothing changes. After that, your kids, their sentences and your account are deleted for good.</p>
+          <button
+            type="button"
+            className="paper-btn paper-btn--action"
+            disabled={busy}
+            onClick={() => leave(api.keepMyAccount, () => "Your account will not be deleted.")}
+          >
+            Keep my account
+          </button>
+          {leaveFailed}
+        </div>
+      )}
 
       {families.map((family, index) => (
         <section key={family._id} className="paper-kids__family" aria-label={families.length > 1 ? `Family ${index + 1}` : "My family"}>
@@ -722,6 +839,23 @@ function MyFamily({ focusAfter, onTryAgain }: { focusAfter: boolean; onTryAgain:
           )}
         </section>
       ))}
+
+      {canLeave && !deleteAt && (
+        <section ref={leavingPart} className="paper-kids__leaving" aria-labelledby="leaving-show-me">
+          <h2 id="leaving-show-me">Leaving Show ME</h2>
+          <p>This deletes your kids, their sentences and your account.</p>
+          <AskFirst
+            label="Delete my account"
+            ask="Delete my account"
+            warning="Delete your account? In 7 days your kids, all their sentences and your account are deleted for good. You can't sign up again for 30 days. You can change your mind until then."
+            yes="Yes, delete it"
+            keep="Keep my account"
+            busy={busy}
+            onYes={() => leave(api.deleteMyAccount, (day) => (day ? `Your account will be deleted on ${dayOf(day)}.` : "Your account will be deleted."))}
+          />
+          {leaveFailed}
+        </section>
+      )}
 
       <p className="paper-kids__honest">
         Use My kids on your own phone. On a device that knows your Google account, a kid could open this page.

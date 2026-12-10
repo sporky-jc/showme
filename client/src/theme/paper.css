@@ -5480,6 +5480,41 @@ html.paper-film-open {
   margin-top: 6px;
 }
 
+/* A kid's removal or the account's deletion is waiting: the notice, with
+   its "Keep" button under the words */
+.paper-kids__wait {
+  align-self: stretch;
+}
+
+.paper-kids__wait .paper-btn {
+  margin-top: 10px;
+}
+
+/* "Remove" sits apart, at the foot of a kid's card */
+.paper-kids__remove {
+  padding-top: 12px;
+  border-top: 2px dashed var(--paper-control-edge);
+}
+
+/* "Delete my account", at the foot of the page */
+.paper-kids__leaving {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 2px dashed var(--paper-control-edge);
+}
+
+.paper-kids__leaving h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.paper-kids__leaving p {
+  margin: 0;
+}
+
 .paper-kids__honest {
   padding: 12px 14px;
   border-radius: 14px;

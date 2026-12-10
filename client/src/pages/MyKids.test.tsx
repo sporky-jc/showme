@@ -10,17 +10,19 @@ import type { Outcome } from "../test/testUtils";
 // name until the kid's first sign-in, see and end the kid's devices, keep a
 // notebook private, and make a new code.
 
-type Kid = { id: string; name: string; devices: number; private: boolean; canRename: boolean };
+type Kid = { id: string; name: string; devices: number; private: boolean; canRename: boolean; removeAt?: string };
 const otter: Kid = { id: "kid-1", name: "Brave Otter", devices: 0, private: false, canRename: true };
 const fox: Kid = { id: "kid-2", name: "Quiet Fox", devices: 2, private: false, canRename: false };
 const family = (kids: Kid[] = [otter], code = "BCDF2345") => ({ _id: "f1", code, kids });
 
 const renderKids = (
   respond: (config: InternalAxiosRequestConfig) => Outcome | undefined = () => undefined,
-  families: Outcome = { status: 200, data: [family()] }
+  families: Outcome = { status: 200, data: [family()] },
+  state: Parameters<typeof renderWithApp>[1] = {}
 ) => {
   const requests: InternalAxiosRequestConfig[] = [];
   const { store } = renderWithApp(<MyKids />, {
+    ...state,
     respond: (config) => {
       requests.push(config);
       const own = respond(config);
@@ -43,7 +45,8 @@ describe("My kids", () => {
     renderKids(undefined, { status: 200, data: [family([])] });
 
     expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
+    // (and, at the page's foot, "Delete my account")
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Add a kid", "Delete my account"]);
     // A first load never moves focus
     expect(document.body).toHaveFocus();
     expect(screen.queryByText(/Family code/)).not.toBeInTheDocument();
@@ -109,7 +112,7 @@ describe("My kids", () => {
       renderKids(undefined, { status: 200, data: [{ ...family([]), paused: true }] });
 
       expect(await screen.findByText("Writing is paused for now.")).toBeInTheDocument();
-      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Delete my account"]);
     });
 
     it("shows no notice for a family that isn't paused", async () => {
@@ -505,6 +508,180 @@ describe("My kids", () => {
 
       expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Get a number for your kid" })).not.toBeInTheDocument();
+    });
+  });
+
+  // Task 18: "Remove" a kid and "Delete my account". Each waits 7 days,
+  // and "Keep" calls it off.
+  describe("removing a kid", () => {
+    const DAY = "2026-12-16T18:00:00.000Z";
+    const waiting = { ...fox, removeAt: DAY };
+    const posts = (requests: InternalAxiosRequestConfig[]) => requests.filter((r) => r.method === "post");
+
+    it("asks first, with what will happen, and Keep changes nothing", async () => {
+      const { sent } = renderKids(undefined, { status: 200, data: [family([otter, fox])] });
+      const fox1 = await card("Quiet Fox");
+
+      fireEvent.click(within(fox1).getByRole("button", { name: "Remove Quiet Fox" }));
+
+      const ask = within(fox1).getByRole("group", { name: "Remove Quiet Fox?" });
+      expect(ask).toHaveTextContent(
+        "Remove Quiet Fox? In 7 days, Quiet Fox and all their sentences are deleted for good, and old badges stop working. You can change your mind until then."
+      );
+      const keep = within(ask).getByRole("button", { name: "Keep Quiet Fox" });
+      expect(keep).toHaveFocus();
+      fireEvent.click(keep);
+
+      expect(within(fox1).getByRole("button", { name: "Remove Quiet Fox" })).toHaveFocus();
+      expect(sent()).toEqual([]);
+      // Each kid has their own
+      expect(within(await card("Brave Otter")).getByRole("button", { name: "Remove Brave Otter" })).toBeInTheDocument();
+    });
+
+    it("on yes, shows the day at the top of the card with Keep, and says so", async () => {
+      const { requests } = renderKids(
+        (config) => (config.url === "/Family/kids/kid-2/remove" ? { status: 200, data: family([otter, waiting]) } : undefined),
+        { status: 200, data: [family([otter, fox])] }
+      );
+      const fox1 = await card("Quiet Fox");
+      fireEvent.click(within(fox1).getByRole("button", { name: "Remove Quiet Fox" }));
+      fireEvent.click(within(fox1).getByRole("button", { name: "Yes, remove" }));
+
+      expect(await within(fox1).findByText("Quiet Fox will be removed on Wednesday, December 16.")).toBeInTheDocument();
+      expect(within(fox1).getByRole("button", { name: "Keep Quiet Fox" })).toHaveFocus();
+      expect(within(fox1).getByText("Until then nothing changes. After that, their sentences are deleted for good and old badges stop working.")).toBeInTheDocument();
+      expect(said()).toContain("Quiet Fox will be removed on Wednesday, December 16.");
+      // The server only takes it with a JSON body
+      expect(posts(requests).map((r) => [r.url, r.data])).toEqual([["/Family/kids/kid-2/remove", "{}"]]);
+      // The notice comes right after the name; no Remove while it waits; the rest still works
+      expect(fox1.querySelector("h3")?.nextElementSibling).toHaveClass("paper-kids__wait");
+      expect(within(fox1).queryByRole("button", { name: "Remove Quiet Fox" })).not.toBeInTheDocument();
+      expect(within(fox1).getByRole("button", { name: "Show secret for Quiet Fox" })).toBeEnabled();
+      expect(within(await card("Brave Otter")).queryByText(/will be removed/)).not.toBeInTheDocument();
+    });
+
+    it("Keep calls it off", async () => {
+      const { requests } = renderKids(
+        (config) => (config.url === "/Family/kids/kid-2/keep" ? { status: 200, data: family([otter, fox]) } : undefined),
+        { status: 200, data: [family([otter, waiting])] }
+      );
+      const fox1 = await card("Quiet Fox");
+      const keep = within(fox1).getByRole("button", { name: "Keep Quiet Fox" });
+      expect(keep).toHaveClass("paper-btn--action");
+
+      fireEvent.click(keep);
+
+      expect(await within(fox1).findByRole("button", { name: "Remove Quiet Fox" })).toHaveFocus();
+      expect(within(fox1).queryByText(/will be removed/)).not.toBeInTheDocument();
+      expect(said()).toContain("Quiet Fox will not be removed.");
+      expect(posts(requests).map((r) => [r.url, r.data])).toEqual([["/Family/kids/kid-2/keep", "{}"]]);
+    });
+
+    it("says why when Keep comes too late, and when a press fails", async () => {
+      renderKids(
+        (config) =>
+          config.url === "/Family/kids/kid-2/keep"
+            ? { status: 409, data: { message: "This kid is being removed" } }
+            : config.url === "/Family/kids/kid-1/remove"
+              ? "offline"
+              : undefined,
+        { status: 200, data: [family([otter, waiting])] }
+      );
+      const fox1 = await card("Quiet Fox");
+      fireEvent.click(within(fox1).getByRole("button", { name: "Keep Quiet Fox" }));
+      expect(await within(fox1).findByRole("alert")).toHaveTextContent("This kid is being removed.");
+
+      const otter1 = await card("Brave Otter");
+      fireEvent.click(within(otter1).getByRole("button", { name: "Remove Brave Otter" }));
+      fireEvent.click(within(otter1).getByRole("button", { name: "Yes, remove" }));
+      expect(await within(otter1).findByRole("alert")).toHaveTextContent("That didn't work.");
+      expect(within(otter1).queryByText(/will be removed/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("deleting my account", () => {
+    const DAY = "2026-12-16T18:00:00.000Z";
+    const leaving = () => screen.getByRole("region", { name: "Leaving Show ME" });
+
+    it("sits in its own part at the page's foot, and asks first", async () => {
+      const { sent } = renderKids();
+      await card("Brave Otter");
+
+      expect(within(leaving()).getByRole("heading", { level: 2, name: "Leaving Show ME" })).toBeInTheDocument();
+      expect(leaving()).toHaveTextContent("This deletes your kids, their sentences and your account.");
+      // After every family, before the last note
+      expect(leaving().compareDocumentPosition(screen.getByRole("region", { name: "My family" }))).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+      fireEvent.click(within(leaving()).getByRole("button", { name: "Delete my account" }));
+
+      const ask = within(leaving()).getByRole("group", { name: "Delete my account?" });
+      expect(ask).toHaveTextContent(
+        "Delete your account? In 7 days your kids, all their sentences and your account are deleted for good. You can't sign up again for 30 days. You can change your mind until then."
+      );
+      fireEvent.click(within(ask).getByRole("button", { name: "Keep my account" }));
+
+      expect(within(leaving()).getByRole("button", { name: "Delete my account" })).toHaveFocus();
+      expect(sent()).toEqual([]);
+    });
+
+    it("on yes, says the day at the top of the page with Keep, and the part at the foot goes", async () => {
+      const { requests } = renderKids((config) =>
+        config.url === "/Family/delete" ? { status: 200, data: [{ ...family(), deleteAt: DAY }] } : undefined
+      );
+      await card("Brave Otter");
+      fireEvent.click(within(leaving()).getByRole("button", { name: "Delete my account" }));
+      fireEvent.click(within(leaving()).getByRole("button", { name: "Yes, delete it" }));
+
+      const notice = (await screen.findByText("Your account will be deleted on Wednesday, December 16.", { selector: "strong" })).closest("div")!;
+      expect(notice).toHaveTextContent("Until then nothing changes. After that, your kids, their sentences and your account are deleted for good.");
+      expect(notice.compareDocumentPosition(screen.getByRole("region", { name: "My family" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(within(notice).getByRole("button", { name: "Keep my account" })).toHaveClass("paper-btn--action");
+      // The pressed button is gone: the keyboard is on the one in its place
+      expect(within(notice).getByRole("button", { name: "Keep my account" })).toHaveFocus();
+      expect(screen.queryByRole("region", { name: "Leaving Show ME" })).not.toBeInTheDocument();
+      expect(said()).toContain("Your account will be deleted on Wednesday, December 16.");
+      expect(requests.filter((r) => r.method === "post").map((r) => [r.url, r.data])).toEqual([["/Family/delete", "{}"]]);
+      // Nothing else changes during the wait
+      expect(screen.getByRole("button", { name: "Add a kid" })).toBeEnabled();
+    });
+
+    it("Keep calls it off", async () => {
+      const { requests } = renderKids(
+        (config) => (config.url === "/Family/keep" ? { status: 200, data: [family()] } : undefined),
+        { status: 200, data: [{ ...family(), deleteAt: DAY }] }
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Keep my account" }));
+
+      expect(await screen.findByRole("button", { name: "Delete my account" })).toHaveFocus();
+      expect(screen.queryByText(/will be deleted on/)).not.toBeInTheDocument();
+      expect(said()).toContain("Your account will not be deleted.");
+      expect(requests.filter((r) => r.method === "post").map((r) => [r.url, r.data])).toEqual([["/Family/keep", "{}"]]);
+    });
+
+    it("says so when a press fails, where the button is", async () => {
+      renderKids((config) => (config.url === "/Family/delete" ? { status: 403, data: { message: "This account can't be deleted here." } } : undefined));
+      await card("Brave Otter");
+      fireEvent.click(within(leaving()).getByRole("button", { name: "Delete my account" }));
+      fireEvent.click(within(leaving()).getByRole("button", { name: "Yes, delete it" }));
+
+      expect(await within(leaving()).findByRole("alert")).toHaveTextContent("That didn't work.");
+      expect(screen.queryByText(/will be deleted on/)).not.toBeInTheDocument();
+    });
+
+    it("a first load never moves focus, even with a wait showing", async () => {
+      renderKids(undefined, { status: 200, data: [{ ...family([{ ...fox, removeAt: DAY }]), deleteAt: DAY }] });
+      await card("Quiet Fox");
+
+      expect(screen.getByRole("button", { name: "Keep my account" })).toBeInTheDocument();
+      expect(document.body).toHaveFocus();
+    });
+
+    it("isn't offered to a teacher", async () => {
+      renderKids(undefined, undefined, { state: { user: { id: "g-1", firstName: "Ada", isAdmin: true } } as never });
+      await card("Brave Otter");
+
+      expect(screen.queryByRole("region", { name: "Leaving Show ME" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Delete my account" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remove Brave Otter" })).toBeInTheDocument();
     });
   });
 });
