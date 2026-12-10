@@ -12,13 +12,16 @@ export const loadTurnstile = (): Promise<void> => {
     const script = document.createElement("script");
     script.src = SRC;
     script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
+    const failed = () => {
       // Let a later press try again
       loading = undefined;
       script.remove();
       reject(new Error("The check's script didn't load"));
     };
+    // Loaded, but it left nothing to call (some blockers do that): the
+    // same as not loading
+    script.onload = () => (typeof window.turnstile === "undefined" ? failed() : resolve());
+    script.onerror = failed;
     document.head.appendChild(script);
   });
   return loading;

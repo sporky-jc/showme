@@ -531,7 +531,7 @@ describe("Login, with the classCodes feature on", () => {
       await googleSays();
 
       expect(requests.some((r) => r.url === "/auth")).toBe(false);
-      expect(screen.getByText("Signing you in…")).toBeInTheDocument();
+      expect(screen.getByText("One more moment. Finish the check above to go on.")).toBeInTheDocument();
       await checkSays("fresh-token");
       await waitFor(() => expect(requests.some((r) => r.url === "/auth")).toBe(true));
       expect(JSON.parse(requests.find((r) => r.url === "/auth")!.data)).toMatchObject({ token: "google-id-token", check: "fresh-token" });
@@ -581,14 +581,14 @@ describe("Login, with the classCodes feature on", () => {
       // Google answered while the check was being renewed: held
       await act(() => drawn()["expired-callback"]());
       await googleSays();
-      expect(screen.getByText("Signing you in…")).toBeInTheDocument();
+      expect(screen.getByText("One more moment. Finish the check above to go on.")).toBeInTheDocument();
       await act(() => {
         drawn()["error-callback"]();
       });
 
       expect(screen.getByRole("alert")).toHaveTextContent("We couldn't check that you are a person. Please try again.");
       expect(screen.queryByText("That worked. You can sign up now.")).not.toBeInTheDocument();
-      expect(screen.queryByText("Signing you in…")).not.toBeInTheDocument();
+      expect(screen.queryByText("One more moment. Finish the check above to go on.")).not.toBeInTheDocument();
       expect(document.querySelector(".paper-signin__google")).toBeNull();
       // Try again, pass: Google is asked afresh, and the old answer is never sent
       await userEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -596,6 +596,35 @@ describe("Login, with the classCodes feature on", () => {
       await checkSays("new-token");
       expect(requests.some((r) => r.url === "/auth")).toBe(false);
       expect(screen.getByText("That worked. You can sign up now.")).toBeInTheDocument();
+    });
+
+    it("moves the keyboard to Try again when what it was on goes away", async () => {
+      renderWays();
+      await toCheck();
+      // Inside Cloudflare's frame
+      const inside = document.createElement("button");
+      check.render.mock.calls[0][0].append(inside);
+      inside.focus();
+      await act(() => {
+        drawn()["error-callback"]();
+      });
+      expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+    });
+
+    it("asks for the script again on Try again when it loaded but left nothing to call", async () => {
+      vi.stubGlobal("turnstile", undefined);
+      const asked = () => document.head.querySelectorAll('script[src*="challenges.cloudflare.com"]');
+      renderWays();
+      await answerYear("1985");
+      await userEvent.click(screen.getByRole("checkbox"));
+      await waitFor(() => expect(asked()).toHaveLength(1));
+      act(() => {
+        (asked()[0] as HTMLScriptElement).onload!(new Event("load"));
+      });
+      await screen.findByRole("alert");
+      expect(asked()).toHaveLength(0);
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(asked()).toHaveLength(1));
     });
 
     it("says a second failure afresh", async () => {

@@ -113,8 +113,6 @@ function PersonCheck({
   const intro = useRef<HTMLParagraphElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const widget = useRef<string | null>(null);
-  // How many times the check has failed: each failure is said afresh
-  const [fails, setFails] = useState(0);
   const [failed, setFailed] = useState(false);
   // The keyboard was inside Cloudflare's frame when it was taken away
   const wasInside = useRef(false);
@@ -132,7 +130,6 @@ function PersonCheck({
     latest.current(null);
     latestFail.current();
     setFailed(true);
-    setFails((count) => count + 1);
   };
 
   useEffect(() => {
@@ -208,7 +205,8 @@ function PersonCheck({
       </p>
       {failed ? (
         <>
-          <p key={fails} className="paper-signin__refused" role="alert">
+          {/* Off the page between two failures, so each one is said afresh */}
+          <p className="paper-signin__refused" role="alert">
             {CHECK_FAILED}
           </p>
           <button ref={again} type="button" className="paper-btn paper-btn--action" onClick={tryAgain}>
@@ -272,8 +270,8 @@ function SignUpGate({
     setHeld(false);
     setPassed(false);
   };
-  // On a short screen the words and Google's button can come in below the
-  // fold: bring them into view (the keyboard stays where it is)
+  // On a short screen the words can come in below the fold: bring them
+  // into view (the keyboard stays where it is)
   const said = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (passed) said.current?.scrollIntoView?.({ block: "nearest" });
@@ -300,9 +298,11 @@ function SignUpGate({
         )}
       </div>
       {passed && <GoogleButton hidden={loading || held} onToken={gotGoogle} />}
+      {/* Google has answered and the check is being renewed. Mostly that
+          takes a second; now and then Cloudflare asks for a press first. */}
       {held && !loading && (
         <p className="paper-signin__busy" role="status">
-          Signing you in…
+          One more moment. Finish the check above to go on.
         </p>
       )}
     </>

@@ -69,6 +69,7 @@ describe("a new grown-up's check", () => {
     ["a token that was used before", {}, says({ success: false, "error-codes": ["timeout-or-duplicate"] })],
     ["a check made for something else", {}, says({ success: true, action: "login" })],
     ["a pass with no action", {}, says({ success: true })],
+    ["a pass that isn't a plain yes", {}, says({ success: "true", action: "sign-up" })],
     ["an answer that makes no sense", {}, says({ hello: 1 })],
   ])("refuses %s with the check's words, and makes nothing", async (_name, body, said) => {
     cloudflare.mockImplementation(async () => said());
@@ -88,6 +89,7 @@ describe("a new grown-up's check", () => {
     ["Cloudflare answers with a fault", says({}, 500)],
     ["Cloudflare says the fault is its own", says({ success: false, "error-codes": ["internal-error"] })],
     ["Cloudflare answers something that isn't JSON", () => new Response("<html>", { status: 200 })],
+    ["Cloudflare answers JSON that isn't an answer", () => new Response("null", { status: 200 })],
   ])("says try again in a minute when %s", async (_name, said) => {
     cloudflare.mockImplementation(async () => said());
     const res = await signUp();
@@ -113,8 +115,16 @@ describe("a new grown-up's check", () => {
     await nothingMade();
   });
 
-  it("is shut, with an error line, when Cloudflare refuses the secret key", async () => {
-    cloudflare.mockImplementation(async () => says({ success: false, "error-codes": ["invalid-input-secret"] })());
+  it("logs Cloudflare's reason for a failed check, and no token", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    cloudflare.mockImplementation(async () => says({ success: false, "error-codes": ["invalid-input-response"] })());
+    await signUp({ check: "the-secret-token-value" });
+    expect(warn).toHaveBeenCalledWith(expect.any(String), { signUpCheck: "failed", codes: ["invalid-input-response"] });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("the-secret-token-value");
+  });
+
+  it.each(["invalid-input-secret", "missing-input-secret"])("is shut, with an error line, when Cloudflare says %s", async (code) => {
+    cloudflare.mockImplementation(async () => says({ success: false, "error-codes": [code] })());
     const res = await signUp();
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ message: SIGN_UP_SHUT });

@@ -27,6 +27,8 @@ describe("the deploy script and the bot check's keys", () => {
     ["the secret key missing", { TURNSTILE_SITE_KEY: SITE }],
     ["the site key missing", { TURNSTILE_SECRET_KEY: SECRET }],
     ["a key with a quote in it", { TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET_KEY: '0x4AAAAAAA"; rm -rf' }],
+    ["the two keys swapped", { TURNSTILE_SITE_KEY: SECRET, TURNSTILE_SECRET_KEY: SITE }],
+    ["the same key twice", { TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET_KEY: SITE }],
     ["Cloudflare's always-pass test keys", { TURNSTILE_SITE_KEY: "1x00000000000000000000AA", TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA" }],
     ["Cloudflare's always-fail test secret", { TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET_KEY: "2x0000000000000000000000000000000AA" }],
   ])("fails the deploy with family sign-up on and %s", (_name, keys) => {
@@ -35,6 +37,16 @@ describe("the deploy script and the bot check's keys", () => {
     expect(stderr).toContain("::error::");
     expect(stdout).not.toContain("TURNSTILE");
     for (const value of Object.values(keys)) expect(stderr).not.toContain(value);
+  });
+
+  it("says which key is wrong", () => {
+    expect(run({ FEATURES: "classCodes", TURNSTILE_SITE_KEY: SITE }).stderr).toMatch(/the secret key is missing/);
+    expect(run({ FEATURES: "classCodes", TURNSTILE_SECRET_KEY: SECRET }).stderr).toMatch(/the site key is missing/);
+    expect(run({ FEATURES: "classCodes", TURNSTILE_SITE_KEY: SECRET, TURNSTILE_SECRET_KEY: SITE }).stderr).toMatch(/swapped/);
+  });
+
+  it("only takes classCodes as a whole name", () => {
+    expect(run({ FEATURES: "notclassCodesAtAll" }).status).toBe(0);
   });
 
   it("doesn't need the keys while family sign-up is off", () => {

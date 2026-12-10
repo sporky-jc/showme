@@ -158,12 +158,20 @@ fi
 # The sign-up step's bot check. A real key starts 0x; Cloudflare's published
 # test keys (1x, 2x, 3x: always pass, always fail) are refused, so a deployed
 # site can never run on them.
+# The secret key is the longer of the two: a pair the wrong way round is
+# refused, or the server would hand the secret key to every page.
 turnstile_key='^0x[0-9A-Za-z_-]{16,100}$'
-if [[ "${TURNSTILE_SITE_KEY:-}" =~ $turnstile_key ]] && [[ "${TURNSTILE_SECRET_KEY:-}" =~ $turnstile_key ]]; then
+turnstile_wrong=""
+[[ "${TURNSTILE_SITE_KEY:-}" =~ $turnstile_key ]] || turnstile_wrong="the site key is missing or not in that shape"
+[[ "${TURNSTILE_SECRET_KEY:-}" =~ $turnstile_key ]] || turnstile_wrong="${turnstile_wrong:+$turnstile_wrong, and }the secret key is missing or not in that shape"
+if [ -z "$turnstile_wrong" ] && [ "${#TURNSTILE_SITE_KEY}" -ge "${#TURNSTILE_SECRET_KEY}" ]; then
+  turnstile_wrong="the two look swapped (the secret key is the longer one)"
+fi
+if [ -z "$turnstile_wrong" ]; then
   line TURNSTILE_SITE_KEY "$TURNSTILE_SITE_KEY"
   line TURNSTILE_SECRET_KEY "$TURNSTILE_SECRET_KEY"
 elif [[ ",${FEATURES:-}," == *",classCodes,"* ]]; then
-  echo "::error::Family sign-up is on, so this site needs its two Turnstile keys (site key and secret key, each starting 0x; Cloudflare's test keys don't count). One is missing or not in that shape" >&2
+  echo "::error::Family sign-up is on, so this site needs its two Turnstile keys (each starting 0x; Cloudflare's test keys don't count): $turnstile_wrong" >&2
   exit 1
 elif [ -n "${TURNSTILE_SITE_KEY:-}" ] || [ -n "${TURNSTILE_SECRET_KEY:-}" ]; then
   echo "::warning::The Turnstile site key or secret key is missing or not in the expected shape (0x...); both are left out" >&2

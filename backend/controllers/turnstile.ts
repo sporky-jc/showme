@@ -44,7 +44,7 @@ export const checkPerson = async (token: string | undefined): Promise<Checked> =
     return "shut";
   }
   if (!token) return "failed";
-  let said: { success?: unknown; action?: unknown; "error-codes"?: unknown };
+  let said: { success?: unknown; action?: unknown; "error-codes"?: unknown } | null;
   try {
     // The token and the secret, and nothing else: no internet address and
     // nothing about the account
@@ -58,6 +58,8 @@ export const checkPerson = async (token: string | undefined): Promise<Checked> =
   } catch {
     return "later";
   }
+  // Not an answer at all (JSON, but no object)
+  if (typeof said !== "object" || said === null) return "later";
   if (said.success === true) return said.action === CHECK_ACTION ? "passed" : "failed";
   const codes = Array.isArray(said["error-codes"]) ? said["error-codes"].filter((code) => typeof code === "string") : [];
   // The server's own fault, not the person's
@@ -66,5 +68,8 @@ export const checkPerson = async (token: string | undefined): Promise<Checked> =
     return "shut";
   }
   if (codes.includes("internal-error")) return "later";
+  // Cloudflare's own words for why (a wrong hostname on the widget would
+  // show here), and never the token
+  logger.warn("A sign-up check failed", { signUpCheck: "failed", codes });
   return "failed";
 };

@@ -204,7 +204,7 @@ const PARTS: Part[] = [
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 9, 2026.</p>,
+    body: <p>This page was last changed on December 10, 2026.</p>,
   },
 ];
 
