@@ -3229,6 +3229,63 @@ h3,
   border-top: 2px dashed var(--paper-edge);
 }
 
+/* The daily ceiling on new sign-ups: its notice, its number box and Save */
+.paper-review__owner-full {
+  width: 100%;
+  padding: 10px 14px;
+  border: 2px solid var(--paper-turn-edge);
+  border-radius: 14px;
+  background: var(--paper-turn-bg);
+  color: var(--paper-turn-ink);
+}
+
+.paper-review__owner-ceiling {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.paper-review__owner-ceiling label {
+  font-weight: 700;
+}
+
+.paper-review__owner-ceiling-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.paper-review__owner-box {
+  width: 6.5em;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 2px solid var(--paper-control-edge);
+  border-radius: 12px;
+  background: var(--paper-white);
+  color: var(--paper-ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.paper-review__owner-box:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 2px;
+}
+
+.paper-review__owner-box[aria-invalid="true"] {
+  border-color: var(--paper-retry-ink);
+}
+
+/* The phone's fixed bottom menu must not cover the box or Save when the
+   keyboard moves to them */
+.paper-review__owner-box,
+.paper-review__owner-ceiling button {
+  scroll-margin-bottom: 96px;
+}
+
 .paper-review__switch--paused {
   background: var(--paper-turn-bg);
   box-shadow: 0 4px 0 var(--paper-turn-edge);
