@@ -6,6 +6,7 @@ import { features } from "../config/features.js";
 import DeletedAccount, { hashOfAccount } from "../models/deletedAccount.js";
 import { familiesOf } from "./classes.js";
 import Profile from "../models/profile.js";
+import { BEING_DELETED } from "../middlewares/grownUp.js";
 import {
   SESSION_COOKIE,
   SESSION_SECONDS,
@@ -101,6 +102,12 @@ export const googleAuth = async (req: Request, res: Response) => {
   try {
 
     let user = await Profile.findOne({ id: sub });
+
+    // An account whose deletion is under way (controllers/deleteAccount.ts)
+    // can't get back in: it has minutes left
+    if (user?.deletingSince) {
+      return res.status(403).json({ message: BEING_DELETED });
+    }
 
     // With the classCodes feature on (spec/SPEC-family-sign-up.md), a Google
     // account the site doesn't know is only ever made a grown-up, and only

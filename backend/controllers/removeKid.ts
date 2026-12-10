@@ -52,6 +52,21 @@ export const claimDueKid = async (now = new Date()): Promise<Kid | null> => {
   return kid?.classId ? { _id: kid._id, id: kid.id, classId: kid.classId, claimedAt: now } : null;
 };
 
+// Take up the removal of one kid of a family whatever their date, for a
+// grown-up's deleted account (controllers/deleteAccount.ts). It takes the
+// removal over from any run that had it: only the newest claim deletes the
+// profile (carryOutKid).
+export const claimKidOf = async (family: Types.ObjectId, kid: Types.ObjectId, now = new Date()): Promise<Kid | null> => {
+  const claimed = await Profile.findOneAndUpdate(
+    { _id: kid, role: "kid", classId: family },
+    // Due now, too: if the account's deletion is called off after this, the
+    // kid's removal still finishes by itself (claimDueKid)
+    { $set: { removingSince: now }, $min: { removeAt: now } },
+    { returnDocument: "after", projection: { id: 1 } }
+  ).lean();
+  return claimed ? { _id: claimed._id, id: claimed.id, classId: family, claimedAt: now } : null;
+};
+
 type Ids = Pick<Kid, "_id" | "id" | "classId">;
 
 // Everything of the kid's that hangs on a sentence, by the kid's two ids
