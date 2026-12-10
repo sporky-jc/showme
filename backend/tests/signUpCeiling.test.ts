@@ -178,6 +178,14 @@ describe("past the ceiling", () => {
     expect(line.status).toBe(429);
     expect(JSON.stringify(line)).not.toMatch(/example\.com|google-new/);
   });
+
+  it("puts none in the log line of a sign-up that works, either", async () => {
+    vi.mocked(logger.write).mockClear();
+    await signUp();
+    const line = await logLineFor("/auth");
+    expect(line.status).toBe(200);
+    expect(JSON.stringify(line)).not.toMatch(/example\.com|google-new/);
+  });
 });
 
 describe("a place that wasn't used", () => {
