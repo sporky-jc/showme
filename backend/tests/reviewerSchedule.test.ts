@@ -10,6 +10,11 @@ vi.mock("../reviewer/watch.js", () => ({
   watchLine: vi.fn(async () => (calls.push("watch"), {})),
   watchLogEntry: () => ({ level: "info", message: "watch", fields: {} }),
 }));
+// "Remove" and "Delete my account" that are due (task 18): on every run
+vi.mock("../controllers/timedRemovals.js", () => ({
+  runRemovals: vi.fn(async () => (calls.push("removals"), {})),
+  removalsLogLine: () => undefined,
+}));
 vi.mock("../tagger/settings.js", () => ({ taggerSetup: () => ({}) }));
 vi.mock("../models/ownerSettings.js", () => ({ readOwnerSettings: async () => ({ senseTagger: true }) }));
 vi.mock("../tagger/queue.js", () => ({
@@ -44,17 +49,18 @@ describe("the scheduled job, every 5 minutes", () => {
 
   it("does everything, in the same order as before, at :00, :10, :20...", async () => {
     await runAt("2026-12-06T05:10:00Z");
-    expect(calls).toEqual(["watch", "tagger", "line", "hosted", "old reviewer"]);
+    expect(calls).toEqual(["watch", "removals", "tagger", "line", "hosted", "old reviewer"]);
   });
 
   it("only moves the review line at :05, :15, :25...", async () => {
     await runAt("2026-12-06T05:15:00Z");
-    expect(calls).toEqual(["line"]);
+    expect(calls).toEqual(["removals", "line"]);
   });
 
   it("asks the hosted model, the watch and the tagger once in 10 minutes, as before", async () => {
     for (const m of ["00", "05", "10", "15", "20", "25"]) await runAt(`2026-12-06T05:${m}:00Z`);
     expect(calls.filter((c) => c === "line")).toHaveLength(6);
+    expect(calls.filter((c) => c === "removals")).toHaveLength(6);
     for (const part of ["watch", "tagger", "hosted", "old reviewer"]) expect(calls.filter((c) => c === part)).toHaveLength(3);
   });
 });

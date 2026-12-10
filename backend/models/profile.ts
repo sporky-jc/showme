@@ -124,12 +124,12 @@ const profileSchema = new mongoose.Schema({
   // Removing a kid (controllers/removeKid.ts): when their grown-up's
   // "Remove" is due, 7 days after the press, and when a run of the timed
   // step took the removal up. Once taken up it only goes forward.
-  removeAt: { type: Date },
+  removeAt: { type: Date, index: { sparse: true } },
   removingSince: { type: Date },
   // "Delete my account" (controllers/deleteAccount.ts), for a grown-up:
   // when it is due, 7 days after the press, and when a run of the timed
   // step took it up. Once taken up it only goes forward.
-  deleteAt: { type: Date },
+  deleteAt: { type: Date, index: { sparse: true } },
   deletingSince: { type: Date },
   // Written into every login token. Logging out adds 1, so every token
   // issued before that (including stolen copies) stops matching.

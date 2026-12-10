@@ -530,7 +530,13 @@ export const FamilyKid = z.object({ id: z.string(), name: z.string() });
 // A kid as My kids lists them: how many devices know them, whether their
 // notebook is kept private, and whether "Pick another name" still works
 // (only until their first sign-in)
-export const MyKid = FamilyKid.extend({ devices: z.number().int(), private: z.boolean(), canRename: z.boolean() });
+// `removeAt`: "Remove" was pressed, and the kid is removed then (task 18)
+export const MyKid = FamilyKid.extend({
+  devices: z.number().int(),
+  private: z.boolean(),
+  canRename: z.boolean(),
+  removeAt: z.iso.datetime().optional(),
+});
 // Whether the family has a number from the grown-up that works now, until
 // when, and whether the last one died from wrong tries. Never the number.
 export const NumberState = z.object({
@@ -545,6 +551,9 @@ export const Family = z.object({
   number: NumberState.optional(),
   // The owner paused this family (task 17)
   paused: z.literal(true).optional(),
+  // "Delete my account" was pressed, and the grown-up's account is deleted
+  // then, with this family (task 18). The same on each of their families.
+  deleteAt: z.iso.datetime().optional(),
 });
 // POST /Family/:id/number: the number, sent only this once, and when it
 // stops working
