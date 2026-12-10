@@ -171,6 +171,9 @@ jobs:
           OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
           # The key Scribbles' worker on the VM sends: this backend's own
           WORKER_KEY: ${{ secrets.PRODUCTION_WORKER_KEY }}
+          # The sign-up step's bot check: production's own Turnstile widget
+          TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           # Which suggestions the Teacher page's cards show by default: "old" or "line"
           SUGGESTIONS_FROM: ${{ vars.PRODUCTION_SUGGESTIONS_FROM }}
           REVIEWER_USE_GROQ: ${{ vars.REVIEWER_USE_GROQ }}

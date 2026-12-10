@@ -42,12 +42,23 @@
 #                           page's cards show by default, "old" (the old
 #                           reviewer's, the default) or "line" (the review
 #                           line's); a teacher can switch it on the page
+#   TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
+#                           secrets: the two keys of this site's Cloudflare
+#                           Turnstile widget, for the sign-up step's "are you
+#                           a person" check (backend/controllers/turnstile.ts).
+#                           Each site has its own widget. Needed where
+#                           FEATURES holds classCodes; both or neither
 #
 # Any of them missing just leaves the reviewer off or without that provider;
-# a deploy never fails for it. A value in the wrong shape is left out with a
+# a deploy doesn't fail for it. A value in the wrong shape is left out with a
 # warning: every value goes in a double-quoted .env line, so nothing with a
 # quote, $, space or line break is ever written. Values are never printed to
 # the log.
+#
+# One thing does fail a deploy: family sign-up on (classCodes in FEATURES)
+# without both Turnstile keys in the right shape. The check has no "off", so
+# a missing or mistyped key would shut sign-up; better that the deploy says
+# so than that a parent finds out.
 set -euo pipefail
 
 line() { echo "$1=\"$2\""; }
@@ -142,4 +153,18 @@ if [ -n "${SUGGESTIONS_FROM:-}" ]; then
   else
     echo "::warning::SUGGESTIONS_FROM must be old or line; the old reviewer's suggestions are shown" >&2
   fi
+fi
+
+# The sign-up step's bot check. A real key starts 0x; Cloudflare's published
+# test keys (1x, 2x, 3x: always pass, always fail) are refused, so a deployed
+# site can never run on them.
+turnstile_key='^0x[0-9A-Za-z_-]{16,100}$'
+if [[ "${TURNSTILE_SITE_KEY:-}" =~ $turnstile_key ]] && [[ "${TURNSTILE_SECRET_KEY:-}" =~ $turnstile_key ]]; then
+  line TURNSTILE_SITE_KEY "$TURNSTILE_SITE_KEY"
+  line TURNSTILE_SECRET_KEY "$TURNSTILE_SECRET_KEY"
+elif [[ ",${FEATURES:-}," == *",classCodes,"* ]]; then
+  echo "::error::Family sign-up is on, so this site needs its two Turnstile keys (site key and secret key, each starting 0x; Cloudflare's test keys don't count). One is missing or not in that shape" >&2
+  exit 1
+elif [ -n "${TURNSTILE_SITE_KEY:-}" ] || [ -n "${TURNSTILE_SECRET_KEY:-}" ]; then
+  echo "::warning::The Turnstile site key or secret key is missing or not in the expected shape (0x...); both are left out" >&2
 fi

@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+// .github/scripts/reviewer-env.sh writes the server's settings on a deploy.
+// Here: the two keys of the sign-up step's bot check (task 10b).
+
+const SCRIPT = fileURLToPath(new URL("../../.github/scripts/reviewer-env.sh", import.meta.url));
+const SITE = "0x4AAAAAAAsiteKeyForTests_-";
+const SECRET = "0x4AAAAAAAsecretKeyForTests_-0123456789";
+const run = (env: Record<string, string>) => {
+  const { status, stdout, stderr } = spawnSync("bash", [SCRIPT], { env: { PATH: process.env.PATH ?? "", ...env }, encoding: "utf8" });
+  return { status, stdout, stderr };
+};
+
+describe("the deploy script and the bot check's keys", () => {
+  it("writes both keys, and never prints them to the log", () => {
+    const { status, stdout, stderr } = run({ FEATURES: "classCodes", TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET_KEY: SECRET });
+    expect(status).toBe(0);
+    expect(stdout).toContain(`TURNSTILE_SITE_KEY="${SITE}"`);
+    expect(stdout).toContain(`TURNSTILE_SECRET_KEY="${SECRET}"`);
+    expect(stderr).not.toContain(SECRET);
+  });
+
+  it.each([
+    ["both missing", {}],
+    ["the secret key missing", { TURNSTILE_SITE_KEY: SITE }],
+    ["the site key missing", { TURNSTILE_SECRET_KEY: SECRET }],
+    ["a key with a quote in it", { TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET_KEY: '0x4AAAAAAA"; rm -rf' }],
+    ["Cloudflare's always-pass test keys", { TURNSTILE_SITE_KEY: "1x00000000000000000000AA", TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA" }],
+    ["Cloudflare's always-fail test secret", { TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET_KEY: "2x0000000000000000000000000000000AA" }],
+  ])("fails the deploy with family sign-up on and %s", (_name, keys) => {
+    const { status, stdout, stderr } = run({ FEATURES: "senseCoach,classCodes", ...keys });
+    expect(status).toBe(1);
+    expect(stderr).toContain("::error::");
+    expect(stdout).not.toContain("TURNSTILE");
+    for (const value of Object.values(keys)) expect(stderr).not.toContain(value);
+  });
+
+  it("doesn't need the keys while family sign-up is off", () => {
+    const { status, stdout } = run({ FEATURES: "" });
+    expect(status).toBe(0);
+    expect(stdout).not.toContain("TURNSTILE");
+  });
+
+  it("leaves a bad pair out with a warning while family sign-up is off", () => {
+    const { status, stdout, stderr } = run({ FEATURES: "senseCoach", TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET_KEY: "oops" });
+    expect(status).toBe(0);
+    expect(stdout).not.toContain("TURNSTILE");
+    expect(stderr).toContain("::warning::");
+  });
+
+  it("writes a good pair while family sign-up is off, ready for the day it goes on", () => {
+    const { stdout } = run({ FEATURES: "", TURNSTILE_SITE_KEY: SITE, TURNSTILE_SECRET_KEY: SECRET });
+    expect(stdout).toContain(`TURNSTILE_SITE_KEY="${SITE}"`);
+  });
+});
