@@ -32,6 +32,7 @@ export type {
   FamilyKid,
   FamilyRoster,
   Features,
+  FeaturesAnswer,
   Frame,
   GalleryAuthor,
   KidLoginRefused,

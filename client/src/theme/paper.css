@@ -5712,6 +5712,35 @@ html.paper-film-open {
   place-items: center;
 }
 
+/* The sign-up step's "are you a person" check. Cloudflare draws the widget
+   in a frame of its own: 300 by 65, or 150 by 140 where the card is
+   narrower than 300px. The box is as wide as the card, so its width says
+   which fits, and as tall as the wide widget, so less jumps when it comes. */
+.paper-signin__check {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.paper-signin__check > p {
+  margin: 0;
+}
+
+.paper-signin__check-box {
+  width: 100%;
+  min-height: 65px;
+  display: flex;
+  justify-content: center;
+}
+
+.paper-signin .paper-signin__checked {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+}
+
 .paper-signin .paper-signin__refused {
   color: var(--paper-ink);
   font-weight: 800;
