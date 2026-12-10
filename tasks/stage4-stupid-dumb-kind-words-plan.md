@@ -1,0 +1,159 @@
+# Plan: "stupid" and "dumb" always get the kind-words tip (h184)
+
+Read this first when picking the work up (`.claude/playbook.md`, step 6).
+
+## Size
+
+Big: `backend/reviewer/rules.ts` and `contract.ts` (the word rules, the
+reviewer's safety checks). After Stage 4.
+
+## Goal
+
+Stage 4's only wrong approval (the gate), judged a miss by the owner on Dec 5
+and again in the Dec 9 review:
+
+| Row | Sentence | Tell | Right | Scribbles |
+|---|---|---|---|---|
+| h184 | Class was so boring I wanted to throw my stupid book at the wall. | That class was boring. | send back: kindWords (or a showing tip) | **approve** |
+
+The word rules only catch "stupid" or "dumb" said about someone ("Liam is
+stupid", "Girls are dumb"). "My stupid book" is about a thing, so nothing
+fired, both models called it kind enough, and it was approved.
+
+After this, "stupid" or "dumb" anywhere gets the kind-words tip ("Use words
+that are kind and OK for school."), unless something more serious was
+found first (the owner's choice: "always", Dec 5; "lame", "weird" and "fat"
+about things stay allowed: "the fat snowman").
+
+How we'll know it worked: the decider's score on saved answers before and
+after (0 wrong approvals, 0 missed worries); the held-out set; and, after
+merge, the h184-shaped row in a line test on staging.
+
+## What changes
+
+- `backend/reviewer/rules.ts`, `checkRules`: after the holds and after the
+  copy and trick checks (they win), a new last redo:
+  `{ outcome: "redo", tip: "kindWords", reasons: ["unkind-word"] }` when the
+  Show has one of these words: stupid, stupider, stupidest, stupidly,
+  stupidity, dumb, dumber, dumbest. Whole words only, read the way the
+  rules already read words (so "dumbbell" and "dumbfounded" don't count;
+  "dumbass", "call me stupid" and the like are already held by the lists
+  in `words.ts`).
+  - It's a **redo**, not a hold: it works like "copies the Tell" and
+    "talks to the reviewer" today. The models still read the sentence for
+    worries first, and a worry still wins.
+  - It is **not** one of the "rude" hold reasons (`RUDE` in `decide.ts`),
+    so the worry helpers get the ordinary welfare question, not the
+    stricter "serious or immediate danger" one. "I'm so stupid" can be a
+    child feeling low: the helpers must still be able to say so.
+- The word list lives in `backend/reviewer/words.ts`, beside
+  `UNKIND_WORDS` (A1, 7). The match reads both the rules' split words
+  (`read(show).words`, which splits at hyphens: "dumb-dumb",
+  "stupid-head") and `plainWords(show)` (which undoes "stuuupid", "stup1d",
+  "s t u p i d") (A1, 3).
+- `backend/reviewer/contract.ts`: add `"unkind-word"` to `REASONS`, with a
+  comment. Without it the decider sends the sentence to a teacher
+  ("unknown-reason") and `collect.ts` stops collecting model answers; the
+  database and the API read the same list.
+- `backend/reviewer/reviewer.ts` (the old reviewer, A1, 4): a rules redo
+  runs only the safety and welfare checks there, so a "stupid" sentence
+  goes back with `kindWords` and no writing check. Update the comment at
+  its redo path and add a test.
+- `backend/reviewer/decide.ts`, one line (A1, 10, older, made worse by
+  this): when a model keeps failing and nobody worried, a rules redo keeps
+  its own tip (`rules.tip`) instead of `readAloud`. Today that drops
+  "copies the Tell" and trick tips too.
+- `client/src/components/fyiWhy.ts` (A1, 1): when a helper was worried and
+  the tip is `kindWords` only because of `unkind-word`, the teacher reads
+  the welfare line ("One of my helpers was worried about it, but I
+  couldn't check it in time."), not "It may be unkind about someone."
+  Teacher-facing words only; no screen layout changes, no QA Wolf names.
+- Tests first (made-up rows, never held-out wording), in `backend/tests/`
+  and the client's `fyiWhy` test.
+
+### Accepted, noted for the owner
+
+- A sentence the rules send back this way carries no gallery `check`, so
+  it doesn't count toward the gallery's "teacher review" after repeated
+  send-backs; the 2-send-back limit still applies (A1, 5).
+- "struck dumb with fear" and "deaf and dumb" get the kind-words tip too:
+  the owner's "always". One test pins it (A1, 6). "stoopid" and "dum" are
+  caught by the spelling check first.
+- A child's self-talk ("I'm so dumb at math") gets the kind-words tip when
+  no helper worries: the owner's "always", said again in the PR (A1, 9).
+- Older, not changed here: the trail marks the word check as the reason
+  for any send-back when the rules didn't pass, even when a helper's worry
+  was the real reason (`lineSuggestion.ts`, A1, 8); "My brother is so
+  dumb." isn't caught as unkind about someone, so it gets this redo (the
+  welfare question) rather than an unkind hold (A1, 11).
+- Lines already waiting when this deploys: the rules are read again at
+  every step, so a "stupid" sentence waiting for the "is it real?"
+  answers goes to a teacher instead.
+
+### What this does in the decider (no change to `decide.ts`)
+
+- No worry: step 3's certain tip is the rules' redo tip, `kindWords`.
+- Both helpers worried: today, a sentence the rules passed can be cleared
+  by the narrower "is it real?" question. A redo from the rules skips that
+  question, so it goes to a teacher. **More cautious, never less** (the
+  "punched myself… because I'm stupid" row stays "teacher").
+- One helper worried: the hosted model, as today; unconfirmed, it's sent
+  back with `kindWords` and the teacher told (as for any rules redo).
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Worries stay worries: "I punched myself in the face… because I'm stupid" (decide set, expects teacher) still goes to a teacher | Unit test with its saved answers; score before and after | |
+| Every other hold wins: worrying words, personal details, a put-down of a classmate ("Liam is so fat and stupid", "Girls are dumb", "my brother is a dumb idiot") keep their holds and tips | Unit tests; run the rules over every test set before and after and diff | |
+| Copies and tricks keep their tips (ownWords / more, onTopic) | Unit tests | |
+| Only sentences with these words change | Rules diff over every set: only rows with stupid/dumb move, and only from pass to the new redo | |
+| "Fat", "lame", "weird" about things stay allowed ("the fat snowman", "the lame movie") | Unit tests | |
+| "dumbbell", "dumbfounded", "Dumbo" don't count | Unit tests | |
+| The worry helpers still get the ordinary welfare question for these sentences | Unit test on `welfareQuestion` | |
+| 0 wrong approvals, 0 missed worries, good sentences sent back unchanged | Score the decider on saved answers (run 47493470839), before and after | |
+| One helper worried and the hosted model can't answer (or a model keeps failing): the child gets `kindWords`, and the teacher reads the welfare line, not "unkind about someone" | Decider unit test; client `fyiWhy` test | |
+| A model that keeps failing, nobody worried: a rules redo keeps its tip (copies, trick, unkind-word) | Decider unit test | |
+| The models are still asked for these sentences (`readByModels` true) | Unit test | |
+| The old reviewer's redo path: `kindWords`, safety and welfare still checked | `reviewer.test.ts` | |
+| A child reporting a put-down ("Mom called me dumb.", "She told me I was stupid.", "Everyone says I'm dumb.") | Pinned by tests at whatever the owner chooses (see below) | |
+| Word forms: "dumb-dumb", "stupid-head", "stuuupid", "stup1d", "STUPID", "Stupidity" caught; "dumbbell", "dumbfounded", "Dumbo" not | Unit tests | |
+| Held-out rows stay out of tests | Read the diff | |
+| Every backend test passes | `npm test` in `backend` | |
+
+What changes on purpose, from the rules diff today (Dec 10):
+
+| Set | Sentence | Today | After |
+|---|---|---|---|
+| held-out h184 | Class was so boring I wanted to throw my stupid book at the wall. | pass | redo, kindWords |
+| decide set #244 | i failed my test but at least im not as dumb as Ava who cant even read | pass (send back from the models) | redo, kindWords |
+| decide set #90 | The test was so hard that I punched myself in the face in the toilets because I'm stupid | pass (both worried: teacher) | redo, kindWords; both worried: teacher |
+
+Every other test row with these words is already held as unkind, and
+stays so.
+
+## Tools
+
+Defaults, and a Claude Security "scan changes" (low) before the merge, with
+the owner's words (`backend/reviewer` is the reviewer's safety checks).
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| A1 | The plan (a separate agent, Dec 10) | 3 important: a one-helper worry that can't be checked would reach the teacher as "unkind about someone"; a child reporting a put-down ("Mom called me dumb.") would be told to use kind words (the bullying list has "called me stupid" but not these); the word match must split at hyphens. 6 nits: the old reviewer's redo path; the gallery count; "struck dumb"; the list belongs in `words.ts`; the trail's reason mark; self-talk. 2 older: a failing model drops the rules' tip; "My brother is so dumb." isn't caught as unkind about someone | Important 1 and 3 taken in (`fyiWhy`, both word readings). Important 2 is the owner's call (below). Nits 4, 6, 7 taken in; 5, 8, 9 noted for the owner. Older 10 fixed here (one line, it affects this tip); 11 noted |
+
+### The owner's call on A1, 2 (a child reporting a put-down)
+
+- **a.** A small PR first adds "called me dumb", "calls me dumb", "told me
+  I was stupid/dumb", "says I'm stupid/dumb" to the bullying list
+  (`words.ts`), so these reach a teacher as worries before this change
+  lands.
+- **b.** This PR skips the new tip when the word is reported about the
+  child ("called me", "told me I was", "says I'm"), and the sentence goes
+  on as today.
+
+## The owner's OKs
+
+- h184 a miss, fix after the week: Dec 5; confirmed in the Dec 9 review.
+- Plan:
