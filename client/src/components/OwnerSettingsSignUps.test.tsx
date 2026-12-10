@@ -156,6 +156,17 @@ describe("OwnerSettings: new sign-ups", () => {
     expect(box()).not.toHaveAttribute("aria-invalid", "true");
   });
 
+  it("saves a pasted number that came with spaces", async () => {
+    const user = userEvent.setup();
+    const { patches } = renderSettings();
+    await row();
+    await user.clear(box());
+    await user.type(box(), " 60 {Enter}");
+    await screen.findByText("New sign-ups today: 3 of 60.");
+    expect(patches).toEqual([{ signUpCeiling: 60 }]);
+    expect(box()).toHaveValue("60");
+  });
+
   it("drops the bad-number words as soon as the box changes", async () => {
     const user = userEvent.setup();
     renderSettings();

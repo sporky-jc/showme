@@ -12,8 +12,9 @@ type Setting = keyof OwnerSettingsBody;
 // The daily ceiling on new sign-ups: a whole number from 0 to 500
 const CEILING_MOST = 500;
 const asCeiling = (typed: string) => {
-  if (!/^\d{1,3}$/.test(typed)) return null;
-  const number = Number(typed);
+  // A pasted number can come with a space
+  if (!/^\d{1,3}$/.test(typed.trim())) return null;
+  const number = Number(typed.trim());
   return number <= CEILING_MOST ? number : null;
 };
 

@@ -196,11 +196,12 @@ describe("a place that wasn't used", () => {
   });
 
   it("goes back to the day it was taken from, and never below nothing", async () => {
-    const day = await takePlace(5, new Date("2026-12-10T07:30:00Z"));
-    expect(day).toBe("2026-12-09");
+    // A fixed day that is never today
+    const day = await takePlace(5, new Date("2030-01-10T07:30:00Z"));
+    expect(day).toBe("2030-01-09");
     await givePlaceBack(day!);
     await givePlaceBack(day!);
-    expect((await SignUpDay.findById("2026-12-09").lean<{ signUps: number }>())?.signUps).toBe(0);
+    expect((await SignUpDay.findById("2030-01-09").lean<{ signUps: number }>())?.signUps).toBe(0);
     expect(await SignUpDay.countDocuments()).toBe(1);
   });
 });
@@ -213,6 +214,14 @@ describe("an account that was deleted not long ago", () => {
     expect(res.status).toBe(403);
     expect(res.body).toEqual({ message: DELETED_NOT_LONG_AGO });
     expect(await SignUpDay.countDocuments()).toBe(0);
+  });
+});
+
+describe("sign-up closed by the owner (0)", () => {
+  it("refuses with no warn line: closed on purpose isn't news", async () => {
+    await saveOwnerSettings({ signUpCeiling: 0 });
+    expect((await signUp()).status).toBe(429);
+    expect(fullLines()).toHaveLength(0);
   });
 });
 
