@@ -17,14 +17,14 @@ Every line on it is true of the code on the day it ships.
 
 How we'll know it worked after merge: a look at the page on staging on a
 phone and a desktop, signed out and signed in; the links to it work from
-the footer, About, the sign-up step and My kids.
+the footer, About and the sign-up step.
 
 ## What changes
 
 - `client/src/pages/Privacy.tsx` (new) and its test: the page. Words
   only: the page itself makes no request and loads nothing from outside.
-- `client/src/components/NavbarComp.tsx`: the route `/privacy`. No menu
-  changes.
+- `client/src/components/NavbarComp.tsx`: the route `/privacy`, only
+  while family sign-up is on (choice 1). No menu changes.
 - `client/src/components/Footer.tsx`: a "Privacy" link (desktop).
 - `client/src/pages/About.tsx`: the same link by the copyright line
   (phones have no footer).
@@ -32,6 +32,9 @@ the footer, About, the sign-up step and My kids.
   name." on the sign-up step. It opens in a new tab, so the sign-up
   stays where it was.
 - `client/src/theme/paper.css`: the page's styles, from the tokens.
+- `tasks/family-sign-up-plan.md`: tasks 10 and 19 each get the line
+  "changes the Privacy page" (choice 7).
+- `CLAUDE.md`: one house rule, only if the owner says yes (choice 8).
 
 Three link spots, not more. Every link is a real `<a>` with a 44px
 target (its own line or a padded block, never a word inside a sentence).
@@ -61,13 +64,13 @@ choice 4.
 >   look them up on My kids.
 > - An id the app makes, and which family they are in.
 > - The sentences they write, and which sentences they liked.
-> - Earlier versions of a sentence, and what the reviewer said about
->   each. They stay until the kid is removed.
+> - Earlier versions of a sentence that were looked at, and what was
+>   said about each. They stay until the kid is removed.
 > - For each device that knows them, a scrambled key and the day it
 >   stops working.
 > - Dates, counts and settings the app needs to work: the day they
 >   joined, when each sentence was written, wrong sign-in tries, which
->   tips they have seen.
+>   refreshers they have seen.
 >
 > ## What we keep about you
 >
@@ -84,7 +87,9 @@ choice 4.
 >
 > - A person at Show ME reads every sentence before anyone else sees it.
 > - A sentence that is approved shows in the Gallery with your kid's
->   picked name and the day it was written. Anyone can open the Gallery.
+>   picked name. Anyone can open the Gallery. What the Gallery sends to
+>   a browser also holds the time the sentence was written or last
+>   changed.
 > - "Keep this notebook private" on My kids is about a shared device: a
 >   brother or sister must type the secret words. It does not keep
 >   approved sentences out of the Gallery.
@@ -96,10 +101,11 @@ choice 4.
 >
 > ## Who can see what
 >
-> - The people who read sentences for Show ME see each waiting sentence,
->   the picked name, and a tag that says which kids are in one family.
-> - The person who runs Show ME can pause a family, and can read
->   everything we keep.
+> - The people who read sentences for Show ME see waiting sentences and
+>   ones just decided, with the picked name and a short family tag.
+> - The person who runs Show ME also sees the picked names of the kids
+>   in a family, and can pause a family. [They, and only they, can read
+>   the database and the logs: choice 4.]
 > - Anyone who has your family's code can see your kids' picked names.
 >   The code is on every badge. "New code" on My kids makes a new one.
 > - Anyone using a device that knows your kid sees their picked name.
@@ -109,15 +115,20 @@ choice 4.
 > Computer models help the person who reads the sentences. They get the
 > sentence your kid typed and the sentence it answers. We don't tell
 > them who wrote it. If your kid types a name in a sentence, the model
-> sees it. A person always decides.
+> sees it. A person always decides what goes in the Gallery.
+>
+> (S) For sentences already in the Gallery, computer models also pick
+> out the sense words that light up there. No person checks those
+> picks.
 >
 > ## Other companies
 >
-> Show ME runs on these companies' computers, in the United States:
+> Show ME runs on these companies' computers:
 >
 > - Google: "Sign in with Google", the server, and the server's logs.
->   The logs keep account ids for [30 days].
-> - MongoDB Atlas: the database.
+>   The server is in the United States. The logs keep account ids for
+>   [30 days].
+> - MongoDB Atlas: the database[, in …].
 > - Netlify: the website. Everything your browser sends to the server
 >   passes through it.
 > - (S) Cloudflare: the computer models.
@@ -125,7 +136,7 @@ choice 4.
 > - Google Fonts: your browser gets the page's letters from Google.
 > - [GitHub: choice 4.]
 >
-> Show ME has no ads and no tracking tools. [What we keep goes only to
+> Show ME has no ads, and uses no tracking tools of its own. [What we keep goes only to
 > the companies on this page: choice 5.]
 >
 > ## On your device
@@ -136,8 +147,10 @@ choice 4.
 >   after a year, or 30 days if a kid set it up, counted from its last
 >   use. "Sign out on every device" on My kids ends it at once.
 > - Words your kid typed and hasn't sent yet.
-> - Who is signed in, a copy of the Gallery, and a list of which
->   approved sentences were already cheered for, so pages open fast.
+> - Who is signed in (for a student who signs in with Google, their
+>   name and email), until Log out.
+> - A copy of the Gallery, so it opens fast, and a list of which
+>   approved sentences were already cheered for.
 > - If someone answers the birth-year question as a kid, a mark that
 >   lasts one day.
 > - "Sign in with Google" may set Google's own cookies.
@@ -175,20 +188,21 @@ choice 4.
 | Line | Where | Hangs on a setting |
 |---|---|---|
 | Kid: picked name, secret words (readable), app-made id, family | `backend/controllers/classes.ts` (addKid), `backend/config/kidAccounts.ts`, `backend/utils/kidWords.ts`, `backend/models/profile.ts` | |
-| Earlier versions and the reviewer's notes stay until removal | `backend/models/reviewSuggestions.ts`, `reviewDecisions.ts`, `reviewLine.ts`, `sentenceWrites.ts` | |
+| Earlier versions that were looked at stay until removal | `backend/models/reviewSuggestions.ts`, `reviewDecisions.ts`, `reviewLine.ts`, `sentenceWrites.ts` | a version is kept once a suggestion or a decision was saved for it |
 | Device: scrambled key and end day | `backend/models/profile.ts` (`devices`), `backend/config/session.ts` | |
 | Dates, counts, settings | `backend/models/profile.ts`, `backend/models/sentences.ts` | |
 | Parent: email, Google id, sign-up day, family; no name or picture | `backend/controllers/auth.ts`, `backend/models/class.ts` | |
 | Birth year not kept or sent | `client/src/pages/Login.tsx` | |
 | The app sends no email | no mail library in `backend/package.json` | |
-| A person reads every sentence first; Gallery is approved only, open to anyone, with name and day | `backend/models/gallery.ts`, `backend/routes/routes.ts`, `backend/contract/api.ts` | |
+| A person reads every sentence first; Gallery is approved only, open to anyone, with name; its answer holds the time | `backend/models/gallery.ts`, `backend/routes/routes.ts`, `backend/contract/api.ts` | |
 | "Keep private" is about devices only | `backend/controllers/kidLogin.ts`, `backend/controllers/classes.ts` | |
 | A check points out full names, addresses, phone numbers | `backend/reviewer/rules.ts`, `backend/reviewer/tips.ts` | reviewer on |
 | My kids shows no sentences; secret words do | `backend/contract/api.ts` (`Family`), `backend/controllers/classes.ts` | |
-| Readers see the picked name and a family tag; the owner pauses | `backend/controllers/routes.ts`, `backend/controllers/pauseFamily.ts` | |
+| Readers see waiting and just-decided sentences, the picked name and a family tag; the owner sees a family's kids' names and pauses | `backend/controllers/routes.ts`, `backend/controllers/pauseFamily.ts` | |
 | A family's code lists its kids' picked names | `backend/controllers/kidLogin.ts` | |
 | Models get the kid's sentence and the one it answers, not who wrote it | `backend/reviewer/reviewer.ts`, `backend/reviewer/hosted.ts`, `backend/tagger/tagger.ts`, `backend/controllers/worker.ts` | reviewer on; worker key; tagger switch |
 | Server in the United States | `backend/index.ts` | |
+| Sense words picked by models, unchecked | `backend/tagger/tagger.ts`, `backend/models/gallery.ts` | the owner's switch |
 | Netlify passes every request | `client/public/_redirects` | |
 | Logs keep ids | `backend/middlewares/requestLog.ts` | |
 | No ads or tracking tools | `client/index.html`, `client/package.json` | |
@@ -223,7 +237,9 @@ can hold an email or a sentence's words: "Found on the way", 1.)
    link; everyone else does. Or everyone gets it.
 4. **Facts only you know.** Please confirm or correct each:
    - Google keeps the server's logs for 30 days.
-   - The database is MongoDB Atlas.
+   - The database is MongoDB Atlas, and where it is.
+   - Who can read the database and Google's logs: only you, or others
+     too.
    - Which computer helpers are on in production today: the reviewer
      (so the check for private things runs), the Cloudflare models, the
      sense highlights, the models on the helper computer, and who hosts
@@ -300,7 +316,7 @@ can hold an email or a sentence's words: "Found on the way", 1.)
 | Must not change | How it's checked | Done |
 |---|---|---|
 | No file under `backend/` changes | The diff | |
-| Every page, menu and link that exists today, and its name; the kid's menu; the phone's bottom links | The client tests (`NavbarComp`, `About`, `Login`, `MyKids`, `Footer`) pass with no change but the new link | |
+| Every page, menu and link that exists today, and its name; the kid's menu; the phone's bottom links | The client tests (`NavbarComp`, `About`, `Login`, `Footer`) pass with no change but the new link | |
 | The footer's copyright line; "We keep your email, and no name." | `Footer` and `Login` tests | |
 | The sign-up step stays open when the link is pressed | A `Login` test: the link opens a new tab | |
 | The page itself makes no request, and has no script, picture or outside link | The page's test | |
@@ -322,7 +338,8 @@ can hold an email or a sentence's words: "Found on the way", 1.)
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| 1 | A | 9 / 13 / 6. Important: the helpers line said models get "nothing else" and never a name, but a name typed in a sentence reaches them; the private-things line overstated (only while the reviewer is on, only full names, and a person decides); "we don't share" sat beside a list of companies that get data; "nothing else" kept after a deletion was false (logs, the kept sentence); the kid's list left out earlier versions of a sentence and more; the companies list left out the helper computer's host, GitHub and what passes through Netlify; the page ships before tasks 10 and 19, which change it; nothing keeps it true later; a menu link would show kids a new word. | All taken. The draft is rewritten line by line; a "Who can see what" part is added; lines that hang on a setting are marked; choices added for who sees the link, the sharing promise, the order of tasks, and a house rule that keeps the page true; link spots cut from six to three; the docs fix moved out. Older ones listed under "Found on the way". |
+| 1 | A | 9 / 13 / 6. Important: the helpers line said models get "nothing else" and never a name, but a name typed in a sentence reaches them; the private-things line overstated (only while the reviewer is on, only full names, and a person decides); "we don't share" sat beside a list of companies that get data; "nothing else" kept after a deletion was false (logs, the kept sentence); the kid's list left out earlier versions of a sentence and more; the companies list left out the helper computer's host, GitHub and what passes through Netlify; the page ships before tasks 10 and 19, which change it; nothing keeps it true later; a menu link would show kids a new word. | All taken or put to the owner as a choice. The draft is rewritten line by line; a "Who can see what" part is added; lines that hang on a setting are marked; choices added for who sees the link, the sharing promise, the order of tasks, and a house rule that keeps the page true; link spots cut from six to three; the docs fix moved out. Older ones listed under "Found on the way". |
+| 2 | A (fixes only) | 1 / 11 / 0. Eight of nine fixed, one partly. Important and new: "in the United States" sat over the whole list of companies, but only the server's place is in the code. Nits in reworded lines: the Gallery page shows no day (its answer holds a time); readers also see just-decided sentences, and the owner a family's kids' names; "can read everything" is not a fact of the code; the sense highlights are picked by models with no person checking; "tips" should be "refreshers"; "no tracking tools" needed "of its own". | All taken: the place is said of the server only, and the database's place is a question for the owner; each reworded line fixed; a line for the sense highlights; who can read the database is a question for the owner. These last fixes were not audited again (the playbook stops at two rounds); the lawyer and the owner read the words, and Audit C reads the built page. |
 
 ## The owner's OKs
 
