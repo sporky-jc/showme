@@ -15,6 +15,9 @@ import { isTestAccount } from "../config/testAccounts.js";
 import Class, { MAX_KIDS, MAX_KIDS_OWNER } from "../models/class.js";
 import { MAX_DEVICE_KIDS } from "../config/session.js";
 import { isPaused } from "./kidLogin.js";
+import { cantBeDeleted } from "./deleteAccount.js";
+import { isStagingServer } from "./testLogin.js";
+import { BEING_DELETED } from "../middlewares/grownUp.js";
 import Profile from "../models/profile.js";
 import { isOwnerEmail } from "../middlewares/owner.js";
 import { answer } from "../utils/answer.js";
@@ -64,18 +67,23 @@ export const familiesOf = async (owner: Types.ObjectId) => {
 };
 
 // A family with its kids, oldest first, as the contract sends it
-const withKids = async <T extends { _id: Types.ObjectId; paused?: boolean | null; number?: { until: Date; tries?: number | null } | null; numberDied?: boolean | null }>(
+const withKids = async <
+  T extends { _id: Types.ObjectId; owner: Types.ObjectId; paused?: boolean | null; number?: { until: Date; tries?: number | null } | null; numberDied?: boolean | null },
+>(
   family: T
 ) => {
-  const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1 })
+  const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1, removeAt: 1 })
     .sort({ dateJoined: 1, _id: 1 })
     .lean();
+  const owner = await Profile.findOne({ _id: family.owner }, { deleteAt: 1 }).lean();
   const now = Date.now();
   return {
     ...family,
     number: numberState(family),
     // Only ever sent as true
     paused: family.paused === true ? true : undefined,
+    // When "Delete my account" is due, if it was pressed
+    deleteAt: owner?.deleteAt?.toISOString(),
     kids: kids.map((kid) => ({
       id: kid.id,
       name: kid.firstName,
@@ -83,6 +91,8 @@ const withKids = async <T extends { _id: Types.ObjectId; paused?: boolean | null
       devices: (kid.devices ?? []).filter((device) => device.until.getTime() > now).length,
       private: kid.keepPrivate === true,
       canRename: kid.signedIn !== true,
+      // When "Remove" is due, if it was pressed
+      removeAt: kid.removeAt?.toISOString(),
     })),
   };
 };
@@ -119,8 +129,7 @@ const myKid = async (req: Request, res: Response) => {
 // GET /Family: the grown-up's families (a parent has one), each with its kids
 export const getFamilies = async (req: Request, res: Response) => {
   try {
-    const families = await familiesOf((await me(req))._id);
-    answer(res, 200, Families, await Promise.all(families.map(withKids)));
+    await answerMyFamilies(req, res);
   } catch (error) {
     failed(res, error);
   }
@@ -326,6 +335,83 @@ export const makeNumber = async (req: Request, res: Response) => {
     );
     if (saved.matchedCount !== 1) return res.status(409).json({ message: NO_NUMBERS });
     answer(res, 201, NumberAnswer, { number, until });
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// ---- Remove a kid, delete my account (task 18) -----------------------------
+// A press only sets a date, 7 days on. Until then nothing changes for the
+// kid or the grown-up, and "Keep" takes the date off again. When the date
+// has passed, the timed step takes the removal or deletion up
+// (controllers/timedRemovals.ts), and from then it only goes forward: the
+// claim, not the clock, decides, so a "Keep" and the timed step can't both
+// win.
+
+export const REMOVAL_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
+// For the test login's grown-ups on the staging server only, so a browser
+// test can see a removal through
+export const TEST_WAIT_MS = 60 * 1000;
+const dueDate = (req: Request) =>
+  new Date(Date.now() + (isTestAccount(req.userId) && isStagingServer() ? TEST_WAIT_MS : REMOVAL_WAIT_MS));
+
+export const CANT_BE_DELETED = "This account can't be deleted here.";
+
+// POST /Family/kids/:id/remove: the kid is removed in 7 days. A date that
+// is already set stays as it is.
+export const removeKid = async (req: Request, res: Response) => {
+  try {
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    await Profile.updateOne({ _id: kid._id, role: "kid", removeAt: { $exists: false }, ...notBeingRemoved }, { $set: { removeAt: dueDate(req) } });
+    await answerFamilyOf(res, kid);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /Family/kids/:id/keep: the kid isn't removed after all
+export const keepKid = async (req: Request, res: Response) => {
+  try {
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    const { matchedCount } = await Profile.updateOne({ _id: kid._id, role: "kid", ...notBeingRemoved }, { $unset: { removeAt: 1 } });
+    // (Taken up since myKid read them)
+    if (matchedCount === 0) return res.status(409).json({ message: BEING_REMOVED });
+    await answerFamilyOf(res, kid);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+const answerMyFamilies = async (req: Request, res: Response) =>
+  answer(res, 200, Families, await Promise.all((await familiesOf((await me(req))._id)).map(withKids)));
+
+// POST /Family/delete: the grown-up's account, kids and family are deleted
+// in 7 days. Never a teacher's, the site's owner's, or a grown-up's with
+// sentences of their own (controllers/deleteAccount.ts checks again when
+// the date comes). A date that is already set stays as it is.
+export const deleteMyAccount = async (req: Request, res: Response) => {
+  try {
+    const mine = await Profile.findOne({ id: req.userId, role: "grownUp" }, { id: 1, email: 1, isAdmin: 1 }).lean();
+    if (!mine || (await cantBeDeleted(mine))) return res.status(403).json({ message: CANT_BE_DELETED });
+    await Profile.updateOne(
+      { _id: mine._id, role: "grownUp", isAdmin: { $ne: true }, deleteAt: { $exists: false }, deletingSince: { $exists: false } },
+      { $set: { deleteAt: dueDate(req) } }
+    );
+    await answerMyFamilies(req, res);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// POST /Family/keep: the account isn't deleted after all
+export const keepMyAccount = async (req: Request, res: Response) => {
+  try {
+    const { matchedCount } = await Profile.updateOne({ id: req.userId, role: "grownUp", deletingSince: { $exists: false } }, { $unset: { deleteAt: 1 } });
+    // (Taken up since the grownUp check read them)
+    if (matchedCount === 0) return res.status(403).json({ message: BEING_DELETED });
+    await answerMyFamilies(req, res);
   } catch (error) {
     failed(res, error);
   }

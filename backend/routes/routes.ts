@@ -24,7 +24,21 @@ import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
 import { getPausedFamilies, pauseFamily, unpauseFamily } from "../controllers/pauseFamily.js";
-import { addKid, forgetKidDevices, getFamilies, getKidSecret, makeNumber, renameKid, renewFamilyCode, renewKidSecret, setKidPrivate } from "../controllers/classes.js";
+import {
+  addKid,
+  deleteMyAccount,
+  forgetKidDevices,
+  getFamilies,
+  getKidSecret,
+  keepKid,
+  keepMyAccount,
+  makeNumber,
+  removeKid,
+  renameKid,
+  renewFamilyCode,
+  renewKidSecret,
+  setKidPrivate,
+} from "../controllers/classes.js";
 import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, numberLogin, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
 import { testLogin, testLoginDoor } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
@@ -158,6 +172,12 @@ router.post("/Family/kids/:id/name", classesRateLimit, auth, grownUp, renameKid)
 router.put("/Family/kids/:id/private", classesRateLimit, auth, grownUp, setKidPrivate);
 router.post("/Family/:id/code", classesRateLimit, auth, grownUp, renewFamilyCode);
 router.post("/Family/:id/number", classesRateLimit, auth, grownUp, makeNumber);
+// Remove a kid, delete my account, and "Keep" for each (task 18): only
+// from the site's own pages
+router.post("/Family/kids/:id/remove", fromSite, classesRateLimit, auth, grownUp, removeKid);
+router.post("/Family/kids/:id/keep", fromSite, classesRateLimit, auth, grownUp, keepKid);
+router.post("/Family/delete", fromSite, classesRateLimit, auth, grownUp, deleteMyAccount);
+router.post("/Family/keep", fromSite, classesRateLimit, auth, grownUp, keepMyAccount);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the

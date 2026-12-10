@@ -4,6 +4,8 @@ import request from "supertest";
 import app from "../app.js";
 import { STAGING_PROJECT } from "../controllers/testLogin.js";
 import { TECHNIQUES } from "../contract/api.js";
+import mongoose from "mongoose";
+import Class from "../models/class.js";
 import Profile from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import { createSentence, createUser, tokenFromLogin } from "./helpers.js";
@@ -24,6 +26,73 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
     beforeEach(() => {
       vi.stubEnv("TEST_LOGIN_KEY", KEY);
       vi.stubEnv("GCLOUD_PROJECT", "showme-staging");
+    });
+
+    describe("the grown-ups for Remove and Delete (task 18)", () => {
+      const login = (role: string, fresh?: boolean) => request(app).post("/auth/test").send({ secret: pass(), role, fresh });
+
+      it("are grown-ups of their own, each with a family of its own", async () => {
+        vi.stubEnv("FEATURES", "classCodes");
+        const ids = [];
+        for (const role of ["parent", "parent-remove", "parent-delete"]) {
+          const res = await login(role);
+          expect(res.status).toBe(200);
+          const family = await request(app).get("/Family").set("Cookie", `session=${tokenFromLogin(res)}`);
+          expect(family.status).toBe(200);
+          ids.push(family.body[0]._id);
+        }
+        expect(new Set(ids).size).toBe(3);
+        expect(await Profile.countDocuments({ id: { $in: ["test-parent-remove", "test-parent-delete"] }, role: "grownUp", isAdmin: false })).toBe(2);
+      });
+
+      it("fresh clears a deletion pressed or taken up, kids being removed, and what was still to finish", async () => {
+        vi.stubEnv("FEATURES", "classCodes");
+        const first = await login("parent-delete");
+        const parent = await Profile.findOne({ id: "test-parent-delete" }).orFail();
+        await request(app).get("/Family").set("Cookie", `session=${tokenFromLogin(first)}`);
+        const family = await Class.findOne({ owner: parent._id }).orFail();
+        const kid = await Profile.create({ id: "test-kid-11111111-1111-1111-1111-111111111111", firstName: "Brave Otter", role: "kid", classId: family._id, removeAt: new Date(0), removingSince: new Date(0) });
+        const gone = { profile: new mongoose.Types.ObjectId(), id: "test-kid-22222222-2222-2222-2222-222222222222", at: new Date(), sentences: [] };
+        await Class.updateOne({ _id: family._id }, { $set: { toFinish: [gone], kidCount: 1 } });
+        await createSentence({ _id: gone.profile, id: gone.id }, { show: "landed late" });
+        await Profile.updateOne({ _id: parent._id }, { $set: { deleteAt: new Date(0), deletingSince: new Date() } });
+        const other = await createUser({ id: "google-parent", email: "p@example.com", role: "grownUp", deleteAt: new Date(0), deletingSince: new Date(0) });
+
+        // Not fresh: refused, and nothing changes
+        const refused = await login("parent-delete");
+        expect(refused.status).toBe(409);
+        expect(refused.get("Set-Cookie")).toBeUndefined();
+        expect((await Profile.findById(parent._id))?.deletingSince).toBeDefined();
+
+        const res = await login("parent-delete", true);
+
+        expect(res.status).toBe(200);
+        const now = await Profile.findById(parent._id).lean().orFail();
+        expect(now.deleteAt).toBeUndefined();
+        expect(now.deletingSince).toBeUndefined();
+        expect(await Profile.findById(kid._id)).toBeNull();
+        expect(await Sentence.countDocuments()).toBe(0);
+        const home = await Class.findById(family._id).lean().orFail();
+        expect(home.toFinish ?? []).toEqual([]);
+        expect(home.kidCount).toBe(0);
+        expect((await request(app).get("/Family").set("Cookie", `session=${tokenFromLogin(res)}`)).status).toBe(200);
+        // Never anyone else's
+        expect(await Profile.findById(other._id).lean()).toMatchObject({ deleteAt: new Date(0), deletingSince: new Date(0) });
+      });
+
+      it("a run of the timed step that had taken the deletion up stops after a fresh login", async () => {
+        await login("parent-delete");
+        const parent = await Profile.findOne({ id: "test-parent-delete" }).orFail();
+        await Profile.updateOne({ _id: parent._id }, { $set: { deleteAt: new Date(0) } });
+        const { claimDueAccount, carryOutAccount } = await import("../controllers/deleteAccount.js");
+        await carryOutAccount((await claimDueAccount()).account!);
+        const again = (await claimDueAccount(new Date(Date.now() + 10 * 60 * 1000))).account!;
+
+        await login("parent-delete", true);
+
+        expect(await carryOutAccount(again)).toBe("left");
+        expect(await Profile.findById(parent._id)).not.toBeNull();
+      });
     });
 
     it("logs in as the test student and sets the same session cookie a Google login does", async () => {

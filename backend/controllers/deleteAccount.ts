@@ -29,7 +29,7 @@ type Account = { _id: Types.ObjectId; id: string; claimedAt: Date; first: boolea
 // by a family that isn't their one main family: only the owner has those,
 // one for each home they look after), or a grown-up with sentences of their
 // own (deleting their profile would leave those with no author)
-const cantBeDeleted = async (account: { _id: Types.ObjectId; id: string; email?: string | null; isAdmin?: boolean | null }) =>
+export const cantBeDeleted = async (account: { _id: Types.ObjectId; id: string; email?: string | null; isAdmin?: boolean | null }) =>
   account.isAdmin === true ||
   (!isTestAccount(account.id) && isOwnerEmail(account.email ?? undefined)) ||
   (await Class.exists({ owner: account._id, main: { $ne: true } })) !== null ||

@@ -118,6 +118,11 @@ const TEST_ACCOUNTS: Record<string, TestAccount> = {
   // the other teacher tests running at the same time
   "admin-menu": testAdmin("admin-menu"),
   parent: testParent("parent"),
+  // "Remove" a kid and "Delete my account" (task 18), each with a family
+  // of its own, so the family the other tests share is never marked. On
+  // staging their wait is a minute, not 7 days (controllers/classes.ts).
+  "parent-remove": testParent("parent-remove"),
+  "parent-delete": testParent("parent-delete"),
 };
 
 // Firebase tells the code which project it's running in
@@ -137,8 +142,11 @@ const testLoginKey = () => {
   return key.length >= MIN_KEY_LENGTH ? key : undefined;
 };
 
-const doorIsOpen = () =>
-  testLoginKey() !== undefined && currentProject() === STAGING_PROJECT;
+// Only the staging server: never production, and never a server that can't
+// tell which project it's in
+export const isStagingServer = () => currentProject() === STAGING_PROJECT;
+
+const doorIsOpen = () => testLoginKey() !== undefined && isStagingServer();
 
 // Only a pass signed with the key that hasn't expired
 const opensTheDoor = (given: string) => {
@@ -185,7 +193,10 @@ export const testLogin = async (req: Request, res: Response) => {
       await Sentence.deleteMany({ GID: account.id });
       const existing = await Profile.findOneAndUpdate(
         { id: account.id },
-        { $set: { ownSentences: [] } },
+        // (No "Delete my account" is left from a run before, pressed or
+        // taken up: a run of the timed step that had it stops at its next
+        // write to this profile)
+        { $set: { ownSentences: [] }, $unset: { deleteAt: 1, deletingSince: 1 } },
         { projection: "_id" }
       );
       if (existing) {
@@ -196,10 +207,13 @@ export const testLogin = async (req: Request, res: Response) => {
         // A test parent starts with an empty family: its kids go, with
         // what they wrote and the likes they gave. Only ever kids of this
         // test account's own families.
-        const families = await Class.find({ owner: existing._id }, { _id: 1 }).lean();
+        const families = await Class.find({ owner: existing._id }, { _id: 1, toFinish: 1 }).lean();
+        // ...nor anything of a kid whose removal was still being finished
+        const finishing = families.flatMap((family) => (family.toFinish ?? []).map((entry) => entry.id));
+        if (finishing.length > 0) await Sentence.deleteMany({ GID: { $in: finishing } });
         // ...and no number from the grown-up, and no pause, is left from a
         // run before
-        await Class.updateMany({ owner: existing._id }, { $unset: { number: 1 }, $set: { numberDied: false, paused: false } });
+        await Class.updateMany({ owner: existing._id }, { $unset: { number: 1, toFinish: 1 }, $set: { numberDied: false, paused: false } });
         const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) } }, { id: 1 }).lean();
         if (kids.length > 0) {
           await Sentence.deleteMany({ GID: { $in: kids.map((kid) => kid.id) } });
@@ -208,6 +222,12 @@ export const testLogin = async (req: Request, res: Response) => {
         }
         await Class.updateMany({ owner: existing._id }, { $set: { kidCount: 0 } });
       }
+    }
+
+    // A test grown-up whose deletion is under way can do nothing (middlewares/
+    // grownUp.ts): only a fresh login starts it over
+    if (await Profile.exists({ id: account.id, deletingSince: { $exists: true } })) {
+      return res.status(409).json({ message: "This test account is being deleted. Log in with fresh: true." });
     }
 
     // Create the test account the first time; reuse it after that. Every
