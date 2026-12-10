@@ -96,11 +96,23 @@ counted.
   key (not a secret) to the page in its `/features` answer. So the two
   keys always go live together, nothing is set in Netlify, and the page
   knows from the server whether a check is on.
+- `backend/config/features.ts`, `backend/routes/routes.ts`, the
+  `Features` part of `backend/contract/api.ts`, `client/src/reducers/features.ts`,
+  `client/src/features.ts` and their tests: the `/features` answer holds
+  only on-or-off values today, so the site key gets its own place in
+  the answer and in the page's state. A page built before 10b ignores
+  it.
+- **Family sign-up on, but no site key in the answer** (the minutes
+  after a merge, when the site is built before the server; a failed
+  deploy; an older server): the sign-up step shows "Sign-up isn't open
+  right now." and no Google button.
 - `.github/scripts/reviewer-env.sh` and both deploy workflows: write the
   two keys, shape checked, never printed. **With family sign-up on, a
   deploy fails when either key is missing or in the wrong shape**, as it
-  does for the test login's key. Production's deploy also refuses
-  Cloudflare's published test keys.
+  does for the test login's key. The script also refuses Cloudflare's
+  published test keys, on both sites (a local run doesn't use the
+  script). The script's header, which says a deploy never fails for it,
+  changes to match.
 - `backend/controllers/turnstile.ts` (new): asks Cloudflare whether the
   check's token is good, with a 5-second limit. It sends the token and
   the secret key only: no internet address and nothing about the
@@ -112,6 +124,9 @@ counted.
   after the box and the "deleted not long ago" checks and before the
   ceiling is touched (so a bot can't use the day up):
   - no token, or a failed check: 403 and the check's words;
+  - Cloudflare says the secret or the key is wrong (a well-shaped key
+    from the wrong widget): that is the server's fault, not the
+    person's: 503, "Sign-up isn't open right now.", and an error line;
   - Cloudflare not answering: 503 and "try again in a minute";
   - the server has no keys: 503, "Sign-up isn't open right now.", and an
     error line in the log that says why. There is no "off" setting: the
@@ -133,10 +148,21 @@ counted.
     answers. After a refusal the check starts again.
   - The widget is taken off the page when the step is left. (The script
     itself stays in the tab until a reload, as Google's does today.)
-  - Size: the wide widget needs 300px. On a narrow phone the sign-in
-    card has 272px, so there the small one (150 by 140) is used. Checked
-    at 320px wide and with text at 200%.
-  - If the script can't load, the step says so, with a way to try again.
+  - Size: the wide widget needs 300px. Where the sign-in card has less
+    room inside than that (screens under about 348px wide; 272px of
+    room at 320), the small one (150 by 140) is used. The choice is made
+    from the card's own width. Checked at 320px wide and with text at
+    200%.
+  - If the script can't load, or the widget itself reports a fault, the
+    step says so, with a way to try again.
+  - Each site's hostname is held by its own widget, so the server
+    doesn't check the hostname again.
+- **Before 10b merges, a named stop:** with the keys in GitHub, run the
+  staging workflow by hand on 10b's branch (on the owner's go-ahead). It
+  deploys that branch's server to staging with the real keys, so a
+  mistyped key fails there and not after the merge, and the built step
+  can be tried on staging. The step can't be tried on the pull
+  request's preview: previews are on neither widget.
 - `client/src/pages/Privacy.tsx` and its snapshot: the Cloudflare line
   gains the check (choice 9).
 - `client/netlify.toml`: no change (the site sets no rule yet about
@@ -146,7 +172,7 @@ counted.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Someone who already has an account signs in exactly as today: no check, no count | Existing sign-in tests in `auth.test.ts` and `grownUpSignUp.test.ts` pass with no edit; a new test: a sign-in writes no day record and asks Cloudflare nothing | |
+| Someone who already has an account signs in exactly as today: no check, no count | Existing sign-in tests in `auth.test.ts` and `grownUpSignUp.test.ts` keep their expectations (10b adds a check stub to the second file's set-up, nothing else); a new test: a sign-in writes no day record and asks Cloudflare nothing | |
 | With family sign-up off (production today): no count, no check, no script, and a new Google account is made as today | The classCodes-off tests pass with no edit; a new test: no day record, Cloudflare not asked | |
 | Kids' sign-in (badge, number, tap), the "google" step for a known account, and every page a kid uses: no check, no Cloudflare script | New tests in `Login.test.tsx`: the script is asked for only on the sign-up step after the tick | |
 | An unknown account that didn't ask to sign up still gets the "no account" words first | The existing test passes with no edit | |
@@ -154,7 +180,8 @@ counted.
 | The other refusals keep their order and words: the box, "deleted not long ago", "being deleted" | Their tests in `grownUpSignUp.test.ts` keep their expectations; in 10b the file's set-up gains a passing check stub, and that is the only edit to them | |
 | A just-deleted account that tries again takes no place (check 17) | A new test: delete, try again, refused with the 30-day words, the day's count unchanged | |
 | A sign-up request with no check token still parses | A new contract test | |
-| The owner's other settings, who may use them, and the panel against an older server | `ownerSettings.test.ts`, `OwnerSettings.test.tsx` pass with no edit; new tests for a change that names only old settings, and for an answer without the new field | |
+| The owner's other settings, who may use them, and the panel against an older server | `ownerSettings.test.ts`, `OwnerSettings.test.tsx` pass with no edit; new tests for a change that names only old settings, one that names only the ceiling, and an answer without the new field | |
+| The on-or-off values in `/features` read the same, also to a page built before 10b | The features tests on both sides pass with no edit; a new test: the old reducer's view of the new answer | |
 | Nothing new is stored about a person: the day's record holds counts only; no internet address is kept or sent | A test reads the saved record's fields; a test reads what is sent to Cloudflare | |
 | The request log gains no email, token or key | A test reads the log lines of a refused and a passed sign-up | |
 | Names QA Wolf uses | I compare every name in the diff's screens with the names before; each pull request lists new and changed ones. Known now: after the tick, Google's button comes after the check (10b), and one client test changes for it | |
@@ -258,6 +285,7 @@ owner's own words accepting the time and tokens.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A (the plan) | 5 / 12 / 3. Important, all in the bot check: one secret name for two widgets; the page with no site key was not defined, and the two keys could go live apart; the widget doesn't fit a 320px phone; "off on staging" was decided without the owner and had no end; an offer to make the widgets claimed I wouldn't see the secret. Nits: the token's 5 minutes; three traps in the ceiling's database step; rows that couldn't be checked or were missing; no test named for check 17; the log line loosely defined; the owner's row on production; Privacy guesses; the split's box. Older: no limit on the sign-in address; an email clash is a fault; Google's script stays loaded. | All taken. The server now gives the page the site key, so both keys go live together and each site has its own pair; the small widget on narrow phones; no "off" at all, put to the owner as choice 7; the offer is gone. The ceiling's step is spelled out; the rows are fixed and added; the Privacy line no longer guesses, and the open question is put to the owner. |
+| 2 | A (fixes only) | 0 / 6 / 0. Fifteen of seventeen fixed, two partly. The new design holds against the code. Nits: the `/features` work wasn't listed; the step with sign-up on and no site key was undefined; a well-shaped key from the wrong widget would blame the person; the script can't tell the two sites apart; nothing proved the keys before the merge; the widget's size rule had no number and its own fault had no words. | All taken into the plan above. Not audited again (the playbook stops at two rounds); Audit C reads the built code. |
 
 ## The owner's OKs
 
