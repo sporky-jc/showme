@@ -296,4 +296,4 @@ owner's own words accepting the time and tokens.
 ## The owner's OKs
 
 - Plan: December 9 (Pacific), in chat: "Plan 10 OK", with my picks for choices 1 to 9. The widgets and keys (choice 8) are the owner's to make before 10b merges.
-- Mockup: December 10 (Pacific December 9), in chat: "Build layout A" (10a's row). 10b's mockup is still to come.
+- Mockup: December 10 (Pacific December 9), in chat: "Build layout A" (10a's row). December 10 (Pacific), in chat: "Build improved B" (10b's sign-up step).
