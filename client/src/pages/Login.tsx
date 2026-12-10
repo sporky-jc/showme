@@ -771,6 +771,10 @@ function WaysIn({
         <p ref={top} tabIndex={-1}>
           Sign up with Google to add your kids. We keep your email, and no name.
         </p>
+        {/* A new tab, so this step stays open behind it */}
+        <a href="/privacy" target="_blank" rel="noopener" className="paper-privacy-link">
+          Privacy (opens in a new tab)
+        </a>
         <label className="paper-signin__tick">
           <input type="checkbox" checked={ticked} disabled={loading} onChange={(event) => setTicked(event.target.checked)} />
           <span>I am this child&apos;s parent or guardian</span>

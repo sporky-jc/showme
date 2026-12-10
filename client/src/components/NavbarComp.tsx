@@ -28,6 +28,7 @@ const loadCollection = () => import("../pages/Collection");
 const loadFrame = () => import("../pages/Frame");
 const loadFilms = () => import("../pages/Films");
 const loadMyKids = () => import("../pages/MyKids");
+const loadPrivacy = () => import("../pages/Privacy");
 
 const About = lazy(loadAbout);
 const Login = lazy(loadLogin);
@@ -38,6 +39,7 @@ const Collection = lazy(loadCollection);
 const Frame = lazy(loadFrame);
 const Films = lazy(loadFilms);
 const MyKids = lazy(loadMyKids);
+const Privacy = lazy(loadPrivacy);
 
 // Once the first page is showing and the browser has nothing else to do,
 // download the other pages' files in the background, so opening them later
@@ -442,6 +444,9 @@ function NavbarComp() {
                   {/* A grown-up's own family (the classCodes feature). No link
                       leads here yet: it is reached by its address. */}
                   {classCodes && <Route path="/MyKids" element={<MyKids />} />}
+                  {/* For grown-ups: what is kept. Most of it is about families,
+                      so it comes and goes with family sign-up. */}
+                  {classCodes && <Route path="/privacy" element={<Privacy />} />}
                   <Route path="/" element={<Home />} />
                   {/* An address no page has (a typo, an old bookmark) goes
                       home: once the features are answered, since /MyKids

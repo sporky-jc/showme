@@ -391,6 +391,17 @@ describe("Login, with the classCodes feature on", () => {
     expect(screen.getByLabelText("What year were you born?")).toBeInTheDocument();
   });
 
+  it("links the sign-up step to the Privacy page, in a new tab so the step stays open", async () => {
+    renderWays();
+
+    await answerYear("1985");
+
+    const link = screen.getByRole("link", { name: "Privacy (opens in a new tab)" });
+    expect(link).toHaveAttribute("href", "/privacy");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(screen.getByText(/We keep your email, and no name\./)).toBeInTheDocument();
+  });
+
   it("shows Google to a grown-up only once the box is ticked, then signs them up and lands on My kids", async () => {
     const { requests, onHide } = renderWays();
 
