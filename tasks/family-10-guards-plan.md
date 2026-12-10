@@ -12,7 +12,7 @@ owner's settings on the Teacher page).
 
 A new family can only be made by a person, and only so many a day:
 
-- **A daily ceiling** on new families (50 to start), counted in the
+- **A daily ceiling** on new sign-ups (50 to start), counted in the
   database by Pacific day. Past it, sign-up is refused until the next
   day, one log line says so, and the Teacher page shows it. The owner
   changes the number there, with no deploy.
@@ -22,82 +22,123 @@ A new family can only be made by a person, and only so many a day:
 - One account that signs up, deletes and signs up again can't use the
   ceiling up (spec, check 17).
 
-How we'll know it worked after merge: on staging, the owner's panel shows
-"New families today"; with the ceiling set to 0 a new Google account is
-refused with the day's words; with the keys in place a sign-up shows the
-check and goes through. Sign-up is checked by hand (QA Wolf can't use
-Google).
+How we'll know it worked after merge, by hand (QA Wolf can't use Google):
+
+- 10a, on staging: the owner's panel shows "New sign-ups today"; with
+  the ceiling set to 0, a new Google account is refused with the day's
+  words; set back to 50, it gets in and the count goes up by one.
+- 10b, on staging, after the backend's deploy: the sign-up step shows
+  the check, then Google's button, and a new account gets in.
 
 ## Two pull requests
 
 | | What | Needs from the owner |
 |---|---|---|
 | **10a** | The daily ceiling: the count, the refusal, the log line, the owner's setting and the Teacher page | Nothing |
-| **10b** | The bot check: the server's check, the widget on the sign-up step, the keys' path, the Privacy page | A Turnstile widget and its two keys (below) |
+| **10b** | The bot check: the server's check, the widget on the sign-up step, the keys' path, the Privacy page | Two Turnstile widgets and their keys in GitHub, **before it merges** (below) |
 
 10a goes first: it needs no key, and it is the guard that still holds
-if the bot check is ever down.
+if the bot check is ever down. The family plan's box for task 10 stays
+unticked until 10b is in (its Privacy change is in 10b).
 
 ## What changes
 
 ### 10a, the ceiling
 
 - `backend/models/signUpDay.ts` (new): one small record for each Pacific
-  day: the day, how many new families, and when the log line was written.
-  It holds counts only: no ids and no emails. Records older than 60 days
-  are deleted by themselves.
+  day: the day, how many new sign-ups, and when the log line was
+  written. Counts only: no ids and no emails. Old records are deleted by
+  themselves (choice 5).
 - `backend/models/ownerSettings.ts`, `backend/controllers/ownerSettings.ts`,
   `backend/contract/api.ts`: a new setting, `signUpCeiling` (a whole
   number, 0 to 500, 50 when never set; 0 closes sign-up). The owner's
-  answer also gives today's count. Only the owner can read or change it,
-  as with the other settings.
+  answer also gives today's count. Only the owner can read or change it.
+  A change that names only the old settings, or only the ceiling, works.
 - `backend/controllers/auth.ts`: only on the path that makes a **new**
-  grown-up account, after every other check has passed: take one place
-  from today's count, in one database step that can't go past the
-  ceiling even when requests arrive together. No place: refuse (429)
-  with the day's words. If the account then isn't made (two requests for
-  the same account at once, or a fault), the place is given back.
-- One warn log line the first time a day's ceiling is reached, counts
-  only (`signUpCeiling: "reached"`, the count and the ceiling), so an
-  alert can be set on it.
-- `client/src/components/OwnerSettings.tsx`: a new row for the owner:
-  "New families today: 3 of 50", a number box with a real `<label>`, and
-  a "Save" button. When the day is full it says so.
+  grown-up account, after every other check has passed, take one place
+  from that day's count:
+  - First make sure the day's record is there (starting at 0). Then, in
+    one database step, add one only if the count is under the ceiling.
+    So a ceiling of 0 lets nobody in, a full day reads as full (429 and
+    the day's words, never a 500), and requests that arrive together
+    can't go past the ceiling.
+  - If the account then isn't made (two requests for the same account at
+    once, an email another profile holds, or a fault), the place is
+    given back to the day it was taken from, never below 0.
+  - If the server dies between taking the place and making the account,
+    that place is lost until midnight. Accepted: it can only make the
+    day a little tighter.
+- The log line: one warn line at the **first refusal** of a Pacific day,
+  counts only (`signUpCeiling: "reached"`, the count and the ceiling).
+  One a day at most, also when the owner raises the number and it fills
+  again.
+- `client/src/components/OwnerSettings.tsx`: a new row for the owner,
+  shown only while family sign-up is on: "New sign-ups today: 3 of 50",
+  a number box with a real `<label>`, and a "Save" button. When the day
+  is full it says so. The panel still shows against a server that
+  doesn't know the new setting yet (the row is left out).
 - `client/src/pages/Login.tsx`: nothing new; the step already shows the
   server's words when it is refused.
 - `client/src/pages/Privacy.tsx`: no change in 10a (a count is not about
   anyone). Checked by the page's snapshot staying as it is.
 
+What is counted is new sign-up accounts. A teacher's first family, the
+owner's extra homes and test accounts are not sign-ups and aren't
+counted.
+
 ### 10b, the bot check
 
+- **Both keys come from the server's settings.** Each site (staging,
+  production) has its own widget. Its two keys are GitHub secrets,
+  written into the server's settings on a deploy: `STAGING_TURNSTILE_SITE_KEY`
+  and `STAGING_TURNSTILE_SECRET_KEY` for staging, `TURNSTILE_SITE_KEY`
+  and `TURNSTILE_SECRET_KEY` for production. The server gives the site
+  key (not a secret) to the page in its `/features` answer. So the two
+  keys always go live together, nothing is set in Netlify, and the page
+  knows from the server whether a check is on.
+- `.github/scripts/reviewer-env.sh` and both deploy workflows: write the
+  two keys, shape checked, never printed. **With family sign-up on, a
+  deploy fails when either key is missing or in the wrong shape**, as it
+  does for the test login's key. Production's deploy also refuses
+  Cloudflare's published test keys.
 - `backend/controllers/turnstile.ts` (new): asks Cloudflare whether the
-  check's token is good (their "siteverify" address), with a 5-second
-  limit. It sends the token and the secret key only: no internet address
-  and nothing about the account.
+  check's token is good, with a 5-second limit. It sends the token and
+  the secret key only: no internet address and nothing about the
+  account. It takes the answer as passed only when Cloudflare says so
+  and the answer's action is "sign-up".
 - `backend/controllers/auth.ts`, `backend/contract/api.ts`: the sign-up
-  request carries the token. On the new-account path, before the ceiling
-  is touched (so a bot can't use the day up): no token or a failed check
-  is refused (403); Cloudflare not answering is refused too (503, "try
-  again"). An account that already exists signs in as today, with no
-  check.
-- When the secret key is not set: on the staging project the check is
-  off (so staging keeps working until the keys are in); anywhere else a
-  new account is refused. Production can't open sign-up without the
-  check.
+  request may carry the token (a request without one still parses, so a
+  tab on the old site gets the right words). On the new-account path,
+  after the box and the "deleted not long ago" checks and before the
+  ceiling is touched (so a bot can't use the day up):
+  - no token, or a failed check: 403 and the check's words;
+  - Cloudflare not answering: 503 and "try again in a minute";
+  - the server has no keys: 503, "Sign-up isn't open right now.", and an
+    error line in the log that says why. There is no "off" setting: the
+    check can't be skipped anywhere. Tests stub the check; a local run
+    uses Cloudflare's test keys.
+  - An account that already exists signs in as today, with no check.
+    With family sign-up off, nothing here runs.
+- A 503 is an error line in the log, on purpose: it means sign-up is
+  shut and the owner should know.
+- One passed check may serve a few requests sent at the same moment
+  (Cloudflare says its reuse check takes a few seconds to settle).
+  Accepted: the ceiling still bounds it.
 - `client/src/turnstileScript.ts` (new) and `client/src/pages/Login.tsx`:
-  Cloudflare's script loads only on the sign-up step, only once the box
-  is ticked, the same way Google's does. The check shows first; Google's
-  button shows once it has passed. After a refusal the check starts
-  again. If the script can't load, the step says so.
-- `.github/scripts/reviewer-env.sh`, both deploy workflows: one new
-  secret, `TURNSTILE_SECRET_KEY`, written the way the others are (shape
-  checked, never printed).
-- The site key is not a secret. It goes in Netlify's settings as
-  `VITE_TURNSTILE_SITE_KEY`, beside the Google one (the family plan said
-  "two keys in GitHub"; only the secret goes there).
+  - Cloudflare's script loads only on the sign-up step, only once the
+    box is ticked, the same way Google's does. The check shows first;
+    Google's button shows once it has passed.
+  - The token lasts 5 minutes. When it runs out the check runs again by
+    itself, and the page sends whichever token is newest when Google
+    answers. After a refusal the check starts again.
+  - The widget is taken off the page when the step is left. (The script
+    itself stays in the tab until a reload, as Google's does today.)
+  - Size: the wide widget needs 300px. On a narrow phone the sign-in
+    card has 272px, so there the small one (150 by 140) is used. Checked
+    at 320px wide and with text at 200%.
+  - If the script can't load, the step says so, with a way to try again.
 - `client/src/pages/Privacy.tsx` and its snapshot: the Cloudflare line
-  gains the check; "On your device" gains a line for what the check may
-  keep in the browser. The words are in "Choices" below.
+  gains the check (choice 9).
 - `client/netlify.toml`: no change (the site sets no rule yet about
   which scripts may load).
 
@@ -105,15 +146,18 @@ if the bot check is ever down.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A grown-up or Google student who already has an account signs in exactly as today: no check, no count | `backend/tests/auth.test.ts`, `grownUpSignUp.test.ts`: existing sign-in tests pass unchanged | |
-| With family sign-up off (production today), nothing changes: no count, no check, no script | The existing classCodes-off tests pass unchanged; a new test that the day's record is never written | |
-| Kids' sign-in (badge, number, tap) and every page a kid uses: no check, no outside script | `Login.test.tsx` "Google's script" tests, and a new one: Cloudflare's script isn't asked for on any step but sign-up | |
-| Test accounts and the test login: untouched by the ceiling and the check | `backend/tests/testLogin.test.ts` passes unchanged; a test parent's family is made with the ceiling at 0 | |
-| The other refusals keep their order and words: the box, "deleted not long ago", "being deleted" | `grownUpSignUp.test.ts` passes unchanged but for a passing check stub | |
-| The owner's other settings, and who may use them | `ownerSettings.test.ts`, `OwnerSettings.test.tsx` pass unchanged | |
+| Someone who already has an account signs in exactly as today: no check, no count | Existing sign-in tests in `auth.test.ts` and `grownUpSignUp.test.ts` pass with no edit; a new test: a sign-in writes no day record and asks Cloudflare nothing | |
+| With family sign-up off (production today): no count, no check, no script, and a new Google account is made as today | The classCodes-off tests pass with no edit; a new test: no day record, Cloudflare not asked | |
+| Kids' sign-in (badge, number, tap), the "google" step for a known account, and every page a kid uses: no check, no Cloudflare script | New tests in `Login.test.tsx`: the script is asked for only on the sign-up step after the tick | |
+| An unknown account that didn't ask to sign up still gets the "no account" words first | The existing test passes with no edit | |
+| Test accounts and the test login: untouched | `backend/tests/testlogin.test.ts` passes with no edit; a new test: a test parent's family is made with the ceiling at 0 | |
+| The other refusals keep their order and words: the box, "deleted not long ago", "being deleted" | Their tests in `grownUpSignUp.test.ts` keep their expectations; in 10b the file's set-up gains a passing check stub, and that is the only edit to them | |
+| A just-deleted account that tries again takes no place (check 17) | A new test: delete, try again, refused with the 30-day words, the day's count unchanged | |
+| A sign-up request with no check token still parses | A new contract test | |
+| The owner's other settings, who may use them, and the panel against an older server | `ownerSettings.test.ts`, `OwnerSettings.test.tsx` pass with no edit; new tests for a change that names only old settings, and for an answer without the new field | |
 | Nothing new is stored about a person: the day's record holds counts only; no internet address is kept or sent | A test reads the saved record's fields; a test reads what is sent to Cloudflare | |
 | The request log gains no email, token or key | A test reads the log lines of a refused and a passed sign-up | |
-| Existing names QA Wolf uses | New names listed in each pull request | |
+| Names QA Wolf uses | I compare every name in the diff's screens with the names before; each pull request lists new and changed ones. Known now: after the tick, Google's button comes after the check (10b), and one client test changes for it | |
 | The Privacy page stays true | 10a: snapshot unchanged. 10b: the new lines, snapshot updated on purpose | |
 | House rules: plain words, American spelling, tokens, 44px targets, real `<label>` and `<button>` | `wording.test.ts`, `contrast.test.ts`, a look at both screens on a phone and a desktop | |
 
@@ -123,8 +167,9 @@ if the bot check is ever down.
    sign-up step). My pick: "Sign-up is full for today. Please come back
    tomorrow."
 2. **The words when the check fails.** My pick: "We couldn't check that
-   you are a person. Please try again." And when Cloudflare doesn't
-   answer: "That didn't work. Please try again in a minute."
+   you are a person. Please try again." When Cloudflare doesn't answer:
+   "That didn't work. Please try again in a minute." When the server has
+   no keys: "Sign-up isn't open right now."
 3. **How you are told.** The spec says "the owner is told". My pick: the
    Teacher page's panel says "Sign-up is full for today", and one warn
    log line is written that you can set a Google alert on (as with the
@@ -132,51 +177,61 @@ if the bot check is ever down.
    itself unless you set that alert. Or: also show it in the menu's
    badge.
 4. **The ceiling's range.** My pick: 0 to 500, and 0 means sign-up is
-   closed for now (a switch you may want one day). 50 until you change
-   it.
-5. **A place is given back** if the account wasn't made after all. A
-   family deleted later doesn't give its place back (a place is for a
-   sign-up that day, and a deleted account can't sign up again for 30
-   days anyway).
-6. **Where the check sits.** My pick: tick the box, then the check, then
-   Google's button. The check mostly passes by itself with no puzzle.
-7. **The Turnstile widget** (needed before 10b can be tried on
-   staging). In Cloudflare's dashboard: Turnstile, "Add widget"; mode
-   "Managed"; hostnames as in the note below. Then:
-   the **secret key** goes in GitHub as the secret
-   `TURNSTILE_SECRET_KEY`; the **site key** goes in Netlify's
-   environment variables as `VITE_TURNSTILE_SITE_KEY`.
-   - Note on hostnames: Cloudflare's docs say a listed hostname covers
-     its subdomains, and stars are not allowed. `staging--show-me-not-tell.netlify.app`
-     is not a subdomain of `show-me-not-tell.netlify.app`, so list both.
-     Preview sites (`deploy-preview-…`) would not pass unless
-     `netlify.app` itself is listed, which would let any Netlify site
-     use the widget; my pick is not to, so sign-up can't be tried on a
-     preview, only on staging.
-   - One widget for both sites, or one each. My pick: one each (staging
-     and production), so a key that leaks from staging is not
-     production's.
-   - This session can reach Cloudflare's API. If you want, I can make
-     the widgets and tell you where to copy the keys from; I would not
-     see or handle the secret beyond that. Say so if you want it.
-8. **What the docs do and don't say** (the spec's open question 3):
-   - Free plan: up to 20 widgets, 10 hostnames each, no limit on checks.
-   - The docs say the check reads "signals about the visitor or browser"
-     and doesn't read form entries. They don't say whether it keeps
-     anything in the browser, and they say nothing about sites for
-     children. Cloudflare's Turnstile privacy page could not be opened
-     from here. The check is on the grown-up step only, but this is one
-     for the lawyer.
+   closed for now. 50 until you change it.
+5. **How long a day's count is kept.** My pick: 60 days, then it is
+   deleted by itself. It holds two numbers and a time.
+6. **A place is given back** if the account wasn't made after all. A
+   family deleted later doesn't give its place back.
+7. **The bot check has no "off".** The spec says sign-up refuses
+   without the check. So 10b can only merge once staging's two keys are
+   in GitHub; from then on a deploy fails if a key is missing or wrong.
+   The other way (leave the check off on staging until the keys come)
+   would let 10b merge sooner, but a mistyped key would then turn the
+   check off without a sound. My pick: no "off".
+8. **The Turnstile widgets** (needed before 10b merges; a new outside
+   service and four new GitHub secrets, so this is yours to say yes
+   to). In Cloudflare's dashboard: Turnstile, "Add widget", mode
+   "Managed", twice:
+   - Staging: hostname `staging--show-me-not-tell.netlify.app`. Its keys
+     go in GitHub as `STAGING_TURNSTILE_SITE_KEY` and
+     `STAGING_TURNSTILE_SECRET_KEY`.
+   - Production: the production site's hostname. Its keys go in GitHub
+     as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+   - Two widgets, so a key that leaks from staging is not production's.
+   - This changes the family plan a little: it said "two keys in
+     GitHub"; it is two for each site.
+   - Preview sites (`deploy-preview-…`) are not on either widget, so
+     sign-up can't be tried on a preview, only on staging. (Listing
+     `netlify.app` itself would let any Netlify site use the widget.)
+   - Free plan, from Cloudflare's docs: up to 20 widgets, 10 hostnames
+     each, no limit on checks.
+9. **The Privacy page's new line, and what we don't know.**
+   - My pick, under "Other companies": "Cloudflare: computer models may
+     run there. The sign-up page asks Cloudflare to check that you are a
+     person. For that, your browser talks to Cloudflare, which sees your
+     internet address and facts about your browser."
+   - Cloudflare's docs say the check reads "signals about the visitor or
+     browser" and doesn't read form entries. They don't say whether it
+     keeps anything in the browser, and they say nothing about sites for
+     children. Cloudflare's Turnstile privacy page and its terms could
+     not be opened from here. So the page would not say what the check
+     keeps in the browser, either way.
+   - This is the spec's open question 3, still open. The check is on the
+     grown-up step only. Your call: build 10b on this footing with the
+     lawyer reading before production (my pick), or wait until you or
+     the lawyer have read Cloudflare's Turnstile privacy page.
    - Cloudflare says the widget meets WCAG 2.2 AA.
-9. **The Privacy page's new lines** (10b). My pick:
-   - Other companies: "Cloudflare: computer models may run there. The
-     sign-up page asks Cloudflare to check that you are a person. For
-     that, your browser talks to Cloudflare, which sees your internet
-     address and facts about your browser."
-   - On your device: "The check on the sign-up page may keep Cloudflare's
-     own data in your browser."
-   - "uses no tracking tools of its own" stays; the lawyer should read
-     it beside the new lines.
+
+## Found on the way (not fixed here)
+
+- The sign-in address on the server has no limit on how often it can be
+  asked. 10b adds a call to Cloudflare on the new-account path, which is
+  reached only with a real Google token.
+- A new grown-up whose email another profile already holds gets a
+  server fault, not a kind refusal. 10a gives the place back in that
+  case, and leaves the fault as it is.
+- Google's script stays in the tab after sign-in, on the pages a kid
+  then uses. Cloudflare's would do the same.
 
 ## Security scan
 
@@ -191,7 +246,7 @@ owner's own words accepting the time and tokens.
 |---|---|
 | Plan | `planning-and-task-breakdown`, written to this file |
 | Audit A: the plan | A fresh agent given the `doubt-driven-development` brief |
-| Mockup | A design page: the owner's row, and the sign-up step with the check |
+| Mockup | A design page: the owner's row (10a), and the sign-up step with the check (10b) |
 | Audit B, and the built screens | `accessibility-auditor` agent |
 | Build | `test-driven-development`, with `ponytail` at `lite` |
 | Audit C: code | `code-review`, run by a fresh agent (high) |
@@ -202,7 +257,7 @@ owner's own words accepting the time and tokens.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| 1 | A (the plan) | 5 / 12 / 3. Important, all in the bot check: one secret name for two widgets; the page with no site key was not defined, and the two keys could go live apart; the widget doesn't fit a 320px phone; "off on staging" was decided without the owner and had no end; an offer to make the widgets claimed I wouldn't see the secret. Nits: the token's 5 minutes; three traps in the ceiling's database step; rows that couldn't be checked or were missing; no test named for check 17; the log line loosely defined; the owner's row on production; Privacy guesses; the split's box. Older: no limit on the sign-in address; an email clash is a fault; Google's script stays loaded. | All taken. The server now gives the page the site key, so both keys go live together and each site has its own pair; the small widget on narrow phones; no "off" at all, put to the owner as choice 7; the offer is gone. The ceiling's step is spelled out; the rows are fixed and added; the Privacy line no longer guesses, and the open question is put to the owner. |
 
 ## The owner's OKs
 
