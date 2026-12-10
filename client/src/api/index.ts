@@ -191,6 +191,13 @@ export const renameKid = (kidId: string) => API.post<Family>(`/Family/kids/${kid
 export const setKidPrivate = (kidId: string, keepPrivate: boolean) =>
   API.put<Family>(`/Family/kids/${kidId}/private`, { private: keepPrivate });
 export const forgetKidDevices = (kidId: string) => API.delete<Family>(`/Family/kids/${kidId}/devices`);
+// "Remove" a kid and "Delete my account": each press sets a date 7 days on,
+// and "Keep" takes it off again. (The server only takes these with a JSON
+// body, so each sends an empty one.)
+export const removeKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/remove`, {});
+export const keepKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/keep`, {});
+export const deleteMyAccount = () => API.post<Family[]>("/Family/delete", {});
+export const keepMyAccount = () => API.post<Family[]>("/Family/keep", {});
 // "Get a number for your kid": one number at a time for the family, shown
 // only in this answer
 export const makeNumber = (familyId: string, body: NumberRequestBody) =>
