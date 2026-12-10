@@ -153,6 +153,9 @@ the owner's words (`backend/reviewer` is the reviewer's safety checks).
   child ("called me", "told me I was", "says I'm"), and the sentence goes
   on as today.
 
+The owner chose **a** (Dec 10): the bullying-list PR lands first
+(`tasks/stage4-put-down-reports-plan.md`), then this one.
+
 ## The owner's OKs
 
 - h184 a miss, fix after the week: Dec 5; confirmed in the Dec 9 review.
