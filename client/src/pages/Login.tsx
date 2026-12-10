@@ -97,7 +97,18 @@ function GoogleButton({ onToken, hidden }: { onToken: (token: string) => void; h
 // ran out, or the check failed). `round` going up starts the check again: a
 // token works once.
 const CHECK_FAILED = "We couldn't check that you are a person. Please try again.";
-function PersonCheck({ siteKey, round, onToken }: { siteKey: string; round: number; onToken: (token: string | null) => void }) {
+function PersonCheck({
+  siteKey,
+  round,
+  onToken,
+  onFail,
+}: {
+  siteKey: string;
+  round: number;
+  onToken: (token: string | null) => void;
+  // The check failed (not: its token ran out, which renews by itself)
+  onFail: () => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const intro = useRef<HTMLParagraphElement>(null);
   const again = useRef<HTMLButtonElement>(null);
@@ -108,13 +119,18 @@ function PersonCheck({ siteKey, round, onToken }: { siteKey: string; round: numb
   // The keyboard was inside Cloudflare's frame when it was taken away
   const wasInside = useRef(false);
   const latest = useRef(onToken);
+  const latestFail = useRef(onFail);
   useEffect(() => {
     latest.current = onToken;
-  }, [onToken]);
+    latestFail.current = onFail;
+  }, [onToken, onFail]);
 
   const fail = () => {
-    wasInside.current = !!box.current?.contains(document.activeElement);
+    // The widget goes now, and Google's button with it
+    const on = document.activeElement;
+    wasInside.current = !!box.current?.contains(on) || !!on?.closest(".paper-signin__google");
     latest.current(null);
+    latestFail.current();
     setFailed(true);
     setFails((count) => count + 1);
   };
@@ -173,7 +189,8 @@ function PersonCheck({ siteKey, round, onToken }: { siteKey: string; round: numb
     }
   }, [round]);
 
-  // The widget went while the keyboard was in it: "Try again" takes it
+  // The widget or Google's button went while the keyboard was on it: "Try
+  // again" takes it
   useEffect(() => {
     if (failed && wasInside.current) again.current?.focus();
   }, [failed]);
@@ -248,6 +265,20 @@ function SignUpGate({
     }
   };
 
+  // A failed check takes it all back: "That worked", Google's button, and
+  // an answer of Google's that was waiting. "Try again" starts over.
+  const failed = () => {
+    waiting.current = null;
+    setHeld(false);
+    setPassed(false);
+  };
+  // On a short screen the words and Google's button can come in below the
+  // fold: bring them into view (the keyboard stays where it is)
+  const said = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (passed) said.current?.scrollIntoView?.({ block: "nearest" });
+  }, [passed]);
+
   // Our server has answered a sign-up (it refused, or this would be gone):
   // the check starts again, for a token that hasn't been used
   const wasLoading = useRef(loading);
@@ -258,10 +289,10 @@ function SignUpGate({
 
   return (
     <>
-      <PersonCheck siteKey={siteKey} round={round} onToken={gotCheck} />
+      <PersonCheck siteKey={siteKey} round={round} onToken={gotCheck} onFail={failed} />
       {/* Here from the tick, so a screen reader says the words when they
           change. Said once: a renewed check changes nothing here. */}
-      <div role="status">
+      <div role="status" ref={said}>
         {passed ? (
           <p className="paper-signin__checked">That worked. You can sign up now.</p>
         ) : (
@@ -960,10 +991,9 @@ function WaysIn({
     // none, or it is older than this page): nobody can sign up just now
     return (
       <div className="paper-signin__step">
-        <p ref={top} tabIndex={-1}>
-          Sign up with Google to add your kids. We keep your email, and no name.
+        <p ref={top} tabIndex={-1} className="paper-signin__refused">
+          Sign-up isn&apos;t open right now.
         </p>
-        <p className="paper-signin__refused">Sign-up isn&apos;t open right now.</p>
         {back}
       </div>
     );

@@ -573,6 +573,31 @@ describe("Login, with the classCodes feature on", () => {
       await waitFor(() => expect(check.render).toHaveBeenCalledTimes(2));
     });
 
+    it("takes back That worked, Google's button and a held answer when the check fails after it passed", async () => {
+      const { requests } = renderWays();
+      await toCheck();
+      await checkSays();
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      // Google answered while the check was being renewed: held
+      await act(() => drawn()["expired-callback"]());
+      await googleSays();
+      expect(screen.getByText("Signing you in…")).toBeInTheDocument();
+      await act(() => {
+        drawn()["error-callback"]();
+      });
+
+      expect(screen.getByRole("alert")).toHaveTextContent("We couldn't check that you are a person. Please try again.");
+      expect(screen.queryByText("That worked. You can sign up now.")).not.toBeInTheDocument();
+      expect(screen.queryByText("Signing you in…")).not.toBeInTheDocument();
+      expect(document.querySelector(".paper-signin__google")).toBeNull();
+      // Try again, pass: Google is asked afresh, and the old answer is never sent
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(check.render).toHaveBeenCalledTimes(2));
+      await checkSays("new-token");
+      expect(requests.some((r) => r.url === "/auth")).toBe(false);
+      expect(screen.getByText("That worked. You can sign up now.")).toBeInTheDocument();
+    });
+
     it("says a second failure afresh", async () => {
       renderWays();
       await toCheck();
@@ -610,7 +635,8 @@ describe("Login, with the classCodes feature on", () => {
       renderWays(undefined, "/Collections", undefined, null);
       await answerYear("1985");
 
-      expect(screen.getByText("Sign-up isn't open right now.")).toBeInTheDocument();
+      expect(screen.getByText("Sign-up isn't open right now.")).toHaveFocus();
+      expect(screen.queryByText(/Sign up with Google to add your kids/)).not.toBeInTheDocument();
       expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
       expect(check.render).not.toHaveBeenCalled();
       expect(google.accounts.id.renderButton).not.toHaveBeenCalled();

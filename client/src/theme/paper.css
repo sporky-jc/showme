@@ -5721,6 +5721,7 @@ html.paper-film-open {
   display: grid;
   justify-items: center;
   gap: 8px;
+  text-align: center;
 }
 
 .paper-signin__check > p {
