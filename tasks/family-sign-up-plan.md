@@ -264,7 +264,7 @@ number, write past the hour.
 
 ### Phase 5: The owner's tools, and the end of Google for kids
 
-- [ ] **17. `pause-family`** (M).
+- [x] **17. `pause-family`** (M).
   - Done when: each waiting sentence shows a short family tag with "Pause
     this family"; pausing ends the kids' sign-ins everywhere, takes the
     family's sentences off the Teacher page and its counts without
@@ -277,7 +277,7 @@ number, write past the hour.
   - Files: `backend/controllers/routes.ts`, `backend/controllers/classes.ts`,
     `backend/controllers/kidLogin.ts`, `client/src/pages/Admin.tsx` (one
     small part of its own).
-- [ ] **18. `remove`** (M).
+- [x] **18. `remove`** (M).
   - Done when: removing a kid, and "Delete my account", each show as
     waiting for 7 days and can be cancelled; then a removed kid's
     sign-ins end and their profile, their sentences, the copies of those
@@ -312,6 +312,18 @@ number, write past the hour.
 - [ ] **20. `privacy-notice`** (S). A short page for grown-ups, saying
   only what is true when it ships. The owner's lawyer reads it before it
   goes to production.
+  - It must say, from task 18 (true as of December 2026):
+    - A removed kid, or a deleted account, goes 7 days after the press.
+      Until then "Keep" calls it off.
+    - A worrying sentence the owner hasn't decided yet is kept, with no
+      name on it, until the owner decides.
+    - For 30 days after an account is deleted, a scrambled copy of its
+      Google account id is kept, and nothing else, so it can't sign up
+      again in that time.
+    - Google's request logs keep, for 30 days, a kid's app-made id and
+      a grown-up's Google account id. No names and no words.
+    - A kid's own device keeps their app-made id in a cookie until the
+      device is next used.
   - Files: a new page under `client/src/pages/`, the footer.
 
 **Checkpoint D:** every success criterion in the spec is checked off; the
