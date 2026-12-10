@@ -75,7 +75,10 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
   // the box once the words about it are on the page (so they can't push the
   // box out of view after it was scrolled to)
   const [badTries, setBadTries] = useState(0);
+  // Counts the ceiling Saves the server answered, well or not
+  const [answers, setAnswers] = useState(0);
   const ceilingBox = useRef<HTMLInputElement>(null);
+  const ceilingForm = useRef<HTMLFormElement>(null);
   // The row is about family sign-up, which can be off for the whole site
   const signUpOn = useFeature("classCodes");
   // Sense highlights can be off for the whole site (see features.ts), as
@@ -105,6 +108,15 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
     // bring the box back if the new words pushed it off the screen
     ceilingBox.current?.scrollIntoView?.({ block: "nearest" });
   }, [badTries]);
+
+  // An answer can put new words above the box (a notice, or that the save
+  // failed). On a phone they push the box and Save under the bottom menu:
+  // bring the keyboard's place back into view.
+  useEffect(() => {
+    if (answers === 0) return;
+    const place = document.activeElement;
+    if (place && ceilingForm.current?.contains(place)) place.scrollIntoView?.({ block: "nearest" });
+  }, [answers]);
 
   if (!settings) return null;
   const tagger = settings.senseTagger;
@@ -146,11 +158,13 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
       setSettings(data);
       const saved = signUpsOf(data)?.ceiling ?? ceiling;
       setTyped(String(saved));
-      onSaid(saved === 0 ? "Saved. Sign-up is closed." : `Saved. Up to ${saved} new sign-ups a day.`);
+      const full = (signUpsOf(data)?.today ?? 0) >= saved ? " Sign-up is full for today." : "";
+      onSaid(saved === 0 ? "Saved. Sign-up is closed." : `Saved. Up to ${saved} new sign-ups a day.${full}`);
     } catch {
       setFailed("signUpCeiling");
     }
     setSaving(null);
+    setAnswers((count) => count + 1);
   };
 
   const signUps = signUpOn ? signUpsOf(settings) : null;
@@ -247,13 +261,13 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
               </p>
             )
           )}
-          <form className="paper-review__owner-ceiling" onSubmit={saveCeiling} noValidate>
+          <form ref={ceilingForm} className="paper-review__owner-ceiling" onSubmit={saveCeiling} noValidate>
             <label htmlFor="owner-ceiling">Most new sign-ups a day</label>
             <p id="owner-ceiling-hint" className="paper-review__owner-count">
               From 0 to 500. 0 closes sign-up.
             </p>
             {badNumber && (
-              <p id="owner-ceiling-bad" className="paper-review__failed" role="alert">
+              <p key={badTries} id="owner-ceiling-bad" className="paper-review__failed" role="alert">
                 Type a whole number from 0 to 500.
               </p>
             )}
@@ -269,7 +283,10 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
                 value={typed}
                 aria-invalid={badNumber || undefined}
                 aria-describedby={badNumber ? "owner-ceiling-hint owner-ceiling-bad" : "owner-ceiling-hint"}
-                onChange={(event) => setTyped(event.target.value)}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  setBadNumber(false);
+                }}
               />
               <button
                 type="submit"

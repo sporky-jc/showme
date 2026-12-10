@@ -156,6 +156,63 @@ describe("OwnerSettings: new sign-ups", () => {
     expect(box()).not.toHaveAttribute("aria-invalid", "true");
   });
 
+  it("drops the bad-number words as soon as the box changes", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    await row();
+    await user.clear(box());
+    await user.type(box(), "501{Enter}");
+    await screen.findByRole("alert");
+    await user.type(box(), "{Backspace}");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(box()).not.toHaveAttribute("aria-invalid", "true");
+    expect(box()).toHaveAccessibleDescription("From 0 to 500. 0 closes sign-up.");
+  });
+
+  it("says the bad-number words afresh on each bad Save", async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    await row();
+    await user.clear(box());
+    await user.type(box(), "999{Enter}");
+    const first = await screen.findByRole("alert");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByRole("alert")).not.toBe(first));
+  });
+
+  it("says so when the new number makes today full", async () => {
+    const user = userEvent.setup();
+    const { onSaid } = renderSettings();
+    await row();
+    await user.clear(box());
+    await user.type(box(), "3{Enter}");
+    await waitFor(() => expect(onSaid).toHaveBeenCalledWith("Saved. Up to 3 new sign-ups a day. Sign-up is full for today."));
+  });
+
+  // New words above the box push it down, on a phone under the bottom menu
+  it.each([
+    ["a save that works", undefined, "80"],
+    ["a save that fails", () => "offline" as const, "80"],
+  ])("brings the keyboard's place back into view after %s", async (_name, change, typed) => {
+    const user = userEvent.setup();
+    const seen = vi.fn();
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen(this);
+    };
+    try {
+      const { onSaid } = renderSettings({ change });
+      await row();
+      await user.clear(box());
+      await user.type(box(), `${typed}{Enter}`);
+      if (change) await screen.findByRole("alert");
+      else await waitFor(() => expect(onSaid).toHaveBeenCalled());
+      await waitFor(() => expect(seen).toHaveBeenCalledWith(box()));
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
+  });
+
   it("says so when the save fails, and keeps what was typed and the old ceiling", async () => {
     const user = userEvent.setup();
     renderSettings({ change: () => "offline" });
