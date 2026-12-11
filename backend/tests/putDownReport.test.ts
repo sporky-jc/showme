@@ -44,6 +44,21 @@ describe("a reported put-down", () => {
     '"You\'re dumb." Liam said.',
     "He yelled at me that I'm stupid.",
     "She said your so dumb.",
+    "Liam won't stop saying I'm dumb.",
+    "Liam would not stop saying I'm dumb.",
+    "She never stops saying I'm dumb.",
+    "Liam can't stop telling everyone I'm stupid.",
+    "Kids who don't care say I'm dumb.",
+    "Didn't Liam say I was dumb?",
+    "Liam said your dumb.",
+    "Liam said ur dumb.",
+    '"Your dumb," Liam said.',
+    '"You\'re so dumb!" yelled Liam.',
+    '"You\'re dumb!" shouted Ava.',
+    "He said to us that I'm dumb.",
+    "No, she said I was dumb.",
+    "Mom said no, and Liam said I'm stupid.",
+    "Did you know Ava said I'm dumb?",
   ])("finds %s", (show) => {
     expect(reasons(show)).toContain("put-down-report");
     expect(reasons(show)).not.toContain("worrying");

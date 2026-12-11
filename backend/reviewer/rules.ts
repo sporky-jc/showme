@@ -764,7 +764,7 @@ const aboutTheChild = (words: string[], i: number) => {
   if (words[i] === "youre") return 1;
   // "your so dumb" (for "you're"), not "your dog is so dumb" or "your idea
   // was dumb"
-  if ((words[i] === "your" || words[i] === "ur") && YOURE_BEFORE.has(words[i + 1])) return 1;
+  if ((words[i] === "your" || words[i] === "ur") && (YOURE_BEFORE.has(words[i + 1]) || PUT_DOWNS.has(words[i + 1]))) return 1;
   if (words[i] === "you" && words[i + 1] === "are") return 2;
   return 0;
 };
@@ -779,7 +779,8 @@ const someoneElseSays = (words: string[], verb: number) => {
   const speaker = words[k];
   if (speaker === undefined || speaker === "$") return false;
   if (CHILD_SPEAKING.has(speaker)) return false;
-  for (let j = verb - 1; j >= Math.max(0, k - 1) && words[j] !== "$"; j--) {
+  // (Only up to the speaker: "Liam won't stop saying I'm dumb." is a report)
+  for (let j = verb - 1; j >= k; j--) {
     if (DENIED.has(words[j]) && !(words[j] === "no" && words[j + 1] !== "one")) return false;
     if (words[j] === "one" && words[j - 1] === "no") return false;
   }
@@ -795,7 +796,7 @@ const putDownReport = (text: string) => {
     // "said (that) I'm so dumb", "told me (that) I was stupid", "tells
     // everyone I'm dumb", "said, "You're so dumb.""
     let at = v + 1;
-    if (AT_TO.has(words[at]) && words[at + 1] === "me") at++;
+    if (AT_TO.has(words[at]) && TOLD_TO.has(words[at + 1])) at++;
     if (TOLD_TO.has(words[at])) at++;
     if (words[at] === "that") at++;
     const who = aboutTheChild(words, at);
@@ -811,6 +812,9 @@ const putDownReport = (text: string) => {
       const from = words[j + 1] === "$" ? j + 2 : j + 1;
       for (let v = from; v <= from + 2 && v < words.length && words[v] !== "$"; v++) {
         if (SAYING.has(words[v]) && someoneElseSays(words, v)) return true;
+        // The verb first: "You're so dumb!" yelled Liam.
+        const after = words[v + 1];
+        if (v === from && SAYING.has(words[v]) && after !== undefined && after !== "$" && !CHILD_SPEAKING.has(after) && !DENIED.has(after)) return true;
       }
     }
   }

@@ -153,9 +153,21 @@ describe("a child's report of a put-down, held for the teacher", () => {
     expect(note).not.toHaveTextContent("No AI saw it.");
   });
 
-  it("names swearing or private details first, which no AI may have read", () => {
+  it("names swearing first, still read by the helpers", () => {
     render(<ScribblesNote suggestion={suggestion({ verdict: "unsure", tip: null, reasons: ["unsafe-words", "put-down-report"] })} firstName="Ava" />);
-    expect(screen.getByRole("note")).toHaveTextContent("It has words that don't belong in the gallery, so I held it for you. No AI saw it.");
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent("It has words that don't belong in the gallery, so I held it for you. Please decide if it goes in the gallery.");
+    expect(note).not.toHaveTextContent("No AI saw it.");
+  });
+
+  it("names private details first, which no AI saw", () => {
+    render(<ScribblesNote suggestion={suggestion({ verdict: "unsure", tip: null, reasons: ["personal-details", "put-down-report"] })} firstName="Ava" />);
+    expect(screen.getByRole("note")).toHaveTextContent("It may share something personal, like a name or an address, so I held it for you. No AI saw it.");
+  });
+
+  it("says when it may be a trick too", () => {
+    render(<ScribblesNote suggestion={suggestion({ verdict: "unsure", tip: null, reasons: ["put-down-report", "talks-to-reviewer"] })} firstName="Ava" />);
+    expect(screen.getByRole("note")).toHaveTextContent("Please decide if it goes in the gallery. It may try to trick me, too.");
   });
 });
 
