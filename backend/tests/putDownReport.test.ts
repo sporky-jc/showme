@@ -147,6 +147,26 @@ describe("a put-down used as a name in a quote", () => {
     '"Go away, idiot," Jayden said to my face.',
     "\u2033Move, idiot,\u2033 Jayden said.",
     '"You idiot," Mom said when I tried to talk.',
+    // Audit C2: real names the first fixes lost
+    '"Get lost dummy," Kai said.',
+    '"Just go away dummy," Kai said.',
+    '"Come here and sit dummy," Kai said.',
+    "'Get lost dummy' Kai said.",
+    "'Nobody wants you here stupid,' Kai said.",
+    "'You never listen dummy,' Kai said.",
+    "'Nobody likes you idiot,' Kai said.",
+    "'I don't care idiot,' Kai said.",
+    "'Not now dummy,' Kai said.",
+    "'Don't talk to me dummy,' Kai said.",
+    "'Get out of my parents' room, idiot,' Kai said.",
+    "'Kids' stuff, dummy,' Kai said.",
+    "Kai said, 'You idiot,' to make me cry.",
+    "'You idiot,' Kai said to be mean.",
+    "'You idiot,' Kai said at Uno.",
+    "Kai yelled 'you idiot' at Minecraft.",
+    "'Kay, dummy,' Kai said.",
+    "'Cause I said so, dummy,' Kai said.",
+    "'Don't be that stupid,' Kai said.",
   ])("%s", (show) => {
     expect(reasons(show)).toContain("put-down-report");
   });
@@ -202,10 +222,14 @@ describe("a put-down used as a name in a quote", () => {
     '"Wow, that\'s dumb," Mia said, "and also stupid."',
     '"Don\'t be afraid of that dumb dog," Mom said.',
     '"Don\'t be mean to the stupid cat," Dad said.',
+    '"That is just dumb," Mia said.',
+    '"Don\'t call yourself dumb," Mom said.',
     // Said to someone else, after the quote or a long speaker (Audit C1)
     '"You idiot," Jayden yelled at Mia.',
     '"Move, idiot," said the big kid to Mia.',
     'Jayden said, "You idiot," to Mia.',
+    "Kai said, 'Move, dummy,' to Mia.",
+    "'You idiot,' Kai said to himself.",
     // Not a person, or denied, after the quote
     '"You idiot," said nobody.',
     '"Bye, dummy," went the song.',
