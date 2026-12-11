@@ -177,6 +177,11 @@ Security "scan changes" (low) before the merge, with the owner's words
   worries, 56 to the hosted model, all unchanged. The 14 new rows have no
   saved answers yet (the full model run, after merge).
 
+## Security scan (Dec 11)
+
+- "Scan changes" (low), with the owner's words: 8 commits since
+  `origin/staging`, 22 files, 786 lines, at 8d08f17. 0 findings, verified.
+
 ## The owner's OKs
 
 - Do this first, before the h184 fix: Dec 10 (option a).
