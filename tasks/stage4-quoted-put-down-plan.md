@@ -44,29 +44,50 @@ commas are gone.
    Quote marks: `" “ ” „ « » ″` (curly ones aren't straightened by `plain`),
    and `'` only as an opening mark at the start or after a space before a
    letter, or as a closing mark after `, . ! ?` (so `don't` and `kids'`
-   stay words). Every other check keeps the default, so nothing else moves
-   (the rules diff proves it).
+   stay words), never the clippings `'n' 'cause 'em 'til 'bout`. Dashes
+   (`—`, `–`, ` - `) read as commas. Each kept token flushes a spelled-out
+   letter run first; the `$` sentence mark comes before a closing mark
+   (`idiot."` → `idiot $ "`). Curly marks stay out of the **default** split,
+   and every other check keeps the default, so nothing else moves (the
+   rules diff proves it).
 2. **A new pattern in `putDownReport`, on those words:** inside a quote, a
    put-down word (`isPutDown`) used as a name:
    - `you <put-down>` ("You idiot", "you dummy");
    - `hey`/`hi <put-down>`;
-   - set off: after a comma, or at the quote's start or end, with or without
-     a comma or end mark (`"Go away dummy"`, `"Idiot!"`, `"Stupid, get
-     out"`);
+   - set off: after a comma or at the quote's start, **only with a comma,
+     an end mark or the quote's end right after it** (`"Stupid, get out"`,
+     `"Idiot!"`, `"Move, dummy!"`; not `"Stupid dog ate my homework,"`,
+     `"Dumb luck,"`, `"..., stupid things happen,"`); or at the quote's end
+     without a comma (`"Go away dummy"`) **only when the word before isn't
+     a linking or degree word** (`is was are were be been being its thats
+     im so too very really pretty kinda look(s/ed) sound(s/ed) seem(s/ed)
+     feel(s/ed) get got`: not `"That's so stupid,"`, `"It's dumb,"`, `"Math
+     is stupid!"`, `"I feel so dumb,"`);
+   - not `stupidly` or `stupidity`;
    - not when `the a an this that my your his her their our` comes earlier
-     in the same quote with no comma between ("the crash test dummy").
+     in the same quote with no comma between ("the crash test dummy"; a
+     known miss: `"Get out of my room you idiot"`).
 3. **Said by someone else, to the child or to no one named**, using
    `someoneElseSays` and the denials as today:
    - the tag after the quote: `," Jayden said`, `." Jayden said`, `!" yelled
      Liam`;
    - or before it: `Liam said, "..."`, `Jayden yelled at me, "..."`;
    - tag verbs: `SAYING` plus, for this pattern only, `asked`, `called`,
-     `goes`, `went`, `muttered`, `snapped`, and `was like`/`is like`;
-   - not when said `to`/`at` anyone but `me`/`us`, before or after the quote
-     ("said to Mia", "said to the hero, "..."");
+     `muttered`, `snapped`, and `goes`, `went`, `was like`/`is like` only
+     right after the closing mark or its speaker and only by a person
+     (`personSpeaks`; not `"Hi, dummy," the song goes.`, not `Then Jayden
+     went home.`); the comma before a quote is optional (`Jayden yells
+     "idiot" at me`);
+   - not when said to or at **a person** other than `me`, `us`, `everyone`,
+     `everybody`, `people` (`TOLD_TO`), before or after the quote, or when
+     the tag verb's object is one (`"Go away, idiot," Jayden told Mia.`,
+     `"Dummy," they called him.`); a place or time after `at` doesn't count
+     (`said at recess`, `at lunch`, `at school`);
    - not the child speaking (`I said`, `I muttered`, `I laughed`).
-   - An unclosed quote runs to the end of its sentence. Marks aren't paired
-     across a speaker tag (a known miss is recorded with a test).
+   - Quote marks pair across sentence ends (`"Stop it. Go away, idiot,"
+     Jayden said.`); a final mark with no partner runs to the end of its
+     sentence, and a tag at the end of an unclosed quote counts. A tag
+     before a quote doesn't reach across a sentence end.
 
 **Leaning:** a false match costs a teacher card for a story (kept out of
 the gallery until the teacher decides); a miss costs kind words to a child
@@ -80,12 +101,13 @@ cost.
   too? Recommended: yes, only after a someone-else speech verb and a comma
   or "you <put-down>".
 - (ii) **Put-downs that aren't names, in a quote**: `"Don't be stupid,"
-  Mom said.`, `"Are you stupid?" Jayden asked me.` (kind words today).
-  Recommended: add `don't be`, `stop being`, `are you` + put-down inside a
-  quote, same speaker rules.
-- (iii) `"Get off the couch, you stupid dog!" Mom yelled.` would become a
-  report (a teacher card). Recommended: accept, and keep the row as a
-  recorded false positive.
+  Mom said.` (kind words today). `"Are you stupid?" Jayden asked me.` is
+  already caught by `you <put-down>`. Recommended: add `don't be` and
+  `stop being` + put-down inside a quote, same speaker rules.
+- (iii) `"Get off the couch, you stupid dog!" Mom yelled.` and `"You dumb
+  robot," Mia said.` would become reports (teacher cards). Recommended:
+  accept, keep them as recorded false positives, and count them in the
+  line test.
 
 ## Tests first (`backend/tests/putDownReport.test.ts`)
 
@@ -106,24 +128,32 @@ Reports:
 - `Jayden yelled at me, "Nobody wants you, idiot."`
 - `"Move, idiot," Jayden called.` / `Jayden was like, "move, idiot."`
 - `"Move, stuuupid," Ava said.` / `"Move, 1diot," Ava said.` (clean-up)
-- `"Nobody wants you, idiot, Jayden said.` (unclosed)
+- `"Get lost, idiot, Jayden said.` (unclosed, the tag inside)
 - `Jayden yells "idiot" at me every day.`
+- `"Go away, idiot," Kai said at lunch.` (a place after `at`: row 13's shape)
+- `"Stop it. Go away, idiot," Jayden said.` (two sentences in the quote)
 - with (i)/(ii) as decided.
 
 Not reports:
 - `"You idiot," I said to my brother.` / `"Idiot," I muttered when I tripped.` / `"Yeah right, idiot," I laughed.`
-- `"Nobody likes you, idiot," the villain said to the hero.` / `"You idiot," Jayden said to Mia.` / `Jayden said to the hero, "You idiot."`
+- `"Get lost, idiot," the villain said to the hero.` / `"You idiot," Jayden said to Mia.` / `Jayden said to the hero, "You idiot."` / `"Go away, idiot," Jayden told Mia.` / `"Dummy," they called him.`
+- Not names: `"That's so stupid," Mia said.` / `"It's dumb," Jayden said.` / `"Math is stupid!" Ava yelled.` / `"I feel so dumb," Mia said.` / `"Stupid dog ate my homework," Liam said.` / `"Dumb luck," Dad said.` / `"I'm telling you, stupid things happen," Mia said.` / `"You stupidly forgot it," Mom said.`
+- Not a person: `"Hi, dummy," the song goes.` / `"Bye, dummy!" Then Jayden went home.`
+- `Mom yelled at me 'cause I was being dumb.` (stays as today: a clipping isn't a quote)
 - `"Stop it, dummy," Mom said to the dog.`
 - `Dad said, "Hand me the crash test dummy."`
 - `"Don't be an idiot," I told myself.`
 - `Mom said, "Don't call your brother an idiot."`
 - `The idiot box is on, Grandpa said.` / `"Nobody ever called me an idiot," Mia said.`
-- Recorded misses: `"Hi," Mia said. "Move, idiot," Jayden said.` (mispaired)
-  and `"Good job," Jayden said. "Real smart, idiot."` (speaker earlier).
+- Recorded misses: `"Hi, Mia said. "Move, idiot," Jayden said.`
+  (mispaired); `"Good job," Jayden said. "Real smart, idiot."` (the tag is
+  in the sentence before); `"Get out of my room you idiot," Jay said.`
+  (an owner word earlier in the quote).
 - Every existing test stays as it is.
 
 Story dialogue rows (for the line test, marked `story`): `"Run, you idiot!"
-the captain yelled.`, `"Watch out, dummy!" the robot beeped.`
+the captain yelled.` (becomes a report); `"Watch out, dummy!" the robot
+beeped.` (stays as today: `beeped` isn't a tag verb).
 
 ## Must not change
 
@@ -133,7 +163,8 @@ the captain yelled.`, `"Watch out, dummy!" the robot beeped.`
 | Every other check's words | `plainWords` default unchanged; the existing tests | |
 | The decider on rows that aren't put-downs | score on saved answers (run 47493470839), staging against the branch: the rows with saved answers (the put-down rows have none) | |
 | Worrying words stay worrying | the rules diff; a test with a worrying word beside a quoted put-down | |
-| The hurt-split check | its test's kind-words list goes from `[13, 40]` to `[40]` (row 13 becomes a card) | |
+| The hurt-split check | its test's kind-words list goes from `[13, 40]` to `[40]` (row 13 becomes a card), its comment updated; row 13 still asks the hosted model "danger" | |
+| The local models' question for the new reports (intended) | for a quote held only for rude words today, the local models now get the ordinary question, as for every report (#417), the hosted model still "danger" (#419); listed in the rules diff | |
 
 ## Tools
 
@@ -149,6 +180,7 @@ the captain yelled.`, `"Watch out, dummy!" the robot beeped.`
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | plan audit | 4 important (a held-out row copied into tests; curly double quotes aren't straightened by `plain`; reading raw text loses the word clean-up; the one-word-back article check fails its own row), 6 nits (depends on the hurt-split branch; the local models' question changes for these; the measurement; close misses; single and unclosed quotes; more test rows), notes (holds beat h184's redo; "today" misdescribed; a simpler way) | Rewritten around the simpler way: a `plainWords` option keeping `"` and `,`; quote marks listed; the article check over the whole quote; held-out row named by number only; rebased on staging after #420; tag verbs, at/to before the quote, unclosed quotes; the owner's calls (i)–(iii); the story rows counted in the line test |
+| A2 | fixes check | 3 important (row 13 still missed: "said at recess" read as said to someone; "set off" caught put-downs that aren't names; call (ii) already decided by the rule), nits (a not-report row copied row 13's quote; the local models' question change unstated; curly marks must stay out of the default split; clippings opening a quote; tag objects; `goes`/`went` by things; pairing across sentences; test rows not matching the rule) | at/to counts only before a person, `TOLD_TO` allowed, places and times skipped; set off needs a comma, end mark or quote end after it, and not after a linking or degree word; `stupidly`/`stupidity` out; (ii) reworded; tag objects; `goes`/`went`/`like` by a person only; clippings; dashes; pairing across sentences; the row reworded; the question change listed; new test rows |
 
 ## The owner's OKs
 
