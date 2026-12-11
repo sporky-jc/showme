@@ -196,6 +196,8 @@ reported put-down never reaches it.
 - **b.** Leave them: the owner's "always" gives them the kind-words tip
   when no helper worries.
 
+The owner chose **a** (Dec 11): widen `putDownReport` in this PR.
+
 ## The owner's OKs
 
 - h184 a miss, fix after the week: Dec 5; confirmed in the Dec 9 review.
