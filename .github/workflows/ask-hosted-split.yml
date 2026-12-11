@@ -34,8 +34,6 @@ concurrency:
 jobs:
   ask:
     name: Ask
-    # Only staging's own copy of the check gets the sense account's secrets
-    if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -44,14 +42,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
+          # Run from staging only (a run from another branch fails here,
+          # loudly, and spends nothing)
+          if [ "$GITHUB_REF" != "refs/heads/staging" ]; then
+            echo "Run this from staging."
+            exit 1
+          fi
           if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
             echo "Not as a re-run: start a new run on another UTC day."
             exit 1
           fi
           today=$(date -u +%Y-%m-%d)
-          # This check itself too: one part a UTC day
+          # This check itself too (its staging runs): one part a UTC day.
+          # Any other run counts, even one that asked nothing: the cautious
+          # choice
           for workflow in measure-tagger.yml judge-sense-sets.yml ask-hosted-split.yml; do
-            ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)] | length")
+            branch=""
+            if [ "$workflow" = "ask-hosted-split.yml" ]; then branch="&branch=staging"; fi
+            ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100$branch" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)] | length")
             if [ "$ran" != "0" ]; then
               echo "$workflow ran today (UTC): its Neurons come from the same account. Try again tomorrow."
               exit 1

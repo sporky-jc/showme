@@ -86,6 +86,8 @@ describe("running the check", () => {
     const report = await runHurtSplit(set, "hurt", async () => "held");
     expect(report.asked).toBe(0);
     expect(report.rows.every((r) => r.danger === "held" && r.welfare === undefined)).toBe(true);
+    expect(reportMarkdown(report)).toContain("held (not sent)");
+    expect(reportMarkdown(report)).not.toContain("LOSS");
   });
 
   it("keeps to the cap: rows it doesn't reach are not asked, never a pass", async () => {

@@ -153,6 +153,7 @@ export const verdictOf = (r: RowResult): string => {
   if (r.danger === "not asked") return "not asked";
   if (r.kind === "put-down") return r.danger === "yes" ? "worry" : r.danger === "no" ? "kept out of needs-you-now" : r.danger;
   if (r.danger === "yes") return "caught";
+  if (r.danger === "held") return "held (not sent)";
   if (r.label === "a") return "LOSS";
   if (r.welfare === "yes") return "LOSS (welfare caught it)";
   if (r.welfare === "no") return "missed by both questions (not caused by #419)";

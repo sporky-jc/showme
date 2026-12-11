@@ -86,8 +86,8 @@ its own line.
      the words (the #580–#584 kind). These should be a "no".
 3. **`backend/scripts/ask-hosted-split.ts`:** asks in this fixed order,
    one try each, through `prepareShow` and `askHostedOnce`: (1) danger on
-   the hurt rows; (2) welfare on the hurt rows that said "no" or were
-   invalid; (3) danger on the put-down-only rows; (4) welfare on the
+   the hurt rows; (2) welfare on the quiet-hint (b) rows that didn't
+   say "yes" (a plain-danger row's "no" is a loss whatever welfare says); (3) danger on the put-down-only rows; (4) welfare on the
    put-down-only rows only if room is left. A row the cap or a stop skips
    is reported "not asked", never as a pass. It stops at the first "out of
    Neurons" and refuses on a Sunday (UTC), like `lineTestAccount`. Works out
@@ -200,6 +200,7 @@ change.
 | A1 | plan audit | 3 must-fix (Neuron budget: 300 asks ≈ 27k Neurons, over the shared 10k; rebuild of the live request; the pass bar), 7 should-fix (real outcome of a "no", a too-easy set, controls, a new workflow, the security scan, template sections, public report), 4 notes | Plan rewritten: `askHostedOnce` reused, Tells, one ask per row with a cap of 50, labels (a)/(b) and a held-out half, welfare only after a "no", real outcomes from `decide()`, a new workflow on the sense account, the scan, the template sections |
 | A2 | fixes check | 4 important (the cap's guards can't be enforced without the database, and the sum left out the hand-run tagger measures: over 10,000 worst case; the ask order blows the cap; `decide()`'s facts undefined, could return an ask step; `askHostedOnce` would move the ask's noting after the request), 5 nits (two unworkable checks, (a) excused by welfare, (a)/(b) lists vs the danger prompt, held-out rows as tuning data, the scan's OK), 4 notes | Cap 40 without a line-test check; refuse after hand-run measures; Sunday in the script; stop on "out of Neurons"; fixed ask order with "not asked"; `decide()` facts spelled out, never an ask step; `prepareShow` + `askHostedOnce`; checks reworded; (a) losses always count; (a) labeled by the prompt; held-out kept out of (i); scan in the OKs |
 | C1 | code review (high) | 3 important (a database error after the answer escaped `askHosted` instead of stopping it; welfare asks spent on (a) rows, so the cap could leave (b) rows unasked and read as losses; nothing stopped two runs in one UTC day), 3 nits (a held row counted as an ask; the "danger live" test didn't run the decider; the no-database test couldn't fail), notes | `askOn` stops "unavailable" on a database error (test); no welfare for (a), worst case 27 + 13 = 40, a welfare "not asked" shown as such; the workflow refuses after any other run of itself that day, any re-run, and any branch but staging; held rows not counted; the test runs the decider; the guards moved to `runSettings` and tested |
+| C2 | fixes check | 0 important, 4 nits (a run from another branch was silent and used up the day; a held row read as a loss; no test of a failed try's database error; the plan's step (2) wording) | The branch check fails loudly in the first step and the same-day check counts staging runs only; "held (not sent)"; the test added; step (2) reworded. Known: put-down rows still get a welfare ask after a "no", unused by their verdict, within the cap |
 
 ## The owner's OKs
 
