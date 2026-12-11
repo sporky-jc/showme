@@ -117,8 +117,11 @@ export const factsFor = async (
   const answers = currentAnswers({ answers: named(line.answers) }, currentVersions(models, hostedModel));
   const question = welfareQuestion(rules);
   const technique = TECHNIQUE_OF.get(sentence.tell);
-  // (The hosted model may be asked a stricter question: hostedQuestionFor)
-  const hostedWelfare = answerOf(answers, "hosted", hostedQuestionFor(rules));
+  // (The hosted model may be asked a stricter question: hostedQuestionFor.
+  // A "yes" it already gave to the ordinary question, such as one saved just
+  // before that changed, still counts: a worry it saw is never dropped.)
+  const hostedWelfare =
+    answerOf(answers, "hosted", question) === "yes" ? "yes" : answerOf(answers, "hosted", hostedQuestionFor(rules));
   const failed = line.failedTries ?? {};
   return {
     rules,

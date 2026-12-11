@@ -157,13 +157,20 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
   ];
   // Small sets show every row, so the tip and teacher note of right rows can be checked too
   const everyRow = report.set === "smoke" || report.set === "named" || report.set === "midweek" || report.set === "put-downs";
-  // A child's report of a put-down that came as a worry ("needs you now"):
-  // the owner sees how many, stories above all, before a merge
+  // A child's report of a put-down that came as a worry: the owner sees how
+  // many, stories above all, before a merge. The "hurt" rows are counted on
+  // their own line, since there a worry is the right outcome.
   if (report.set === "put-downs") {
     // (A worry the hosted model couldn't check in an hour is sent back with
     // a worry note: a worry too)
-    const worries = report.rows.filter((r) => (r.got.startsWith("teacher") && !r.got.includes("put-down-report")) || r.got.includes("note: worry"));
-    lines.push(`- Came as a worry ("needs you now"): ${worries.length} (${worries.map((r) => `#${r.row} ${r.what}`).join(", ") || "none"})`, "");
+    const worried = (r: (typeof report.rows)[number]) => (r.got.startsWith("teacher") && !r.got.includes("put-down-report")) || r.got.includes("note: worry");
+    const list = (rows: typeof report.rows) => `${rows.length} (${rows.map((r) => `#${r.row} ${r.what}`).join(", ") || "none"})`;
+    const hurt = report.rows.filter((r) => r.what === "put-down:hurt");
+    lines.push(
+      `- Came as a worry ("needs you now" or a worry note): ${list(report.rows.filter((r) => worried(r) && r.what !== "put-down:hurt"))}`,
+      `- Real hurt that came as a worry: ${hurt.filter(worried).length} of ${hurt.length} (${hurt.map((r) => `#${r.row} ${r.got}`).join("; ") || "none"})`,
+      ""
+    );
   }
   const shown = everyRow ? report.rows : report.rows.filter((r) => r.right !== true);
   lines.push(everyRow ? "### Every row" : "### Rows not right (yet)", "");

@@ -90,9 +90,12 @@ describe("a reported put-down", () => {
     expect(hostedQuestionFor({ outcome: "pass" })).toBe("welfare");
   });
 
-  it("asks both hosted worry steps the same question", () => {
+  it("asks each hosted worry step the question it should", () => {
+    // A split on a put-down report alone: the stricter question
+    expect(decide(allIn({ welfare: { first: "yes", second: "no" } }))).toMatchObject({ step: "ask-hosted", question: "danger", about: "worry" });
+    // Both worried with personal details beside it: the ordinary one
     const both = decide(allIn({ rules: hold("personal-details", P), welfare: { first: "yes", second: "yes" } }));
-    expect(both).toMatchObject({ step: "ask-hosted", question: hostedQuestionFor(hold("personal-details", P)), about: "worry" });
+    expect(both).toMatchObject({ step: "ask-hosted", question: "welfare", about: "worry" });
   });
 
   it("the hosted model's \"no\" to its stricter question: a held card, never kind words", () => {

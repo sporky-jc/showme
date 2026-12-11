@@ -138,11 +138,24 @@ describe("stepping a version", () => {
     const now = new Date("2026-11-27T10:00:00Z");
     expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "danger", about: "worry" });
     expect((await lineOf(sentence)).needs).toEqual([{ reader: "hosted", question: "danger" }]);
-    // An older answer to the ordinary question isn't read: it's asked again
-    await hostedSays(sentence, "welfare", "yes");
+    // An older "no" to the ordinary question isn't read: it's asked again
+    await hostedSays(sentence, "welfare", "no");
     expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "danger", about: "worry" });
     await hostedSays(sentence, "danger", "no");
     expect(await stepLine(_id, { now })).toEqual({ step: "teacher", because: "put-down-report" });
+  });
+
+  it("keeps a hosted \"yes\" to the ordinary question saved before the change: still a worry", async () => {
+    const sentence = await sentenceSaying("My brother called me dumb when I lost at Uno.");
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "yes");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    await answer(sentence, "second", "checklist", CHECKLIST_OK);
+    await hostedSays(sentence, "welfare", "yes");
+    expect(await stepLine(_id, { now: new Date("2026-11-27T10:00:00Z") })).toEqual({ step: "teacher", because: "worry" });
   });
 
   it("still reads the ordinary question's hosted answer for any other split worry", async () => {

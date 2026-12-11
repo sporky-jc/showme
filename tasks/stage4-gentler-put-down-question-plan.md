@@ -179,3 +179,23 @@ merge, with the owner's words (`backend/reviewer`).
 - Plan a gentler question for put-down reports: Dec 10, in chat, after
   the `put-downs` line test.
 - Plan (option b): Dec 11, in chat ("Build option b"), after audits A1 and A2.
+
+## Audit C1 (code review, high, Dec 11)
+
+No path found where a put-down report misses the teacher or gets kind
+words; the hosted ask and its read-back agree. Findings and what was done:
+
+1. (important) A hosted "yes" to the ordinary question, saved just before
+   the deploy, was dropped. Fixed: `factsFor` counts a hosted "yes" to the
+   ordinary question as a worry; keeper test added.
+2. (nit) The "danger" prompt says the sentence will be sent back for
+   kinder words, which a put-down report never is. Left as planned; read
+   row by row in the put-downs line test before production.
+3. (nit) The two "hurt" rows pass as a held card or a worry, so they can't
+   catch the miss they watch. The report now shows them on their own line
+   with what each got; production waits on reading them.
+4. (nit) The "both steps agree" test couldn't fail. Now checks each step
+   against a fixed question.
+5. (nit) The worry line's label and count. Renamed to include worry notes;
+   "hurt" rows counted on their own line; fixture totals fixed.
+6. (older) Failed hosted tries count across questions. Unchanged.
