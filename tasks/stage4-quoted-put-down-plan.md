@@ -192,6 +192,14 @@ beeped.` (stays as today: `beeped` isn't a tag verb).
   reports and one story, each held as a put-down report.
 - All 2,729 backend tests pass; type check clean.
 
+## Score on saved answers (Dec 11)
+
+Staging run 48892427449 against branch run 48892430603 (answers from run
+47493470839): every existing row's outcome is the same. 0 wrong approvals,
+0 missed worries, 56 to the hosted model, 0 sent back with the wrong tip.
+The 5 new rows have no saved answers (no-answer), so "every local reader
+answered" shows ❌ on both (16 rows already waited on staging; 21 here).
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
