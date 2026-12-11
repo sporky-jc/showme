@@ -220,3 +220,10 @@ The owner chose **a** (Dec 11): widen `putDownReport` in this PR.
 
 - h184 a miss, fix after the week: Dec 5; confirmed in the Dec 9 review.
 - Plan: Dec 11, in chat ("Build the h184 plan"), after audits A1 and A2.
+
+## Score on saved answers (Dec 10, 9:30pm PT)
+
+Staging run 48721096841 against branch run 48721099400 (answers from run
+47493470839): every row's outcome is the same, 498 rows, 56 to the hosted
+model, 0 sent back with the wrong tip. #90 is still a worry for the
+teacher (both helpers worried) and #244 is still sent back.
