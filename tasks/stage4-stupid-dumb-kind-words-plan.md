@@ -198,7 +198,18 @@ reported put-down never reaches it.
 
 The owner chose **a** (Dec 11): widen `putDownReport` in this PR.
 
+## Build check (Dec 11)
+
+- Tests first: the rules (33 rows: unkind words, what's left alone, what
+  comes first, put-down reports about things, feelings and hyphens), the
+  decider (the worry paths and the failing model's tip), the old
+  reviewer's redo, the teacher's note lines. All 2,614 backend tests pass;
+  the client's type check, tests and lint are clean.
+- The rules over every set, before and after: only the planned rows move
+  (decide #90 and #244, their practice-set copies, and held-out h184), all
+  from pass to the new redo.
+
 ## The owner's OKs
 
 - h184 a miss, fix after the week: Dec 5; confirmed in the Dec 9 review.
-- Plan:
+- Plan: Dec 11, in chat ("Build the h184 plan"), after audits A1 and A2.

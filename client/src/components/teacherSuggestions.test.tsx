@@ -26,6 +26,9 @@ const TRAIL = [
   step("big-helper", "welfare", "worried", { model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", hidden: 1, why: true }),
 ] as NonNullable<ScribblesSuggestion["trail"]>;
 
+// The word check sent it back for "stupid" or "dumb"
+const UNKIND_WORD_TRAIL = [step("words", "rules", "sent-back", { found: ["unkind-word"] })] as NonNullable<ScribblesSuggestion["trail"]>;
+
 // The word check found a child's report of a put-down
 const PUT_DOWN_TRAIL = [step("words", "rules", "held", { found: ["put-down-report"] })] as NonNullable<ScribblesSuggestion["trail"]>;
 
@@ -136,6 +139,10 @@ describe("why the teacher is told (FYI)", () => {
     ["a put-down report with private details", suggestion({ verdict: "redo", tip: tip("privateDetails"), teacher: "review", trail: PUT_DOWN_TRAIL }), "It says someone puts them down, so you may want to look."],
     ["a put-down report the safety model worried about", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "worry", trail: [...PUT_DOWN_TRAIL, step("safety", "safety", "unsafe")] as NonNullable<ScribblesSuggestion["trail"]> }), "One of my helpers was worried about it, but I couldn't check it in time."],
     ["a put-down report a helper worried about", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "worry", trail: [...PUT_DOWN_TRAIL, ...worriedTrail] }), "One of my helpers was worried about it, but I couldn't check it in time."],
+    ["an unkind word, a helper's worry not checked in time", suggestion({ verdict: "redo", tip: KIND, teacher: "worry", trail: [...UNKIND_WORD_TRAIL, ...worriedTrail] }), "One of my helpers was worried about it, but I couldn't check it in time."],
+    ["an unkind word, only the safety model worried", suggestion({ verdict: "redo", tip: KIND, teacher: "worry", trail: [...UNKIND_WORD_TRAIL, step("safety", "safety", "unsafe")] as NonNullable<ScribblesSuggestion["trail"]> }), "One of my helpers was worried about it, but I couldn't check it in time."],
+    ["an unkind word the hosted model worried about", suggestion({ verdict: "redo", tip: KIND, teacher: "worry", trail: [...UNKIND_WORD_TRAIL, step("big-helper", "welfare", "worried")] as NonNullable<ScribblesSuggestion["trail"]> }), "It may be unkind about someone."],
+    ["an unkind word sent back with a note because a model kept failing", suggestion({ verdict: "redo", tip: KIND, teacher: "review", trail: UNKIND_WORD_TRAIL }), "My helpers couldn't read it properly."],
   ])("%s", (_, s, said) => expect(fyiWhy(s)).toBe(said));
 });
 

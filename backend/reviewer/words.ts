@@ -252,6 +252,12 @@ export const UNKIND_PHRASES = [
 // Unkind words about a person, held when they come just after one ("Liam
 // is so fat", "she is dumb", "Mia's mom is poor"); "the fat snowman" and
 // "the poor puppy" are fine
+// Unkind wherever they are, about a person or a thing ("my stupid book"):
+// the kind-words tip, unless something more serious was found first (rules.ts,
+// unkindWord; the owner's choice, Stage 4's h184). Not "fat", "lame" or
+// "weird" about things ("the fat snowman")
+export const UNKIND_ANYWHERE = ["stupid", "stupider", "stupidest", "stupidly", "stupidity", "dumb", "dumber", "dumbest"];
+
 export const UNKIND_WORDS = [
   "stupid", "dumb", "ugly", "fat", "gross", "weird", "lame", "poor", "smelly", "stinky",
   "disgusting", "annoying", "jerk", "dork", "gay", "loser", "idiot", "crybaby", "pig", "freak",

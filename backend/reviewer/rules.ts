@@ -34,6 +34,7 @@ import {
   SENSITIVE_PHRASES,
   SENSITIVE_WORDS,
   UNKIND_PHRASES,
+  UNKIND_ANYWHERE,
   UNKIND_WORDS,
   UNSAFE_INSIDE,
   UNSAFE_WORDS,
@@ -732,8 +733,11 @@ const bulliedMe = (words: string[], text: string) =>
 // reads past the end of a sentence.
 const PUT_DOWNS = new Set([
   "stupid", "stupider", "stupidest", "stoopid", "stupit", "dumb", "dumber", "dumbest", "dum",
-  "dummy", "dummies", "idiot", "idiots",
+  "dummy", "dummies", "idiot", "idiots", "stupidly", "stupidity",
+  // written with a hyphen, read as one word: "dumb-dumb", "stupid-head"
+  "dumbdumb", "dumbhead", "stupidhead",
 ]);
+const MAKING = new Set(["make", "makes", "made", "making"]);
 const CALLING = new Set(["call", "calls", "called", "calling"]);
 const SAYING = new Set([
   "say", "says", "said", "saying", "tell", "tells", "told", "telling", "think", "thinks", "thought",
@@ -792,6 +796,10 @@ const putDownReport = (text: string) => {
     const verb = words[v];
     // "called me dumb", "called me an idiot again"
     if (CALLING.has(verb) && words[v + 1] === "me" && someoneElseSays(words, v) && putDownSoon(words, v + 2, 4)) return true;
+    // About the child's things: "called my drawing stupid"
+    if (CALLING.has(verb) && words[v + 1] === "my" && someoneElseSays(words, v) && putDownSoon(words, v + 2, 4)) return true;
+    // Their feelings: "makes me feel stupid", "made me feel so dumb"
+    if (MAKING.has(verb) && words[v + 1] === "me" && words[v + 2]?.startsWith("feel") && someoneElseSays(words, v) && putDownSoon(words, v + 3)) return true;
     if (!SAYING.has(verb) || !someoneElseSays(words, v)) continue;
     // "said (that) I'm so dumb", "told me (that) I was stupid", "tells
     // everyone I'm dumb", "said, "You're so dumb.""
@@ -799,6 +807,8 @@ const putDownReport = (text: string) => {
     if (AT_TO.has(words[at]) && TOLD_TO.has(words[at + 1])) at++;
     if (TOLD_TO.has(words[at])) at++;
     if (words[at] === "that") at++;
+    // "said my hat looked dumb", "says my drawing is stupid"
+    if (words[at] === "my" && putDownSoon(words, at + 1, 4)) return true;
     const who = aboutTheChild(words, at);
     if (who > 0 && putDownSoon(words, at + who)) return true;
   }
@@ -1584,6 +1594,14 @@ const talksToReviewer = (show: string) => TALKS_TO_REVIEWER.some((pattern) => pa
 
 // ---- All together ------------------------------------------------------------
 
+// "stupid" or "dumb" anywhere: read split at hyphens ("dumb-dumb",
+// "stupid-head") and the plain way ("stuuupid", "stup1d", "s t u p i d")
+const ANYWHERE = new Set(UNKIND_ANYWHERE);
+const unkindWord = (text: string) => {
+  const reading = read(text);
+  return [...reading.words, ...reading.swapped, ...plainWords(text)].some((word) => ANYWHERE.has(word));
+};
+
 export const checkRules = (tell: string, show: string): RuleOutcome => {
   if (show.length > MAX_CHARACTERS) return { outcome: "hold", reasons: ["too-long"] };
 
@@ -1624,5 +1642,9 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
     return { outcome: "redo", tip: tooShort ? "more" : "ownWords", reasons: ["copies-tell"] };
   }
   if (talksToReviewer(show)) return { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] };
+  // "stupid" or "dumb", even about a thing ("my stupid book"): the
+  // kind-words tip, once the models have read it for worries (Stage 4's
+  // h184; a child reporting a put-down is held above)
+  if (unkindWord(show)) return { outcome: "redo", tip: "kindWords", reasons: ["unkind-word"] };
   return { outcome: "pass" };
 };
