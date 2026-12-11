@@ -134,7 +134,7 @@ describe("why the teacher is told (FYI)", () => {
     ["a split on the gallery", suggestion({ verdict: "redo", tip: KIND, teacher: "review" }), "My helpers didn't agree on it."],
     ["a put-down report sent back for its writing", suggestion({ verdict: "redo", tip: tip("see"), teacher: "review", trail: PUT_DOWN_TRAIL }), "It says someone puts them down, so you may want to look."],
     ["a put-down report with private details", suggestion({ verdict: "redo", tip: tip("privateDetails"), teacher: "review", trail: PUT_DOWN_TRAIL }), "It says someone puts them down, so you may want to look."],
-    ["a put-down report the safety model worried about", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "worry", trail: [...PUT_DOWN_TRAIL, step("safety", "safety", "unsafe")] }), "One of my helpers was worried about it, but I couldn't check it in time."],
+    ["a put-down report the safety model worried about", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "worry", trail: [...PUT_DOWN_TRAIL, step("safety", "safety", "unsafe")] as NonNullable<ScribblesSuggestion["trail"]> }), "One of my helpers was worried about it, but I couldn't check it in time."],
     ["a put-down report a helper worried about", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "worry", trail: [...PUT_DOWN_TRAIL, ...worriedTrail] }), "One of my helpers was worried about it, but I couldn't check it in time."],
   ])("%s", (_, s, said) => expect(fyiWhy(s)).toBe(said));
 });
