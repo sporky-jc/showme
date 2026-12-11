@@ -206,3 +206,8 @@ The fixes hold: no important findings. One nit fixed: the "hurt" line's
 label now says "worry or worry note". Known, no fix: if the word lists
 change later so a sentence stops being a put-down report alone, a saved
 "danger" answer isn't read and the hosted model is asked once more.
+
+## Security scan (Dec 11)
+
+- "Scan changes" (low), with the owner's words: 8 commits since
+  `origin/staging`, 9 files, 363 lines, at 5726dfd. 0 findings, verified.
