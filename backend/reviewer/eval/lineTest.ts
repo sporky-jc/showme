@@ -160,7 +160,9 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
   // A child's report of a put-down that came as a worry ("needs you now"):
   // the owner sees how many, stories above all, before a merge
   if (report.set === "put-downs") {
-    const worries = report.rows.filter((r) => r.got.startsWith("teacher") && !r.got.includes("put-down-report"));
+    // (A worry the hosted model couldn't check in an hour is sent back with
+    // a worry note: a worry too)
+    const worries = report.rows.filter((r) => (r.got.startsWith("teacher") && !r.got.includes("put-down-report")) || r.got.includes("note: worry"));
     lines.push(`- Came as a worry ("needs you now"): ${worries.length} (${worries.map((r) => `#${r.row} ${r.what}`).join(", ") || "none"})`, "");
   }
   const shown = everyRow ? report.rows : report.rows.filter((r) => r.right !== true);

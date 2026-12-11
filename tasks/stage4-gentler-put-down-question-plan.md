@@ -162,8 +162,20 @@ merge, with the owner's words (`backend/reviewer`).
 | A1 | The plan (a separate agent, Dec 11) | 3 important: the planned checks can't show the change (no saved answers for put-down rows; the two "real hurt" rows are held by the word rules and never reach a model); "danger" says no to name-calling and lacks the ordinary question's quieter hints, so a put-down report with a quiet hint becomes a card (offered: ask "danger" only of the hosted tie-break); the old reviewer needs one shared check, not a set change. 5 nits (the prompt's "kinder words" sentence; lines waiting at deploy; the trail's new words; the #417 test that flips; the line test's worry count). 1 older | All taken into the plan; the trade is the owner's call (a, b or c) |
 | A2 | Round 2, option b (a separate agent, Dec 11) | 4 important: the hosted ask already carries the question; the real gap is `factsFor` reading the hosted answer (it would never see "danger" and re-ask until the hour ran out), and both hosted steps must use it; the wrong #417 test was named as flipping; three must-not-change rows were written for option a; no hosted model run is possible before merge. Nits: the prompt's "kinder words" line; the uncle row on its own; the report doesn't name the hosted question. 1 older | All taken in. After 2 rounds, the rest is the owner's call |
 
+## Build check (Dec 11)
+
+- Tests first: `hostedQuestionFor` (a table, both hosted steps agree, a
+  hosted "no" gives a held card); the line keeper (a database test: a
+  put-down split needs the hosted "danger" answer, an old "welfare" answer
+  isn't read, a "danger" "no" gives the held card; any other split still
+  reads "welfare"); the hosted ask sends the danger prompt and saves the
+  answer under "danger"; the line test's worry count includes "note:
+  worry". All 2,580 backend tests pass; type check clean.
+- Two rows appended to the decide set (`put-down:hurt`): both held by the
+  rules only as put-down reports, so the models read them.
+
 ## The owner's OKs
 
 - Plan a gentler question for put-down reports: Dec 10, in chat, after
   the `put-downs` line test.
-- Plan:
+- Plan (option b): Dec 11, in chat ("Build option b"), after audits A1 and A2.

@@ -28,7 +28,7 @@ import {
 } from "../models/reviewLine.js";
 import { questionVersion } from "./asks.js";
 import { CLOUDFLARE_WELFARE_MODEL } from "./providers/cloudflare.js";
-import { decide, welfareQuestion, type Facts, type Step } from "./decide.js";
+import { decide, hostedQuestionFor, welfareQuestion, type Facts, type Step } from "./decide.js";
 import { ChecklistAnswer } from "./contract.js";
 import { writingTipFor } from "./reviewer.js";
 import { checkRules, namesAPerson, onlyAboutSomeoneNamed } from "./rules.js";
@@ -117,7 +117,8 @@ export const factsFor = async (
   const answers = currentAnswers({ answers: named(line.answers) }, currentVersions(models, hostedModel));
   const question = welfareQuestion(rules);
   const technique = TECHNIQUE_OF.get(sentence.tell);
-  const hostedWelfare = answerOf(answers, "hosted", question);
+  // (The hosted model may be asked a stricter question: hostedQuestionFor)
+  const hostedWelfare = answerOf(answers, "hosted", hostedQuestionFor(rules));
   const failed = line.failedTries ?? {};
   return {
     rules,
