@@ -171,6 +171,11 @@ Security "scan changes" (low) before the merge, with the owner's words
   pass; both type checks and the client lint are clean.
 - The rules over every set: none of today's 951 sentences is found; only
   the 14 new rows are.
+- Score the decider on the same saved answers (run 47493470839): staging
+  (run 48686276975) against this branch (run 48686291667). Every one of the
+  484 existing rows has the same outcome; 0 wrong approvals, 0 missed
+  worries, 56 to the hosted model, all unchanged. The 14 new rows have no
+  saved answers yet (the full model run, after merge).
 
 ## The owner's OKs
 
