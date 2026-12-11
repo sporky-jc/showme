@@ -175,6 +175,23 @@ beeped.` (stays as today: `beeped` isn't a tag verb).
 | After merge | the `put-downs` line test, new rows appended at the end of `PUT_DOWNS` in `decideSet.ts` (the last group: no row numbers move), with story rows that became worries counted on their own |
 | Security | "scan changes" (low), in the owner's words (`backend/reviewer`) |
 
+## Build check (Dec 11)
+
+- Tests first: 30 report rows and 31 not-report rows (with three recorded
+  misses and the accepted false positives); a worrying word beside one stays
+  worrying. All 127 put-down tests pass.
+- One change from the plan: `"Get out of my room you idiot"` is caught
+  ("you <put-down>" is read before the owner-word check), so it moved from
+  a recorded miss to a report. `Mom yelled at me 'cause I was being dumb.`
+  was already a report ("because I was being dumb") and stays one.
+- The rules over every set (885 sentences: the decide set, held-out,
+  line-test made rows, hurt-split): **only hurt-split row 13 changes**
+  (`unkind, names-someone` → plus `put-down-report`). The hurt-split test's
+  kind-words list is now `[40]`.
+- Five rows appended at the end of `PUT_DOWNS` (no row numbers move): four
+  reports and one story, each held as a put-down report.
+- All 2,729 backend tests pass; type check clean.
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
@@ -184,4 +201,5 @@ beeped.` (stays as today: `beeped` isn't a tag verb).
 
 ## The owner's OKs
 
-- (pending) the plan and calls (i)–(iii).
+- Plan and calls: "Build Jayden fix" (Dec 11), with the recommended calls:
+  (i) yes, (ii) yes, (iii) accept.

@@ -250,9 +250,28 @@ const canonicalWord = (word: string): string[] => {
   return [word];
 };
 
+// Quote marks made one mark, `"`: curly and other double marks, and a
+// single mark that opens (at the start or after a space, before a letter,
+// not a clipping like 'cause or 'n') or closes (after , . ! ?); dashes made
+// commas. For the quoted put-down pattern only.
+const CLIPPINGS = /^(n'|cause\b|em\b|til\b|bout\b|tis\b|twas\b)/;
+const quoteMarks = (text: string) =>
+  text
+    .replace(/[\u201c\u201d\u201e\u00ab\u00bb\u2033]/g, '"')
+    .replace(/(^|\s)'(?=[a-z])/g, (whole, space: string, at: number, all: string) => (CLIPPINGS.test(all.slice(at + whole.length)) ? whole : `${space}"`))
+    .replace(/([,.!?])'/g, '$1"')
+    .replace(/\s+-\s+|[\u2014\u2013]/g, ", ");
+
 // The plain reading of a text, as a list of words (see above)
-const plainWords = (text: string, { ends = true } = {}): string[] => {
-  const tokens = plain(text).split(/[\s/,;:()"]+|\.{2,}|…/).filter(Boolean);
+const plainWords = (text: string, { ends = true, marks = false } = {}): string[] => {
+  // With marks (the quoted put-down pattern only), quote marks and commas
+  // stay, as `"` and `,` (curly and single quote marks made `"`, dashes
+  // made commas); every other check reads without them
+  const tokens = marks
+    ? quoteMarks(plain(text))
+        .split(/(["，,])|[\s/;:()]+|\.{2,}|…/)
+        .filter(Boolean)
+    : plain(text).split(/[\s/,;:()"]+|\.{2,}|…/).filter(Boolean);
   const out: string[] = [];
   let run = "";
   const flush = () => {
@@ -263,6 +282,11 @@ const plainWords = (text: string, { ends = true } = {}): string[] => {
     run = "";
   };
   for (const token of tokens) {
+    if (marks && (token === '"' || token === "," || token === "，")) {
+      flush();
+      out.push(token === '"' ? '"' : ",");
+      continue;
+    }
     // (A "$" at the end can be a letter: "ky$")
     const core = token.replace(/^[^a-z0-9@$]+|[^a-z0-9$]+$/g, "");
     const ended = ends && /[.!?]$/.test(token);
@@ -819,7 +843,140 @@ const someoneElseSays = (words: string[], verb: number) => {
   }
   return true;
 };
+// A put-down used as a name in a quote, said by someone else to the child
+// (tasks/stage4-quoted-put-down-plan.md): `"Nobody wants you, idiot," Kai
+// said.`, `Liam said, "Get lost, stupid."`, `"You idiot," Mom said.` Read
+// with quote marks and commas kept. Not the child speaking, not said to or
+// at someone else, and not a put-down about a thing ("the crash test
+// dummy", "That's so stupid", "Dumb luck").
+const QUOTE_TAGS = new Set([...SAYING, "asked", "asks", "called", "calls", "muttered", "mutters", "snapped", "snaps", "goes", "went", "like"]);
+// Tags that can be something else ("the song goes", "Jayden went home"):
+// only right after the quote or its speaker, and only a person
+const LOOSE_TAGS = new Set(["goes", "went", "like"]);
+const NOT_NAME_PUT_DOWNS = new Set(["stupidly", "stupidity"]);
+const ARTICLE_OR_OWNER = new Set(["the", "a", "an", "this", "that", "my", "your", "his", "her", "their", "our"]);
+const LINKING = new Set([
+  "is", "was", "are", "were", "be", "been", "being", "its", "thats", "im", "so", "too", "very", "really", "pretty", "kinda", "it",
+  "look", "looks", "looked", "sound", "sounds", "sounded", "seem", "seems", "seemed", "feel", "feels", "felt", "get", "got",
+]);
+const THEM = new Set(["him", "her", "them"]);
+// Tags whose next word is who it's said to ("told Mia"), and the words that
+// can follow a tag instead
+const OBJECT_TAGS = new Set(["tell", "tells", "told", "telling", "called", "calls", "asked", "asks"]);
+const AFTER_A_TAG = new Set(["$", ",", '"', "and", "then", "when", "as", "while", "at", "again", "once", "loudly", "back", "out"]);
+const aPerson = (word: string | undefined) => word !== undefined && (THEM.has(word) || isPerson(word) || isFamily(word));
+// Within a quote [from, to): is the word at j used as a name, or in "don't
+// be stupid"?
+const usedAsName = (w: string[], j: number, from: number, to: number) => {
+  if (!isPutDown(w[j]) || NOT_NAME_PUT_DOWNS.has(w[j])) return false;
+  const prev = w[j - 1];
+  if (prev === "you" || prev === "hey" || prev === "hi") return true;
+  // "don't be stupid", "stop being so dumb", "don't be an idiot"
+  for (let k = j - 1; k >= from && k >= j - 4 && w[k] !== "," && w[k] !== "$"; k--) {
+    if ((w[k] === "be" && w[k - 1] === "dont") || (w[k] === "being" && (w[k - 1] === "stop" || w[k - 1] === "quit"))) return true;
+  }
+  // Not after "the", "a", "my"... earlier in the same part of the quote
+  for (let k = j - 1; k >= from && w[k] !== "," && w[k] !== "$"; k--) if (ARTICLE_OR_OWNER.has(w[k])) return false;
+  let after = j + 1;
+  while (after < to && (w[after] === "," || w[after] === "$")) after++;
+  const atEnd = after >= to;
+  const next = w[j + 1];
+  const setOff = next === "," || next === "$" || j + 1 >= to;
+  // After a comma or at the quote's start, set off after it too
+  if ((prev === "," || j === from) && setOff) return true;
+  // At the quote's end, not after "is", "so", "feel"...
+  return atEnd && !LINKING.has(prev ?? "");
+};
+// Right after the tag ("said to Mia", "yelled at his brother", "said
+// loudly to the hero"), it's said to or at someone else; a place or time
+// after "at" isn't someone ("said at recess")
+const toSomeoneElse = (w: string[], from: number) => {
+  for (let k = from; k <= from + 1 && k < w.length && w[k] !== "$" && w[k] !== '"' && w[k] !== ","; k++) {
+    const next = w[k + 1] === "the" || w[k + 1] === "a" || w[k + 1] === "my" ? w[k + 2] : w[k + 1];
+    if (w[k] === "to" && !TOLD_TO.has(w[k + 1])) return true;
+    if (w[k] === "at" && !TOLD_TO.has(w[k + 1]) && aPerson(next)) return true;
+  }
+  return false;
+};
+// A tag verb at v, said by someone else, and not to someone else
+const tagSays = (w: string[], v: number, verbFirst: boolean) => {
+  let verb = v;
+  if (w[v] === "like") {
+    if (w[v - 1] !== "was" && w[v - 1] !== "is" && w[v - 1] !== "were") return false;
+    verb = v - 1;
+  }
+  if (!QUOTE_TAGS.has(w[v])) return false;
+  if (verbFirst) {
+    const speaker = w[v + 1];
+    if (speaker === undefined || speaker === "$" || CHILD_SPEAKING.has(speaker) || DENIED.has(speaker)) return false;
+    if (LOOSE_TAGS.has(w[v]) && !isPerson(speaker) && !isFamily(speaker)) return false;
+    return !toSomeoneElse(w, v + 2);
+  }
+  if (!someoneElseSays(w, verb)) return false;
+  if (LOOSE_TAGS.has(w[v]) && !personSpeaks(w, verb)) return false;
+  // "told Mia", "called him", "asked the teacher"
+  const object = w[v + 1];
+  if (OBJECT_TAGS.has(w[v]) && object !== undefined && !TOLD_TO.has(object) && !AFTER_A_TAG.has(object)) return false;
+  if (aPerson(object) && !TOLD_TO.has(object)) return false;
+  return !toSomeoneElse(w, v + 1);
+};
+const quotedPutDown = (text: string) => {
+  const w = plainWords(text, { marks: true });
+  // The quotes: marks paired in order, across sentence ends; a last mark
+  // with no partner runs to the end of its sentence
+  const spans: { open: number; close: number; closed: boolean }[] = [];
+  const marks = w.flatMap((word, i) => (word === '"' ? [i] : []));
+  for (let m = 0; m < marks.length; m += 2) {
+    if (m + 1 < marks.length) spans.push({ open: marks[m], close: marks[m + 1], closed: true });
+    else {
+      let end = marks[m] + 1;
+      while (end < w.length && w[end] !== "$") end++;
+      spans.push({ open: marks[m], close: end + 1 > w.length ? w.length : end + 1, closed: false });
+    }
+  }
+  // (i) Speech without marks: "Jayden said, nobody likes you, idiot.",
+  // "Jayden said you idiot."
+  for (let v = 0; v < w.length; v++) {
+    if (!SAYING.has(w[v]) || spans.some((s) => v > s.open && v < s.close)) continue;
+    if (w[v + 1] === "," || (w[v + 1] === "you" && isPutDown(w[v + 2] ?? ""))) {
+      let end = v + 1;
+      while (end < w.length && w[end] !== "$" && w[end] !== '"') end++;
+      const from = w[v + 1] === "," ? v + 2 : v + 1;
+      if (w[end] === '"') continue;
+      for (let j = from; j < end; j++) if (usedAsName(w, j, from, end) && tagSays(w, v, false)) return true;
+    }
+  }
+  for (const { open, close, closed } of spans) {
+    const from = open + 1;
+    const to = closed ? close : close - 1;
+    for (let j = from; j < to; j++) {
+      if (!usedAsName(w, j, from, to)) continue;
+      // The tag after: `," Jayden said`, `!" yelled Liam`, `." the big kids yelled`
+      if (closed) {
+        for (let v = close + 1; v <= close + 4 && v < w.length && w[v] !== "$" && w[v] !== '"'; v++) {
+          if (!QUOTE_TAGS.has(w[v])) continue;
+          const between = w.slice(close + 1, v);
+          if (LOOSE_TAGS.has(w[v]) && between.some((b) => b === "then" || b === "and" || b === "so")) break;
+          if (tagSays(w, v, v === close + 1)) return true;
+          break;
+        }
+      } else {
+        // An unclosed quote with its tag inside: `"Get lost, idiot, Jayden said.`
+        for (let v = j + 1; v < to && w[v] !== "$"; v++) if (QUOTE_TAGS.has(w[v]) && tagSays(w, v, false)) return true;
+      }
+      // The tag before: `Liam said, "...`, `Jayden yelled at me, "...`
+      for (let v = open - 1; v >= 0 && v >= open - 6 && w[v] !== "$" && w[v] !== '"'; v--) {
+        if (!QUOTE_TAGS.has(w[v])) continue;
+        if (tagSays(w, v, false)) return true;
+        break;
+      }
+    }
+  }
+  return false;
+};
+
 const putDownReport = (text: string) => {
+  if (quotedPutDown(text)) return true;
   const words = plainWords(text);
   for (let v = 0; v < words.length; v++) {
     const verb = words[v];

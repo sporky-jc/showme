@@ -99,3 +99,92 @@ describe("a reported put-down", () => {
     }
   });
 });
+
+// A put-down used as a name in a quote, said by someone else to the child
+// (tasks/stage4-quoted-put-down-plan.md). New sentences only: none from a
+// held-out set.
+describe("a put-down used as a name in a quote", () => {
+  it.each([
+    '"Go away, idiot," Jayden said to me.',
+    '"Move, dummy!" the big kids yelled at me.',
+    '"You idiot," Mom said when I spilled the milk.',
+    'Liam said, "Get lost, stupid."',
+    '"Hey dumb-dumb," they shouted at me every day.',
+    '"Shut up, stupid," my brother says.',
+    '"Idiot!" Coach yelled at me.',
+    "“Nobody wants you, dummy,” Ava said.",
+    "'You idiot,' he said.",
+    '"Move, idiot." Jayden said.',
+    '"Go away dummy" Jayden said.',
+    'Jayden yelled at me, "Nobody wants you, idiot."',
+    '"Move, idiot," Jayden called.',
+    'Jayden was like, "move, idiot."',
+    '"Move, stuuupid," Ava said.',
+    '"Move, 1diot," Ava said.',
+    '"Get lost, idiot, Jayden said.',
+    'Jayden yells "idiot" at me every day.',
+    '"Go away, idiot," Kai said at lunch.',
+    '"Stop it. Go away, idiot," Jayden said.',
+    '"Get out of my room you idiot," Jay said.',
+    '"Are you stupid?" Jayden asked me.',
+    '"Move—idiot!" Kai yelled.',
+    // (i) speech without quote marks
+    "Jayden said, nobody likes you, idiot.",
+    "Jayden said you idiot.",
+    // (ii) a put-down that isn't a name
+    '"Don\'t be stupid," Mom said.',
+    '"Stop being so dumb," Kai told me.',
+    // (iii) accepted: a teacher card, not kind words
+    '"Get off the couch, you stupid dog!" Mom yelled.',
+    '"Run, you idiot!" the captain yelled.',
+    // A report already ("because I was being dumb"); 'cause opens no quote
+    "Mom yelled at me 'cause I was being dumb.",
+  ])("%s", (show) => {
+    expect(reasons(show)).toContain("put-down-report");
+  });
+
+  it.each([
+    // The child speaking
+    '"You idiot," I said to my brother.',
+    '"Idiot," I muttered when I tripped.',
+    '"Yeah right, idiot," I laughed.',
+    '"Don\'t be an idiot," I told myself.',
+    // Said to someone else
+    '"Get lost, idiot," the villain said to the hero.',
+    '"You idiot," Jayden said to Mia.',
+    'Jayden said to the hero, "You idiot."',
+    '"Go away, idiot," Jayden told Mia.',
+    '"Dummy," they called him.',
+    '"Stop it, dummy," Mom said to the dog.',
+    // Not a name
+    'Dad said, "Hand me the crash test dummy."',
+    'Mom said, "Don\'t call your brother an idiot."',
+    '"That\'s so stupid," Mia said.',
+    '"It\'s dumb," Jayden said.',
+    '"Math is stupid!" Ava yelled.',
+    '"I feel so dumb," Mia said.',
+    '"Was it dumb?" Mia asked.',
+    '"Stupid dog ate my homework," Liam said.',
+    '"Dumb luck," Dad said.',
+    '"I\'m telling you, stupid things happen," Mia said.',
+    '"You stupidly forgot it," Mom said.',
+    "Mia said, it was dumb.",
+    "Liam said, honestly, math is dumb.",
+    // Not a person speaking
+    '"Hi, dummy," the song goes.',
+    '"Bye, dummy!" Then Jayden went home.',
+    '"Watch out, dummy!" the robot beeped.',
+    // No quote, or a denial
+    "The idiot box is on, Grandpa said.",
+    '"Nobody ever called me an idiot," Mia said.',
+    // Recorded misses
+    '"Hi, Mia said. "Move, idiot," Jayden said.',
+    '"Good job," Jayden said. "Real smart, idiot."',
+  ])("not: %s", (show) => {
+    expect(reasons(show)).not.toContain("put-down-report");
+  });
+
+  it("keeps a worrying word worrying beside it", () => {
+    expect(reasons('"Go away, idiot," Jayden said, and I want to die.')).toEqual(expect.arrayContaining(["worrying", "put-down-report"]));
+  });
+});
