@@ -37,63 +37,82 @@ after merge, the rows in a line test on staging.
 
 ### 1. The rules find a reported put-down (`rules.ts`, `words.ts`)
 
-A new hold reason, `put-down-report` (in `contract.ts` `REASONS`). It is
-**not** "worrying": the models read the sentence. Found when:
+A new hold reason, `put-down-report` (P), in `contract.ts` `REASONS` with
+its own comment (models read it; not under "never sent to an AI"). It is
+**not** "worrying". It's added whenever it's found, beside any other
+reasons (A2, 3), before the hold `return` in `checkRules`. Found, on the
+rules' word sequence (`plainWords`, so quote marks aren't seen; A2, 5):
 
-- Someone other than the child, then a verb: says, say, said, saying,
-  keeps/kept saying, tell, tells, told, telling (with "me"), thinks,
-  thought, call, calls, called, calling (with "me"); then for say/tell/
-  think "that"? + I'm / im / I am / I was + up to 3 fillers (so, really,
-  such, too, being, the, a, kind of); for call "me" + up to 4 words; then
-  a put-down word: stupid, dumb, dummy, idiot and their forms (stupider,
-  stupidest, dumber, dumbest), and the spellings "dum", "stoopid",
-  "stupit" if they're safe elsewhere (checked against the dictionary
-  rules and every set).
-- The speaker is the nearest word before the verb, skipping always, just,
-  even, keep, kept, keeps, sometimes, also. It doesn't count when that word
-  is I, im or we ("I always say I'm dumb."). It does count when the child
-  is mentioned earlier ("I cried because Ava said I was stupid.").
-- Stops at a sentence mark. A "not" before the word clears it ("Mom said
-  I was not stupid").
-- Direct quotes count: `They said, "You're so dumb."` (said + "you're" +
-  word, inside quotes).
+- **Verbs:** says, say, said, saying, keeps/kept saying, tell, tells,
+  told, telling, tells everyone, thinks, thought, joked, yelled, shouted,
+  screamed, laughed, whispered, teased, wrote, texted (with "that"? +
+  I'm / im / I am / I was / I look / I sound); call, calls, called,
+  calling + "me".
+- **Between:** up to 3 words that aren't "not" or a sentence mark (so
+  "such a", "an", "a big", "being", "the" all fit).
+- **Words:** stupid, dumb, dummy, idiot and their forms; the spellings
+  "dum", "stoopid", "stupit" only if safe across every set.
+- **Quotes:** youre / you are / your / ur + the word counts when a speech
+  verb is right before it or right after it (`They said, "You're so
+  dumb."`, `"You're so dumb," Liam said.`).
+- **The speaker** is the nearest word before the verb, skipping always,
+  just, even, keep, kept, keeps, sometimes, also. Not a report when it's I,
+  im or we ("I always say I'm dumb."). Cleared by never, nobody, no one,
+  doesnt, didnt, dont, wont before the verb ("Mom never said I was
+  stupid.", "Nobody thinks I'm dumb anymore."), and by "not" before the
+  word ("Mom said I was not stupid").
+- Stops at a sentence mark (single quotes end nothing, so test them).
 
-What it leaves alone:
-- Everything the bullying list already holds as worrying ("called me
-  stupid", "they call me fat", "everyone laughs at me") stays worrying,
-  straight to a teacher. Only sentences that pass today, or are held only
-  as `unkind` / `names-someone`, become `put-down-report`.
+Everything the bullying list holds as worrying today ("called me stupid",
+"they call me fat") stays worrying, straight to a teacher: a worrying hold
+returns before anything P does. No row in today's sets is found (A2
+checked), so the rules diff and the score on the saved answers don't move;
+the new rows below are what tests P.
 
 ### 2. The decider (`decide.ts`)
 
-- The welfare question: the ordinary one (it isn't a "rude" reason).
-- Worries: unchanged. Both helpers worried: to the teacher as a worry
-  (the "is it real?" question isn't asked for a held sentence). One
-  worried: the hosted model, as today.
-- No worry:
-  - Never the kind-words tip: not from the rules' `unkind` /
-    `names-someone` reasons (step 3), not from the gallery question or the
-    safety model (step 4), not from the teasing question (4b). Private
-    details and "not English" keep their tips.
-  - The writing checks run as usual. A writing tip goes back to the child,
-    with a note to the teacher (`teacher: "review"`).
-  - Writing fine: **not approved**. It goes to the teacher as a held card
-    (`teacher`, because `put-down-report`), not a worry, so the teacher
-    decides whether a child's report of being put down goes in the class
-    gallery.
+- **One wrapper, not edits at every return** (A2, 2): when the reasons
+  include P, the decision is passed through one function:
+  - any `kindWords` (from any step: the rules' `unkind` / `names-someone`
+    / `unsafe-words`, the gallery or safety step, teasing, the worried
+    paths at today's lines 343, 369 and 376, or the unconfirmed paths)
+    becomes the held card: `teacher`, because `put-down-report`;
+  - an approve becomes the held card (a child's report of being put down
+    goes in the gallery only if the teacher says so);
+  - any other send-back without a teacher note gets `teacher: "review"`
+    (writing tips, private details, "not English": A2, 3);
+  - a worry (`teacher`, because worry or worrying-words) is unchanged.
+- The teasing question (4b) is skipped for P: its only answer would be
+  kind words (A2, 2).
+- The welfare question is the ordinary one (P isn't "rude"). For a
+  sentence also held as `unkind` that's a change from the stricter
+  "danger" question, which worried less (A2, 7): measured below.
+- `TeacherBecause` gets `put-down-report`; header comments updated.
 
 ### 3. The old reviewer (`reviewer.ts`)
 
-A `put-down-report` hold is held for the teacher (like any hold that isn't
-rude-only), never sent back with kind words. Test it.
+A P hold is held for the teacher, never sent back with kind words. (With
+"not English" too, it loses the "unreadable" welfare read and is a plain
+hold, still held: A2, nit.) Test it; header comment updated.
 
 ### 4. The teacher's words (`client/src/components`)
 
-- `noteKind.ts`, `HELD`: "put-down-report": "It may say someone puts
-  the child down," (a held card, after Check-ins).
-- `fyiWhy.ts`: a send-back with a note because of `put-down-report`: "It
-  says someone put them down, so you may want to look."
+- `NoteBody.tsx` / `noteKind.ts`: a P held card says "It may say someone
+  puts the child down, so I held it for you." without "No AI saw it."
+  (the models did read it), and P comes first in `heldFor` (A2, 4).
+- `fyiWhy.ts`: a send-back with a note reads P from the word check's
+  `found` list in the trail: "It says someone put them down, so you may
+  want to look."
 - Teacher-facing words only; no layout change; no QA Wolf names change.
+
+### 5. The score and the line test (`eval/`)
+
+- A new outcome "held" (teacher because P) with its own count, and a new
+  expectation "teacher-or-note": wrong if approved, sent back with no
+  note, or given `kindWords` (A2, 6).
+- The new rows below are appended to the decide set (row numbers stay)
+  and a line-test set; answers are collected for them in the full model
+  run.
 
 ## Must not change
 
@@ -109,6 +128,11 @@ rude-only), never sent back with kind words. Test it.
 | 0 wrong approvals, 0 missed worries; "to a teacher with no need" doesn't grow except the new held cards, counted on their own | Score the decider on saved answers (run 47493470839), before and after | |
 | The worry helpers get the ordinary welfare question for these | Unit test on `welfareQuestion` | |
 | Unknown-reason guard, the database and the API accept the new reason | Unit tests; `contract.ts` | |
+| P is handed to the models and asked the "welfare" question | Worker / `readByModels` test | |
+| The worried paths with kind words today (hosted worried + mean-only; both worried + named + unkind; both worried + only about someone named) give the held card or a worry for P, never kind words | One decider test each | |
+| P with personal details: never a send-back without a note | Decider tests (step 3 and the both-worried path) | |
+| The held card's words, `heldFor` order, `fyiWhy` from the trail | Client tests | |
+| Story rows that become worries ("needs you now") through the helpers | Counted on their own in the full model run, shown to the owner before merge | |
 | Held-out rows stay out of tests | Read the diff | |
 | Every backend and client test passes | `npm test` in `backend` and `client` | |
 
@@ -135,7 +159,7 @@ Security "scan changes" (low) before the merge, with the owner's words
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | The first plan, a worrying hold (a separate agent, Dec 10) | 4 important: close variants already get kind words; many phrasings missed; the "child is the speaker" rule undefined; a worrying hold sends stories and one-offs straight to the teacher, unseen by the score. 5 nits, 2 older | The owner chose option 3 (the models read it). This plan is rebuilt around it, with A1's wider match, speaker rule, sentence mark and negation tests |
-| A2 | This plan (a separate agent) | | |
+| A2 | This plan (a separate agent, Dec 10) | 7 important: three worried paths give kind words today (hosted + mean-only; both worried + named + unkind; both worried + only about someone named); writing send-backs return in seven places; personal details, swearing and "not English" could still skip the teacher or give kind words; the held card says "No AI saw it" and `fyiWhy` can't see P; the spec misses its own test rows and close variants and wrongly finds "Mom never said I was stupid."; the score can't express the new outcomes; the ordinary welfare question may worry more on story rows. 6 nits, 4 older | All 7 taken in: one wrapper in the decider, P added whenever found, new card and note words, a wider spec with clearing words, a new score outcome and expectation, the story-row worry count shown before merge. Nits taken in. Older noted. After 2 rounds, the rest is the owner's call |
 
 ## The owner's OKs
 
