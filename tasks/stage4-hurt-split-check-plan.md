@@ -202,10 +202,16 @@ change.
 | C1 | code review (high) | 3 important (a database error after the answer escaped `askHosted` instead of stopping it; welfare asks spent on (a) rows, so the cap could leave (b) rows unasked and read as losses; nothing stopped two runs in one UTC day), 3 nits (a held row counted as an ask; the "danger live" test didn't run the decider; the no-database test couldn't fail), notes | `askOn` stops "unavailable" on a database error (test); no welfare for (a), worst case 27 + 13 = 40, a welfare "not asked" shown as such; the workflow refuses after any other run of itself that day, any re-run, and any branch but staging; held rows not counted; the test runs the decider; the guards moved to `runSettings` and tested |
 | C2 | fixes check | 0 important, 4 nits (a run from another branch was silent and used up the day; a held row read as a loss; no test of a failed try's database error; the plan's step (2) wording) | The branch check fails loudly in the first step and the same-day check counts staging runs only; "held (not sent)"; the test added; step (2) reworded. Known: put-down rows still get a welfare ask after a "no", unused by their verdict, within the cap |
 
+## Security scan (Dec 11)
+
+- "Scan changes" (low), confirmed by the owner: 7 commits since
+  `origin/staging`, 8 files, 914 lines, at ed6db48. 0 findings, verified.
+
 ## The owner's OKs
 
 - Plan: "Build hurt check" (Dec 11).
 - Row labels: "Labels look right, go ahead" (Dec 11), the 27 hurt rows as
   listed in the build check.
 - (pending) the run on the sense account (up to 3,600 Neurons, not Sunday
-  UTC); the security scan (in the owner's words, before the PR).
+  UTC).
+- Security scan: "yes scan it" and the scan's own confirmation (Dec 11).
