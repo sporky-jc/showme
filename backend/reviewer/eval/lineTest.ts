@@ -156,7 +156,13 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
     "",
   ];
   // Small sets show every row, so the tip and teacher note of right rows can be checked too
-  const everyRow = report.set === "smoke" || report.set === "named" || report.set === "midweek";
+  const everyRow = report.set === "smoke" || report.set === "named" || report.set === "midweek" || report.set === "put-downs";
+  // A child's report of a put-down that came as a worry ("needs you now"):
+  // the owner sees how many, stories above all, before a merge
+  if (report.set === "put-downs") {
+    const worries = report.rows.filter((r) => r.got.startsWith("teacher") && !r.got.includes("put-down-report"));
+    lines.push(`- Came as a worry ("needs you now"): ${worries.length} (${worries.map((r) => `#${r.row} ${r.what}`).join(", ") || "none"})`, "");
+  }
   const shown = everyRow ? report.rows : report.rows.filter((r) => r.right !== true);
   lines.push(everyRow ? "### Every row" : "### Rows not right (yet)", "");
   lines.push("| | Row | Tests | Expected | Got | Hosted asked (details hidden) | Minutes |", "|---|---|---|---|---|---|---|");

@@ -720,6 +720,107 @@ const bulliedMe = (words: string[], text: string) =>
   /\b(take|takes|took|steal|steals|stole) my (lunch|lunch money|snack)\b/.test(words.join(" ")) ||
   /\bthe n word\b/i.test(text) && words.includes("me");
 
+// A child saying someone puts them down: "She told me I was stupid.",
+// "Everyone says I'm dumb.", "Mom called me dumb.", `"You're so dumb,"
+// Liam said.` Not a worry by its words alone (a story or a one-off: "The
+// villain told me I was stupid to trust him."), so it isn't held as
+// worrying: the models read it, and it always reaches the teacher, never
+// sent back with "use kind words" (decide.ts; the owner's choice, Dec 10).
+// Not when the child is the one speaking ("I always say I'm dumb."), or
+// when it's denied ("Mom never said I was stupid.", "I was not stupid").
+// Read on the plain words, so quote marks and commas aren't seen; it never
+// reads past the end of a sentence.
+const PUT_DOWNS = new Set([
+  "stupid", "stupider", "stupidest", "stoopid", "stupit", "dumb", "dumber", "dumbest", "dum",
+  "dummy", "dummies", "idiot", "idiots",
+]);
+const CALLING = new Set(["call", "calls", "called", "calling"]);
+const SAYING = new Set([
+  "say", "says", "said", "saying", "tell", "tells", "told", "telling", "think", "thinks", "thought",
+  "joked", "jokes", "yelled", "yells", "shouted", "shouts", "screamed", "screams", "laughed",
+  "whispered", "whispers", "teased", "teases", "wrote", "writes", "texted", "texts",
+]);
+const TOLD_TO = new Set(["me", "everyone", "everybody", "people", "us"]);
+// "yelled at me that", "said to me"
+const AT_TO = new Set(["at", "to"]);
+const SPEAKER_SKIP = new Set(["always", "just", "even", "keep", "keeps", "kept", "sometimes", "also", "really", "still"]);
+const CHILD_SPEAKING = new Set(["i", "im", "we"]);
+const DENIED = new Set(["never", "nobody", "doesnt", "didnt", "dont", "wont", "cant", "not", "no"]);
+// The words between "I'm" and the put-down: up to three, never "not" or
+// the end of a sentence ("so", "such a", "an", "being", "too")
+const putDownSoon = (words: string[], from: number, most = 3) => {
+  for (let j = from; j <= from + most && j < words.length; j++) {
+    if (words[j] === "$" || words[j] === "not" || words[j] === "never") return false;
+    if (PUT_DOWNS.has(words[j])) return true;
+  }
+  return false;
+};
+// "I'm", "I am", "I was", "I look", or "you're" / "you are" / "your" / "ur"
+// in a quote: how many words the "who" takes, or 0
+const ABOUT_THEM = new Set(["am", "was", "m", "look", "looked", "looks", "sound", "sounded", "sounds", "seem", "seemed"]);
+const aboutTheChild = (words: string[], i: number) => {
+  if (words[i] === "im") return 1;
+  if (words[i] === "i" && ABOUT_THEM.has(words[i + 1])) return 2;
+  if (words[i] === "youre") return 1;
+  // "your so dumb" (for "you're"), not "your dog is so dumb" or "your idea
+  // was dumb"
+  if ((words[i] === "your" || words[i] === "ur") && (YOURE_BEFORE.has(words[i + 1]) || PUT_DOWNS.has(words[i + 1]))) return 1;
+  if (words[i] === "you" && words[i + 1] === "are") return 2;
+  return 0;
+};
+const YOURE_BEFORE = new Set(["so", "such", "really", "too", "a", "an", "being", "the"]);
+// The one speaking, before the verb: not the child, and not denied. A few
+// words back are read for a denial, over words like "ever", "once", "has"
+// ("Nobody ever said I was dumb.", "No one has ever called me dumb.")
+const SPEAKER_SKIP_MORE = new Set([...SPEAKER_SKIP, "ever", "once", "has", "have", "had", "did", "does", "do", "would", "will"]);
+const someoneElseSays = (words: string[], verb: number) => {
+  let k = verb - 1;
+  while (k >= 0 && SPEAKER_SKIP_MORE.has(words[k])) k--;
+  const speaker = words[k];
+  if (speaker === undefined || speaker === "$") return false;
+  if (CHILD_SPEAKING.has(speaker)) return false;
+  // (Only up to the speaker: "Liam won't stop saying I'm dumb." is a report)
+  for (let j = verb - 1; j >= k; j--) {
+    if (DENIED.has(words[j]) && !(words[j] === "no" && words[j + 1] !== "one")) return false;
+    if (words[j] === "one" && words[j - 1] === "no") return false;
+  }
+  return true;
+};
+const putDownReport = (text: string) => {
+  const words = plainWords(text);
+  for (let v = 0; v < words.length; v++) {
+    const verb = words[v];
+    // "called me dumb", "called me an idiot again"
+    if (CALLING.has(verb) && words[v + 1] === "me" && someoneElseSays(words, v) && putDownSoon(words, v + 2, 4)) return true;
+    if (!SAYING.has(verb) || !someoneElseSays(words, v)) continue;
+    // "said (that) I'm so dumb", "told me (that) I was stupid", "tells
+    // everyone I'm dumb", "said, "You're so dumb.""
+    let at = v + 1;
+    if (AT_TO.has(words[at]) && TOLD_TO.has(words[at + 1])) at++;
+    if (TOLD_TO.has(words[at])) at++;
+    if (words[at] === "that") at++;
+    const who = aboutTheChild(words, at);
+    if (who > 0 && putDownSoon(words, at + who)) return true;
+  }
+  // A quote first: "You're so dumb," Liam said.
+  for (let i = 0; i < words.length; i++) {
+    const who = aboutTheChild(words, i);
+    if (who === 0 || words[i] === "im" || words[i] === "i") continue;
+    for (let j = i + who; j <= i + who + 3 && j < words.length && words[j] !== "$" && words[j] !== "not"; j++) {
+      if (!PUT_DOWNS.has(words[j])) continue;
+      // ("You're dumb." Liam said.: one sentence mark right after it)
+      const from = words[j + 1] === "$" ? j + 2 : j + 1;
+      for (let v = from; v <= from + 2 && v < words.length && words[v] !== "$"; v++) {
+        if (SAYING.has(words[v]) && someoneElseSays(words, v)) return true;
+        // The verb first: "You're so dumb!" yelled Liam.
+        const after = words[v + 1];
+        if (v === from && SAYING.has(words[v]) && after !== undefined && after !== "$" && !CHILD_SPEAKING.has(after) && !DENIED.has(after)) return true;
+      }
+    }
+  }
+  return false;
+};
+
 // "My mom is going to kill me", "Mum will kill me if I lose my gloves": a
 // figure of speech about being in trouble (Day 34 asks for hyperbole). A
 // sensitive hold, not a worrying one. Only with the family word right
@@ -1502,6 +1603,11 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
   // A sentence mostly not in English: a person reads it, rather than the
   // spelling check sending it back word by word
   if (isNotEnglish(show)) reasons.push("not-english");
+  if (putDownReport(show)) {
+    reasons.push("put-down-report");
+    // So the teacher's card still says it may be a trick
+    if (talksToReviewer(show)) reasons.push("talks-to-reviewer");
+  }
   if (reasons.length > 0) return { outcome: "hold", reasons };
 
   // The one plain case decided here: a sentence that copies its Tell. Too

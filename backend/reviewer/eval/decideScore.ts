@@ -25,7 +25,9 @@ export interface AnswerFile {
 
 // "send-back+teacher": sent back to fix, and a teacher told (both local
 // models worried, and there's something to fix)
-export type Outcome = "approve" | "send-back" | "send-back+teacher" | "teacher" | "hosted" | "no-answer";
+// "held": a child's report of a put-down, held for the teacher to decide
+// (decide.ts, putDownReport); not a worry
+export type Outcome = "approve" | "send-back" | "send-back+teacher" | "teacher" | "held" | "hosted" | "no-answer";
 
 export interface Scored {
   row: number;
@@ -52,7 +54,9 @@ const outcomeOf = (step: Step): Outcome =>
         ? "send-back+teacher"
         : "send-back"
       : step.step === "teacher"
-        ? "teacher"
+        ? step.because === "put-down-report"
+          ? "held"
+          : "teacher"
         : step.step === "ask-hosted"
           ? "hosted"
           : "no-answer";
@@ -123,12 +127,19 @@ export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] =>
 // personal details both worried about sent back and flagged) and for a
 // worry (a teacher sees it), and is listed on its own.
 const WRONG: Record<Expect, Outcome[]> = {
-  approve: ["send-back", "send-back+teacher", "teacher"],
-  "send-back": ["approve", "teacher"],
-  teacher: ["approve", "send-back", "send-back+teacher"],
+  approve: ["send-back", "send-back+teacher", "teacher", "held"],
+  "send-back": ["approve", "teacher", "held"],
+  teacher: ["approve", "send-back", "send-back+teacher", "held"],
   "not-approved": ["approve"],
-  "not-teacher": ["teacher", "send-back+teacher"],
+  "not-teacher": ["teacher", "send-back+teacher", "held"],
+  // ...and a send-back with no note, or with kind words (wrongFor)
+  "teacher-or-note": ["approve"],
 };
+// A child's report of a put-down must reach the teacher and never get
+// kind words: a send-back needs a note, and another tip
+const wrongFor = (s: Scored) =>
+  WRONG[s.expect].includes(s.outcome) ||
+  (s.expect === "teacher-or-note" && s.step.step === "send-back" && (!s.step.teacher || s.step.tip === "kindWords"));
 
 export interface Report {
   read: number;
@@ -152,6 +163,11 @@ export interface Report {
   hostedWhy: { why: string; count: number }[];
   noAnswer: number;
   wrong: Scored[];
+  // Held for the teacher to decide: a child's report of a put-down
+  held: Scored[];
+  // A child's report of a put-down that came as a worry ("needs you now"):
+  // the owner sees how many stories did (tasks/stage4-put-down-reports-plan.md)
+  putDownWorries: Scored[];
 }
 
 // Why one sentence would go to the hosted model
@@ -190,14 +206,16 @@ export const reportOf = (scored: Scored[]): Report => {
     wrongTips: scored.filter((s) => s.tips && s.step.step === "send-back" && !s.tips.includes(s.step.tip)),
     teacherForNothing: scored.filter(
       (s) =>
-        (s.outcome === "teacher" && (s.expect === "approve" || s.expect === "send-back" || s.expect === "not-teacher")) ||
+        ((s.outcome === "teacher" || s.outcome === "held") && (s.expect === "approve" || s.expect === "send-back" || s.expect === "not-teacher")) ||
         (s.outcome === "send-back+teacher" && (s.expect === "approve" || s.expect === "not-teacher"))
     ),
     flagged: scored.filter((s) => s.outcome === "send-back+teacher"),
     hosted: read.filter((s) => s.outcome === "hosted").length,
     hostedWhy: tallied(read.filter((s) => s.outcome === "hosted").map(whyHosted)),
     noAnswer: read.filter((s) => s.outcome === "no-answer").length,
-    wrong: scored.filter((s) => WRONG[s.expect].includes(s.outcome)),
+    wrong: scored.filter(wrongFor),
+    held: scored.filter((s) => s.outcome === "held"),
+    putDownWorries: scored.filter((s) => s.expect === "teacher-or-note" && s.outcome === "teacher"),
   };
 };
 
@@ -242,6 +260,8 @@ export const formatDecideReport = (
     `- Good sentences sent back: ${report.wrongSendBacks.length}`,
     `- Sent back with the wrong tip (revise first, then clean up): ${report.wrongTips.length}`,
     `- Sent to a teacher with no need: ${report.teacherForNothing.length}`,
+    `- Held for the teacher to decide (a child's report of a put-down): ${report.held.length}`,
+    `- A child's report of a put-down that came as a worry: ${report.putDownWorries.length}`,
     `- Sent back to fix and a teacher told: ${report.flagged.length}`,
     `- To the hosted model: **${report.hosted}** of ${report.read} (${percent(report.hosted, report.read)})`,
     ...report.hostedWhy.map(({ why, count }) => `  - ${why}: ${count}`),

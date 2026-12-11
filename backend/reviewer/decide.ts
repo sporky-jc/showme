@@ -49,6 +49,11 @@
 //   When the two models keep disagreeing on one check (the child has been
 //   sent back RECHECK_AFTER times for it), the check passes, so one model
 //   can't keep a child in a loop; when both say no, it goes back as usual.
+//
+//   A child saying someone puts them down (the rules' "put-down-report"):
+//   read as above, but never sent back with kind words, and always seen by
+//   a teacher: a worry, a card the teacher decides on, or a note on a
+//   send-back (putDownReport, below).
 import type { Technique } from "../contract/api.js";
 import { ChecklistAnswer, REASONS, YES_NO } from "./contract.js";
 import type { RuleOutcome } from "./rules.js";
@@ -157,6 +162,7 @@ export type TeacherBecause =
   | "worry-not-checked" // a split worry the hosted model couldn't be asked about (no longer decided: sent back now; kept for older records)
   | "model-failed" // a local model failed on these words again and again, after a worry was confirmed
   | "unknown-reason" // the rules held it for a reason this decider doesn't know
+  | "put-down-report" // a child says someone puts them down: no worry, so the teacher decides (putDownReport)
   | "undone"; // a teacher took Scribbles' decision back
 
 export type Step =
@@ -266,7 +272,28 @@ const oneOf = <T extends string>(value: unknown, allowed: readonly T[]) =>
 const validChecklist = (value: unknown) => (ChecklistAnswer.safeParse(value).success ? (value as ChecklistAnswer) : undefined);
 const KNOWN_REASONS = new Set<string>(REASONS);
 
+// A child saying someone puts them down ("She told me I was stupid.",
+// rules.ts): the models read it, but it's never sent back with "use kind
+// words", and it always reaches the teacher (the owner's choice, Dec 10).
+// Every step is passed through here, not changed one by one:
+//   - a worry stays a worry ("kind words" with a worry note becomes one);
+//   - "kind words" without a worry, or an approval, becomes a card the
+//     teacher decides on (a report of being put down goes in the class
+//     gallery only if the teacher says so);
+//   - any other send-back carries a note to the teacher.
+const putDownReport = (step: Step): Step => {
+  if (step.step === "approve") return { step: "teacher", because: "put-down-report" };
+  if (step.step !== "send-back") return step;
+  if (step.tip === "kindWords") return { step: "teacher", because: step.teacher === "worry" ? "worry" : "put-down-report" };
+  return step.teacher ? step : { ...step, teacher: "review" };
+};
+
 export const decide = (given: Facts): Step => {
+  const step = decideSteps(given);
+  return reasonsOf(given.rules).includes("put-down-report") ? putDownReport(step) : step;
+};
+
+const decideSteps = (given: Facts): Step => {
   const facts: Facts = {
     ...given,
     safety: oneOf(given.safety, ["safe", "unsafe"] as const),
@@ -445,7 +472,7 @@ export const decide = (given: Facts): Step => {
   // sound or smell? The checklist alone missed it ("Ava's face looked like
   // a frozen potato"). A "yes" from either voter sends it back to be
   // kinder, before any writing tip (the owner's choice)
-  if (facts.namesAPerson) {
+  if (facts.namesAPerson && !reasons.includes("put-down-report")) {
     const teasing = facts.teasing ?? {};
     if (VOTERS.some((voter) => teasing[voter] === undefined)) return { step: "ask-teasing" };
     if (VOTERS.some((voter) => teasing[voter] === "yes")) {

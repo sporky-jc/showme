@@ -108,3 +108,15 @@ describe("the line test", () => {
     });
   });
 });
+
+describe("the put-downs line test's report (tasks/stage4-put-down-reports-plan.md)", () => {
+  it("says how many came as a worry, with every row shown", () => {
+    const rows = [
+      { row: 600, what: "put-down:story", expect: "teacher-or-note", got: "teacher, because worry", right: true, hosted: { asked: 0, hidden: 0 } },
+      { row: 601, what: "put-down:report", expect: "teacher-or-note", got: "teacher, because put-down-report", right: true, hosted: { asked: 0, hidden: 0 } },
+    ];
+    const text = reportMarkdown({ set: "put-downs", total: 2, settled: 2, right: 2, waiting: 0, hostedAsked: 0, hostedTestAsked: 0, models: [], rows } as unknown as Parameters<typeof reportMarkdown>[0]);
+    expect(text).toContain('- Came as a worry ("needs you now"): 1 (#600 put-down:story)');
+    expect(text).toContain("#601");
+  });
+});

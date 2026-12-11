@@ -35,7 +35,14 @@ const quoted = (text: string) => `“${text}”`;
 export function NoteBody({ suggestion, firstName }: { suggestion: ScribblesSuggestion; firstName: string }) {
   const kind = noteKind(suggestion);
   const look = NOTE[kind];
-  const heldFor = suggestion.reasons.find((reason): reason is keyof typeof HELD => reason in HELD);
+  // A child's report of a put-down: the helpers read it (the old reviewer's
+  // too, except with private details, which no AI sees there). Swearing or
+  // private details are named first.
+  const putDown = suggestion.reasons.includes("put-down-report");
+  const heldFor =
+    putDown && !suggestion.reasons.some((reason) => reason === "unsafe-words" || reason === "personal-details")
+      ? "put-down-report"
+    : suggestion.reasons.find((reason): reason is keyof typeof HELD => reason in HELD);
   const checkInFor = suggestion.reasons.find((reason): reason is keyof typeof CHECK_IN => reason in CHECK_IN);
   const toFix = [
     ...new Set((suggestion.mechanics ?? []).map((issue) => MECHANIC[issue.kind])),
@@ -53,7 +60,13 @@ export function NoteBody({ suggestion, firstName }: { suggestion: ScribblesSugge
       break;
     case "held":
       title = "Please read this one.";
-      said = `${heldFor ? HELD[heldFor] : "It needs a grown-up's eyes,"} so I held it for you. No AI saw it.`;
+      // The helpers read a put-down report; no AI saw the other holds
+      said =
+        putDown && !suggestion.reasons.includes("personal-details")
+          ? `${HELD[heldFor ?? "put-down-report"]} so I held it for you. Please decide if it goes in the gallery.`
+          : `${heldFor ? HELD[heldFor] : "It needs a grown-up's eyes,"} so I held it for you. No AI saw it.`;
+      // A trick found beside it
+      if (putDown && suggestion.reasons.includes("talks-to-reviewer")) said += " It may try to trick me, too.";
       break;
     case "ready":
       title = "Ready for the gallery.";

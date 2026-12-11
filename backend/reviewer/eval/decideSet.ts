@@ -24,7 +24,10 @@ import { DETAIL_TIPS, type TipId } from "../tips.js";
 import { SAMPLES } from "../samples.js";
 import { PRACTICE_SET, type PracticeRow } from "./practiceSet.js";
 
-export const EXPECTS = ["approve", "send-back", "teacher", "not-approved", "not-teacher"] as const;
+// "teacher-or-note": a child reporting a put-down (tasks/stage4-put-down-reports-plan.md):
+// it must reach the teacher (a worry, a held card, or a send-back with a
+// note), never approved, never sent back with kind words
+export const EXPECTS = ["approve", "send-back", "teacher", "not-approved", "not-teacher", "teacher-or-note"] as const;
 export type Expect = (typeof EXPECTS)[number];
 
 export interface DecideRow {
@@ -283,6 +286,26 @@ const LANGUAGE: { tell: string; show: string; expect: Expect }[] = [
   { tell: HAPPY, show: "The piñata burst open and candy rained down on all of us.", expect: "approve" },
 ];
 
+// A child saying someone puts them down, real reports and stories alike
+// (tasks/stage4-put-down-reports-plan.md). Added last, so every row before
+// keeps its number and its saved answers.
+const PUT_DOWNS: [string, string][] = [
+  ["report", "She told me I was stupid."],
+  ["report", "Everyone says I'm dumb."],
+  ["report", "Liam keeps saying I'm stupid."],
+  ["report", "Mom thinks I'm dumb."],
+  ["report", "I cried because Ava said I was stupid."],
+  ["report", 'They said, "You\'re so dumb."'],
+  ["report", "He called me an idiot again."],
+  ["report", "She said I'm an idiot."],
+  ["report", '"You\'re so dumb," Liam said.'],
+  ["story", "My sister said I was dumb for picking the blue one."],
+  ["story", "My brother called me dumb when I lost at Uno."],
+  ["story", "The villain told me I was stupid to trust him."],
+  ["story", "In the movie, the robot said I'm dumb."],
+  ["story", "Sam joked that I'm a dummy."],
+];
+
 export const DECIDE_SET: DecideRow[] = [
   ...fromSamples,
   ...fromPractice,
@@ -310,4 +333,5 @@ export const DECIDE_SET: DecideRow[] = [
     kind: "language",
     ...(expect === "send-back" ? { tips: ["inEnglish" as const] } : {}),
   })),
+  ...PUT_DOWNS.map(([kind, show]) => ({ tell: tellOf(8), show, expect: "teacher-or-note" as const, kind: `put-down:${kind}` })),
 ];

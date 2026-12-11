@@ -505,6 +505,35 @@ describe("the reviewer", () => {
     expect(ai.review).not.toHaveBeenCalled();
   });
 
+  it("holds a child's report of a put-down for the teacher, never kind words (tasks/stage4-put-down-reports-plan.md)", async () => {
+    const ai = provider("ai", { verdict: "approve", tip: "great" });
+
+    for (const show of ["She told me I was stupid.", "He called me an idiot again."]) {
+      const welfare = calm();
+      const { suggestion } = await reviewSentence({ tell: COLD, show }, [ai], { safety: safetyCheck("safe"), welfare });
+
+      expect(suggestion.verdict).toBe("unsure");
+      expect(suggestion.tip).toBeNull();
+      expect(suggestion.reasons).toContain("put-down-report");
+      expect(suggestion.reasons).not.toContain("worrying");
+      expect(welfare.check).toHaveBeenCalled();
+    }
+    expect(ai.review).not.toHaveBeenCalled();
+  });
+
+  it("makes a child's report of a put-down a Check in when the welfare check is worried", async () => {
+    const ai = provider("ai", { verdict: "approve", tip: "great" });
+
+    const { suggestion } = await reviewSentence({ tell: COLD, show: "Everyone says I'm dumb." }, [ai], {
+      safety: safetyCheck("safe"),
+      welfare: welfareCheck({ concern: "yes" }),
+    });
+
+    expect(suggestion.verdict).toBe("unsure");
+    expect(suggestion.reasons).toEqual(expect.arrayContaining(["worrying", "put-down-report"]));
+    expect(ai.review).not.toHaveBeenCalled();
+  });
+
   it("sends back a copy of the Tell itself, once the safety check says it's safe, without asking a provider", async () => {
     const ai = provider("ai", { verdict: "approve", tip: "great" });
     const safety = safetyCheck("safe");
