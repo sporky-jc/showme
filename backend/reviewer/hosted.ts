@@ -203,18 +203,24 @@ const askOn = async (
     done.hidden += prepared.marks;
     await noteHostedAsk(now, about, kid, { line: line._id, hidden: prepared.marks, ...(test ? { test: true } : {}) });
     const result = await askHostedOnce(settings, question, sentence.tell, prepared.show, timeoutMs);
-    if (result === "invalid" || result === "refused") {
-      // A failed try for this sentence; the run goes on
-      await recordFailure(line._id, "hosted");
-      continue;
-    }
     // The account's trouble (an outage is tried again next run)
-    if (typeof result === "string") return stop(result);
-    const saved = await saveAnswer(
-      { line: line._id, showHash: line.showHash, reader: "hosted", question, model: HOSTED_MODEL, questionVersion: questionVersion(question), answer: result.answer },
-      now
-    );
-    if (saved === "saved") done.saved++;
+    if (typeof result === "string" && result !== "invalid" && result !== "refused") return stop(result);
+    try {
+      if (typeof result === "string") {
+        // A failed try for this sentence; the run goes on
+        await recordFailure(line._id, "hosted");
+        continue;
+      }
+      const saved = await saveAnswer(
+        { line: line._id, showHash: line.showHash, reader: "hosted", question, model: HOSTED_MODEL, questionVersion: questionVersion(question), answer: result.answer },
+        now
+      );
+      if (saved === "saved") done.saved++;
+    } catch {
+      // The database failed us: the run stops, as it always has, and the
+      // sentence is asked again next run
+      return stop("unavailable");
+    }
   }
   return done;
 };

@@ -34,6 +34,8 @@ concurrency:
 jobs:
   ask:
     name: Ask
+    # Only staging's own copy of the check gets the sense account's secrets
+    if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -42,9 +44,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Not as a re-run: start a new run on another UTC day."
+            exit 1
+          fi
           today=$(date -u +%Y-%m-%d)
-          for workflow in measure-tagger.yml judge-sense-sets.yml; do
-            ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=1" --jq '.total_count')
+          # This check itself too: one part a UTC day
+          for workflow in measure-tagger.yml judge-sense-sets.yml ask-hosted-split.yml; do
+            ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)] | length")
             if [ "$ran" != "0" ]; then
               echo "$workflow ran today (UTC): its Neurons come from the same account. Try again tomorrow."
               exit 1

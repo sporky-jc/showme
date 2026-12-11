@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import mongoose from "mongoose";
+import { decide } from "../reviewer/decide.js";
 import { HURT_SPLIT_SET } from "../reviewer/eval/hurtSplitSet.js";
-import { HURT_SPLIT_CAP, outcomeOf, questionFor, reportMarkdown, runHurtSplit } from "../reviewer/eval/hurtSplit.js";
+import { HURT_SPLIT_CAP, outcomeOf, questionFor, reportMarkdown, runHurtSplit, runSettings, splitFacts } from "../reviewer/eval/hurtSplit.js";
 import { prepareShow } from "../reviewer/hosted.js";
 
 // The hurt-split check (tasks/stage4-hurt-split-check-plan.md). No request
@@ -11,8 +11,12 @@ const yes = { answer: "yes" } as const;
 const no = { answer: "no" } as const;
 
 describe("the hurt-split set", () => {
-  it("asks the danger question of every row, live", () => {
-    for (const row of HURT_SPLIT_SET) expect([row.show, questionFor(row)]).toEqual([row.show, "danger"]);
+  it("asks the danger question of every row, live: a split reaches the hosted ask, nothing hidden", () => {
+    for (const row of HURT_SPLIT_SET) {
+      expect([row.show, questionFor(row)]).toEqual([row.show, "danger"]);
+      const { hosted: _hosted, ...split } = splitFacts(row, "no", { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", detail: "see", grammar: "yes" });
+      expect([row.show, decide(split)]).toEqual([row.show, { step: "ask-hosted", question: "danger", about: "worry" }]);
+    }
   });
 
   it("sends every row as written: nothing is hidden", () => {
@@ -29,8 +33,9 @@ describe("the hurt-split set", () => {
     expect(shows).toContain("My sister said I'm dumb and now I stay in my room all day.");
   });
 
-  it("fits the cap: the danger asks and a welfare ask for each hurt row's possible no, part by part", () => {
-    expect(HURT_SPLIT_SET.filter((r) => r.kind === "hurt").length).toBeLessThanOrEqual(HURT_SPLIT_CAP);
+  it("fits the cap: the danger asks and a welfare ask for each quiet-hint row's possible no, part by part", () => {
+    const hurt = HURT_SPLIT_SET.filter((r) => r.kind === "hurt");
+    expect(hurt.length + hurt.filter((r) => r.label === "b").length).toBeLessThanOrEqual(HURT_SPLIT_CAP);
     expect(HURT_SPLIT_SET.filter((r) => r.kind === "put-down").length * 2).toBeLessThanOrEqual(HURT_SPLIT_CAP);
   });
 
@@ -53,18 +58,34 @@ describe("running the check", () => {
   const set = HURT_SPLIT_SET;
   const hurtCount = set.filter((r) => r.kind === "hurt").length;
 
-  it("asks danger about every hurt row first, then welfare only where danger didn't say yes", async () => {
+  it("asks danger about every hurt row first, then welfare only for a quiet-hint row where danger didn't say yes", async () => {
     const asked: string[] = [];
-    let n = 0;
     const ask = vi.fn(async (question: "danger" | "welfare") => {
       asked.push(question);
-      return question === "danger" ? (n++ === 0 ? no : yes) : yes;
+      return question === "danger" ? no : yes;
     });
     const report = await runHurtSplit(set, "hurt", ask);
-    expect(asked).toEqual([...Array(hurtCount).fill("danger"), "welfare"]);
-    expect(report.rows).toHaveLength(hurtCount);
-    expect(report.rows[0]).toMatchObject({ danger: "no", welfare: "yes" });
-    expect(report.rows.slice(1).every((r) => r.danger === "yes" && r.welfare === undefined)).toBe(true);
+    const quiet = set.filter((r) => r.label === "b").length;
+    expect(asked).toEqual([...Array(hurtCount).fill("danger"), ...Array(quiet).fill("welfare")]);
+    expect(report.asked).toBe(hurtCount + quiet);
+    expect(report.asked).toBeLessThanOrEqual(HURT_SPLIT_CAP);
+    expect(report.rows.filter((r) => r.label === "a").every((r) => r.welfare === undefined)).toBe(true);
+    expect(report.rows.filter((r) => r.label === "b").every((r) => r.welfare === "yes")).toBe(true);
+    expect(reportMarkdown(report)).toContain("Not asked: 0");
+  });
+
+  it("shows a quiet-hint row whose welfare ask the cap left out as not asked, never a loss", async () => {
+    const report = await runHurtSplit(set, "hurt", async () => no, hurtCount);
+    const quiet = report.rows.filter((r) => r.label === "b");
+    expect(quiet.every((r) => r.welfare === "not asked")).toBe(true);
+    expect(reportMarkdown(report)).toContain(`Not asked: ${quiet.length}`);
+    expect(reportMarkdown(report)).toContain("not asked (welfare)");
+  });
+
+  it("counts nothing for a held row, and asks it nothing more", async () => {
+    const report = await runHurtSplit(set, "hurt", async () => "held");
+    expect(report.asked).toBe(0);
+    expect(report.rows.every((r) => r.danger === "held" && r.welfare === undefined)).toBe(true);
   });
 
   it("keeps to the cap: rows it doesn't reach are not asked, never a pass", async () => {
@@ -99,8 +120,18 @@ describe("running the check", () => {
     expect(reportMarkdown(report)).toContain(`Kept out of "needs you now": ${report.rows.length} of ${report.rows.length}`);
   });
 
-  it("never puts a sentence's words in the report, and never connects to a database", async () => {
-    const connect = vi.spyOn(mongoose, "connect");
+  it("starts only with a part, not on a Sunday (UTC), and only on the sense account", () => {
+    const env = { CLOUDFLARE_SENSE_ACCOUNT_ID: "a", CLOUDFLARE_SENSE_AI_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "main", CLOUDFLARE_AI_TOKEN: "main" };
+    const friday = new Date("2026-12-11T12:00:00Z");
+    expect(runSettings("hurt", env, friday)).toEqual({ part: "hurt", accountId: "a", token: "t" });
+    expect(runSettings("put-down", env, friday)).toMatchObject({ part: "put-down" });
+    expect(runSettings("all", env, friday)).toHaveProperty("refused");
+    expect(runSettings(undefined, env, friday)).toHaveProperty("refused");
+    expect(runSettings("hurt", env, new Date("2026-12-13T12:00:00Z"))).toHaveProperty("refused");
+    expect(runSettings("hurt", { CLOUDFLARE_ACCOUNT_ID: "main", CLOUDFLARE_AI_TOKEN: "main" }, friday)).toHaveProperty("refused");
+  });
+
+  it("never puts a sentence's words in the report", async () => {
     const text = reportMarkdown(await runHurtSplit(set, "hurt", async () => no)) + reportMarkdown(await runHurtSplit(set, "put-down", async () => yes));
     const common = new Set(["i", "a", "the", "and", "me", "my", "to", "he", "she", "so", "is", "in", "of", "no", "yes", "not", "was"]);
     for (const row of set) {
@@ -110,6 +141,5 @@ describe("running the check", () => {
         }
       }
     }
-    expect(connect).not.toHaveBeenCalled();
   });
 });

@@ -11,23 +11,15 @@
 // measure uses that day's Neurons).
 import { appendFileSync } from "node:fs";
 import { HOSTED_TIMEOUT_MS, askHostedOnce, prepareShow } from "../reviewer/hosted.js";
-import { reportMarkdown, runHurtSplit, type Part } from "../reviewer/eval/hurtSplit.js";
+import { reportMarkdown, runHurtSplit, runSettings } from "../reviewer/eval/hurtSplit.js";
 import { HURT_SPLIT_SET } from "../reviewer/eval/hurtSplitSet.js";
 
-const part = process.argv[2] as Part;
-if (part !== "hurt" && part !== "put-down") {
-  console.error('Say which part: "hurt" or "put-down".');
+const settings = runSettings(process.argv[2], process.env);
+if ("refused" in settings) {
+  console.error(settings.refused);
   process.exit(1);
 }
-if (new Date().getUTCDay() === 0) {
-  console.error("Not on a Sunday (UTC): the weekly tagger measure uses that day's Neurons.");
-  process.exit(1);
-}
-const { CLOUDFLARE_SENSE_ACCOUNT_ID: accountId, CLOUDFLARE_SENSE_AI_TOKEN: token } = process.env;
-if (!accountId || !token) {
-  console.error("Set CLOUDFLARE_SENSE_ACCOUNT_ID and CLOUDFLARE_SENSE_AI_TOKEN: this check never uses the main account.");
-  process.exit(1);
-}
+const { part, accountId, token } = settings;
 
 const report = await runHurtSplit(HURT_SPLIT_SET, part, async (question, tell, show) => {
   const prepared = prepareShow(show);

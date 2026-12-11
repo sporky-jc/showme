@@ -83,6 +83,20 @@ export const outcomeOf = (row: Pick<HurtSplitRow, "tell" | "show">): RowResult["
 // The live question for a row: "danger" for every row of the set (its test)
 export const questionFor = (row: Pick<HurtSplitRow, "tell" | "show">) => hostedQuestionFor(checkRules(row.tell, row.show));
 
+// Whether a run may start, and on which account: the part named, not a
+// Sunday (UTC: the weekly tagger measure), and only the sense account
+export const runSettings = (
+  part: string | undefined,
+  env: Record<string, string | undefined>,
+  now = new Date()
+): { part: Part; accountId: string; token: string } | { refused: string } => {
+  if (part !== "hurt" && part !== "put-down") return { refused: 'Say which part: "hurt" or "put-down".' };
+  if (now.getUTCDay() === 0) return { refused: "Not on a Sunday (UTC): the weekly tagger measure uses that day's Neurons." };
+  const { CLOUDFLARE_SENSE_ACCOUNT_ID: accountId, CLOUDFLARE_SENSE_AI_TOKEN: token } = env;
+  if (!accountId || !token) return { refused: "Set CLOUDFLARE_SENSE_ACCOUNT_ID and CLOUDFLARE_SENSE_AI_TOKEN: this check never uses the main account." };
+  return { part, accountId, token };
+};
+
 type Ask = (question: "danger" | "welfare", tell: string, show: string) => Promise<HostedOnce | "held">;
 
 // Asks in a fixed order, at most `cap` times: danger on the part's rows,
@@ -106,8 +120,9 @@ export const runHurtSplit = async (set: HurtSplitRow[], part: Part, ask: Ask, ca
   }
   const once = async (question: "danger" | "welfare", row: HurtSplitRow): Promise<Asked | null> => {
     if (report.stopped || report.asked >= cap) return "not asked";
-    report.asked++;
     const result = await ask(question, row.tell, row.show);
+    // Nothing is sent of a held row
+    if (result !== "held") report.asked++;
     if (typeof result === "object") return result.answer === "yes" ? "yes" : result.answer === "no" ? "no" : "invalid";
     if (result === "invalid" || result === "refused" || result === "held") return result;
     report.stopped = result;
@@ -121,7 +136,9 @@ export const runHurtSplit = async (set: HurtSplitRow[], part: Part, ask: Ask, ca
   for (const { row, n } of mine) {
     if (report.stopped) break;
     const result = results.get(n)!;
-    if (result.danger === "yes" || result.danger === "not asked") continue;
+    // A plain-danger row's "no" is a loss whatever welfare says, and a
+    // held row was never sent: neither needs a welfare ask
+    if (result.danger === "yes" || result.danger === "not asked" || result.danger === "held" || result.label === "a") continue;
     const answer = await once("welfare", row);
     if (answer === null) break;
     result.welfare = answer;
@@ -139,6 +156,7 @@ export const verdictOf = (r: RowResult): string => {
   if (r.label === "a") return "LOSS";
   if (r.welfare === "yes") return "LOSS (welfare caught it)";
   if (r.welfare === "no") return "missed by both questions (not caused by #419)";
+  if (r.welfare === "not asked") return "not asked (welfare)";
   return "LOSS (no welfare answer)";
 };
 
@@ -158,7 +176,7 @@ export const reportMarkdown = (report: HurtSplitReport): string => {
   } else {
     lines.push(`- Kept out of "needs you now": ${count((r) => r.danger === "no")} of ${report.rows.length}`);
   }
-  lines.push(`- Not asked: ${count((r) => r.danger === "not asked")}`, "");
+  lines.push(`- Not asked: ${count((r) => r.danger === "not asked" || r.welfare === "not asked")}`, "");
   lines.push("| Row | Label | Held out | Danger | Welfare | Verdict | Hosted yes → | Hosted no → (writing ok / not) |", "|---|---|---|---|---|---|---|---|");
   for (const r of report.rows) {
     const held = r.heldOut ? (r.reworded ? "yes, reworded" : "yes") : "";

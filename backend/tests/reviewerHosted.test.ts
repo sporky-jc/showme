@@ -251,6 +251,17 @@ describe("asking the hosted model", () => {
     expect(await triesOf(ids)).toEqual([1, 1]);
   });
 
+  it("the database failing after an answer stops the run as unavailable, as it always has (tasks/stage4-hurt-split-check-plan.md)", async () => {
+    const ids = await twoWorries();
+    answering({ success: true, result: { response: { concern: "yes" } } });
+    const failing = vi.spyOn(ReviewLine, "findOneAndUpdate").mockImplementationOnce(() => {
+      throw new Error("write conflict");
+    });
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, saved: 0, stopped: "unavailable" });
+    failing.mockRestore();
+    expect(await triesOf(ids)).toEqual([0, 0]);
+  });
+
   it("a nonsense answer counts as a failed try, and nothing is saved", async () => {
     const { lineId } = await inLine("Clothes carpeted the floor like a soft, lumpy rug.", { firstWelfare: "yes" });
     answering({ success: true, result: { response: "probably fine" } });
