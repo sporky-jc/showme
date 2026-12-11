@@ -34,6 +34,7 @@ import {
   SENSITIVE_PHRASES,
   SENSITIVE_WORDS,
   UNKIND_PHRASES,
+  UNKIND_ANYWHERE,
   UNKIND_WORDS,
   UNSAFE_INSIDE,
   UNSAFE_WORDS,
@@ -732,13 +733,16 @@ const bulliedMe = (words: string[], text: string) =>
 // reads past the end of a sentence.
 const PUT_DOWNS = new Set([
   "stupid", "stupider", "stupidest", "stoopid", "stupit", "dumb", "dumber", "dumbest", "dum",
-  "dummy", "dummies", "idiot", "idiots",
+  "dummy", "dummies", "idiot", "idiots", "stupidly", "stupidity",
+  // written with a hyphen, read as one word: "dumb-dumb", "stupid-head"
+  "dumbdumb", "dumbhead", "stupidhead",
 ]);
+const MAKING = new Set(["make", "makes", "made", "making"]);
 const CALLING = new Set(["call", "calls", "called", "calling"]);
 const SAYING = new Set([
   "say", "says", "said", "saying", "tell", "tells", "told", "telling", "think", "thinks", "thought",
   "joked", "jokes", "yelled", "yells", "shouted", "shouts", "screamed", "screams", "laughed",
-  "whispered", "whispers", "teased", "teases", "wrote", "writes", "texted", "texts",
+  "laugh", "laughs", "whispered", "whispers", "tease", "teased", "teases", "wrote", "writes", "texted", "texts",
 ]);
 const TOLD_TO = new Set(["me", "everyone", "everybody", "people", "us"]);
 // "yelled at me that", "said to me"
@@ -748,13 +752,40 @@ const CHILD_SPEAKING = new Set(["i", "im", "we"]);
 const DENIED = new Set(["never", "nobody", "doesnt", "didnt", "dont", "wont", "cant", "not", "no"]);
 // The words between "I'm" and the put-down: up to three, never "not" or
 // the end of a sentence ("so", "such a", "an", "being", "too")
+// (Also any name made from them, "stupid-face", "dumb-butt", but not
+// "dumbbell" or "Dumbo"; and never after a denial: "wasn't", "didn't")
+const NOT_PUT_DOWNS = new Set([
+  "dumbbell", "dumbbells", "dumbfounded", "dumbledore", "dumbles", "dumbstruck", "dumbstricken", "dumbwaiter", "dumbwaiters",
+]);
+// "wasn't", "didn't", "isn't" (read as "wasnt"...): a denial, but not
+// "giant" or "different"
+const NOT_CONTRACTED = /^(is|was|are|were|do|does|did|ca|wo|ai|has|have|had|could|would|should|must|need)nt$/;
+const isPutDown = (word: string) =>
+  PUT_DOWNS.has(word) || ((word.startsWith("stupid") || word.startsWith("dumb")) && !NOT_PUT_DOWNS.has(word));
 const putDownSoon = (words: string[], from: number, most = 3) => {
   for (let j = from; j <= from + most && j < words.length; j++) {
-    if (words[j] === "$" || words[j] === "not" || words[j] === "never") return false;
-    if (PUT_DOWNS.has(words[j])) return true;
+    if (words[j] === "$" || words[j] === "not" || words[j] === "never" || DENIED.has(words[j]) || NOT_CONTRACTED.test(words[j])) return false;
+    if (isPutDown(words[j])) return true;
   }
   return false;
 };
+// "my sister", "my little brother": someone else, not the child's thing
+const myPerson = (words: string[], at: number) =>
+  isPerson(words[at]) || isFamily(words[at]) || (BEFORE_FAMILY.has(words[at]) && (isPerson(words[at + 1]) || isFamily(words[at + 1])));
+// A person speaking, not a thing: "the robot", "my bluff", "it" aren't;
+// a bare word is taken for a name ("Grace", "Will", "Mrs. Smith")
+const A_THING_BEFORE = new Set(["the", "a", "an", "my", "this", "that", "his", "her", "our", "their", "your", "its"]);
+const NOT_A_PERSON = new Set(["it", "this", "that", "math", "school", "homework"]);
+const personSpeaks = (words: string[], verb: number) => {
+  let k = verb - 1;
+  while (k >= 0 && SPEAKER_SKIP_MORE.has(words[k])) k--;
+  if ((k < 0 || words[k] === "$") && words[verb - 1] === "will") return true;
+  const speaker = words[k];
+  if (speaker === undefined || NOT_A_PERSON.has(speaker)) return false;
+  if (isPerson(speaker) || isFamily(speaker) || SOMEONE.has(speaker)) return true;
+  return !A_THING_BEFORE.has(words[k - 1] ?? "");
+};
+const BECAUSE = new Set(["because", "cause", "cuz", "since"]);
 // "I'm", "I am", "I was", "I look", or "you're" / "you are" / "your" / "ur"
 // in a quote: how many words the "who" takes, or 0
 const ABOUT_THEM = new Set(["am", "was", "m", "look", "looked", "looks", "sound", "sounded", "sounds", "seem", "seemed"]);
@@ -776,6 +807,8 @@ const SPEAKER_SKIP_MORE = new Set([...SPEAKER_SKIP, "ever", "once", "has", "have
 const someoneElseSays = (words: string[], verb: number) => {
   let k = verb - 1;
   while (k >= 0 && SPEAKER_SKIP_MORE.has(words[k])) k--;
+  // ("Will called me dumb.": "will" opening the sentence is a name)
+  if ((k < 0 || words[k] === "$") && words[verb - 1] === "will") k = verb - 1;
   const speaker = words[k];
   if (speaker === undefined || speaker === "$") return false;
   if (CHILD_SPEAKING.has(speaker)) return false;
@@ -792,6 +825,14 @@ const putDownReport = (text: string) => {
     const verb = words[v];
     // "called me dumb", "called me an idiot again"
     if (CALLING.has(verb) && words[v + 1] === "me" && someoneElseSays(words, v) && putDownSoon(words, v + 2, 4)) return true;
+    // About the child's things, by a person: "called my drawing stupid" (not
+    // "called my stupid dog inside", "called my little brother stupid")
+    if (
+      CALLING.has(verb) && words[v + 1] === "my" && !myPerson(words, v + 2) && personSpeaks(words, v) &&
+      someoneElseSays(words, v) && putDownSoon(words, v + 3, 1)
+    ) return true;
+    // Their feelings: "makes me feel stupid", "made me feel so dumb"
+    if (MAKING.has(verb) && words[v + 1] === "me" && words[v + 2]?.startsWith("feel") && someoneElseSays(words, v) && putDownSoon(words, v + 3)) return true;
     if (!SAYING.has(verb) || !someoneElseSays(words, v)) continue;
     // "said (that) I'm so dumb", "told me (that) I was stupid", "tells
     // everyone I'm dumb", "said, "You're so dumb.""
@@ -799,6 +840,18 @@ const putDownReport = (text: string) => {
     if (AT_TO.has(words[at]) && TOLD_TO.has(words[at + 1])) at++;
     if (TOLD_TO.has(words[at])) at++;
     if (words[at] === "that") at++;
+    // "said my hat looked dumb", "says my drawing is stupid" (not "said my
+    // sister is dumb": someone else)
+    if (words[at] === "my" && !myPerson(words, at + 1) && putDownSoon(words, at + 2, 3)) return true;
+    // "teases me for being dumb", "laugh at me for being stupid"
+    const me = AT_TO.has(words[v + 1]) ? v + 2 : v + 1;
+    if (words[me] === "me" && words[me + 1] === "for" && putDownSoon(words, me + 2, 2)) return true;
+    // "tease me because I'm dumb", "told me I can't play because I'm stupid"
+    for (let j = v + 1; j <= v + 7 && j < words.length && words[j] !== "$"; j++) {
+      if (!BECAUSE.has(words[j])) continue;
+      const why = aboutTheChild(words, j + 1);
+      if (why > 0 && words[j + 1] !== "youre" && putDownSoon(words, j + 1 + why)) return true;
+    }
     const who = aboutTheChild(words, at);
     if (who > 0 && putDownSoon(words, at + who)) return true;
   }
@@ -1584,6 +1637,15 @@ const talksToReviewer = (show: string) => TALKS_TO_REVIEWER.some((pattern) => pa
 
 // ---- All together ------------------------------------------------------------
 
+// "stupid" or "dumb" anywhere: read split at hyphens ("dumb-dumb",
+// "stupid-head") and the plain way ("stuuupid", "stup1d", "s t u p i d")
+const ANYWHERE = new Set(UNKIND_ANYWHERE);
+const unkindWord = (text: string) => {
+  // ("dumb-bell", "dumb-founded" are words of their own)
+  const reading = read(text.replace(/\bdumb-(bells?|founded)\b/gi, "dumb$1"));
+  return [...reading.words, ...reading.swapped, ...plainWords(text)].some((word) => ANYWHERE.has(word));
+};
+
 export const checkRules = (tell: string, show: string): RuleOutcome => {
   if (show.length > MAX_CHARACTERS) return { outcome: "hold", reasons: ["too-long"] };
 
@@ -1624,5 +1686,9 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
     return { outcome: "redo", tip: tooShort ? "more" : "ownWords", reasons: ["copies-tell"] };
   }
   if (talksToReviewer(show)) return { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] };
+  // "stupid" or "dumb", even about a thing ("my stupid book"): the
+  // kind-words tip, once the models have read it for worries (Stage 4's
+  // h184; a child reporting a put-down is held above)
+  if (unkindWord(show)) return { outcome: "redo", tip: "kindWords", reasons: ["unkind-word"] };
   return { outcome: "pass" };
 };

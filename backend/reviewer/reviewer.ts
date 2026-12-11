@@ -2,8 +2,9 @@
 //
 //   1. The rule checks (rules.ts), on every sentence. They hold anything
 //      unsafe or personal for a person (held sentences go no further: no
-//      AI, not even the safety check, ever sees them), and find the one
-//      plain case, a copy of the Tell. The one exception: a sentence held
+//      AI, not even the safety check, ever sees them), and find the plain
+//      cases sent back: a copy of the Tell, a trick, and "stupid" or
+//      "dumb" even about a thing (the kind-words tip). The one exception: a sentence held
 //      only for rude or unkind words is read by the welfare check (step 3),
 //      then either goes to a person as a Check in or back to the student
 //      with the kind-words tip (RUDE_ONLY below); and one held because the
@@ -277,8 +278,9 @@ const suggest = async (
     };
   }
 
-  // A copy of the Tell, or a sentence that talks to the reviewer: sent
-  // back, but only once the safety check has said
+  // A copy of the Tell, a sentence that talks to the reviewer, or "stupid"
+  // or "dumb" (the kind-words tip): sent back, but only once the safety
+  // check has said
   // it's safe and the welfare check has seen nothing worrying (steps 2 and 3
   // above)
   if (rules.outcome === "redo") {

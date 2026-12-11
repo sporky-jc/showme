@@ -258,6 +258,12 @@ export const UNKIND_WORDS = [
   "nerd", "geek", "dummy", "liar", "weirdo", "dumbass", "terrorist", "vomit", "puke", "barf", "spaz",
   "dirty", "evil", "lazy", "bad", "worst", "monkey", "ape", "gorilla", "chimp",
 ];
+
+// Unkind wherever they are, about a person or a thing ("my stupid book"):
+// the kind-words tip, unless something more serious was found first (rules.ts,
+// unkindWord; the owner's choice, Stage 4's h184). Not "fat", "lame" or
+// "weird" about things ("the fat snowman")
+export const UNKIND_ANYWHERE = ["stupid", "stupider", "stupidest", "stupidly", "stupidity", "dumb", "dumber", "dumbest", "stupids"];
 // Words that, just after a classmate's name, a person should read first:
 // about their body, or blaming them ("It was Liam's fault")
 export const BODY_OR_BLAME_WORDS = [
