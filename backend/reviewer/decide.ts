@@ -347,7 +347,11 @@ const decideSteps = (given: Facts): Step => {
     const confirmed = hosted?.concern === "yes" || (!personal && VOTERS.every((voter) => welfare[voter] === "yes"));
     if (confirmed) return { step: "teacher", because: "model-failed" };
     const worried = worries.some((answer) => answer === "unsafe" || answer === "yes");
-    return worried ? unconfirmed() : { step: "send-back", tip: personal ? "privateDetails" : "readAloud", teacher: "review" };
+    // (A rules redo keeps its own tip: a copy of the Tell, a trick, an
+    // unkind word)
+    return worried
+      ? unconfirmed()
+      : { step: "send-back", tip: personal ? "privateDetails" : rules.outcome === "redo" ? rules.tip : "readAloud", teacher: "review" };
   }
 
   // Every local answer first: none is ever guessed
