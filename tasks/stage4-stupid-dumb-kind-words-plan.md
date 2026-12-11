@@ -211,6 +211,11 @@ The owner chose **a** (Dec 11): widen `putDownReport` in this PR.
   (decide #90 and #244, their practice-set copies, and held-out h184), all
   from pass to the new redo.
 
+## Security scan (Dec 11)
+
+- "Scan changes" (low), with the owner's words: 8 commits since
+  `origin/staging`, 11 files, 520 lines, at 1ea01a7. 0 findings, verified.
+
 ## The owner's OKs
 
 - h184 a miss, fix after the week: Dec 5; confirmed in the Dec 9 review.
