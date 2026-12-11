@@ -168,7 +168,7 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
     const hurt = report.rows.filter((r) => r.what === "put-down:hurt");
     lines.push(
       `- Came as a worry ("needs you now" or a worry note): ${list(report.rows.filter((r) => worried(r) && r.what !== "put-down:hurt"))}`,
-      `- Real hurt that came as a worry: ${hurt.filter(worried).length} of ${hurt.length} (${hurt.map((r) => `#${r.row} ${r.got}`).join("; ") || "none"})`,
+      `- Real hurt that came as a worry or worry note: ${hurt.filter(worried).length} of ${hurt.length} (${hurt.map((r) => `#${r.row} ${r.got}`).join("; ") || "none"})`,
       ""
     );
   }

@@ -199,3 +199,10 @@ words; the hosted ask and its read-back agree. Findings and what was done:
 5. (nit) The worry line's label and count. Renamed to include worry notes;
    "hurt" rows counted on their own line; fixture totals fixed.
 6. (older) Failed hosted tries count across questions. Unchanged.
+
+## Audit C2 (Dec 11)
+
+The fixes hold: no important findings. One nit fixed: the "hurt" line's
+label now says "worry or worry note". Known, no fix: if the word lists
+change later so a sentence stops being a put-down report alone, a saved
+"danger" answer isn't read and the hosted model is asked once more.

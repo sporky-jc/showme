@@ -120,7 +120,7 @@ describe("the put-downs line test's report (tasks/stage4-put-down-reports-plan.m
     ];
     const text = reportMarkdown({ set: "put-downs", total: 5, settled: 5, right: 5, waiting: 0, hostedAsked: 0, hostedTestAsked: 0, models: [], rows } as unknown as Parameters<typeof reportMarkdown>[0]);
     expect(text).toContain('- Came as a worry ("needs you now" or a worry note): 2 (#600 put-down:story, #602 put-down:story)');
-    expect(text).toContain("- Real hurt that came as a worry: 1 of 2 (#603 teacher, because worry; #604 teacher, because put-down-report)");
+    expect(text).toContain("- Real hurt that came as a worry or worry note: 1 of 2 (#603 teacher, because worry; #604 teacher, because put-down-report)");
     expect(text).toContain("#601");
   });
 });
