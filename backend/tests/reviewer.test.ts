@@ -505,6 +505,19 @@ describe("the reviewer", () => {
     expect(ai.review).not.toHaveBeenCalled();
   });
 
+  it("holds a child's report of a put-down for the teacher, never kind words (tasks/stage4-put-down-reports-plan.md)", async () => {
+    const ai = provider("ai", { verdict: "approve", tip: "great" });
+
+    for (const show of ["She told me I was stupid.", "He called me an idiot again."]) {
+      const { suggestion } = await reviewSentence({ tell: COLD, show }, [ai], SAFE);
+
+      expect(suggestion.verdict).toBe("unsure");
+      expect(suggestion.tip).toBeNull();
+      expect(suggestion.reasons).toContain("put-down-report");
+    }
+    expect(ai.review).not.toHaveBeenCalled();
+  });
+
   it("sends back a copy of the Tell itself, once the safety check says it's safe, without asking a provider", async () => {
     const ai = provider("ai", { verdict: "approve", tip: "great" });
     const safety = safetyCheck("safe");

@@ -9,6 +9,8 @@
 //      with the kind-words tip (RUDE_ONLY below); and one held because the
 //      word lists can't read it well (another language, far too long) is
 //      read by the welfare check before it's left held (UNREADABLE below).
+//      A child saying someone puts them down ("put-down-report") stays
+//      held for a person here, never sent back with kind words.
 //   2. The AI safety check: a model that only judges whether the sentence is
 //      safe. Unsafe, and it's held for a person as worrying ("Check in"); no
 //      answer (not set up, failed, too slow, out of free requests), and it's

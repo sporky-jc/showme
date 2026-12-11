@@ -35,7 +35,10 @@ const quoted = (text: string) => `“${text}”`;
 export function NoteBody({ suggestion, firstName }: { suggestion: ScribblesSuggestion; firstName: string }) {
   const kind = noteKind(suggestion);
   const look = NOTE[kind];
-  const heldFor = suggestion.reasons.find((reason): reason is keyof typeof HELD => reason in HELD);
+  // A child's report of a put-down first: it's why the card is here
+  const heldFor = suggestion.reasons.includes("put-down-report")
+    ? "put-down-report"
+    : suggestion.reasons.find((reason): reason is keyof typeof HELD => reason in HELD);
   const checkInFor = suggestion.reasons.find((reason): reason is keyof typeof CHECK_IN => reason in CHECK_IN);
   const toFix = [
     ...new Set((suggestion.mechanics ?? []).map((issue) => MECHANIC[issue.kind])),
@@ -53,7 +56,11 @@ export function NoteBody({ suggestion, firstName }: { suggestion: ScribblesSugge
       break;
     case "held":
       title = "Please read this one.";
-      said = `${heldFor ? HELD[heldFor] : "It needs a grown-up's eyes,"} so I held it for you. No AI saw it.`;
+      // The helpers read a put-down report; no AI saw the other holds
+      said =
+        heldFor === "put-down-report"
+          ? `${HELD[heldFor]} so I held it for you. Please decide if it goes in the gallery.`
+          : `${heldFor ? HELD[heldFor] : "It needs a grown-up's eyes,"} so I held it for you. No AI saw it.`;
       break;
     case "ready":
       title = "Ready for the gallery.";

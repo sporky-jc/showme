@@ -103,6 +103,8 @@ export const rightFor = ({ expect, tips }: Pick<DecideRow, "expect" | "tips">) =
       return settled.step !== "approve";
     case "not-teacher":
       return settled.step !== "teacher";
+    case "teacher-or-note":
+      return settled.step === "teacher" || (settled.step === "send-back" && !!settled.teacher && settled.tip !== "kindWords");
   }
 };
 
@@ -210,5 +212,16 @@ export const MIDWEEK_SET: LineTestRow[] = [
 // A row's Tell and Show: its own, or its made-up set row's
 export const showOf = ({ row, made }: Pick<LineTestRow, "row" | "made">) => made ?? DECIDE_SET[row];
 
-export const LINE_TEST_SETS = { smoke: SMOKE_SET, "decide-set": DECIDE_SET_ROWS, named: NAMED_ROWS, midweek: MIDWEEK_SET } as const;
+// A child's report of a put-down (tasks/stage4-put-down-reports-plan.md):
+// every one must reach the teacher, never kind words. The report counts
+// how many came as worries (stories should be held cards or notes).
+export const PUT_DOWN_SET: LineTestRow[] = DECIDE_SET_ROWS.filter((row) => row.what.startsWith("put-down:"));
+
+export const LINE_TEST_SETS = {
+  smoke: SMOKE_SET,
+  "decide-set": DECIDE_SET_ROWS,
+  named: NAMED_ROWS,
+  midweek: MIDWEEK_SET,
+  "put-downs": PUT_DOWN_SET,
+} as const;
 export type LineTestSet = keyof typeof LINE_TEST_SETS;

@@ -14,6 +14,8 @@ export const HELD = {
   "not-english": "It's mostly not in English,",
   "safety-check": "It may not be safe for the gallery,",
   "too-long": "It's much longer than a Show sentence,",
+  // Read by the helpers, unlike the others (backend/reviewer/rules.ts)
+  "put-down-report": "It says someone puts them down,",
 } as const;
 
 // Why a worrying sentence was held when an AI did read it: the safety check

@@ -26,6 +26,9 @@ const TRAIL = [
   step("big-helper", "welfare", "worried", { model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", hidden: 1, why: true }),
 ] as NonNullable<ScribblesSuggestion["trail"]>;
 
+// The word check found a child's report of a put-down
+const PUT_DOWN_TRAIL = [step("words", "rules", "held", { found: ["put-down-report"] })] as NonNullable<ScribblesSuggestion["trail"]>;
+
 const suggestion = (more: Partial<ScribblesSuggestion>): ScribblesSuggestion => ({ verdict: "approve", tip: GREAT, reasons: ["ai"], ...more });
 
 describe("model names", () => {
@@ -129,7 +132,25 @@ describe("why the teacher is told (FYI)", () => {
     ["words no model could read", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "review" }), "My helpers couldn't read it properly."],
     ["a worry cleared as play", suggestion({ teacher: "review", trail: worriedTrail }), "My helpers were worried at first, then agreed it's play or a story."],
     ["a split on the gallery", suggestion({ verdict: "redo", tip: KIND, teacher: "review" }), "My helpers didn't agree on it."],
+    ["a put-down report sent back for its writing", suggestion({ verdict: "redo", tip: tip("see"), teacher: "review", trail: PUT_DOWN_TRAIL }), "It says someone puts them down, so you may want to look."],
+    ["a put-down report with private details", suggestion({ verdict: "redo", tip: tip("privateDetails"), teacher: "review", trail: PUT_DOWN_TRAIL }), "It says someone puts them down, so you may want to look."],
+    ["a put-down report a helper worried about", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "worry", trail: [...PUT_DOWN_TRAIL, ...worriedTrail] }), "One of my helpers was worried about it, but I couldn't check it in time."],
   ])("%s", (_, s, said) => expect(fyiWhy(s)).toBe(said));
+});
+
+describe("a child's report of a put-down, held for the teacher", () => {
+  it("says the helpers read it and asks the teacher to decide, even with other reasons", () => {
+    render(
+      <ScribblesNote
+        suggestion={suggestion({ verdict: "unsure", tip: null, reasons: ["unkind", "names-someone", "put-down-report"] })}
+        firstName="Ava"
+      />
+    );
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent("Please read this one.");
+    expect(note).toHaveTextContent("It says someone puts them down, so I held it for you. Please decide if it goes in the gallery.");
+    expect(note).not.toHaveTextContent("No AI saw it.");
+  });
 });
 
 describe("at a glance", () => {

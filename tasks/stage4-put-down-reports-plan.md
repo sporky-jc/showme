@@ -165,4 +165,4 @@ Security "scan changes" (low) before the merge, with the owner's words
 
 - Do this first, before the h184 fix: Dec 10 (option a).
 - The models read it, never kind words, always reaches the teacher: Dec 10 (option 3).
-- Plan:
+- Plan: Dec 10, in chat ("Build the put-down plan"), after audits A1 and A2.
