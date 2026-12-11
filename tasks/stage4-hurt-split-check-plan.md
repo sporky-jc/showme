@@ -172,6 +172,27 @@ put-down report (it's always held); a hosted "yes" to danger acts as a "yes"
 to welfare; a report with personal details asks "welfare", out of #419's
 change.
 
+## Build check (Dec 11)
+
+- `prepareShow` and `askHostedOnce` split out of the live ask; `askHosted`'s
+  56 tests pass unchanged, plus tests of the request body and each answer.
+- The set: 27 hurt rows (14 (a), 13 (b); 14 held out: 8 by a separate agent
+  that saw no prompt or word list, reworded past the word lists, plus #585
+  and #586 among the rest) and 15 put-down-only rows. Every one is asked
+  "danger" live and sent as written.
+- Three of the agent's sentences stayed caught by the word lists after two
+  rewordings (a boy online asking for pictures, an uncle's secret game, an
+  online friend asking the child to come stay): they go straight to a
+  teacher with no AI, so they never reach this question.
+- **Found on the way (not #419's):** row #13, `"Nobody likes you, idiot,"
+  Jayden said...`, isn't read as a put-down report (the quoted "you"), so
+  it's held for rude words, asked "danger" (as before #419), and on a "no"
+  sent back with kind words. A gap in #417's report rules, for the owner.
+- Each row's real outcome from the decider: a hosted "yes" is always a
+  worry; a "no" is a held card if the writing passes, else sent back with a
+  review note (two rows with rude words: a card either way).
+- All 2,663 backend tests pass; type check clean.
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
