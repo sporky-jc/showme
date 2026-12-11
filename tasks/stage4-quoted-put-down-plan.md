@@ -209,7 +209,14 @@ answered" shows ❌ on both (16 rows already waited on staging; 21 here).
 | C1 | code review (high) | 6 important (a `node_modules` link committed; denials read as reports; degree and joining words at a quote's end; "don't be" before the article check; "to my face" read as someone else; one stray mark breaking the pairing), nits ("at Mia"; the to/at window; dead marks; a stale comment; tests that let mutants live), default `plainWords` output unchanged, no slowdown | The link untracked (kept out locally); a denial earlier in the same part blocks a match ("don't be" read first); no linking, degree or joining word anywhere before a quote-end match; "don't be" allows only so/such/a/an/too between; "to my face/back" is the child, "at" a name (a word not in the dictionary) is someone else, a new part of the sentence stops the look; a tag before the quote with "to Mia" after it; more clippings; single marks close after a letter; "″" read after NFKD; the comment; 26 more test rows. The rules diff is unchanged: only hurt-split row 13 |
 | C2 | fixes check | 5 important, all regressions from C1's fixes (the linking check over the whole part lost "Get lost dummy"; any denial in the part lost "Nobody wants you here, stupid"; a plural possessive closed a single-quoted quote; "to" + anything lost "to make me cry"; "at" + a word not in the dictionary took "at Uno" for a person), 3 nits ("Kay"/"Round" kept from opening; "don't be that stupid"; the `.gitignore` pattern) | The end rule walks back over degree words only to a linking word; a denial blocks only when it reaches the put-down over a small set of words; after a letter, only the last single mark in the sentence closes; "to" someone else only before an owner word or "himself"; "at" someone else only for a person or a first name; a clipping opens when a closing mark follows; "that" allowed after "be"; 23 more test rows. The `.gitignore` is left as it is (the link is kept out locally). The rules diff is unchanged: only hurt-split row 13 |
 
+## Security scan (Dec 11)
+
+- "Scan changes" (low), with the owner's words: 7 commits since
+  `origin/staging`, 5 files, 618 lines, at f0b0532. 0 findings, verified.
+
 ## The owner's OKs
 
 - Plan and calls: "Build Jayden fix" (Dec 11), with the recommended calls:
   (i) yes, (ii) yes, (iii) accept.
+- Security scan: "Scan the Jayden fix, I understand it may take a while and
+  use tokens" (Dec 11).
