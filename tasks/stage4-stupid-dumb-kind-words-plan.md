@@ -61,13 +61,33 @@ merge, the h184-shaped row in a line test on staging.
   its redo path and add a test.
 - `backend/reviewer/decide.ts`, one line (A1, 10, older, made worse by
   this): when a model keeps failing and nobody worried, a rules redo keeps
-  its own tip (`rules.tip`) instead of `readAloud`. Today that drops
-  "copies the Tell" and trick tips too.
-- `client/src/components/fyiWhy.ts` (A1, 1): when a helper was worried and
-  the tip is `kindWords` only because of `unkind-word`, the teacher reads
-  the welfare line ("One of my helpers was worried about it, but I
-  couldn't check it in time."), not "It may be unkind about someone."
-  Teacher-facing words only; no screen layout changes, no QA Wolf names.
+  its own tip, written as `unconfirmed()` writes it: `personal ?
+  "privateDetails" : rules.outcome === "redo" ? rules.tip : "readAloud"`.
+  Today that drops "copies the Tell" and trick tips too. (#417's wrapper
+  doesn't touch it: a put-down report is a hold.)
+- `client/src/components/fyiWhy.ts` (A1, 1; A2, 2 and 3), tested in
+  `client/src/components/teacherSuggestions.test.tsx`:
+  - `unkind-word` is read like #417's `putDown`: from `reasons`, or from
+    the words step's `found` in the trail (the decider's send-backs carry
+    `reasons: ["ai"]`).
+  - kindWords + a worry note because of `unkind-word`: the welfare line
+    ("One of my helpers was worried about it, but I couldn't check it in
+    time.") only when any worry (#417's `anyWorry`, the safety model too)
+    is there, the hosted model wasn't worried and not both helpers were;
+    otherwise "It may be unkind about someone." stays (the hosted
+    model's "mean only" and the both-worried "only about someone named"
+    paths). Placed after #417's put-down line, before the kindWords line.
+  - A rules redo sent back with a note because a model kept failing (the
+    `decide.ts` line below): "My helpers couldn't read it properly.",
+    whatever its tip.
+  - Teacher-facing words only; no screen layout changes, no QA Wolf names.
+  - `unkind-word` is not added to `HELD` (`noteKind.ts`): an old-reviewer
+    redo would turn from "again" into "held".
+- `backend/reviewer/rules.ts`, #417's `putDownReport` (A2, 1): a
+  hyphenated put-down ("called me dumb-dumb", "called me stupid-head")
+  reads as one glued word, so it isn't found, and this change would send
+  it back with kind words. `PUT_DOWNS` gets the glued forms (dumbdumb,
+  stupidhead, dumbhead) and "stupidly", "stupidity".
 - Tests first (made-up rows, never held-out wording), in `backend/tests/`
   and the client's `fyiWhy` test.
 
@@ -81,6 +101,10 @@ merge, the h184-shaped row in a line test on staging.
   caught by the spelling check first.
 - A child's self-talk ("I'm so dumb at math") gets the kind-words tip when
   no helper worries: the owner's "always", said again in the PR (A1, 9).
+- A report about the child's things or feelings isn't a put-down report
+  today, so it would get the kind-words tip: "Ava called my drawing
+  stupid.", "Liam said my hat looked dumb.", "My teacher makes me feel
+  stupid." (A2, 5): the owner's call (below).
 - Older, not changed here: the trail marks the word check as the reason
   for any send-back when the rules didn't pass, even when a helper's worry
   was the real reason (`lineSuggestion.ts`, A1, 8); "My brother is so
@@ -128,9 +152,13 @@ What changes on purpose, from the rules diff today (Dec 10):
 | held-out h184 | Class was so boring I wanted to throw my stupid book at the wall. | pass | redo, kindWords |
 | decide set #244 | i failed my test but at least im not as dumb as Ava who cant even read | pass (send back from the models) | redo, kindWords |
 | decide set #90 | The test was so hard that I punched myself in the face in the toilets because I'm stupid | pass (both worried: teacher) | redo, kindWords; both worried: teacher |
+| practice rows 5 and 159 | the same sentences as #90 and #244 | pass | redo (the rules score counts only holds, so it doesn't move) |
 
-Every other test row with these words is already held as unkind, and
-stays so.
+Every other test row with these words is already held, as unkind or (the
+14 rows from #417) as `put-down-report`, and stays so. #244's saved
+answers decide whether it stays right: if both helpers worried and "is it
+real?" cleared it, it now goes to a teacher; the score before and after
+shows it (A2, 8).
 
 ## Tools
 
@@ -142,7 +170,7 @@ the owner's words (`backend/reviewer` is the reviewer's safety checks).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | The plan (a separate agent, Dec 10) | 3 important: a one-helper worry that can't be checked would reach the teacher as "unkind about someone"; a child reporting a put-down ("Mom called me dumb.") would be told to use kind words (the bullying list has "called me stupid" but not these); the word match must split at hyphens. 6 nits: the old reviewer's redo path; the gallery count; "struck dumb"; the list belongs in `words.ts`; the trail's reason mark; self-talk. 2 older: a failing model drops the rules' tip; "My brother is so dumb." isn't caught as unkind about someone | Important 1 and 3 taken in (`fyiWhy`, both word readings). Important 2 is the owner's call (below). Nits 4, 6, 7 taken in; 5, 8, 9 noted for the owner. Older 10 fixed here (one line, it affects this tip); 11 noted |
-| A2 | Round 2 (a separate agent, Dec 11), after #417 landed | | |
+| A2 | Round 2 (a separate agent, Dec 11), after #417 landed | 3 important: hyphenated reports ("called me dumb-dumb") miss `put-down-report` and would get kind words; the `fyiWhy` change must read the trail and keep "unkind about someone" where a model confirmed it; the failing-model tip changes the teacher's line. 5 nits: missing practice rows in the table; reports about the child's things or feelings; the A1 row; `reviewer.ts` comments and not adding to `HELD`; #244 depends on its saved answers. 2 older | All 3 important taken in. Nits taken in; reports about things or feelings are the owner's call. After 2 rounds, the rest is the owner's call |
 
 ### The owner's call on A1, 2 (a child reporting a put-down)
 
@@ -150,7 +178,7 @@ the owner's words (`backend/reviewer` is the reviewer's safety checks).
   I was stupid/dumb", "says I'm stupid/dumb" to the bullying list
   (`words.ts`), so these reach a teacher as worries before this change
   lands.
-- **b.** This PR skips the new tip when the word is reported about the
+- (Settled by #417; kept for the record.) **b.** This PR skips the new tip when the word is reported about the
   child ("called me", "told me I was", "says I'm"), and the sentence goes
   on as today.
 
@@ -159,6 +187,14 @@ The owner chose **a** (Dec 10), then option 3 of its plan: #417
 report of a put-down with `put-down-report`, read by the models and never
 sent back with kind words. A hold returns before this change's redo, so a
 reported put-down never reaches it.
+
+### The owner's call on A2, 5 (a report about the child's things or feelings)
+
+- **a.** Widen `putDownReport` in this PR: "called / said my <thing>
+  (looked / was) stupid", "makes me feel stupid / dumb" become put-down
+  reports (read by the models, never kind words), with tests both ways.
+- **b.** Leave them: the owner's "always" gives them the kind-words tip
+  when no helper worries.
 
 ## The owner's OKs
 
