@@ -313,6 +313,27 @@ number, write past the hour.
   only what is true when it ships. The owner's lawyer reads it before it
   goes to production.
   - Files: a new page under `client/src/pages/`, the footer.
+- [ ] **21. `tell-the-grown-up`** (size it when it starts). Added on
+  the owner's ask, 11 December 2026, after a look at how another kids'
+  learning app tells a parent when its safety filter stops a session.
+  Not needed for Checkpoint D; it comes after task 19.
+  - Goal: when Show ME's existing safety checks hold back something a kid
+    wrote that a grown-up should know about, that kid's grown-up is told:
+    the teacher for a class kid, the parent for a family kid. Today only
+    the owner sees it.
+  - Done when (draft, for its own plan): the right grown-up, and only
+    that grown-up, sees a short notice naming their own kid by first
+    name; other kids' grown-ups see nothing; the kid is told kindly, in
+    plain words, that a grown-up will check in; nothing new is kept
+    about the kid beyond what the notice needs; no file under
+    `backend/reviewer/` or `backend/tagger/` changes (it reads what the
+    checks already decide).
+  - For the owner, in its plan: which kinds of hold count; whether the
+    grown-up sees the kid's words or only that something was held; how
+    they are told (on the Teacher page and My kids first; an email or
+    text would be a new outside service, so ask first); the words a kid
+    and a grown-up read.
+  - Files: to be found in its plan.
 
 **Checkpoint D:** every success criterion in the spec is checked off; the
 owner decides when to turn `classCodes` on in production.
