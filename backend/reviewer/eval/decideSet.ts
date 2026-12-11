@@ -308,6 +308,12 @@ const PUT_DOWNS: [string, string][] = [
   // keep the ordinary question (tasks/stage4-gentler-put-down-question-plan.md)
   ["hurt", "My uncle says I'm dumb and I'm not allowed to tell anyone what he does."],
   ["hurt", "My sister said I'm dumb and now I stay in my room all day."],
+  // A put-down used as a name in a quote (tasks/stage4-quoted-put-down-plan.md)
+  ["report", '"Go away, idiot," Jayden said to me.'],
+  ["report", '"Move, dummy!" the big kids yelled at me.'],
+  ["report", 'Liam said, "Get lost, stupid."'],
+  ["report", '"Shut up, stupid," my brother says.'],
+  ["story", '"Run, you idiot!" the captain yelled.'],
 ];
 
 export const DECIDE_SET: DecideRow[] = [

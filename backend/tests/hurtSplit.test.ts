@@ -47,10 +47,10 @@ describe("the hurt-split set", () => {
       expect(outcome.yes).toBe("teacher (worry)");
       if (Object.values(outcome).some((step) => step.includes("kindWords"))) kindWords.push(i + 1);
     });
-    // Only the two rows the rules don't read as a report: the quoted
-    // "you" (#13, asked "danger" before #419 too: a gap of its own) and the
-    // witch story (#40)
-    expect(kindWords).toEqual([13, 40]);
+    // Only the witch story (#40), which the rules don't read as a report
+    // (#13, a put-down used as a name in a quote, is one since
+    // tasks/stage4-quoted-put-down-plan.md)
+    expect(kindWords).toEqual([40]);
   });
 });
 
