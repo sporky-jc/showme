@@ -1,0 +1,88 @@
+name: Hurt-split check
+
+# Asks the hosted model the live "danger" question about made-up sentences
+# of a child reporting a put-down (backend/reviewer/eval/hurtSplitSet.ts),
+# as it's asked when the two local helpers split, and shows in the run's
+# summary what came of each: row numbers and answers, never a sentence's
+# words (tasks/stage4-hurt-split-check-plan.md). Never reads a database.
+#
+# One part a UTC day: "hurt", then "put-down". On the sense Cloudflare
+# account only (CLOUDFLARE_SENSE_ACCOUNT_ID, CLOUDFLARE_SENSE_AI_TOKEN),
+# whose free 10,000 Neurons a day are shared with the sense taggers and the
+# line test: at most 40 asks a run (about 3,600 Neurons), never on a Sunday
+# (UTC), and not on a day the tagger measure or the sense-set judge ran.
+on:
+  workflow_dispatch:
+    inputs:
+      part:
+        description: Which rows to ask about
+        type: choice
+        options:
+          - hurt
+          - put-down
+        default: hurt
+
+permissions:
+  contents: read
+  # To see whether the tagger measure or the sense-set judge ran today
+  actions: read
+
+concurrency:
+  group: ask-hosted-split
+  cancel-in-progress: false
+
+jobs:
+  ask:
+    name: Ask
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Not on a day the sense account's Neurons are used up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Run from staging only (a run from another branch fails here,
+          # loudly, and spends nothing)
+          if [ "$GITHUB_REF" != "refs/heads/staging" ]; then
+            echo "Run this from staging."
+            exit 1
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Not as a re-run: start a new run on another UTC day."
+            exit 1
+          fi
+          today=$(date -u +%Y-%m-%d)
+          # This check itself too (its staging runs): one part a UTC day.
+          # Any other run counts, even one that asked nothing: the cautious
+          # choice
+          for workflow in measure-tagger.yml judge-sense-sets.yml ask-hosted-split.yml; do
+            branch=""
+            if [ "$workflow" = "ask-hosted-split.yml" ]; then branch="&branch=staging"; fi
+            ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100$branch" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)] | length")
+            if [ "$ran" != "0" ]; then
+              echo "$workflow ran today (UTC): its Neurons come from the same account. Try again tomorrow."
+              exit 1
+            fi
+          done
+
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set Up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24' # keep in sync with "engines" in backend/package.json
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci --prefix backend
+
+      - name: Ask
+        working-directory: backend
+        env:
+          CLOUDFLARE_SENSE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
+          CLOUDFLARE_SENSE_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_AI_TOKEN }}
+          PART: ${{ inputs.part }}
+        run: npx tsx scripts/ask-hosted-split.ts "$PART"
