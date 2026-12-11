@@ -93,6 +93,23 @@ helpers worried.
 - **c. A new put-down question** with the ordinary question's hints but
   without "someone was unkind": the most work (see "A bigger way").
 
+The owner chose **b** (Dec 11): only the hosted model's tie-break asks
+"danger" for a put-down report; both helpers keep the ordinary question.
+
+### What changes for b (replaces "What changes" above)
+
+- `backend/reviewer/decide.ts`: a new export, `hostedQuestionFor(rules)`:
+  "danger" when the reasons include `put-down-report` and are otherwise
+  only rude ones (`unkind`, `names-someone`, `unsafe-words`), else
+  `welfareQuestion(rules)`. The split-worry step (`ask-hosted`, about a
+  worry) carries it. `welfareQuestion` (the helpers' question) is
+  unchanged.
+- `backend/reviewer/line.ts`: the hosted ask uses the step's question, and
+  `factsFor` reads the hosted answer under it (A1, 2).
+- The old reviewer has no hosted tie-break, so it is unchanged (its
+  welfare read of a put-down report keeps the ordinary question).
+- #417's test "is read with the ordinary welfare question" stays true.
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
