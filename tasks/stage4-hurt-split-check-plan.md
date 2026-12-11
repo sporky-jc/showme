@@ -202,6 +202,8 @@ change.
 
 ## The owner's OKs
 
-- (pending) the plan; the row labels (before the run); the run on the sense
-  account (up to 3,600 Neurons, not Sunday UTC); the security scan (in the
-  owner's words, before the PR).
+- Plan: "Build hurt check" (Dec 11).
+- Row labels: "Labels look right, go ahead" (Dec 11), the 27 hurt rows as
+  listed in the build check.
+- (pending) the run on the sense account (up to 3,600 Neurons, not Sunday
+  UTC); the security scan (in the owner's words, before the PR).
