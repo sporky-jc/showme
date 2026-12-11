@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decide, MAX_FAILED_TRIES, WORRY_WAIT_MS, welfareQuestion, type Facts, type HostedAnswer } from "../reviewer/decide.js";
+import { decide, hostedQuestionFor, MAX_FAILED_TRIES, WORRY_WAIT_MS, welfareQuestion, type Facts, type HostedAnswer } from "../reviewer/decide.js";
 import type { ChecklistAnswer } from "../reviewer/contract.js";
 import type { RuleOutcome } from "../reviewer/rules.js";
 
@@ -70,8 +70,37 @@ describe("a reported put-down", () => {
     expect(decide(allIn({ welfare: { first: "yes", second: "no" }, hosted: hosted("yes") }))).toEqual(WORRY);
   });
 
-  it("asks the hosted model when one helper worries", () => {
-    expect(decide(allIn({ welfare: { first: "yes", second: "no" } }))).toEqual({ step: "ask-hosted", question: "welfare", about: "worry" });
+  it("asks the hosted model its stricter question when one helper worries (the owner's choice, option b)", () => {
+    expect(decide(allIn({ welfare: { first: "yes", second: "no" } }))).toEqual({ step: "ask-hosted", question: "danger", about: "worry" });
+    expect(decide(allIn({ rules: hold("unkind", "names-someone", P), welfare: { first: "no", second: "yes" } }))).toEqual({
+      step: "ask-hosted",
+      question: "danger",
+      about: "worry",
+    });
+  });
+
+  it("asks the hosted model the ordinary question when anything else is beside it", () => {
+    for (const other of ["not-english", "talks-to-reviewer", "sensitive-words", "personal-details"]) {
+      expect(hostedQuestionFor(hold(other, P))).toBe("welfare");
+    }
+    expect(hostedQuestionFor(hold("worrying", "sensitive-words", P))).toBe("welfare");
+    // Nothing changes without a put-down report
+    expect(hostedQuestionFor(hold("unkind"))).toBe("danger");
+    expect(hostedQuestionFor(hold("personal-details"))).toBe("welfare");
+    expect(hostedQuestionFor({ outcome: "pass" })).toBe("welfare");
+  });
+
+  it("asks each hosted worry step the question it should", () => {
+    // A split on a put-down report alone: the stricter question
+    expect(decide(allIn({ welfare: { first: "yes", second: "no" } }))).toMatchObject({ step: "ask-hosted", question: "danger", about: "worry" });
+    // Both worried with personal details beside it: the ordinary one
+    const both = decide(allIn({ rules: hold("personal-details", P), welfare: { first: "yes", second: "yes" } }));
+    expect(both).toMatchObject({ step: "ask-hosted", question: "welfare", about: "worry" });
+  });
+
+  it("the hosted model's \"no\" to its stricter question: a held card, never kind words", () => {
+    expect(decide(allIn({ welfare: { first: "yes", second: "no" }, hosted: hosted("no") }))).toEqual(HELD);
+    expect(decide(allIn({ rules: hold("unkind", P), welfare: { first: "yes", second: "no" }, hosted: hosted("no") }))).toEqual(HELD);
   });
 
   it("stays a worry on the paths that send a worry back with kind words today", () => {

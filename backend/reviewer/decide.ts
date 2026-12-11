@@ -204,6 +204,20 @@ export const welfareQuestion = (rules: RuleOutcome): WelfareQuestion => {
   return reasons.length > 0 && reasons.every((reason) => RUDE.has(reason)) ? "danger" : "welfare";
 };
 
+// The hosted model's question when the local models split on a worry: the
+// local models' question, except for a child's report of a put-down ("She
+// told me I was stupid."), with nothing else beside it but rude words: the
+// stricter question (serious or immediate danger), so a sibling's one-off
+// teasing isn't "needs you now". Both local models keep the ordinary
+// question, so both worrying is still a worry, and a report the hosted
+// model clears still reaches the teacher as a card (the owner's choice,
+// option b, Dec 11: tasks/stage4-gentler-put-down-question-plan.md)
+export const hostedQuestionFor = (rules: RuleOutcome): WelfareQuestion => {
+  const reasons = reasonsOf(rules);
+  const putDown = reasons.includes("put-down-report") && reasons.every((reason) => reason === "put-down-report" || RUDE.has(reason));
+  return putDown ? "danger" : welfareQuestion(rules);
+};
+
 // Step 3: the certain reasons, in order; null when there are none. The
 // writing checks' tip isn't one of them: it waits for step 6.
 const certainTip = ({ rules }: Facts): TipId | null => {
@@ -306,6 +320,7 @@ const decideSteps = (given: Facts): Step => {
   const { rules, undone, safety, welfare = {}, checklist, second, hosted, failedTries = {} } = facts;
   const reasons: string[] = reasonsOf(rules);
   const question = welfareQuestion(rules);
+  const hostedQuestion = hostedQuestionFor(rules);
 
   if (undone) return { step: "teacher", because: "undone" };
   // A reason added to the rules later, that this doesn't know what to do
@@ -392,7 +407,7 @@ const decideSteps = (given: Facts): Step => {
     if (personal) {
       if (hosted) return { step: "send-back", tip: "privateDetails" };
       if ((facts.worryWaitedMs ?? 0) >= WORRY_WAIT_MS) return unconfirmed();
-      return { step: "ask-hosted", question, about: "worry", redact: true };
+      return { step: "ask-hosted", question: hostedQuestion, about: "worry", redact: true };
     }
     // Unkind about someone named ("Lucas", "Chloe's"), not the child
     // themselves ("I'm so ugly, nobody likes me" is a worry, never a tip)
@@ -452,7 +467,9 @@ const decideSteps = (given: Facts): Step => {
     // the details themselves (its privacy category) or something worse
     // ("text me and I'll send pics"), so the hosted model is asked, with
     // the contact details hidden
-    return personal ? { step: "ask-hosted", question, about: "worry", redact: true } : { step: "ask-hosted", question, about: "worry" };
+    return personal
+      ? { step: "ask-hosted", question: hostedQuestion, about: "worry", redact: true }
+      : { step: "ask-hosted", question: hostedQuestion, about: "worry" };
   }
 
   // 3. Certain reasons to send it back

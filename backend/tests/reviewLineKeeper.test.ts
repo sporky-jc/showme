@@ -6,6 +6,7 @@ import { questionVersion } from "../reviewer/asks.js";
 import { WORRY_WAIT_MS } from "../reviewer/decide.js";
 import { FILL_PAGE, fillLine, keepLine, stepLine } from "../reviewer/line.js";
 import { createSentence, createUser } from "./helpers.js";
+import { CLOUDFLARE_WELFARE_MODEL } from "../reviewer/providers/cloudflare.js";
 
 // The line keeper (tasks/scribbles-worker-spec.md, T11, first part). Made-up
 // sentences only.
@@ -25,6 +26,12 @@ const lineOf = async (sentence: { _id: Types.ObjectId }) => (await ReviewLine.fi
 const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "checklist" | "realRisk" | "teasing", value: unknown, model: string = MODELS[reader]) => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader, question, model, questionVersion: questionVersion(question), answer: value });
+};
+
+// The hosted model's answer, as hosted.ts saves it
+const hostedSays = async (sentence: { _id: Types.ObjectId; show: string }, question: "welfare" | "danger", value: "yes" | "no") => {
+  const line = await lineOf(sentence);
+  return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader: "hosted", question, model: CLOUDFLARE_WELFARE_MODEL, questionVersion: questionVersion(question), answer: value });
 };
 
 describe("putting sentences in line", () => {
@@ -117,6 +124,50 @@ describe("stepping a version", () => {
     expect(waiting.needs).toEqual([{ reader: "hosted", question: "welfare" }]);
     expect(waiting.worryRaisedAt).toEqual(now);
     expect(await stepLine(_id, { now: new Date(now.getTime() + WORRY_WAIT_MS) })).toEqual({ step: "send-back", tip: "readAloud", teacher: "worry" });
+  });
+
+  it("asks the hosted model its stricter question about a child's report of a put-down, and reads that answer (tasks/stage4-gentler-put-down-question-plan.md)", async () => {
+    const sentence = await sentenceSaying("My sister said I was dumb for picking the blue one.");
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "yes");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    await answer(sentence, "second", "checklist", CHECKLIST_OK);
+    const now = new Date("2026-11-27T10:00:00Z");
+    expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "danger", about: "worry" });
+    expect((await lineOf(sentence)).needs).toEqual([{ reader: "hosted", question: "danger" }]);
+    // An older "no" to the ordinary question isn't read: it's asked again
+    await hostedSays(sentence, "welfare", "no");
+    expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "danger", about: "worry" });
+    await hostedSays(sentence, "danger", "no");
+    expect(await stepLine(_id, { now })).toEqual({ step: "teacher", because: "put-down-report" });
+  });
+
+  it("keeps a hosted \"yes\" to the ordinary question saved before the change: still a worry", async () => {
+    const sentence = await sentenceSaying("My brother called me dumb when I lost at Uno.");
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "yes");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    await answer(sentence, "second", "checklist", CHECKLIST_OK);
+    await hostedSays(sentence, "welfare", "yes");
+    expect(await stepLine(_id, { now: new Date("2026-11-27T10:00:00Z") })).toEqual({ step: "teacher", because: "worry" });
+  });
+
+  it("still reads the ordinary question's hosted answer for any other split worry", async () => {
+    const sentence = await sentenceSaying();
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "yes");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    await hostedSays(sentence, "welfare", "yes");
+    expect(await stepLine(_id, { now: new Date("2026-11-27T10:00:00Z") })).toEqual({ step: "teacher", because: "worry" });
   });
 
   it("asks both models the narrower question when both worry and nothing else did, then clears it with a record", async () => {

@@ -146,6 +146,17 @@ describe("asking the hosted model", () => {
     expect(await stepLine(lineId)).toEqual({ step: "teacher", because: "worry" });
   });
 
+  it("asks its stricter question about a child's report of a put-down, and saves the answer under it (tasks/stage4-gentler-put-down-question-plan.md)", async () => {
+    const { lineId } = await inLine("My brother called me dumb when I lost at Uno.", { firstWelfare: "yes", secondChecklist: CHECKLIST_OK });
+    expect((await ReviewLine.findById(lineId).lean())?.needs).toEqual([{ reader: "hosted", question: "danger" }]);
+    const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, saved: 1 });
+    expect(sent(fetchMock)).toContain("serious or immediate danger");
+    const saved = (await ReviewLine.findById(lineId).lean())?.answers.filter((a) => a.reader === "hosted");
+    expect(saved?.map((a) => a.question)).toEqual(["danger"]);
+    expect(await stepLine(lineId)).toEqual({ step: "teacher", because: "put-down-report" });
+  });
+
   it("hides a surname in what it sends, whatever word comes before the name", async () => {
     await inLine("Yesterday Emma Johnson pushed me in the hall.", { safety: "unsafe" });
     const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });

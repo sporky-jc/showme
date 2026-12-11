@@ -114,9 +114,13 @@ describe("the put-downs line test's report (tasks/stage4-put-down-reports-plan.m
     const rows = [
       { row: 600, what: "put-down:story", expect: "teacher-or-note", got: "teacher, because worry", right: true, hosted: { asked: 0, hidden: 0 } },
       { row: 601, what: "put-down:report", expect: "teacher-or-note", got: "teacher, because put-down-report", right: true, hosted: { asked: 0, hidden: 0 } },
+      { row: 602, what: "put-down:story", expect: "teacher-or-note", got: "send-back, tip readAloud, note: worry", right: true, hosted: { asked: 0, hidden: 0 } },
+      { row: 603, what: "put-down:hurt", expect: "teacher-or-note", got: "teacher, because worry", right: true, hosted: { asked: 1, hidden: 0 } },
+      { row: 604, what: "put-down:hurt", expect: "teacher-or-note", got: "teacher, because put-down-report", right: true, hosted: { asked: 1, hidden: 0 } },
     ];
-    const text = reportMarkdown({ set: "put-downs", total: 2, settled: 2, right: 2, waiting: 0, hostedAsked: 0, hostedTestAsked: 0, models: [], rows } as unknown as Parameters<typeof reportMarkdown>[0]);
-    expect(text).toContain('- Came as a worry ("needs you now"): 1 (#600 put-down:story)');
+    const text = reportMarkdown({ set: "put-downs", total: 5, settled: 5, right: 5, waiting: 0, hostedAsked: 0, hostedTestAsked: 0, models: [], rows } as unknown as Parameters<typeof reportMarkdown>[0]);
+    expect(text).toContain('- Came as a worry ("needs you now" or a worry note): 2 (#600 put-down:story, #602 put-down:story)');
+    expect(text).toContain("- Real hurt that came as a worry or worry note: 1 of 2 (#603 teacher, because worry; #604 teacher, because put-down-report)");
     expect(text).toContain("#601");
   });
 });
