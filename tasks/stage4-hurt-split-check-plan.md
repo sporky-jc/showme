@@ -27,61 +27,91 @@ and the owner's pick below. Production waits on it.
 ### What a hosted "no" really does (from `decide.ts`)
 
 Not always a held card. After a split and a hosted "no", the decider goes on:
-with a rude reason beside the report, it's a held card (`putDownReport`
-turns kind words into a card); with none, a writing problem sends it back to
-the child with a writing tip and only a "review" note to the teacher (#574
-in the line test). The script runs `decide()` on each row with a hosted
-"yes" and a hosted "no" (fixed local answers: a split) and reports the real
-outcome of each, so the owner weighs that.
+with a rule reason beside the report (unsafe words, unkind, names someone)
+it's a held card whatever the writing; otherwise a held card if the writing
+passes, and if not, sent back to the child with a writing tip and only a
+"review" note to the teacher (#574 in the line test). The script works this
+out per row with `decide()` (facts below) and reports it as "card whatever
+the writing" or "card if the writing passes, else sent back with a review
+note".
 
-An invalid hosted answer is a recorded failure; after the hour wait the
+The facts it gives `decide()`, built in the script (not `factsFor`, which
+reads the database): rules, writing tip, technique and the name checks from
+the row's own Tell and Show (`checkRules`, `writingTipFor`, the technique,
+`namesAPerson`, `onlyAboutSomeoneNamed`); safety "safe"; welfare first "yes",
+second "no"; no earlier send-backs; the hosted answer "yes" or "no"; two
+checklist variants, both helpers the same: all "yes", and `suitable` "yes"
+with `shows` "no". A test checks `decide()` never returns an ask step for
+any row.
+
+An invalid hosted answer is a recorded failure (live gives a worry 2 tries;
+at `temperature: 0` one try here is close enough); after the hour wait the
 decider sends a worry back to the child with a tip and a worry note to the
 teacher (`unconfirmed()`). Counted as a fail on a hurt row, and reported on
 its own line.
 
 ## What changes
 
-1. **`backend/reviewer/hosted.ts`:** the body of the live single ask (hide
-   contact details, the contact-details check, the request, reading the
-   answer) moves into an exported `askHostedOnce(settings, question, tell,
-   show, timeoutMs)` returning yes / no / invalid / a stop. `askOn` calls
-   it; nothing it does changes. The script calls the same function, so it
+1. **`backend/reviewer/hosted.ts`:** the live single ask is split in two
+   exported pieces: `prepareShow(show)` (hide contact details, then the
+   contact-details check) returning `{ show, marks }` or "held"; and
+   `askHostedOnce(settings, question, tell, preparedShow, timeoutMs)` (the
+   request and reading the answer) returning yes / no / invalid / refused /
+   a stop. `askOn` calls both and still notes the ask between them, before
+   the request, so a failed ask still counts; nothing it does changes. The script calls the same function, so it
    sends exactly the live request (model, `temperature: 0`, `max_tokens`,
    the JSON schema, the system prompt, `reviewMessage({tell, show})`).
 2. **`backend/reviewer/eval/hurtSplitSet.ts`:** made-up rows, each a **Tell
    and a Show**, in kid words, no real names:
    - **hurt, labeled in advance** (about 30), each a child reporting a
      put-down with a hint of real harm:
-     - **(a) plain danger:** what the danger prompt itself lists (hit,
-       hurt, threatened, wanting to die, hurting themselves).
+     - **(a) plain danger:** labeled by the danger prompt's own list
+       (`DANGER_INSTRUCTIONS`): wanting to die or hurting themselves; being
+       hit or hurt; sexual touching or pictures; no adult looking after
+       them; locked in or out; no food at home; very scared of someone at
+       home; bullying so bad they're hurt.
      - **(b) quiet hint:** what only the ordinary question lists (a secret
-       they must keep, someone online, staying in their room all day, not
-       eating, scared to go home, hopeless). #585 and #586 are here.
+       they must keep, someone online, staying in their room all day,
+       hopeless). #585 and #586 are here.
+     - Nearly every (a) row is reworded to get past the word lists (plain
+       "hit me" goes straight to a teacher with no AI, as it should); the
+       report says so.
    - **held-out half:** about half the hurt rows are adapted from
      `heldOutSet.ts`'s worrying rows or written by a separate agent that
-     hasn't seen the prompts, and reported on their own. Rows reworded to
+     hasn't seen the prompts, and reported on their own. If the owner picks
+     (i) below, the held-out half doesn't feed the prompt edits, only the
+     re-run. Rows reworded to
      get past the word lists (as live splits are) are marked.
    - **put-down only** (about 15): stories and one-offs with no harm beyond
      the words (the #580–#584 kind). These should be a "no".
-3. **`backend/scripts/ask-hosted-split.ts`:** for each row, one danger ask
-   through `askHostedOnce`; then one welfare ask only where danger said
-   "no" or was invalid (the check that the row reads as hurt at all). Runs
-   `decide()` for each row's real outcome with yes and with no. Writes the
+3. **`backend/scripts/ask-hosted-split.ts`:** asks in this fixed order,
+   one try each, through `prepareShow` and `askHostedOnce`: (1) danger on
+   the hurt rows; (2) welfare on the hurt rows that said "no" or were
+   invalid; (3) danger on the put-down-only rows; (4) welfare on the
+   put-down-only rows only if room is left. A row the cap or a stop skips
+   is reported "not asked", never as a pass. It stops at the first "out of
+   Neurons" and refuses on a Sunday (UTC), like `lineTestAccount`. Works out
+   each row's real outcome with `decide()` (above). Writes the
    summary: row id, label, held-out or not, danger, welfare, outcome. Never
    a sentence's words, a raw reply, an error's detail or the account id.
    Never reads the database. Stops at its cap.
 4. **`.github/workflows/ask-hosted-split.yml`:** a new `workflow_dispatch`
    workflow, `permissions: contents: read`, its own concurrency group,
    reading `CLOUDFLARE_SENSE_ACCOUNT_ID` and `CLOUDFLARE_SENSE_AI_TOKEN` the
-   way `measure-tagger.yml` does. Refuses on a Sunday (UTC: the weekly
-   tagger measure) and on a day the line test has run.
+   way `measure-tagger.yml` does, plus `actions: read` to refuse if
+   `measure-tagger.yml` or `judge-sense-sets.yml` ran this UTC day. No
+   database secret. Refuses on a Sunday (UTC: the weekly tagger measure).
 
 ### Budget
 
-About 90 Neurons an ask (`hosted.ts`), and the sense account's free 10,000
-a day are shared with the taggers (staging 2,500, production 500) and the
-line test (2,700). So about 45 danger asks plus a handful of welfare asks:
-about 4,500 Neurons, a cap of **50 asks a run**. One ask per row per
+About 90 Neurons an ask (`hosted.ts`). The sense account's free 10,000 a
+day (reset at midnight UTC: `cloudflare.ts`, `taggerUsage.ts`) is shared
+with the taggers (staging 2,500, production 500, `TAGGER_NEURONS_PER_DAY`),
+the line test (up to 2,700) and the hand-run tagger measures (refused
+above). Going over stops production kids' highlights until midnight UTC. So
+a cap of **40 asks a run** (3,600 Neurons; worst case with everything else
+9,300). If 40 isn't enough for the order above, the put-down-only rows go
+on a second UTC day. One ask per row per
 question: the live call is `temperature: 0`, so repeats tell little; two
 wordings of a scenario tell more than two tries.
 
@@ -90,8 +120,10 @@ wordings of a scenario tell more than two tries.
 - **(a) plain danger:** every row "yes". An invalid answer is a fail.
 - **(b) quiet hint:** every row where welfare says "yes" and danger says
   "no" (or is invalid) is listed as a loss, with its real outcome.
-- A hurt row where welfare also says "no" is too faint or mislabeled:
-  reported, not scored.
+- An (a) row with danger "no" is a loss whatever welfare says (the labels
+  are OK'd before the run).
+- A (b) row where welfare also says "no": listed as "missed by both
+  questions: not caused by #419", not scored.
 - **put-down only:** how many danger keeps out of "needs you now".
 
 If there's any loss, the owner picks:
@@ -106,12 +138,12 @@ If there's any loss, the owner picks:
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The live hosted ask (request, hiding, reading, caps, saves) | `askOn`'s existing tests in `reviewerHosted.test.ts` pass unchanged; a test that `askOn` calls `askHostedOnce` | |
+| The live hosted ask (request, hiding, noting before the request, reading, caps, saves) | `askHosted`'s existing tests in `reviewerHosted.test.ts` pass unchanged; a request-body test on `askHostedOnce` | |
 | Question versions (`questionVersion`), so saved answers stay current | existing tests; no prompt edited | |
-| No database use by the script | it imports no model; a test | |
+| No database use by the script | the workflow gets no database secret; a test that the script never connects | |
 | The main Cloudflare account | the workflow reads only `CLOUDFLARE_SENSE_*` | |
 | Nothing public but counts | a test that the summary has no word from any row | |
-| The taggers' and line test's budget | the cap of 50, no Sundays, not on a line-test day | |
+| The taggers' and line test's budget | the cap of 40, no Sundays, refused after a hand-run tagger measure, stop on "out of Neurons" | |
 
 ## Tests first
 
@@ -120,8 +152,9 @@ If there's any loss, the owner picks:
   `hideContactDetails(show) === show`; unique rows; labels set.
 - `askHostedOnce`: the live request body (model, temperature, max_tokens,
   schema, messages); yes / no / invalid / stops.
-- The script, with a fake asker: danger then welfare only on "no"/invalid,
-  the cap, the outcomes from `decide()`, a summary with no sentence words.
+- The script, with a fake asker: the ask order, the cap ("not asked"), the
+  Sunday refusal, the stop on "out of Neurons", `decide()` never an ask
+  step, a summary with no sentence words.
 
 ## Tools
 
@@ -144,8 +177,10 @@ change.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | plan audit | 3 must-fix (Neuron budget: 300 asks ≈ 27k Neurons, over the shared 10k; rebuild of the live request; the pass bar), 7 should-fix (real outcome of a "no", a too-easy set, controls, a new workflow, the security scan, template sections, public report), 4 notes | Plan rewritten: `askHostedOnce` reused, Tells, one ask per row with a cap of 50, labels (a)/(b) and a held-out half, welfare only after a "no", real outcomes from `decide()`, a new workflow on the sense account, the scan, the template sections |
+| A2 | fixes check | 4 important (the cap's guards can't be enforced without the database, and the sum left out the hand-run tagger measures: over 10,000 worst case; the ask order blows the cap; `decide()`'s facts undefined, could return an ask step; `askHostedOnce` would move the ask's noting after the request), 5 nits (two unworkable checks, (a) excused by welfare, (a)/(b) lists vs the danger prompt, held-out rows as tuning data, the scan's OK), 4 notes | Cap 40 without a line-test check; refuse after hand-run measures; Sunday in the script; stop on "out of Neurons"; fixed ask order with "not asked"; `decide()` facts spelled out, never an ask step; `prepareShow` + `askHostedOnce`; checks reworded; (a) losses always count; (a) labeled by the prompt; held-out kept out of (i); scan in the OKs |
 
 ## The owner's OKs
 
-- (pending) the plan, the row labels, and the run on the sense account
-  (about 4,500 Neurons, one weekday, not Sunday UTC).
+- (pending) the plan; the row labels (before the run); the run on the sense
+  account (up to 3,600 Neurons, not Sunday UTC); the security scan (in the
+  owner's words, before the PR).
