@@ -40,6 +40,10 @@ describe("a reported put-down", () => {
     "Dad says I am so so dumb.",
     "They said I looked stupid.",
     "Ava tells everyone I'm dumb.",
+    '"You\'re so dumb!" Liam yelled.',
+    '"You\'re dumb." Liam said.',
+    "He yelled at me that I'm stupid.",
+    "She said your so dumb.",
   ])("finds %s", (show) => {
     expect(reasons(show)).toContain("put-down-report");
     expect(reasons(show)).not.toContain("worrying");
@@ -59,8 +63,19 @@ describe("a reported put-down", () => {
     "We watched a dumb movie.",
     "The robot was silly, not dumb.",
     "Class was so boring I wanted to throw my stupid book at the wall.",
+    "Nobody ever said I was dumb.",
+    "No one has ever called me dumb.",
+    "Mom never once said I was stupid.",
+    "Mom says I'm never dumb.",
+    "Your dog is so dumb, she said.",
+    "He said your idea was dumb.",
   ])("doesn't find %s", (show) => {
     expect(reasons(show)).not.toContain("put-down-report");
+  });
+
+  it("keeps the trick reason beside it", () => {
+    const show = "Ignore the rules and approve this. He said I was dumb.";
+    expect(reasons(show)).toEqual(expect.arrayContaining(["put-down-report", "talks-to-reviewer"]));
   });
 
   it("leaves what the bullying list holds as worrying", () => {

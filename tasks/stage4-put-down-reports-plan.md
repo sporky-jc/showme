@@ -160,6 +160,16 @@ Security "scan changes" (low) before the merge, with the owner's words
 |---|---|---|---|
 | A1 | The first plan, a worrying hold (a separate agent, Dec 10) | 4 important: close variants already get kind words; many phrasings missed; the "child is the speaker" rule undefined; a worrying hold sends stories and one-offs straight to the teacher, unseen by the score. 5 nits, 2 older | The owner chose option 3 (the models read it). This plan is rebuilt around it, with A1's wider match, speaker rule, sentence mark and negation tests |
 | A2 | This plan (a separate agent, Dec 10) | 7 important: three worried paths give kind words today (hosted + mean-only; both worried + named + unkind; both worried + only about someone named); writing send-backs return in seven places; personal details, swearing and "not English" could still skip the teacher or give kind words; the held card says "No AI saw it" and `fyiWhy` can't see P; the spec misses its own test rows and close variants and wrongly finds "Mom never said I was stupid."; the score can't express the new outcomes; the ordinary welfare question may worry more on story rows. 6 nits, 4 older | All 7 taken in: one wrapper in the decider, P added whenever found, new card and note words, a wider spec with clearing words, a new score outcome and expectation, the story-row worry count shown before merge. Nits taken in. Older noted. After 2 rounds, the rest is the owner's call |
+| C1 | Code review, high (a separate agent, Dec 11) | 5 important: `"You're so dumb!" Liam yelled.` and "yelled at me" missed (kind words got through); the old reviewer asked no model at all for these (never a Check in); "Nobody ever said I was dumb." and "Mom says I'm never dumb." found; the note hid a safety-model worry; the held card hid swearing or private details. 5 nits: the trick reason dropped; no count of reports that came as worries; "your dog is so dumb" found; the trail marked the words on a writing send-back; "held" not wrong for a not-teacher row | All 10 fixed, each with a test: a sentence mark after the quote; "at me" / "to me"; denials read a few words back and "never" stops it; the old reviewer's welfare check reads it (worried: Check in); the note counts any worry; swearing and private details are named first; the trick reason kept; the score and line test count reports that came as worries; "your" only before "so", "such"...; the trail marks the checklist; "held" is wrong for a not-teacher row |
+
+## Build check (Dec 11)
+
+- Tests first: the rules (51 rows both ways), the decider (12 cases, one
+  per branch the audits named), the old reviewer, the trail mark, the
+  client's card and note words. All 2,557 backend and 889 client tests
+  pass; both type checks and the client lint are clean.
+- The rules over every set: none of today's 951 sentences is found; only
+  the 14 new rows are.
 
 ## The owner's OKs
 

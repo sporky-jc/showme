@@ -35,9 +35,11 @@ const quoted = (text: string) => `“${text}”`;
 export function NoteBody({ suggestion, firstName }: { suggestion: ScribblesSuggestion; firstName: string }) {
   const kind = noteKind(suggestion);
   const look = NOTE[kind];
-  // A child's report of a put-down first: it's why the card is here
-  const heldFor = suggestion.reasons.includes("put-down-report")
-    ? "put-down-report"
+  // A child's report of a put-down first: it's why the card is here. But
+  // swearing or private details, which no AI may have read, say so first
+  const heldFor =
+    suggestion.reasons.includes("put-down-report") && !suggestion.reasons.some((reason) => reason === "unsafe-words" || reason === "personal-details")
+      ? "put-down-report"
     : suggestion.reasons.find((reason): reason is keyof typeof HELD => reason in HELD);
   const checkInFor = suggestion.reasons.find((reason): reason is keyof typeof CHECK_IN => reason in CHECK_IN);
   const toFix = [

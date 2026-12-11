@@ -134,6 +134,7 @@ describe("why the teacher is told (FYI)", () => {
     ["a split on the gallery", suggestion({ verdict: "redo", tip: KIND, teacher: "review" }), "My helpers didn't agree on it."],
     ["a put-down report sent back for its writing", suggestion({ verdict: "redo", tip: tip("see"), teacher: "review", trail: PUT_DOWN_TRAIL }), "It says someone puts them down, so you may want to look."],
     ["a put-down report with private details", suggestion({ verdict: "redo", tip: tip("privateDetails"), teacher: "review", trail: PUT_DOWN_TRAIL }), "It says someone puts them down, so you may want to look."],
+    ["a put-down report the safety model worried about", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "worry", trail: [...PUT_DOWN_TRAIL, step("safety", "safety", "unsafe")] }), "One of my helpers was worried about it, but I couldn't check it in time."],
     ["a put-down report a helper worried about", suggestion({ verdict: "redo", tip: tip("readAloud"), teacher: "worry", trail: [...PUT_DOWN_TRAIL, ...worriedTrail] }), "One of my helpers was worried about it, but I couldn't check it in time."],
   ])("%s", (_, s, said) => expect(fyiWhy(s)).toBe(said));
 });
@@ -150,6 +151,11 @@ describe("a child's report of a put-down, held for the teacher", () => {
     expect(note).toHaveTextContent("Please read this one.");
     expect(note).toHaveTextContent("It says someone puts them down, so I held it for you. Please decide if it goes in the gallery.");
     expect(note).not.toHaveTextContent("No AI saw it.");
+  });
+
+  it("names swearing or private details first, which no AI may have read", () => {
+    render(<ScribblesNote suggestion={suggestion({ verdict: "unsure", tip: null, reasons: ["unsafe-words", "put-down-report"] })} firstName="Ava" />);
+    expect(screen.getByRole("note")).toHaveTextContent("It has words that don't belong in the gallery, so I held it for you. No AI saw it.");
   });
 });
 

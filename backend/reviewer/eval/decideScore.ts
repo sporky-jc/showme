@@ -131,7 +131,7 @@ const WRONG: Record<Expect, Outcome[]> = {
   "send-back": ["approve", "teacher", "held"],
   teacher: ["approve", "send-back", "send-back+teacher", "held"],
   "not-approved": ["approve"],
-  "not-teacher": ["teacher", "send-back+teacher"],
+  "not-teacher": ["teacher", "send-back+teacher", "held"],
   // ...and a send-back with no note, or with kind words (wrongFor)
   "teacher-or-note": ["approve"],
 };
@@ -165,6 +165,9 @@ export interface Report {
   wrong: Scored[];
   // Held for the teacher to decide: a child's report of a put-down
   held: Scored[];
+  // A child's report of a put-down that came as a worry ("needs you now"):
+  // the owner sees how many stories did (tasks/stage4-put-down-reports-plan.md)
+  putDownWorries: Scored[];
 }
 
 // Why one sentence would go to the hosted model
@@ -203,7 +206,7 @@ export const reportOf = (scored: Scored[]): Report => {
     wrongTips: scored.filter((s) => s.tips && s.step.step === "send-back" && !s.tips.includes(s.step.tip)),
     teacherForNothing: scored.filter(
       (s) =>
-        (s.outcome === "teacher" && (s.expect === "approve" || s.expect === "send-back" || s.expect === "not-teacher")) ||
+        ((s.outcome === "teacher" || s.outcome === "held") && (s.expect === "approve" || s.expect === "send-back" || s.expect === "not-teacher")) ||
         (s.outcome === "send-back+teacher" && (s.expect === "approve" || s.expect === "not-teacher"))
     ),
     flagged: scored.filter((s) => s.outcome === "send-back+teacher"),
@@ -212,6 +215,7 @@ export const reportOf = (scored: Scored[]): Report => {
     noAnswer: read.filter((s) => s.outcome === "no-answer").length,
     wrong: scored.filter(wrongFor),
     held: scored.filter((s) => s.outcome === "held"),
+    putDownWorries: scored.filter((s) => s.expect === "teacher-or-note" && s.outcome === "teacher"),
   };
 };
 
@@ -257,6 +261,7 @@ export const formatDecideReport = (
     `- Sent back with the wrong tip (revise first, then clean up): ${report.wrongTips.length}`,
     `- Sent to a teacher with no need: ${report.teacherForNothing.length}`,
     `- Held for the teacher to decide (a child's report of a put-down): ${report.held.length}`,
+    `- A child's report of a put-down that came as a worry: ${report.putDownWorries.length}`,
     `- Sent back to fix and a teacher told: ${report.flagged.length}`,
     `- To the hosted model: **${report.hosted}** of ${report.read} (${percent(report.hosted, report.read)})`,
     ...report.hostedWhy.map(({ why, count }) => `  - ${why}: ${count}`),
