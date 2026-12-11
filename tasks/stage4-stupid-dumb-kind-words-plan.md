@@ -116,7 +116,7 @@ merge, the h184-shaped row in a line test on staging.
 | A model that keeps failing, nobody worried: a rules redo keeps its tip (copies, trick, unkind-word) | Decider unit test | |
 | The models are still asked for these sentences (`readByModels` true) | Unit test | |
 | The old reviewer's redo path: `kindWords`, safety and welfare still checked | `reviewer.test.ts` | |
-| A child reporting a put-down ("Mom called me dumb.", "She told me I was stupid.", "Everyone says I'm dumb.") | Pinned by tests at whatever the owner chooses (see below) | |
+| A child reporting a put-down ("Mom called me dumb.", "She told me I was stupid.", "Everyone says I'm dumb.", the 14 put-down rows of the decide set) keeps `put-down-report` and never gets `unkind-word` | Unit tests; the rules diff over every set | |
 | Word forms: "dumb-dumb", "stupid-head", "stuuupid", "stup1d", "STUPID", "Stupidity" caught; "dumbbell", "dumbfounded", "Dumbo" not | Unit tests | |
 | Held-out rows stay out of tests | Read the diff | |
 | Every backend test passes | `npm test` in `backend` | |
@@ -142,6 +142,7 @@ the owner's words (`backend/reviewer` is the reviewer's safety checks).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | The plan (a separate agent, Dec 10) | 3 important: a one-helper worry that can't be checked would reach the teacher as "unkind about someone"; a child reporting a put-down ("Mom called me dumb.") would be told to use kind words (the bullying list has "called me stupid" but not these); the word match must split at hyphens. 6 nits: the old reviewer's redo path; the gallery count; "struck dumb"; the list belongs in `words.ts`; the trail's reason mark; self-talk. 2 older: a failing model drops the rules' tip; "My brother is so dumb." isn't caught as unkind about someone | Important 1 and 3 taken in (`fyiWhy`, both word readings). Important 2 is the owner's call (below). Nits 4, 6, 7 taken in; 5, 8, 9 noted for the owner. Older 10 fixed here (one line, it affects this tip); 11 noted |
+| A2 | Round 2 (a separate agent, Dec 11), after #417 landed | | |
 
 ### The owner's call on A1, 2 (a child reporting a put-down)
 
@@ -153,8 +154,11 @@ the owner's words (`backend/reviewer` is the reviewer's safety checks).
   child ("called me", "told me I was", "says I'm"), and the sentence goes
   on as today.
 
-The owner chose **a** (Dec 10): the bullying-list PR lands first
-(`tasks/stage4-put-down-reports-plan.md`), then this one.
+The owner chose **a** (Dec 10), then option 3 of its plan: #417
+(`tasks/stage4-put-down-reports-plan.md`, merged Dec 10) holds a child's
+report of a put-down with `put-down-report`, read by the models and never
+sent back with kind words. A hold returns before this change's redo, so a
+reported put-down never reaches it.
 
 ## The owner's OKs
 
