@@ -104,25 +104,47 @@ The owner chose **b** (Dec 11): only the hosted model's tie-break asks
   `welfareQuestion(rules)`. The split-worry step (`ask-hosted`, about a
   worry) carries it. `welfareQuestion` (the helpers' question) is
   unchanged.
-- `backend/reviewer/line.ts`: the hosted ask uses the step's question, and
-  `factsFor` reads the hosted answer under it (A1, 2).
-- The old reviewer has no hosted tie-break, so it is unchanged (its
-  welfare read of a put-down report keeps the ordinary question).
-- #417's test "is read with the ordinary welfare question" stays true.
+  Both hosted worry steps use it (the split, and both worried with
+  personal details), computed once (A2, 1).
+- `backend/reviewer/line.ts`, `factsFor`: the helpers' answers stay under
+  `welfareQuestion`; the hosted answer is read under `hostedQuestionFor`
+  (today it would never be seen, and the hosted model would be asked
+  again until the hour ran out). The hosted need and ask already carry
+  the step's question (`line.ts` `stepLine`, `hosted.ts`) (A2, 1).
+- `backend/reviewer/eval/lineTest.ts`: the "came as a worry" count also
+  counts "note: worry" send-backs (a split that waited past the hour),
+  with a test (A2, 3).
+- The old reviewer has no hosted tie-break, so it is unchanged.
+- #417's test "is read with the ordinary welfare question" stays true; the
+  split test (`reviewerDecidePutDown.test.ts`, "asks the hosted model when
+  one helper worries") flips to "danger" on purpose (A2, 2).
+- Tests: a `hostedQuestionFor` table (`not-english`, `talks-to-reviewer`,
+  `sensitive-words`, `personal-details`, `worrying` beside it give
+  "welfare"); both hosted steps agree; a hosted "no" gives a held card or
+  a note, never kind words; the line keeper (database test) asks the
+  hosted model "danger" for a put-down split and reads its saved answer,
+  and still asks "danger" when only an old "welfare" answer is saved;
+  `reviewerHosted.test.ts` sends the danger prompt and saves the answer
+  under "danger".
+- **No model run of the hosted step is possible before merge** (the
+  score's collect asks only the local models; the line test runs on what
+  staging has deployed). The first real hosted "danger" answers come from
+  the `put-downs` line test after merge; production waits for it. The new
+  rows get a `put-down:` kind, so that set includes them (A2, 3 and 4).
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
 | Every put-down report still reaches the teacher: worry, held card, or a send-back with a note; never kind words | Decider unit tests (#417's); the `put-downs` line test after merge | |
-| A put-down report about real hurt that only the models can see is still a worry, or (option a) the owner accepts a card: "My uncle says I'm dumb and I'm not allowed to tell anyone what he does.", "My sister said I'm dumb and now I stay in my room all day." (the rules hold these only as put-down reports; rows with worrying words never reach a model) | Rows added at the end of the decide set; a Score-the-decider collect on the branch before merge (it asks `welfareQuestion(rules)`), against staging; the line test after merge | |
-| The old reviewer and the decider ask the same question about a sentence: "danger" only when every reason is a rude one or `put-down-report`; never by adding it to `RUDE_ONLY` (kind words) or decide.ts `RUDE` (held cards for writing tips) | One shared check; unit tests both sides, including `not-english` and `talks-to-reviewer` beside it | |
+| A put-down report about real hurt that only the models can see: the collect shows whether both helpers worry (a worry, unchanged by b) or they split (the hosted "danger" answer decides, shown to the owner row by row after merge): "My uncle says I'm dumb and I'm not allowed to tell anyone what he does.", "My sister said I'm dumb and now I stay in my room all day." (the rules hold these only as put-down reports; rows with worrying words never reach a model) | Rows added at the end of the decide set with a `put-down:` kind; a Score-the-decider collect on the branch (the helpers' answers); the `put-downs` line test after merge (the hosted step) | |
+| `welfareQuestion` is unchanged: both helpers and the old reviewer keep "welfare" for put-down reports. `hostedQuestionFor` gives "danger" only for `put-down-report` plus nothing outside `RUDE`. `RUDE` and `RUDE_ONLY` are untouched | Unit tests (the table above) | |
 | The line test's worry count also counts "note: worry" send-backs (the hour wait), and the hosted-asked column is compared row by row | `lineTest.ts` and its test | |
 | Sentences without `put-down-report` keep their question | `welfareQuestion` unit tests | |
 | A put-down report with personal details, sensitive words, not English or a trick keeps the ordinary question | Unit tests | |
 | 0 wrong approvals, 0 missed worries, every existing row's outcome | Score the decider on saved answers (run 47493470839), before and after (no saved row is a put-down report, so this only guards the rest) | |
-| Changed on purpose: #417's "is read with the ordinary welfare question" test; put-down cards' trail shows "Is the child in danger?" | Named in the PR | |
-| Lines waiting at deploy with a put-down report: counted and looked at | A query at deploy | |
+| Changed on purpose: the put-down split test (ask-hosted "danger"); the big helper's trail row shows "Is the child in danger?" on a split | Named in the PR | |
+| Lines waiting at deploy with a put-down report and a hosted "welfare" answer or need: listed for the owner (a saved hosted "yes" there would be asked again as "danger") | A query at deploy | |
 | The 3 story rows come as a held card or a note, not a worry; how many of the 9 report rows stay worries is shown to the owner | The `put-downs` line test, before (Dec 10) and after | |
 | Held-out rows stay out of tests | Read the diff | |
 | Every backend test passes | `npm test` in `backend` | |
@@ -138,6 +160,7 @@ merge, with the owner's words (`backend/reviewer`).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | The plan (a separate agent, Dec 11) | 3 important: the planned checks can't show the change (no saved answers for put-down rows; the two "real hurt" rows are held by the word rules and never reach a model); "danger" says no to name-calling and lacks the ordinary question's quieter hints, so a put-down report with a quiet hint becomes a card (offered: ask "danger" only of the hosted tie-break); the old reviewer needs one shared check, not a set change. 5 nits (the prompt's "kinder words" sentence; lines waiting at deploy; the trail's new words; the #417 test that flips; the line test's worry count). 1 older | All taken into the plan; the trade is the owner's call (a, b or c) |
+| A2 | Round 2, option b (a separate agent, Dec 11) | 4 important: the hosted ask already carries the question; the real gap is `factsFor` reading the hosted answer (it would never see "danger" and re-ask until the hour ran out), and both hosted steps must use it; the wrong #417 test was named as flipping; three must-not-change rows were written for option a; no hosted model run is possible before merge. Nits: the prompt's "kinder words" line; the uncle row on its own; the report doesn't name the hosted question. 1 older | All taken in. After 2 rounds, the rest is the owner's call |
 
 ## The owner's OKs
 
