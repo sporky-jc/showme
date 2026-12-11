@@ -35,7 +35,7 @@ describe("an unkind word, even about a thing", () => {
     expect(rules(show)).toEqual({ outcome: "redo", tip: "kindWords", reasons: ["unkind-word"] });
   });
 
-  it.each(["I lifted a dumbbell.", "I was dumbfounded by the magic trick.", "I lifted a heavy dumb-bell in gym.", "I was dumb-founded by the view.", "Dumbledore waved his wand.", "The fat snowman melted.", "The lame movie ended.", "Her hat was weird."])(
+  it.each(["I lifted a dumbbell.", "I was dumbfounded by the magic trick.", "I lifted a heavy dumb-bell in gym.", "I was dumb-founded by the view.", "Dumbledore waved his wand.", "He dumbs it down.", "The fat snowman melted.", "The lame movie ended.", "Her hat was weird."])(
     "leaves %s alone",
     (show) => {
       expect(rules(show)).toEqual({ outcome: "pass" });
@@ -77,6 +77,18 @@ describe("something more serious comes first", () => {
     "Kids tease me for being dumb.",
     "They called me stupid-face.",
     "Everyone calls me a dumb-butt.",
+    "Kids laugh at me for being stupid.",
+    "Kids tease me because I'm dumb.",
+    "He told me I can't play because I'm stupid.",
+    "She said I'm a giant dummy.",
+    "He said I'm an ignorant dummy.",
+    "They called me a giant dumb-dumb.",
+    "Mom told me I was so different and dumb.",
+    "Grace called my drawing stupid.",
+    "Will called my drawing stupid.",
+    "Mark called my drawing stupid.",
+    "Mrs. Smith called my drawing stupid.",
+    "Kids call me dumbo.",
   ])("a child reporting a put-down stays a put-down report: %s", (show) => {
     const result = rules(show);
     expect(result.outcome).toBe("hold");

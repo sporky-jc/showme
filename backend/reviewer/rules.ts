@@ -754,12 +754,17 @@ const DENIED = new Set(["never", "nobody", "doesnt", "didnt", "dont", "wont", "c
 // the end of a sentence ("so", "such a", "an", "being", "too")
 // (Also any name made from them, "stupid-face", "dumb-butt", but not
 // "dumbbell" or "Dumbo"; and never after a denial: "wasn't", "didn't")
-const NOT_PUT_DOWNS = new Set(["dumbbell", "dumbbells", "dumbfounded", "dumbo", "dumbledore", "dumbles"]);
+const NOT_PUT_DOWNS = new Set([
+  "dumbbell", "dumbbells", "dumbfounded", "dumbledore", "dumbles", "dumbstruck", "dumbstricken", "dumbwaiter", "dumbwaiters",
+]);
+// "wasn't", "didn't", "isn't" (read as "wasnt"...): a denial, but not
+// "giant" or "different"
+const NOT_CONTRACTED = /^(is|was|are|were|do|does|did|ca|wo|ai|has|have|had|could|would|should|must|need)nt$/;
 const isPutDown = (word: string) =>
   PUT_DOWNS.has(word) || ((word.startsWith("stupid") || word.startsWith("dumb")) && !NOT_PUT_DOWNS.has(word));
 const putDownSoon = (words: string[], from: number, most = 3) => {
   for (let j = from; j <= from + most && j < words.length; j++) {
-    if (words[j] === "$" || words[j] === "not" || words[j] === "never" || DENIED.has(words[j]) || /nt$/.test(words[j])) return false;
+    if (words[j] === "$" || words[j] === "not" || words[j] === "never" || DENIED.has(words[j]) || NOT_CONTRACTED.test(words[j])) return false;
     if (isPutDown(words[j])) return true;
   }
   return false;
@@ -767,15 +772,20 @@ const putDownSoon = (words: string[], from: number, most = 3) => {
 // "my sister", "my little brother": someone else, not the child's thing
 const myPerson = (words: string[], at: number) =>
   isPerson(words[at]) || isFamily(words[at]) || (BEFORE_FAMILY.has(words[at]) && (isPerson(words[at + 1]) || isFamily(words[at + 1])));
-// A person speaking: a person word, "they", "everyone", or a name (not a
-// dictionary word): not "math" or "the robot"
-const aPerson = (word: string | undefined) =>
-  word !== undefined && (isPerson(word) || SOMEONE.has(word) || !inDictionaryLowerCase(word));
-const speakerOf = (words: string[], verb: number) => {
+// A person speaking, not a thing: "the robot", "my bluff", "it" aren't;
+// a bare word is taken for a name ("Grace", "Will", "Mrs. Smith")
+const A_THING_BEFORE = new Set(["the", "a", "an", "my", "this", "that", "his", "her", "our", "their", "your", "its"]);
+const NOT_A_PERSON = new Set(["it", "this", "that", "math", "school", "homework"]);
+const personSpeaks = (words: string[], verb: number) => {
   let k = verb - 1;
   while (k >= 0 && SPEAKER_SKIP_MORE.has(words[k])) k--;
-  return words[k];
+  if ((k < 0 || words[k] === "$") && words[verb - 1] === "will") return true;
+  const speaker = words[k];
+  if (speaker === undefined || NOT_A_PERSON.has(speaker)) return false;
+  if (isPerson(speaker) || isFamily(speaker) || SOMEONE.has(speaker)) return true;
+  return !A_THING_BEFORE.has(words[k - 1] ?? "");
 };
+const BECAUSE = new Set(["because", "cause", "cuz", "since"]);
 // "I'm", "I am", "I was", "I look", or "you're" / "you are" / "your" / "ur"
 // in a quote: how many words the "who" takes, or 0
 const ABOUT_THEM = new Set(["am", "was", "m", "look", "looked", "looks", "sound", "sounded", "sounds", "seem", "seemed"]);
@@ -797,6 +807,8 @@ const SPEAKER_SKIP_MORE = new Set([...SPEAKER_SKIP, "ever", "once", "has", "have
 const someoneElseSays = (words: string[], verb: number) => {
   let k = verb - 1;
   while (k >= 0 && SPEAKER_SKIP_MORE.has(words[k])) k--;
+  // ("Will called me dumb.": "will" opening the sentence is a name)
+  if ((k < 0 || words[k] === "$") && words[verb - 1] === "will") k = verb - 1;
   const speaker = words[k];
   if (speaker === undefined || speaker === "$") return false;
   if (CHILD_SPEAKING.has(speaker)) return false;
@@ -816,7 +828,7 @@ const putDownReport = (text: string) => {
     // About the child's things, by a person: "called my drawing stupid" (not
     // "called my stupid dog inside", "called my little brother stupid")
     if (
-      CALLING.has(verb) && words[v + 1] === "my" && !myPerson(words, v + 2) && aPerson(speakerOf(words, v)) &&
+      CALLING.has(verb) && words[v + 1] === "my" && !myPerson(words, v + 2) && personSpeaks(words, v) &&
       someoneElseSays(words, v) && putDownSoon(words, v + 3, 1)
     ) return true;
     // Their feelings: "makes me feel stupid", "made me feel so dumb"
@@ -831,8 +843,15 @@ const putDownReport = (text: string) => {
     // "said my hat looked dumb", "says my drawing is stupid" (not "said my
     // sister is dumb": someone else)
     if (words[at] === "my" && !myPerson(words, at + 1) && putDownSoon(words, at + 2, 3)) return true;
-    // "teases me for being dumb"
-    if (words[v + 1] === "me" && words[v + 2] === "for" && putDownSoon(words, v + 3, 2)) return true;
+    // "teases me for being dumb", "laugh at me for being stupid"
+    const me = AT_TO.has(words[v + 1]) ? v + 2 : v + 1;
+    if (words[me] === "me" && words[me + 1] === "for" && putDownSoon(words, me + 2, 2)) return true;
+    // "tease me because I'm dumb", "told me I can't play because I'm stupid"
+    for (let j = v + 1; j <= v + 7 && j < words.length && words[j] !== "$"; j++) {
+      if (!BECAUSE.has(words[j])) continue;
+      const why = aboutTheChild(words, j + 1);
+      if (why > 0 && words[j + 1] !== "youre" && putDownSoon(words, j + 1 + why)) return true;
+    }
     const who = aboutTheChild(words, at);
     if (who > 0 && putDownSoon(words, at + who)) return true;
   }
