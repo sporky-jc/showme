@@ -254,13 +254,35 @@ const canonicalWord = (word: string): string[] => {
 // single mark that opens (at the start or after a space, before a letter,
 // not a clipping like 'cause or 'n') or closes (after , . ! ?); dashes made
 // commas. For the quoted put-down pattern only.
-const CLIPPINGS = /^(n'|cause\b|em\b|til\b|bout\b|tis\b|twas\b)/;
-const quoteMarks = (text: string) =>
-  text
-    .replace(/[\u201c\u201d\u201e\u00ab\u00bb\u2033]/g, '"')
-    .replace(/(^|\s)'(?=[a-z])/g, (whole, space: string, at: number, all: string) => (CLIPPINGS.test(all.slice(at + whole.length)) ? whole : `${space}"`))
-    .replace(/([,.!?])'/g, '$1"')
-    .replace(/\s+-\s+|[\u2014\u2013]/g, ", ");
+const CLIPPINGS = /^(n'|cause\b|cuz\b|cos\b|coz\b|em\b|til\b|bout\b|tis\b|twas\b|kay\b|round\b)/;
+const quoteMarks = (text: string) => {
+  // (plain's NFKD has made "″" into "′′")
+  const doubled = text.replace(/[\u201c\u201d\u201e\u00ab\u00bb]|\u2032\u2032/g, '"');
+  // Single marks, in order: one opens a quote, and while it's open, one
+  // after a letter or , . ! ? and before a space, a mark or the end closes it
+  let out = "";
+  let open = false;
+  for (let i = 0; i < doubled.length; i++) {
+    const c = doubled[i];
+    if (c !== "'") {
+      out += c;
+      continue;
+    }
+    const before = doubled[i - 1] ?? " ";
+    const after = doubled[i + 1] ?? " ";
+    if (!open && /\s/.test(before) && /[a-z]/.test(after) && !CLIPPINGS.test(doubled.slice(i + 1))) {
+      out += '"';
+      open = true;
+    } else if (!open && i === 0 && /[a-z]/.test(after) && !CLIPPINGS.test(doubled.slice(i + 1))) {
+      out += '"';
+      open = true;
+    } else if (open && /[a-z,.!?]/.test(before) && /[\s,.!?"]/.test(after)) {
+      out += '"';
+      open = false;
+    } else out += c;
+  }
+  return out.replace(/\s+-\s+|[\u2014\u2013]/g, ", ");
+};
 
 // The plain reading of a text, as a list of words (see above)
 const plainWords = (text: string, { ends = true, marks = false } = {}): string[] => {
@@ -269,7 +291,7 @@ const plainWords = (text: string, { ends = true, marks = false } = {}): string[]
   // made commas); every other check reads without them
   const tokens = marks
     ? quoteMarks(plain(text))
-        .split(/(["，,])|[\s/;:()]+|\.{2,}|…/)
+        .split(/([",])|[\s/;:()]+|\.{2,}|…/)
         .filter(Boolean)
     : plain(text).split(/[\s/,;:()"]+|\.{2,}|…/).filter(Boolean);
   const out: string[] = [];
@@ -282,7 +304,7 @@ const plainWords = (text: string, { ends = true, marks = false } = {}): string[]
     run = "";
   };
   for (const token of tokens) {
-    if (marks && (token === '"' || token === "," || token === "，")) {
+    if (marks && (token === '"' || token === ",")) {
       flush();
       out.push(token === '"' ? '"' : ",");
       continue;
@@ -754,7 +776,8 @@ const bulliedMe = (words: string[], text: string) =>
 // Not when the child is the one speaking ("I always say I'm dumb."), or
 // when it's denied ("Mom never said I was stupid.", "I was not stupid").
 // Read on the plain words, so quote marks and commas aren't seen; it never
-// reads past the end of a sentence.
+// reads past the end of a sentence. (A put-down used as a name in a quote,
+// quotedPutDown below, is read with them, across sentences.)
 const PUT_DOWNS = new Set([
   "stupid", "stupider", "stupidest", "stoopid", "stupit", "dumb", "dumber", "dumbest", "dum",
   "dummy", "dummies", "idiot", "idiots", "stupidly", "stupidity",
@@ -855,8 +878,10 @@ const QUOTE_TAGS = new Set([...SAYING, "asked", "asks", "called", "calls", "mutt
 const LOOSE_TAGS = new Set(["goes", "went", "like"]);
 const NOT_NAME_PUT_DOWNS = new Set(["stupidly", "stupidity"]);
 const ARTICLE_OR_OWNER = new Set(["the", "a", "an", "this", "that", "my", "your", "his", "her", "their", "our"]);
+const BE_THEN = new Set(["so", "such", "a", "an", "too"]);
 const LINKING = new Set([
   "is", "was", "are", "were", "be", "been", "being", "its", "thats", "im", "so", "too", "very", "really", "pretty", "kinda", "it",
+  "how", "of", "super", "totally", "just", "such", "what", "and", "also", "kind", "sort", "sorta", "real", "plain", "extra", "way",
   "look", "looks", "looked", "sound", "sounds", "sounded", "seem", "seems", "seemed", "feel", "feels", "felt", "get", "got",
 ]);
 const THEM = new Set(["him", "her", "them"]);
@@ -869,14 +894,21 @@ const aPerson = (word: string | undefined) => word !== undefined && (THEM.has(wo
 // be stupid"?
 const usedAsName = (w: string[], j: number, from: number, to: number) => {
   if (!isPutDown(w[j]) || NOT_NAME_PUT_DOWNS.has(w[j])) return false;
+  // The words before it in the same part of the quote (back to a comma)
+  let start = j;
+  while (start > from && w[start - 1] !== "," && w[start - 1] !== "$") start--;
+  const part = w.slice(start, j);
+  // "don't be stupid", "stop being so dumb", "don't be an idiot" (only
+  // "so", "such", "a", "an", "too" between)
+  let be = j - 1;
+  while (be > start && BE_THEN.has(w[be])) be--;
+  if ((w[be] === "be" && w[be - 1] === "dont") || (w[be] === "being" && (w[be - 1] === "stop" || w[be - 1] === "quit"))) return true;
+  // Otherwise never denied: "You're not dumb", "I would never call you stupid"
+  if (part.some((word) => word === "not" || word === "never" || DENIED.has(word) || NOT_CONTRACTED.test(word))) return false;
   const prev = w[j - 1];
   if (prev === "you" || prev === "hey" || prev === "hi") return true;
-  // "don't be stupid", "stop being so dumb", "don't be an idiot"
-  for (let k = j - 1; k >= from && k >= j - 4 && w[k] !== "," && w[k] !== "$"; k--) {
-    if ((w[k] === "be" && w[k - 1] === "dont") || (w[k] === "being" && (w[k - 1] === "stop" || w[k - 1] === "quit"))) return true;
-  }
   // Not after "the", "a", "my"... earlier in the same part of the quote
-  for (let k = j - 1; k >= from && w[k] !== "," && w[k] !== "$"; k--) if (ARTICLE_OR_OWNER.has(w[k])) return false;
+  if (part.some((word) => ARTICLE_OR_OWNER.has(word))) return false;
   let after = j + 1;
   while (after < to && (w[after] === "," || w[after] === "$")) after++;
   const atEnd = after >= to;
@@ -884,17 +916,30 @@ const usedAsName = (w: string[], j: number, from: number, to: number) => {
   const setOff = next === "," || next === "$" || j + 1 >= to;
   // After a comma or at the quote's start, set off after it too
   if ((prev === "," || j === from) && setOff) return true;
-  // At the quote's end, not after "is", "so", "feel"...
-  return atEnd && !LINKING.has(prev ?? "");
+  // At the quote's end, with no "is", "so", "how", "and"... before it in
+  // the same part ("Go away dummy", not "How dumb", "It's kind of dumb")
+  return atEnd && !part.some((word) => LINKING.has(word));
 };
 // Right after the tag ("said to Mia", "yelled at his brother", "said
 // loudly to the hero"), it's said to or at someone else; a place or time
 // after "at" isn't someone ("said at recess")
+const TO_THE_CHILD = new Set(["face", "back"]);
+const NEW_PART = new Set(["when", "because", "cause", "cuz", "and", "as", "while", "after", "before", "if", "so", "but", "then"]);
 const toSomeoneElse = (w: string[], from: number) => {
-  for (let k = from; k <= from + 1 && k < w.length && w[k] !== "$" && w[k] !== '"' && w[k] !== ","; k++) {
-    const next = w[k + 1] === "the" || w[k + 1] === "a" || w[k + 1] === "my" ? w[k + 2] : w[k + 1];
-    if (w[k] === "to" && !TOLD_TO.has(w[k + 1])) return true;
-    if (w[k] === "at" && !TOLD_TO.has(w[k + 1]) && aPerson(next)) return true;
+  for (let k = from; k <= from + 3 && k < w.length && w[k] !== "$" && w[k] !== '"' && w[k] !== ","; k++) {
+    // ("said when I tried to talk": a new part of the sentence)
+    if (NEW_PART.has(w[k])) return false;
+    if (w[k] !== "to" && w[k] !== "at") continue;
+    const first = w[k + 1];
+    if (first === undefined || TOLD_TO.has(first)) return false;
+    const owned = ARTICLE_OR_OWNER.has(first);
+    const next = owned ? w[k + 2] : first;
+    // "to my face": to the child
+    if (first === "my" && TO_THE_CHILD.has(next ?? "")) return false;
+    // "to Mia", "to the hero", "to them"; "at Mia", "at his brother", not
+    // "at recess"
+    if (w[k] === "to") return true;
+    return aPerson(next) || (!owned && next !== undefined && !inDictionaryLowerCase(next));
   }
   return false;
 };
@@ -967,7 +1012,8 @@ const quotedPutDown = (text: string) => {
       // The tag before: `Liam said, "...`, `Jayden yelled at me, "...`
       for (let v = open - 1; v >= 0 && v >= open - 6 && w[v] !== "$" && w[v] !== '"'; v--) {
         if (!QUOTE_TAGS.has(w[v])) continue;
-        if (tagSays(w, v, false)) return true;
+        // (and not `Jayden said, "You idiot," to Mia.`)
+        if (tagSays(w, v, false) && !(closed && toSomeoneElse(w, close + 1))) return true;
         break;
       }
     }

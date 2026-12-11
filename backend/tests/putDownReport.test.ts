@@ -139,6 +139,14 @@ describe("a put-down used as a name in a quote", () => {
     '"Run, you idiot!" the captain yelled.',
     // A report already ("because I was being dumb"); 'cause opens no quote
     "Mom yelled at me 'cause I was being dumb.",
+    // Audit C1: a clipping opens no quote; single marks close after a letter;
+    // "to my face" is to the child
+    "Jayden laughed 'cause I fell. \"Move, idiot,\" he said.",
+    "Jayden laughed 'cuz I fell. \"Move, idiot,\" he said.",
+    "'Hi' Mia said. 'Move, idiot,' Jayden said.",
+    '"Go away, idiot," Jayden said to my face.',
+    "\u2033Move, idiot,\u2033 Jayden said.",
+    '"You idiot," Mom said when I tried to talk.',
   ])("%s", (show) => {
     expect(reasons(show)).toContain("put-down-report");
   });
@@ -177,6 +185,30 @@ describe("a put-down used as a name in a quote", () => {
     // No quote, or a denial
     "The idiot box is on, Grandpa said.",
     '"Nobody ever called me an idiot," Mia said.',
+    // Denied (Audit C1)
+    '"You\'re not dumb," Mom said.',
+    'Mom said, "you are not stupid."',
+    '"I would never call you stupid," Dad said.',
+    "She said, no, I am not dumb.",
+    // Not a name: how, kind of, super, such, what, and (Audit C1)
+    '"How dumb," Mia said.',
+    '"It\'s kind of dumb," Mia said.',
+    '"Super dumb," Mia said.',
+    '"Totally stupid," Ava said.',
+    '"Such idiots," Dad said.',
+    '"What idiots," Dad said about the players.',
+    '"Homework is boring and stupid," Ava said.',
+    '"We watched Dumb and Dumber," Dad said.',
+    '"Wow, that\'s dumb," Mia said, "and also stupid."',
+    '"Don\'t be afraid of that dumb dog," Mom said.',
+    '"Don\'t be mean to the stupid cat," Dad said.',
+    // Said to someone else, after the quote or a long speaker (Audit C1)
+    '"You idiot," Jayden yelled at Mia.',
+    '"Move, idiot," said the big kid to Mia.',
+    'Jayden said, "You idiot," to Mia.',
+    // Not a person, or denied, after the quote
+    '"You idiot," said nobody.',
+    '"Bye, dummy," went the song.',
     // Recorded misses
     '"Hi, Mia said. "Move, idiot," Jayden said.',
     '"Good job," Jayden said. "Real smart, idiot."',
