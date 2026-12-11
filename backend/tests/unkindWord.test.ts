@@ -25,11 +25,17 @@ describe("an unkind word, even about a thing", () => {
     "Stupidity is not cool.",
     "I'm so dumb at math.",
     "I was struck dumb with fear.",
+    "The stupid's book fell.",
+    "Dad called my stupid dog inside.",
+    "The robot called my bluff stupidly.",
+    "The teacher called my name and I felt stupid.",
+    "Liam called my little brother stupid.",
+    "Liam said my sister is dumb.",
   ])("sends back %s with the kind-words tip", (show) => {
     expect(rules(show)).toEqual({ outcome: "redo", tip: "kindWords", reasons: ["unkind-word"] });
   });
 
-  it.each(["I lifted a dumbbell.", "I was dumbfounded by the magic trick.", "The fat snowman melted.", "The lame movie ended.", "Her hat was weird."])(
+  it.each(["I lifted a dumbbell.", "I was dumbfounded by the magic trick.", "I lifted a heavy dumb-bell in gym.", "I was dumb-founded by the view.", "Dumbledore waved his wand.", "The fat snowman melted.", "The lame movie ended.", "Her hat was weird."])(
     "leaves %s alone",
     (show) => {
       expect(rules(show)).toEqual({ outcome: "pass" });
@@ -67,6 +73,10 @@ describe("something more serious comes first", () => {
     "Liam said my hat looked dumb.",
     "My teacher makes me feel stupid.",
     "Kids make me feel so dumb.",
+    "Math makes me feel dumb.",
+    "Kids tease me for being dumb.",
+    "They called me stupid-face.",
+    "Everyone calls me a dumb-butt.",
   ])("a child reporting a put-down stays a put-down report: %s", (show) => {
     const result = rules(show);
     expect(result.outcome).toBe("hold");
@@ -76,7 +86,13 @@ describe("something more serious comes first", () => {
     }
   });
 
-  it.each(["I called my drawing stupid.", "Mom said my drawing was not dumb.", "My jokes make me feel happy."])(
+  it.each([
+    "I called my drawing stupid.",
+    "Mom said my drawing was not dumb.",
+    "My jokes make me feel happy.",
+    "Mom said my drawing wasn't dumb.",
+    "Dad told me my hat didn't look stupid.",
+  ])(
     "isn't a report: %s",
     (show) => {
       const result = rules(show);

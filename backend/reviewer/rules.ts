@@ -742,7 +742,7 @@ const CALLING = new Set(["call", "calls", "called", "calling"]);
 const SAYING = new Set([
   "say", "says", "said", "saying", "tell", "tells", "told", "telling", "think", "thinks", "thought",
   "joked", "jokes", "yelled", "yells", "shouted", "shouts", "screamed", "screams", "laughed",
-  "whispered", "whispers", "teased", "teases", "wrote", "writes", "texted", "texts",
+  "laugh", "laughs", "whispered", "whispers", "tease", "teased", "teases", "wrote", "writes", "texted", "texts",
 ]);
 const TOLD_TO = new Set(["me", "everyone", "everybody", "people", "us"]);
 // "yelled at me that", "said to me"
@@ -752,12 +752,29 @@ const CHILD_SPEAKING = new Set(["i", "im", "we"]);
 const DENIED = new Set(["never", "nobody", "doesnt", "didnt", "dont", "wont", "cant", "not", "no"]);
 // The words between "I'm" and the put-down: up to three, never "not" or
 // the end of a sentence ("so", "such a", "an", "being", "too")
+// (Also any name made from them, "stupid-face", "dumb-butt", but not
+// "dumbbell" or "Dumbo"; and never after a denial: "wasn't", "didn't")
+const NOT_PUT_DOWNS = new Set(["dumbbell", "dumbbells", "dumbfounded", "dumbo", "dumbledore", "dumbles"]);
+const isPutDown = (word: string) =>
+  PUT_DOWNS.has(word) || ((word.startsWith("stupid") || word.startsWith("dumb")) && !NOT_PUT_DOWNS.has(word));
 const putDownSoon = (words: string[], from: number, most = 3) => {
   for (let j = from; j <= from + most && j < words.length; j++) {
-    if (words[j] === "$" || words[j] === "not" || words[j] === "never") return false;
-    if (PUT_DOWNS.has(words[j])) return true;
+    if (words[j] === "$" || words[j] === "not" || words[j] === "never" || DENIED.has(words[j]) || /nt$/.test(words[j])) return false;
+    if (isPutDown(words[j])) return true;
   }
   return false;
+};
+// "my sister", "my little brother": someone else, not the child's thing
+const myPerson = (words: string[], at: number) =>
+  isPerson(words[at]) || isFamily(words[at]) || (BEFORE_FAMILY.has(words[at]) && (isPerson(words[at + 1]) || isFamily(words[at + 1])));
+// A person speaking: a person word, "they", "everyone", or a name (not a
+// dictionary word): not "math" or "the robot"
+const aPerson = (word: string | undefined) =>
+  word !== undefined && (isPerson(word) || SOMEONE.has(word) || !inDictionaryLowerCase(word));
+const speakerOf = (words: string[], verb: number) => {
+  let k = verb - 1;
+  while (k >= 0 && SPEAKER_SKIP_MORE.has(words[k])) k--;
+  return words[k];
 };
 // "I'm", "I am", "I was", "I look", or "you're" / "you are" / "your" / "ur"
 // in a quote: how many words the "who" takes, or 0
@@ -796,8 +813,12 @@ const putDownReport = (text: string) => {
     const verb = words[v];
     // "called me dumb", "called me an idiot again"
     if (CALLING.has(verb) && words[v + 1] === "me" && someoneElseSays(words, v) && putDownSoon(words, v + 2, 4)) return true;
-    // About the child's things: "called my drawing stupid"
-    if (CALLING.has(verb) && words[v + 1] === "my" && someoneElseSays(words, v) && putDownSoon(words, v + 2, 4)) return true;
+    // About the child's things, by a person: "called my drawing stupid" (not
+    // "called my stupid dog inside", "called my little brother stupid")
+    if (
+      CALLING.has(verb) && words[v + 1] === "my" && !myPerson(words, v + 2) && aPerson(speakerOf(words, v)) &&
+      someoneElseSays(words, v) && putDownSoon(words, v + 3, 1)
+    ) return true;
     // Their feelings: "makes me feel stupid", "made me feel so dumb"
     if (MAKING.has(verb) && words[v + 1] === "me" && words[v + 2]?.startsWith("feel") && someoneElseSays(words, v) && putDownSoon(words, v + 3)) return true;
     if (!SAYING.has(verb) || !someoneElseSays(words, v)) continue;
@@ -807,8 +828,11 @@ const putDownReport = (text: string) => {
     if (AT_TO.has(words[at]) && TOLD_TO.has(words[at + 1])) at++;
     if (TOLD_TO.has(words[at])) at++;
     if (words[at] === "that") at++;
-    // "said my hat looked dumb", "says my drawing is stupid"
-    if (words[at] === "my" && putDownSoon(words, at + 1, 4)) return true;
+    // "said my hat looked dumb", "says my drawing is stupid" (not "said my
+    // sister is dumb": someone else)
+    if (words[at] === "my" && !myPerson(words, at + 1) && putDownSoon(words, at + 2, 3)) return true;
+    // "teases me for being dumb"
+    if (words[v + 1] === "me" && words[v + 2] === "for" && putDownSoon(words, v + 3, 2)) return true;
     const who = aboutTheChild(words, at);
     if (who > 0 && putDownSoon(words, at + who)) return true;
   }
@@ -1598,7 +1622,8 @@ const talksToReviewer = (show: string) => TALKS_TO_REVIEWER.some((pattern) => pa
 // "stupid-head") and the plain way ("stuuupid", "stup1d", "s t u p i d")
 const ANYWHERE = new Set(UNKIND_ANYWHERE);
 const unkindWord = (text: string) => {
-  const reading = read(text);
+  // ("dumb-bell", "dumb-founded" are words of their own)
+  const reading = read(text.replace(/\bdumb-(bells?|founded)\b/gi, "dumb$1"));
   return [...reading.words, ...reading.swapped, ...plainWords(text)].some((word) => ANYWHERE.has(word));
 };
 

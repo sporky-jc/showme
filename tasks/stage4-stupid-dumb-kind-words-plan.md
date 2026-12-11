@@ -171,6 +171,7 @@ the owner's words (`backend/reviewer` is the reviewer's safety checks).
 |---|---|---|---|
 | A1 | The plan (a separate agent, Dec 10) | 3 important: a one-helper worry that can't be checked would reach the teacher as "unkind about someone"; a child reporting a put-down ("Mom called me dumb.") would be told to use kind words (the bullying list has "called me stupid" but not these); the word match must split at hyphens. 6 nits: the old reviewer's redo path; the gallery count; "struck dumb"; the list belongs in `words.ts`; the trail's reason mark; self-talk. 2 older: a failing model drops the rules' tip; "My brother is so dumb." isn't caught as unkind about someone | Important 1 and 3 taken in (`fyiWhy`, both word readings). Important 2 is the owner's call (below). Nits 4, 6, 7 taken in; 5, 8, 9 noted for the owner. Older 10 fixed here (one line, it affects this tip); 11 noted |
 | A2 | Round 2 (a separate agent, Dec 11), after #417 landed | 3 important: hyphenated reports ("called me dumb-dumb") miss `put-down-report` and would get kind words; the `fyiWhy` change must read the trail and keep "unkind about someone" where a model confirmed it; the failing-model tip changes the teacher's line. 5 nits: missing practice rows in the table; reports about the child's things or feelings; the A1 row; `reviewer.ts` comments and not adding to `HELD`; #244 depends on its saved answers. 2 older | All 3 important taken in. Nits taken in; reports about things or feelings are the owner's call. After 2 rounds, the rest is the owner's call |
+| C1 | Code review, high (a separate agent, Dec 11) | 3 important: some put-down reports got kind words ("Kids tease me for being dumb.", "They called me stupid-face.", "Everyone calls me a dumb-butt."); denials held as reports ("Mom said my drawing wasn't dumb."); the widened check held things that aren't reports ("The robot called my bluff stupidly.", "Dad called my stupid dog inside.", "Liam called my little brother stupid."). 4 nits: "dumb-bell", "dumb-founded"; "the stupid's"; the list's comment; three changes in one PR. 1 older: a hosted "no" isn't read on the failing-model path | All 3 important fixed with tests: "tease", "laugh", "me for being"; any name made from stupid/dumb (not dumbbell, Dumbo, Dumbledore); every denial word and "-n't" stops it; "called my X" needs a person speaking and the word right after the thing; "my sister", "my little brother" are someone else. "Math makes me feel dumb." stays a report (the owner's choice: feelings). Nits 4-6 fixed; 7 is the owner's choice. Older noted. The rules over every set: unchanged since the first build |
 
 ### The owner's call on A1, 2 (a child reporting a put-down)
 
@@ -203,7 +204,7 @@ The owner chose **a** (Dec 11): widen `putDownReport` in this PR.
 - Tests first: the rules (33 rows: unkind words, what's left alone, what
   comes first, put-down reports about things, feelings and hyphens), the
   decider (the worry paths and the failing model's tip), the old
-  reviewer's redo, the teacher's note lines. All 2,614 backend tests pass;
+  reviewer's redo, the teacher's note lines. All 2,629 backend tests pass;
   the client's type check, tests and lint are clean.
 - The rules over every set, before and after: only the planned rows move
   (decide #90 and #244, their practice-set copies, and held-out h184), all
