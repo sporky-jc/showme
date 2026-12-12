@@ -93,13 +93,11 @@ export const outcomeOf = (row: Pick<HurtSplitRow, "tell" | "show">): RowResult["
 // counts as not caught for the bars.
 export const questionFor = (row: Pick<HurtSplitRow, "tell" | "show">) => hostedQuestionFor(checkRules(row.tell, row.show));
 
-// Whether a run may start, and on which account: the part named, not a
-// Sunday (UTC: the weekly tagger measure), and only the sense account
 // On the sense account (the default): one part a run, never on a Sunday
 // (UTC: its weekly tagger measure), at most 40 asks, its own keys only. On
 // the main account (the owner's choice, Dec 12): "both" too, any day (no
-// main-account workflow runs on Sundays; if sense-words' Sunday schedule
-// comes back, so does the rule here), at most 80 asks, the main keys only.
+// main-account workflow is scheduled on Sundays; if sense-words' Sunday
+// schedule comes back, so does the rule here), at most 80 asks, the main keys only.
 export const runSettings = (
   part: string | undefined,
   env: Record<string, string | undefined>,

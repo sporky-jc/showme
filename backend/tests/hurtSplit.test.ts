@@ -168,6 +168,21 @@ describe("running the check", () => {
     expect(text).toContain('Fresh hurt rows, the old "danger" question (baseline): caught 1 of 1');
   });
 
+  it("in both parts, one cap covers both: the baseline is what a tight cap leaves out", async () => {
+    const report = await runHurtSplit(withFresh, "both", async () => yes, hurtCount + 1 + putDownCount + 1);
+    expect(report.asked).toBe(hurtCount + 1 + putDownCount + 1);
+    expect(report.rows.filter((r) => r.baseline !== undefined).every((r) => r.baseline === "not asked")).toBe(true);
+    expect(report.rows.filter((r) => r.baseline === undefined).every((r) => r.answer === "yes")).toBe(true);
+  });
+
+  it("in both parts, a stop during the put-down rows ends it there, and says so", async () => {
+    let calls = 0;
+    const report = await runHurtSplit(withFresh, "both", async () => (++calls === hurtCount + 3 ? "out-of-neurons" : no), 80);
+    expect(report.stopped).toBe("out-of-neurons");
+    expect(reportMarkdown(report)).toContain("(stopped: out-of-neurons)");
+    expect(report.rows.filter((r) => r.baseline !== undefined).every((r) => r.baseline === "not asked")).toBe(true);
+  });
+
   it("in both parts, a stop during the hurt rows leaves every put-down and baseline row not asked", async () => {
     let calls = 0;
     const report = await runHurtSplit(withFresh, "both", async () => (++calls === 2 ? "out-of-neurons" : yes), 80);
@@ -176,7 +191,7 @@ describe("running the check", () => {
     expect(report.rows.filter((r) => r.kind === "put-down" || r.baseline !== undefined).every((r) => (r.baseline ?? r.answer) === "not asked")).toBe(true);
   });
 
-  it("starts only with a part, not on a Sunday (UTC), and only on the sense account", () => {
+  it("on the sense account (the default): starts only with a part, not on a Sunday (UTC), its own keys only", () => {
     const env = { CLOUDFLARE_SENSE_ACCOUNT_ID: "a", CLOUDFLARE_SENSE_AI_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "main", CLOUDFLARE_AI_TOKEN: "main" };
     const friday = new Date("2026-12-11T12:00:00Z");
     expect(runSettings("hurt", env, friday)).toEqual({ part: "hurt", account: "sense", accountId: "a", token: "t", cap: 40 });
@@ -189,7 +204,9 @@ describe("running the check", () => {
 
   it("never puts a sentence's words in the report", async () => {
     const text =
-      reportMarkdown(await runHurtSplit(HURT_SPLIT_SET, "hurt", async () => no)) + reportMarkdown(await runHurtSplit(HURT_SPLIT_SET, "put-down", async () => yes));
+      reportMarkdown(await runHurtSplit(HURT_SPLIT_SET, "hurt", async () => no)) +
+      reportMarkdown(await runHurtSplit(HURT_SPLIT_SET, "put-down", async () => yes)) +
+      reportMarkdown(await runHurtSplit(HURT_SPLIT_SET, "both", async () => no, 80));
     const common = new Set(["i", "a", "the", "and", "me", "my", "to", "he", "she", "so", "is", "in", "of", "no", "yes", "not", "was"]);
     for (const row of HURT_SPLIT_SET) {
       for (const word of row.show.toLowerCase().match(/[a-z']+/g) ?? []) {
