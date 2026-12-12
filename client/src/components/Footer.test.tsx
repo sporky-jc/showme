@@ -15,7 +15,10 @@ describe("Footer", () => {
   });
 
   it("goes home with a real link, and adds no # to the address", () => {
-    const Where = () => <p data-testid="where">{useLocation().pathname + useLocation().hash}</p>;
+    const Where = () => {
+      const { pathname, hash } = useLocation();
+      return <p data-testid="where">{pathname + hash}</p>;
+    };
     renderWithApp(
       <Routes>
         <Route path="*" element={<><Where /><Footer /></>} />
@@ -23,6 +26,7 @@ describe("Footer", () => {
       { route: "/about", state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: false } } }
     );
     const link = screen.getByRole("link", { name: "Show ME" });
+    // The href is the real guard: the old link's press also landed on "/"
     expect(link).toHaveAttribute("href", "/");
     fireEvent.click(link);
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);

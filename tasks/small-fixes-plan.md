@@ -142,6 +142,7 @@ Defaults.
 |---|---|---|---|
 | 1 | A (plan) | 4 / 7 / 2 | Fix 5 keeps the loader's and gallery's heights; fix 3 keeps buttons right; fix 4: no `#main` in the address, `tabIndex` only while skipping, no ring on `main`, placed absolutely; fix 2 test by role, place and every way out; fix 1 test route; four new must-not-change rows. Older: no other `id="main"`, nothing announces log-out today, QA Wolf names unchanged. |
 | 1 | B (mockups) | 4 / 4 / 1 | Fix 3 re-shot on the two-button card, 390 added, its "Screen" line now says phones change; fix 4 uses `--paper-white`, `z-index: 100` under the logging-out cover, `:focus`, no transition, hidden in print, `id="main"` listed; fix 5 adds the Teacher page, Pick a frame and Home; a third word choice, "Skip the menu". Older: screenshots use a fallback font (same before and after). |
+| Fix 1 | C (medium) | 0 / 3 / 1 | Approved. Test reads `useLocation` once and says the `href` is the real guard; left the shared helper as is. Older: `import React` may be unused (later). |
 
 ## The owner's OKs
 
