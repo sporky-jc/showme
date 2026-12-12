@@ -42,6 +42,24 @@ const classSchema = new mongoose.Schema({
   // The last number died from wrong tries: My kids says so, until "New
   // code" or the next number
   numberDied: { type: Boolean, default: false },
+  // Removed kids whose place is free again but whose last sweep isn't done
+  // (controllers/removeKid.ts): the kid's two ids, since when, and the
+  // sentences deleted so far, so the work goes on after the profile is
+  // gone. An entry leaves the list when the last sweep is done.
+  toFinish: {
+    type: [
+      new mongoose.Schema(
+        {
+          profile: { type: mongoose.Schema.Types.ObjectId, required: true },
+          id: { type: String, required: true },
+          at: { type: Date, required: true },
+          sentences: { type: [mongoose.Schema.Types.ObjectId], default: [] },
+        },
+        { _id: false }
+      ),
+    ],
+    default: undefined,
+  },
   // Only on classes made before families: unused now
   name: { type: String },
   grade: { type: String },

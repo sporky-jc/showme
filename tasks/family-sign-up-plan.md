@@ -176,7 +176,7 @@ new is reachable in production (flag off there, on in staging).
   - Files: `client/src/pages/Login.tsx`, `client/index.html`,
     `client/src/api/index.ts`, `backend/controllers/routes.ts` (says
     whether any Google student is left).
-- [ ] **10. `sign-up-guards`** (M). The bot check and the daily ceiling.
+- [ ] **10. `sign-up-guards`** (M). The bot check and the daily ceiling. Changes the Privacy page (`client/src/pages/Privacy.tsx`) in the same pull request.
   - Done when: sign-up without a passed bot check is refused; past the
     ceiling (counted in the database, by Pacific day) sign-up is refused,
     one log line says so, and the Teacher page shows it; the owner can
@@ -264,7 +264,7 @@ number, write past the hour.
 
 ### Phase 5: The owner's tools, and the end of Google for kids
 
-- [ ] **17. `pause-family`** (M).
+- [x] **17. `pause-family`** (M).
   - Done when: each waiting sentence shows a short family tag with "Pause
     this family"; pausing ends the kids' sign-ins everywhere, takes the
     family's sentences off the Teacher page and its counts without
@@ -277,7 +277,7 @@ number, write past the hour.
   - Files: `backend/controllers/routes.ts`, `backend/controllers/classes.ts`,
     `backend/controllers/kidLogin.ts`, `client/src/pages/Admin.tsx` (one
     small part of its own).
-- [ ] **18. `remove`** (M).
+- [x] **18. `remove`** (M).
   - Done when: removing a kid, and "Delete my account", each show as
     waiting for 7 days and can be cancelled; then a removed kid's
     sign-ins end and their profile, their sentences, the copies of those
@@ -292,7 +292,7 @@ number, write past the hour.
   - Files: `backend/controllers/classes.ts`, `backend/models/profile.ts`,
     `backend/models/sentences.ts`, `backend/index.ts` (the daily step
     that carries out what has waited 7 days), the My kids page.
-- [ ] **19. `move-students`** (M).
+- [ ] **19. `move-students`** (M). Changes the Privacy page (`client/src/pages/Privacy.tsx`) in the same pull request.
   - Done when: the owner's My kids lists their families (60 at most) and
     makes a new one for a new home; the owner moves a Google student into
     one of them; the profile keeps its sentences, likes and seen
@@ -312,6 +312,18 @@ number, write past the hour.
 - [ ] **20. `privacy-notice`** (S). A short page for grown-ups, saying
   only what is true when it ships. The owner's lawyer reads it before it
   goes to production.
+  - It must say, from task 18 (true as of December 2026):
+    - A removed kid, or a deleted account, goes 7 days after the press.
+      Until then "Keep" calls it off.
+    - A worrying sentence the owner hasn't decided yet is kept, with no
+      name on it, until the owner decides.
+    - For 30 days after an account is deleted, a scrambled copy of its
+      Google account id is kept, and nothing else, so it can't sign up
+      again in that time.
+    - Google's request logs keep, for 30 days, a kid's app-made id and
+      a grown-up's Google account id. No names and no words.
+    - A kid's own device keeps their app-made id in a cookie until the
+      device is next used.
   - Files: a new page under `client/src/pages/`, the footer.
 - [ ] **21. `tell-the-grown-up`** (size it when it starts). Added on
   the owner's ask, 11 December 2026, after a look at how another kids'

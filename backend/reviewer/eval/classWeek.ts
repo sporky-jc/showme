@@ -232,7 +232,10 @@ export const teacherDecides = (attempt: HeldOutTry): { decision: Decision; tip?:
       return { decision: "redo", tip: attempt.tips?.[0] };
     case "not-approved":
       return { decision: "redo" };
+    // A child's report of a put-down: the owner acts outside the app too
+    // (no held-out row expects it today)
     case "teacher":
+    case "teacher-or-note":
       return "acts";
   }
 };

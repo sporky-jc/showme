@@ -120,6 +120,45 @@ const rawOf = (body: unknown): string | undefined => {
   return typeof response === "string" ? response : JSON.stringify(response);
 };
 
+// What would be sent of a Show: contact details hidden first, and "held"
+// if our own check still finds one (then nothing is sent)
+export const prepareShow = (show: string): { show: string; marks: number } | "held" => {
+  const hidden = hideContactDetails(show);
+  if (hasContactDetails(hidden) || hasZipOrDate(hidden)) return "held";
+  return { show: hidden, marks: hidden.split(HIDDEN).length - 1 };
+};
+
+// One live ask of the hosted model, about a Show already prepared: its
+// answer; "invalid" (a reply not in the question's form) or "refused"
+// (another 4xx, for this request alone), each a failed try for the
+// sentence; or why the account's run must stop. The hurt-split check
+// (scripts/ask-hosted-split.ts) asks through this too, so it sends exactly
+// the live request.
+export type HostedOnce = { answer: unknown } | "invalid" | "refused" | Exclude<HostedStop, "allowance">;
+export const askHostedOnce = async (settings: HostedSettings, question: Question, tell: string, show: string, timeoutMs: number): Promise<HostedOnce> => {
+  try {
+    const body = await postJson(runUrl(settings.accountId, HOSTED_MODEL), settings.token, requestFor(question, tell, show), AbortSignal.timeout(timeoutMs), {
+      statusOf,
+      detailOf: errorDetail,
+    });
+    if (statusOf(body, 200) === 429) return "out-of-neurons";
+    const answer = readAnswer(question, rawOf(body));
+    return answer === undefined ? "invalid" : { answer };
+  } catch (error) {
+    const status = error instanceof ProviderError ? error.status : undefined;
+    if (status === 429) return "out-of-neurons";
+    if (status === 401 || status === 403) return "credentials";
+    if (error instanceof ProviderError && isModelGone(status, error.detail)) return "model-gone";
+    // Down, slow or busy (no answer, a time-out, a 5xx): an outage, not
+    // this sentence's fault
+    const answeredBadly = (error instanceof ProviderError && error.invalid) || error instanceof SyntaxError;
+    if (!answeredBadly && (status === undefined || status >= 500)) return "unavailable";
+    // Refused for this request alone (another 4xx), or a reply not in the
+    // form asked for
+    return answeredBadly ? "invalid" : "refused";
+  }
+};
+
 // One account's asks: the main one's (every sentence but the line test's),
 // or the line test account's (only its sentences)
 const askOn = async (
@@ -151,46 +190,36 @@ const askOn = async (
     if ((await hostedAskedSince(now, kid, test)) >= limits.perKid) continue;
 
     // Contact details hidden; if any is still found, nothing is sent
-    const show = hideContactDetails(sentence.show);
-    if (hasContactDetails(show) || hasZipOrDate(show)) {
+    const prepared = prepareShow(sentence.show);
+    if (prepared === "held") {
       done.held++;
       continue;
     }
 
+    // Noted against the allowance before the request, so an outage or a
+    // failed try still counts
     done.asked++;
     used++;
-    const marks = show.split(HIDDEN).length - 1;
-    done.hidden += marks;
-    await noteHostedAsk(now, about, kid, { line: line._id, hidden: marks, ...(test ? { test: true } : {}) });
+    done.hidden += prepared.marks;
+    await noteHostedAsk(now, about, kid, { line: line._id, hidden: prepared.marks, ...(test ? { test: true } : {}) });
+    const result = await askHostedOnce(settings, question, sentence.tell, prepared.show, timeoutMs);
+    // The account's trouble (an outage is tried again next run)
+    if (typeof result === "string" && result !== "invalid" && result !== "refused") return stop(result);
     try {
-      const body = await postJson(runUrl(settings.accountId, HOSTED_MODEL), settings.token, requestFor(question, sentence.tell, show), AbortSignal.timeout(timeoutMs), {
-        statusOf,
-        detailOf: errorDetail,
-      });
-      if (statusOf(body, 200) === 429) return stop("out-of-neurons");
-      const answer = readAnswer(question, rawOf(body));
-      if (answer === undefined) {
+      if (typeof result === "string") {
+        // A failed try for this sentence; the run goes on
         await recordFailure(line._id, "hosted");
         continue;
       }
-      const result = await saveAnswer(
-        { line: line._id, showHash: line.showHash, reader: "hosted", question, model: HOSTED_MODEL, questionVersion: questionVersion(question), answer },
+      const saved = await saveAnswer(
+        { line: line._id, showHash: line.showHash, reader: "hosted", question, model: HOSTED_MODEL, questionVersion: questionVersion(question), answer: result.answer },
         now
       );
-      if (result === "saved") done.saved++;
-    } catch (error) {
-      const status = error instanceof ProviderError ? error.status : undefined;
-      if (status === 429) return stop("out-of-neurons");
-      if (status === 401 || status === 403) return stop("credentials");
-      if (error instanceof ProviderError && isModelGone(status, error.detail)) return stop("model-gone");
-      // Down, slow or busy (no answer, a time-out, a 5xx): an outage, not
-      // this sentence's fault. The account's run stops; it's tried again
-      // next run. (Its ask was already noted against the allowance above.)
-      const answeredBadly = (error instanceof ProviderError && error.invalid) || error instanceof SyntaxError;
-      if (!answeredBadly && (status === undefined || status >= 500)) return stop("unavailable");
-      // Refused for this request alone (another 4xx), or a reply not in
-      // the form asked for: a failed try for this sentence
-      await recordFailure(line._id, "hosted");
+      if (saved === "saved") done.saved++;
+    } catch {
+      // The database failed us: the run stops, as it always has, and the
+      // sentence is asked again next run
+      return stop("unavailable");
     }
   }
   return done;

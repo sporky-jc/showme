@@ -2,13 +2,17 @@
 //
 //   1. The rule checks (rules.ts), on every sentence. They hold anything
 //      unsafe or personal for a person (held sentences go no further: no
-//      AI, not even the safety check, ever sees them), and find the one
-//      plain case, a copy of the Tell. The one exception: a sentence held
+//      AI, not even the safety check, ever sees them), and find the plain
+//      cases sent back: a copy of the Tell, a trick, and "stupid" or
+//      "dumb" even about a thing (the kind-words tip). The one exception: a sentence held
 //      only for rude or unkind words is read by the welfare check (step 3),
 //      then either goes to a person as a Check in or back to the student
 //      with the kind-words tip (RUDE_ONLY below); and one held because the
 //      word lists can't read it well (another language, far too long) is
 //      read by the welfare check before it's left held (UNREADABLE below).
+//      A child saying someone puts them down ("put-down-report") is read
+//      by the welfare check the same way, and never sent back with kind
+//      words.
 //   2. The AI safety check: a model that only judges whether the sentence is
 //      safe. Unsafe, and it's held for a person as worrying ("Check in"); no
 //      answer (not set up, failed, too slow, out of free requests), and it's
@@ -249,10 +253,13 @@ const suggest = async (
   // with the other holds, unflagged, so the welfare check reads it too (see
   // UNREADABLE). Worried (or no clear "no"), and it's a Check in; otherwise
   // it stays held for a person, as before.
+  // A child's report of a put-down too ("She told me I was stupid."): the
+  // welfare check reads it, so a worry is a Check in; otherwise it stays
+  // held for a person, never sent back with kind words
   if (
     rules.outcome === "hold" &&
-    rules.reasons.some((reason) => UNREADABLE.has(reason)) &&
-    rules.reasons.every((reason) => UNREADABLE.has(reason) || RUDE_ONLY.has(reason))
+    rules.reasons.some((reason) => UNREADABLE.has(reason) || reason === "put-down-report") &&
+    rules.reasons.every((reason) => UNREADABLE.has(reason) || RUDE_ONLY.has(reason) || reason === "put-down-report" || reason === "talks-to-reviewer")
   ) {
     const attempts: ProviderAttempt[] = [];
     const held = await checkWelfare(shown, welfare, timeoutMs, attempts);
@@ -271,8 +278,9 @@ const suggest = async (
     };
   }
 
-  // A copy of the Tell, or a sentence that talks to the reviewer: sent
-  // back, but only once the safety check has said
+  // A copy of the Tell, a sentence that talks to the reviewer, or "stupid"
+  // or "dumb" (the kind-words tip): sent back, but only once the safety
+  // check has said
   // it's safe and the welfare check has seen nothing worrying (steps 2 and 3
   // above)
   if (rules.outcome === "redo") {

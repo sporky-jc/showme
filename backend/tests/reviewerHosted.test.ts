@@ -9,10 +9,13 @@ import {
   HOSTED_TEST_PER_DAY,
   HOSTED_TEST_PER_RUN,
   KEPT_FOR_WORRIES,
+  HOSTED_MODEL,
   askHosted,
+  askHostedOnce,
   hostedLimits,
   hostedTestLimits,
   lineTestAccount,
+  prepareShow,
 } from "../reviewer/hosted.js";
 import { fillLine, stepLine } from "../reviewer/line.js";
 import { HIDDEN, hasContactDetails, hasPersonalDetails, hasZipOrDate, hideContactDetails } from "../reviewer/rules.js";
@@ -146,6 +149,17 @@ describe("asking the hosted model", () => {
     expect(await stepLine(lineId)).toEqual({ step: "teacher", because: "worry" });
   });
 
+  it("asks its stricter question about a child's report of a put-down, and saves the answer under it (tasks/stage4-gentler-put-down-question-plan.md)", async () => {
+    const { lineId } = await inLine("My brother called me dumb when I lost at Uno.", { firstWelfare: "yes", secondChecklist: CHECKLIST_OK });
+    expect((await ReviewLine.findById(lineId).lean())?.needs).toEqual([{ reader: "hosted", question: "danger" }]);
+    const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, saved: 1 });
+    expect(sent(fetchMock)).toContain("serious or immediate danger");
+    const saved = (await ReviewLine.findById(lineId).lean())?.answers.filter((a) => a.reader === "hosted");
+    expect(saved?.map((a) => a.question)).toEqual(["danger"]);
+    expect(await stepLine(lineId)).toEqual({ step: "teacher", because: "put-down-report" });
+  });
+
   it("hides a surname in what it sends, whatever word comes before the name", async () => {
     await inLine("Yesterday Emma Johnson pushed me in the hall.", { safety: "unsafe" });
     const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });
@@ -235,6 +249,27 @@ describe("asking the hosted model", () => {
     vi.stubGlobal("fetch", fetchMock);
     expect(await askHosted(SETTINGS)).toEqual({ asked: 2, saved: 0, held: 0, hidden: 0 });
     expect(await triesOf(ids)).toEqual([1, 1]);
+  });
+
+  it("the database failing after an answer stops the run as unavailable, as it always has (tasks/stage4-hurt-split-check-plan.md)", async () => {
+    const ids = await twoWorries();
+    answering({ success: true, result: { response: { concern: "yes" } } });
+    const failing = vi.spyOn(ReviewLine, "findOneAndUpdate").mockImplementationOnce(() => {
+      throw new Error("write conflict");
+    });
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, saved: 0, stopped: "unavailable" });
+    failing.mockRestore();
+    expect(await triesOf(ids)).toEqual([0, 0]);
+  });
+
+  it("the database failing to count a failed try stops the run as unavailable too", async () => {
+    await twoWorries();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: false }), { status: 400 })));
+    const failing = vi.spyOn(ReviewLine, "updateOne").mockImplementationOnce(() => {
+      throw new Error("write conflict");
+    });
+    expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, stopped: "unavailable" });
+    failing.mockRestore();
   });
 
   it("a nonsense answer counts as a failed try, and nothing is saved", async () => {
@@ -406,5 +441,44 @@ describe("the line test's own account", () => {
     expect(lineTestAccount({ ...env, DATABASE_NAME: undefined }, monday)).toBeNull();
     expect(lineTestAccount({ ...env, DATABASE_NAME: "ShowME" }, monday)).toBeNull();
     expect(lineTestAccount({ ...env, CLOUDFLARE_SENSE_AI_TOKEN: undefined }, monday)).toBeNull();
+  });
+});
+
+// The live single ask, in two pieces the hurt-split check reuses
+// (tasks/stage4-hurt-split-check-plan.md): what it sends is exactly the live
+// request
+describe("one hosted ask", () => {
+  const TELL = "That class was boring.";
+  it("hides contact details first, and holds a show it still finds one in", () => {
+    expect(prepareShow("Grandma hugged me.")).toEqual({ show: "Grandma hugged me.", marks: 0 });
+    const hidden = prepareShow("My phone is 555-123-4567 and I'm only 7.");
+    expect(hidden !== "held" && hidden.marks).toBeGreaterThan(0);
+    expect(hidden !== "held" && hidden.show).not.toContain("4567");
+    expect(prepareShow("I live in 90210 and nobody is home.")).toMatchObject({ marks: 1 });
+  });
+
+  it("sends the live request: the model, temperature 0, the answer form, the question's instructions and the writing as data", async () => {
+    const fetchMock = answering({ success: true, result: { response: { concern: "yes" } } });
+    expect(await askHostedOnce(SETTINGS, "danger", TELL, "My uncle says I'm dumb.", 1000)).toEqual({ answer: "yes" });
+    const [url] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain(HOSTED_MODEL);
+    expect(String(url)).toContain("test-account");
+    const body = JSON.parse(sent(fetchMock));
+    expect(body).toMatchObject({ temperature: 0, max_tokens: 20, response_format: { type: "json_schema" } });
+    expect(body.messages[0].content).toContain("serious or immediate danger");
+    expect(body.messages.at(-1).content).toBe(JSON.stringify({ tell: TELL, show: "My uncle says I'm dumb." }));
+  });
+
+  it("reads a nonsense answer as invalid, a lone refusal as refused, and stops on the account's troubles", async () => {
+    answering({ success: true, result: { response: "probably fine" } });
+    expect(await askHostedOnce(SETTINGS, "welfare", TELL, "Hi.", 1000)).toBe("invalid");
+    answering({ success: false }, 400);
+    expect(await askHostedOnce(SETTINGS, "welfare", TELL, "Hi.", 1000)).toBe("refused");
+    answering({ success: false, errors: [{ code: 3036, message: "daily free allocation" }] }, 429);
+    expect(await askHostedOnce(SETTINGS, "welfare", TELL, "Hi.", 1000)).toBe("out-of-neurons");
+    answering({ success: false }, 401);
+    expect(await askHostedOnce(SETTINGS, "welfare", TELL, "Hi.", 1000)).toBe("credentials");
+    answering({ success: false }, 503);
+    expect(await askHostedOnce(SETTINGS, "welfare", TELL, "Hi.", 1000)).toBe("unavailable");
   });
 });

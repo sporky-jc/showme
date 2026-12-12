@@ -24,7 +24,21 @@ import { googleAuth } from "../controllers/auth.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
 import { getPausedFamilies, pauseFamily, unpauseFamily } from "../controllers/pauseFamily.js";
-import { addKid, forgetKidDevices, getFamilies, getKidSecret, makeNumber, renameKid, renewFamilyCode, renewKidSecret, setKidPrivate } from "../controllers/classes.js";
+import {
+  addKid,
+  deleteMyAccount,
+  forgetKidDevices,
+  getFamilies,
+  getKidSecret,
+  keepKid,
+  keepMyAccount,
+  makeNumber,
+  removeKid,
+  renameKid,
+  renewFamilyCode,
+  renewKidSecret,
+  setKidPrivate,
+} from "../controllers/classes.js";
 import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, numberLogin, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
 import { testLogin, testLoginDoor } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
@@ -36,19 +50,22 @@ import {
 } from "../controllers/likes.js";
 import auth from "../middlewares/auth.js";
 import { features } from "../config/features.js";
-import { Features } from "../contract/api.js";
+import { FeaturesAnswer } from "../contract/api.js";
+import { checkSiteKey } from "../controllers/turnstile.js";
 import { answer } from "../utils/answer.js";
 import admin from "../middlewares/admin.js";
 import {
   classesRateLimit,
   decisionsRateLimit,
   likesRateLimit,
+  logoutRateLimit,
   lookRateLimit,
   refresherRateLimit,
   reviewCountRateLimit,
   reviewerSwitchRateLimit,
   reviewTipsRateLimit,
   sentenceWritesRateLimit,
+  signedInRateLimit,
   testLoginRateLimit,
   workerRateLimit,
 } from "../middlewares/rateLimit.js";
@@ -67,7 +84,11 @@ router.get("/version", (req, res) => {
 // Which features being tried out are on here (config/features.ts). Anyone
 // may ask: the website needs it before sign-in, and it holds no secrets.
 router.get("/features", (req, res) => {
-  answer(res, 200, Features, features());
+  const flags = features();
+  // The sign-up step's "are you a person" check: its site key, only where
+  // family sign-up is on and this server holds both keys
+  const signUpCheckKey = flags.classCodes ? checkSiteKey() : null;
+  answer(res, 200, FeaturesAnswer, signUpCheckKey ? { ...flags, signUpCheckKey } : flags);
 });
 
 router.post("/auth", googleAuth); // Google authentication route
@@ -91,7 +112,7 @@ router.post("/auth/device", classCodesOn, fromSite, classesRateLimit, auth, kidO
 router.post("/auth/device/forget", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, forgetDevice);
 
 // Route for create/update/fetch user sentences
-router.get("/MyPage", auth, getUserSentences);
+router.get("/MyPage", signedInRateLimit, auth, getUserSentences);
 // Saving a sentence is limited per user (see middlewares/rateLimit.ts): each
 // save is sent to the AI reviewer. A grown-up who signed up can't save one
 // (middlewares/writer.ts).
@@ -103,17 +124,17 @@ router.put("/MyPage/:id/look", lookRateLimit, auth, setSentenceLook);
 // // Route for fetching Tell sentences
 // router.get("/Login", getTellSentences);
 // Route for getting user info
-router.get("/Login", auth, getUserInfo);
+router.get("/Login", signedInRateLimit, auth, getUserInfo);
 // The student has seen a refresher, so it won't open by itself again
 router.put("/Login/refreshers/:technique", refresherRateLimit, auth, markRefresherSeen);
 
-// Route for logging out user
-router.post("/Logout", logoutUser);
+// Route for logging out user (its own count: see middlewares/rateLimit.ts)
+router.post("/Logout", logoutRateLimit, logoutUser);
 
 // Route for getting sentences awaiting approval
-router.get("/Admin", auth, admin, getPendingApprovalSentences);
+router.get("/Admin", signedInRateLimit, auth, admin, getPendingApprovalSentences);
 // Route for updating status on sentences awaiting approval
-router.patch("/Admin", auth, admin, updatePendingApprovalSentences);
+router.patch("/Admin", signedInRateLimit, auth, admin, updatePendingApprovalSentences);
 // The sentences approved or sent back most recently, and taking one of those
 // decisions back (out of the gallery, or no longer sent back), so it waits
 // for review again. Protected like the decisions themselves, and limited
@@ -156,6 +177,12 @@ router.post("/Family/kids/:id/name", classesRateLimit, auth, grownUp, renameKid)
 router.put("/Family/kids/:id/private", classesRateLimit, auth, grownUp, setKidPrivate);
 router.post("/Family/:id/code", classesRateLimit, auth, grownUp, renewFamilyCode);
 router.post("/Family/:id/number", classesRateLimit, auth, grownUp, makeNumber);
+// Remove a kid, delete my account, and "Keep" for each (task 18): only
+// from the site's own pages
+router.post("/Family/kids/:id/remove", fromSite, classesRateLimit, auth, grownUp, removeKid);
+router.post("/Family/kids/:id/keep", fromSite, classesRateLimit, auth, grownUp, keepKid);
+router.post("/Family/delete", fromSite, classesRateLimit, auth, grownUp, deleteMyAccount);
+router.post("/Family/keep", fromSite, classesRateLimit, auth, grownUp, keepMyAccount);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the

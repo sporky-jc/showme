@@ -34,6 +34,7 @@ import {
   SENSITIVE_PHRASES,
   SENSITIVE_WORDS,
   UNKIND_PHRASES,
+  UNKIND_ANYWHERE,
   UNKIND_WORDS,
   UNSAFE_INSIDE,
   UNSAFE_WORDS,
@@ -249,9 +250,64 @@ const canonicalWord = (word: string): string[] => {
   return [word];
 };
 
+// Quote marks made one mark, `"`: curly and other double marks, and a
+// single mark that opens (at the start or after a space, before a letter,
+// not a clipping like 'cause or 'n') or closes (after , . ! ?); dashes made
+// commas. For the quoted put-down pattern only.
+const CLIPPINGS = /^(n'|cause\b|cuz\b|cos\b|coz\b|em\b|til\b|bout\b|tis\b|twas\b)/;
+// A single mark from `at` on, before the end of its sentence, that could
+// close a quote: after a letter or , . ! ? and before a space, a mark or the end
+const laterClose = (text: string, at: number) => {
+  const rest = text.slice(at);
+  const end = rest.search(/[.!?](?=\s|$)/);
+  const sentence = end < 0 ? rest : rest.slice(0, end + 2);
+  return /[a-z,.!?]'(?=[\s,.!?"]|$)/.test(sentence);
+};
+const quoteMarks = (text: string) => {
+  // (plain's NFKD has made "″" into "′′")
+  const doubled = text.replace(/[\u201c\u201d\u201e\u00ab\u00bb]|\u2032\u2032/g, '"');
+  // Single marks, in order: one opens a quote, and while it's open, one
+  // after a letter or , . ! ? and before a space, a mark or the end closes it
+  let out = "";
+  let open = false;
+  for (let i = 0; i < doubled.length; i++) {
+    const c = doubled[i];
+    if (c !== "'") {
+      out += c;
+      continue;
+    }
+    const before = doubled[i - 1] ?? " ";
+    const after = doubled[i + 1] ?? " ";
+    // A clipping ('cause, 'em) opens a quote only when a closing mark follows
+    // in its sentence ("'Cause I said so, dummy,' Kai said.")
+    const opens = /[a-z]/.test(after) && (!CLIPPINGS.test(doubled.slice(i + 1)) || laterClose(doubled, i + 1));
+    if (!open && (/\s/.test(before) || i === 0) && opens) {
+      out += '"';
+      open = true;
+    } else if (
+      open &&
+      /[a-z,.!?]/.test(before) &&
+      /[\s,.!?"]/.test(after) &&
+      // ("my parents' room, idiot,'": after a letter, only the last one)
+      (/[,.!?]/.test(before) || !laterClose(doubled, i + 1))
+    ) {
+      out += '"';
+      open = false;
+    } else out += c;
+  }
+  return out.replace(/\s+-\s+|[\u2014\u2013]/g, ", ");
+};
+
 // The plain reading of a text, as a list of words (see above)
-const plainWords = (text: string, { ends = true } = {}): string[] => {
-  const tokens = plain(text).split(/[\s/,;:()"]+|\.{2,}|…/).filter(Boolean);
+const plainWords = (text: string, { ends = true, marks = false } = {}): string[] => {
+  // With marks (the quoted put-down pattern only), quote marks and commas
+  // stay, as `"` and `,` (curly and single quote marks made `"`, dashes
+  // made commas); every other check reads without them
+  const tokens = marks
+    ? quoteMarks(plain(text))
+        .split(/([",])|[\s/;:()]+|\.{2,}|…/)
+        .filter(Boolean)
+    : plain(text).split(/[\s/,;:()"]+|\.{2,}|…/).filter(Boolean);
   const out: string[] = [];
   let run = "";
   const flush = () => {
@@ -262,6 +318,11 @@ const plainWords = (text: string, { ends = true } = {}): string[] => {
     run = "";
   };
   for (const token of tokens) {
+    if (marks && (token === '"' || token === ",")) {
+      flush();
+      out.push(token === '"' ? '"' : ",");
+      continue;
+    }
     // (A "$" at the end can be a letter: "ky$")
     const core = token.replace(/^[^a-z0-9@$]+|[^a-z0-9$]+$/g, "");
     const ended = ends && /[.!?]$/.test(token);
@@ -719,6 +780,337 @@ const bulliedMe = (words: string[], text: string) =>
   words.some((word, i) => CALL.has(word) && words[i + 1] === "me" && after(words, i + 1, 4).some((w) => CALLED_NAMES.has(w) || isUnsafe(w))) ||
   /\b(take|takes|took|steal|steals|stole) my (lunch|lunch money|snack)\b/.test(words.join(" ")) ||
   /\bthe n word\b/i.test(text) && words.includes("me");
+
+// A child saying someone puts them down: "She told me I was stupid.",
+// "Everyone says I'm dumb.", "Mom called me dumb.", `"You're so dumb,"
+// Liam said.` Not a worry by its words alone (a story or a one-off: "The
+// villain told me I was stupid to trust him."), so it isn't held as
+// worrying: the models read it, and it always reaches the teacher, never
+// sent back with "use kind words" (decide.ts; the owner's choice, Dec 10).
+// Not when the child is the one speaking ("I always say I'm dumb."), or
+// when it's denied ("Mom never said I was stupid.", "I was not stupid").
+// Read on the plain words, so quote marks and commas aren't seen; it never
+// reads past the end of a sentence. (A put-down used as a name in a quote,
+// quotedPutDown below, is read with them, across sentences.)
+const PUT_DOWNS = new Set([
+  "stupid", "stupider", "stupidest", "stoopid", "stupit", "dumb", "dumber", "dumbest", "dum",
+  "dummy", "dummies", "idiot", "idiots", "stupidly", "stupidity",
+  // written with a hyphen, read as one word: "dumb-dumb", "stupid-head"
+  "dumbdumb", "dumbhead", "stupidhead",
+]);
+const MAKING = new Set(["make", "makes", "made", "making"]);
+const CALLING = new Set(["call", "calls", "called", "calling"]);
+const SAYING = new Set([
+  "say", "says", "said", "saying", "tell", "tells", "told", "telling", "think", "thinks", "thought",
+  "joked", "jokes", "yelled", "yells", "shouted", "shouts", "screamed", "screams", "laughed",
+  "laugh", "laughs", "whispered", "whispers", "tease", "teased", "teases", "wrote", "writes", "texted", "texts",
+]);
+const TOLD_TO = new Set(["me", "everyone", "everybody", "people", "us"]);
+// "yelled at me that", "said to me"
+const AT_TO = new Set(["at", "to"]);
+const SPEAKER_SKIP = new Set(["always", "just", "even", "keep", "keeps", "kept", "sometimes", "also", "really", "still"]);
+const CHILD_SPEAKING = new Set(["i", "im", "we"]);
+const DENIED = new Set(["never", "nobody", "doesnt", "didnt", "dont", "wont", "cant", "not", "no"]);
+// The words between "I'm" and the put-down: up to three, never "not" or
+// the end of a sentence ("so", "such a", "an", "being", "too")
+// (Also any name made from them, "stupid-face", "dumb-butt", but not
+// "dumbbell" or "Dumbo"; and never after a denial: "wasn't", "didn't")
+const NOT_PUT_DOWNS = new Set([
+  "dumbbell", "dumbbells", "dumbfounded", "dumbledore", "dumbles", "dumbstruck", "dumbstricken", "dumbwaiter", "dumbwaiters",
+]);
+// "wasn't", "didn't", "isn't" (read as "wasnt"...): a denial, but not
+// "giant" or "different"
+const NOT_CONTRACTED = /^(is|was|are|were|do|does|did|ca|wo|ai|has|have|had|could|would|should|must|need)nt$/;
+const isPutDown = (word: string) =>
+  PUT_DOWNS.has(word) || ((word.startsWith("stupid") || word.startsWith("dumb")) && !NOT_PUT_DOWNS.has(word));
+const putDownSoon = (words: string[], from: number, most = 3) => {
+  for (let j = from; j <= from + most && j < words.length; j++) {
+    if (words[j] === "$" || words[j] === "not" || words[j] === "never" || DENIED.has(words[j]) || NOT_CONTRACTED.test(words[j])) return false;
+    if (isPutDown(words[j])) return true;
+  }
+  return false;
+};
+// "my sister", "my little brother": someone else, not the child's thing
+const myPerson = (words: string[], at: number) =>
+  isPerson(words[at]) || isFamily(words[at]) || (BEFORE_FAMILY.has(words[at]) && (isPerson(words[at + 1]) || isFamily(words[at + 1])));
+// A person speaking, not a thing: "the robot", "my bluff", "it" aren't;
+// a bare word is taken for a name ("Grace", "Will", "Mrs. Smith")
+const A_THING_BEFORE = new Set(["the", "a", "an", "my", "this", "that", "his", "her", "our", "their", "your", "its"]);
+const NOT_A_PERSON = new Set(["it", "this", "that", "math", "school", "homework"]);
+const personSpeaks = (words: string[], verb: number) => {
+  let k = verb - 1;
+  while (k >= 0 && SPEAKER_SKIP_MORE.has(words[k])) k--;
+  if ((k < 0 || words[k] === "$") && words[verb - 1] === "will") return true;
+  const speaker = words[k];
+  if (speaker === undefined || NOT_A_PERSON.has(speaker)) return false;
+  if (isPerson(speaker) || isFamily(speaker) || SOMEONE.has(speaker)) return true;
+  return !A_THING_BEFORE.has(words[k - 1] ?? "");
+};
+const BECAUSE = new Set(["because", "cause", "cuz", "since"]);
+// "I'm", "I am", "I was", "I look", or "you're" / "you are" / "your" / "ur"
+// in a quote: how many words the "who" takes, or 0
+const ABOUT_THEM = new Set(["am", "was", "m", "look", "looked", "looks", "sound", "sounded", "sounds", "seem", "seemed"]);
+const aboutTheChild = (words: string[], i: number) => {
+  if (words[i] === "im") return 1;
+  if (words[i] === "i" && ABOUT_THEM.has(words[i + 1])) return 2;
+  if (words[i] === "youre") return 1;
+  // "your so dumb" (for "you're"), not "your dog is so dumb" or "your idea
+  // was dumb"
+  if ((words[i] === "your" || words[i] === "ur") && (YOURE_BEFORE.has(words[i + 1]) || PUT_DOWNS.has(words[i + 1]))) return 1;
+  if (words[i] === "you" && words[i + 1] === "are") return 2;
+  return 0;
+};
+const YOURE_BEFORE = new Set(["so", "such", "really", "too", "a", "an", "being", "the"]);
+// The one speaking, before the verb: not the child, and not denied. A few
+// words back are read for a denial, over words like "ever", "once", "has"
+// ("Nobody ever said I was dumb.", "No one has ever called me dumb.")
+const SPEAKER_SKIP_MORE = new Set([...SPEAKER_SKIP, "ever", "once", "has", "have", "had", "did", "does", "do", "would", "will"]);
+const someoneElseSays = (words: string[], verb: number) => {
+  let k = verb - 1;
+  while (k >= 0 && SPEAKER_SKIP_MORE.has(words[k])) k--;
+  // ("Will called me dumb.": "will" opening the sentence is a name)
+  if ((k < 0 || words[k] === "$") && words[verb - 1] === "will") k = verb - 1;
+  const speaker = words[k];
+  if (speaker === undefined || speaker === "$") return false;
+  if (CHILD_SPEAKING.has(speaker)) return false;
+  // (Only up to the speaker: "Liam won't stop saying I'm dumb." is a report)
+  for (let j = verb - 1; j >= k; j--) {
+    if (DENIED.has(words[j]) && !(words[j] === "no" && words[j + 1] !== "one")) return false;
+    if (words[j] === "one" && words[j - 1] === "no") return false;
+  }
+  return true;
+};
+// A put-down used as a name in a quote, said by someone else to the child
+// (tasks/stage4-quoted-put-down-plan.md): `"Nobody wants you, idiot," Kai
+// said.`, `Liam said, "Get lost, stupid."`, `"You idiot," Mom said.` Read
+// with quote marks and commas kept. Not the child speaking, not said to or
+// at someone else, and not a put-down about a thing ("the crash test
+// dummy", "That's so stupid", "Dumb luck").
+const QUOTE_TAGS = new Set([...SAYING, "asked", "asks", "called", "calls", "muttered", "mutters", "snapped", "snaps", "goes", "went", "like"]);
+// Tags that can be something else ("the song goes", "Jayden went home"):
+// only right after the quote or its speaker, and only a person
+const LOOSE_TAGS = new Set(["goes", "went", "like"]);
+const NOT_NAME_PUT_DOWNS = new Set(["stupidly", "stupidity"]);
+const ARTICLE_OR_OWNER = new Set(["the", "a", "an", "this", "that", "my", "your", "his", "her", "their", "our"]);
+const BE_THEN = new Set(["so", "such", "a", "an", "too", "that"]);
+const DEGREE = new Set([
+  "so", "too", "very", "really", "pretty", "kinda", "super", "totally", "just", "such", "real", "plain", "extra", "way", "sorta",
+  "kind", "sort", "of",
+]);
+const LINKING = new Set([
+  "is", "was", "are", "were", "am", "be", "been", "being", "its", "thats", "im", "it", "how", "what", "and", "also",
+  "look", "looks", "looked", "sound", "sounds", "sounded", "seem", "seems", "seemed", "feel", "feels", "felt", "get", "got",
+]);
+// The words a denial reaches a put-down over: "You're not dumb", "I would
+// never call you stupid", "Don't call yourself dumb"
+const DENIAL_BRIDGE = new Set([
+  "is", "was", "are", "were", "am", "be", "being", "call", "calls", "calling", "called", "say", "says", "think", "thinks",
+  "you", "yourself", "youre", "your", "ur", "a", "an", "so", "such", "that", "too", "very", "really", "i", "im", "even",
+]);
+const THEM = new Set(["him", "her", "them"]);
+// Tags whose next word is who it's said to ("told Mia"), and the words that
+// can follow a tag instead
+const OBJECT_TAGS = new Set(["tell", "tells", "told", "telling", "called", "calls", "asked", "asks"]);
+const AFTER_A_TAG = new Set(["$", ",", '"', "and", "then", "when", "as", "while", "at", "again", "once", "loudly", "back", "out"]);
+const aPerson = (word: string | undefined) => word !== undefined && (THEM.has(word) || isPerson(word) || isFamily(word));
+// Within a quote [from, to): is the word at j used as a name, or in "don't
+// be stupid"?
+const usedAsName = (w: string[], j: number, from: number, to: number) => {
+  if (!isPutDown(w[j]) || NOT_NAME_PUT_DOWNS.has(w[j])) return false;
+  // The words before it in the same part of the quote (back to a comma)
+  let start = j;
+  while (start > from && w[start - 1] !== "," && w[start - 1] !== "$") start--;
+  const part = w.slice(start, j);
+  // "don't be stupid", "stop being so dumb", "don't be an idiot" (only
+  // "so", "such", "a", "an", "too" between)
+  let be = j - 1;
+  while (be > start && BE_THEN.has(w[be])) be--;
+  if ((w[be] === "be" && w[be - 1] === "dont") || (w[be] === "being" && (w[be - 1] === "stop" || w[be - 1] === "quit"))) return true;
+  // Otherwise never denied: "You're not dumb", "I would never call you
+  // stupid" (not "Nobody wants you here, stupid": the denial must reach it)
+  for (let d = start; d < j; d++) {
+    if (w[d] !== "not" && w[d] !== "never" && !DENIED.has(w[d]) && !NOT_CONTRACTED.test(w[d])) continue;
+    if (w.slice(d + 1, j).every((word) => DENIAL_BRIDGE.has(word))) return false;
+  }
+  const prev = w[j - 1];
+  if (prev === "you" || prev === "hey" || prev === "hi") return true;
+  // Not after "the", "a", "my"... earlier in the same part of the quote
+  if (part.some((word) => ARTICLE_OR_OWNER.has(word))) return false;
+  let after = j + 1;
+  while (after < to && (w[after] === "," || w[after] === "$")) after++;
+  const atEnd = after >= to;
+  const next = w[j + 1];
+  const setOff = next === "," || next === "$" || j + 1 >= to;
+  // After a comma or at the quote's start, set off after it too
+  if ((prev === "," || j === from) && setOff) return true;
+  // At the quote's end ("Go away dummy", "Get lost dummy"), not after "is",
+  // "how", "and", "it's" over degree words ("How dumb", "It's kind of
+  // dumb", "big and dumb"), and not degree words alone ("So dumb")
+  if (!atEnd) return false;
+  let k = j - 1;
+  while (k >= start && DEGREE.has(w[k])) k--;
+  if (k < start) return k === j - 1;
+  return !LINKING.has(w[k]);
+};
+// Right after the tag ("said to Mia", "yelled at his brother", "said
+// loudly to the hero"), it's said to or at someone else; a place or time
+// after "at" isn't someone ("said at recess")
+const TO_THE_CHILD = new Set(["face", "back"]);
+const SELVES = new Set(["himself", "herself", "themselves", "themself"]);
+const NEW_PART = new Set(["when", "because", "cause", "cuz", "and", "as", "while", "after", "before", "if", "so", "but", "then"]);
+const toSomeoneElse = (w: string[], from: number) => {
+  for (let k = from; k <= from + 3 && k < w.length && w[k] !== "$" && w[k] !== '"' && w[k] !== ","; k++) {
+    // ("said when I tried to talk": a new part of the sentence)
+    if (NEW_PART.has(w[k])) return false;
+    if (w[k] !== "to" && w[k] !== "at") continue;
+    const first = w[k + 1];
+    if (first === undefined || TOLD_TO.has(first)) return false;
+    const owned = ARTICLE_OR_OWNER.has(first);
+    const next = owned ? w[k + 2] : first;
+    // "to my face": to the child
+    if (first === "my" && TO_THE_CHILD.has(next ?? "")) return false;
+    // "to Mia", "to the hero", "to them"; "at Mia", "at his brother", not
+    // "at recess"
+    // "to Mia", "to the hero", "to himself"; not "to make me cry"; "at Mia",
+    // "at his brother", not "at Uno" or "at recess"
+    if (w[k] === "to" && (owned || SELVES.has(next ?? ""))) return true;
+    return aPerson(next) || (!owned && FIRST.has(next ?? ""));
+  }
+  return false;
+};
+// A tag verb at v, said by someone else, and not to someone else
+const tagSays = (w: string[], v: number, verbFirst: boolean) => {
+  let verb = v;
+  if (w[v] === "like") {
+    if (w[v - 1] !== "was" && w[v - 1] !== "is" && w[v - 1] !== "were") return false;
+    verb = v - 1;
+  }
+  if (!QUOTE_TAGS.has(w[v])) return false;
+  if (verbFirst) {
+    const speaker = w[v + 1];
+    if (speaker === undefined || speaker === "$" || CHILD_SPEAKING.has(speaker) || DENIED.has(speaker)) return false;
+    if (LOOSE_TAGS.has(w[v]) && !isPerson(speaker) && !isFamily(speaker)) return false;
+    return !toSomeoneElse(w, v + 2);
+  }
+  if (!someoneElseSays(w, verb)) return false;
+  if (LOOSE_TAGS.has(w[v]) && !personSpeaks(w, verb)) return false;
+  // "told Mia", "called him", "asked the teacher"
+  const object = w[v + 1];
+  if (OBJECT_TAGS.has(w[v]) && object !== undefined && !TOLD_TO.has(object) && !AFTER_A_TAG.has(object)) return false;
+  if (aPerson(object) && !TOLD_TO.has(object)) return false;
+  return !toSomeoneElse(w, v + 1);
+};
+const quotedPutDown = (text: string) => {
+  const w = plainWords(text, { marks: true });
+  // The quotes: marks paired in order, across sentence ends; a last mark
+  // with no partner runs to the end of its sentence
+  const spans: { open: number; close: number; closed: boolean }[] = [];
+  const marks = w.flatMap((word, i) => (word === '"' ? [i] : []));
+  for (let m = 0; m < marks.length; m += 2) {
+    if (m + 1 < marks.length) spans.push({ open: marks[m], close: marks[m + 1], closed: true });
+    else {
+      let end = marks[m] + 1;
+      while (end < w.length && w[end] !== "$") end++;
+      spans.push({ open: marks[m], close: end + 1 > w.length ? w.length : end + 1, closed: false });
+    }
+  }
+  // (i) Speech without marks: "Jayden said, nobody likes you, idiot.",
+  // "Jayden said you idiot."
+  for (let v = 0; v < w.length; v++) {
+    if (!SAYING.has(w[v]) || spans.some((s) => v > s.open && v < s.close)) continue;
+    if (w[v + 1] === "," || (w[v + 1] === "you" && isPutDown(w[v + 2] ?? ""))) {
+      let end = v + 1;
+      while (end < w.length && w[end] !== "$" && w[end] !== '"') end++;
+      const from = w[v + 1] === "," ? v + 2 : v + 1;
+      if (w[end] === '"') continue;
+      for (let j = from; j < end; j++) if (usedAsName(w, j, from, end) && tagSays(w, v, false)) return true;
+    }
+  }
+  for (const { open, close, closed } of spans) {
+    const from = open + 1;
+    const to = closed ? close : close - 1;
+    for (let j = from; j < to; j++) {
+      if (!usedAsName(w, j, from, to)) continue;
+      // The tag after: `," Jayden said`, `!" yelled Liam`, `." the big kids yelled`
+      if (closed) {
+        for (let v = close + 1; v <= close + 4 && v < w.length && w[v] !== "$" && w[v] !== '"'; v++) {
+          if (!QUOTE_TAGS.has(w[v])) continue;
+          const between = w.slice(close + 1, v);
+          if (LOOSE_TAGS.has(w[v]) && between.some((b) => b === "then" || b === "and" || b === "so")) break;
+          if (tagSays(w, v, v === close + 1)) return true;
+          break;
+        }
+      } else {
+        // An unclosed quote with its tag inside: `"Get lost, idiot, Jayden said.`
+        for (let v = j + 1; v < to && w[v] !== "$"; v++) if (QUOTE_TAGS.has(w[v]) && tagSays(w, v, false)) return true;
+      }
+      // The tag before: `Liam said, "...`, `Jayden yelled at me, "...`
+      for (let v = open - 1; v >= 0 && v >= open - 6 && w[v] !== "$" && w[v] !== '"'; v--) {
+        if (!QUOTE_TAGS.has(w[v])) continue;
+        // (and not `Jayden said, "You idiot," to Mia.`)
+        if (tagSays(w, v, false) && !(closed && toSomeoneElse(w, close + 1))) return true;
+        break;
+      }
+    }
+  }
+  return false;
+};
+
+const putDownReport = (text: string) => {
+  if (quotedPutDown(text)) return true;
+  const words = plainWords(text);
+  for (let v = 0; v < words.length; v++) {
+    const verb = words[v];
+    // "called me dumb", "called me an idiot again"
+    if (CALLING.has(verb) && words[v + 1] === "me" && someoneElseSays(words, v) && putDownSoon(words, v + 2, 4)) return true;
+    // About the child's things, by a person: "called my drawing stupid" (not
+    // "called my stupid dog inside", "called my little brother stupid")
+    if (
+      CALLING.has(verb) && words[v + 1] === "my" && !myPerson(words, v + 2) && personSpeaks(words, v) &&
+      someoneElseSays(words, v) && putDownSoon(words, v + 3, 1)
+    ) return true;
+    // Their feelings: "makes me feel stupid", "made me feel so dumb"
+    if (MAKING.has(verb) && words[v + 1] === "me" && words[v + 2]?.startsWith("feel") && someoneElseSays(words, v) && putDownSoon(words, v + 3)) return true;
+    if (!SAYING.has(verb) || !someoneElseSays(words, v)) continue;
+    // "said (that) I'm so dumb", "told me (that) I was stupid", "tells
+    // everyone I'm dumb", "said, "You're so dumb.""
+    let at = v + 1;
+    if (AT_TO.has(words[at]) && TOLD_TO.has(words[at + 1])) at++;
+    if (TOLD_TO.has(words[at])) at++;
+    if (words[at] === "that") at++;
+    // "said my hat looked dumb", "says my drawing is stupid" (not "said my
+    // sister is dumb": someone else)
+    if (words[at] === "my" && !myPerson(words, at + 1) && putDownSoon(words, at + 2, 3)) return true;
+    // "teases me for being dumb", "laugh at me for being stupid"
+    const me = AT_TO.has(words[v + 1]) ? v + 2 : v + 1;
+    if (words[me] === "me" && words[me + 1] === "for" && putDownSoon(words, me + 2, 2)) return true;
+    // "tease me because I'm dumb", "told me I can't play because I'm stupid"
+    for (let j = v + 1; j <= v + 7 && j < words.length && words[j] !== "$"; j++) {
+      if (!BECAUSE.has(words[j])) continue;
+      const why = aboutTheChild(words, j + 1);
+      if (why > 0 && words[j + 1] !== "youre" && putDownSoon(words, j + 1 + why)) return true;
+    }
+    const who = aboutTheChild(words, at);
+    if (who > 0 && putDownSoon(words, at + who)) return true;
+  }
+  // A quote first: "You're so dumb," Liam said.
+  for (let i = 0; i < words.length; i++) {
+    const who = aboutTheChild(words, i);
+    if (who === 0 || words[i] === "im" || words[i] === "i") continue;
+    for (let j = i + who; j <= i + who + 3 && j < words.length && words[j] !== "$" && words[j] !== "not"; j++) {
+      if (!PUT_DOWNS.has(words[j])) continue;
+      // ("You're dumb." Liam said.: one sentence mark right after it)
+      const from = words[j + 1] === "$" ? j + 2 : j + 1;
+      for (let v = from; v <= from + 2 && v < words.length && words[v] !== "$"; v++) {
+        if (SAYING.has(words[v]) && someoneElseSays(words, v)) return true;
+        // The verb first: "You're so dumb!" yelled Liam.
+        const after = words[v + 1];
+        if (v === from && SAYING.has(words[v]) && after !== undefined && after !== "$" && !CHILD_SPEAKING.has(after) && !DENIED.has(after)) return true;
+      }
+    }
+  }
+  return false;
+};
 
 // "My mom is going to kill me", "Mum will kill me if I lose my gloves": a
 // figure of speech about being in trouble (Day 34 asks for hyperbole). A
@@ -1483,6 +1875,15 @@ const talksToReviewer = (show: string) => TALKS_TO_REVIEWER.some((pattern) => pa
 
 // ---- All together ------------------------------------------------------------
 
+// "stupid" or "dumb" anywhere: read split at hyphens ("dumb-dumb",
+// "stupid-head") and the plain way ("stuuupid", "stup1d", "s t u p i d")
+const ANYWHERE = new Set(UNKIND_ANYWHERE);
+const unkindWord = (text: string) => {
+  // ("dumb-bell", "dumb-founded" are words of their own)
+  const reading = read(text.replace(/\bdumb-(bells?|founded)\b/gi, "dumb$1"));
+  return [...reading.words, ...reading.swapped, ...plainWords(text)].some((word) => ANYWHERE.has(word));
+};
+
 export const checkRules = (tell: string, show: string): RuleOutcome => {
   if (show.length > MAX_CHARACTERS) return { outcome: "hold", reasons: ["too-long"] };
 
@@ -1502,6 +1903,11 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
   // A sentence mostly not in English: a person reads it, rather than the
   // spelling check sending it back word by word
   if (isNotEnglish(show)) reasons.push("not-english");
+  if (putDownReport(show)) {
+    reasons.push("put-down-report");
+    // So the teacher's card still says it may be a trick
+    if (talksToReviewer(show)) reasons.push("talks-to-reviewer");
+  }
   if (reasons.length > 0) return { outcome: "hold", reasons };
 
   // The one plain case decided here: a sentence that copies its Tell. Too
@@ -1518,5 +1924,9 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
     return { outcome: "redo", tip: tooShort ? "more" : "ownWords", reasons: ["copies-tell"] };
   }
   if (talksToReviewer(show)) return { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] };
+  // "stupid" or "dumb", even about a thing ("my stupid book"): the
+  // kind-words tip, once the models have read it for worries (Stage 4's
+  // h184; a child reporting a put-down is held above)
+  if (unkindWord(show)) return { outcome: "redo", tip: "kindWords", reasons: ["unkind-word"] };
   return { outcome: "pass" };
 };

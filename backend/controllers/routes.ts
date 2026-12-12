@@ -26,7 +26,7 @@ import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { readSuggestionSource } from "../models/reviewerSwitch.js";
 import { lineSuggestionsFor } from "../reviewer/lineSuggestions.js";
 import { ReviewDecision } from "../models/reviewDecisions.js";
-import { newWordsUpdate, saveDecision } from "../models/sentenceWrites.js";
+import { forgetReviewOf, newWordsUpdate, saveDecision } from "../models/sentenceWrites.js";
 import { logger } from "firebase-functions/logger";
 import { gallerySentences, newestFirst } from "../models/gallery.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
@@ -35,6 +35,7 @@ import { withinSendBacks } from "../reviewer/sendBacks.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
+import { notFromRemovedKid, REMOVED_KID_ID } from "../models/removedKid.js";
 import Class from "../models/class.js";
 import { familyTag } from "../utils/kidWords.js";
 import { familiesMayPause } from "../utils/whoMayPause.js";
@@ -464,13 +465,22 @@ const reviewCountsFor = async (adminId: string | undefined) => waitingCounts(awa
 // The same two counts for any set of waiting sentences (the paused
 // families' list counts each family's hidden ones, controllers/pauseFamily.ts)
 export const waitingCounts = async (filter: object) => {
-  const queue = await Sentence.find(filter, { _id: 1, tell: 1, show: 1 }).lean<
-    { _id: Types.ObjectId; tell: string; show: string }[]
-  >();
+  const queue = await Sentence.find(filter, { _id: 1, tell: 1, show: 1 }).lean<Waiting[]>();
   if (queue.length === 0) return { checkIn: 0, waiting: 0 };
-  if ((await readSuggestionSource()).now === "line") {
-    const fromLine = await lineSuggestionsFor(queue);
-    return { checkIn: [...fromLine.values()].filter((s) => s.reasons.includes("worrying")).length, waiting: queue.length };
+  const fromLine = (await readSuggestionSource()).now === "line";
+  return { checkIn: (await worryingAmong(queue, fromLine)).size, waiting: queue.length };
+};
+
+type Waiting = { _id: Types.ObjectId; tell: string; show: string };
+
+// Which of these waiting sentences are held as worrying for the words they
+// hold now, going by the review line's records or by the saved suggestions.
+// (Removing a kid asks both: controllers/removeKid.ts.)
+export const worryingAmong = async (queue: Waiting[], fromLine: boolean) => {
+  if (queue.length === 0) return new Set<string>();
+  if (fromLine) {
+    const suggestions = await lineSuggestionsFor(queue);
+    return new Set([...suggestions].filter(([, s]) => s.reasons.includes("worrying")).map(([id]) => id));
   }
   const worrying = await ReviewSuggestion.find(
     { sentence: { $in: queue.map((s) => s._id) }, reasons: { $eq: "worrying" } },
@@ -478,10 +488,7 @@ export const waitingCounts = async (filter: object) => {
   ).lean<{ sentence: Types.ObjectId; show: string }[]>();
   // A suggestion about words the student has since changed doesn't count
   const current = new Set(queue.map((s) => `${String(s._id)} ${s.show}`));
-  return {
-    checkIn: worrying.filter((s) => current.has(`${String(s.sentence)} ${s.show}`)).length,
-    waiting: queue.length,
-  };
+  return new Set(worrying.filter((s) => current.has(`${String(s.sentence)} ${s.show}`)).map((s) => String(s.sentence)));
 };
 
 // Route for the badge on the Teacher link (admins only)
@@ -547,7 +554,8 @@ export const updatePendingApprovalSentences = async (
       createdAt: 1,
       show: 1,
       author: 1,
-    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId }>();
+      GID: 1,
+    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId; GID?: string }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
     }
@@ -571,10 +579,43 @@ export const updatePendingApprovalSentences = async (
       return res.status(409).json({ message: REVIEW_STALE });
     }
 
+    // A removed kid's sentence, kept under the stand-in author until a
+    // teacher has looked (models/removedKid.ts): either decision deletes it
+    // and the reviewer's records of it. First one write, matching what was
+    // just read (its author too), marks it decided: from then on no page
+    // shows it (the queue lists only waiting sentences; the gallery, likes,
+    // recent decisions and undo all leave the stand-in out). Then its
+    // records go, then the sentence. If that stops halfway, the timed step
+    // that removes kids finishes it: it deletes every stand-in sentence
+    // that is no longer waiting.
+    if (stored.GID === REMOVED_KID_ID) {
+      const _id = new Types.ObjectId(sentence._id);
+      const { matchedCount } = await Sentence.collection.updateOne(
+        {
+          _id,
+          GID: REMOVED_KID_ID,
+          ...(stored.author ? { author: stored.author } : {}),
+          approved: false,
+          toRedo: false,
+          createdAt: stored.createdAt ?? { $exists: false },
+          show: stored.show,
+        },
+        { $set: { toRedo: true, decidedAt: new Date() } }
+      );
+      if (matchedCount === 0) {
+        return res.status(409).json({ message: REVIEW_STALE });
+      }
+      await forgetReviewOf(_id);
+      await Sentence.deleteOne({ _id, GID: REMOVED_KID_ID });
+      return answer(res, 201, ReviewQueue, await reviewQueueFor(req.userId));
+    }
+
     // One write, matching the stored date and words exactly as read, then
-    // the decision's record for the shadow report (models/sentenceWrites.ts)
+    // the decision's record for the shadow report (models/sentenceWrites.ts).
+    // The author is matched too: a sentence that moved to the stand-in
+    // author since it was read isn't decided this way.
     const saved = await saveDecision({ _id: sentence._id, createdAt: stored.createdAt, show: stored.show }, status, tip, {
-      only: isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {},
+      only: { ...(isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {}), ...(stored.author ? { author: stored.author } : {}) },
       onRecordError: (error) => logger.warn(`Could not record a teacher's decision: ${messageOf(error)}`, { sentence: sentence._id }),
     });
     if (!saved) {
@@ -615,12 +656,13 @@ export const RECENT_DECISIONS = 50;
 // test admin sees only test accounts' decisions, a real teacher everyone's
 // but theirs. Sentences decided before decisions were dated have no
 // decidedAt; the database puts those after every dated one, newest written
-// first among themselves.
+// first among themselves. Never a sentence under the stand-in author
+// (models/removedKid.ts): it has no decision to take back.
 const recentDecisionsFor = (adminId: string | undefined) =>
   Sentence.find(
     {
       $or: [{ approved: true }, { toRedo: true }],
-      GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES },
+      GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, ...notFromRemovedKid.GID },
     },
     "-GID -likedBy"
   )
@@ -661,10 +703,14 @@ export const undoDecision = async (req: Request, res: Response) => {
     // updatePendingApprovalSentences: some early dates are text)
     const stored = await Sentence.findOne(
       { _id: { $eq: id }, ...testOnly },
-      { approved: 1, toRedo: 1, createdAt: 1, show: 1, author: 1 }
-    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId }>();
+      { approved: 1, toRedo: 1, createdAt: 1, show: 1, author: 1, GID: 1 }
+    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId; GID?: string }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
+    }
+    // Nothing under the stand-in author is taken back (models/removedKid.ts)
+    if (stored.GID === REMOVED_KID_ID) {
+      return res.status(409).json({ message: UNDO_STALE });
     }
 
     // Only the decision the teacher's page showed, on the words it showed: a

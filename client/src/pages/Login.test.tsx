@@ -18,7 +18,13 @@ let google: {
     };
   };
 };
+// A pretend Cloudflare "are you a person" script, the same way
+type CheckOptions = Parameters<Turnstile["render"]>[1];
+let check: { render: Mock<(box: HTMLElement, options: CheckOptions) => string>; reset: Mock; remove: Mock };
+const CHECK_KEY = "1x00000000000000000000AA";
 beforeEach(() => {
+  check = { render: vi.fn(() => "widget-1"), reset: vi.fn(), remove: vi.fn() };
+  vi.stubGlobal("turnstile", check);
   google = {
     accounts: {
       id: {
@@ -251,7 +257,9 @@ describe("Login, with the classCodes feature on", () => {
   const renderWays = (
     respond?: (config: InternalAxiosRequestConfig) => Outcome | undefined,
     route = "/Collections",
-    start?: "slip"
+    start?: "slip",
+    // null: the server sent no key for the sign-up step's check
+    signUpCheckKey: string | null = CHECK_KEY
   ) => {
     const requests: InternalAxiosRequestConfig[] = [];
     const onHide = vi.fn();
@@ -261,7 +269,7 @@ describe("Login, with the classCodes feature on", () => {
       </Routes>,
       {
         route,
-        state: { features: { senseHighlights: false, senseCoach: false, classCodes: true } },
+        state: { features: { senseHighlights: false, senseCoach: false, classCodes: true }, signUpCheckKey },
         respond: (config) => {
           requests.push(config);
           const own = respond?.(config);
@@ -291,6 +299,16 @@ describe("Login, with the classCodes feature on", () => {
   const thisYear = new Date().getFullYear();
   const googleSays = (token = "google-id-token") =>
     act(() => google.accounts.id.initialize.mock.calls.at(-1)![0].callback!({ credential: token, select_by: "btn" }));
+
+  // What the newest check widget was drawn with, and its answers
+  const drawn = () => check.render.mock.calls.at(-1)![1];
+  const checkSays = (token = "check-token") => act(() => drawn().callback(token));
+  // The sign-up step with the box ticked and the check drawn
+  const toCheck = async () => {
+    await answerYear("1985");
+    await userEvent.click(screen.getByRole("checkbox", { name: "I am this child's parent or guardian" }));
+    await waitFor(() => expect(check.render).toHaveBeenCalled());
+  };
 
   beforeEach(() => window.localStorage.clear());
 
@@ -391,6 +409,17 @@ describe("Login, with the classCodes feature on", () => {
     expect(screen.getByLabelText("What year were you born?")).toBeInTheDocument();
   });
 
+  it("links the sign-up step to the Privacy page, in a new tab so the step stays open", async () => {
+    renderWays();
+
+    await answerYear("1985");
+
+    const link = screen.getByRole("link", { name: "Privacy (opens in a new tab)" });
+    expect(link).toHaveAttribute("href", "/privacy");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(screen.getByText(/We keep your email, and no name\./)).toBeInTheDocument();
+  });
+
   it("shows Google to a grown-up only once the box is ticked, then signs them up and lands on My kids", async () => {
     const { requests, onHide } = renderWays();
 
@@ -403,13 +432,17 @@ describe("Login, with the classCodes feature on", () => {
     expect(JSON.stringify({ ...window.localStorage })).toBe("{}");
 
     await userEvent.click(box);
+    // The check comes first; Google's button once it has passed
+    await waitFor(() => expect(check.render).toHaveBeenCalled());
+    expect(google.accounts.id.renderButton).not.toHaveBeenCalled();
+    await checkSays();
     await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
     expect(google.accounts.id.prompt).not.toHaveBeenCalled();
 
     await googleSays();
 
     const auth = requests.find((r) => r.url === "/auth");
-    expect(JSON.parse(auth!.data)).toEqual({ token: "google-id-token", signUp: true, guardian: true });
+    expect(JSON.parse(auth!.data)).toEqual({ token: "google-id-token", signUp: true, guardian: true, check: "check-token" });
     expect(onHide).toHaveBeenCalled();
     expect(screen.getByTestId("where").textContent).toBe("/MyKids");
   });
@@ -420,11 +453,239 @@ describe("Login, with the classCodes feature on", () => {
     const box = screen.getByRole("checkbox");
 
     await userEvent.click(box);
+    await waitFor(() => expect(check.render).toHaveBeenCalledTimes(1));
+    await checkSays();
     await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalledTimes(1));
     await userEvent.click(box);
 
     expect(screen.getByText("Tick the box to go on.")).toBeInTheDocument();
     expect(document.querySelector(".paper-signin__google")).toBeNull();
+    // The check goes too, and a new tick starts it afresh
+    expect(check.remove).toHaveBeenCalledWith("widget-1");
+    expect(screen.queryByText("That worked. You can sign up now.")).not.toBeInTheDocument();
+    await userEvent.click(box);
+    await waitFor(() => expect(check.render).toHaveBeenCalledTimes(2));
+    expect(screen.getByText("Google's button comes after this check.")).toBeInTheDocument();
+    expect(document.querySelector(".paper-signin__google")).toBeNull();
+  });
+
+  describe("the sign-up step's check that you are a person", () => {
+    it("draws the check with this site's key, for sign-up, with its words before it", async () => {
+      renderWays();
+      await toCheck();
+
+      const group = screen.getByRole("group", { name: "First, a quick check that you are a person." });
+      expect(group).toContainElement(check.render.mock.calls[0][0]);
+      expect(drawn()).toMatchObject({ sitekey: CHECK_KEY, action: "sign-up", theme: "light", retry: "never", "refresh-expired": "auto" });
+      expect(screen.getByRole("status")).toHaveTextContent("Google's button comes after this check.");
+    });
+
+    it("picks the small widget where the card has under 300px of room", async () => {
+      const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(272);
+      renderWays();
+      await toCheck();
+      expect(drawn().size).toBe("compact");
+      width.mockReturnValue(342);
+      await userEvent.click(screen.getByRole("checkbox"));
+      await userEvent.click(screen.getByRole("checkbox"));
+      await waitFor(() => expect(check.render).toHaveBeenCalledTimes(2));
+      expect(drawn().size).toBe("normal");
+      width.mockRestore();
+    });
+
+    it("says so once when the check passes, and leaves the keyboard where it was", async () => {
+      renderWays();
+      await toCheck();
+      const box = screen.getByRole("checkbox");
+      box.focus();
+      await checkSays();
+
+      expect(screen.getByRole("status")).toHaveTextContent("That worked. You can sign up now.");
+      expect(box).toHaveFocus();
+      // A renewed check changes nothing a screen reader would say again
+      const said = screen.getByRole("status").firstChild;
+      await act(() => drawn()["expired-callback"]());
+      await checkSays("second-token");
+      expect(screen.getByRole("status").firstChild).toBe(said);
+    });
+
+    it("keeps Google's button when the check runs out, and sends the newest token", async () => {
+      const { requests } = renderWays();
+      await toCheck();
+      await checkSays("first-token");
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      await act(() => drawn()["expired-callback"]());
+      expect(document.querySelector(".paper-signin__google")).not.toBeNull();
+      await checkSays("second-token");
+      await googleSays();
+
+      expect(JSON.parse(requests.find((r) => r.url === "/auth")!.data).check).toBe("second-token");
+    });
+
+    it("holds Google's answer while the check is being renewed, then signs up without a second press", async () => {
+      const { requests } = renderWays();
+      await toCheck();
+      await checkSays("first-token");
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      await act(() => drawn()["expired-callback"]());
+      await googleSays();
+
+      expect(requests.some((r) => r.url === "/auth")).toBe(false);
+      expect(screen.getByText("One more moment. Finish the check above to go on.")).toBeInTheDocument();
+      await checkSays("fresh-token");
+      await waitFor(() => expect(requests.some((r) => r.url === "/auth")).toBe(true));
+      expect(JSON.parse(requests.find((r) => r.url === "/auth")!.data)).toMatchObject({ token: "google-id-token", check: "fresh-token" });
+    });
+
+    it("starts the check again after the server refuses, and never sends a used token twice", async () => {
+      const { requests } = renderWays((config) =>
+        config.url === "/auth" ? { status: 429, data: { message: "Sign-up is full for today. Please come back tomorrow." } } : undefined
+      );
+      await toCheck();
+      await checkSays("first-token");
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      await googleSays();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Sign-up is full for today. Please come back tomorrow.");
+      await waitFor(() => expect(check.reset).toHaveBeenCalledWith("widget-1"));
+      // Google pressed again before the fresh check is back: held, not sent
+      await googleSays();
+      expect(requests.filter((r) => r.url === "/auth")).toHaveLength(1);
+      await checkSays("second-token");
+      await waitFor(() => expect(requests.filter((r) => r.url === "/auth")).toHaveLength(2));
+      expect(JSON.parse(requests.filter((r) => r.url === "/auth")[1].data).check).toBe("second-token");
+    });
+
+    it("says so when the check fails, with Try again, which starts it afresh and keeps the keyboard's place", async () => {
+      renderWays();
+      await toCheck();
+      await act(() => {
+        drawn()["error-callback"]();
+      });
+
+      expect(screen.getByRole("alert")).toHaveTextContent("We couldn't check that you are a person. Please try again.");
+      expect(check.remove).toHaveBeenCalledWith("widget-1");
+      expect(document.querySelector(".paper-signin__google")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByText("First, a quick check that you are a person.")).toHaveFocus();
+      await waitFor(() => expect(check.render).toHaveBeenCalledTimes(2));
+    });
+
+    it("takes back That worked, Google's button and a held answer when the check fails after it passed", async () => {
+      const { requests } = renderWays();
+      await toCheck();
+      await checkSays();
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      // Google answered while the check was being renewed: held
+      await act(() => drawn()["expired-callback"]());
+      await googleSays();
+      expect(screen.getByText("One more moment. Finish the check above to go on.")).toBeInTheDocument();
+      await act(() => {
+        drawn()["error-callback"]();
+      });
+
+      expect(screen.getByRole("alert")).toHaveTextContent("We couldn't check that you are a person. Please try again.");
+      expect(screen.queryByText("That worked. You can sign up now.")).not.toBeInTheDocument();
+      expect(screen.queryByText("One more moment. Finish the check above to go on.")).not.toBeInTheDocument();
+      expect(document.querySelector(".paper-signin__google")).toBeNull();
+      // Try again, pass: Google is asked afresh, and the old answer is never sent
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(check.render).toHaveBeenCalledTimes(2));
+      await checkSays("new-token");
+      expect(requests.some((r) => r.url === "/auth")).toBe(false);
+      expect(screen.getByText("That worked. You can sign up now.")).toBeInTheDocument();
+    });
+
+    it("moves the keyboard to Try again when what it was on goes away", async () => {
+      renderWays();
+      await toCheck();
+      // Inside Cloudflare's frame
+      const inside = document.createElement("button");
+      check.render.mock.calls[0][0].append(inside);
+      inside.focus();
+      await act(() => {
+        drawn()["error-callback"]();
+      });
+      expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+    });
+
+    it("asks for the script again on Try again when it loaded but left nothing to call", async () => {
+      vi.stubGlobal("turnstile", undefined);
+      const asked = () => document.head.querySelectorAll('script[src*="challenges.cloudflare.com"]');
+      renderWays();
+      await answerYear("1985");
+      await userEvent.click(screen.getByRole("checkbox"));
+      await waitFor(() => expect(asked()).toHaveLength(1));
+      act(() => {
+        (asked()[0] as HTMLScriptElement).onload!(new Event("load"));
+      });
+      await screen.findByRole("alert");
+      expect(asked()).toHaveLength(0);
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(asked()).toHaveLength(1));
+    });
+
+    it("says a second failure afresh", async () => {
+      renderWays();
+      await toCheck();
+      await act(() => {
+        drawn()["error-callback"]();
+      });
+      const first = screen.getByRole("alert");
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(check.render).toHaveBeenCalledTimes(2));
+      await act(() => {
+        drawn()["error-callback"]();
+      });
+      expect(screen.getByRole("alert")).not.toBe(first);
+    });
+
+    it("says the same when Cloudflare's script can't load", async () => {
+      vi.stubGlobal("turnstile", undefined);
+      renderWays();
+      await answerYear("1985");
+      await userEvent.click(screen.getByRole("checkbox"));
+      const script = await waitFor(() => {
+        const found = document.head.querySelector<HTMLScriptElement>('script[src^="https://challenges.cloudflare.com/turnstile/"]');
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      expect(script.src).toBe("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit");
+      act(() => {
+        script.onerror!(new Event("error"));
+      });
+      expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't check that you are a person. Please try again.");
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    });
+
+    it("is shut when the server sent no key: no box, no check, no Google, and a way back", async () => {
+      renderWays(undefined, "/Collections", undefined, null);
+      await answerYear("1985");
+
+      expect(screen.getByText("Sign-up isn't open right now.")).toHaveFocus();
+      expect(screen.queryByText(/Sign up with Google to add your kids/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+      expect(check.render).not.toHaveBeenCalled();
+      expect(google.accounts.id.renderButton).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    });
+
+    it("asks for Cloudflare's script nowhere but here: not on a kid's steps, and not to sign in", async () => {
+      vi.stubGlobal("turnstile", undefined);
+      const asked = () => document.head.querySelector('script[src*="challenges.cloudflare.com"]');
+      renderWays();
+      await toGoogle();
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      expect(asked()).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      await userEvent.click(screen.getByRole("button", { name: "Sign up" }));
+      await userEvent.type(screen.getByLabelText("What year were you born?"), "1985");
+      await userEvent.click(screen.getByRole("button", { name: "Next" }));
+      // On the sign-up step, but the box isn't ticked yet
+      expect(asked()).toBeNull();
+    });
   });
 
   it("signs in a Google student through I'm a kid, then I use Google, sending no sign-up", async () => {

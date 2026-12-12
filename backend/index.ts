@@ -18,6 +18,7 @@ import { isFullTick } from "./reviewer/tick.js";
 import { tagApprovedSentences } from "./tagger/queue.js";
 import { taggerSetup } from "./tagger/settings.js";
 import { readOwnerSettings } from "./models/ownerSettings.js";
+import { removalsLogLine, runRemovals } from "./controllers/timedRemovals.js";
 
 mongoose.set("strictQuery", false);
 // Connect to mongodb via mongoose. DATABASE_NAME overrides the database in the
@@ -91,12 +92,23 @@ export const reviewer = onSchedule(
       }
     }
 
+    const started = Date.now();
+    // "Remove" and "Delete my account" that are due (controllers/
+    // timedRemovals.ts): on every run, whatever the reviewer's state, for at
+    // most 30 seconds of new work. On its own: a fault here never stops the
+    // reviewing below, and the reviewing can't stop this.
+    try {
+      const line = removalsLogLine(await runRemovals());
+      if (line) logger[line.level](line.message);
+    } catch {
+      logger.warn("Removals: the timed step couldn't run");
+    }
+
     // Then the sense tagger (tagger/queue.ts): highlights for approved
     // sentences, from two models that must agree. It runs whether or not
     // Scribbles is on, only while the owner's switch is on (Owner settings
     // on the Teacher page) and the Cloudflare keys are set, and starts no
     // new sentence after 45 seconds. Scribbles gets the rest of its 240.
-    const started = Date.now();
     const tagger = taggerSetup();
     if (full && tagger && (await readOwnerSettings()).senseTagger) {
       const { tagged, unreadable, gaveUp, stopped, detail } = await tagApprovedSentences(tagger);

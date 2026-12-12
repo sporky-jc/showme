@@ -10,6 +10,7 @@ import type {
   NumberRequestBody,
   NumberWhoIsWriting,
   Features,
+  FeaturesAnswer,
   GallerySentence,
   LoginBody,
   Look,
@@ -46,7 +47,7 @@ import type {
 export const API = axios.create({ baseURL: "/api" });
 
 // Which features being tried out are on for this site's backend
-export const fetchFeatures = () => API.get<Features>("/features");
+export const fetchFeatures = () => API.get<FeaturesAnswer>("/features");
 
 // retrieve tell sentences
 export const fetchTellSentences = () => API.get<TellSentence[]>("/");
@@ -54,8 +55,9 @@ export const fetchTellSentences = () => API.get<TellSentence[]>("/");
 // exchange the Google ID token for our login cookie
 // `signUp`: a grown-up signing up, who ticked "I am this child's parent or
 // guardian" (the classCodes feature)
-export const loginUser = (token: string, signUp = false) =>
-  API.post("/auth", (signUp ? { token, signUp: true, guardian: true } : { token }) satisfies LoginBody);
+// `check`: the token from the sign-up step's "are you a person" check
+export const loginUser = (token: string, signUp = false, check?: string) =>
+  API.post("/auth", (signUp ? { token, signUp: true, guardian: true, check } : { token }) satisfies LoginBody);
 
 // A kid's way in with their slip (the classCodes feature): the family's
 // code gets its kids' picked names, then the code, the name tapped and the
@@ -191,6 +193,13 @@ export const renameKid = (kidId: string) => API.post<Family>(`/Family/kids/${kid
 export const setKidPrivate = (kidId: string, keepPrivate: boolean) =>
   API.put<Family>(`/Family/kids/${kidId}/private`, { private: keepPrivate });
 export const forgetKidDevices = (kidId: string) => API.delete<Family>(`/Family/kids/${kidId}/devices`);
+// "Remove" a kid and "Delete my account": each press sets a date 7 days on,
+// and "Keep" takes it off again. (The server only takes these with a JSON
+// body, so each sends an empty one.)
+export const removeKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/remove`, {});
+export const keepKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/keep`, {});
+export const deleteMyAccount = () => API.post<Family[]>("/Family/delete", {});
+export const keepMyAccount = () => API.post<Family[]>("/Family/keep", {});
 // "Get a number for your kid": one number at a time for the family, shown
 // only in this answer
 export const makeNumber = (familyId: string, body: NumberRequestBody) =>

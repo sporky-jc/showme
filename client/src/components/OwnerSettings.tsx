@@ -1,9 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import * as api from "../api";
 import type { OwnerSettings as Settings, OwnerSettingsBody } from "../api/types";
 import { useFeature } from "../features";
 
-type Flag = keyof OwnerSettingsBody;
+// The two switches
+type Flag = Exclude<keyof OwnerSettingsBody, "signUpCeiling">;
+// Anything in the panel that can be saved: a switch, or the sign-up ceiling
+type Setting = keyof OwnerSettingsBody;
+
+// The daily ceiling on new sign-ups: a whole number from 0 to 500
+const CEILING_MOST = 500;
+const asCeiling = (typed: string) => {
+  // A pasted number can come with a space
+  if (!/^\d{1,3}$/.test(typed.trim())) return null;
+  const number = Number(typed.trim());
+  return number <= CEILING_MOST ? number : null;
+};
 
 // Only what the contract says (backend/contract/api.ts): anything else hides
 // the panel. The highlights switch may be missing while an older server is
@@ -22,6 +35,15 @@ const isSettings = (data: unknown): data is Settings => {
   );
 };
 
+// Today's sign-ups and the ceiling, when the server sends them (an older
+// server doesn't; then the row is left out)
+const signUpsOf = (settings: Settings) => {
+  const signUps = (settings as Partial<Settings>).signUps;
+  return typeof signUps === "object" && signUps !== null && typeof signUps.today === "number" && typeof signUps.ceiling === "number"
+    ? signUps
+    : null;
+};
+
 // What the screen reader hears after a change
 const SAID: Record<Flag, (on: boolean) => string> = {
   senseTagger: (on) => (on ? "AI reading is on. Kids don't see its highlights yet." : "AI reading is off."),
@@ -31,7 +53,9 @@ const SAID: Record<Flag, (on: boolean) => string> = {
 
 // The Owner settings, at the bottom of the Teacher page, for the site's owner
 // only: the server answers nobody else (backend/middlewares/owner.ts), so for
-// every other teacher nothing shows. Two feature flags
+// every other teacher nothing shows. Last comes the daily ceiling on new
+// sign-ups with today's count (backend/models/signUpDay.ts): the owner types
+// a new number and saves; 0 closes sign-up. Before it, two feature flags
 // (backend/models/ownerSettings.ts), for the sense tagger (backend/tagger/,
 // Stage A of tasks/sense-words-plan.md):
 // - AI reading: two free AIs read each approved sentence and save the sense
@@ -42,8 +66,22 @@ const SAID: Record<Flag, (on: boolean) => string> = {
 // So the AI can be measured in the background, then shown, or hidden again.
 function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [saving, setSaving] = useState<Flag | null>(null);
-  const [failed, setFailed] = useState<Flag | null>(null);
+  const [saving, setSaving] = useState<Setting | null>(null);
+  const [failed, setFailed] = useState<Setting | null>(null);
+  // The sign-up ceiling as typed, and whether the last Save found it wasn't
+  // a number that can be saved
+  const [typed, setTyped] = useState("");
+  const [badNumber, setBadNumber] = useState(false);
+  // Counts the Saves that found a bad number, to send the keyboard back to
+  // the box once the words about it are on the page (so they can't push the
+  // box out of view after it was scrolled to)
+  const [badTries, setBadTries] = useState(0);
+  // Counts the ceiling Saves the server answered, well or not
+  const [answers, setAnswers] = useState(0);
+  const ceilingBox = useRef<HTMLInputElement>(null);
+  const ceilingForm = useRef<HTMLFormElement>(null);
+  // The row is about family sign-up, which can be off for the whole site
+  const signUpOn = useFeature("classCodes");
   // Sense highlights can be off for the whole site (see features.ts), as
   // they are on production. Then kids see none, whatever this switch says.
   const lit = useFeature("senseHighlights");
@@ -53,13 +91,33 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
     api
       .fetchOwnerSettings()
       .then(({ data }) => {
-        if (current && isSettings(data)) setSettings(data);
+        if (current && isSettings(data)) {
+          setSettings(data);
+          setTyped(String(signUpsOf(data)?.ceiling ?? ""));
+        }
       })
       .catch(() => {});
     return () => {
       current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (badTries === 0) return;
+    ceilingBox.current?.focus();
+    // Enter in the box leaves the keyboard where it is, so nothing scrolls:
+    // bring the box back if the new words pushed it off the screen
+    ceilingBox.current?.scrollIntoView?.({ block: "nearest" });
+  }, [badTries]);
+
+  // An answer can put new words above the box (a notice, or that the save
+  // failed). On a phone they push the box and Save under the bottom menu:
+  // bring the keyboard's place back into view.
+  useEffect(() => {
+    if (answers === 0) return;
+    const place = document.activeElement;
+    if (place && ceilingForm.current?.contains(place)) place.scrollIntoView?.({ block: "nearest" });
+  }, [answers]);
 
   if (!settings) return null;
   const tagger = settings.senseTagger;
@@ -79,7 +137,40 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
     setSaving(null);
   };
 
-  const failedNote = (flag: Flag) =>
+  // Save the sign-up ceiling (the button, or Enter in the box)
+  const saveCeiling = async (event: FormEvent) => {
+    event.preventDefault();
+    // A second press while one is saving does nothing. (The button isn't
+    // switched off for it: that would drop the keyboard's place.)
+    if (saving !== null) return;
+    const ceiling = asCeiling(typed);
+    if (ceiling === null) {
+      setBadNumber(true);
+      setFailed(null);
+      setBadTries((tries) => tries + 1);
+      return;
+    }
+    setBadNumber(false);
+    setSaving("signUpCeiling");
+    setFailed(null);
+    try {
+      const { data } = await api.changeOwnerSettings({ signUpCeiling: ceiling });
+      if (!isSettings(data)) throw new Error("Unexpected answer");
+      setSettings(data);
+      const saved = signUpsOf(data)?.ceiling ?? ceiling;
+      setTyped(String(saved));
+      const full = (signUpsOf(data)?.today ?? 0) >= saved ? " Sign-up is full for today." : "";
+      onSaid(saved === 0 ? "Saved. Sign-up is closed." : `Saved. Up to ${saved} new sign-ups a day.${full}`);
+    } catch {
+      setFailed("signUpCeiling");
+    }
+    setSaving(null);
+    setAnswers((count) => count + 1);
+  };
+
+  const signUps = signUpOn ? signUpsOf(settings) : null;
+
+  const failedNote = (flag: Setting) =>
     failed === flag && (
       <p className="paper-review__failed" role="alert">
         That didn&apos;t change. Check your internet connection, then press the button again.
@@ -144,6 +235,69 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
                 ? "Hide AI highlights from kids"
                 : "Show AI highlights to kids"}
           </button>
+        </div>
+      )}
+
+      {signUps && (
+        <div className="paper-review__owner-flag" role="group" aria-label="New sign-ups">
+          <p className="paper-review__switch-state">
+            <strong>
+              New sign-ups today: {signUps.today} of {signUps.ceiling}.
+            </strong>{" "}
+            {signUps.ceiling > 0 && signUps.today < signUps.ceiling && (
+              <span>When the day is full, sign-up stops until tomorrow.</span>
+            )}
+          </p>
+          {/* There when the page opens, so plain words: an alert would cut
+              in on every visit to the Teacher page */}
+          {signUps.ceiling === 0 ? (
+            <p className="paper-review__owner-full">
+              <strong>Sign-up is closed.</strong> To open it, make the number bigger than 0.
+            </p>
+          ) : (
+            signUps.today >= signUps.ceiling && (
+              <p className="paper-review__owner-full">
+                <strong>Sign-up is full for today.</strong> It opens again tomorrow. To open it now, make the number
+                bigger.
+              </p>
+            )
+          )}
+          <form ref={ceilingForm} className="paper-review__owner-ceiling" onSubmit={saveCeiling} noValidate>
+            <label htmlFor="owner-ceiling">Most new sign-ups a day</label>
+            <p id="owner-ceiling-hint" className="paper-review__owner-count">
+              From 0 to 500. 0 closes sign-up.
+            </p>
+            {badNumber && (
+              <p key={badTries} id="owner-ceiling-bad" className="paper-review__failed" role="alert">
+                Type a whole number from 0 to 500.
+              </p>
+            )}
+            {failedNote("signUpCeiling")}
+            <div className="paper-review__owner-ceiling-row">
+              <input
+                id="owner-ceiling"
+                ref={ceilingBox}
+                className="paper-review__owner-box"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={typed}
+                aria-invalid={badNumber || undefined}
+                aria-describedby={badNumber ? "owner-ceiling-hint owner-ceiling-bad" : "owner-ceiling-hint"}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  setBadNumber(false);
+                }}
+              />
+              <button
+                type="submit"
+                className={typed !== String(signUps.ceiling) ? "paper-btn paper-btn--action" : "paper-btn"}
+                aria-disabled={saving !== null || undefined}
+              >
+                {saving === "signUpCeiling" ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </section>

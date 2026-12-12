@@ -222,6 +222,23 @@ describe("Collection", () => {
     expect(wallShows()).toContain("Wind wailed all night.");
   });
 
+  it("lights a word in the pressed sense on every card it finds, and as before when let go", async () => {
+    const user = userEvent.setup();
+    const iceCream = { ...withSenses()[3], show: "One lick of the cone was enough." };
+    renderCollection({ server: [...withSenses().slice(0, 3), iceCream] });
+    await screen.findByRole("group", { name: "Find a sense" });
+    const litAs = () => [...document.querySelectorAll("mark")].map((mark) => [mark.textContent, mark.className.split("--")[1]]);
+    const before = litAs();
+    expect(before).toContainEqual(["lick", "feel"]);
+
+    await user.click(senseButton("Taste"));
+    expect(wallShows()).toEqual(["One lick of the cone was enough."]);
+    expect(litAs()).toEqual([["lick", "taste"]]);
+
+    await user.click(senseButton("Taste"));
+    expect(litAs()).toEqual(before);
+  });
+
   it("shows them all again when the sense is pressed again", async () => {
     const user = userEvent.setup();
     renderCollection({ server: withSenses() });

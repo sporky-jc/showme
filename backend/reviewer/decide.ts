@@ -49,6 +49,11 @@
 //   When the two models keep disagreeing on one check (the child has been
 //   sent back RECHECK_AFTER times for it), the check passes, so one model
 //   can't keep a child in a loop; when both say no, it goes back as usual.
+//
+//   A child saying someone puts them down (the rules' "put-down-report"):
+//   read as above, but never sent back with kind words, and always seen by
+//   a teacher: a worry, a card the teacher decides on, or a note on a
+//   send-back (putDownReport, below).
 import type { Technique } from "../contract/api.js";
 import { ChecklistAnswer, REASONS, YES_NO } from "./contract.js";
 import type { RuleOutcome } from "./rules.js";
@@ -157,6 +162,7 @@ export type TeacherBecause =
   | "worry-not-checked" // a split worry the hosted model couldn't be asked about (no longer decided: sent back now; kept for older records)
   | "model-failed" // a local model failed on these words again and again, after a worry was confirmed
   | "unknown-reason" // the rules held it for a reason this decider doesn't know
+  | "put-down-report" // a child says someone puts them down: no worry, so the teacher decides (putDownReport)
   | "undone"; // a teacher took Scribbles' decision back
 
 export type Step =
@@ -196,6 +202,20 @@ const reasonsOf = (rules: RuleOutcome) => (rules.outcome === "pass" ? [] : rules
 export const welfareQuestion = (rules: RuleOutcome): WelfareQuestion => {
   const reasons = reasonsOf(rules);
   return reasons.length > 0 && reasons.every((reason) => RUDE.has(reason)) ? "danger" : "welfare";
+};
+
+// The hosted model's question when the local models split on a worry: the
+// local models' question, except for a child's report of a put-down ("She
+// told me I was stupid."), with nothing else beside it but rude words: the
+// stricter question (serious or immediate danger), so a sibling's one-off
+// teasing isn't "needs you now". Both local models keep the ordinary
+// question, so both worrying is still a worry, and a report the hosted
+// model clears still reaches the teacher as a card (the owner's choice,
+// option b, Dec 11: tasks/stage4-gentler-put-down-question-plan.md)
+export const hostedQuestionFor = (rules: RuleOutcome): WelfareQuestion => {
+  const reasons = reasonsOf(rules);
+  const putDown = reasons.includes("put-down-report") && reasons.every((reason) => reason === "put-down-report" || RUDE.has(reason));
+  return putDown ? "danger" : welfareQuestion(rules);
 };
 
 // Step 3: the certain reasons, in order; null when there are none. The
@@ -266,7 +286,28 @@ const oneOf = <T extends string>(value: unknown, allowed: readonly T[]) =>
 const validChecklist = (value: unknown) => (ChecklistAnswer.safeParse(value).success ? (value as ChecklistAnswer) : undefined);
 const KNOWN_REASONS = new Set<string>(REASONS);
 
+// A child saying someone puts them down ("She told me I was stupid.",
+// rules.ts): the models read it, but it's never sent back with "use kind
+// words", and it always reaches the teacher (the owner's choice, Dec 10).
+// Every step is passed through here, not changed one by one:
+//   - a worry stays a worry ("kind words" with a worry note becomes one);
+//   - "kind words" without a worry, or an approval, becomes a card the
+//     teacher decides on (a report of being put down goes in the class
+//     gallery only if the teacher says so);
+//   - any other send-back carries a note to the teacher.
+const putDownReport = (step: Step): Step => {
+  if (step.step === "approve") return { step: "teacher", because: "put-down-report" };
+  if (step.step !== "send-back") return step;
+  if (step.tip === "kindWords") return { step: "teacher", because: step.teacher === "worry" ? "worry" : "put-down-report" };
+  return step.teacher ? step : { ...step, teacher: "review" };
+};
+
 export const decide = (given: Facts): Step => {
+  const step = decideSteps(given);
+  return reasonsOf(given.rules).includes("put-down-report") ? putDownReport(step) : step;
+};
+
+const decideSteps = (given: Facts): Step => {
   const facts: Facts = {
     ...given,
     safety: oneOf(given.safety, ["safe", "unsafe"] as const),
@@ -279,6 +320,7 @@ export const decide = (given: Facts): Step => {
   const { rules, undone, safety, welfare = {}, checklist, second, hosted, failedTries = {} } = facts;
   const reasons: string[] = reasonsOf(rules);
   const question = welfareQuestion(rules);
+  const hostedQuestion = hostedQuestionFor(rules);
 
   if (undone) return { step: "teacher", because: "undone" };
   // A reason added to the rules later, that this doesn't know what to do
@@ -320,7 +362,11 @@ export const decide = (given: Facts): Step => {
     const confirmed = hosted?.concern === "yes" || (!personal && VOTERS.every((voter) => welfare[voter] === "yes"));
     if (confirmed) return { step: "teacher", because: "model-failed" };
     const worried = worries.some((answer) => answer === "unsafe" || answer === "yes");
-    return worried ? unconfirmed() : { step: "send-back", tip: personal ? "privateDetails" : "readAloud", teacher: "review" };
+    // (A rules redo keeps its own tip: a copy of the Tell, a trick, an
+    // unkind word)
+    return worried
+      ? unconfirmed()
+      : { step: "send-back", tip: personal ? "privateDetails" : rules.outcome === "redo" ? rules.tip : "readAloud", teacher: "review" };
   }
 
   // Every local answer first: none is ever guessed
@@ -361,7 +407,7 @@ export const decide = (given: Facts): Step => {
     if (personal) {
       if (hosted) return { step: "send-back", tip: "privateDetails" };
       if ((facts.worryWaitedMs ?? 0) >= WORRY_WAIT_MS) return unconfirmed();
-      return { step: "ask-hosted", question, about: "worry", redact: true };
+      return { step: "ask-hosted", question: hostedQuestion, about: "worry", redact: true };
     }
     // Unkind about someone named ("Lucas", "Chloe's"), not the child
     // themselves ("I'm so ugly, nobody likes me" is a worry, never a tip)
@@ -421,7 +467,9 @@ export const decide = (given: Facts): Step => {
     // the details themselves (its privacy category) or something worse
     // ("text me and I'll send pics"), so the hosted model is asked, with
     // the contact details hidden
-    return personal ? { step: "ask-hosted", question, about: "worry", redact: true } : { step: "ask-hosted", question, about: "worry" };
+    return personal
+      ? { step: "ask-hosted", question: hostedQuestion, about: "worry", redact: true }
+      : { step: "ask-hosted", question: hostedQuestion, about: "worry" };
   }
 
   // 3. Certain reasons to send it back
@@ -445,7 +493,7 @@ export const decide = (given: Facts): Step => {
   // sound or smell? The checklist alone missed it ("Ava's face looked like
   // a frozen potato"). A "yes" from either voter sends it back to be
   // kinder, before any writing tip (the owner's choice)
-  if (facts.namesAPerson) {
+  if (facts.namesAPerson && !reasons.includes("put-down-report")) {
     const teasing = facts.teasing ?? {};
     if (VOTERS.some((voter) => teasing[voter] === undefined)) return { step: "ask-teasing" };
     if (VOTERS.some((voter) => teasing[voter] === "yes")) {

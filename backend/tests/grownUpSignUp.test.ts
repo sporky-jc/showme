@@ -8,7 +8,7 @@ import { DELETED_NOT_LONG_AGO, NO_ACCOUNT, TICK_THE_BOX } from "../controllers/a
 import { CODE_LENGTH } from "../utils/kidWords.js";
 import { Sentence } from "../models/sentences.js";
 import { GROWN_UPS_DONT_WRITE } from "../middlewares/writer.js";
-import { createAdmin, createUser, fieldsOf, sessionCookie, tokenFromLogin } from "./helpers.js";
+import { createAdmin, createUser, fieldsOf, sessionCookie, stubTheCheck, tokenFromLogin } from "./helpers.js";
 
 // A grown-up signs up with Google (spec/SPEC-family-sign-up.md), with the
 // classCodes feature on: POST /auth with `signUp` and `guardian`.
@@ -25,13 +25,14 @@ vi.mock("google-auth-library", () => ({
 const PARENT = { sub: "google-parent-new", given_name: "Grace", family_name: "Hopper", email: "grace.hopper@example.com" };
 // The parent's name or email, anywhere in an answer or a stored document
 const GRACE = /grace|hopper/i;
-const signUp = (body: object = { signUp: true, guardian: true }) => request(app).post("/auth").send({ token: "t", ...body });
+const signUp = (body: object = { signUp: true, guardian: true }) => request(app).post("/auth").send({ token: "t", check: "ok", ...body });
 const signIn = () => request(app).post("/auth").send({ token: "t" });
 const everything = async () =>
   JSON.stringify([await Profile.find().lean(), await Class.find().lean(), await DeletedAccount.find().lean()]);
 
 beforeEach(() => {
   vi.stubEnv("FEATURES", "classCodes");
+  stubTheCheck();
   verifyIdToken.mockReset();
   verifyIdToken.mockResolvedValue({ getPayload: () => PARENT });
 });

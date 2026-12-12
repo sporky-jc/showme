@@ -16,7 +16,7 @@ const Where = () => <div data-testid="where">{useLocation().pathname}</div>;
 
 // Draw the About page for `user` ({} = not signed in), with a pretend
 // "open the sign-in pop-up" that records each call
-const renderAbout = (user: UserState, senseCoach = false) => {
+const renderAbout = (user: UserState, senseCoach = false, classCodes = false) => {
   const openLogin = vi.fn();
   renderWithApp(
     <OpenLoginContext.Provider value={openLogin}>
@@ -24,7 +24,7 @@ const renderAbout = (user: UserState, senseCoach = false) => {
       <Where />
     </OpenLoginContext.Provider>,
     {
-      state: { user, features: { senseHighlights: false, senseCoach, classCodes: false } },
+      state: { user, features: { senseHighlights: false, senseCoach, classCodes } },
       route: "/about",
     }
   );
@@ -96,5 +96,21 @@ describe("About", () => {
     renderAbout({});
 
     expect(screen.queryByText("Approve")).not.toBeInTheDocument();
+  });
+
+  // The Privacy page is for grown-ups, and exists only with family sign-up
+  it("links to the Privacy page while family sign-up is on, but not for a signed-in kid", () => {
+    renderAbout({}, false, true);
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  });
+
+  it("has no Privacy link for a signed-in kid", () => {
+    renderAbout({ id: "kid-1", firstName: "Brave Otter", isAdmin: false, role: "kid" } as UserState, false, true);
+    expect(screen.queryByRole("link", { name: "Privacy" })).not.toBeInTheDocument();
+  });
+
+  it("has no Privacy link while family sign-up is off", () => {
+    renderAbout({});
+    expect(screen.queryByRole("link", { name: "Privacy" })).not.toBeInTheDocument();
   });
 });

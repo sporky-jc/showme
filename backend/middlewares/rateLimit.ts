@@ -2,6 +2,7 @@ import type { Request } from "express";
 import { MemoryStore, rateLimit } from "express-rate-limit";
 import { readSession } from "./auth.js";
 import { isTestAccount } from "../config/testAccounts.js";
+import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 
 // How many staging test logins the server takes in a minute, from everyone
 // together: a full QA Wolf suite needs a few dozen. One shared count, as these
@@ -262,6 +263,82 @@ export const classesRateLimit = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { message: "Too many requests. Wait a minute, then try again." },
+  validate: { xForwardedForHeader: false, forwardedHeader: false },
+});
+
+// How many requests one signed-in user may send in a minute to the routes
+// that only look up who they are and what is theirs: GET /MyPage, GET /Login,
+// GET /Admin and PATCH /Admin, counted together. None is asked on a timer:
+// opening the app sends one, a page one more, and a teacher deciding as fast
+// as the page allows about one a second. Counted per user from the login
+// cookie, before auth's database lookup, like the likes above.
+//
+// A request without a valid login isn't counted: auth answers it 401 without
+// touching the database, and one shared count would have one signed-out
+// visitor's requests block another's (the app asks GET /Login every time it
+// opens). The staging test login's accounts (ids starting "test-") aren't
+// counted either: every run of the automated browser tests shares them, so
+// many runs at once would add up where no one person would.
+//
+// (A 401 comes off the count only once it is answered, so a canceled login
+// could hold the count up only with this many requests in flight at once on
+// one server; a server takes far fewer at a time: see concurrency in
+// index.ts.)
+export const SIGNED_IN_REQUESTS_PER_MINUTE = 300;
+export const signedInRateLimitStore = new MemoryStore();
+
+export const signedInRateLimit = rateLimit({
+  store: signedInRateLimitStore,
+  windowMs: 60 * 1000,
+  limit: SIGNED_IN_REQUESTS_PER_MINUTE,
+  keyGenerator: perUser,
+  skip: (req: Request) => {
+    const session = readSession(req);
+    return !session || isTestAccount(session.id);
+  },
+  ...notCountedWhenRefused,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Too many requests. Wait a minute, then try again." },
+  validate: { xForwardedForHeader: false, forwardedHeader: false },
+});
+
+// How many times one signed-in user may log out (POST /Logout) in a minute.
+// Its own count: logging out answers 200 even to a login that was canceled
+// before, so those can't be taken off a count the way a 401 is. Kept apart,
+// a copy of an old login can't use up the count the pages above need. And
+// counted per login, not just per user (the token's version goes into the
+// key): log-outs sent with a copy of a login that was canceled before must
+// not use up the count of the user's login of today, or its own log-out
+// would be refused and the login never canceled. A log-out with no login
+// isn't counted: it touches nothing. Nor are the staging test accounts, as
+// above.
+//
+// Past the limit the browser is still told to delete its cookie, as every
+// log-out that brings one is (controllers/routes.ts): this computer is
+// signed out even when the login itself couldn't be canceled this time.
+export const LOGOUTS_PER_MINUTE = 30;
+export const logoutRateLimitStore = new MemoryStore();
+
+export const logoutRateLimit = rateLimit({
+  store: logoutRateLimitStore,
+  windowMs: 60 * 1000,
+  limit: LOGOUTS_PER_MINUTE,
+  keyGenerator: (req: Request) => {
+    const session = readSession(req);
+    return session ? `user:${session.id}:${session.v ?? 0}` : "signed-out";
+  },
+  skip: (req: Request) => {
+    const session = readSession(req);
+    return !session || isTestAccount(session.id);
+  },
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Too many tries. Wait a minute, then try again." },
+  handler: (_req, res, _next, options) => {
+    res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+    res.status(options.statusCode).json(options.message);
+  },
   validate: { xForwardedForHeader: false, forwardedHeader: false },
 });
 

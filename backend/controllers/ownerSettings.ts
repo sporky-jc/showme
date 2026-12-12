@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { OwnerSettings, OwnerSettingsBody } from "../contract/api.js";
 import { readOwnerSettings, saveOwnerSettings, type StoredOwnerSettings } from "../models/ownerSettings.js";
 import { Sentence } from "../models/sentences.js";
+import { signUpsToday } from "../models/signUpDay.js";
 import { TAGS_PER_DAY, startOfToday } from "../tagger/queue.js";
 import { taggerSetup } from "../tagger/settings.js";
 import { answer } from "../utils/answer.js";
@@ -9,16 +10,18 @@ import { failed, firstProblem } from "../utils/errors.js";
 
 // The Owner settings on the Teacher page (GET and PATCH /Admin/owner), for
 // the site's owner only (middlewares/owner.ts): the two feature flags in
-// models/ownerSettings.ts. A PATCH changes the flags it names. Who changed a setting, and
+// models/ownerSettings.ts, and the daily ceiling on new sign-ups with
+// today's count. A PATCH changes the settings it names. Who changed a setting, and
 // when, is in the request's log line, as for the reviewer switch.
 
 const settingsAnswer = async (stored: StoredOwnerSettings) => {
   const now = new Date();
-  const [today, last] = await Promise.all([
+  const [today, last, signUps] = await Promise.all([
     Sentence.countDocuments({ taggedAt: { $gte: startOfToday(now) } }),
     Sentence.findOne({ taggedAt: { $exists: true } }, { taggedAt: 1 })
       .sort({ taggedAt: -1 })
       .lean<{ taggedAt?: Date }>(),
+    signUpsToday(now),
   ]);
   return {
     senseTagger: {
@@ -33,6 +36,7 @@ const settingsAnswer = async (stored: StoredOwnerSettings) => {
       on: stored.showAiHighlights,
       ...(stored.showAiHighlightsChangedAt ? { changedAt: stored.showAiHighlightsChangedAt.toISOString() } : {}),
     },
+    signUps: { today: signUps, ceiling: stored.signUpCeiling },
   };
 };
 

@@ -155,10 +155,18 @@ export const OwnerSettingsBody = z
   .object({
     senseTagger: z.boolean({ error: "senseTagger must be true or false" }).optional(),
     showAiHighlights: z.boolean({ error: "showAiHighlights must be true or false" }).optional(),
+    // The most new sign-ups in one day; 0 closes sign-up
+    signUpCeiling: z
+      .number({ error: "signUpCeiling must be a whole number from 0 to 500" })
+      .int({ error: "signUpCeiling must be a whole number from 0 to 500" })
+      .min(0, { error: "signUpCeiling must be a whole number from 0 to 500" })
+      .max(500, { error: "signUpCeiling must be a whole number from 0 to 500" })
+      .optional(),
   })
-  .refine((body) => body.senseTagger !== undefined || body.showAiHighlights !== undefined, {
-    error: "Say which setting to change",
-  });
+  .refine(
+    (body) => body.senseTagger !== undefined || body.showAiHighlights !== undefined || body.signUpCeiling !== undefined,
+    { error: "Say which setting to change" }
+  );
 
 // A family's id and a kid's id, from the address of a /Family route. Both
 // go into database queries, so, like a sentence's id, each must be a real id
@@ -192,6 +200,10 @@ export const LoginBody = z.object({
   token: z.string().min(1),
   signUp: onlyTrue,
   guardian: onlyTrue,
+  // The token from the sign-up step's "are you a person" check
+  // (controllers/turnstile.ts). A page built before the check sends none,
+  // and is told the check's words.
+  check: z.string().max(2048).optional(),
 });
 
 // POST /auth/class: the family's code a kid typed. Small letters, spaces
@@ -520,6 +532,12 @@ export const OwnerSettings = z.object({
     on: z.boolean(),
     changedAt: z.iso.datetime().optional(),
   }),
+  // New grown-up sign-ups this Pacific day, against the daily ceiling
+  // (models/signUpDay.ts). The owner sets the ceiling; 0 closes sign-up.
+  signUps: z.object({
+    today: z.number().int().nonnegative(),
+    ceiling: z.number().int().min(0).max(500),
+  }),
 });
 
 // GET /Family and POST /Family/:id/kids (a grown-up, for their own family):
@@ -530,7 +548,13 @@ export const FamilyKid = z.object({ id: z.string(), name: z.string() });
 // A kid as My kids lists them: how many devices know them, whether their
 // notebook is kept private, and whether "Pick another name" still works
 // (only until their first sign-in)
-export const MyKid = FamilyKid.extend({ devices: z.number().int(), private: z.boolean(), canRename: z.boolean() });
+// `removeAt`: "Remove" was pressed, and the kid is removed then (task 18)
+export const MyKid = FamilyKid.extend({
+  devices: z.number().int(),
+  private: z.boolean(),
+  canRename: z.boolean(),
+  removeAt: z.iso.datetime().optional(),
+});
 // Whether the family has a number from the grown-up that works now, until
 // when, and whether the last one died from wrong tries. Never the number.
 export const NumberState = z.object({
@@ -545,6 +569,9 @@ export const Family = z.object({
   number: NumberState.optional(),
   // The owner paused this family (task 17)
   paused: z.literal(true).optional(),
+  // "Delete my account" was pressed, and the grown-up's account is deleted
+  // then, with this family (task 18). The same on each of their families.
+  deleteAt: z.iso.datetime().optional(),
 });
 // POST /Family/:id/number: the number, sent only this once, and when it
 // stops working
@@ -609,6 +636,11 @@ export const Features = z.object(
   Object.fromEntries(FEATURES.map((name) => [name, z.boolean()])) as Record<(typeof FEATURES)[number], z.ZodBoolean>
 );
 
+// GET /features: the flags, and the site key of the sign-up step's "are you
+// a person" check when family sign-up is on and this server can check
+// (controllers/turnstile.ts). Not a secret: the page hands it to Cloudflare.
+export const FeaturesAnswer = Features.extend({ signUpCheckKey: z.string().optional() });
+
 // Any refused or failed request: why
 export const ErrorAnswer = z.object({ message: z.string() });
 
@@ -621,6 +653,7 @@ export type LoginBody = z.infer<typeof LoginBody>;
 export type TestLoginBody = z.infer<typeof TestLoginBody>;
 export type TellSentence = z.infer<typeof TellSentence>;
 export type Features = z.infer<typeof Features>;
+export type FeaturesAnswer = z.infer<typeof FeaturesAnswer>;
 export type Technique = (typeof TECHNIQUES)[number];
 export type User = z.infer<typeof User>;
 export type LoginAnswer = z.infer<typeof LoginAnswer>;

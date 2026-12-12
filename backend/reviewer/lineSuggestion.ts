@@ -130,7 +130,11 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
     case "approve":
       return { verdict: "approve", tip, reasons: ["ai"], ...(teacher ? { teacher } : {}), trail };
     case "send-back": {
-      if (rules.outcome !== "pass") mark((step) => step.check === "words");
+      // (A child's report of a put-down sent back for its writing: the
+      // check it was sent back for, not the words)
+      const putDownWriting = rules.outcome === "hold" && rules.reasons.includes("put-down-report") && decided.check && FOUND_FOR_CHECK[decided.check];
+      if (putDownWriting) mark((step) => step.found?.includes(FOUND_FOR_CHECK[decided.check!]) === true);
+      else if (rules.outcome !== "pass") mark((step) => step.check === "words");
       else if (decided.check && FOUND_FOR_CHECK[decided.check]) mark((step) => step.found?.includes(FOUND_FOR_CHECK[decided.check!]) === true);
       else mark((step) => step.said === "found-problems");
       return { verdict: "redo", tip, reasons: ["ai"], ...(teacher ? { teacher } : {}), trail };

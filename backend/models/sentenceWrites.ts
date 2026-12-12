@@ -7,6 +7,8 @@
 import { Types } from "mongoose";
 import { Sentence } from "./sentences.js";
 import { ReviewDecision } from "./reviewDecisions.js";
+import { ReviewLine } from "./reviewLine.js";
+import { ReviewSuggestion } from "./reviewSuggestions.js";
 import { PRAISE, type TipId } from "../reviewer/tips.js";
 
 // A student's new words for a day they already wrote: it goes back to
@@ -71,4 +73,13 @@ export const saveDecision = async (
     onRecordError(error);
   }
   return true;
+};
+
+// Delete the reviewer's records of a sentence: its suggestions, the
+// teachers' decisions, and its place in the review line. Each holds a copy
+// of the words, or a scrambled one.
+export const forgetReviewOf = async (sentence: Types.ObjectId) => {
+  await ReviewSuggestion.deleteMany({ sentence: { $eq: sentence } });
+  await ReviewDecision.deleteMany({ sentence: { $eq: sentence } });
+  await ReviewLine.deleteMany({ sentence: { $eq: sentence } });
 };

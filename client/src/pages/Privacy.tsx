@@ -1,0 +1,274 @@
+import React, { useEffect, useRef, useState } from "react";
+
+// One part of the page: its name, and what it says
+type Part = { id: string; title: string; body: React.ReactNode };
+
+// The Privacy page's words. Every line has to be true of the code on the day
+// it ships: a change to what is kept, logged, sent to another company or left
+// on a device changes this file too (tasks/family-20-privacy-plan.md ties
+// each line to the code it is true of).
+const PARTS: Part[] = [
+  {
+    id: "kid",
+    title: "What we keep about your kid",
+    body: (
+      <>
+        <p>We never ask for your kid&apos;s real name, email, grade or age.</p>
+        <ul>
+          <li>A name the app picks, like Brave Otter.</li>
+          <li>Three secret words the app picks. We keep them readable, so you can look them up on My kids.</li>
+          <li>An id the app makes, and which family they are in.</li>
+          <li>The sentences they write, and which sentences they liked.</li>
+          <li>
+            Earlier versions of a sentence that were looked at, and what was said about each. They stay until the kid
+            is removed.
+          </li>
+          <li>For each device that knows them, a scrambled key and the day it stops working.</li>
+          <li>
+            Dates, counts and settings the app needs to work: the day they joined, when each sentence was written,
+            wrong sign-in tries, which refreshers they have seen.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "you",
+    title: "What we keep about you",
+    body: (
+      <>
+        <p>If you signed up here as a parent:</p>
+        <ul>
+          <li>Your email and your Google account id. No name and no picture.</li>
+          <li>The day you signed up, and your family and its code.</li>
+          <li>
+            We ask what year you were born to check that you are a grown-up. We don&apos;t keep or send your answer.
+          </li>
+          <li>The app sends no email.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "write",
+    title: "What kids write",
+    body: (
+      <ul>
+        <li>A person at Show ME reads every sentence before it can show in the Gallery.</li>
+        <li>
+          A sentence that is approved shows in the Gallery with your kid&apos;s picked name. Anyone can open the
+          Gallery. What the Gallery sends to a browser also holds the time the sentence was written or last changed.
+        </li>
+        <li>
+          &quot;Keep this notebook private&quot; on My kids is about a shared device: a brother or sister must type
+          the secret words. It does not keep approved sentences out of the Gallery.
+        </li>
+        <li>
+          Kids type their own words, so a kid could type a real name or a school. A computer check may point out full
+          names, addresses and phone numbers to the person who reads. No check catches everything.
+        </li>
+        <li>
+          My kids doesn&apos;t show you your kid&apos;s sentences yet. With their secret words you can sign in as them
+          and read their notebook.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "see",
+    title: "Who can see what",
+    body: (
+      <ul>
+        <li>
+          The people who read sentences for Show ME see waiting sentences and ones just decided, with the picked name
+          and a short family tag.
+        </li>
+        <li>
+          The person who runs Show ME also sees the picked names of the kids in a family, and can pause a family.
+        </li>
+        <li>
+          Anyone who has your family&apos;s code can see your kids&apos; picked names. The code is on every badge.
+          &quot;New code&quot; on My kids makes a new one.
+        </li>
+        <li>Anyone using a device that knows your kid sees their picked name.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "helpers",
+    title: "Computer helpers",
+    body: (
+      <>
+        <p>
+          Computer models may help the person who reads the sentences. They get the sentence your kid typed and the
+          sentence it answers. We don&apos;t tell them who wrote it. If your kid types a name in a sentence, the model
+          sees it. A person always decides what goes in the Gallery.
+        </p>
+        <p>
+          For sentences already in the Gallery, computer models may also pick out the sense words that light up there.
+          No person checks those picks.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "companies",
+    title: "Other companies",
+    body: (
+      <>
+        <p>Show ME runs on these companies&apos; computers:</p>
+        <ul>
+          <li>
+            Google: &quot;Sign in with Google&quot;, the server, and the server&apos;s logs. The server is in the
+            United States. The logs keep account ids for a while, then Google deletes them.
+          </li>
+          <li>MongoDB Atlas: the database.</li>
+          <li>Netlify: the website. Everything your browser sends to the server passes through it.</li>
+          <li>
+            Cloudflare: computer models may run there. The sign-up page asks Cloudflare to check that you are a
+            person. For that, your browser talks to Cloudflare, which sees your internet address and facts about your
+            browser.
+          </li>
+          <li>Groq: a computer model may run there.</li>
+          <li>One more computer, set up by the person who runs Show ME: other computer models may run there.</li>
+          <li>Grafana: charts for the person who runs Show ME read the server&apos;s logs, with account ids.</li>
+          <li>Google Fonts: your browser gets the page&apos;s letters from Google.</li>
+          <li>
+            GitHub: the person who runs Show ME tests the computer helpers and gathers sense words there. Sentences
+            are read on GitHub&apos;s computers. Short pieces of them can stay in its notes, and single words kids
+            wrote can be saved with the app&apos;s code.
+          </li>
+        </ul>
+        <p>
+          Show ME has no ads, and uses no tracking tools of its own. What we keep goes only to the companies and
+          computers on this page.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "device",
+    title: "On your device",
+    body: (
+      <ul>
+        <li>A sign-in cookie that lasts 1 hour.</li>
+        <li>
+          If you say a device is yours, a cookie that lets your kids tap their name. It holds app-made ids and keys,
+          never a name. It stops working after a year, or 30 days if a kid set it up, counted from its last use.
+          &quot;Sign out on every device&quot; on My kids ends it at once.
+        </li>
+        <li>Words your kid typed and hasn&apos;t sent yet.</li>
+        <li>Who is signed in (for a student who signs in with Google, their name and email), until Log out.</li>
+        <li>A copy of the Gallery, so it opens fast, and a list of which approved sentences were already cheered for.</li>
+        <li>If someone answers the birth-year question as a kid, a mark that lasts one day.</li>
+        <li>&quot;Sign in with Google&quot; may set Google&apos;s own cookies.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "deleting",
+    title: "Deleting",
+    body: (
+      <ul>
+        <li>
+          <strong>Remove a kid</strong> on My kids. Nothing changes for 7 days, and you can press &quot;Keep&quot;.
+          Then the kid, their sentences and their likes are deleted, and their sentences leave the Gallery.
+        </li>
+        <li>
+          <strong>Delete my account</strong> on My kids. Nothing changes for 7 days, and you can press
+          &quot;Keep&quot;. Then your kids, your family and your account are deleted. For 30 days after that we keep a
+          scrambled copy of your Google account id, so the account can&apos;t sign up again in that time. The copy
+          holds nothing else.
+        </li>
+        <li>
+          One thing is kept: a sentence held because it worried us, that a person hasn&apos;t decided on yet. It stays
+          with no name on it until they decide, then it is deleted.
+        </li>
+        <li>The server&apos;s logs still hold account ids until they run out.</li>
+        <li>Short pieces and single words already saved on GitHub also stay.</li>
+        <li>There is no button to delete one sentence.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "google",
+    title: "Students who sign in with Google",
+    body: (
+      <p>
+        Some students signed in with Google before families could sign up. For them we keep the first name, last name,
+        email and account id that Google gives us. The Gallery shows their first name and the first letter of their
+        last name. The people who read sentences see the whole name.
+      </p>
+    ),
+  },
+  {
+    id: "changes",
+    title: "Changes",
+    body: <p>This page was last changed on December 10, 2026.</p>,
+  },
+];
+
+// The Privacy page, for grown-ups: what Show ME keeps, who can see it, and
+// how to delete it. Words only: it asks the server for nothing, and loads
+// nothing from anywhere else. Each part opens with its own button.
+const Privacy = () => {
+  // Which parts are open. All start shut, so the list of parts fits a screen.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+
+  // The links to this page sit at the foot of other pages, and the app keeps
+  // its place on a move: start at the top, on the page's name
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div className="paper-privacy">
+      <h1 className="paper-privacy__title" ref={title} tabIndex={-1}>
+        Privacy
+      </h1>
+      <p>This page is for grown-ups. It says what Show ME keeps about you and your kids, who can see it, and how to delete it.</p>
+      <p>One person runs Show ME. There is no address to write to them yet.</p>
+
+      <section className="paper-privacy__short" aria-labelledby="privacy-short">
+        <h2 id="privacy-short">The short of it</h2>
+        <ul>
+          <li>We never ask for your kid&apos;s real name, email, grade or age.</li>
+          <li>A person reads every sentence before it can show in the Gallery.</li>
+          <li>An approved sentence shows in the Gallery with a picked name. Anyone can open the Gallery.</li>
+          <li>Show ME has no ads, and uses no tracking tools of its own.</li>
+          <li>You can remove a kid or delete your account on My kids.</li>
+        </ul>
+        <p>The parts below say the rest. Press a part to open it.</p>
+      </section>
+
+      {PARTS.map(({ id, title, body }) => {
+        const isOpen = open[id] === true;
+        return (
+          <section key={id} className="paper-privacy__part">
+            <h2>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={`privacy-${id}`}
+                onClick={() => setOpen((was) => ({ ...was, [id]: !isOpen }))}
+              >
+                <span>{title}</span>
+                <span className="paper-privacy__mark" aria-hidden="true">
+                  {isOpen ? "−" : "+"}
+                </span>
+              </button>
+            </h2>
+            {/* A shut part is hidden on screen; paper.css prints every part */}
+            <div id={`privacy-${id}`} className="paper-privacy__body" hidden={!isOpen}>
+              {body}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+};
+
+export default Privacy;
