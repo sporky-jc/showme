@@ -142,6 +142,7 @@ planned on staging.
 | C2 | fixes check | 0 important; nits (the stop test loose; the tagger measure's fallback is sense, then test, then main; plan wording) | The stop test pins where it stopped; the comment; plan wording |
 | — | the owner's change | "use the test account" (Dec 12) | `account` is `sense` or `test`; the test step passes only `CLOUDFLARE_TEST_*`; no main keys anywhere in the workflow; the production check and the main-account workflow list removed; a test that "main" is refused and the main keys alone don't start a test run; the guard tried with a fake GitHub (test + both runs; main, sense + both, a second test run that day, a failed listing are refused) |
 | C3 | the switch's check | 1 important (the repo's comments said the test account is the sense one under an older name; if so, a test run would skip the sense guards), nits (the fallback workflows; the plan's live sections still said main) | The owner says they're separate; the guard now checks it on every test run (only "true"/"false", never an id) and refuses if the test id is unset; the two workflows' "earlier name" comments corrected (comments only); a line on the fallback workflows; the plan's sections updated or marked superseded |
+| Scan | Claude Security "scan changes" (low) at 77cbbe3: 7 files, 440 lines | 0 findings, verified (one researcher, no candidates for the panel) | Nothing to fix |
 
 ## The owner's OKs
 
