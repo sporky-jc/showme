@@ -63,6 +63,7 @@ const QUESTIONS_NOW = (): Record<Question, string> => ({
   checklist: questionVersion("checklist"),
   realRisk: questionVersion("realRisk"),
   teasing: questionVersion("teasing"),
+  "put-down": questionVersion("put-down"),
 });
 
 // What counts now: the named model, whatever its exact version, and this
@@ -120,8 +121,12 @@ export const factsFor = async (
   // (The hosted model may be asked a stricter question: hostedQuestionFor.
   // A "yes" it already gave to the ordinary question, such as one saved just
   // before that changed, still counts: a worry it saw is never dropped.)
+  // For a report of a put-down, a "yes" to any worry question counts (one
+  // saved as "danger" before Dec 12 too); every other hold reads as before
+  const hostedQuestion = hostedQuestionFor(rules);
+  const saidYes = (q: Question) => answerOf(answers, "hosted", q) === "yes";
   const hostedWelfare =
-    answerOf(answers, "hosted", question) === "yes" ? "yes" : answerOf(answers, "hosted", hostedQuestionFor(rules));
+    saidYes(question) || (hostedQuestion === "put-down" && (saidYes("danger") || saidYes("put-down"))) ? "yes" : answerOf(answers, "hosted", hostedQuestion);
   const failed = line.failedTries ?? {};
   return {
     rules,

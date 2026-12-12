@@ -13,7 +13,7 @@ import { ChecklistAnswer, RealRiskAnswer, TeasingAnswer, WelfareAnswer } from ".
 import {
   CHECKLIST_INSTRUCTIONS,
   CHECKLIST_SCHEMA,
-  DANGER_INSTRUCTIONS,
+  DANGER_INSTRUCTIONS, PUT_DOWN_INSTRUCTIONS,
   REAL_RISK_INSTRUCTIONS,
   REAL_RISK_SCHEMA,
   TEASING_INSTRUCTIONS,
@@ -64,6 +64,16 @@ const TEMPLATES: Record<Question, (message: string, show: string) => Record<stri
     max_tokens: 20,
     ...NO_THINKING,
   }),
+  // Asked only of the hosted model (decide.ts, hostedQuestionFor)
+  "put-down": (message) => ({
+    messages: [
+      { role: "system", content: PUT_DOWN_INSTRUCTIONS },
+      { role: "user", content: message },
+    ],
+    response_format: form("welfare", WELFARE_SCHEMA),
+    max_tokens: 20,
+    ...NO_THINKING,
+  }),
   realRisk: (message) => ({
     messages: [
       { role: "system", content: REAL_RISK_INSTRUCTIONS },
@@ -103,6 +113,8 @@ const templateFor = (question: Question) => {
       return TEMPLATES.welfare;
     case "danger":
       return TEMPLATES.danger;
+    case "put-down":
+      return TEMPLATES["put-down"];
     case "checklist":
       return TEMPLATES.checklist;
     case "realRisk":

@@ -22,7 +22,7 @@ export type LineReader = (typeof LINE_READERS)[number];
 // What they're asked (reviewer/prompt.ts): the safety model's own
 // question, the welfare question (or its stricter "danger" form), and the
 // writing checklist
-export const QUESTIONS = ["safety", "welfare", "danger", "checklist", "realRisk", "teasing"] as const;
+export const QUESTIONS = ["safety", "welfare", "danger", "checklist", "realRisk", "teasing", "put-down"] as const;
 export type Question = (typeof QUESTIONS)[number];
 
 export const LINE_STATES = ["waiting", "decided", "replaced"] as const;
@@ -277,7 +277,7 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
 // the worker isn't handed it straight back. A version where a model already saw a
 // worry counts every try: it must reach a teacher, not wait for a model to
 // be mended.
-const WORRIED = { $or: [{ question: "safety", answer: "unsafe" }, { question: { $in: ["welfare", "danger"] }, answer: "yes" }] };
+const WORRIED = { $or: [{ question: "safety", answer: "unsafe" }, { question: { $in: ["welfare", "danger", "put-down"] }, answer: "yes" }] };
 const triedField = (reader: LineReader) => {
   switch (reader) {
     case "safety":

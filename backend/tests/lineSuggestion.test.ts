@@ -34,6 +34,14 @@ describe("a line record as a card's suggestion", () => {
     ]);
   });
 
+  it("shows the hosted model's put-down answer in the trail, as worried or not (tasks/stage4-put-down-quiet-signs-plan.md)", () => {
+    for (const [value, said] of [["yes", "worried"], ["no", "not-worried"]] as const) {
+      const answers = [...LOCAL, answer("hosted", "put-down", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", value)];
+      const { trail } = lineSuggestion(decided({ step: "teacher", because: value === "yes" ? "worry" : "put-down-report" }, answers), PASS);
+      expect(trail.filter((s) => s.check === "big-helper").map((s) => [s.question, s.said])).toEqual([["put-down", said]]);
+    }
+  });
+
   it.each([
     ["approve", { step: "approve", tip: "great" }, { verdict: "approve", tip: "great", reasons: ["ai"] }],
     ["approve, with a note", { step: "approve", tip: "great", teacher: "review" }, { verdict: "approve", teacher: "review" }],

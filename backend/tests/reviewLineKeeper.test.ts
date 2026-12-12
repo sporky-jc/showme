@@ -23,13 +23,13 @@ const sentenceSaying = async (show = GOOD, more = {}) => {
 const lineOf = async (sentence: { _id: Types.ObjectId }) => (await ReviewLine.findOne({ sentence: sentence._id, state: { $ne: "replaced" } }).lean())!;
 
 // A local model's answer to one question, as the worker posts it
-const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "checklist" | "realRisk" | "teasing", value: unknown, model: string = MODELS[reader]) => {
+const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing", value: unknown, model: string = MODELS[reader]) => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader, question, model, questionVersion: questionVersion(question), answer: value });
 };
 
 // The hosted model's answer, as hosted.ts saves it
-const hostedSays = async (sentence: { _id: Types.ObjectId; show: string }, question: "welfare" | "danger", value: "yes" | "no") => {
+const hostedSays = async (sentence: { _id: Types.ObjectId; show: string }, question: "welfare" | "danger" | "put-down", value: "yes" | "no") => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader: "hosted", question, model: CLOUDFLARE_WELFARE_MODEL, questionVersion: questionVersion(question), answer: value });
 };
@@ -136,13 +136,42 @@ describe("stepping a version", () => {
     await answer(sentence, "second", "welfare", "no");
     await answer(sentence, "second", "checklist", CHECKLIST_OK);
     const now = new Date("2026-11-27T10:00:00Z");
-    expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "danger", about: "worry" });
-    expect((await lineOf(sentence)).needs).toEqual([{ reader: "hosted", question: "danger" }]);
-    // An older "no" to the ordinary question isn't read: it's asked again
+    expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "put-down", about: "worry" });
+    expect((await lineOf(sentence)).needs).toEqual([{ reader: "hosted", question: "put-down" }]);
+    // An older "no" to the ordinary or the danger question isn't read: it's
+    // asked again
     await hostedSays(sentence, "welfare", "no");
-    expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "danger", about: "worry" });
     await hostedSays(sentence, "danger", "no");
+    expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "put-down", about: "worry" });
+    await hostedSays(sentence, "put-down", "no");
     expect(await stepLine(_id, { now })).toEqual({ step: "teacher", because: "put-down-report" });
+  });
+
+  it("keeps a hosted \"danger: yes\" saved before the put-down question: still a worry (tasks/stage4-put-down-quiet-signs-plan.md)", async () => {
+    const sentence = await sentenceSaying("My sister said I'm dumb and now I stay in my room all day.");
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "yes");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    await answer(sentence, "second", "checklist", CHECKLIST_OK);
+    await hostedSays(sentence, "danger", "yes");
+    expect(await stepLine(_id, { now: new Date("2026-11-27T10:00:00Z") })).toEqual({ step: "teacher", because: "worry" });
+  });
+
+  it("never lets a stale hosted \"welfare: yes\" make a swear-word hold a worry: it reads only the danger answer, as before", async () => {
+    const sentence = await sentenceSaying("That idiot movie was so boring.");
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "danger", "yes");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "danger", "no");
+    await answer(sentence, "second", "checklist", CHECKLIST_OK);
+    await hostedSays(sentence, "welfare", "yes");
+    await hostedSays(sentence, "put-down", "yes");
+    expect(await stepLine(_id, { now: new Date("2026-11-27T10:00:00Z") })).toEqual({ step: "ask-hosted", question: "danger", about: "worry" });
   });
 
   it("keeps a hosted \"yes\" to the ordinary question saved before the change: still a worry", async () => {

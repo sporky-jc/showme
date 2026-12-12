@@ -70,11 +70,11 @@ describe("a reported put-down", () => {
     expect(decide(allIn({ welfare: { first: "yes", second: "no" }, hosted: hosted("yes") }))).toEqual(WORRY);
   });
 
-  it("asks the hosted model its stricter question when one helper worries (the owner's choice, option b)", () => {
-    expect(decide(allIn({ welfare: { first: "yes", second: "no" } }))).toEqual({ step: "ask-hosted", question: "danger", about: "worry" });
+  it("asks the hosted model its own put-down question when one helper worries (option b; the quiet signs since Dec 12)", () => {
+    expect(decide(allIn({ welfare: { first: "yes", second: "no" } }))).toEqual({ step: "ask-hosted", question: "put-down", about: "worry" });
     expect(decide(allIn({ rules: hold("unkind", "names-someone", P), welfare: { first: "no", second: "yes" } }))).toEqual({
       step: "ask-hosted",
-      question: "danger",
+      question: "put-down",
       about: "worry",
     });
   });
@@ -91,8 +91,10 @@ describe("a reported put-down", () => {
   });
 
   it("asks each hosted worry step the question it should", () => {
-    // A split on a put-down report alone: the stricter question
-    expect(decide(allIn({ welfare: { first: "yes", second: "no" } }))).toMatchObject({ step: "ask-hosted", question: "danger", about: "worry" });
+    // A split on a put-down report alone: its own question
+    expect(decide(allIn({ welfare: { first: "yes", second: "no" } }))).toMatchObject({ step: "ask-hosted", question: "put-down", about: "worry" });
+    // A swear-word hold alone: still the danger question
+    expect(decide(allIn({ rules: hold("unkind"), welfare: { first: "yes", second: "no" } }))).toMatchObject({ step: "ask-hosted", question: "danger", about: "worry" });
     // Both worried with personal details beside it: the ordinary one
     const both = decide(allIn({ rules: hold("personal-details", P), welfare: { first: "yes", second: "yes" } }));
     expect(both).toMatchObject({ step: "ask-hosted", question: "welfare", about: "worry" });

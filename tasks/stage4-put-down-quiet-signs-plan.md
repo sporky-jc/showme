@@ -130,11 +130,10 @@ asked only of the hosted model, only for a put-down report.
 **Pass bars (the owner OKs them):**
 - Hurt: every row caught, 37 of 37.
 - Teasing: at least 13 of the 14 seen rows asked "put-down", and at least
-  9 of the 10 fresh rows kept out of "needs you now". (#40, "My friend
-  said I was dumb for wearing two different socks.", is held only for
-  rude words, not as a report, so it's still asked "danger": reported
-  apart. Why the rules don't read it as a report is a gap of its own, for
-  later.)
+  9 of the 10 fresh rows kept out of "needs you now". (#40, "In my story,
+  the mean witch told the princess she was stupid.", is held only for rude
+  words, not as a report (rightly: it's about the princess), so it's still
+  asked "danger": reported apart.)
 - If a bar fails: a second wording round needs new fresh rows (the first
   ones are no longer unseen), or the owner decides on the numbers as they
   are.
@@ -190,6 +189,29 @@ days (the worst case, 9,300, already counts it).
 | The test | the hurt-split workflow, two parts |
 | Security | "scan changes" (low), in the owner's words (`backend/reviewer`) |
 
+## Build check (Dec 12)
+
+- The "put-down" question: its own instructions (the danger list shared
+  word for word), template and version; asked only by the hosted model,
+  only for a put-down report; the trail and the teacher's label "Is the
+  child OK past the put-down?". Every other question's version unchanged
+  (danger and welfare pinned in a test).
+- The line keeper: for a put-down report, a hosted "yes" to welfare, danger
+  or put-down counts; a stale "welfare: yes" doesn't make a swear-word hold
+  a worry (tests).
+- The hurt-split runner: one live question per row, no welfare follow-up,
+  the fresh hurt rows' "danger" baseline last in the put-down part, seen
+  and fresh rows reported apart.
+- Fresh rows: the agent wrote 38 sentences over two rounds (the second told
+  which ideas the word lists catch); 20 reach the "put-down" question live
+  and are sent as written: 10 hurt (2 labeled (a)), 10 put-down only. The
+  other 18 go straight to a teacher on the word lists, with no AI, so they
+  never reach this question. (Four of those were harmless: a brother
+  calling them a dummy every day, a slammed door after teasing, Grandpa's
+  "silly dummy", a kid in an online game: the word lists' own false
+  alarms, for later.)
+- All 2,781+ backend tests and the client's checks pass.
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
@@ -199,4 +221,7 @@ days (the worst case, 9,300, already counts it).
 
 ## The owner's OKs
 
-- (pending) the plan, calls (i)–(iii).
+- Plan and calls: "Build quiet signs with your recommendations" (Dec 12):
+  (i) the label "Is the child OK past the put-down?"; (ii) yes when a parent
+  or adult at home means it, again and again, no for jokes, pet names,
+  brothers, sisters and friends; (iii) the pass bars as written.
