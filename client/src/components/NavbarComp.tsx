@@ -351,12 +351,26 @@ function NavbarComp() {
   const linksClass = writing ? "paper-nav__links paper-nav__links--away" : "paper-nav__links";
   const pageClass = writing ? "paper-page paper-page--full" : "paper-page";
 
+  // "Skip the menu" moves the keyboard to the page itself. The press is
+  // handled here so the address doesn't gain #main, and the page's box can
+  // take the focus only until it leaves, so a click on blank space still
+  // leaves the keyboard where it was before.
+  const mainRef = useRef<HTMLElement>(null);
+  const skipToPage = (event: React.MouseEvent) => {
+    event.preventDefault();
+    mainRef.current?.setAttribute("tabindex", "-1");
+    mainRef.current?.focus();
+  };
+
   // The top bar (logo, main links, account) and the routes for each page
   return (
     <>
       {/* paper-shell: on a wide screen this box grows, so the footer sits at
           the window's bottom on a short page (paper.css) */}
       <LoadingOverlay className="paper-shell" active={loading} spinner text="Logging out...">
+        <a href="#main" className="paper-skip" onClick={skipToPage}>
+          Skip the menu
+        </a>
         <header className="paper-nav">
           {/* The cover's "Logging out..." is only seen: this says it for
               screen readers too, and is empty the rest of the time */}
@@ -423,7 +437,12 @@ function NavbarComp() {
               : "We couldn't log you out. Check your internet, then press Log out again."}
           </p>
         )}
-        <main className={pageClass}>
+        <main
+          id="main"
+          ref={mainRef}
+          className={pageClass}
+          onBlur={(event) => event.target === event.currentTarget && event.currentTarget.removeAttribute("tabindex")}
+        >
           <PageErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<PageLoading />}>
               {/* Lets pages open the sign-in pop-up (see loginPopup.ts) */}
