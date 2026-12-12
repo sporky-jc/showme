@@ -33,7 +33,7 @@ the owner's choosing, with guards that keep real worry checks safe.
 How we'll know it worked: one run's summary with both parts, read against
 #422's bars.
 
-## Who uses the main account (from the code, A1)
+## Who uses the main account (from the code, A1; superseded: the run uses the test account)
 
 - **The backends' 10-minute job** (`backend/index.ts`), staging and
   production, only when that backend's `REVIEWER_MODE` is "suggest": the
@@ -87,7 +87,7 @@ staging that UTC day.
    only take baseline asks; the report shows each part's bars on its own
    lines.
 
-## The owner's call
+## The owner's call (superseded: the test account needs no production check)
 
 (a), chosen Dec 12: the owner's word that production's big helper isn't in
 use, and the workflow's check of `PRODUCTION_REVIEWER_MODE`. The variable is
@@ -101,11 +101,13 @@ planned on staging.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The default run (sense account, one part, cap 40, the guards) | `runSettings` tests unchanged in meaning; the workflow's default inputs | |
-| The sense account never mixed with main | the workflow passes one account's keys only; a test of `runSettings` | |
-| What's asked, the report, the bars | the runner's tests | |
-| No database access | the workflow passes no database secret | |
-| One account's keys only, per run | two steps with `if:`, each with its own pair (read in review); a `runSettings` test: both pairs plus "main" gives the main keys | |
+| The default run (sense account, one part, cap 40, the guards) | `runSettings` tests unchanged in meaning; the workflow's default inputs | ✅ |
+| The main account (the AI reviewer's) never used | no main keys in the workflow; a test that "main" is refused and the main keys alone don't start a test run | ✅ |
+| One account's keys only, per run | two steps with `if:`, each with its own pair (read in review); a `runSettings` test with all three pairs | ✅ |
+| The test account is its own | the guard refuses unless the test id is set and isn't the sense one (true/false only) | ✅ |
+| What's asked, the report, the bars | the runner's tests | ✅ |
+| No database access | the workflow passes no database secret | ✅ |
+| Nothing live changes | the check code is imported only by its script and its tests | ✅ |
 
 ## Tools
 
@@ -116,17 +118,17 @@ planned on staging.
 ## Build check (Dec 12)
 
 - `runSettings(part, env, now, account = "sense")`: the default and its
-  tests unchanged in meaning; "main" reads only `CLOUDFLARE_ACCOUNT_ID` /
-  `CLOUDFLARE_AI_TOKEN`, allows "both" and any day, cap 80.
+  tests unchanged in meaning; "test" reads only `CLOUDFLARE_TEST_*`, allows
+  "both" and any day, cap 80; "main" is refused.
 - `runHurtSplit("both")`: hurt, then put-down and the baseline, one cap; a
   stop in the hurt rows leaves the rest "not asked" (tests); the report has
   both parts under their own headings.
 - The workflow: `account` and `part` inputs, `run-name`, inputs checked
-  first, the main guards, two Ask steps each with only its own account's
-  keys and `HURT_SPLIT_ACCOUNT`. The guard script tried with a fake GitHub:
-  main + both runs (production unset or "off"); refused for production
-  "suggest", sense + both, an unknown account, another branch, and a main
-  run that already asked today.
+  first, the test account checked to be set and not the sense one, two Ask
+  steps each with only its own account's keys and `HURT_SPLIT_ACCOUNT`.
+  The guard tried with a fake GitHub: test + both runs; refused for main,
+  sense + both, the test account unset or the sense one, another branch, a
+  re-run, a failed listing, and a second test run that day.
 - The check code is imported only by its script and its tests: nothing live
   changes. All 2,835 backend tests pass; type check clean.
 
@@ -139,6 +141,7 @@ planned on staging.
 | C1 | code review (high) | 2 important (a failed runs listing let a second main run through; a re-run hid the earlier attempt that asked), nits (steps of a queued job, a cancelled-before-start step; where the variable lives; the Sunday comment; the other main workflows don't check for this one; a stale comment and test title; the shared cap, a stop in the put-down rows and the both report untested; stale plan rows; the plan's OK before merge) | The runs listing failing stops the step; jobs read with `filter=all`; only a step that started counts; queued jobs read safely; comments and titles fixed; tests for the shared cap, a stop in the put-down rows and the both report's words; plan rows fixed. For the PR: where the variable lives couldn't be checked; don't run the other main workflows that day. The owner's OK on the plan is still needed before merge |
 | C2 | fixes check | 0 important; nits (the stop test loose; the tagger measure's fallback is sense, then test, then main; plan wording) | The stop test pins where it stopped; the comment; plan wording |
 | — | the owner's change | "use the test account" (Dec 12) | `account` is `sense` or `test`; the test step passes only `CLOUDFLARE_TEST_*`; no main keys anywhere in the workflow; the production check and the main-account workflow list removed; a test that "main" is refused and the main keys alone don't start a test run; the guard tried with a fake GitHub (test + both runs; main, sense + both, a second test run that day, a failed listing are refused) |
+| C3 | the switch's check | 1 important (the repo's comments said the test account is the sense one under an older name; if so, a test run would skip the sense guards), nits (the fallback workflows; the plan's live sections still said main) | The owner says they're separate; the guard now checks it on every test run (only "true"/"false", never an id) and refuses if the test id is unset; the two workflows' "earlier name" comments corrected (comments only); a line on the fallback workflows; the plan's sections updated or marked superseded |
 
 ## The owner's OKs
 
