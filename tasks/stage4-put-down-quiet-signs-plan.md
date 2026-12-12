@@ -223,6 +223,11 @@ days (the worst case, 9,300, already counts it).
 | C2 | fixes check | 0 important; 4 nits: the secret line narrower than needed ("not to tell their parents about that person" drops an adult saying "don't tell your parents" about anything else: for the owner); the "no" line's exception could be read as the only one (watched on day 1); the held-row test didn't pin the bar line; stale plan text | The test pins the bar line; the plan text marked; the secret line and the "no" line's exception go to the owner |
 | — | the owner's call on C2's secret line | "Widen secret line" (Dec 12) | "…or not to tell their parents something" (any "don't tell your parents" from an adult or much older person). No fresh row mentions a secret or parents, so the fresh set stays unseen for this edit |
 
+## Security scan (Dec 12)
+
+- "Scan changes" (low), with the owner's words: 9 commits since
+  `origin/staging`, 19 files, 716 lines, at 87171ce. 0 findings, verified.
+
 ## The owner's OKs
 
 - Plan and calls: "Build quiet signs with your recommendations" (Dec 12):
@@ -231,3 +236,5 @@ days (the worst case, 9,300, already counts it).
   brothers, sisters and friends; (iii) the pass bars as written.
 - Fresh rows' labels (the second set, 10 hurt and 10 put-down only):
   "Labels look right" (Dec 12).
+- Security scan: "Scan the quiet signs, I understand it may take a while and
+  use tokens." (Dec 12).
