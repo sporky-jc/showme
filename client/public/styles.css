@@ -13,19 +13,6 @@ body {
   background-color: #effff6;
 }
 
-/* Home page */
-.contenthome {
-  min-height: 79vh;
-}
-
-.contentlogin {
-  min-height: 88vh;
-}
-
-.content {
-  min-height: 84vh;
-}
-
 /* footer styles */
 .site-footer {
   display: block;
