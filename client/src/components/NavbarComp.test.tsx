@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import NavbarComp from "./NavbarComp";
-import { renderWithApp } from "../test/testUtils";
+import { renderWithApp, type Outcome } from "../test/testUtils";
 import { getFeatures } from "../actions/features";
 
 // Going to /login directly (an old bookmark, or typing the address) must open
@@ -86,7 +86,7 @@ const maya = { id: "g-maya", firstName: "Maya", lastName: "Rivera", isAdmin: fal
 
 // Draw the nav bar (and the page under it) at `route`
 // `logOut` is what the server says to each Log out (200 unless a test says)
-const renderNav = (route: string, user: object = {}, logOut: () => number | "offline" = () => 200) =>
+const renderNav = (route: string, user: object = {}, logOut: () => Outcome | Promise<Outcome> = () => 200) =>
   renderWithApp(
     <>
       <NavbarComp />
@@ -264,6 +264,23 @@ describe("the account button", () => {
     await waitFor(() => expect(store.getState().user).toEqual({}));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
     expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  // The cover's "Logging out..." is only seen, so a quiet status line in the
+  // top bar says it for screen readers too, and goes quiet after
+  it("says Logging out... to screen readers while it works", async () => {
+    let answer: (o: Outcome) => void = () => {};
+    renderNav("/Gallery", maya, () => new Promise<Outcome>((done) => (answer = done)));
+    const status = within(screen.getByRole("banner")).getByRole("status");
+    expect(status).toHaveTextContent(/^$/);
+
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(status).toHaveTextContent(/^Logging out\.\.\.$/));
+
+    answer(200);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+    expect(within(screen.getByRole("banner")).getByRole("status")).toHaveTextContent(/^$/);
   });
 
   // The server cancels the login and deletes its cookie. If it never got the
