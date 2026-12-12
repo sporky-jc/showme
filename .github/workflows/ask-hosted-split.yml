@@ -1,30 +1,49 @@
 name: Hurt-split check
+run-name: Hurt-split check (${{ inputs.account }}, ${{ inputs.part }})
 
-# Asks the hosted model the live "danger" question about made-up sentences
-# of a child reporting a put-down (backend/reviewer/eval/hurtSplitSet.ts),
-# as it's asked when the two local helpers split, and shows in the run's
-# summary what came of each: row numbers and answers, never a sentence's
-# words (tasks/stage4-hurt-split-check-plan.md). Never reads a database.
+# Asks the big helper (the hosted model) its live question about made-up
+# sentences of a child reporting a put-down (backend/reviewer/eval/
+# hurtSplitSet.ts), as it's asked when the two local helpers split, and
+# shows in the run's summary what came of each: row numbers and answers,
+# never a sentence's words (tasks/stage4-hurt-split-check-plan.md). Never
+# reads a database, and never uses the main account (the AI reviewer's).
 #
-# One part a UTC day: "hurt", then "put-down". On the sense Cloudflare
-# account only (CLOUDFLARE_SENSE_ACCOUNT_ID, CLOUDFLARE_SENSE_AI_TOKEN),
-# whose free 10,000 Neurons a day are shared with the sense taggers and the
-# line test: at most 40 asks a run (about 3,600 Neurons), never on a Sunday
-# (UTC), and not on a day the tagger measure or the sense-set judge ran.
+# Two accounts, never both in one run (each one's keys only reach its own
+# step):
+# - sense (the default): one part a UTC day, "hurt" then "put-down"; its
+#   free 10,000 Neurons a day are shared with the sense taggers and the
+#   line test: at most 40 asks a run (about 3,600 Neurons), never on a
+#   Sunday (UTC), and not on a day the tagger measure, the sense-set judge
+#   or another sense run of this check asked anything.
+# - test (CLOUDFLARE_TEST_*, a separate Cloudflare account: the owner's
+#   choice, tasks/stage4-hurt-check-one-run-plan.md): "both" parts in one
+#   run, at most 80 asks (about 7,200 Neurons), any day, not on a day
+#   another test run of this check asked anything, and never if its account
+#   id is the sense one (checked as true or false, never shown). The tagger
+#   measure and the sense-set judge fall back to it only if the sense keys
+#   are missing: if they ever are, don't run this on test the same day.
 on:
   workflow_dispatch:
     inputs:
+      account:
+        description: Which Cloudflare account
+        type: choice
+        options:
+          - sense
+          - test
+        default: sense
       part:
-        description: Which rows to ask about
+        description: Which rows to ask about ("both" only on the test account)
         type: choice
         options:
           - hurt
           - put-down
+          - both
         default: hurt
 
 permissions:
   contents: read
-  # To see whether the tagger measure or the sense-set judge ran today
+  # To see which other workflows ran today
   actions: read
 
 concurrency:
@@ -37,10 +56,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Not on a day the sense account's Neurons are used up
+      - name: Only from staging, the right inputs, and Neurons to spare
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          ACCOUNT: ${{ inputs.account }}
+          PART: ${{ inputs.part }}
+          # Only "true" or "false": never an account id
+          TEST_IS_SET: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID != '' }}
+          TEST_IS_SENSE: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID == secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
         run: |
           # Run from staging only (a run from another branch fails here,
           # loudly, and spends nothing)
@@ -49,22 +73,59 @@ jobs:
             exit 1
           fi
           if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
-            echo "Not as a re-run: start a new run on another UTC day."
+            echo "Not as a re-run: start a new run."
+            exit 1
+          fi
+          # The inputs first, so a wrong one fails before anything is asked
+          if [ "$ACCOUNT" != "sense" ] && [ "$ACCOUNT" != "test" ]; then
+            echo "Say which account: sense or test."
+            exit 1
+          fi
+          if [ "$PART" = "both" ] && [ "$ACCOUNT" != "test" ]; then
+            echo "Both parts in one run only on the test account."
+            exit 1
+          fi
+          # The test account must be its own: not set, or the sense account
+          # by another name, and this run would skip the sense guards
+          if [ "$ACCOUNT" = "test" ] && { [ "$TEST_IS_SET" != "true" ] || [ "$TEST_IS_SENSE" != "false" ]; }; then
+            echo "The test account isn't set, or is the sense account: not on test."
             exit 1
           fi
           today=$(date -u +%Y-%m-%d)
-          # This check itself too (its staging runs): one part a UTC day.
-          # Any other run counts, even one that asked nothing: the cautious
-          # choice
-          for workflow in measure-tagger.yml judge-sense-sets.yml ask-hosted-split.yml; do
-            branch=""
-            if [ "$workflow" = "ask-hosted-split.yml" ]; then branch="&branch=staging"; fi
-            ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100$branch" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)] | length")
-            if [ "$ran" != "0" ]; then
-              echo "$workflow ran today (UTC): its Neurons come from the same account. Try again tomorrow."
+          # Did an earlier run of this check, on this account, ask anything
+          # today, in any attempt? (Its Ask step started: a run refused here
+          # spent nothing.) If GitHub can't answer, nothing is asked.
+          asked_today() {
+            ids=$(gh api "repos/$REPO/actions/workflows/ask-hosted-split.yml/runs?created=$today&per_page=100&branch=staging" --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .id") || {
+              echo "Could not list this check's runs today."
+              exit 1
+            }
+            for id in $ids; do
+              n=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" --jq "[.jobs[] | (.steps // [])[] | select(.name == \"$1\" and .conclusion != \"skipped\" and .started_at != null)] | length") || n=""
+              # (An answer that can't be read counts as asked)
+              if [ "$n" != "0" ]; then return 0; fi
+            done
+            return 1
+          }
+          if [ "$ACCOUNT" = "sense" ]; then
+            for workflow in measure-tagger.yml judge-sense-sets.yml; do
+              ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100" --jq ".workflow_runs | length")
+              if [ "$ran" != "0" ]; then
+                echo "$workflow ran today (UTC): its Neurons come from the same account. Try again tomorrow."
+                exit 1
+              fi
+            done
+            # Before Dec 12 the step was named "Ask": any such run counts
+            if asked_today "Ask (sense account)" || asked_today "Ask"; then
+              echo "This check already asked the sense account today (UTC). Try again tomorrow."
               exit 1
             fi
-          done
+          else
+            if asked_today "Ask (test account)"; then
+              echo "This check already asked the test account today (UTC). Try again tomorrow."
+              exit 1
+            fi
+          fi
 
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -79,10 +140,23 @@ jobs:
       - name: Install Dependencies
         run: npm ci --prefix backend
 
-      - name: Ask
+      # Each account's keys only in its own step
+      - name: Ask (sense account)
+        if: ${{ inputs.account == 'sense' }}
         working-directory: backend
         env:
           CLOUDFLARE_SENSE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
           CLOUDFLARE_SENSE_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_AI_TOKEN }}
+          HURT_SPLIT_ACCOUNT: sense
+          PART: ${{ inputs.part }}
+        run: npx tsx scripts/ask-hosted-split.ts "$PART"
+
+      - name: Ask (test account)
+        if: ${{ inputs.account == 'test' }}
+        working-directory: backend
+        env:
+          CLOUDFLARE_TEST_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+          CLOUDFLARE_TEST_AI_TOKEN: ${{ secrets.CLOUDFLARE_TEST_AI_TOKEN }}
+          HURT_SPLIT_ACCOUNT: test
           PART: ${{ inputs.part }}
         run: npx tsx scripts/ask-hosted-split.ts "$PART"
