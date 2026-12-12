@@ -23,50 +23,68 @@ the owner's choosing, with guards that keep real worry checks safe.
 How we'll know it worked: one run's summary with both parts, read against
 #422's bars.
 
-## Who uses the main account
+## Who uses the main account (from the code, A1)
 
-The staging and production backends (`test-and-deploy-staging.yml`,
-`promote-production.yml`), for the big helper's real asks (the review line,
-about 100 a day at most, `HOSTED_PER_DAY`) and the reviewer; and
-`measure-reviewer.yml`, `seed-staging.yml`, `sense-words.yml`,
-`judge-sense-sets.yml`, `measure-tagger.yml` (some only as a fallback). Its
-free allowance is 10,000 Neurons a day (about 110 asks). The check needs
-about 72 (about 6,500 Neurons).
+- **The backends' 10-minute job** (`backend/index.ts`), staging and
+  production, only when that backend's `REVIEWER_MODE` is "suggest": the
+  old reviewer (10 sentences a run, about 90 Neurons each, no daily cap)
+  and the review line's big-helper asks (`HOSTED_PER_DAY`, default 100 over
+  a rolling 24 hours, counted in each backend's own database). With
+  "off", a backend makes no main-account asks. **Production is off**
+  (`stage4-summary.md`; the owner, Dec 12), so today the only competition
+  is staging's practice data, and only while `STAGING_REVIEWER_MODE` is
+  "suggest".
+- **Class week** on staging feeds made-up kids into staging's line and old
+  reviewer, which ask on main; a tick does nothing unless a week is
+  planned (the Stage 4 kids were cleared Dec 10).
+- **Workflows, all run by hand:** `measure-reviewer`, `seed-staging`,
+  `sense-words` (its Sunday schedule is off). `judge-sense-sets` and
+  `measure-tagger` only if the sense secrets are missing. The tagger and
+  line-test sentences never use main. No scheduled workflow uses main.
+- Running out: the run stops at the first "out of Neurons"; a real worry
+  that can't be asked waits an hour and reaches the teacher unconfirmed.
+
+Budget: main's free 10,000 Neurons a day (reset at midnight UTC); the run
+needs about 72 asks (6,500), capped at 80 (7,200), leaving about 2,800 for
+staging that UTC day.
 
 ## What changes
 
-1. **The workflow** gets an `account` choice: `sense` (default, as today)
-   or `main`, and a part `both`.
-   - `main` passes `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_AI_TOKEN` and
-     nothing of the sense account; `sense` as today.
-   - Still staging only, no re-runs, `permissions: contents: read,
-     actions: read`.
-   - With `main`: refuses if `measure-reviewer.yml`, `seed-staging.yml`
-     or `sense-words.yml` ran this UTC day, or this check ran on `main`
-     this UTC day. The Sunday rule is for the sense account (the weekly
-     tagger measure) and doesn't apply to `main` unless a main-account
-     workflow runs Sundays (to check).
-2. **The script / `runSettings`:** accepts `both`; with `main`, a cap of
-   80; reads `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_AI_TOKEN` only when told
-   `main`. `runHurtSplit` runs `hurt` then `put-down` in one call, one cap
-   across both, and the report shows both.
-3. **A guard for real worry checks (owner's call, below).**
+1. **The workflow** (`ask-hosted-split.yml`):
+   - inputs `account` (`sense`, the default, or `main`) and `part`
+     (`hurt`, `put-down`, or `both`, which is allowed only with `main`);
+   - `run-name: Hurt-split (${{ inputs.account }}, ${{ inputs.part }})`;
+   - two `Ask` steps, each with an `if:` on `inputs.account`, each passing
+     only its own account's two secrets at step level (never job level, no
+     `&&`/`||` secret expressions);
+   - still staging only, first attempt only, `permissions: contents: read,
+     actions: read`;
+   - with `main`: refuses if `vars.PRODUCTION_REVIEWER_MODE` (passed as an
+     env var, tested in bash) is anything but unset or exactly `off`; if
+     this check ran at all this UTC day; or if `measure-reviewer.yml`,
+     `seed-staging.yml` or `sense-words.yml` ran this UTC day. No Sunday
+     rule for `main` (it protects the sense account's Sunday tagger
+     measure; if `sense-words` turns its Sunday schedule back on, bring it
+     back for `main`);
+   - with `sense`: as today.
+2. **`runSettings` / the script:** the account from a fixed list; reads
+   `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_AI_TOKEN` only for `main`, the
+   sense pair only for `sense`, and refuses if both accounts' keys are
+   present; `both` only with `main`; the cap 80 for `main`, 40 for `sense`.
+3. **`runHurtSplit`:** `both` runs the hurt rows, then the put-down rows,
+   then the "danger" baseline last, under one cap, so a cap or a stop can
+   only take baseline asks; the report shows each part's bars on its own
+   lines.
 
 ## The owner's call
 
-- **Is production's big helper asking anything today?** The production
-  backend has the main account's keys. If its review line is on, a real
-  child's worry could need the big helper while this run uses the day's
-  allowance; that worry would wait an hour and reach the teacher
-  unconfirmed. Options:
-  - (a) the owner's word that production's review line is off (recorded
-    in the plan), and the workflow refuses unless `PRODUCTION_REVIEWER_MODE`
-    is unset or "off" (to check what turns the line on);
-  - (b) also check staging's own hosted asks in the last hour through the
-    staging database (needs `STAGING_DATABASE_ACCESS` in this workflow: a
-    new secret here).
-  Suggested: (a), and the run stops at the first "out of Neurons" as
-  today.
+(a), chosen Dec 12: the owner's word that production's big helper isn't in
+use, and the workflow's check of `PRODUCTION_REVIEWER_MODE`. The variable is
+copied into production only at promote time, so it can differ from what
+production is running: the owner's word stands beside it. (b), the staging
+database, is dropped: it says nothing about production and would add a
+database login next to the main token. Before the run: no class week
+planned on staging.
 
 ## Must not change
 
@@ -75,7 +93,8 @@ about 72 (about 6,500 Neurons).
 | The default run (sense account, one part, cap 40, the guards) | `runSettings` tests unchanged; the workflow's default inputs | |
 | The sense account never mixed with main | the workflow passes one account's keys only; a test of `runSettings` | |
 | What's asked, the report, the bars | the runner's tests | |
-| No database access unless the owner picks (b) | the workflow's secrets | |
+| No database access | the workflow passes no database secret | |
+| One account's keys only, per run | two steps with `if:`; a `runSettings` test that refuses both pairs | |
 
 ## Tools
 
@@ -87,7 +106,7 @@ about 72 (about 6,500 Neurons).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| A1 | plan audit | 1 important (who uses main was wrong: each backend's line is capped on its own, the old reviewer has no cap; class week asks on main), 6 nits (the variable is right but only copied at promote time; drop (b); the guard can't tell which account an earlier run used; keep the accounts' secrets apart and test it; `both` only with main; no Sunday rule for main), notes (budget; a simpler sense-account run; timing; an older risk: any pushed branch can dispatch an edited workflow that reads repository secrets, for a GitHub Environment later; the scan is required) | Rewritten from the code; (b) dropped; `run-name` plus "ran at all today" for main; two steps with `if:`, step-level secrets, a refusal and a test for both pairs; `both` only with main, the baseline last; no Sunday rule for main, with the note to bring it back |
 
 ## The owner's OKs
 
