@@ -30,7 +30,7 @@ security scan.
 - Change: a hidden `role="status"` line, always there in `NavbarComp.tsx`,
   that says "Logging out..." while it works and nothing otherwise (the
   overlay's own words, so nothing new to read). It sits inside
-  `.paper-shell`, outside the overlay. It speaks for every way out: Log
+  top bar's `<header>` (the overlay sets no `aria-hidden` on its content). It speaks for every way out: Log
   out, a kid's "Let someone else write" and "Forget me".
 - Screen: no change.
 - Test: found by `getByRole("status")` in the nav (the words are on the page
@@ -143,6 +143,10 @@ Defaults.
 | 1 | A (plan) | 4 / 7 / 2 | Fix 5 keeps the loader's and gallery's heights; fix 3 keeps buttons right; fix 4: no `#main` in the address, `tabIndex` only while skipping, no ring on `main`, placed absolutely; fix 2 test by role, place and every way out; fix 1 test route; four new must-not-change rows. Older: no other `id="main"`, nothing announces log-out today, QA Wolf names unchanged. |
 | 1 | B (mockups) | 4 / 4 / 1 | Fix 3 re-shot on the two-button card, 390 added, its "Screen" line now says phones change; fix 4 uses `--paper-white`, `z-index: 100` under the logging-out cover, `:focus`, no transition, hidden in print, `id="main"` listed; fix 5 adds the Teacher page, Pick a frame and Home; a third word choice, "Skip the menu". Older: screenshots use a fallback font (same before and after). |
 | Fix 1 | C (medium) | 0 / 3 / 1 | Approved. Test reads `useLocation` once and says the `href` is the real guard; left the shared helper as is. Older: `import React` may be unused (later). |
+| Fix 2 | C + a11y | 0 / 2 / 2 | Approved (#427). Plan line now says the status line is in the top bar. Manual screen-reader check listed in the PR. Older: the cover's spinner ignores reduced motion; Tab still reaches buttons under the cover (later fixes). |
+| Fix 3 | C + a11y | 0 / 1 / 0 | Approved (#428). Nit (a long Tell wrapped the buttons at 768) fixed with `flex: 1 1 6rem` on the Tell (12rem also wrapped one-button cards on phones). |
+| Fix 4 | C + a11y | 0 / 2 / 1 | Approved (#430). Comment moved; the new first Tab stop is called out for QA Wolf. Manual: VoiceOver/NVDA, and iPhone VoiceOver swipe. Older: two pop-ups use `aria-modal` only. |
+| Fix 5 | C + a11y | 0 / 1 / 1 | Approved (#431). Nit left: on a phone the logging-out dim ends with a short page. Older: the phone's bottom bar stays clickable while logging out (later fix to the cover). |
 
 ## The owner's OKs
 
