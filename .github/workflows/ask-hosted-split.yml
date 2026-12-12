@@ -1,5 +1,5 @@
 name: Hurt-split check
-run-name: Hurt-split check (${{ inputs.account }}, ${{ inputs.part }})
+run-name: Hurt-split check (${{ inputs.account || 'test' }}, ${{ inputs.part || 'both' }}${{ github.event_name == 'schedule' && ', monthly' || '' }})
 
 # Asks the big helper (the hosted model) its live question about made-up
 # sentences of a child reporting a put-down (backend/reviewer/eval/
@@ -22,7 +22,16 @@ run-name: Hurt-split check (${{ inputs.account }}, ${{ inputs.part }})
 #   id is the sense one (checked as true or false, never shown). The tagger
 #   measure and the sense-set judge fall back to it only if the sense keys
 #   are missing: if they ever are, don't run this on test the same day.
+#
+# Once a month it runs by itself on the test account, both parts
+# (tasks/model-change-checklist-plan.md, Part 2). A run that misses a bar
+# (its summary's "Bars" section), stops or can't start fails; a monthly run
+# that fails opens or updates an issue labeled hurt-check, and the next
+# monthly pass closes it. A run started by hand never touches the issue.
 on:
+  schedule:
+    # The 3rd of each month, 18:17 UTC (10:17am PST, 11:17am PDT)
+    - cron: '17 18 3 * *'
   workflow_dispatch:
     inputs:
       account:
@@ -55,13 +64,17 @@ jobs:
     name: Ask
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Worked out once: a scheduled run has no inputs, so it's test + both. A
+    # run by hand always has its choices (sense + hurt unless changed). Steps
+    # read these; none reads inputs.* itself (a step's env would override).
+    env:
+      ACCOUNT: ${{ inputs.account || 'test' }}
+      PART: ${{ inputs.part || 'both' }}
     steps:
       - name: Only from staging, the right inputs, and Neurons to spare
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          ACCOUNT: ${{ inputs.account }}
-          PART: ${{ inputs.part }}
           # Only "true" or "false": never an account id
           TEST_IS_SET: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID != '' }}
           TEST_IS_SENSE: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID == secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
@@ -142,21 +155,67 @@ jobs:
 
       # Each account's keys only in its own step
       - name: Ask (sense account)
-        if: ${{ inputs.account == 'sense' }}
+        if: ${{ env.ACCOUNT == 'sense' }}
+        # Inside the job's 20 minutes: a slow run fails here instead of being
+        # cancelled, so a monthly run still reports it
+        timeout-minutes: 15
         working-directory: backend
         env:
           CLOUDFLARE_SENSE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
           CLOUDFLARE_SENSE_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_AI_TOKEN }}
           HURT_SPLIT_ACCOUNT: sense
-          PART: ${{ inputs.part }}
         run: npx tsx scripts/ask-hosted-split.ts "$PART"
 
       - name: Ask (test account)
-        if: ${{ inputs.account == 'test' }}
+        if: ${{ env.ACCOUNT == 'test' }}
+        # Inside the job's 20 minutes: a slow run fails here instead of being
+        # cancelled, so a monthly run still reports it
+        timeout-minutes: 15
         working-directory: backend
         env:
           CLOUDFLARE_TEST_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
           CLOUDFLARE_TEST_AI_TOKEN: ${{ secrets.CLOUDFLARE_TEST_AI_TOKEN }}
           HURT_SPLIT_ACCOUNT: test
-          PART: ${{ inputs.part }}
         run: npx tsx scripts/ask-hosted-split.ts "$PART"
+
+  # Only after a monthly run: open or update the issue if it didn't pass,
+  # close it when it does. Its own job: the right to write issues never
+  # reaches the steps that hold the keys or run the repo's code.
+  report:
+    name: Report a monthly run
+    needs: ask
+    if: ${{ always() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.ask.result }}
+        run: |
+          link="[this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          if [ "$RESULT" = "success" ]; then
+            said="The monthly hurt check passed every bar."
+          else
+            said="The monthly hurt check failed or couldn't run: a missed bar, a refusal, a stop or a timeout. The run's summary (or, after a timeout, its log) says which."
+          fi
+          {
+            echo "$said"
+            echo ""
+            echo "_Checked $(date -u '+%Y-%m-%d %H:%M UTC') by $link. This issue closes by itself when a monthly run passes again._"
+          } > "$RUNNER_TEMP/body.md"
+          gh label create hurt-check --color D93F0B --description "The monthly hurt check failed or couldn't run" --force > /dev/null
+          open=$(gh issue list --label hurt-check --state open --json number --jq '.[0].number // empty')
+          if [ "$RESULT" != "success" ]; then
+            if [ -z "$open" ]; then
+              gh issue create --title "The monthly hurt check failed or couldn't run" --label hurt-check --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+            gh issue close "$open" --reason completed
+          fi

@@ -455,6 +455,10 @@ describe("one hosted ask", () => {
     expect(questionVersion("welfare")).toBe("83c61325e7f1c696");
   });
 
+  it("pins the put-down question too, as merged in #422: a change to its words is made on purpose (docs/model-change-checklist.md)", () => {
+    expect(questionVersion("put-down")).toBe("37e2787f374e275a");
+  });
+
   const TELL = "That class was boring.";
   it("hides contact details first, and holds a show it still finds one in", () => {
     expect(prepareShow("Grandma hugged me.")).toEqual({ show: "Grandma hugged me.", marks: 0 });

@@ -186,6 +186,43 @@ No code changes in Part 1.
 
   Recommended: the bars in code, GitHub's schedule, and the issue.
 
+## Build check (Part 2)
+
+- `backend/tests/hurtSplit.test.ts`: 31 tests (19 before). New:
+  - the bars over today's set (37 / 14 / 10, and 62 rows counted for
+    "not asked");
+  - a clean run passes;
+  - 1 missed teasing row passes and 2 fail, seen and fresh each;
+  - 1 missed hurt row fails;
+  - a cap that cuts only a baseline ask passes, one that cuts counted rows
+    fails;
+  - a held hurt row isn't caught;
+  - each part has only its own bars, and a wrong baseline fails nothing;
+  - the "Bars" lines, with no row words;
+  - the workflow read as text:
+    - the cron;
+    - account and part in the job `env:` only, with no `inputs.` anywhere
+      else but `run-name`;
+    - the Ask steps read `env.ACCOUNT`;
+    - `issues: write` only in `report`, which has no keys, checkout or npm;
+    - no main-account secret.
+
+  Breaking one Ask step's `if:` back to `inputs.account` makes that test
+  fail (tried).
+- The bar wording is "up to 1 missed", not "at most": the no-words test found
+  "most" in a row.
+- `backend/tests/reviewerHosted.test.ts`: `put-down` pinned at
+  `37e2787f374e275a` (today's, as merged in #422).
+- **The guard by hand** under `bash -e`, with a fake `gh` that lists no runs:
+  - passes: monthly (test, both) and hand (sense, hurt);
+  - refused: another branch, sense + both, no account, test = sense, a re-run.
+- **The report job's script by hand**, with a fake `gh`:
+  - success with no issue: nothing;
+  - failure: create;
+  - failure with one open: comment;
+  - cancelled: create;
+  - success with one open: comment and close.
+
 ## Tools
 
 Defaults. Part 1 (Tiny): no audits needed; Audit A checks its facts anyway

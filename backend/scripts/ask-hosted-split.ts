@@ -15,7 +15,7 @@
 // (HURT_SPLIT_ACCOUNT). Never the main account (the AI reviewer's).
 import { appendFileSync } from "node:fs";
 import { HOSTED_TIMEOUT_MS, askHostedOnce, prepareShow } from "../reviewer/hosted.js";
-import { reportMarkdown, runHurtSplit, runSettings } from "../reviewer/eval/hurtSplit.js";
+import { barsPass, reportMarkdown, runHurtSplit, runSettings } from "../reviewer/eval/hurtSplit.js";
 import { HURT_SPLIT_SET } from "../reviewer/eval/hurtSplitSet.js";
 
 // The account comes from the workflow step that holds its keys
@@ -33,5 +33,6 @@ const report = await runHurtSplit(HURT_SPLIT_SET, part, async (question, tell, s
 const text = reportMarkdown(report);
 console.log(text);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
-// A run that couldn't finish is seen as a failed run
-if (report.stopped) process.exit(1);
+// A run that couldn't finish, or missed a bar (its "Bars" section says
+// which), is seen as a failed run: the monthly run then opens an issue
+if (report.stopped || !barsPass(report)) process.exit(1);
