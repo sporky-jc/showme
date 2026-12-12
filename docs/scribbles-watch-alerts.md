@@ -11,7 +11,11 @@ log line:
   minutes only.
 
 It only runs where the review line runs: `REVIEWER_MODE` is `suggest` and
-`WORKER_KEY` is set (staging, for now).
+`WORKER_KEY` is set. That's **staging only** for now. When Scribbles runs on
+production, repeat these steps in the production project.
+
+**Set up on staging on Nov 29, 2026:** both alerts below, sending to the
+"ShowME Alerts" email channel.
 
 Two Google Cloud Monitoring alerts turn those lines into emails. They're set up
 once, by hand, in the Google Cloud console of the **staging** Firebase project.
@@ -19,10 +23,13 @@ Nothing about them is in this repository, so this page is the record.
 
 ## 1. Where the emails go
 
-1. Open the Google Cloud console for the staging Firebase project.
-2. Go to **Monitoring → Alerting → Edit notification channels**.
-3. Under **Email**, click **Add new**, enter your email and a name, then
-   **Save**.
+1. Open the Google Cloud console and pick the staging project
+   (`showme-staging`) at the top.
+2. Go to **Monitoring → Alerting**. Look at the policies already there first,
+   so nothing is made twice.
+3. Click **Edit notification channels**. If an **Email** channel for you is
+   already there, use it. If not, click **Add new** under Email, enter your
+   email and a name, then **Save**.
 
 ## 2. Alert: "the review line looks stuck"
 
@@ -51,16 +58,25 @@ This catches the timer or the watch failing, which would otherwise be silent.
 2. Type **Counter**, name `scribbles_watch_runs`, and this filter:
 
    ```
-   jsonPayload.scribblesWatch=("ok" OR "stuck")
+   jsonPayload.scribblesWatch="ok" OR jsonPayload.scribblesWatch="stuck"
    ```
 
-   **Create metric**.
+   **Create metric**. (A new metric shows up in step 4 only once it has
+   counted a line: wait 15 to 20 minutes.)
 3. Go to **Monitoring → Alerting → Create policy**.
-4. **Select a metric:** search `scribbles_watch_runs` (under
-   *Logging → User-defined*), **Apply**.
-5. **Condition type: Metric absence**, **Trigger absence time: 1 hour**.
-6. **Notification channels:** your email. Name it
-   `Scribbles: watch stopped`. **Create policy**.
+4. **Select a metric:** search `scribbles_watch_runs` and pick
+   **Cloud Run Revision → logging/user/scribbles_watch_runs**. **Apply**.
+5. **Across time series → Time series aggregation: sum**, with **group by**
+   empty. **Don't skip this.** Each deploy starts a new revision, and without
+   the sum the old revision's count going quiet would set off a false alarm
+   an hour after every deploy.
+6. **Configure trigger** (in the left column, not the **Create Policy**
+   button yet): **Metric absence**, **Trigger absence time: 1 hr**, condition
+   name `Watch lines stopped`.
+7. **Notifications and name:** your email, name `Scribbles: watch stopped`.
+   Then **Create Policy**.
+8. Back on **Alerting**, there should be **2** policies. Open each one and
+   check your email is under **Notification Channels**.
 
 ## Check it works
 
@@ -81,10 +97,10 @@ This catches the timer or the watch failing, which would otherwise be silent.
 
 ## Cost
 
-These are a few log lines every 10 minutes, one log-based metric and two
-alert policies. Check the current Cloud Monitoring and Cloud Logging pricing
-pages. Small uses like this have usually been inside the free allowance, but
-Google has been changing alerting prices.
+Free now. The console showed **$0.00** for each alert, with pricing coming
+in September 2027 at about **$0.39 a month** per alert. The log lines and the
+counter are far inside the free allowances. Check **Billing → Reports** now
+and then to be sure.
 
 The "Scribbles watch" workflow on GitHub still runs the same check **by hand**
 (Actions → Scribbles watch → Run workflow) and opens or closes a GitHub issue.
