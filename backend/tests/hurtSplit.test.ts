@@ -179,6 +179,9 @@ describe("running the check", () => {
     let calls = 0;
     const report = await runHurtSplit(withFresh, "both", async () => (++calls === hurtCount + 3 ? "out-of-neurons" : no), 80);
     expect(report.stopped).toBe("out-of-neurons");
+    expect(report.asked).toBe(hurtCount + 3);
+    expect(report.rows.filter((r) => r.kind === "hurt" && r.baseline === undefined).every((r) => r.answer === "no")).toBe(true);
+    expect(report.rows.filter((r) => r.kind === "put-down").slice(2).every((r) => r.answer === "not asked")).toBe(true);
     expect(reportMarkdown(report)).toContain("(stopped: out-of-neurons)");
     expect(report.rows.filter((r) => r.baseline !== undefined).every((r) => r.baseline === "not asked")).toBe(true);
   });

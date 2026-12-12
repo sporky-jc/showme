@@ -23,7 +23,8 @@ run-name: Hurt-split check (${{ inputs.account }}, ${{ inputs.part }})
 #   main run of this check asked anything. Those workflows don't check for
 #   this one: don't run them on the same UTC day. No Sunday rule: no
 #   main-account workflow is scheduled on Sundays (the tagger measure is,
-#   but only falls back to main if the sense keys are missing; if
+#   but only falls back to main if neither the sense nor the test keys are
+#   set; if
 #   sense-words' Sunday schedule comes back, bring the rule back here).
 on:
   workflow_dispatch:
