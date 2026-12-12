@@ -6,7 +6,7 @@ run-name: Hurt-split check (${{ inputs.account }}, ${{ inputs.part }})
 # hurtSplitSet.ts), as it's asked when the two local helpers split, and
 # shows in the run's summary what came of each: row numbers and answers,
 # never a sentence's words (tasks/stage4-hurt-split-check-plan.md). Never
-# reads a database.
+# reads a database, and never uses the main account (the AI reviewer's).
 #
 # Two accounts, never both in one run (each one's keys only reach its own
 # step):
@@ -14,18 +14,12 @@ run-name: Hurt-split check (${{ inputs.account }}, ${{ inputs.part }})
 #   free 10,000 Neurons a day are shared with the sense taggers and the
 #   line test: at most 40 asks a run (about 3,600 Neurons), never on a
 #   Sunday (UTC), and not on a day the tagger measure, the sense-set judge
-#   or another sense run of this check ran.
-# - main (the owner's choice, tasks/stage4-hurt-check-one-run-plan.md):
-#   "both" parts in one run, at most 80 asks (about 7,200 Neurons), only
-#   while production's reviewer is off (PRODUCTION_REVIEWER_MODE unset or
-#   "off": with it off, production asks the main account nothing), and not
-#   on a day the reviewer measure, the staging seed, sense-words or another
-#   main run of this check asked anything. Those workflows don't check for
-#   this one: don't run them on the same UTC day. No Sunday rule: no
-#   main-account workflow is scheduled on Sundays (the tagger measure is,
-#   but only falls back to main if neither the sense nor the test keys are
-#   set; if
-#   sense-words' Sunday schedule comes back, bring the rule back here).
+#   or another sense run of this check asked anything.
+# - test (CLOUDFLARE_TEST_*, a separate Cloudflare account: the owner's
+#   choice, tasks/stage4-hurt-check-one-run-plan.md): "both" parts in one
+#   run, at most 80 asks (about 7,200 Neurons), any day, not on a day
+#   another test run of this check asked anything. The tagger measure and
+#   the sense-set judge fall back to it only if the sense keys are missing.
 on:
   workflow_dispatch:
     inputs:
@@ -34,10 +28,10 @@ on:
         type: choice
         options:
           - sense
-          - main
+          - test
         default: sense
       part:
-        description: Which rows to ask about ("both" only on the main account)
+        description: Which rows to ask about ("both" only on the test account)
         type: choice
         options:
           - hurt
@@ -66,7 +60,6 @@ jobs:
           REPO: ${{ github.repository }}
           ACCOUNT: ${{ inputs.account }}
           PART: ${{ inputs.part }}
-          PRODUCTION_REVIEWER_MODE: ${{ vars.PRODUCTION_REVIEWER_MODE }}
         run: |
           # Run from staging only (a run from another branch fails here,
           # loudly, and spends nothing)
@@ -79,16 +72,12 @@ jobs:
             exit 1
           fi
           # The inputs first, so a wrong one fails before anything is asked
-          if [ "$ACCOUNT" != "sense" ] && [ "$ACCOUNT" != "main" ]; then
-            echo "Say which account: sense or main."
+          if [ "$ACCOUNT" != "sense" ] && [ "$ACCOUNT" != "test" ]; then
+            echo "Say which account: sense or test."
             exit 1
           fi
-          if [ "$PART" = "both" ] && [ "$ACCOUNT" != "main" ]; then
-            echo "Both parts in one run only on the main account."
-            exit 1
-          fi
-          if [ "$ACCOUNT" = "main" ] && [ -n "$PRODUCTION_REVIEWER_MODE" ] && [ "$PRODUCTION_REVIEWER_MODE" != "off" ]; then
-            echo "Production's reviewer may be on (PRODUCTION_REVIEWER_MODE): the main account's Neurons are its. Not on main."
+          if [ "$PART" = "both" ] && [ "$ACCOUNT" != "test" ]; then
+            echo "Both parts in one run only on the test account."
             exit 1
           fi
           today=$(date -u +%Y-%m-%d)
@@ -108,25 +97,23 @@ jobs:
             return 1
           }
           if [ "$ACCOUNT" = "sense" ]; then
-            others="measure-tagger.yml judge-sense-sets.yml"
-            step="Ask (sense account)"
-            # Before Dec 12 the step had another name: any run then counts
-            legacy="Ask"
-          else
-            others="measure-reviewer.yml seed-staging.yml sense-words.yml"
-            step="Ask (main account)"
-            legacy=""
-          fi
-          for workflow in $others; do
-            ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100" --jq ".workflow_runs | length")
-            if [ "$ran" != "0" ]; then
-              echo "$workflow ran today (UTC): its Neurons come from the same account. Try again tomorrow."
+            for workflow in measure-tagger.yml judge-sense-sets.yml; do
+              ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100" --jq ".workflow_runs | length")
+              if [ "$ran" != "0" ]; then
+                echo "$workflow ran today (UTC): its Neurons come from the same account. Try again tomorrow."
+                exit 1
+              fi
+            done
+            # Before Dec 12 the step was named "Ask": any such run counts
+            if asked_today "Ask (sense account)" || asked_today "Ask"; then
+              echo "This check already asked the sense account today (UTC). Try again tomorrow."
               exit 1
             fi
-          done
-          if asked_today "$step" || { [ -n "$legacy" ] && asked_today "$legacy"; }; then
-            echo "This check already asked the $ACCOUNT account today (UTC). Try again tomorrow."
-            exit 1
+          else
+            if asked_today "Ask (test account)"; then
+              echo "This check already asked the test account today (UTC). Try again tomorrow."
+              exit 1
+            fi
           fi
 
       - name: Checkout Repository
@@ -153,12 +140,12 @@ jobs:
           PART: ${{ inputs.part }}
         run: npx tsx scripts/ask-hosted-split.ts "$PART"
 
-      - name: Ask (main account)
-        if: ${{ inputs.account == 'main' }}
+      - name: Ask (test account)
+        if: ${{ inputs.account == 'test' }}
         working-directory: backend
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
-          HURT_SPLIT_ACCOUNT: main
+          CLOUDFLARE_TEST_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+          CLOUDFLARE_TEST_AI_TOKEN: ${{ secrets.CLOUDFLARE_TEST_AI_TOKEN }}
+          HURT_SPLIT_ACCOUNT: test
           PART: ${{ inputs.part }}
         run: npx tsx scripts/ask-hosted-split.ts "$PART"

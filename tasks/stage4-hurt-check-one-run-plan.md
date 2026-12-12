@@ -1,4 +1,14 @@
-# Plan: run the whole hurt-split check once, on the main account
+# Plan: run the whole hurt-split check once, on the test account
+
+> **Changed Dec 12 (the owner):** "It's a separate account, use the test
+> account." The run uses `CLOUDFLARE_TEST_*`, a separate Cloudflare account
+> that nothing else uses while the sense keys are set (the tagger measure
+> and the sense-set judge only fall back to it if they're missing), not the
+> main account (`CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_AI_TOKEN`, the AI
+> reviewer's on staging and production). So the production check, the
+> main-account workflow list and the owner's call (a) are no longer needed:
+> nothing real competes for the test account. Read "main" below as the
+> earlier design; the code and the workflow say "test".
 
 Branch `claude/stage4-hurt-check-one-run`, off staging after #422.
 
@@ -128,6 +138,7 @@ planned on staging.
 | A2 | fixes check | 1 important (refusing "both pairs present" clashed with a deliberate test and couldn't catch the real risk), nits (how the script learns the account; the Sunday rule lives in `runSettings`; where `PRODUCTION_REVIEWER_MODE` is defined; staging's old reviewer has no cap; one wrong dispatch burned the day), notes (`run-name` is valid; step-level secrets are sound; a stop can land anywhere, only a cap is limited to the baseline; more must-not-change rows) | Refusal dropped: `runSettings` reads only the told account's pair (test: both pairs plus "main" gives the main keys; the old test kept); `HURT_SPLIT_ACCOUNT` fixed in each step's own `env:`; the Sunday rule only for sense in `runSettings` (test); inputs checked first in the guard step; an earlier run counts only if its Ask step for that account ran (a refused run spent nothing), so a sense run doesn't block main and back; where the variable is defined couldn't be checked from here (GitHub blocks it): unset reads as off, beside the owner's word; staging's reviewer left to the stop on "out of Neurons" (no kids waiting since Dec 10) |
 | C1 | code review (high) | 2 important (a failed runs listing let a second main run through; a re-run hid the earlier attempt that asked), nits (steps of a queued job, a cancelled-before-start step; where the variable lives; the Sunday comment; the other main workflows don't check for this one; a stale comment and test title; the shared cap, a stop in the put-down rows and the both report untested; stale plan rows; the plan's OK before merge) | The runs listing failing stops the step; jobs read with `filter=all`; only a step that started counts; queued jobs read safely; comments and titles fixed; tests for the shared cap, a stop in the put-down rows and the both report's words; plan rows fixed. For the PR: where the variable lives couldn't be checked; don't run the other main workflows that day. The owner's OK on the plan is still needed before merge |
 | C2 | fixes check | 0 important; nits (the stop test loose; the tagger measure's fallback is sense, then test, then main; plan wording) | The stop test pins where it stopped; the comment; plan wording |
+| — | the owner's change | "use the test account" (Dec 12) | `account` is `sense` or `test`; the test step passes only `CLOUDFLARE_TEST_*`; no main keys anywhere in the workflow; the production check and the main-account workflow list removed; a test that "main" is refused and the main keys alone don't start a test run; the guard tried with a fake GitHub (test + both runs; main, sense + both, a second test run that day, a failed listing are refused) |
 
 ## The owner's OKs
 

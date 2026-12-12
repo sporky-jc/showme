@@ -18,12 +18,12 @@ import type { HurtSplitRow } from "./hurtSplitSet.js";
 // One run's asks at most: the sense account's free Neurons are shared with
 // the taggers and the line test (about 90 an ask: 40 is about 3,600)
 export const HURT_SPLIT_CAP = 40;
-// On the main account, both parts in one run (tasks/stage4-hurt-check-one-run-plan.md):
+// On the test account, both parts in one run (tasks/stage4-hurt-check-one-run-plan.md):
 // 72 asks, about 6,500 of its 10,000 a day, at most 80
-export const HURT_SPLIT_MAIN_CAP = 80;
+export const HURT_SPLIT_TEST_CAP = 80;
 
 export type Part = "hurt" | "put-down" | "both";
-export type Account = "sense" | "main";
+export type Account = "sense" | "test";
 export type Asked = "yes" | "no" | "invalid" | "refused" | "held" | "not asked";
 
 export interface RowResult {
@@ -95,18 +95,18 @@ export const questionFor = (row: Pick<HurtSplitRow, "tell" | "show">) => hostedQ
 
 // On the sense account (the default): one part a run, never on a Sunday
 // (UTC: its weekly tagger measure), at most 40 asks, its own keys only. On
-// the main account (the owner's choice, Dec 12): "both" too, any day (no
-// main-account workflow is scheduled on Sundays; if sense-words' Sunday
-// schedule comes back, so does the rule here), at most 80 asks, the main keys only.
+// the test account (CLOUDFLARE_TEST_*, a separate Cloudflare account nothing
+// else uses while the sense keys are set: the owner's choice, Dec 12):
+// "both" too, any day, at most 80 asks, its own keys only.
 export const runSettings = (
   part: string | undefined,
   env: Record<string, string | undefined>,
   now = new Date(),
   account: string | undefined = "sense"
 ): { part: Part; account: Account; accountId: string; token: string; cap: number } | { refused: string } => {
-  if (account !== "sense" && account !== "main") return { refused: 'Say which account: "sense" or "main".' };
-  if (part !== "hurt" && part !== "put-down" && !(part === "both" && account === "main")) {
-    return { refused: account === "main" ? 'Say which part: "hurt", "put-down" or "both".' : 'Say which part: "hurt" or "put-down" ("both" only on the main account).' };
+  if (account !== "sense" && account !== "test") return { refused: 'Say which account: "sense" or "test".' };
+  if (part !== "hurt" && part !== "put-down" && !(part === "both" && account === "test")) {
+    return { refused: account === "test" ? 'Say which part: "hurt", "put-down" or "both".' : 'Say which part: "hurt" or "put-down" ("both" only on the test account).' };
   }
   if (account === "sense") {
     if (now.getUTCDay() === 0) return { refused: "Not on a Sunday (UTC): the weekly tagger measure uses that day's Neurons." };
@@ -114,9 +114,9 @@ export const runSettings = (
     if (!accountId || !token) return { refused: "Set CLOUDFLARE_SENSE_ACCOUNT_ID and CLOUDFLARE_SENSE_AI_TOKEN for the sense account." };
     return { part, account, accountId, token, cap: HURT_SPLIT_CAP };
   }
-  const { CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_AI_TOKEN: token } = env;
-  if (!accountId || !token) return { refused: "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN for the main account." };
-  return { part, account, accountId, token, cap: HURT_SPLIT_MAIN_CAP };
+  const { CLOUDFLARE_TEST_ACCOUNT_ID: accountId, CLOUDFLARE_TEST_AI_TOKEN: token } = env;
+  if (!accountId || !token) return { refused: "Set CLOUDFLARE_TEST_ACCOUNT_ID and CLOUDFLARE_TEST_AI_TOKEN for the test account." };
+  return { part, account, accountId, token, cap: HURT_SPLIT_TEST_CAP };
 };
 
 type Ask = (question: HostedWorryQuestion, tell: string, show: string) => Promise<HostedOnce | "held">;

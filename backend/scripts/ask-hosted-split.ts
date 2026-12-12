@@ -8,10 +8,11 @@
 // Run from GitHub: Actions → "Hurt-split check" → Run workflow. On the
 // sense Cloudflare account (the default): one part a UTC day ("hurt", then
 // "put-down"), at most 40 asks, never on a Sunday (UTC: the weekly tagger
-// measure uses that day's Neurons). On the main account (the owner's
-// choice, tasks/stage4-hurt-check-one-run-plan.md): "both" parts in one
-// run, at most 80 asks, only while production's reviewer is off. Each
-// account's keys only reach the step that uses them (HURT_SPLIT_ACCOUNT).
+// measure uses that day's Neurons). On the test account (CLOUDFLARE_TEST_*,
+// a separate account nothing else uses: the owner's choice,
+// tasks/stage4-hurt-check-one-run-plan.md): "both" parts in one run, at
+// most 80 asks. Each account's keys only reach the step that uses them
+// (HURT_SPLIT_ACCOUNT). Never the main account (the AI reviewer's).
 import { appendFileSync } from "node:fs";
 import { HOSTED_TIMEOUT_MS, askHostedOnce, prepareShow } from "../reviewer/hosted.js";
 import { reportMarkdown, runHurtSplit, runSettings } from "../reviewer/eval/hurtSplit.js";

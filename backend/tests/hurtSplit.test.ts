@@ -135,17 +135,21 @@ describe("running the check", () => {
     expect(report.rows.filter((r) => (r.baseline ?? r.answer) === "not asked")).toHaveLength(putDownCount + 1 - 2 + 1);
   });
 
-  it("on the main account: both parts too, any day, the main keys only, a cap of 80 (tasks/stage4-hurt-check-one-run-plan.md)", () => {
-    const env = { CLOUDFLARE_SENSE_ACCOUNT_ID: "a", CLOUDFLARE_SENSE_AI_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "main", CLOUDFLARE_AI_TOKEN: "main-t" };
+  it("on the test account: both parts too, any day, the test keys only, a cap of 80; never the main account (tasks/stage4-hurt-check-one-run-plan.md)", () => {
+    const env = {
+      CLOUDFLARE_SENSE_ACCOUNT_ID: "a", CLOUDFLARE_SENSE_AI_TOKEN: "t",
+      CLOUDFLARE_TEST_ACCOUNT_ID: "test", CLOUDFLARE_TEST_AI_TOKEN: "test-t",
+      CLOUDFLARE_ACCOUNT_ID: "main", CLOUDFLARE_AI_TOKEN: "main-t",
+    };
     const friday = new Date("2026-12-11T12:00:00Z");
     const sunday = new Date("2026-12-13T12:00:00Z");
-    expect(runSettings("both", env, friday, "main")).toEqual({ part: "both", account: "main", accountId: "main", token: "main-t", cap: 80 });
-    expect(runSettings("both", env, sunday, "main")).toMatchObject({ part: "both", account: "main" });
+    expect(runSettings("both", env, friday, "test")).toEqual({ part: "both", account: "test", accountId: "test", token: "test-t", cap: 80 });
+    expect(runSettings("both", env, sunday, "test")).toMatchObject({ part: "both", account: "test" });
     expect(runSettings("hurt", env, sunday, "sense")).toHaveProperty("refused");
     expect(runSettings("both", env, friday, "sense")).toHaveProperty("refused");
     expect(runSettings("both", env, friday)).toHaveProperty("refused");
-    expect(runSettings("hurt", env, friday, "other")).toHaveProperty("refused");
-    expect(runSettings("hurt", { CLOUDFLARE_SENSE_ACCOUNT_ID: "a", CLOUDFLARE_SENSE_AI_TOKEN: "t" }, friday, "main")).toHaveProperty("refused");
+    expect(runSettings("hurt", env, friday, "main")).toHaveProperty("refused");
+    expect(runSettings("hurt", { CLOUDFLARE_ACCOUNT_ID: "main", CLOUDFLARE_AI_TOKEN: "main-t" }, friday, "test")).toHaveProperty("refused");
     expect(runSettings("hurt", env, friday, "sense")).toMatchObject({ accountId: "a", token: "t", cap: 40 });
   });
 
