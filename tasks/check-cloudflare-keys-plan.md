@@ -22,8 +22,8 @@ code), and whether each two account IDs are the same or different.
   environment (`CF_ACCOUNT_ID`, `CF_AI_TOKEN`) and a name, makes one call to
   Workers AI: the reviewer's model (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`),
   the words "Say OK.", `max_tokens: 1`. Prints one line:
-  `<name>: works`, `<name>: works (out of Neurons today)` (HTTP 429 or
-  error 3036), `<name>: not set`, `<name>: not in the right shape`, or
+  `<name>: works`, `<name>: works (out of Neurons today)` (error 3036,
+  at any HTTP status; another 429 is "fails"), `<name>: not set`, `<name>: not in the right shape`, or
   `<name>: fails (HTTP <n>, error <codes>)`. Only Cloudflare's numeric error
   codes, never its messages, the ID or the token. Exits 0 on the two "works",
   1 otherwise.
@@ -71,8 +71,8 @@ code), and whether each two account IDs are the same or different.
 | The token and ID never go on a command line | Test: the fake curl's arguments hold neither | |
 | Each step sees only its own pair | Read the workflow: the `env:` per step; no `secrets.*` at job level | |
 | Cost: one call per pair, 1 token out (well under 1 Neuron each) | Read the workflow and script: one curl per step, no retry | |
-| No REVIEWER_MODE change, no repo write, no checkout of the backend | `permissions: {}`; sparse checkout of `.github/scripts` only | |
-| Runs only from `staging`, first attempt only; a failed guard runs nothing that sees a secret | The guard job and `needs:`; the guard's two refusals tried with `GITHUB_REF`/`GITHUB_RUN_ATTEMPT` set by hand | |
+| No REVIEWER_MODE change, no repo write, no checkout of the backend | `permissions: contents: read`; sparse checkout of `.github/scripts` only, `persist-credentials: false` | |
+| Runs only from `staging`, first attempt only; a failed guard runs nothing that sees a secret | The guard step, and `steps.guard.outcome == 'success'` on every later step (runs again in every attempt); its two refusals tried with `GITHUB_REF`/`GITHUB_RUN_ATTEMPT` set by hand | |
 | The backend tests still pass | `npx vitest run` in `backend` | |
 
 Notes:
@@ -84,12 +84,12 @@ Notes:
 
 ## Build check
 
-- `backend/tests/checkCloudflareKey.test.ts`: 15 tests (works; not set, three
+- `backend/tests/checkCloudflareKey.test.ts`: 18 tests (works; not set, three
   ways; the wrong shapes, four ways, with no call; 401 with code 10000; a 200
   with `success: false`; not JSON; no answer; 3036 at 429 and at 200; the
   answer never printed). Each checks the fake ID and token are in neither
   the output nor curl's arguments.
-- Real curl against a local echo server: the config sends the right path,
+- Real curl against a local echo server (and, in C1, a local TLS server): the config sends the right path,
   the Bearer header and the JSON `{"messages":[...],"max_tokens":1}`.
 - The workflow's steps run by hand under `bash -e`: the guard passes on
   staging attempt 1, refuses another branch and a re-run; the compare step
@@ -106,6 +106,7 @@ Claude Security "scan changes" at low with the owner's words.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | plan audit | 1 important (`if: !cancelled()` on the pair steps would also run them after a failed guard: a branch or re-run would send the secrets), 8 nits (two unset secrets compare "same"; no token shape check; the URL on curl's command line; tests should check the ID too; 3036 reported as "fails"; `permissions: {}` with checkout unproven; no fake gh needed; JSON parsing unspecified), 1 older (any pushed branch can dispatch an edited workflow that reads secrets) | The guard first, and every later step needs `steps.guard.outcome == 'success'` (first planned as its own job with `needs:`, changed while building: "re-run failed jobs" would keep the guard job's old pass); all 8 nits taken: "can't tell (not set)"; the token shape check from `reviewer-env.sh`; URL and token both through `--config -`; tests check the ID; "works (out of Neurons today)"; `contents: read`; the guard tried by hand; `python3` reads a temp file. The older one stays in Notes |
+| C1 | code review (high) | 0 important; 7 nits (the plan said any 429 is "out of Neurons", the script only 3036; JSON that isn't an object crashed the parse, leaving "error " blank; the tests didn't check `--write-out`; pair steps ran after a failed checkout, leaving blank lines; stale plan rows; `persist-credentials` left on; GitHub's `==` ignores case and a pasted space shows "different"), 1 older (any pushed branch can dispatch an edited workflow) | The plan now says 3036 only; the parse prints "error none" for any odd shape (3 tests); a test checks `%{http_code}` is passed; pair steps also need `steps.checkout.outcome == 'success'`; plan rows fixed; `persist-credentials: false`. The `==` one left as is: the pair's own step says "not in the right shape" and the job goes red |
 
 ## The owner's OKs
 

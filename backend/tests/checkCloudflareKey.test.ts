@@ -77,6 +77,7 @@ describe("check one Cloudflare key pair", () => {
     expect(config).toContain(`Authorization: Bearer ${TOKEN}`);
     expect(config).toContain('\\"max_tokens\\":1');
     expect(read("args")).not.toMatch(/retry/);
+    expect(read("args")).toContain("%{http_code}");
     keptSecret(out);
   });
 
@@ -112,6 +113,12 @@ describe("check one Cloudflare key pair", () => {
   it("an answer that isn't JSON fails with no codes", () => {
     const { code, out } = run(both, "502", "<html>Bad gateway</html>");
     expect(out).toBe("Test pair: fails (HTTP 502, error none)");
+    expect(code).toBe(1);
+  });
+
+  it.each(["[1,2]", '{"success":false,"errors":7}', "null"])("JSON that isn't the usual shape (%s) fails with no codes", (body) => {
+    const { code, out } = run(both, "200", body);
+    expect(out).toBe("Test pair: fails (HTTP 200, error none)");
     expect(code).toBe(1);
   });
 

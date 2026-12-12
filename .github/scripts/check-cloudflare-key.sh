@@ -44,8 +44,11 @@ import json, sys
 try:
     d = json.load(open(sys.argv[1]))
 except Exception:
+    d = None
+if not isinstance(d, dict):
     print("false none"); sys.exit()
-codes = [str(e.get("code")) for e in (d.get("errors") or []) if isinstance(e, dict) and isinstance(e.get("code"), int)]
+errors = d.get("errors") if isinstance(d.get("errors"), list) else []
+codes = [str(e.get("code")) for e in errors if isinstance(e, dict) and isinstance(e.get("code"), int)]
 print("true" if d.get("success") is True else "false", ",".join(codes) or "none")
 ' "$body")
 
