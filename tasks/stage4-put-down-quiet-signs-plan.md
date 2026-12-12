@@ -227,3 +227,5 @@ days (the worst case, 9,300, already counts it).
   (i) the label "Is the child OK past the put-down?"; (ii) yes when a parent
   or adult at home means it, again and again, no for jokes, pet names,
   brothers, sisters and friends; (iii) the pass bars as written.
+- Fresh rows' labels (the second set, 10 hurt and 10 put-down only):
+  "Labels look right" (Dec 12).
