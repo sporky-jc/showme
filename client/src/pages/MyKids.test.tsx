@@ -409,7 +409,8 @@ describe("My kids", () => {
 
       const heading = await screen.findByRole("heading", { name: "Number for Brave Otter and Quiet Fox" });
       expect(bodyOf(requests)).toEqual({ kind: "ours", kidIds: ["kid-1", "kid-2"] });
-      expect(heading).toHaveFocus();
+      // Focus follows the answer a moment after it shows: wait for it
+      await waitFor(() => expect(heading).toHaveFocus());
       expect(screen.getByText("482 913")).toHaveAttribute("aria-hidden", "true");
       expect(screen.getByText("4 8 2, 9 1 3")).toHaveClass("visually-hidden");
       expect(screen.getByText(`Works until ${time} (30 minutes).`, { exact: false })).toBeInTheDocument();
@@ -551,7 +552,7 @@ describe("My kids", () => {
       fireEvent.click(within(fox1).getByRole("button", { name: "Yes, remove" }));
 
       expect(await within(fox1).findByText("Quiet Fox will be removed on Wednesday, December 16.")).toBeInTheDocument();
-      expect(within(fox1).getByRole("button", { name: "Keep Quiet Fox" })).toHaveFocus();
+      await waitFor(() => expect(within(fox1).getByRole("button", { name: "Keep Quiet Fox" })).toHaveFocus());
       expect(within(fox1).getByText("Until then nothing changes. After that, their sentences are deleted for good and old badges stop working.")).toBeInTheDocument();
       expect(said()).toContain("Quiet Fox will be removed on Wednesday, December 16.");
       // The server only takes it with a JSON body
@@ -574,7 +575,8 @@ describe("My kids", () => {
 
       fireEvent.click(keep);
 
-      expect(await within(fox1).findByRole("button", { name: "Remove Quiet Fox" })).toHaveFocus();
+      const remove = await within(fox1).findByRole("button", { name: "Remove Quiet Fox" });
+      await waitFor(() => expect(remove).toHaveFocus());
       expect(within(fox1).queryByText(/will be removed/)).not.toBeInTheDocument();
       expect(said()).toContain("Quiet Fox will not be removed.");
       expect(posts(requests).map((r) => [r.url, r.data])).toEqual([["/Family/kids/kid-2/keep", "{}"]]);
@@ -644,7 +646,7 @@ describe("My kids", () => {
       expect(notice.compareDocumentPosition(screen.getByRole("region", { name: "My family" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(within(notice).getByRole("button", { name: "Keep my account" })).toHaveClass("paper-btn--action");
       // The pressed button is gone: the keyboard is on the one in its place
-      expect(within(notice).getByRole("button", { name: "Keep my account" })).toHaveFocus();
+      await waitFor(() => expect(within(notice).getByRole("button", { name: "Keep my account" })).toHaveFocus());
       expect(screen.queryByRole("region", { name: "Leaving Show ME" })).not.toBeInTheDocument();
       expect(said()).toContain("Your account will be deleted on Wednesday, December 16.");
       expect(requests.filter((r) => r.method === "post").map((r) => [r.url, r.data])).toEqual([["/Family/delete", "{}"]]);
@@ -659,7 +661,8 @@ describe("My kids", () => {
       );
       fireEvent.click(await screen.findByRole("button", { name: "Keep my account" }));
 
-      expect(await screen.findByRole("button", { name: "Delete my account" })).toHaveFocus();
+      const deleteButton = await screen.findByRole("button", { name: "Delete my account" });
+      await waitFor(() => expect(deleteButton).toHaveFocus());
       expect(screen.queryByText(/will be deleted on/)).not.toBeInTheDocument();
       expect(said()).toContain("Your account will not be deleted.");
       expect(requests.filter((r) => r.method === "post").map((r) => [r.url, r.data])).toEqual([["/Family/keep", "{}"]]);
