@@ -54,7 +54,7 @@ Things the doc also says:
   - Cloudflare's deprecation emails.
 - **What changing the hosted model does to saved answers:** a saved answer
   counts only if its model and question version match
-  (`models/reviewLine.ts:336-338`). So every held sentence is asked again, at
+  (`models/reviewLine.ts:338-341`). So every held sentence is asked again, at
   normal cost. Question versions are pinned in
   `backend/tests/reviewerHosted.test.ts:454-455`, for `danger` and `welfare`
   only (Part 2 adds `put-down`). Changing a prompt changes its version:
@@ -114,7 +114,9 @@ No code changes in Part 1.
   - **Account and part, worked out once:** job-level
     `env: ACCOUNT: ${{ inputs.account || 'test' }}` and
     `PART: ${{ inputs.part || 'both' }}`. The guard, both Ask steps' `if:`
-    (`env.ACCOUNT == '...'`) and their `PART` all read these. `run-name` uses
+    (`env.ACCOUNT == '...'`) and their `PART` all read these. The step-level
+    `ACCOUNT` and `PART` lines that read `inputs.*` today (the guard, and both
+    Ask steps' `PART`) are **removed**: a step's `env` overrides the job's. `run-name` uses
     the same `||`. On a schedule there are no inputs, so a scheduled run is
     test + both. A hand run keeps its defaults (sense, hurt).
   - **The guard:** unchanged. A scheduled run comes from `staging`, attempt 1,
@@ -127,10 +129,11 @@ No code changes in Part 1.
     `permissions: issues: write` only. The `ask` job keeps its permissions
     as they are (`contents: read`, `actions: read`). Like
     `measure-tagger.yml`'s issue step:
-    - if `ask` failed: open, or comment on, the one open issue labeled
+    - if `ask` didn't pass (`needs.ask.result != 'success'`: failed or
+      cancelled): open, or comment on, the one open issue labeled
       `hurt-check`, titled "The monthly hurt check failed or couldn't run",
-      with only a link to the run. It may be a missed bar, a refusal or a stop:
-      the run's summary says which;
+      with only a link to the run. It may be a missed bar, a refusal, a stop
+      or a timeout: the run's summary or, after a timeout, its log says which;
     - if `ask` passed: close that issue if one is open, with a link.
   - A re-run of a scheduled run is refused by the attempt guard and comments
     again. That's accepted: it's a person's click.
@@ -195,6 +198,7 @@ owner's words.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | plan audit | 2 important (`issues: write` would cover the whole single job, `npm ci` and the key steps, and job-level permissions would drop `contents`/`actions: read`; nothing tests the schedule path, and one missed `|| 'test'` would make a scheduled run skip both Ask steps and end green), 10 nits (the issue can't tell a miss from a refusal; it never closes; a timeout cancels without an issue; bars hard-coded to the set's sizes; baseline rows would break the bars; "a hand run works as today" no longer true; the 3rd is sometimes a Sunday, and PDT; Part 1 line numbers; prices and JSON schema missing from the checklist; a smaller way without the issue), 1 older (dispatch of edited workflows) | A separate `report` job with only `issues: write`; account and part worked out once in job `env:`, plus a grep and a test; the issue says "failed or couldn't run" and closes on a pass; Ask steps get `timeout-minutes: 15`; bars as "all" and "at most 1 missed" with a test pinning today's totals; baseline rows left out, with tests; the must-not-change row reworded; schedule notes corrected; Part 1 facts fixed and prices and JSON schema added; the smaller way listed; the `put-down` version pinned |
+| A2 | fixes check | 0 important; all A1 fixes hold; 4 nits (a cancelled `ask` neither opens nor closes; after a step timeout there's no summary; the step-level `inputs.*` env lines must be removed, not just added to; `reviewLine.ts` lines) | The issue opens on anything but success; "or its log" for timeouts; "removed" said; the line numbers fixed |
 
 ## The owner's OKs
 
