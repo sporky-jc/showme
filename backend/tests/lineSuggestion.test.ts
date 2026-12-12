@@ -89,6 +89,15 @@ describe("a line record as a card's suggestion", () => {
     ]);
   });
 
+  it("marks the checklist, not the words, for a child's report of a put-down sent back for its writing", () => {
+    const putDown = lineSuggestion(
+      decided({ step: "send-back", tip: "smell", check: "shows", teacher: "review" }, [...LOCAL, answer("second", "checklist", "qwen3.5:9b@56671c2ab938", { ...OK, shows: "no" })]),
+      { outcome: "hold", reasons: ["put-down-report"] }
+    );
+    expect(putDown.trail.filter((s) => s.why).map((s) => s.check)).toEqual(["helper"]);
+    expect(putDown.teacher).toBe("review");
+  });
+
   it("splits a model into its name and short version", () => {
     expect(splitModel("gemma4:e4b@dc35e8d9c606")).toEqual({ model: "gemma4:e4b", version: "dc35e8d9" });
     expect(splitModel("@cf/meta/llama-3.3-70b-instruct-fp8-fast")).toEqual({ model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" });

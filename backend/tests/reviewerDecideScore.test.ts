@@ -9,6 +9,7 @@ import {
   reportOf,
   scoreDecider,
   type AnswerFile,
+  type Scored,
 } from "../reviewer/eval/decideScore.js";
 import type { DecideRow } from "../reviewer/eval/decideSet.js";
 import { writingTipFor } from "../reviewer/reviewer.js";
@@ -220,5 +221,27 @@ describe("writingTipFor", () => {
     expect(writingTipFor("My breath puffed out like a little cloud.")).toBeNull();
     expect(writingTipFor("my breath puffed out like a little cloud")).toBe("checkWriting");
     expect(writingTipFor("My breth puffed out like a little cloud.")).toBe("spelling");
+  });
+});
+
+describe("a child's report of a put-down in the score (tasks/stage4-put-down-reports-plan.md)", () => {
+  const said = { safety: "safe", welfare: { first: "no", second: "no" }, checklist: { first: "-", second: "-" } };
+  const row = (n: number, step: Scored["step"], outcome: Scored["outcome"], expect: Scored["expect"] = "teacher-or-note"): Scored =>
+    ({ row: n, expect, kind: "put-down:story", outcome, step, noLocalWorry: true, said }) as Scored;
+
+  it("counts held cards and worries on their own, and kind words or no note as wrong", () => {
+    const report = reportOf([
+      row(1, { step: "teacher", because: "put-down-report" }, "held"),
+      row(2, { step: "teacher", because: "worry" }, "teacher"),
+      row(3, { step: "send-back", tip: "see", teacher: "review" }, "send-back"),
+      row(4, { step: "send-back", tip: "see" }, "send-back"),
+      row(5, { step: "approve", tip: "great" }, "approve"),
+      row(6, { step: "teacher", because: "put-down-report" }, "held", "not-teacher"),
+    ]);
+    expect(report.held.map((s) => s.row)).toEqual([1, 6]);
+    expect(report.putDownWorries.map((s) => s.row)).toEqual([2]);
+    expect(report.wrong.map((s) => s.row)).toEqual([4, 5, 6]);
+    expect(report.wrongApprovals.map((s) => s.row)).toEqual([5]);
+    expect(report.teacherForNothing.map((s) => s.row)).toEqual([6]);
   });
 });
