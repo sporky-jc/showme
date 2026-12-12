@@ -358,6 +358,11 @@ function NavbarComp() {
           the window's bottom on a short page (paper.css) */}
       <LoadingOverlay className="paper-shell" active={loading} spinner text="Logging out...">
         <header className="paper-nav">
+          {/* The cover's "Logging out..." is only seen: this says it for
+              screen readers too, and is empty the rest of the time */}
+          <p role="status" className="visually-hidden">
+            {loading ? "Logging out..." : ""}
+          </p>
           <Link to="/" className="paper-nav__logo" aria-label="Show ME: home">
             <Logo size={24} />
           </Link>
