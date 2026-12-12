@@ -3077,14 +3077,18 @@ h3,
   color: var(--paper-turn-ink);
 }
 
+/* Wraps, so on a narrow phone (or with wider text spacing) the buttons go
+   under the Tell sentence instead of off the screen */
 .paper-mine__foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
 }
 
 .paper-mine__tell {
+  flex: 1 1 6rem; /* shrinks beside the buttons; wraps them only when narrow */
   margin: 0;
   font-weight: 700;
   font-size: 0.95rem;
@@ -3094,6 +3098,7 @@ h3,
 /* "Pick a frame" on an approved sentence (see pages/Frame.tsx) */
 .paper-mine__actions {
   flex: none;
+  margin-left: auto; /* stays on the right when it wraps to its own line */
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
