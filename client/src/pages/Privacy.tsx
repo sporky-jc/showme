@@ -124,7 +124,11 @@ const PARTS: Part[] = [
           </li>
           <li>MongoDB Atlas: the database.</li>
           <li>Netlify: the website. Everything your browser sends to the server passes through it.</li>
-          <li>Cloudflare: computer models may run there.</li>
+          <li>
+            Cloudflare: computer models may run there. The sign-up page asks Cloudflare to check that you are a
+            person. For that, your browser talks to Cloudflare, which sees your internet address and facts about your
+            browser.
+          </li>
           <li>Groq: a computer model may run there.</li>
           <li>One more computer, set up by the person who runs Show ME: other computer models may run there.</li>
           <li>Grafana: charts for the person who runs Show ME read the server&apos;s logs, with account ids.</li>
@@ -200,7 +204,7 @@ const PARTS: Part[] = [
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 9, 2026.</p>,
+    body: <p>This page was last changed on December 10, 2026.</p>,
   },
 ];
 

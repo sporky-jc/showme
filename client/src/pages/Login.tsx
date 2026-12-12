@@ -6,8 +6,9 @@ import { useLocation, useNavigate } from "react-router";
 import Scribbles from "../components/Scribbles";
 import { fetchDeviceKids, findFamily, kidSignIn, loginUser, numberSignIn, rememberDevice, tapKid } from "../api";
 import type { DeviceKids, FamilyKid, KidLoginRefused } from "../api/types";
-import { useFeature } from "../features";
+import { useFeature, useSignUpCheckKey } from "../features";
 import { loadGoogle } from "../googleScript";
+import { loadTurnstile } from "../turnstileScript";
 import { isParent } from "../grownUp";
 import { WAY_IN } from "../wayIn";
 import { listed } from "../components/pauseWords";
@@ -83,6 +84,225 @@ function GoogleButton({ onToken, hidden }: { onToken: (token: string) => void; h
       {failed && (
         <p className="paper-signin__refused" role="alert">
           {FAILED}
+        </p>
+      )}
+    </>
+  );
+}
+
+// The sign-up step's "are you a person" check (Cloudflare Turnstile; the
+// server asks Cloudflare about its token, backend/controllers/turnstile.ts).
+// Cloudflare draws the widget in a frame of its own, which can't be
+// restyled. `onToken` gets each new token, and null when there is none (it
+// ran out, or the check failed). `round` going up starts the check again: a
+// token works once.
+const CHECK_FAILED = "We couldn't check that you are a person. Please try again.";
+function PersonCheck({
+  siteKey,
+  round,
+  onToken,
+  onFail,
+}: {
+  siteKey: string;
+  round: number;
+  onToken: (token: string | null) => void;
+  // The check failed (not: its token ran out, which renews by itself)
+  onFail: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const intro = useRef<HTMLParagraphElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  const widget = useRef<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  // The keyboard was inside Cloudflare's frame when it was taken away
+  const wasInside = useRef(false);
+  const latest = useRef(onToken);
+  const latestFail = useRef(onFail);
+  useEffect(() => {
+    latest.current = onToken;
+    latestFail.current = onFail;
+  }, [onToken, onFail]);
+
+  const fail = () => {
+    // The widget goes now, and Google's button with it
+    const on = document.activeElement;
+    wasInside.current = !!box.current?.contains(on) || !!on?.closest(".paper-signin__google");
+    latest.current(null);
+    latestFail.current();
+    setFailed(true);
+  };
+
+  useEffect(() => {
+    if (failed) return;
+    let current = true;
+    loadTurnstile()
+      .then(() => {
+        if (!current || !box.current) return;
+        widget.current =
+          turnstile.render(box.current, {
+            sitekey: siteKey,
+            action: "sign-up",
+            // The card is white whatever the device's theme
+            theme: "light",
+            // The wide widget needs 300px; the card has less on a narrow
+            // phone, or a wide screen zoomed far in. Measured, not guessed.
+            size: box.current.clientWidth < 300 ? "compact" : "normal",
+            // One try, then our own words and "Try again"
+            retry: "never",
+            // A token lasts 5 minutes; then the check runs again by itself
+            "refresh-expired": "auto",
+            callback: (token) => latest.current(token),
+            "expired-callback": () => latest.current(null),
+            "error-callback": () => {
+              fail();
+              return true;
+            },
+          }) ?? null;
+      })
+      .catch(() => {
+        if (current) fail();
+      });
+    return () => {
+      current = false;
+      // Off the page when the step is left, the box is unticked or it failed
+      if (widget.current) {
+        try {
+          window.turnstile?.remove(widget.current);
+        } catch {
+          // Already gone
+        }
+        widget.current = null;
+      }
+    };
+  }, [siteKey, failed]);
+
+  // A token works once: after it was sent, a fresh check
+  useEffect(() => {
+    if (round === 0 || !widget.current) return;
+    try {
+      window.turnstile?.reset(widget.current);
+    } catch {
+      // The widget went away: "Try again" brings it back
+    }
+  }, [round]);
+
+  // The widget or Google's button went while the keyboard was on it: "Try
+  // again" takes it
+  useEffect(() => {
+    if (failed && wasInside.current) again.current?.focus();
+  }, [failed]);
+
+  const tryAgain = () => {
+    setFailed(false);
+    // The button is about to go: the keyboard moves to the check's first words
+    intro.current?.focus();
+  };
+
+  return (
+    <div className="paper-signin__check" role="group" aria-labelledby="signin-check">
+      <p id="signin-check" ref={intro} tabIndex={-1}>
+        First, a quick check that you are a person.
+      </p>
+      {failed ? (
+        <>
+          {/* Off the page between two failures, so each one is said afresh */}
+          <p className="paper-signin__refused" role="alert">
+            {CHECK_FAILED}
+          </p>
+          <button ref={again} type="button" className="paper-btn paper-btn--action" onClick={tryAgain}>
+            Try again
+          </button>
+        </>
+      ) : (
+        <div ref={box} className="paper-signin__check-box"></div>
+      )}
+    </div>
+  );
+}
+
+// What comes after the tick on the sign-up step: the check, then Google's
+// button once the check has passed.
+function SignUpGate({
+  siteKey,
+  loading,
+  onToken,
+}: {
+  siteKey: string;
+  loading: boolean;
+  onToken: (token: string, check: string) => void;
+}) {
+  // The check has passed once. Google's button then stays, also while a
+  // token that ran out is being renewed.
+  const [passed, setPassed] = useState(false);
+  // Google answered while there was no good token: kept until one comes,
+  // so nobody presses Google twice
+  const [held, setHeld] = useState(false);
+  const waiting = useRef<string | null>(null);
+  const [round, setRound] = useState(0);
+  // The newest token of the check, if one is good now
+  const newest = useRef<string | null>(null);
+
+  const send = (credential: string, token: string) => {
+    // Sent once, a token is spent
+    newest.current = null;
+    waiting.current = null;
+    setHeld(false);
+    onToken(credential, token);
+  };
+  const gotCheck = (token: string | null) => {
+    newest.current = token;
+    if (token) setPassed(true);
+    // Google was waiting for this
+    if (token && waiting.current) send(waiting.current, token);
+  };
+  const gotGoogle = (credential: string) => {
+    if (newest.current) send(credential, newest.current);
+    else {
+      waiting.current = credential;
+      setHeld(true);
+    }
+  };
+
+  // A failed check takes it all back: "That worked", Google's button, and
+  // an answer of Google's that was waiting. "Try again" starts over.
+  const failed = () => {
+    waiting.current = null;
+    setHeld(false);
+    setPassed(false);
+  };
+  // On a short screen the words can come in below the fold: bring them
+  // into view (the keyboard stays where it is)
+  const said = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (passed) said.current?.scrollIntoView?.({ block: "nearest" });
+  }, [passed]);
+
+  // Our server has answered a sign-up (it refused, or this would be gone):
+  // the check starts again, for a token that hasn't been used
+  const wasLoading = useRef(loading);
+  useEffect(() => {
+    if (wasLoading.current && !loading) setRound((count) => count + 1);
+    wasLoading.current = loading;
+  }, [loading]);
+
+  return (
+    <>
+      <PersonCheck siteKey={siteKey} round={round} onToken={gotCheck} onFail={failed} />
+      {/* Here from the tick, so a screen reader says the words when they
+          change. Said once: a renewed check changes nothing here. */}
+      <div role="status" ref={said}>
+        {passed ? (
+          <p className="paper-signin__checked">That worked. You can sign up now.</p>
+        ) : (
+          <p className="paper-signin__hint">Google&apos;s button comes after this check.</p>
+        )}
+      </div>
+      {passed && <GoogleButton hidden={loading || held} onToken={gotGoogle} />}
+      {/* Google has answered and the check is being renewed. Mostly that
+          takes a second; now and then Cloudflare asks for a press first. */}
+      {held && !loading && (
+        <p className="paper-signin__busy" role="status">
+          One more moment. Finish the check above to go on.
         </p>
       )}
     </>
@@ -188,7 +408,7 @@ function WaysIn({
   start?: "slip";
   loading: boolean;
   refused: string | null;
-  onToken: (token: string, signUp: boolean) => void;
+  onToken: (token: string, signUp: boolean, check?: string) => void;
   onKid: () => Promise<void>;
   // A kid is signed in, and the pop-up is still asking them something:
   // closing it now must still finish the sign-in
@@ -385,6 +605,7 @@ function WaysIn({
   const [year, setYear] = useState("");
   const [badYear, setBadYear] = useState(false);
   const [ticked, setTicked] = useState(false);
+  const checkKey = useSignUpCheckKey();
   // Each step's first words take the keyboard when the step opens (not the
   // first one: the pop-up's greeting has it then)
   const top = useRef<HTMLParagraphElement>(null);
@@ -765,7 +986,20 @@ function WaysIn({
     );
   }
 
-  if (step === "signUp") {
+  if (step === "signUp" && !checkKey) {
+    // The server sent no key for the "are you a person" check (it has
+    // none, or it is older than this page): nobody can sign up just now
+    return (
+      <div className="paper-signin__step">
+        <p ref={top} tabIndex={-1} className="paper-signin__refused">
+          Sign-up isn&apos;t open right now.
+        </p>
+        {back}
+      </div>
+    );
+  }
+
+  if (step === "signUp" && checkKey) {
     return (
       <div className="paper-signin__step">
         <p ref={top} tabIndex={-1}>
@@ -779,10 +1013,11 @@ function WaysIn({
           <input type="checkbox" checked={ticked} disabled={loading} onChange={(event) => setTicked(event.target.checked)} />
           <span>I am this child&apos;s parent or guardian</span>
         </label>
-        {/* Google's button only shows, and its script only loads, once the
-            box is ticked */}
+        {/* The check and Google's button only show, and their scripts only
+            load, once the box is ticked. Unticked, both go and the check's
+            token is thrown away. */}
         {ticked ? (
-          <GoogleButton hidden={loading} onToken={(token) => onToken(token, true)} />
+          <SignUpGate siteKey={checkKey} loading={loading} onToken={(token, check) => onToken(token, true, check)} />
         ) : (
           <p className="paper-signin__hint">Tick the box to go on.</p>
         )}
@@ -929,11 +1164,11 @@ function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?
 
   // Finish a sign-in Google has answered. If our backend takes the token,
   // its reply sets the httpOnly login cookie; the browser stores it for us.
-  const signIn = async (token: string, signUp: boolean) => {
+  const signIn = async (token: string, signUp: boolean, check?: string) => {
     setLoading(true);
     setRefused(null);
     try {
-      const { data } = await loginUser(token, signUp);
+      const { data } = await loginUser(token, signUp, check);
       // Fetching the user also proves the cookie works end to end.
       await dispatch(fetchUser());
       onHide?.();

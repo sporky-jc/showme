@@ -13,7 +13,7 @@ import Profile from "../models/profile.js";
 import { REMOVED_KID_ID } from "../models/removedKid.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { Sentence } from "../models/sentences.js";
-import { createAdmin, createSentence, createUser, sessionCookie, showsIn } from "./helpers.js";
+import { createAdmin, createSentence, createUser, sessionCookie, showsIn, stubTheCheck } from "./helpers.js";
 
 // Task 18c: carrying out "Delete my account" (controllers/deleteAccount.ts).
 // Nothing calls it yet but these tests.
@@ -404,7 +404,8 @@ describe("an account whose deletion is under way", () => {
 describe("signing up again", () => {
   it("is refused after the account is deleted, and works once the 30-day record is gone", async () => {
     verifyIdToken.mockResolvedValue({ getPayload: () => ({ sub: "google-parent-new", email: "grace.hopper@example.com" }) });
-    const signUp = () => request(app).post("/auth").send({ token: "t", signUp: true, guardian: true });
+    stubTheCheck();
+    const signUp = () => request(app).post("/auth").send({ token: "t", check: "ok", signUp: true, guardian: true });
     expect((await signUp()).status).toBe(200);
     const parent = await Profile.findOne({ id: "google-parent-new" });
     await due(parent!);

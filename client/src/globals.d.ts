@@ -6,7 +6,30 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_CLIENT_ID: string;
 }
 
+// Cloudflare's "are you a person" widget (turnstileScript.ts): the few
+// parts of it the sign-up step uses
+interface Turnstile {
+  render: (
+    box: HTMLElement,
+    options: {
+      sitekey: string;
+      action: string;
+      theme: "light";
+      size: "normal" | "compact";
+      retry: "never";
+      "refresh-expired": "auto";
+      callback: (token: string) => void;
+      "expired-callback": () => void;
+      "error-callback": () => boolean;
+    }
+  ) => string | null | undefined;
+  reset: (widget: string) => void;
+  remove: (widget: string) => void;
+}
+declare const turnstile: Turnstile;
+
 interface Window {
+  turnstile?: Turnstile;
   // Requests the script in index.html starts before the app's code has
   // downloaded, by API address (see vite.config.ts and src/api/index.ts)
   earlyRequests?: Record<string, Promise<Response>>;

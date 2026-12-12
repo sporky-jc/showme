@@ -13,7 +13,7 @@ import type { RootState } from "./reducers/types";
 //   next person could read a saved copy, and nothing is lost by not keeping
 //   one: both pages ask the server again before they draw (pages/Admin.tsx,
 //   components/useStudentData.ts).
-const NEVER_SAVED: (keyof RootState)[] = ["session", "features", "approvalsentences", "usersentences"];
+const NEVER_SAVED: (keyof RootState)[] = ["session", "features", "signUpCheckKey", "approvalsentences", "usersentences"];
 
 // Browsers that used the site before a part joined that list still hold a
 // copy of it: left out when the saved state is read back, and gone from the
@@ -30,7 +30,7 @@ const dropNeverSaved = async (state: PersistedState): Promise<PersistedState> =>
 // (the public Tell list and gallery, and who was signed in).
 const persistConfig: PersistConfig<RootState> = {
   key: "root",
-  version: 2,
+  version: 3,
   storage,
   blacklist: NEVER_SAVED,
   migrate: dropNeverSaved,

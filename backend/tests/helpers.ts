@@ -102,3 +102,21 @@ export const asReviewed = (sentence: { _id: unknown; createdAt: Date }) => ({
   _id: String(sentence._id),
   createdAt: sentence.createdAt.toISOString(),
 });
+
+// Cloudflare's published test keys (always pass / always fail), as a local
+// run uses them
+export const CHECK_SITE_KEY = "1x00000000000000000000AA";
+export const CHECK_SECRET_KEY = "1x0000000000000000000000000000000AA";
+
+// The sign-up step's "are you a person" check (controllers/turnstile.ts),
+// stubbed: this server holds both keys, and Cloudflare answers `said` (a
+// pass, unless told otherwise) to every token. Returns the stub, to read
+// what was sent. Call it in a beforeEach, with vi.unstubAllEnvs() after.
+type Answer = globalThis.Response;
+export const stubTheCheck = (
+  said: () => Promise<Answer> | Answer = () => globalThis.Response.json({ success: true, action: "sign-up" })
+) => {
+  vi.stubEnv("TURNSTILE_SITE_KEY", CHECK_SITE_KEY);
+  vi.stubEnv("TURNSTILE_SECRET_KEY", CHECK_SECRET_KEY);
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async () => said());
+};
