@@ -1,0 +1,120 @@
+name: Check the Cloudflare keys
+
+# Checks the three Cloudflare key pairs with one tiny Workers AI call each
+# (the reviewer's model, 1 token out: well under 1 Neuron), and that they are
+# three different accounts. Run it by hand from staging after a key changes.
+#
+#   main   CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_AI_TOKEN: the AI reviewer
+#   sense  CLOUDFLARE_SENSE_*: the tagger, line-test asks, the hurt-split check
+#   test   CLOUDFLARE_TEST_*: a separate account (the hurt-split check's
+#          one-run, and the fallback of measure-tagger and judge-sense-sets)
+#
+# It never prints an ID or a token: each pair's step has only its own pair,
+# and the compare step gets only "true" or "false". See
+# .github/scripts/check-cloudflare-key.sh.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: check-cloudflare-keys
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # In this job, not a job of its own: "re-run failed jobs" would skip a
+      # guard job that passed before. Every later step needs it to pass.
+      - name: Only from staging, first attempt
+        id: guard
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/staging" ]; then
+            echo "Run this from staging."
+            exit 1
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Not as a re-run: start a new run."
+            exit 1
+          fi
+
+      - name: Three different accounts
+        if: ${{ !cancelled() && steps.guard.outcome == 'success' }}
+        env:
+          # Only "true" or "false": never an account id. Two unset secrets
+          # compare equal, so "same" counts only when both are set.
+          MAIN_SET: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          SENSE_SET: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID != '' }}
+          TEST_SET: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID != '' }}
+          MAIN_IS_SENSE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID == secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
+          MAIN_IS_TEST: ${{ secrets.CLOUDFLARE_ACCOUNT_ID == secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+          SENSE_IS_TEST: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID == secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+        run: |
+          bad=0
+          say() {
+            local name="$1" a_set="$2" b_set="$3" same="$4" line
+            if [ "$a_set" != "true" ] || [ "$b_set" != "true" ]; then
+              line="$name: can't tell (not set)"
+            elif [ "$same" = "true" ]; then
+              line="$name: same account"; bad=1
+            else
+              line="$name: different"
+            fi
+            echo "$line"
+            echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+          }
+          echo "## Cloudflare accounts" >> "$GITHUB_STEP_SUMMARY"
+          say "main and sense" "$MAIN_SET" "$SENSE_SET" "$MAIN_IS_SENSE"
+          say "main and test" "$MAIN_SET" "$TEST_SET" "$MAIN_IS_TEST"
+          say "sense and test" "$SENSE_SET" "$TEST_SET" "$SENSE_IS_TEST"
+          echo "## Cloudflare keys" >> "$GITHUB_STEP_SUMMARY"
+          exit $bad
+
+      - name: Checkout the script
+        id: checkout
+        if: ${{ !cancelled() && steps.guard.outcome == 'success' }}
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      # Each runs even if one before it failed, so one run tells all three
+      - name: Main pair
+        if: ${{ !cancelled() && steps.guard.outcome == 'success' && steps.checkout.outcome == 'success' }}
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+        run: |
+          code=0
+          line="$(bash .github/scripts/check-cloudflare-key.sh main)" || code=$?
+          echo "$line"
+          echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: Sense pair
+        if: ${{ !cancelled() && steps.guard.outcome == 'success' && steps.checkout.outcome == 'success' }}
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
+          CF_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_AI_TOKEN }}
+        run: |
+          code=0
+          line="$(bash .github/scripts/check-cloudflare-key.sh sense)" || code=$?
+          echo "$line"
+          echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: Test pair
+        if: ${{ !cancelled() && steps.guard.outcome == 'success' && steps.checkout.outcome == 'success' }}
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+          CF_AI_TOKEN: ${{ secrets.CLOUDFLARE_TEST_AI_TOKEN }}
+        run: |
+          code=0
+          line="$(bash .github/scripts/check-cloudflare-key.sh test)" || code=$?
+          echo "$line"
+          echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
