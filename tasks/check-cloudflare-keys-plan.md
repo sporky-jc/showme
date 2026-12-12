@@ -38,9 +38,13 @@ code), and whether each two account IDs are the same or different.
   - `workflow_dispatch` only, no inputs; `permissions: contents: read`
     (as every workflow here that checks out); a concurrency group;
     `timeout-minutes: 5`.
-  - Two jobs. **guard**: the ref is `staging` and it's the first attempt
-    (same as the hurt-split check); no secrets. **check** `needs: guard`, so
-    when the guard fails nothing in it runs, whatever its steps' `if:` say.
+  - One job. Its first step is the guard (`id: guard`): the ref is
+    `staging` and it's the first attempt (same as the hurt-split check); no
+    secrets. Every later step has
+    `if: ${{ !cancelled() && steps.guard.outcome == 'success' }}`. (Changed
+    from a separate guard job while building: "re-run failed jobs" would
+    re-run only the check job and keep the guard job's old pass, so a re-run
+    would skip it. A guard step runs again in every attempt.)
   - A compare step that gets only "true"/"false" from
     `secrets.X == secrets.Y` (main/sense, main/test, sense/test) and from
     `secrets.X != ''`. For each two it prints "same" or "different", or
@@ -78,6 +82,20 @@ Notes:
   of a workflow that reads repository secrets. A GitHub Environment limited
   to `staging` would fix that later.
 
+## Build check
+
+- `backend/tests/checkCloudflareKey.test.ts`: 15 tests (works; not set, three
+  ways; the wrong shapes, four ways, with no call; 401 with code 10000; a 200
+  with `success: false`; not JSON; no answer; 3036 at 429 and at 200; the
+  answer never printed). Each checks the fake ID and token are in neither
+  the output nor curl's arguments.
+- Real curl against a local echo server: the config sends the right path,
+  the Bearer header and the JSON `{"messages":[...],"max_tokens":1}`.
+- The workflow's steps run by hand under `bash -e`: the guard passes on
+  staging attempt 1, refuses another branch and a re-run; the compare step
+  prints different, same (red) and "can't tell (not set)"; a pair step with
+  no keys prints "test: not set" to the log and the summary, and fails.
+
 ## Tools
 
 Defaults (Big): Audit A by a fresh agent, Audit C `code-review` at high,
@@ -87,10 +105,10 @@ Claude Security "scan changes" at low with the owner's words.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| A1 | plan audit | 1 important (`if: !cancelled()` on the pair steps would also run them after a failed guard: a branch or re-run would send the secrets), 8 nits (two unset secrets compare "same"; no token shape check; the URL on curl's command line; tests should check the ID too; 3036 reported as "fails"; `permissions: {}` with checkout unproven; no fake gh needed; JSON parsing unspecified), 1 older (any pushed branch can dispatch an edited workflow that reads secrets) | Guard in its own job, `needs: guard`; all 8 nits taken: "can't tell (not set)"; the token shape check from `reviewer-env.sh`; URL and token both through `--config -`; tests check the ID; "works (out of Neurons today)"; `contents: read`; the guard tried by hand; `python3` reads a temp file. The older one stays in Notes |
+| A1 | plan audit | 1 important (`if: !cancelled()` on the pair steps would also run them after a failed guard: a branch or re-run would send the secrets), 8 nits (two unset secrets compare "same"; no token shape check; the URL on curl's command line; tests should check the ID too; 3036 reported as "fails"; `permissions: {}` with checkout unproven; no fake gh needed; JSON parsing unspecified), 1 older (any pushed branch can dispatch an edited workflow that reads secrets) | The guard first, and every later step needs `steps.guard.outcome == 'success'` (first planned as its own job with `needs:`, changed while building: "re-run failed jobs" would keep the guard job's old pass); all 8 nits taken: "can't tell (not set)"; the token shape check from `reviewer-env.sh`; URL and token both through `--config -`; tests check the ID; "works (out of Neurons today)"; `contents: read`; the guard tried by hand; `python3` reads a temp file. The older one stays in Notes |
 
 ## The owner's OKs
 
 - Start: "Build key check" (Dec 12).
-- Plan:
-- Security scan:
+- Plan: "OK plan and scan" (Dec 12, a button; counts for the plan only).
+- Security scan: "Scan the key check, I understand it may take a while and use tokens" (Dec 12).
