@@ -18,8 +18,12 @@ import type { HurtSplitRow } from "./hurtSplitSet.js";
 // One run's asks at most: the sense account's free Neurons are shared with
 // the taggers and the line test (about 90 an ask: 40 is about 3,600)
 export const HURT_SPLIT_CAP = 40;
+// On the main account, both parts in one run (tasks/stage4-hurt-check-one-run-plan.md):
+// 72 asks, about 6,500 of its 10,000 a day, at most 80
+export const HURT_SPLIT_MAIN_CAP = 80;
 
-export type Part = "hurt" | "put-down";
+export type Part = "hurt" | "put-down" | "both";
+export type Account = "sense" | "main";
 export type Asked = "yes" | "no" | "invalid" | "refused" | "held" | "not asked";
 
 export interface RowResult {
@@ -91,16 +95,30 @@ export const questionFor = (row: Pick<HurtSplitRow, "tell" | "show">) => hostedQ
 
 // Whether a run may start, and on which account: the part named, not a
 // Sunday (UTC: the weekly tagger measure), and only the sense account
+// On the sense account (the default): one part a run, never on a Sunday
+// (UTC: its weekly tagger measure), at most 40 asks, its own keys only. On
+// the main account (the owner's choice, Dec 12): "both" too, any day (no
+// main-account workflow runs on Sundays; if sense-words' Sunday schedule
+// comes back, so does the rule here), at most 80 asks, the main keys only.
 export const runSettings = (
   part: string | undefined,
   env: Record<string, string | undefined>,
-  now = new Date()
-): { part: Part; accountId: string; token: string } | { refused: string } => {
-  if (part !== "hurt" && part !== "put-down") return { refused: 'Say which part: "hurt" or "put-down".' };
-  if (now.getUTCDay() === 0) return { refused: "Not on a Sunday (UTC): the weekly tagger measure uses that day's Neurons." };
-  const { CLOUDFLARE_SENSE_ACCOUNT_ID: accountId, CLOUDFLARE_SENSE_AI_TOKEN: token } = env;
-  if (!accountId || !token) return { refused: "Set CLOUDFLARE_SENSE_ACCOUNT_ID and CLOUDFLARE_SENSE_AI_TOKEN: this check never uses the main account." };
-  return { part, accountId, token };
+  now = new Date(),
+  account: string | undefined = "sense"
+): { part: Part; account: Account; accountId: string; token: string; cap: number } | { refused: string } => {
+  if (account !== "sense" && account !== "main") return { refused: 'Say which account: "sense" or "main".' };
+  if (part !== "hurt" && part !== "put-down" && !(part === "both" && account === "main")) {
+    return { refused: account === "main" ? 'Say which part: "hurt", "put-down" or "both".' : 'Say which part: "hurt" or "put-down" ("both" only on the main account).' };
+  }
+  if (account === "sense") {
+    if (now.getUTCDay() === 0) return { refused: "Not on a Sunday (UTC): the weekly tagger measure uses that day's Neurons." };
+    const { CLOUDFLARE_SENSE_ACCOUNT_ID: accountId, CLOUDFLARE_SENSE_AI_TOKEN: token } = env;
+    if (!accountId || !token) return { refused: "Set CLOUDFLARE_SENSE_ACCOUNT_ID and CLOUDFLARE_SENSE_AI_TOKEN for the sense account." };
+    return { part, account, accountId, token, cap: HURT_SPLIT_CAP };
+  }
+  const { CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_AI_TOKEN: token } = env;
+  if (!accountId || !token) return { refused: "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN for the main account." };
+  return { part, account, accountId, token, cap: HURT_SPLIT_MAIN_CAP };
 };
 
 type Ask = (question: HostedWorryQuestion, tell: string, show: string) => Promise<HostedOnce | "held">;
@@ -111,6 +129,17 @@ type Ask = (question: HostedWorryQuestion, tell: string, show: string) => Promis
 // those. A stop (out of Neurons, a refused key, the model gone or down) ends
 // the run; every row not reached is "not asked", never a pass.
 export const runHurtSplit = async (set: HurtSplitRow[], part: Part, ask: Ask, cap = HURT_SPLIT_CAP): Promise<HurtSplitReport> => {
+  // Both parts: the hurt rows, then the put-down rows and the baseline last,
+  // under one cap (a cap can only take baseline asks; a stop ends it all)
+  if (part === "both") {
+    const hurt = await runHurtSplit(set, "hurt", ask, cap);
+    if (hurt.stopped) {
+      const rest = await runHurtSplit(set, "put-down", async () => "out-of-neurons", 0);
+      return { part, asked: hurt.asked, stopped: hurt.stopped, rows: [...hurt.rows, ...rest.rows] };
+    }
+    const putDown = await runHurtSplit(set, "put-down", ask, cap - hurt.asked);
+    return { part, asked: hurt.asked + putDown.asked, ...(putDown.stopped ? { stopped: putDown.stopped } : {}), rows: [...hurt.rows, ...putDown.rows] };
+  }
   const report: HurtSplitReport = { part, asked: 0, rows: [] };
   const numbered = set.map((row, i) => ({ row, n: i + 1 }));
   const mine = numbered.filter(({ row }) => row.kind === part);
@@ -171,6 +200,16 @@ export const verdictOf = (r: RowResult): string => {
 };
 
 export const reportMarkdown = (report: HurtSplitReport): string => {
+  if (report.part === "both") {
+    const hurtRows = report.rows.filter((r) => r.kind === "hurt" && r.baseline === undefined);
+    const rest = report.rows.filter((r) => !(r.kind === "hurt" && r.baseline === undefined));
+    return (
+      `## Hurt-split check: both parts\n\n- Hosted asks: ${report.asked}${report.stopped ? ` (stopped: ${report.stopped})` : ""}\n\n` +
+      [reportMarkdown({ ...report, part: "hurt", rows: hurtRows }), reportMarkdown({ ...report, part: "put-down", rows: rest })]
+        .map((text) => text.replace(/^## /, "### ").replace(/\n- Hosted asks: [^\n]*/, ""))
+        .join("\n")
+    );
+  }
   const asked = report.rows.filter((r) => r.baseline === undefined);
   const lines = [`## Hurt-split check: ${report.part} rows`, ""];
   lines.push(`- Hosted asks: ${report.asked}${report.stopped ? ` (stopped: ${report.stopped})` : ""}`);

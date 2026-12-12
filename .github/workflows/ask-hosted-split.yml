@@ -1,30 +1,50 @@
 name: Hurt-split check
+run-name: Hurt-split check (${{ inputs.account }}, ${{ inputs.part }})
 
-# Asks the hosted model the live "danger" question about made-up sentences
-# of a child reporting a put-down (backend/reviewer/eval/hurtSplitSet.ts),
-# as it's asked when the two local helpers split, and shows in the run's
-# summary what came of each: row numbers and answers, never a sentence's
-# words (tasks/stage4-hurt-split-check-plan.md). Never reads a database.
+# Asks the big helper (the hosted model) its live question about made-up
+# sentences of a child reporting a put-down (backend/reviewer/eval/
+# hurtSplitSet.ts), as it's asked when the two local helpers split, and
+# shows in the run's summary what came of each: row numbers and answers,
+# never a sentence's words (tasks/stage4-hurt-split-check-plan.md). Never
+# reads a database.
 #
-# One part a UTC day: "hurt", then "put-down". On the sense Cloudflare
-# account only (CLOUDFLARE_SENSE_ACCOUNT_ID, CLOUDFLARE_SENSE_AI_TOKEN),
-# whose free 10,000 Neurons a day are shared with the sense taggers and the
-# line test: at most 40 asks a run (about 3,600 Neurons), never on a Sunday
-# (UTC), and not on a day the tagger measure or the sense-set judge ran.
+# Two accounts, never both in one run (each one's keys only reach its own
+# step):
+# - sense (the default): one part a UTC day, "hurt" then "put-down"; its
+#   free 10,000 Neurons a day are shared with the sense taggers and the
+#   line test: at most 40 asks a run (about 3,600 Neurons), never on a
+#   Sunday (UTC), and not on a day the tagger measure, the sense-set judge
+#   or another sense run of this check ran.
+# - main (the owner's choice, tasks/stage4-hurt-check-one-run-plan.md):
+#   "both" parts in one run, at most 80 asks (about 7,200 Neurons), only
+#   while production's reviewer is off (PRODUCTION_REVIEWER_MODE unset or
+#   "off": with it off, production asks the main account nothing), and not
+#   on a day the reviewer measure, the staging seed, sense-words or another
+#   main run of this check asked anything. No Sunday rule: no main-account
+#   workflow runs on Sundays (if sense-words' Sunday schedule comes back,
+#   bring it back here).
 on:
   workflow_dispatch:
     inputs:
+      account:
+        description: Which Cloudflare account
+        type: choice
+        options:
+          - sense
+          - main
+        default: sense
       part:
-        description: Which rows to ask about
+        description: Which rows to ask about ("both" only on the main account)
         type: choice
         options:
           - hurt
           - put-down
+          - both
         default: hurt
 
 permissions:
   contents: read
-  # To see whether the tagger measure or the sense-set judge ran today
+  # To see which other workflows ran today
   actions: read
 
 concurrency:
@@ -37,10 +57,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Not on a day the sense account's Neurons are used up
+      - name: Only from staging, the right inputs, and Neurons to spare
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          ACCOUNT: ${{ inputs.account }}
+          PART: ${{ inputs.part }}
+          PRODUCTION_REVIEWER_MODE: ${{ vars.PRODUCTION_REVIEWER_MODE }}
         run: |
           # Run from staging only (a run from another branch fails here,
           # loudly, and spends nothing)
@@ -49,22 +72,54 @@ jobs:
             exit 1
           fi
           if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
-            echo "Not as a re-run: start a new run on another UTC day."
+            echo "Not as a re-run: start a new run."
+            exit 1
+          fi
+          # The inputs first, so a wrong one fails before anything is asked
+          if [ "$ACCOUNT" != "sense" ] && [ "$ACCOUNT" != "main" ]; then
+            echo "Say which account: sense or main."
+            exit 1
+          fi
+          if [ "$PART" = "both" ] && [ "$ACCOUNT" != "main" ]; then
+            echo "Both parts in one run only on the main account."
+            exit 1
+          fi
+          if [ "$ACCOUNT" = "main" ] && [ -n "$PRODUCTION_REVIEWER_MODE" ] && [ "$PRODUCTION_REVIEWER_MODE" != "off" ]; then
+            echo "Production's reviewer may be on (PRODUCTION_REVIEWER_MODE): the main account's Neurons are its. Not on main."
             exit 1
           fi
           today=$(date -u +%Y-%m-%d)
-          # This check itself too (its staging runs): one part a UTC day.
-          # Any other run counts, even one that asked nothing: the cautious
-          # choice
-          for workflow in measure-tagger.yml judge-sense-sets.yml ask-hosted-split.yml; do
-            branch=""
-            if [ "$workflow" = "ask-hosted-split.yml" ]; then branch="&branch=staging"; fi
-            ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100$branch" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)] | length")
+          # Did an earlier run of this check, on this account, ask anything
+          # today? (Its Ask step ran: a run refused here spent nothing.)
+          asked_today() {
+            ids=$(gh api "repos/$REPO/actions/workflows/ask-hosted-split.yml/runs?created=$today&per_page=100&branch=staging" --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .id")
+            for id in $ids; do
+              n=$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq "[.jobs[].steps[] | select(.name == \"$1\" and .conclusion != \"skipped\")] | length")
+              if [ "$n" != "0" ]; then return 0; fi
+            done
+            return 1
+          }
+          if [ "$ACCOUNT" = "sense" ]; then
+            others="measure-tagger.yml judge-sense-sets.yml"
+            step="Ask (sense account)"
+            # Before Dec 12 the step had another name: any run then counts
+            legacy="Ask"
+          else
+            others="measure-reviewer.yml seed-staging.yml sense-words.yml"
+            step="Ask (main account)"
+            legacy=""
+          fi
+          for workflow in $others; do
+            ran=$(gh api "repos/$REPO/actions/workflows/$workflow/runs?created=$today&per_page=100" --jq ".workflow_runs | length")
             if [ "$ran" != "0" ]; then
               echo "$workflow ran today (UTC): its Neurons come from the same account. Try again tomorrow."
               exit 1
             fi
           done
+          if asked_today "$step" || { [ -n "$legacy" ] && asked_today "$legacy"; }; then
+            echo "This check already asked the $ACCOUNT account today (UTC). Try again tomorrow."
+            exit 1
+          fi
 
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -79,10 +134,23 @@ jobs:
       - name: Install Dependencies
         run: npm ci --prefix backend
 
-      - name: Ask
+      # Each account's keys only in its own step
+      - name: Ask (sense account)
+        if: ${{ inputs.account == 'sense' }}
         working-directory: backend
         env:
           CLOUDFLARE_SENSE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
           CLOUDFLARE_SENSE_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_AI_TOKEN }}
+          HURT_SPLIT_ACCOUNT: sense
+          PART: ${{ inputs.part }}
+        run: npx tsx scripts/ask-hosted-split.ts "$PART"
+
+      - name: Ask (main account)
+        if: ${{ inputs.account == 'main' }}
+        working-directory: backend
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          HURT_SPLIT_ACCOUNT: main
           PART: ${{ inputs.part }}
         run: npx tsx scripts/ask-hosted-split.ts "$PART"

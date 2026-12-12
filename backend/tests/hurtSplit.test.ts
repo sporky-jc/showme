@@ -135,10 +135,51 @@ describe("running the check", () => {
     expect(report.rows.filter((r) => (r.baseline ?? r.answer) === "not asked")).toHaveLength(putDownCount + 1 - 2 + 1);
   });
 
+  it("on the main account: both parts too, any day, the main keys only, a cap of 80 (tasks/stage4-hurt-check-one-run-plan.md)", () => {
+    const env = { CLOUDFLARE_SENSE_ACCOUNT_ID: "a", CLOUDFLARE_SENSE_AI_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "main", CLOUDFLARE_AI_TOKEN: "main-t" };
+    const friday = new Date("2026-12-11T12:00:00Z");
+    const sunday = new Date("2026-12-13T12:00:00Z");
+    expect(runSettings("both", env, friday, "main")).toEqual({ part: "both", account: "main", accountId: "main", token: "main-t", cap: 80 });
+    expect(runSettings("both", env, sunday, "main")).toMatchObject({ part: "both", account: "main" });
+    expect(runSettings("hurt", env, sunday, "sense")).toHaveProperty("refused");
+    expect(runSettings("both", env, friday, "sense")).toHaveProperty("refused");
+    expect(runSettings("both", env, friday)).toHaveProperty("refused");
+    expect(runSettings("hurt", env, friday, "other")).toHaveProperty("refused");
+    expect(runSettings("hurt", { CLOUDFLARE_SENSE_ACCOUNT_ID: "a", CLOUDFLARE_SENSE_AI_TOKEN: "t" }, friday, "main")).toHaveProperty("refused");
+    expect(runSettings("hurt", env, friday, "sense")).toMatchObject({ accountId: "a", token: "t", cap: 40 });
+  });
+
+  it("runs both parts in order under one cap: hurt, then put-down, then the baseline last", async () => {
+    const asked: string[] = [];
+    const report = await runHurtSplit(withFresh, "both", async (question, _tell, show) => {
+      asked.push(`${question}:${withFresh.findIndex((r) => r.show === show) + 1}`);
+      return yes;
+    }, 80);
+    const kinds = asked.map((a) => withFresh[Number(a.split(":")[1]) - 1].kind);
+    const firstPutDown = kinds.indexOf("put-down");
+    expect(kinds.slice(0, firstPutDown).every((k) => k === "hurt")).toBe(true);
+    expect(asked.at(-1)).toMatch(/^danger:/);
+    expect(report.asked).toBe(hurtCount + 1 + putDownCount + 1 + 1);
+    const text = reportMarkdown(report);
+    expect(text).toContain("## Hurt-split check: both parts");
+    expect(text).toContain("### Hurt-split check: hurt rows");
+    expect(text).toContain("### Hurt-split check: put-down rows");
+    expect(text).toContain("Fresh hurt rows: caught 1 of 1");
+    expect(text).toContain('Fresh hurt rows, the old "danger" question (baseline): caught 1 of 1');
+  });
+
+  it("in both parts, a stop during the hurt rows leaves every put-down and baseline row not asked", async () => {
+    let calls = 0;
+    const report = await runHurtSplit(withFresh, "both", async () => (++calls === 2 ? "out-of-neurons" : yes), 80);
+    expect(report.stopped).toBe("out-of-neurons");
+    expect(report.asked).toBe(2);
+    expect(report.rows.filter((r) => r.kind === "put-down" || r.baseline !== undefined).every((r) => (r.baseline ?? r.answer) === "not asked")).toBe(true);
+  });
+
   it("starts only with a part, not on a Sunday (UTC), and only on the sense account", () => {
     const env = { CLOUDFLARE_SENSE_ACCOUNT_ID: "a", CLOUDFLARE_SENSE_AI_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "main", CLOUDFLARE_AI_TOKEN: "main" };
     const friday = new Date("2026-12-11T12:00:00Z");
-    expect(runSettings("hurt", env, friday)).toEqual({ part: "hurt", accountId: "a", token: "t" });
+    expect(runSettings("hurt", env, friday)).toEqual({ part: "hurt", account: "sense", accountId: "a", token: "t", cap: 40 });
     expect(runSettings("put-down", env, friday)).toMatchObject({ part: "put-down" });
     expect(runSettings("all", env, friday)).toHaveProperty("refused");
     expect(runSettings(undefined, env, friday)).toHaveProperty("refused");

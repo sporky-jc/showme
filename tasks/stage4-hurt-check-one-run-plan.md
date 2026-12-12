@@ -102,11 +102,29 @@ planned on staging.
 |---|---|
 | Security | "scan changes" (low), in the owner's words (`.github/workflows`, `backend/reviewer`) |
 
+## Build check (Dec 12)
+
+- `runSettings(part, env, now, account = "sense")`: the default and its
+  tests unchanged in meaning; "main" reads only `CLOUDFLARE_ACCOUNT_ID` /
+  `CLOUDFLARE_AI_TOKEN`, allows "both" and any day, cap 80.
+- `runHurtSplit("both")`: hurt, then put-down and the baseline, one cap; a
+  stop in the hurt rows leaves the rest "not asked" (tests); the report has
+  both parts under their own headings.
+- The workflow: `account` and `part` inputs, `run-name`, inputs checked
+  first, the main guards, two Ask steps each with only its own account's
+  keys and `HURT_SPLIT_ACCOUNT`. The guard script tried with a fake GitHub:
+  main + both runs (production unset or "off"); refused for production
+  "suggest", sense + both, an unknown account, another branch, and a main
+  run that already asked today.
+- The check code is imported only by its script and its tests: nothing live
+  changes. All 2,835 backend tests pass; type check clean.
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | plan audit | 1 important (who uses main was wrong: each backend's line is capped on its own, the old reviewer has no cap; class week asks on main), 6 nits (the variable is right but only copied at promote time; drop (b); the guard can't tell which account an earlier run used; keep the accounts' secrets apart and test it; `both` only with main; no Sunday rule for main), notes (budget; a simpler sense-account run; timing; an older risk: any pushed branch can dispatch an edited workflow that reads repository secrets, for a GitHub Environment later; the scan is required) | Rewritten from the code; (b) dropped; `run-name` plus "ran at all today" for main; two steps with `if:`, step-level secrets, a refusal and a test for both pairs; `both` only with main, the baseline last; no Sunday rule for main, with the note to bring it back |
+| A2 | fixes check | 1 important (refusing "both pairs present" clashed with a deliberate test and couldn't catch the real risk), nits (how the script learns the account; the Sunday rule lives in `runSettings`; where `PRODUCTION_REVIEWER_MODE` is defined; staging's old reviewer has no cap; one wrong dispatch burned the day), notes (`run-name` is valid; step-level secrets are sound; a stop can land anywhere, only a cap is limited to the baseline; more must-not-change rows) | Refusal dropped: `runSettings` reads only the told account's pair (test: both pairs plus "main" gives the main keys; the old test kept); `HURT_SPLIT_ACCOUNT` fixed in each step's own `env:`; the Sunday rule only for sense in `runSettings` (test); inputs checked first in the guard step; an earlier run counts only if its Ask step for that account ran (a refused run spent nothing), so a sense run doesn't block main and back; where the variable is defined couldn't be checked from here (GitHub blocks it): unset reads as off, beside the owner's word; staging's reviewer left to the stop on "out of Neurons" (no kids waiting since Dec 10) |
 
 ## The owner's OKs
 
