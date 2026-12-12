@@ -1,5 +1,6 @@
 // The hurt-split check (tasks/stage4-hurt-split-check-plan.md): asks the
-// hosted model the live "danger" question about made-up put-down reports
+// hosted model its live question ("put-down" since
+// tasks/stage4-put-down-quiet-signs-plan.md) about made-up put-down reports
 // (reviewer/eval/hurtSplitSet.ts), as a split would, and writes what came of
 // each in the run's summary: row numbers and answers, never a sentence's
 // words. Never reads the database.

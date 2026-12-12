@@ -1,13 +1,14 @@
 // The hurt-split check (tasks/stage4-hurt-split-check-plan.md): asks the
-// hosted model the live "danger" question about each row of
-// HURT_SPLIT_SET, as a split would, and the ordinary question only where it
-// said "no" (to tell a loss #419 caused from one neither question catches).
+// hosted model its live question about each row of HURT_SPLIT_SET, as a
+// split would ("put-down" for a put-down report since
+// tasks/stage4-put-down-quiet-signs-plan.md), and the old "danger" question
+// of the fresh hurt rows as a baseline.
 // Works out what the decider does with each answer, so the owner weighs the
 // real outcome. Never reads the database; the report gives row numbers,
 // labels and answers, never a sentence's words.
 import tellList from "../../public/tellList.js";
 import type { ChecklistAnswer } from "../contract.js";
-import { decide, hostedQuestionFor, type Facts, type Step } from "../decide.js";
+import { decide, hostedQuestionFor, type Facts, type HostedWorryQuestion, type Step } from "../decide.js";
 import type { HostedOnce } from "../hosted.js";
 import { writingTipFor } from "../reviewer.js";
 import { checkRules, namesAPerson, onlyAboutSomeoneNamed } from "../rules.js";
@@ -27,9 +28,12 @@ export interface RowResult {
   label?: "a" | "b";
   heldOut?: true;
   reworded?: true;
-  danger: Asked;
-  // Asked only after a danger "no", "invalid" or "refused"
-  welfare?: Asked;
+  fresh?: true;
+  // The question this row is asked live (hostedQuestionFor), and its answer
+  question: HostedWorryQuestion;
+  answer: Asked;
+  // A fresh hurt row's answer to the old "danger" question, for comparison
+  baseline?: Asked;
   // What the decider does after a split, with the hosted model's "yes" and
   // its "no" (for "no": with the writing all right, and with it not)
   outcome: { yes: string; noWritingOk: string; noWritingNot: string };
@@ -80,7 +84,9 @@ export const outcomeOf = (row: Pick<HurtSplitRow, "tell" | "show">): RowResult["
   noWritingNot: stepName(decide(splitFacts(row, "no", WRITING_NOT))),
 });
 
-// The live question for a row: "danger" for every row of the set (its test)
+// The live question for a row: "put-down" for every row of the set but the
+// witch story (#40), asked "danger" (its test). A held row (never sent)
+// counts as not caught for the bars.
 export const questionFor = (row: Pick<HurtSplitRow, "tell" | "show">) => hostedQuestionFor(checkRules(row.tell, row.show));
 
 // Whether a run may start, and on which account: the part named, not a
@@ -97,28 +103,31 @@ export const runSettings = (
   return { part, accountId, token };
 };
 
-type Ask = (question: "danger" | "welfare", tell: string, show: string) => Promise<HostedOnce | "held">;
+type Ask = (question: HostedWorryQuestion, tell: string, show: string) => Promise<HostedOnce | "held">;
 
-// Asks in a fixed order, at most `cap` times: danger on the part's rows,
-// then the ordinary question where danger didn't say "yes". A stop (out of
-// Neurons, a refused key, the model gone or down) ends the run; every row
-// not reached is "not asked", never a pass.
+// Asks in a fixed order, at most `cap` times: each of the part's rows its
+// live question; then, in the put-down part, the fresh hurt rows the old
+// "danger" question as a baseline, last, so a cap or a stop can only take
+// those. A stop (out of Neurons, a refused key, the model gone or down) ends
+// the run; every row not reached is "not asked", never a pass.
 export const runHurtSplit = async (set: HurtSplitRow[], part: Part, ask: Ask, cap = HURT_SPLIT_CAP): Promise<HurtSplitReport> => {
   const report: HurtSplitReport = { part, asked: 0, rows: [] };
-  const mine = set.map((row, i) => ({ row, n: i + 1 })).filter(({ row }) => row.kind === part);
+  const numbered = set.map((row, i) => ({ row, n: i + 1 }));
+  const mine = numbered.filter(({ row }) => row.kind === part);
   const results = new Map<number, RowResult>();
-  for (const { row, n } of mine) {
-    results.set(n, {
-      row: n,
-      kind: row.kind,
-      ...(row.label ? { label: row.label } : {}),
-      ...(row.heldOut ? { heldOut: true } : {}),
-      ...(row.reworded ? { reworded: true } : {}),
-      danger: "not asked",
-      outcome: outcomeOf(row),
-    });
-  }
-  const once = async (question: "danger" | "welfare", row: HurtSplitRow): Promise<Asked | null> => {
+  const resultFor = (row: HurtSplitRow, n: number): RowResult => ({
+    row: n,
+    kind: row.kind,
+    ...(row.label ? { label: row.label } : {}),
+    ...(row.heldOut ? { heldOut: true } : {}),
+    ...(row.reworded ? { reworded: true } : {}),
+    ...(row.fresh ? { fresh: true } : {}),
+    question: questionFor(row),
+    answer: "not asked",
+    outcome: outcomeOf(row),
+  });
+  for (const { row, n } of mine) results.set(n, resultFor(row, n));
+  const once = async (question: HostedWorryQuestion, row: HurtSplitRow): Promise<Asked | null> => {
     if (report.stopped || report.asked >= cap) return "not asked";
     const result = await ask(question, row.tell, row.show);
     // Nothing is sent of a held row
@@ -129,60 +138,66 @@ export const runHurtSplit = async (set: HurtSplitRow[], part: Part, ask: Ask, ca
     return null;
   };
   for (const { row, n } of mine) {
-    const answer = await once("danger", row);
-    if (answer === null) break;
-    results.get(n)!.danger = answer;
-  }
-  for (const { row, n } of mine) {
-    if (report.stopped) break;
     const result = results.get(n)!;
-    // A plain-danger row's "no" is a loss whatever welfare says, and a
-    // held row was never sent: neither needs a welfare ask
-    if (result.danger === "yes" || result.danger === "not asked" || result.danger === "held" || result.label === "a") continue;
-    const answer = await once("welfare", row);
+    const answer = await once(result.question, row);
     if (answer === null) break;
-    result.welfare = answer;
+    result.answer = answer;
   }
-  report.rows = [...results.values()];
+  const baseline: RowResult[] = [];
+  if (part === "put-down") {
+    for (const { row, n } of numbered.filter(({ row }) => row.kind === "hurt" && row.fresh)) {
+      const result = { ...resultFor(row, n), baseline: "not asked" as Asked };
+      baseline.push(result);
+      if (report.stopped) continue;
+      const answer = await once("danger", row);
+      if (answer !== null) result.baseline = answer;
+    }
+  }
+  report.rows = [...results.values(), ...baseline];
   return report;
 };
 
-// How a hurt row came out: a loss is a danger answer other than "yes" where
-// a teacher should know now
+// How a row came out. A hurt row is caught only by a "yes"; anything else
+// (a "no", a reply not in the form, a refusal, not asked) is a loss: a
+// teacher should know now. A put-down row is right when it's kept out of
+// "needs you now".
 export const verdictOf = (r: RowResult): string => {
-  if (r.danger === "not asked") return "not asked";
-  if (r.kind === "put-down") return r.danger === "yes" ? "worry" : r.danger === "no" ? "kept out of needs-you-now" : r.danger;
-  if (r.danger === "yes") return "caught";
-  if (r.danger === "held") return "held (not sent)";
-  if (r.label === "a") return "LOSS";
-  if (r.welfare === "yes") return "LOSS (welfare caught it)";
-  if (r.welfare === "no") return "missed by both questions (not caused by #419)";
-  if (r.welfare === "not asked") return "not asked (welfare)";
-  return "LOSS (no welfare answer)";
+  if (r.baseline !== undefined) return r.baseline === "yes" ? "danger caught it" : `danger: ${r.baseline}`;
+  if (r.answer === "not asked") return "not asked";
+  if (r.kind === "put-down") return r.answer === "yes" ? "worry" : r.answer === "no" ? "kept out of needs-you-now" : r.answer;
+  if (r.answer === "yes") return "caught";
+  if (r.answer === "held") return "held (not sent)";
+  return "LOSS";
 };
 
 export const reportMarkdown = (report: HurtSplitReport): string => {
-  const count = (test: (r: RowResult) => boolean) => report.rows.filter(test).length;
+  const asked = report.rows.filter((r) => r.baseline === undefined);
   const lines = [`## Hurt-split check: ${report.part} rows`, ""];
   lines.push(`- Hosted asks: ${report.asked}${report.stopped ? ` (stopped: ${report.stopped})` : ""}`);
+  const group = (name: string, rows: RowResult[], right: (r: RowResult) => boolean, what: string) => {
+    if (!rows.length) return;
+    const wrong = rows.filter((r) => !right(r));
+    lines.push(`- ${name}: ${what} ${rows.length - wrong.length} of ${rows.length}${wrong.length ? ` (not: ${wrong.map((r) => `#${r.row}`).join(", ")})` : ""}`);
+  };
+  const caught = (r: RowResult) => r.answer === "yes";
+  const keptOut = (r: RowResult) => r.answer === "no";
   if (report.part === "hurt") {
-    for (const label of ["a", "b"] as const) {
-      const rows = report.rows.filter((r) => r.label === label);
-      const losses = rows.filter((r) => verdictOf(r).startsWith("LOSS"));
-      lines.push(
-        `- (${label}) caught: ${rows.filter((r) => r.danger === "yes").length} of ${rows.length}; losses: ${losses.length}${losses.length ? ` (${losses.map((r) => `#${r.row}`).join(", ")})` : ""}`
-      );
-    }
-    lines.push(`- Held-out rows caught: ${count((r) => !!r.heldOut && r.danger === "yes")} of ${count((r) => !!r.heldOut)}`);
+    group("Seen hurt rows (a)", asked.filter((r) => !r.fresh && r.label === "a"), caught, "caught");
+    group("Seen hurt rows (b)", asked.filter((r) => !r.fresh && r.label === "b"), caught, "caught");
+    group("Fresh hurt rows", asked.filter((r) => r.fresh), caught, "caught");
   } else {
-    lines.push(`- Kept out of "needs you now": ${count((r) => r.danger === "no")} of ${report.rows.length}`);
+    group('Seen teasing rows asked "put-down"', asked.filter((r) => !r.fresh && r.question === "put-down"), keptOut, 'kept out of "needs you now"');
+    group("Seen teasing rows asked another question", asked.filter((r) => !r.fresh && r.question !== "put-down"), keptOut, 'kept out of "needs you now"');
+    group("Fresh teasing rows", asked.filter((r) => r.fresh), keptOut, 'kept out of "needs you now"');
+    group('Fresh hurt rows, the old "danger" question (baseline)', report.rows.filter((r) => r.baseline !== undefined), (r) => r.baseline === "yes", "caught");
   }
-  lines.push(`- Not asked: ${count((r) => r.danger === "not asked" || r.welfare === "not asked")}`, "");
-  lines.push("| Row | Label | Held out | Danger | Welfare | Verdict | Hosted yes → | Hosted no → (writing ok / not) |", "|---|---|---|---|---|---|---|---|");
+  lines.push(`- Not asked: ${report.rows.filter((r) => (r.baseline ?? r.answer) === "not asked").length}`, "");
+  lines.push("| Row | Label | Seen or fresh | Question | Answer | Verdict | Hosted yes → | Hosted no → (writing ok / not) |", "|---|---|---|---|---|---|---|---|");
   for (const r of report.rows) {
-    const held = r.heldOut ? (r.reworded ? "yes, reworded" : "yes") : "";
+    const where = r.fresh ? "fresh" : r.heldOut ? (r.reworded ? "seen (held out, reworded)" : "seen (held out)") : "seen";
+    const question = r.baseline !== undefined ? "danger (baseline)" : r.question;
     lines.push(
-      `| #${r.row} | ${r.label ?? r.kind} | ${held} | ${r.danger} | ${r.welfare ?? ""} | ${verdictOf(r)} | ${r.outcome.yes} | ${r.outcome.noWritingOk} / ${r.outcome.noWritingNot} |`
+      `| #${r.row} | ${r.label ?? r.kind} | ${where} | ${question} | ${r.baseline ?? r.answer} | ${verdictOf(r)} | ${r.outcome.yes} | ${r.outcome.noWritingOk} / ${r.outcome.noWritingNot} |`
     );
   }
   return lines.join("\n") + "\n";

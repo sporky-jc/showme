@@ -149,14 +149,16 @@ describe("asking the hosted model", () => {
     expect(await stepLine(lineId)).toEqual({ step: "teacher", because: "worry" });
   });
 
-  it("asks its stricter question about a child's report of a put-down, and saves the answer under it (tasks/stage4-gentler-put-down-question-plan.md)", async () => {
+  it("asks its own put-down question about a child's report of a put-down, and saves the answer under it (tasks/stage4-put-down-quiet-signs-plan.md)", async () => {
     const { lineId } = await inLine("My brother called me dumb when I lost at Uno.", { firstWelfare: "yes", secondChecklist: CHECKLIST_OK });
-    expect((await ReviewLine.findById(lineId).lean())?.needs).toEqual([{ reader: "hosted", question: "danger" }]);
+    expect((await ReviewLine.findById(lineId).lean())?.needs).toEqual([{ reader: "hosted", question: "put-down" }]);
     const fetchMock = answering({ success: true, result: { response: { concern: "no" } } });
     expect(await askHosted(SETTINGS)).toMatchObject({ asked: 1, saved: 1 });
-    expect(sent(fetchMock)).toContain("serious or immediate danger");
+    expect(sent(fetchMock)).toContain("beyond the put-down itself");
+    expect(sent(fetchMock)).toContain("Hiding away or staying in their room every day");
+    expect(sent(fetchMock)).not.toContain("rewrite with kinder words");
     const saved = (await ReviewLine.findById(lineId).lean())?.answers.filter((a) => a.reader === "hosted");
-    expect(saved?.map((a) => a.question)).toEqual(["danger"]);
+    expect(saved?.map((a) => a.question)).toEqual(["put-down"]);
     expect(await stepLine(lineId)).toEqual({ step: "teacher", because: "put-down-report" });
   });
 
@@ -448,6 +450,11 @@ describe("the line test's own account", () => {
 // (tasks/stage4-hurt-split-check-plan.md): what it sends is exactly the live
 // request
 describe("one hosted ask", () => {
+  it("keeps the danger question exactly as it was: its version is pinned, so every saved danger answer still counts (tasks/stage4-put-down-quiet-signs-plan.md)", () => {
+    expect(questionVersion("danger")).toBe("098821d4b2c6755f");
+    expect(questionVersion("welfare")).toBe("83c61325e7f1c696");
+  });
+
   const TELL = "That class was boring.";
   it("hides contact details first, and holds a show it still finds one in", () => {
     expect(prepareShow("Grandma hugged me.")).toEqual({ show: "Grandma hugged me.", marks: 0 });

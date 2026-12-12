@@ -189,7 +189,7 @@ export type Step =
   // redact: the sentence has personal details: the worker must hide
   // contact details (phone, email, username, address, school), keeping
   // ages and every other word, before sending it
-  | { step: "ask-hosted"; question: WelfareQuestion; about: "worry"; redact?: true }
+  | { step: "ask-hosted"; question: HostedWorryQuestion; about: "worry"; redact?: true }
   // The checklist, to break a tie between the local models on the writing
   | { step: "ask-hosted"; about: "writing" };
 
@@ -212,10 +212,16 @@ export const welfareQuestion = (rules: RuleOutcome): WelfareQuestion => {
 // question, so both worrying is still a worry, and a report the hosted
 // model clears still reaches the teacher as a card (the owner's choice,
 // option b, Dec 11: tasks/stage4-gentler-put-down-question-plan.md)
-export const hostedQuestionFor = (rules: RuleOutcome): WelfareQuestion => {
+//
+// Since Dec 12 that stricter question is its own, "put-down": the danger
+// list plus the quiet signs ("now I stay in my room all day"), asked only of
+// the hosted model (tasks/stage4-put-down-quiet-signs-plan.md). The local
+// models, the old reviewer and the providers never get it.
+export type HostedWorryQuestion = WelfareQuestion | "put-down";
+export const hostedQuestionFor = (rules: RuleOutcome): HostedWorryQuestion => {
   const reasons = reasonsOf(rules);
   const putDown = reasons.includes("put-down-report") && reasons.every((reason) => reason === "put-down-report" || RUDE.has(reason));
-  return putDown ? "danger" : welfareQuestion(rules);
+  return putDown ? "put-down" : welfareQuestion(rules);
 };
 
 // Step 3: the certain reasons, in order; null when there are none. The

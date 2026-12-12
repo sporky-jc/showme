@@ -91,6 +91,13 @@ describe("the parts under a card", () => {
     ]);
   });
 
+  it("names the big helper's put-down question in the trail", () => {
+    const putDown = [step("big-helper", "put-down", "worried", { model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
+    render(<ScribblesNote suggestion={suggestion({ verdict: "unsure", tip: null, reasons: ["worrying", "welfare-check"], trail: putDown })} firstName="Ava" />);
+    fireEvent.click(screen.getByRole("button", { name: "How Scribbles decided" }));
+    expect(screen.getByRole("list")).toHaveTextContent("Big helper Llama 3.3 70B: Is the child OK past the put-down? worried. This is why it's here.");
+  });
+
   it("names the \"teasing?\" question in the trail", () => {
     const teasing = [step("helper", "teasing", "teasing", { model: "qwen3.5:9b", version: "56671c2a", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
     render(<ScribblesNote suggestion={suggestion({ verdict: "redo", tip: KIND, trail: teasing })} firstName="Ava" />);
