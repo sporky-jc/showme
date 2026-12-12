@@ -203,5 +203,5 @@ owner's words.
 ## The owner's OKs
 
 - Start: "Plan the model-change checklist and monthly hurt check" (Dec 12).
-- Plan:
+- Plan: "OK the plan" (Dec 12): both parts, as two pull requests.
 - Security scan (Part 2):
