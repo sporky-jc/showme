@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import NavbarComp from "./NavbarComp";
@@ -189,6 +189,31 @@ describe("the nav bar's links", () => {
 
     expect(shell).toHaveClass("paper-shell");
     expect(shell).toContainElement(screen.getByRole("banner"));
+  });
+});
+
+// A keyboard user can jump past the top bar's links (WCAG 2.4.1)
+describe("the Skip the menu link", () => {
+  it("is the first link, and a press moves the keyboard to the page without changing the address", async () => {
+    renderNav("/Gallery", maya);
+    const skip = screen.getAllByRole("link")[0];
+    expect(skip).toHaveAccessibleName("Skip the menu");
+    expect(skip).toHaveAttribute("href", "#main");
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveAttribute("id", "main");
+    // Not focusable until the skip, so a click on blank space still leaves
+    // the keyboard on the page as before
+    expect(main).not.toHaveAttribute("tabindex");
+
+    // false: the link's own jump (which adds #main to the address) was stopped
+    expect(fireEvent.click(skip)).toBe(false);
+    expect(main).toHaveFocus();
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/Gallery$/);
+
+    // Leaving the page's box takes the focus stop away again
+    fireEvent.blur(main);
+    expect(main).not.toHaveAttribute("tabindex");
   });
 });
 
