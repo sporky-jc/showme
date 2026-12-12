@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate } from "react-router";
+import { Link } from "react-router";
 import PaperHills from "./PaperHills";
 import PrivacyLink from "./PrivacyLink";
 
@@ -7,15 +7,12 @@ import PrivacyLink from "./PrivacyLink";
 // (phones have the main links there instead: see NavbarComp),
 // with the copyright on a small white label (src/theme/paper.css)
 export default function Footer() {
-  const navigate = useNavigate();
   return (
     <footer className="site-footer paper-footer">
       <PaperHills className="paper-footer__hills" />
       <div className="paper-footer__text">
         &copy; {new Date().getFullYear()} Copyright:{" "}
-        <a href="#" onClick={() => navigate("/")}>
-          Show ME
-        </a>
+        <Link to="/">Show ME</Link>
         <PrivacyLink />
       </div>
     </footer>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
+import { Route, Routes, useLocation } from "react-router";
 import Footer from "./Footer";
 import { renderWithApp } from "../test/testUtils";
 
@@ -11,6 +12,20 @@ describe("Footer", () => {
     renderFooter(false);
     expect(screen.getByText(/Copyright:/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Show ME" })).toBeInTheDocument();
+  });
+
+  it("goes home with a real link, and adds no # to the address", () => {
+    const Where = () => <p data-testid="where">{useLocation().pathname + useLocation().hash}</p>;
+    renderWithApp(
+      <Routes>
+        <Route path="*" element={<><Where /><Footer /></>} />
+      </Routes>,
+      { route: "/about", state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: false } } }
+    );
+    const link = screen.getByRole("link", { name: "Show ME" });
+    expect(link).toHaveAttribute("href", "/");
+    fireEvent.click(link);
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
   });
 
   it("links to the Privacy page while family sign-up is on", () => {
