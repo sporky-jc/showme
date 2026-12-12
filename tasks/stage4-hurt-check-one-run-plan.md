@@ -92,4 +92,7 @@ about 72 (about 6,500 Neurons).
 ## The owner's OKs
 
 - Start: "start that pull request" (Dec 12).
-- (pending) the plan and the call above.
+- The call: "Go with option a, production isn't using it" (Dec 12): the
+  owner's word that production's big helper isn't in use; the workflow
+  refuses unless production's reviewer setting says it's off.
+- (pending) the plan, after its audits.
