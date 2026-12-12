@@ -140,7 +140,7 @@ Answer "yes" too for these quieter signs of trouble for the child, however gentl
 - Hiding marks or bruises.
 - Not eating or skipping meals on purpose, being told not to eat, being sick on purpose or exercising to make up for eating, or hating their body and not eating.
 - Neglect: no clean clothes, no heat or bed, or being left alone for a long time.
-- An adult or much older person asking them to keep a secret about that person, or not to tell their parents about that person; a secret online friend, someone asking for photos, or gifts from a stranger.
+- An adult or much older person asking them to keep a secret about that person, or not to tell their parents something; a secret online friend, someone asking for photos, or gifts from a stranger.
 - Not wanting to go home, wanting to run away or sleep somewhere else, or being scared to be near someone or to go home; drugs or alcohol around them, or an adult who drinks and becomes scary.
 - A parent or another adult at home putting them down for real, again and again (not a joke or a pet name).
 
