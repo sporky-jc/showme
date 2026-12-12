@@ -149,4 +149,6 @@ planned on staging.
 - The call: "Go with option a, production isn't using it" (Dec 12): the
   owner's word that production's big helper isn't in use; the workflow
   refuses unless production's reviewer setting says it's off.
-- (pending) the plan, after its audits.
+- Plan: "OK the one-run plan" (Dec 12), with the test account.
+- Security scan: "Scan the one-run change, I understand it may take a while
+  and use tokens" (Dec 12).
