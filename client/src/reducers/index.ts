@@ -7,6 +7,7 @@ import approvalsentences from "./approvalsentences";
 import approvedsentences from "./approvedsentences";
 import session from "./session";
 import features from "./features";
+import signUpCheckKey from "./signUpCheckKey";
 import type { AppAction } from "./types";
 
 const reducers = {
@@ -14,6 +15,7 @@ const reducers = {
   user,
   session,
   features,
+  signUpCheckKey,
   usersentences,
   approvalsentences,
   approvedsentences,

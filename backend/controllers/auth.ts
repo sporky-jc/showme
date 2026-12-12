@@ -8,6 +8,7 @@ import DeletedAccount, { hashOfAccount } from "../models/deletedAccount.js";
 import { readOwnerSettings } from "../models/ownerSettings.js";
 import { SIGN_UP_FULL, firstRefusalToday, givePlaceBack, signUpsToday, takePlace } from "../models/signUpDay.js";
 import { familiesOf } from "./classes.js";
+import { CHECK_FAILED, CHECK_LATER, SIGN_UP_SHUT, checkPerson } from "./turnstile.js";
 import Profile from "../models/profile.js";
 import { BEING_DELETED } from "../middlewares/grownUp.js";
 import {
@@ -77,7 +78,7 @@ export const googleAuth = async (req: Request, res: Response) => {
   if (!body.success) {
     return res.status(401).json({ message: "Invalid Google token" });
   }
-  const { token, signUp, guardian } = body.data;
+  const { token, signUp, guardian, check } = body.data;
 
   // Check the Google token on its own, so a bad token gets 401 ("show valid
   // ID") instead of 500 ("our server broke").
@@ -122,6 +123,12 @@ export const googleAuth = async (req: Request, res: Response) => {
       if (await DeletedAccount.exists({ idHash: hashOfAccount(sub) })) {
         return res.status(403).json({ message: DELETED_NOT_LONG_AGO });
       }
+      // A person, not a program (controllers/turnstile.ts). Before the
+      // ceiling, so a program can't use the day's places up.
+      const checked = await checkPerson(check);
+      if (checked === "failed") return res.status(403).json({ message: CHECK_FAILED });
+      if (checked === "later") return res.status(503).json({ message: CHECK_LATER });
+      if (checked === "shut") return res.status(503).json({ message: SIGN_UP_SHUT });
       // The daily ceiling on new sign-ups (models/signUpDay.ts): every
       // other check has passed, so this account takes one of today's
       // places, if one is left

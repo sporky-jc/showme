@@ -1,6 +1,6 @@
 import type { ThunkAction, ThunkDispatch } from "@reduxjs/toolkit";
 import type {
-  Features,
+  FeaturesAnswer,
   GallerySentence,
   OwnSentence,
   QueueSentence,
@@ -16,7 +16,7 @@ export type { RootState };
 // an action that isn't listed here, or with the wrong payload, is an error.
 export type AppAction =
   | { type: "FETCH_TELL"; payload: TellSentence[] }
-  | { type: "FETCH_FEATURES"; payload: Features }
+  | { type: "FETCH_FEATURES"; payload: FeaturesAnswer }
   | { type: "FIND_USER"; payload: User }
   | { type: "SESSION_CHECKED" }
   | { type: "FEATURES_ANSWERED" }

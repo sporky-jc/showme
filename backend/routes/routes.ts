@@ -50,7 +50,8 @@ import {
 } from "../controllers/likes.js";
 import auth from "../middlewares/auth.js";
 import { features } from "../config/features.js";
-import { Features } from "../contract/api.js";
+import { FeaturesAnswer } from "../contract/api.js";
+import { checkSiteKey } from "../controllers/turnstile.js";
 import { answer } from "../utils/answer.js";
 import admin from "../middlewares/admin.js";
 import {
@@ -83,7 +84,11 @@ router.get("/version", (req, res) => {
 // Which features being tried out are on here (config/features.ts). Anyone
 // may ask: the website needs it before sign-in, and it holds no secrets.
 router.get("/features", (req, res) => {
-  answer(res, 200, Features, features());
+  const flags = features();
+  // The sign-up step's "are you a person" check: its site key, only where
+  // family sign-up is on and this server holds both keys
+  const signUpCheckKey = flags.classCodes ? checkSiteKey() : null;
+  answer(res, 200, FeaturesAnswer, signUpCheckKey ? { ...flags, signUpCheckKey } : flags);
 });
 
 router.post("/auth", googleAuth); // Google authentication route

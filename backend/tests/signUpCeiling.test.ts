@@ -10,7 +10,7 @@ import { readOwnerSettings, saveOwnerSettings } from "../models/ownerSettings.js
 import { pacificDay } from "../models/writingBudget.js";
 import { DELETED_NOT_LONG_AGO } from "../controllers/auth.js";
 import { familiesOf } from "../controllers/classes.js";
-import { createAdmin, createUser, logLineFor, sessionCookie } from "./helpers.js";
+import { createAdmin, createUser, logLineFor, sessionCookie, stubTheCheck } from "./helpers.js";
 
 // The daily ceiling on new sign-ups (spec/SPEC-family-sign-up.md, task 10a
 // of tasks/family-sign-up-plan.md): counted in the database by Pacific day.
@@ -28,7 +28,7 @@ vi.mock("google-auth-library", () => ({
 const OWNER = "owner@example.com";
 const person = (n: number | string) => ({ sub: `google-new-${n}`, email: `new${n}@example.com`, given_name: "Grace", family_name: "Hopper" });
 const as = (who: object) => verifyIdToken.mockResolvedValue({ getPayload: () => who });
-const signUp = () => request(app).post("/auth").send({ token: "t", signUp: true, guardian: true });
+const signUp = () => request(app).post("/auth").send({ token: "t", check: "ok", signUp: true, guardian: true });
 const today = () => SignUpDay.findById(pacificDay()).lean<{ signUps?: number; toldAt?: Date }>();
 // What logger.warn was given: [message, fields]
 let warn: ReturnType<typeof vi.spyOn>;
@@ -38,6 +38,7 @@ const fullLines = () =>
 beforeEach(() => {
   vi.stubEnv("FEATURES", "classCodes");
   vi.stubEnv("OWNER_EMAIL", OWNER);
+  stubTheCheck();
   verifyIdToken.mockReset();
   as(person(1));
   warn = vi.spyOn(logger, "warn").mockImplementation(() => {});

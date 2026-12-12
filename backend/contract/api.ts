@@ -200,6 +200,10 @@ export const LoginBody = z.object({
   token: z.string().min(1),
   signUp: onlyTrue,
   guardian: onlyTrue,
+  // The token from the sign-up step's "are you a person" check
+  // (controllers/turnstile.ts). A page built before the check sends none,
+  // and is told the check's words.
+  check: z.string().max(2048).optional(),
 });
 
 // POST /auth/class: the family's code a kid typed. Small letters, spaces
@@ -632,6 +636,11 @@ export const Features = z.object(
   Object.fromEntries(FEATURES.map((name) => [name, z.boolean()])) as Record<(typeof FEATURES)[number], z.ZodBoolean>
 );
 
+// GET /features: the flags, and the site key of the sign-up step's "are you
+// a person" check when family sign-up is on and this server can check
+// (controllers/turnstile.ts). Not a secret: the page hands it to Cloudflare.
+export const FeaturesAnswer = Features.extend({ signUpCheckKey: z.string().optional() });
+
 // Any refused or failed request: why
 export const ErrorAnswer = z.object({ message: z.string() });
 
@@ -644,6 +653,7 @@ export type LoginBody = z.infer<typeof LoginBody>;
 export type TestLoginBody = z.infer<typeof TestLoginBody>;
 export type TellSentence = z.infer<typeof TellSentence>;
 export type Features = z.infer<typeof Features>;
+export type FeaturesAnswer = z.infer<typeof FeaturesAnswer>;
 export type Technique = (typeof TECHNIQUES)[number];
 export type User = z.infer<typeof User>;
 export type LoginAnswer = z.infer<typeof LoginAnswer>;

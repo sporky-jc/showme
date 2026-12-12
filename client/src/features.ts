@@ -15,3 +15,7 @@ export const NO_FEATURES: Features = { senseHighlights: false, senseCoach: false
 //   const coach = useFeature("senseCoach");
 export const useFeature = (name: Feature): boolean =>
   useSelector((state: RootState) => state.features[name] === true);
+
+// The site key of the sign-up step's "are you a person" check, or null
+// when the backend sent none: then nobody can sign up here just now
+export const useSignUpCheckKey = (): string | null => useSelector((state: RootState) => state.signUpCheckKey ?? null);
