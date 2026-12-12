@@ -3088,6 +3088,7 @@ h3,
 }
 
 .paper-mine__tell {
+  flex: 1 1 6rem; /* shrinks beside the buttons; wraps them only when narrow */
   margin: 0;
   font-weight: 700;
   font-size: 0.95rem;
