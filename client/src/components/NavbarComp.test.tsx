@@ -179,6 +179,17 @@ describe("the nav bar's links", () => {
     expect(nav).not.toHaveClass("paper-nav__links--away");
     expect(screen.getByRole("main")).not.toHaveClass("paper-page--full");
   });
+
+  // On a wide screen this box grows, so the footer after it sits at the
+  // window's bottom on a short page (paper.css finds it by this class)
+  it("puts the top bar and the page in one box with a class of ours", () => {
+    renderNav("/MyKids", maya);
+    const page = screen.getByRole("main");
+    const shell = page.parentElement;
+
+    expect(shell).toHaveClass("paper-shell");
+    expect(shell).toContainElement(screen.getByRole("banner"));
+  });
 });
 
 describe("the account button", () => {

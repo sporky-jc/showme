@@ -354,7 +354,9 @@ function NavbarComp() {
   // The top bar (logo, main links, account) and the routes for each page
   return (
     <>
-      <LoadingOverlay active={loading} spinner text="Logging out...">
+      {/* paper-shell: on a wide screen this box grows, so the footer sits at
+          the window's bottom on a short page (paper.css) */}
+      <LoadingOverlay className="paper-shell" active={loading} spinner text="Logging out...">
         <header className="paper-nav">
           <Link to="/" className="paper-nav__logo" aria-label="Show ME: home">
             <Logo size={24} />
