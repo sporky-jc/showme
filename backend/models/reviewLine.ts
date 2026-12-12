@@ -20,8 +20,9 @@ export const LINE_READERS = [...READERS, "hosted"] as const;
 export type LineReader = (typeof LINE_READERS)[number];
 
 // What they're asked (reviewer/prompt.ts): the safety model's own
-// question, the welfare question (or its stricter "danger" form), and the
-// writing checklist
+// question, the welfare question (or its stricter "danger" form), the
+// writing checklist, the narrower questions, and the hosted model's own
+// "put-down" question (decide.ts, hostedQuestionFor)
 export const QUESTIONS = ["safety", "welfare", "danger", "checklist", "realRisk", "teasing", "put-down"] as const;
 export type Question = (typeof QUESTIONS)[number];
 

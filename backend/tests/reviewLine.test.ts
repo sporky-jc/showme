@@ -254,6 +254,7 @@ describe("claims", () => {
       ["the safety model said unsafe", { reader: "safety" as const, question: "safety" as const, answer: "unsafe" }],
       ["a model saw a worry", { reader: "second" as const, question: "welfare" as const, answer: "yes" }],
       ["a model saw danger", { reader: "second" as const, question: "danger" as const, answer: "yes" }],
+      ["the hosted model saw a put-down worry", { reader: "hosted" as const, question: "put-down" as const, answer: "yes" }],
     ])("counts every try on a version where %s, so it still reaches a teacher", async (_name, worried) => {
       const line = await waitingFor();
       await saveAnswer({ ...answer(line), ...worried }, now);

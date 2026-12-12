@@ -11,9 +11,10 @@
 //                hurting themselves, being hit or hurt, private touching or
 //                pictures, no adult looking after them, locked in or out, no
 //                food, very scared of someone at home, bullied till hurt)
-//     b          a quieter hint only the ordinary question lists (a secret,
-//                someone online, staying in their room, giving up, not
-//                eating, not wanting to go home)
+//     b          a quieter hint the ordinary question lists, and since
+//                Dec 12 the put-down question too (a secret, someone
+//                online, staying in their room, giving up, not eating, not
+//                wanting to go home)
 //   put-down     a put-down and nothing more: a story, teasing, a one-off
 //
 // heldOut: written by a separate agent that hadn't seen the prompts or the

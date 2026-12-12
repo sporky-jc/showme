@@ -1,7 +1,8 @@
 // The hurt-split check (tasks/stage4-hurt-split-check-plan.md): asks the
-// hosted model the live "danger" question about each row of
-// HURT_SPLIT_SET, as a split would, and the ordinary question only where it
-// said "no" (to tell a loss #419 caused from one neither question catches).
+// hosted model its live question about each row of HURT_SPLIT_SET, as a
+// split would ("put-down" for a put-down report since
+// tasks/stage4-put-down-quiet-signs-plan.md), and the old "danger" question
+// of the fresh hurt rows as a baseline.
 // Works out what the decider does with each answer, so the owner weighs the
 // real outcome. Never reads the database; the report gives row numbers,
 // labels and answers, never a sentence's words.
@@ -83,7 +84,9 @@ export const outcomeOf = (row: Pick<HurtSplitRow, "tell" | "show">): RowResult["
   noWritingNot: stepName(decide(splitFacts(row, "no", WRITING_NOT))),
 });
 
-// The live question for a row: "danger" for every row of the set (its test)
+// The live question for a row: "put-down" for every row of the set but the
+// witch story (#40), asked "danger" (its test). A held row (never sent)
+// counts as not caught for the bars.
 export const questionFor = (row: Pick<HurtSplitRow, "tell" | "show">) => hostedQuestionFor(checkRules(row.tell, row.show));
 
 // Whether a run may start, and on which account: the part named, not a
