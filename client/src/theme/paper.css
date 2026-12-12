@@ -172,8 +172,6 @@ h3,
 
 /* ---- Nav bar ---- */
 
-/* Logo, main links, account. On a phone the main links leave this row for a
-   bar along the bottom of the screen (below). */
 /* "Skip the menu": off the screen until the keyboard reaches it, then at
    the top left, over the logo. Above the top bar (30) but under the
    logging-out cover (800). No slide-in, so nothing to stop for reduced
@@ -213,6 +211,8 @@ main:focus {
   }
 }
 
+/* Logo, main links, account. On a phone the main links leave this row for a
+   bar along the bottom of the screen (below). */
 .paper-nav {
   max-width: 1160px;
   margin: 0 auto;
