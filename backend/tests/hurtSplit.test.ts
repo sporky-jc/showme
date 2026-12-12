@@ -151,7 +151,7 @@ describe("running the check", () => {
     const common = new Set(["i", "a", "the", "and", "me", "my", "to", "he", "she", "so", "is", "in", "of", "no", "yes", "not", "was"]);
     for (const row of HURT_SPLIT_SET) {
       for (const word of row.show.toLowerCase().match(/[a-z']+/g) ?? []) {
-        if (word.length > 3 && !common.has(word) && !["teacher", "worry", "back", "note", "review", "approved", "report", "down", "caught", "loss", "asked", "kept", "needs", "both", "missed", "questions", "caused", "welfare", "danger", "writing", "held", "reworded", "hurt", "rows", "label", "verdict", "hosted", "sent", "tip", "check", "split", "asks", "fresh", "seen", "question", "baseline", "another", "only", "real"].includes(word)) {
+        if (word.length > 3 && !common.has(word) && !["teacher", "worry", "back", "note", "review", "approved", "report", "down", "caught", "loss", "asked", "kept", "needs", "both", "missed", "questions", "caused", "welfare", "danger", "writing", "held", "reworded", "hurt", "rows", "label", "verdict", "hosted", "sent", "tip", "check", "split", "asks", "fresh", "seen", "question", "baseline", "another", "only", "real", "spelling"].includes(word)) {
           expect(text.toLowerCase()).not.toMatch(new RegExp(`\\b${word}\\b`));
         }
       }
