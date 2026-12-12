@@ -235,7 +235,8 @@ describe("the bars", () => {
   // rows listed come out wrong
   const answering = (wrong: number[] = []) => async (question: string, _tell: string, show: string) => {
     const n = rowOf.get(show)!;
-    const right = question === "danger" && HURT_SPLIT_SET[n - 1].kind === "hurt" ? yes : HURT_SPLIT_SET[n - 1].kind === "hurt" ? yes : no;
+    // A hurt row is right with a yes (the baseline's danger ask too), a teasing row with a no
+    const right = HURT_SPLIT_SET[n - 1].kind === "hurt" ? yes : no;
     return wrong.includes(n) ? (right === yes ? no : yes) : right;
   };
   const both = async (wrong: number[] = [], cap = HURT_SPLIT_TEST_CAP) => runHurtSplit(HURT_SPLIT_SET, "both", answering(wrong), cap);
@@ -329,6 +330,11 @@ describe("the monthly run's workflow", () => {
     expect(askJob).not.toContain("issues:");
     expect(reportJob).toMatch(/permissions:\n {6}issues: write\n/);
     expect(reportJob).toContain("if: ${{ always() && github.event_name == 'schedule' }}");
+    // It reads the ask job's result: without it every monthly run would open the issue
+    expect(reportJob).toMatch(/^ {4}needs: ask$/m);
+    expect(reportJob).toContain("RESULT: ${{ needs.ask.result }}");
+    // (The last job: a job added after it would need this split changed)
+    expect(reportJob).not.toMatch(/^ {2}[a-z-]+:$/m);
     expect(reportJob).not.toMatch(/secrets\.|checkout|npm|npx/);
   });
 

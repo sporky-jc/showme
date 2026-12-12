@@ -175,6 +175,13 @@ No code changes in Part 1.
   account (`ask-hosted-split.yml:23-24`), and the two together (about 6,900 +
   6,500 Neurons) would run past 10,000. Accepted: the key check shows missing
   keys, and the issue would show the stop.
+- A monthly run can be lost or refused because of a hand run that day:
+  - a hand run dispatched while another runs, with the monthly run waiting,
+    replaces it in the queue, and no issue opens that month;
+  - a test-account hand run earlier on the 3rd makes the guard refuse the
+    monthly run, and the issue says it couldn't run.
+
+  Accepted: don't hand-run the test account on the 3rd.
 - Older risk, unchanged: any pushed branch can dispatch an edited workflow
   that reads secrets (a GitHub Environment later).
 - **Smaller options:**
@@ -188,7 +195,7 @@ No code changes in Part 1.
 
 ## Build check (Part 2)
 
-- `backend/tests/hurtSplit.test.ts`: 31 tests (19 before). New:
+- `backend/tests/hurtSplit.test.ts`: 31 tests (19 before; C1 added checks to one). New:
   - the bars over today's set (37 / 14 / 10, and 62 rows counted for
     "not asked");
   - a clean run passes;
@@ -204,7 +211,8 @@ No code changes in Part 1.
     - account and part in the job `env:` only, with no `inputs.` anywhere
       else but `run-name`;
     - the Ask steps read `env.ACCOUNT`;
-    - `issues: write` only in `report`, which has no keys, checkout or npm;
+    - `issues: write` only in `report`, which has no keys, checkout or npm,
+      needs `ask` and reads `needs.ask.result`, and is the last job;
     - no main-account secret.
 
   Breaking one Ask step's `if:` back to `inputs.account` makes that test
@@ -215,7 +223,8 @@ No code changes in Part 1.
   `37e2787f374e275a` (today's, as merged in #422).
 - **The guard by hand** under `bash -e`, with a fake `gh` that lists no runs:
   - passes: monthly (test, both) and hand (sense, hurt);
-  - refused: another branch, sense + both, no account, test = sense, a re-run.
+  - refused: another branch, sense + both, test = sense, a re-run. (An empty
+    account is refused too, but no run can send one now: it reads as test.)
 - **The report job's script by hand**, with a fake `gh`:
   - success with no issue: nothing;
   - failure: create;
@@ -236,6 +245,7 @@ owner's words.
 |---|---|---|---|
 | A1 | plan audit | 2 important (`issues: write` would cover the whole single job, `npm ci` and the key steps, and job-level permissions would drop `contents`/`actions: read`; nothing tests the schedule path, and one missed `|| 'test'` would make a scheduled run skip both Ask steps and end green), 10 nits (the issue can't tell a miss from a refusal; it never closes; a timeout cancels without an issue; bars hard-coded to the set's sizes; baseline rows would break the bars; "a hand run works as today" no longer true; the 3rd is sometimes a Sunday, and PDT; Part 1 line numbers; prices and JSON schema missing from the checklist; a smaller way without the issue), 1 older (dispatch of edited workflows) | A separate `report` job with only `issues: write`; account and part worked out once in job `env:`, plus a grep and a test; the issue says "failed or couldn't run" and closes on a pass; Ask steps get `timeout-minutes: 15`; bars as "all" and "at most 1 missed" with a test pinning today's totals; baseline rows left out, with tests; the must-not-change row reworded; schedule notes corrected; Part 1 facts fixed and prices and JSON schema added; the smaller way listed; the `put-down` version pinned |
 | A2 | fixes check | 0 important; all A1 fixes hold; 4 nits (a cancelled `ask` neither opens nor closes; after a step timeout there's no summary; the step-level `inputs.*` env lines must be removed, not just added to; `reviewLine.ts` lines) | The issue opens on anything but success; "or its log" for timeouts; "removed" said; the line numbers fixed |
+| C1 | code review (high) | 0 important; 5 nits (a monthly run can be replaced in the queue by a second hand run, or refused after a test hand run that day; nothing tested `needs: ask` / `needs.ask.result`; the build check's "no account" can't happen now; a branch in the test helper that does nothing; the text tests assume `report` is the last job), 1 older (dispatch of edited workflows) | Tests for `needs: ask`, `RESULT` and `report` being the last job; the helper simplified; the build check reworded; the hand-run cases noted and accepted ("don't hand-run the test account on the 3rd") |
 
 ## The owner's OKs
 
