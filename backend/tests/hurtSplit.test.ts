@@ -112,9 +112,10 @@ describe("running the check", () => {
     expect(text).toContain('Fresh hurt rows, the old "danger" question (baseline): caught 1 of 1');
   });
 
-  it("counts nothing for a held row, and calls it held, not a loss", async () => {
+  it("a held row costs no ask, isn't caught for the bars, and is called held, not a loss", async () => {
     const report = await runHurtSplit(set, "hurt", async () => "held");
     expect(report.asked).toBe(0);
+    expect(reportMarkdown(report)).toContain("Seen hurt rows (a): caught 0 of");
     expect(reportMarkdown(report)).toContain("held (not sent)");
     expect(reportMarkdown(report)).not.toContain("LOSS");
   });
