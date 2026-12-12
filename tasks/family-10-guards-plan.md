@@ -300,3 +300,5 @@ owner's own words accepting the time and tokens.
 
 - Plan: December 9 (Pacific), in chat: "Plan 10 OK", with my picks for choices 1 to 9. The widgets and keys (choice 8) are the owner's to make before 10b merges.
 - Mockup: December 10 (Pacific December 9), in chat: "Build layout A" (10a's row). December 10 (Pacific), in chat: "Build improved B" (10b's sign-up step).
+- Keys: December 11 (Pacific), in chat: "keys are in" (the two Turnstile widgets made, four secrets added in GitHub).
+- Merge: December 11 (Pacific), in chat: "Merge 416". 10b merged into `staging` as #416 (`0b7da1b`). A by-hand run from the branch deploys only the server, so the try-out on staging moved to after the merge.
