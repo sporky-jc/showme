@@ -459,6 +459,28 @@ h3,
 
 /* ---- Footer ---- */
 
+/* On a wide screen the page fills at least the window, and the box with the
+   top bar and the page grows, so the footer sits at the window's bottom on a
+   short page. Flex values only on .paper-shell: the logging-out overlay and
+   the Write page's sticky coach need its overflow and position left alone.
+   Phones hide this footer, and print is left as it was. */
+@media screen and (min-width: 768px) {
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  #root {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .paper-shell {
+    flex: 1 0 auto;
+  }
+}
+
 .paper-footer {
   position: relative;
   padding-top: 64px;
