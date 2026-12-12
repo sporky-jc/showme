@@ -53,8 +53,11 @@ Every task ends the same way, so it isn't repeated below:
 
 ## Task list
 
-Where it stands on 8 December 2026: 15 of 20 merged into `staging`. Open:
-10 (it waits for the owner's Turnstile keys), 17, 18, 19 and 20. Merged as
+Where it stands on 11 December 2026 (Pacific): 18 of 20 done in
+`staging`, plus 20's page (#413), whose words wait for the owner and the
+lawyer. Open: 19 and 20, and 21, added later. Task 10 merged as #414 and
+#416, tried by the owner on staging with the real check; 17 as #398 to
+#402; 18 as #407 to #411. Merged earlier as
 #326 (1), #325 (2), #328 (3), #329 (4), #331 (5), #333 (6), #335 (7),
 #340 (8), #341 (9), #343 (11), #344 (12), #345 (13), #346 (14), #347 (15),
 #357 and #358 (16).
@@ -176,7 +179,7 @@ new is reachable in production (flag off there, on in staging).
   - Files: `client/src/pages/Login.tsx`, `client/index.html`,
     `client/src/api/index.ts`, `backend/controllers/routes.ts` (says
     whether any Google student is left).
-- [ ] **10. `sign-up-guards`** (M). The bot check and the daily ceiling. Changes the Privacy page (`client/src/pages/Privacy.tsx`) in the same pull request.
+- [x] **10. `sign-up-guards`** (M). The bot check and the daily ceiling. Changes the Privacy page (`client/src/pages/Privacy.tsx`) in the same pull request.
   - Done when: sign-up without a passed bot check is refused; past the
     ceiling (counted in the database, by Pacific day) sign-up is refused,
     one log line says so, and the Teacher page shows it; the owner can
