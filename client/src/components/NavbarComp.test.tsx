@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import NavbarComp from "./NavbarComp";
@@ -113,6 +113,9 @@ const underTheCover = (account: string) => [
   screen.getByRole("button", { name: account }),
   screen.getByRole("main"),
 ];
+
+// The top bar's quiet status line, for screen readers
+const status = () => within(screen.getByRole("banner", { hidden: true })).getByRole("status", { hidden: true });
 
 const mainLinks = () =>
   within(screen.getByRole("navigation", { name: "Main" }))
@@ -303,7 +306,7 @@ describe("the account button", () => {
   });
 
   // The cover's "Logging out..." is only seen, so a quiet status line in the
-  // top bar says it for screen readers too, and goes quiet after
+  // top bar says it for screen readers too, then says it's done
   it("says Logging out... to screen readers while it works", async () => {
     let answer: (o: Outcome) => void = () => {};
     renderNav("/Gallery", maya, () => new Promise<Outcome>((done) => (answer = done)));
@@ -316,7 +319,109 @@ describe("the account button", () => {
 
     answer(200);
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
-    expect(within(screen.getByRole("banner")).getByRole("status")).toHaveTextContent(/^$/);
+    expect(within(screen.getByRole("banner")).getByRole("status")).toHaveTextContent(/^You're logged out\.$/);
+  });
+
+  it.each(["/", "/Gallery"])("says You're logged out. once Log out works, starting from %s", async (route) => {
+    renderNav(route, maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+    expect(status()).toHaveTextContent(/^You're logged out\.$/);
+  });
+
+  it("goes quiet 10 seconds after You're logged out.", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderNav("/Gallery", maya);
+      await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+      await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+      await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(status()).toHaveTextContent(/^You're logged out\.$/);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(status()).toHaveTextContent(/^$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes quiet as soon as someone signs in again", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+
+    act(() => {
+      store.dispatch({ type: "FIND_USER", payload: maya });
+    });
+    expect(status()).toHaveTextContent(/^$/);
+  });
+
+  it("stops its 10-second wait when the top bar goes away", async () => {
+    const set = vi.spyOn(window, "setTimeout");
+    const clear = vi.spyOn(window, "clearTimeout");
+    try {
+      const { unmount } = renderNav("/Gallery", maya);
+      await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+      await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+      await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+      const wait = set.mock.calls.findIndex(([, ms]) => ms === 10_000);
+      expect(wait).toBeGreaterThan(-1);
+
+      unmount();
+      expect(clear).toHaveBeenCalledWith(set.mock.results[wait].value);
+    } finally {
+      set.mockRestore();
+      clear.mockRestore();
+    }
+  });
+
+  // Only a Log out someone pressed: a visitor, or a session that was already
+  // over when the page opened, hears nothing
+  it("says nothing to someone who didn't log out", async () => {
+    renderNav("/Gallery");
+    await screen.findByRole("button", { name: "Sign in" });
+    expect(status()).toHaveTextContent(/^$/);
+  });
+
+  // The cover's own "Logging out..." and its spinner's picture are hidden
+  // from screen readers: the status line already says it, once
+  it("hides the cover's box from screen readers, and not a page's own Loading cover", async () => {
+    let answer: (o: Outcome) => void = () => {};
+    renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route: "/Gallery",
+        state: { user: maya },
+        respond: (config) => {
+          if (config.url === "/Login") return { status: 200, data: maya };
+          if (config.url === "/Logout") return new Promise<Outcome>((done) => (answer = done));
+          // The Gallery keeps its own Loading cover up
+          if (config.url === "/Collections") return new Promise<Outcome>(() => {});
+          return { status: 200, data: [] };
+        },
+      }
+    );
+    const pageCover = await waitFor(() => {
+      const cover = screen.getByRole("main").querySelector("._loading_overlay_overlay");
+      expect(cover).not.toBeNull();
+      return cover!;
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(status()).toHaveTextContent(/^Logging out\.\.\.$/));
+
+    const cover = document.querySelector(".paper-shell > ._loading_overlay_overlay");
+    expect(cover).toHaveAttribute("aria-hidden", "true");
+    expect(pageCover).not.toHaveAttribute("aria-hidden");
+    answer(200);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
   });
 
   // Under the cover nothing can be reached: not with Tab, not with a press,
@@ -349,6 +454,32 @@ describe("the account button", () => {
     answer(500);
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(document.querySelectorAll("[inert]")).toHaveLength(0);
+  });
+
+  // The menu closed when Log out was pressed, so the keyboard goes back to
+  // the account button, which also reads out what went wrong
+  it("puts the keyboard back on the account button when logging out fails, pointing at the message", async () => {
+    renderNav("/Gallery", maya, () => 500);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+
+    const alert = await screen.findByRole("alert");
+    const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
+    await waitFor(() => expect(account).toHaveFocus());
+    expect(account).toHaveAccessibleDescription(alert.textContent!);
+  });
+
+  it("leaves the keyboard where it went after that, even when the top bar draws again", async () => {
+    renderNav("/Gallery", maya, () => 500);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
+    await waitFor(() => expect(account).toHaveFocus());
+
+    // Going to a page moves the keyboard there and draws the top bar again
+    await userEvent.click(screen.getByRole("link", { name: "Gallery" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/Gallery$/));
+    expect(account).not.toHaveFocus();
   });
 
   // The server cancels the login and deletes its cookie. If it never got the
@@ -598,6 +729,8 @@ describe("a kid's account menu", () => {
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
     // Their unsaved words wait for them: the device still knows them
     expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");
+    // The pop-up's own name is read out instead
+    expect(status()).toHaveTextContent(/^$/);
   });
 
   it("\"Forget me on this computer\" asks first, and does nothing until the kid says so", async () => {
@@ -634,6 +767,7 @@ describe("a kid's account menu", () => {
     expect(window.sessionStorage.getItem("showme.draft:kid-1:s1")).toBeNull();
     expect(window.localStorage.getItem("showme.draft:kid-2:day3")).toBe("A sister's words");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(status()).toHaveTextContent(/^You're logged out\.$/);
   });
 
   it.each<[string, string, string[]]>([
@@ -665,9 +799,11 @@ describe("a kid's account menu", () => {
     await openMenu();
     for (const name of presses) await userEvent.click(screen.getByRole("button", { name }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "That didn't work. Check your internet, then try again."
-    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("That didn't work. Check your internet, then try again.");
+    const account = screen.getByRole("button", { name: "Account: Brave Otter" });
+    await waitFor(() => expect(account).toHaveFocus());
+    expect(account).toHaveAccessibleDescription(alert.textContent!);
     expect(store.getState().user).toMatchObject({ id: "kid-1" });
     expect(screen.getByTestId("where")).toHaveTextContent("/MySentences");
     expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");

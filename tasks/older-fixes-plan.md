@@ -170,19 +170,19 @@ Three small things in `NavbarComp.tsx`, all about the same moment:
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Logging out still works three ways, and a failure still shows its alert | the log-out tests pass | Fix 1: yes (923 tests pass) |
-| "Logging out..." still read out by the status line | the #427 test's "Logging out..." part passes unchanged | |
-| Nothing is inert or hidden when not logging out | tests: no `inert`, no `aria-hidden` on the cover's box or footer on a normal page | Fix 1: the footer test checks no `inert` when not told; browser: after log-out ends, Tab reaches the skip link again |
+| Logging out still works three ways, and a failure still shows its alert | the log-out tests pass | Fix 1: yes (923 tests pass); Fix 2: yes (932 tests pass) |
+| "Logging out..." still read out by the status line | the #427 test's "Logging out..." part passes unchanged | Fix 2: yes, only its last line changed; browser: "Logging out..." during, at 390 and 1280 |
+| Nothing is inert or hidden when not logging out | tests: no `inert`, no `aria-hidden` on the cover's box or footer on a normal page | Fix 1: the footer test checks no `inert` when not told; browser: after log-out ends, Tab reaches the skip link again; Fix 2: `aria-hidden` only on the top bar's cover while it is up (test: a Gallery's own Loading cover has none) |
 | Footer layout on wide screens (at the window's bottom on a short page, #423) | browser at 1280 on a short page | Fix 1: footer bottom = window bottom (900) on My sentences |
 | The footer links still go where they did | Footer tests pass | Fix 1: yes |
 | Phones still hide the footer | browser at 390 | Fix 1: footer `display: none` at 320 and 390 |
-| The sign-in pop-up after "Let someone else write" still opens and takes the focus | the kid test passes; the focus move on failure only runs on failure | |
+| The sign-in pop-up after "Let someone else write" still opens and takes the focus | the kid test passes; the focus move on failure only runs on failure | Fix 2: the kid test passes, and the status stays empty after it |
 | Spinners still spin without reduced motion | browser: animation names kept | |
 | The stamp still shows, and with reduced motion still just shows | browser at 390 and 1280, both motion settings | |
 | No sideways scroll anywhere | `scrollWidth <= clientWidth` at 320, 390, 768, 1280 on My sentences, Today, Gallery | |
-| The new rules survive the build | browser checks on `vite preview` | Fix 1: `.paper-footer__home` is in the built CSS; Show ME 81x44 at 768 and 1280 (4px each side for its ring) |
+| The new rules survive the build | browser checks on `vite preview` | Fix 1: `.paper-footer__home` is in the built CSS; Show ME 81x44 at 768 and 1280 (4px each side for its ring); Fix 2: built site at 1280 and 390: cover `aria-hidden="true"`; "You're logged out." then empty after 10 s; after a failure the focus is on the account button with `aria-describedby="logout-failed"` |
 | One footer on the page | App test: exactly one contentinfo | Fix 1: yes; browser: one `footer` at 768 and 1280 |
-| Nobody hears "You're logged out." who didn't log out | test: a signed-out session check says nothing | |
+| Nobody hears "You're logged out." who didn't log out | test: a signed-out session check says nothing | Fix 2: test: a visitor's status line is empty; the line only follows a Log out or Forget me that worked |
 | Today's note focus ring, the stamp's landing and glow whole | browser at 390 and 1280 | |
 | The Write page's coach still sticks | browser at 1280 and 390, scrolled | |
 | QA Wolf names | no visible words change ("You're logged out." is only read out); flows run on each PR | |
@@ -210,6 +210,7 @@ Three small things in `NavbarComp.tsx`, all about the same moment:
 | 2 | A: the fixes | 0 / 4 / 1 | All 6 fixed. Nits taken: the startup loader keeps showing with reduced motion (`animation-duration: 0s`, not `none`); one button ref in AccountMenu; the 10-second timer cleared on unmount; the cover rules' comment reworded. Older taken into fix 3: a page's own fading "Loading" cover no longer catches presses |
 | 1 | B: plan and mockup | 1 / 5 / 1 | Important: the failed log-out alert could be cut off when the focus moves (the account button now points at it with `aria-describedby`; tested). Nits taken: the startup loader must show (opacity 1 at 0.6s); 768 added to the stamp checks; Show ME's ring at offset 0; the focus effect keyed on the failure only (tested); a kid line after "Forget me" offered to the owner. Older: a page's "Loading..." cover says nothing to screen readers (listed). Checked fine: clip on `main` cuts no focus ring or control at 320 to 1280 on seven pages; reduced-motion rules win; `aria-hidden` scope; footer target 73x44 |
 | 1 | C: fix 1 code, and its built screens | 0 / 4 / 4 | Code review approved; accessibility audit found nothing important (footer out of reach and out of the screen reader tree while logging out, one footer, 44px targets, ring 13:1 on white). Nits taken: two comments said the cover lies over the footer (reworded); Show ME's ring sat on the text and Privacy's ring overlapped its "E" (4px side padding on Show ME). Nits left: the footer test only checks the prop (the cover tests check the real thing). Older, listed: the bright inert footer; focus falls to the page when log-out starts; Privacy's ring offset 2px vs Show ME's 0 |
+| 1 | C: fix 2 code, and its built screens | 0 / 4 / 3 | Code review approved (mutation checks: the cover, sign-in reset and redraw tests each fail without their code); accessibility audit found nothing important at 390 and 1280, student and kid ("Logging out..." once in Chromium's tree, no unnamed image; "You're logged out." then quiet; after a failure the focus and description are right and the alert is still a live alert; Escape and the menu still work). Nit taken: the unmount test now checks the 10-second wait itself is cleared (it fails without the clean-up). Nits left for the owner's screen reader check: the failure message may be read twice; whether "You're logged out." is heard during the move home (VoiceOver on iOS most of all). Nit left: `aria-hidden` rests on the library's class name (the test would catch a rename). Older, listed: focus lands on the page body after logging out; on a phone, Tab after the page wraps to the top before the bottom bar; an old failure alert can come back after a later sign-in |
 
 ## The owner's OKs
 
