@@ -361,15 +361,22 @@ describe("the account button", () => {
   });
 
   it("stops its 10-second wait when the top bar goes away", async () => {
-    const { unmount } = renderNav("/Gallery", maya);
-    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
-    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
-    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+    const set = vi.spyOn(window, "setTimeout");
     const clear = vi.spyOn(window, "clearTimeout");
+    try {
+      const { unmount } = renderNav("/Gallery", maya);
+      await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+      await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+      await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+      const wait = set.mock.calls.findIndex(([, ms]) => ms === 10_000);
+      expect(wait).toBeGreaterThan(-1);
 
-    unmount();
-    expect(clear).toHaveBeenCalled();
-    clear.mockRestore();
+      unmount();
+      expect(clear).toHaveBeenCalledWith(set.mock.results[wait].value);
+    } finally {
+      set.mockRestore();
+      clear.mockRestore();
+    }
   });
 
   // Only a Log out someone pressed: a visitor, or a session that was already
