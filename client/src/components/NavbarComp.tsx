@@ -6,6 +6,7 @@ import PageErrorBoundary from "./PageErrorBoundary";
 import { useFeature } from "../features";
 import { isParent } from "../grownUp";
 import PageLoading from "./PageLoading";
+import { CoversProvider, useCoversCount } from "./sayLoading";
 import Footer from "./Footer";
 import { useDispatch, useSelector } from "react-redux";
 import LoadingOverlay from "react-loading-overlay-ts";
@@ -304,6 +305,8 @@ function NavbarComp() {
   // Log out (or a kid's "Forget me") just worked: the status line says so,
   // for 10 seconds or until someone signs in again
   const [loggedOut, setLoggedOut] = useState(false);
+  // How many pages' "Loading..." covers are up, said as "Loading" below
+  const [covers, changeCovers] = useCoversCount();
   const [wasSignedIn, setWasSignedIn] = useState(signedIn);
   // Logging out just worked: Sign in gets the keyboard, then the line is said
   const [justLeft, setJustLeft] = useState(false);
@@ -445,6 +448,8 @@ function NavbarComp() {
       {/* paper-shell: on a wide screen this box grows, so the footer sits at
           the window's bottom on a short page (paper.css) */}
       <LoadingOverlay ref={shell} className="paper-shell" active={loading} spinner text="Logging out...">
+        {/* Pages' "Loading..." covers tell the status line they're up */}
+        <CoversProvider value={changeCovers}>
         {/* While the cover is up, each part under it is inert: no Tab, no
             press, nothing for a screen reader. Not the whole top bar, so
             its status line can still say "Logging out..." */}
@@ -453,11 +458,11 @@ function NavbarComp() {
         </a>
         <header className="paper-nav">
           {/* The cover's "Logging out..." is only seen: this says it for
-              screen readers, then that it's done, and is empty the rest of
-              the time. Not after "Let someone else write", whose sign-in
+              screen readers, then that it's done. It says "Loading" while a
+              page's cover is up, and is empty the rest of the time. Not after "Let someone else write", whose sign-in
               pop-up is read out instead. */}
           <p role="status" className="visually-hidden">
-            {loading ? "Logging out..." : loggedOut ? "You're logged out." : ""}
+            {loading ? "Logging out..." : loggedOut ? "You're logged out." : covers > 0 ? "Loading" : ""}
           </p>
           <Link to="/" className="paper-nav__logo" aria-label="Show ME: home" inert={loading}>
             <Logo size={24} />
@@ -579,6 +584,7 @@ function NavbarComp() {
             </Suspense>
           </PageErrorBoundary>
         )}
+        </CoversProvider>
       </LoadingOverlay>
       {/* Drawn here, after the cover's box (not under it), so it can be
           out of reach while logging out too */}

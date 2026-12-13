@@ -462,7 +462,7 @@ describe("the account button", () => {
     let answer: (o: Outcome) => void = () => {};
     renderNav("/Gallery", maya, () => new Promise<Outcome>((done) => (answer = done)));
     const status = within(screen.getByRole("banner")).getByRole("status");
-    expect(status).toHaveTextContent(/^$/);
+    expect(status).not.toHaveTextContent(/log/i);
 
     await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
     await userEvent.click(screen.getByRole("button", { name: "Log out" }));
@@ -593,7 +593,8 @@ describe("the account button", () => {
     act(() => {
       store.dispatch({ type: "FIND_USER", payload: maya });
     });
-    expect(status()).toHaveTextContent(/^$/);
+    // (It may say "Loading" while their home page loads)
+    expect(status()).not.toHaveTextContent(/logged out/);
   });
 
   it("stops its 10-second wait when the top bar goes away", async () => {
@@ -625,7 +626,7 @@ describe("the account button", () => {
 
   // The cover's own "Logging out..." and its spinner's picture are hidden
   // from screen readers: the status line already says it, once
-  it("hides the cover's box from screen readers, and not a page's own Loading cover", async () => {
+  it("hides the cover's box from screen readers, over a page that's loading", async () => {
     let answer: (o: Outcome) => void = () => {};
     renderWithApp(
       <>
@@ -655,7 +656,8 @@ describe("the account button", () => {
 
     const cover = document.querySelector(".paper-shell > ._loading_overlay_overlay");
     expect(cover).toHaveAttribute("aria-hidden", "true");
-    expect(pageCover).not.toHaveAttribute("aria-hidden");
+    // The page's cover hides its own box (the status line says "Loading")
+    expect(pageCover).toHaveAttribute("aria-hidden", "true");
     answer(200);
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
   });
@@ -747,6 +749,88 @@ describe("the account button", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+// A page's "Loading..." cover is only seen: the top bar's status line says
+// "Loading" while one is up. "Logging out..." and "You're logged out." come
+// first, so a page loading then doesn't cut them off.
+describe("the status line while a page loads", () => {
+  // The Gallery, with its sentences (and any Log out) held back until the
+  // test answers
+  const renderGallery = (user: object = {}) => {
+    const held: { answer: (o: Outcome) => void; logOut: (o: Outcome) => void } = {
+      answer: () => {},
+      logOut: () => {},
+    };
+    renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route: "/Gallery",
+        state: { user },
+        respond: (config) => {
+          if (config.url === "/Login") return Object.keys(user).length ? { status: 200, data: user } : 401;
+          if (config.url === "/Logout") return new Promise<Outcome>((done) => (held.logOut = done));
+          if (config.url === "/Collections") return new Promise<Outcome>((done) => (held.answer = done));
+          return { status: 200, data: [] };
+        },
+      }
+    );
+    return held;
+  };
+
+  it("says Loading while the Gallery loads, and nothing once it's done", async () => {
+    const held = renderGallery();
+    await waitFor(() => expect(status()).toHaveTextContent(/^Loading$/));
+    // The cover's own words are still there, once
+    expect(screen.getAllByText("Loading...")).toHaveLength(1);
+
+    held.answer({ status: 200, data: [] });
+    await waitFor(() => expect(status()).toHaveTextContent(/^$/));
+  });
+
+  it("says Logging out... over a page that's loading", async () => {
+    const held = renderGallery(maya);
+    await waitFor(() => expect(status()).toHaveTextContent(/^Loading$/));
+
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(status()).toHaveTextContent(/^Logging out\.\.\.$/));
+    held.logOut(200);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+  });
+
+  it("keeps You're logged out. when a page starts loading right after", async () => {
+    const held = renderGallery(maya);
+    held.answer({ status: 200, data: [] });
+    await waitFor(() => expect(status()).toHaveTextContent(/^$/));
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    held.logOut(200);
+    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+
+    // Off to the Gallery again, which loads
+    await userEvent.click(
+      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" })
+    );
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/Gallery$/));
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
+    expect(status()).toHaveTextContent(/^You're logged out\.$/);
+  });
+
+  it("hides the Gallery cover's own box from screen readers, and not the page under it", async () => {
+    renderGallery();
+    const cover = await waitFor(() => {
+      const box = screen.getByRole("main").querySelector("._loading_overlay_overlay");
+      expect(box).not.toBeNull();
+      return box!;
+    });
+    expect(cover).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("main").querySelector(".paper-gallery")?.closest("[aria-hidden]")).toBeNull();
+  });
+});
+
 
 // A grown-up who signed up for their kids (the classCodes feature): no name,
 // not a teacher, and they don't write
