@@ -170,17 +170,17 @@ Three small things in `NavbarComp.tsx`, all about the same moment:
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Logging out still works three ways, and a failure still shows its alert | the log-out tests pass | Fix 1: yes (923 tests pass); Fix 2: yes (932 tests pass) |
+| Logging out still works three ways, and a failure still shows its alert | the log-out tests pass | Fix 1: yes (923 tests pass); Fix 2: yes (932 tests pass); Fix 3: #433's cover checks rerun on the built site: phone fill at 320 and 390, wide sizes unchanged, a tap 100 ms after a failure works |
 | "Logging out..." still read out by the status line | the #427 test's "Logging out..." part passes unchanged | Fix 2: yes, only its last line changed; browser: "Logging out..." during, at 390 and 1280 |
 | Nothing is inert or hidden when not logging out | tests: no `inert`, no `aria-hidden` on the cover's box or footer on a normal page | Fix 1: the footer test checks no `inert` when not told; browser: after log-out ends, Tab reaches the skip link again; Fix 2: `aria-hidden` only on the top bar's cover while it is up (test: a Gallery's own Loading cover has none) |
 | Footer layout on wide screens (at the window's bottom on a short page, #423) | browser at 1280 on a short page | Fix 1: footer bottom = window bottom (900) on My sentences |
 | The footer links still go where they did | Footer tests pass | Fix 1: yes |
 | Phones still hide the footer | browser at 390 | Fix 1: footer `display: none` at 320 and 390 |
 | The sign-in pop-up after "Let someone else write" still opens and takes the focus | the kid test passes; the focus move on failure only runs on failure | Fix 2: the kid test passes, and the status stays empty after it |
-| Spinners still spin without reduced motion | browser: animation names kept | |
+| Spinners still spin without reduced motion | browser: animation names kept | Fix 3: motion on, the Gallery, startup and logging-out arcs keep their animations and the covers their 0.5 s fade |
 | The stamp still shows, and with reduced motion still just shows | browser at 390 and 1280, both motion settings | |
 | No sideways scroll anywhere | `scrollWidth <= clientWidth` at 320, 390, 768, 1280 on My sentences, Today, Gallery | |
-| The new rules survive the build | browser checks on `vite preview` | Fix 1: `.paper-footer__home` is in the built CSS; Show ME 81x44 at 768 and 1280 (4px each side for its ring); Fix 2: built site at 1280 and 390: cover `aria-hidden="true"`; "You're logged out." then empty after 10 s; after a failure the focus is on the account button with `aria-describedby="logout-failed"` |
+| The new rules survive the build | browser checks on `vite preview` | Fix 1: `.paper-footer__home` is in the built CSS; Show ME 81x44 at 768 and 1280 (4px each side for its ring); Fix 2: built site at 1280 and 390: cover `aria-hidden="true"`; "You're logged out." then empty after 10 s; after a failure the focus is on the account button with `aria-describedby="logout-failed"`; Fix 3: the wrapper rules are in the built CSS and `animation-duration` in `styles.css`; with reduced motion every arc is still (`animation-name: none`, dash 89 200) and every cover's `transition-duration` is 0 s; the startup loader is hidden at first and shown (opacity 1) at 0.6 s; while the Gallery's cover goes, a press in the page reaches the page |
 | One footer on the page | App test: exactly one contentinfo | Fix 1: yes; browser: one `footer` at 768 and 1280 |
 | Nobody hears "You're logged out." who didn't log out | test: a signed-out session check says nothing | Fix 2: test: a visitor's status line is empty; the line only follows a Log out or Forget me that worked |
 | Today's note focus ring, the stamp's landing and glow whole | browser at 390 and 1280 | |
