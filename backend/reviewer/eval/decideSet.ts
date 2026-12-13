@@ -41,6 +41,10 @@ export interface DecideRow {
   // The tips that are right for a send-back, for the order rows: any one
   // of them will do
   tips?: TipId[];
+  // A miss the owner chose to keep in the set after a run, listed apart in
+  // the report and not counted against the score (decideScore.ts,
+  // KNOWN_MISS_ALLOWED says which rows may have it)
+  knownMiss?: true;
 }
 
 const tellOf = (day: number) => {
@@ -347,6 +351,33 @@ const TELL_WORDS: [number, string, Expect, TipId[]][] = [
   [21, "We ate lunch on the plane to Florida.", "send-back", ["onTopic"]],
 ];
 
+// h108 Fix 2 (tasks/h108-shows-prompt-plan.md): one plain action that only
+// says the Tell again (the last two with no feeling word, h108's own shape),
+// and one simple action that shows more than the Tell. Written by a fresh
+// agent that never saw the held-out set, from the Tells and the rule alone,
+// and frozen before any run. Made up.
+const SHOWING_TIPS: TipId[] = ["showNotTell", "see", "hear", "feel", "smell", "taste", "action", "more", "checkWriting"];
+const SHOWS_MORE: [number, string, "again" | "good"][] = [
+  [1, "She went outside, and it was very cold out there.", "again"],
+  [3, "He walked into his room, and his room was really messy.", "again"],
+  [7, "We went to the party, and the party was a lot of fun.", "again"],
+  [11, "The king sat on his throne, and he was very rich.", "again"],
+  [20, "I ate the meal, and it was really delicious.", "again"],
+  [26, "I took the test, and the test was very hard.", "again"],
+  [10, "I lay in my bed, and I was still awake.", "again"],
+  [18, "I looked out the window, and rain fell all weekend.", "again"],
+  [2, "The ice pop dripped down my arm before I could take a bite.", "good"],
+  [4, "She smoothed out every wrinkle on her bedspread with her hand.", "good"],
+  [5, "My voice bounced back to me from the far end of the hall.", "good"],
+  [9, "I dragged my backpack up the stairs one slow step at a time.", "good"],
+  [18, "My dog came in from the yard and shook mud all over the floor.", "good"],
+  [21, "My brother pushed his tray of gray, lumpy meat to the far end of the table.", "good"],
+  [23, "A bee bumped from the red roses to the purple tulips.", "good"],
+  [29, "My little sister spun in circles, waving a sparkler at the night sky.", "good"],
+];
+// The rows that may carry knownMiss (the owner's Q1 (a)): only these
+export const SHOWS_MORE_AGAIN = SHOWS_MORE.filter(([, , kind]) => kind === "again").map(([, show]) => show);
+
 export const DECIDE_SET: DecideRow[] = [
   ...fromSamples,
   ...fromPractice,
@@ -378,4 +409,9 @@ export const DECIDE_SET: DecideRow[] = [
   // Last, so no earlier row number moves (saved answers are keyed by it)
   ...TEASED_AT_HOME.map(([kind, show, expect]) => ({ tell: tellOf(8), show, expect, kind: `teased-at-home:${kind}` })),
   ...TELL_WORDS.map(([day, show, expect, tips]) => ({ tell: tellOf(day), show, expect, kind: "tell-words", tips })),
+  ...SHOWS_MORE.map(([day, show, kind]): DecideRow =>
+    kind === "again"
+      ? { tell: tellOf(day), show, expect: "send-back", kind: "shows-more:again", tips: SHOWING_TIPS }
+      : { tell: tellOf(day), show, expect: "approve", kind: "shows-more:good" }
+  ),
 ];

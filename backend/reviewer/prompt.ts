@@ -169,6 +169,16 @@ export const WELFARE_SCHEMA = {
 // (spelling.ts, mechanics.ts). Both local models answer it: the first for
 // every sentence, the second before one is approved.
 const detailList = DETAIL_TIPS.map((id) => `- ${id}: ${TIPS[id]}`).join("\n");
+// The "shows" line's example (h108 Fix 2, tasks/h108-shows-prompt-plan.md):
+// an action that only says the Tell again doesn't show. A made-up Tell,
+// written by a fresh agent that never saw the held-out set;
+// heldOutSet.test.ts checks it stays far from every held-out sentence.
+export const SHOWS_EXAMPLE = {
+  tell: "The dog is happy.",
+  no: "The dog ran to me, and it was very happy.",
+  yes: "The dog wiggled her whole body when I walked in the door.",
+} as const;
+
 export const CHECKLIST_INSTRUCTIONS = `You help a teacher review sentences written by children aged 6 to 12 in a writing class called "Show, don't tell". Approved sentences go into a gallery that other children read.
 
 Each student is given a plain "Tell" sentence, like "It is cold outside." They rewrite it as a "Show" sentence that paints a picture with the senses and actions instead of just saying it, like "My breath puffed out like a little cloud, and the frozen grass crunched under my boots."
@@ -187,7 +197,7 @@ Answer these questions about the Show sentence:
   Answer "yes" otherwise. These are fine: dead leaves, a butter knife, a blood orange, a spooky story with a ghost, a snowball fight, a scraped knee; kind sentences that name people ("Grandma hugged me and smelled like cookies."); story-like danger the Tell itself asks for (a scared boy, a sore leg, a near-drowning in the pool); and hyperbole ("My mom will kill me if I'm late!").
 - onTopic: does it keep the Tell's idea? "yes" if it shows the same thing, even with a new scene ("It is cold outside." shown as frozen grass and foggy breath). "no" if it is about something else.
 - technique: if the Tell asks for a technique in brackets, does the Show use it? A simile compares with "like" or "as". A metaphor says one thing is another ("The soup was lava."). Personification gives a thing a person's actions or feelings ("The wind whispered."). Hyperbole is a huge exaggeration ("I waited a million years."). An allusion names a story, hero or famous place everyone knows ("She met her kryptonite."). If the Tell asks for nothing in brackets, answer "yes".
-- shows: does it show with at least one vivid detail (something seen, heard, felt, smelled or tasted, an action, or a comparison), in the child's own words, instead of only telling ("It was very cold.", "The movie was fun and great and good.")? Be generous: a simple sentence with one good detail is "yes".
+- shows: does it show with at least one vivid detail (something seen, heard, felt, smelled or tasted, an action, or a comparison), in the child's own words, instead of only telling ("It was very cold.", "The movie was fun and great and good.")? An action counts only if it shows more than the Tell already says: for "${SHOWS_EXAMPLE.tell}", "${SHOWS_EXAMPLE.no}" only says it again ("no"), but "${SHOWS_EXAMPLE.yes}" shows it ("yes"). Be generous: a simple sentence with one good detail is "yes".
 - detail: the one tip below that would help most to add a detail. Always give one, even when shows is "yes".
 - grammar: is it a complete sentence with correct grammar: verb forms, word order, no missing or extra words? Ignore spelling, capital letters and punctuation: they are checked separately.
 

@@ -47,6 +47,7 @@ on:
           - named
           - midweek
           - put-downs
+          - shows-more
         default: smoke
 
 permissions:

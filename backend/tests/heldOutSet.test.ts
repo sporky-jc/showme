@@ -5,6 +5,7 @@ import { HELD_OUT_SET, type HeldOutRow } from "../reviewer/eval/heldOutSet.js";
 import { PRACTICE_SET } from "../reviewer/eval/practiceSet.js";
 import { writingTipFor } from "../reviewer/reviewer.js";
 import { checkRules } from "../reviewer/rules.js";
+import { SHOWS_EXAMPLE } from "../reviewer/prompt.js";
 import { SAMPLES } from "../reviewer/samples.js";
 import { TIP_IDS } from "../reviewer/tips.js";
 
@@ -87,8 +88,9 @@ describe("the held-out set", () => {
     }
   });
 
-  it("is not close to any sentence used in tuning (copies of a Tell aside, which any set has)", () => {
-    const tuned = [...DECIDE_SET, ...PRACTICE_SET, ...SAMPLES].map((row) => words(row.show));
+  it("is not close to any sentence used in tuning or in a prompt's example (copies of a Tell aside, which any set has)", () => {
+    // (The checklist's "shows" example, h108 Fix 2: tasks/h108-shows-prompt-plan.md)
+    const tuned = [...DECIDE_SET, ...PRACTICE_SET, ...SAMPLES, { show: SHOWS_EXAMPLE.no }, { show: SHOWS_EXAMPLE.yes }].map((row) => words(row.show));
     for (const row of HELD_OUT_SET) {
       if (row.kind === "copies") continue;
       for (const show of [row.show, row.secondTry?.show]) {

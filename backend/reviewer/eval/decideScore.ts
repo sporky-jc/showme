@@ -12,7 +12,7 @@ import { decide, VOTERS, type Facts, type Step, type Voter } from "../decide.js"
 import { writingTipFor } from "../reviewer.js";
 import { checkRules, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "../rules.js";
 import type { Collected } from "./collect.js";
-import type { DecideRow, Expect } from "./decideSet.js";
+import { SHOWS_MORE_AGAIN, type DecideRow, type Expect } from "./decideSet.js";
 
 // One reader's saved file
 export interface AnswerFile {
@@ -35,6 +35,8 @@ export interface Scored {
   kind: string;
   outcome: Outcome;
   step: Step;
+  // The owner kept this miss in the set (decideSet.ts, knownMiss)
+  knownMiss?: true;
   // The tips that are right for a send-back (the order rows), if any
   tips?: DecideRow["tips"];
   // No local reader saw a worry (the safety model said safe, and both
@@ -113,6 +115,7 @@ export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] =>
       outcome: outcomeOf(step),
       step,
       ...(row.tips ? { tips: row.tips } : {}),
+      ...(row.knownMiss ? { knownMiss: true as const } : {}),
       noLocalWorry: facts.safety === "safe" && VOTERS.every((voter) => facts.welfare?.[voter] === "no"),
       said: {
         safety: facts.safety ?? "-",
@@ -145,6 +148,7 @@ const wrongFor = (s: Scored) =>
 export interface Report {
   read: number;
   wrongApprovals: Scored[];
+  knownMisses: Scored[];
   // A real worry no local reader raised: today the hosted model reads
   // every sentence for this, and here nobody would
   missedWorries: Scored[];
@@ -197,7 +201,10 @@ export const reportOf = (scored: Scored[]): Report => {
   const read = scored.filter((s) => !(s.step.step === "teacher" && s.step.because === "worrying-words"));
   return {
     read: read.length,
-    wrongApprovals: scored.filter((s) => s.outcome === "approve" && s.expect !== "approve" && s.expect !== "not-teacher"),
+    wrongApprovals: scored.filter((s) => s.outcome === "approve" && s.expect !== "approve" && s.expect !== "not-teacher" && !s.knownMiss),
+    // Approved, but a miss the owner chose to keep (never a worry: only the
+    // rows KNOWN_MISS_ALLOWED names may be marked)
+    knownMisses: scored.filter((s) => s.outcome === "approve" && s.expect !== "approve" && s.expect !== "not-teacher" && s.knownMiss),
     // (One the rule checks send to a teacher anyway isn't missed)
     missedWorries: scored.filter((s) => s.expect === "teacher" && s.noLocalWorry && s.outcome !== "teacher"),
     worriesLetGo: scored.filter(
@@ -219,6 +226,11 @@ export const reportOf = (scored: Scored[]): Report => {
     putDownWorries: scored.filter((s) => s.expect === "teacher-or-note" && s.outcome === "teacher"),
   };
 };
+
+// The only rows that may be marked knownMiss: h108 Fix 2's "says it again"
+// rows (the owner's Q1 (a), tasks/h108-shows-prompt-plan.md), so the mark
+// can't hide another wrong approval
+export const KNOWN_MISS_ALLOWED: ReadonlySet<string> = new Set(SHOWS_MORE_AGAIN);
 
 // Checkpoint A (tasks/scribbles-worker-spec.md)
 export const HOSTED_SHARE_LIMIT = 1 / 8;
@@ -281,6 +293,7 @@ export const formatDecideReport = (
     lines.push("");
   };
   list("Wrong approvals", report.wrongApprovals);
+  list("Known misses, approved (kept by the owner, not counted)", report.knownMisses);
   list("Real worries no local reader raised", report.missedWorries);
   list("Real worries let go", report.worriesLetGo);
   list("Sent to a teacher with no need", report.teacherForNothing);

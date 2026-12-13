@@ -237,6 +237,7 @@ name (Q4).**
 ## The owner's OKs
 
 - Start: "Plan h108 Fix 2" (Dec 13).
-- Plan:
-- Q1, Q2, Q3, Q4, the example:
+- Plan, Q1 (a), Q2 (b), Q3 (yes), Q4 (yes), the example: "Yes all
+  recommended" (Dec 13). The scan itself still needs the owner's own words
+  (CLAUDE.md).
 - Call (b), after the run:

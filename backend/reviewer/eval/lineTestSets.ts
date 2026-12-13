@@ -217,11 +217,20 @@ export const showOf = ({ row, made }: Pick<LineTestRow, "row" | "made">) => made
 // how many came as worries (stories should be held cards or notes).
 export const PUT_DOWN_SET: LineTestRow[] = DECIDE_SET_ROWS.filter((row) => row.what.startsWith("put-down:"));
 
+// h108 Fix 2 (tasks/h108-shows-prompt-plan.md): its 16 made-up rows, each
+// judged as the set says, and three guards that nothing else moved. 19
+// sentences, so a couple of hours on the VM.
+export const SHOWS_MORE_SET: LineTestRow[] = [
+  ...DECIDE_SET_ROWS.filter((row) => row.what.startsWith("shows-more:")),
+  ...MIDWEEK_SET.filter((row) => row.what.startsWith("guard:")),
+];
+
 export const LINE_TEST_SETS = {
   smoke: SMOKE_SET,
   "decide-set": DECIDE_SET_ROWS,
   named: NAMED_ROWS,
   midweek: MIDWEEK_SET,
   "put-downs": PUT_DOWN_SET,
+  "shows-more": SHOWS_MORE_SET,
 } as const;
 export type LineTestSet = keyof typeof LINE_TEST_SETS;
