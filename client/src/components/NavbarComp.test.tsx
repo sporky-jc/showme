@@ -496,6 +496,45 @@ describe("the account button", () => {
     await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
   });
 
+  it("says nothing about logging out to someone who signs in right after", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { store } = renderNav("/Gallery", maya);
+      await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+      await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+      const signIn = await within(screen.getByRole("banner")).findByRole("button", { name: "Sign in" });
+      await waitFor(() => expect(signIn).toHaveFocus());
+
+      // Signed in again before "You're logged out." was said
+      act(() => {
+        store.dispatch({ type: "FIND_USER", payload: maya });
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(status()).toHaveTextContent(/^$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says nothing about logging out once Sign in is pressed right after", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderNav("/Gallery", maya);
+      await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+      await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+      const signIn = await within(screen.getByRole("banner")).findByRole("button", { name: "Sign in" });
+      await waitFor(() => expect(signIn).toHaveFocus());
+
+      // The sign-in pop-up opens before "You're logged out." was said
+      fireEvent.click(signIn);
+      expect(await screen.findByRole("dialog", { name: "Hi! Ready to write?" })).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(status()).toHaveTextContent(/^$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // The server says nobody is signed in: the session had already run out
   it("counts a log-out the server answers with 401 as logged out", async () => {
     const { store } = renderNav("/Gallery", maya, () => 401);

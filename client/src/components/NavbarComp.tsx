@@ -305,9 +305,14 @@ function NavbarComp() {
   // for 10 seconds or until someone signs in again
   const [loggedOut, setLoggedOut] = useState(false);
   const [wasSignedIn, setWasSignedIn] = useState(signedIn);
+  // Logging out just worked: Sign in gets the keyboard, then the line is said
+  const [justLeft, setJustLeft] = useState(false);
   if (signedIn !== wasSignedIn) {
     setWasSignedIn(signedIn);
-    if (signedIn) setLoggedOut(false);
+    if (signedIn) {
+      setLoggedOut(false);
+      setJustLeft(false);
+    }
     // An old failure is no one's business once someone signs in or out
     setLogOutFailed(false);
   }
@@ -329,7 +334,6 @@ function NavbarComp() {
   // Sign in, in its place. Then, a moment later, the status line says so
   // (a screen reader can drop a polite message when the focus moves with it).
   const signInButton = useRef<HTMLButtonElement>(null);
-  const [justLeft, setJustLeft] = useState(false);
   useEffect(() => {
     if (!justLeft) return;
     signInButton.current?.focus();
@@ -358,6 +362,8 @@ function NavbarComp() {
   const handleShowLoginModal = useCallback((start?: unknown) => {
     setLoginStart(start === "slip" ? "slip" : undefined);
     setShowLoginModal(true);
+    // Not "You're logged out." over the pop-up's own name
+    setJustLeft(false);
   }, []);
 
   // Function to handle hiding the login modal. useCallback keeps it the same

@@ -42,11 +42,13 @@ Measured on staging (12 December, 1280 and 390, a teacher):
   button goes away and nothing takes its place. A screen reader hears
   "You're logged out." but is then nowhere on the page. (Tab happens to go
   to "Sign in" next.)
-- **Log out after the session has already run out goes wrong.** The server
-  answers 401 to the log-out. The 401 handler (`api/interceptors.ts`) signs
-  them out on screen, but `logoutUser` counts the 401 as a failure: the page
-  stays where it is, nothing is said, the focus is on the body, and the
-  failure flag stays set.
+- **Log out after the session has already run out (a guard).** If the
+  server ever answered the log-out with 401, the 401 handler
+  (`api/interceptors.ts`) would sign them out on screen, but `logoutUser`
+  would count it as a failure: nothing said, the focus on the body, the
+  failure flag left set. (Corrected in Audit C: today's server answers
+  `/Logout` with 200, 500 or 429, never 401, so this wasn't measured; it is
+  a guard.)
 - **An old failure alert can come back.** Once that flag is set and nobody
   is signed in, the alert hides. The next person to sign in on that device
   sees "We couldn't log you out..." at once, and it is read out with their
@@ -262,6 +264,8 @@ Defaults.
 | 1 | A: the plan | 6 / 6 / 3 | Important, all changed in the plan: (1) the note's ring can't be lifted over a stamp inside it (now a ring layer of its own, `::after`, tried); (2) 5px of room doesn't stop a partly hidden sense button staying hidden (now the row scrolls a focused button into sight); (3) a ring 5px out doesn't fit at 320 or in a teacher's bar (now a white outline inside the usual ring, no more room needed, tried at 320 and 390); (4) a hidden "Loading..." would make tests and QA Wolf steps find the text twice (now the status says "Loading", and the flows get read); (5) which line wins after a log-out (now "You're logged out." beats "Loading"); (6) how the cover goes under the bar (now `z-index: 10` on page covers only). Nits taken: the "today" for the old alert corrected (it isn't focused, it's read); focus moves before "You're logged out." is set; no promise for the very first load; the overlay's `aria-hidden` set each time it comes up; a scrim token, and the footer's dim shows at once; the 2px move under the sense row. Older taken: a log-out after the session ran out (401) now counts as logged out (fix 1); the Gallery's content is inert under its cover (fix 4). Older left: the startup "Loading..." in `index.html` isn't said. |
 | 2 | A: the fixes | 0 / 3 / 1 | All six fixed, tried in Chromium; no fix breaks the list. Nits taken: the note-ring test checks a pixel's color (a pseudo-element can't be found by point); the ring's corners follow the note's (5px more round). Nit noted: the ring layer sits in the page's stacking order (under the cover and the bar, as wanted). Older, listed for the owner: after the Gallery's "Try again", the focus falls to the page's body. |
 | 3 | B: the mockup | 0 / 4 / 2 | Nothing important; every "after" shows its fix, rings at least 5.8:1, no new motion, targets unchanged. Nits taken: check the last sense button's ring in WebKit too (old Safari leaves out a scroll row's end padding; if cut, 5px more room on the last button); page covers use the scrim token; the note's ring is a `border` with a transparent outline left for high-contrast mode; the footer clearing a moment before the cover is noted in the pull request. Older, listed for the owner: the Teacher badge over the ring's corner (already listed); the current page isn't marked in high-contrast mode (its mark is a box shadow). |
+| 4 | C: pull request 1 (code) | 0 / 3 / 1 | Nothing important; the new tests fail on the old code. Nits: the server never answers `/Logout` with 401, so that part is a guard (the plan and the pull request say so now); a sign-in within the 100ms before "You're logged out." would still say it (fixed, with a test). Older, listed for the owner: a 401 on another request while a log-out is under way, then the log-out failing, leaves the focus on the page's body (safe: the cookie no longer works). |
+| 5 | C: pull request 1 (accessibility) | 0 / 1 / 3 | Nothing important; at 1280 and 390, with and without reduced motion, focus lands on Sign in and "You're logged out." is set once, about 100ms later; failures still go back to the account button. Nit fixed, with a test: pressing Sign in within those 100ms would say it over the sign-in pop-up. Older, listed for the owner: closing the pop-up after "Let someone else write" drops the focus to the body; the failure message may be read twice (alert plus the button's description; check by ear); a 401 while the account button has focus drops the focus to the body. |
 
 ## The owner's OKs
 
