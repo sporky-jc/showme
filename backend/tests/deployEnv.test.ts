@@ -67,3 +67,32 @@ describe("the deploy script and the bot check's keys", () => {
     expect(stdout).toContain(`TURNSTILE_SITE_KEY="${SITE}"`);
   });
 });
+
+// The line test's big-helper account on staging (tasks/line-test-account-plan.md):
+// both test values in shape, or neither is written; never a value in the log
+describe("the deploy script and the line test's account", () => {
+  const ID = "0123456789abcdef0123456789abcdef";
+  const TOKEN = "testToken_abcdefghijklmnop-123";
+  it("writes both test values, and never prints them to the log", () => {
+    const { status, stdout, stderr } = run({ CLOUDFLARE_TEST_ACCOUNT_ID: ID, CLOUDFLARE_TEST_AI_TOKEN: TOKEN });
+    expect(status).toBe(0);
+    expect(stdout).toContain(`CLOUDFLARE_TEST_ACCOUNT_ID="${ID}"`);
+    expect(stdout).toContain(`CLOUDFLARE_TEST_AI_TOKEN="${TOKEN}"`);
+    expect(stderr).not.toContain(ID);
+    expect(stderr).not.toContain(TOKEN);
+  });
+
+  it.each([
+    ["neither given (production)", {}, false],
+    ["the token missing", { CLOUDFLARE_TEST_ACCOUNT_ID: ID }, true],
+    ["the id missing", { CLOUDFLARE_TEST_AI_TOKEN: TOKEN }, true],
+    ["an id not in shape", { CLOUDFLARE_TEST_ACCOUNT_ID: "xyz", CLOUDFLARE_TEST_AI_TOKEN: TOKEN }, true],
+    ["a token with a quote in it", { CLOUDFLARE_TEST_ACCOUNT_ID: ID, CLOUDFLARE_TEST_AI_TOKEN: 'abc"; rm -rf /tmp/x' }, true],
+  ])("writes neither when %s, and warns only when one was given", (_name, env, warns) => {
+    const { status, stdout, stderr } = run({ ...(env as Record<string, string>) });
+    expect(status).toBe(0);
+    expect(stdout).not.toContain("CLOUDFLARE_TEST_");
+    expect(stderr.includes("CLOUDFLARE_TEST_")).toBe(warns);
+    for (const value of Object.values(env as Record<string, string>)) expect(stderr).not.toContain(value);
+  });
+});

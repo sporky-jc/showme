@@ -148,7 +148,7 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
     "",
     `- Settled: **${report.settled}** of ${report.total}, right: **${report.right}** of ${report.settled}, still waiting: ${report.waiting}`,
     `- Hosted model asked: ${report.hostedAsked} time(s), ${report.hostedTestAsked} of them on the line test's own account`,
-    `- On staging, a line test's hosted asks go to its own account: at most ${HOSTED_TEST_PER_RUN} a run and ${HOSTED_TEST_PER_DAY} a day, none on Sundays (UTC). A big set can wait for them, and a worry still waiting after an hour goes to a teacher unconfirmed.`,
+    `- On staging, a line test's hosted asks go to its own account: at most ${HOSTED_TEST_PER_RUN} a run and ${HOSTED_TEST_PER_DAY} a day, none on the 3rd of the month (UTC), and not on a day a hurt check ran on the test account. A big set can wait for them, and a worry still waiting after an hour goes to a teacher unconfirmed.`,
     "",
     "### Models that answered",
     "",

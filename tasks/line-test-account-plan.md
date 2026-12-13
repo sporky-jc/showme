@@ -125,6 +125,35 @@ with asks, and the sense tagger's numbers don't move.
   nothing guards measure-tagger's or judge-sense-sets' fallback to the test
   account.
 
+## Build check
+
+- **Changed as planned:** `hosted.ts` (`lineTestAccount` reads the test
+  pair, refuses the main or sense id, no asks on the 3rd UTC; comments),
+  `index.ts` (comment), `reviewer-env.sh` (the test pair, shape-checked,
+  staging's deploy only), `test-and-deploy-staging.yml` (passes the pair),
+  and the comments and docs listed.
+- **Found while building and also changed:**
+  - `backend/scripts/line-test.ts` refused to put a line test on Sundays.
+    It now refuses on the 3rd UTC.
+  - `eval/lineTest.ts`'s report line said "none on Sundays". It now says
+    "none on the 3rd ... not on a day a hurt check ran on the test account".
+- **Tests:**
+  - `reviewerHosted.test.ts`: the old sense-account test is replaced by four:
+    - the test pair, staging's database only, and the sense pair alone
+      doesn't start it;
+    - the main or sense id is refused;
+    - a Sunday is allowed and the 3rd isn't, at both ends of the day;
+    - the caps stay 30 and 3.
+  - `deployEnv.test.ts`, 6 new tests:
+    - both values in shape are written;
+    - neither given (production): nothing written and no warning;
+    - one missing, a bad id, or a quote in the token: nothing written, a
+      warning, and no value in the log.
+- **Unchanged (`git diff`):** `promote-production.yml`, `backend/tagger/`
+  and `eval/hurtSplit.ts`.
+- **Results:** all 2,882 backend tests pass; the typecheck is clean; the
+  workflows parse.
+
 ## Tools
 
 Defaults (Big): Audit A, the owner's OK, tests first, Audit C at high, and
@@ -141,5 +170,5 @@ owner's words.
 
 - Start: "Start item 2, the line-test account" (Dec 13); call (a), the test
   account, OK'd with the roadmap.
-- Plan:
+- Plan: "OK the plan" (Dec 13).
 - Security scan:

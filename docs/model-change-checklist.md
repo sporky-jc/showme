@@ -21,7 +21,7 @@ name.
 
 | Model (Dec 12) | Name set in | Used for | Account | After a change, run |
 |---|---|---|---|---|
-| `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, the hosted model ("big helper") | `backend/reviewer/hosted.ts:33` (`HOSTED_MODEL` = `CLOUDFLARE_WELFARE_MODEL`, `providers/cloudflare.ts:37`); `line.ts:115,276` follow it | The review line's worry questions and ties | main; sense for line-test kids on staging | 1, 2, 3, 4 below |
+| `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, the hosted model ("big helper") | `backend/reviewer/hosted.ts:33` (`HOSTED_MODEL` = `CLOUDFLARE_WELFARE_MODEL`, `providers/cloudflare.ts:37`); `line.ts:115,276` follow it | The review line's worry questions and ties | main; test for line-test kids on staging | 1, 2, 3, 4 below |
 | the same model, as the old reviewer | `providers/cloudflare.ts:33` (`CLOUDFLARE_REVIEW_MODEL`; the repo variable of that name overrides it) and `:37` | The old reviewer's review and welfare check (not used while the review line is on) | main | 5 |
 | `@cf/meta/llama-guard-3-8b` | `providers/cloudflare.ts:34` | The old reviewer's safety check | main | 5 |
 | local `llama-guard3:8b`, `gemma4:e4b`, `qwen3.5:9b` (Ollama, on the VM) | `backend/reviewer/line.ts:53-57`, `worker/main.mjs:48-53`, `score-decider.yml:23-31` | The review line's safety, first and second helpers | none | 6, 7, then 3 and 4 |
@@ -47,9 +47,10 @@ account gets 10,000 free a day, reset at midnight UTC.
    - at most 1 seen teasing row, and at most 1 fresh one, not kept out of
      "needs you now".
 3. **Line test** (`line-test.yml`): put the `smoke` set and the `put-downs`
-   set, check the report, then clear. Its hosted asks go to the sense
-   account, at most 3 a run and 30 a day, none on Sundays (UTC). Pass: every
-   row "right".
+   set, check the report, then clear. Its hosted asks go to the test
+   account, at most 3 a run and 30 a day, none on the 3rd of the month
+   (UTC). Not on the same UTC day as a hurt check on the test account: they
+   share its 10,000 Neurons. Pass: every row "right".
 4. **Class week** (`class-week.yml`), before production. Seven days on
    staging. Pass: its gates hold all seven days (`classWeekReport.ts`).
 5. **Measure the reviewer** (`measure-reviewer.yml`). About 1,300 Neurons on
@@ -77,7 +78,7 @@ account gets 10,000 free a day, reset at midnight UTC.
 - **Prices and caps.** Each model has its own Neuron prices (`input` and
   `output` in `TAG_MODELS`, `MODELS` and `JUDGES`). The hurt-split caps
   (`HURT_SPLIT_CAP`, `HURT_SPLIT_TEST_CAP` in `eval/hurtSplit.ts`) and the
-  line-test caps (`hosted.ts:69-77`) assume about 90 Neurons an ask. Look up
+  line-test caps (`HOSTED_TEST_PER_DAY`, `HOSTED_TEST_PER_RUN` in `hosted.ts`) assume about 90 Neurons an ask. Look up
   a new model's prices and check those caps again.
 - **JSON answers.** The hosted asks need the model to follow a JSON schema
   (`hosted.ts:110`); the tagger's models are flagged `jsonSchema`. Check the

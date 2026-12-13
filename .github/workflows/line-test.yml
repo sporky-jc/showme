@@ -11,8 +11,11 @@ name: Line test on staging
 #   put + named       34 sentences that name someone (after the "teasing?" question)
 #   put + midweek     Stage 4's mid-week fixes, each judged by its tip
 #                     (tasks/midweek-line-test-plan.md). On staging, the
-#                     hosted model's asks for any line test go to its own
-#                     Cloudflare account (backend/reviewer/hosted.ts)
+#                     hosted model's asks for any line test go to the test
+#                     Cloudflare account (backend/reviewer/hosted.ts), which
+#                     the hurt-split check shares: never on the 3rd of the
+#                     month (UTC), and don't put a line test on a UTC day a
+#                     hurt check ran on the test account
 #   put + put-downs   a child reporting a put-down: each must reach the
 #                     teacher, never kind words
 #                     (tasks/stage4-put-down-reports-plan.md)

@@ -5,9 +5,10 @@ name: Check the Cloudflare keys
 # three different accounts. Run it by hand from staging after a key changes.
 #
 #   main   CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_AI_TOKEN: the AI reviewer
-#   sense  CLOUDFLARE_SENSE_*: the tagger, line-test asks, the hurt-split check
-#   test   CLOUDFLARE_TEST_*: a separate account (the hurt-split check's
-#          one-run, and the fallback of measure-tagger and judge-sense-sets)
+#   sense  CLOUDFLARE_SENSE_*: the tagger, the hurt-split check (by hand)
+#   test   CLOUDFLARE_TEST_*: a separate account (the line test's big-helper
+#          asks on staging, the hurt-split check's both-parts and monthly
+#          runs, and the fallback of measure-tagger and judge-sense-sets)
 #
 # It never prints an ID or a token: each pair's step has only its own pair,
 # and the compare step gets only "true" or "false". See
