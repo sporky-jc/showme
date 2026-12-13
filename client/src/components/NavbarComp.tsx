@@ -356,9 +356,17 @@ function NavbarComp() {
   const topBar = useRef<HTMLElement>(null);
   const lastFocus = useRef<{ on: Element; inBar: boolean } | null>(null);
   useEffect(() => {
+    const inBar = (on: Element) => !!topBar.current?.contains(on) || !!on.closest?.(".paper-signin");
+    // Only what the keyboard moved to: a mouse user's click isn't kept, so
+    // nothing moves (or scrolls) for them later
     const focusIn = (event: FocusEvent) => {
       const on = event.target as Element;
-      lastFocus.current = { on, inBar: !!topBar.current?.contains(on) || !!on.closest?.(".paper-signin") };
+      lastFocus.current = on.matches?.(":focus-visible") ? { on, inBar: inBar(on) } : null;
+    };
+    // A press anywhere else forgets it too (it can close the account menu
+    // while one of its items still has the keyboard)
+    const pressed = (event: PointerEvent) => {
+      if (!inBar(event.target as Element)) lastFocus.current = null;
     };
     // The keyboard left it while it's still on the page (a mouse click on the
     // page, say): forget it. Checked a moment later, since the browser says
@@ -371,9 +379,11 @@ function NavbarComp() {
     };
     document.addEventListener("focusin", focusIn);
     document.addEventListener("focusout", focusOut);
+    document.addEventListener("pointerdown", pressed, true);
     return () => {
       document.removeEventListener("focusin", focusIn);
       document.removeEventListener("focusout", focusOut);
+      document.removeEventListener("pointerdown", pressed, true);
     };
   }, []);
   // After someone is signed out or the pop-up closes (and after the pop-up
@@ -381,7 +391,8 @@ function NavbarComp() {
   useEffect(() => {
     const last = lastFocus.current;
     if (document.activeElement !== document.body || !last?.inBar || last.on.isConnected) return;
-    signInButton.current?.focus();
+    // The keyboard was lost anyway: the page needn't scroll
+    signInButton.current?.focus({ preventScroll: true });
   }, [signedIn, showLoginModal]);
 
   // "Loading" while a page's cover is up. Not just after logging out, while

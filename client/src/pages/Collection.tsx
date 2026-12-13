@@ -82,7 +82,7 @@ function Collection() {
     triedAgain.current = true;
     const main = cover.current?.closest("main");
     main?.setAttribute("tabindex", "-1");
-    main?.focus();
+    main?.focus({ preventScroll: true });
     setFailed(false);
     setLoading(true);
     setAttempt((n) => n + 1);

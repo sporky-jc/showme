@@ -810,6 +810,20 @@ describe("the keyboard, when what it was on goes away", () => {
     expect(topSignIn()).not.toHaveFocus();
   });
 
+  it("stays put when a mouse click on the page closed the menu while one of its items had it", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    screen.getByRole("button", { name: "Log out" }).focus();
+    // The press closes the menu, so its item goes while it has the keyboard
+    await userEvent.click(screen.getByRole("main"));
+    expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
+    signOutHere(store);
+
+    expect(topSignIn()).toBeInTheDocument();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(topSignIn()).not.toHaveFocus();
+  });
+
   it("stays put when Tab took it from the bar into the page", async () => {
     const { store } = renderNav("/Gallery", maya);
     const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
@@ -1124,6 +1138,15 @@ describe("a kid's account menu", () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
+    // Test browsers ignore inert: here, as in real ones, nothing under the
+    // logging-out cover can take the keyboard
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      if (!this.closest("[inert]")) focus.call(this, options);
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("shows the whole picked name and the kid's two choices, and no Log out", async () => {
@@ -1192,6 +1215,8 @@ describe("a kid's account menu", () => {
       const dialog = await screen.findByRole("dialog", { name: "Hi! Ready to write?" });
       await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
       await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+      // Sign in was under the cover: the pop-up has nothing to give it back to
+      expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).not.toHaveFocus();
 
       // Test browsers have no modal dialog: its Escape is its "cancel" event
       if (how === "Escape") fireEvent(dialog, new Event("cancel", { cancelable: true }));
