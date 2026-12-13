@@ -129,5 +129,5 @@ owner's words.
 ## The owner's OKs
 
 - Start: "Start item 3, the decider changes" (Dec 13).
-- Plan, and call (i):
+- Plan, and call (i): "Yes, all recommended" (Dec 13): option (b).
 - Security scan:
