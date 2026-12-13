@@ -48,6 +48,9 @@ two days."
 - (i-b) keeps the big helper's look when a welfare helper worried, and still
   fixes h202, where only the safety model worried. It saves fewer hosted
   asks (h202's kind only).
+- Under either option, an unlisted worry inside a trick that **only the
+  safety model** flags now reaches nobody: no big-helper ask and no note.
+  That's what choice B asks for (Audit C).
 
 How we'll know it worked: the score on saved answers. Rows #32 and #478
 change from "hosted" to a send-back (a note only if a welfare helper
@@ -119,10 +122,12 @@ worried, so they don't move; the build checks that too.
   `talks-to-reviewer` redo), with no saved big-helper answer, the safety
   model unsafe and neither welfare helper worried, is sent back with the
   rules' tip: no ask, no note. Everything else is as before (option b).
-- **`backend/tests/trickSendBack.test.ts`:** 7 tests, one per table row:
+- **`backend/tests/trickSendBack.test.ts`:** 8 tests, one per table row:
   - safety only, now and after an hour;
   - both welfare helpers;
   - one welfare helper: asked, then "yes", "no", or no answer in an hour;
+  - one welfare helper **and** the safety model: still asked, never a plain
+    send-back. Deleting the welfare guard makes it fail (tried; Audit C);
   - nobody;
   - saved "yes" and saved "no";
   - a failing model;
@@ -146,6 +151,7 @@ owner's words.
 |---|---|---|---|
 | A1 | plan audit | 1 important (an existing test, `reviewerDecide.test.ts:365-371`, expects a worry note for a safety-only trick; the plan didn't name it as a deliberate change), 7 nits (the failedTries path isn't in the table; a saved big-helper "no" isn't in the table; an unlisted worry inside a trick loses the big helper's look under choice B as written; the score claim's numbers need the saved answers checked; a trick-shaped put-down test; spell out position and condition; the item number) | The test named as changing on purpose; the table gains the failedTries, saved "no" and saved "yes" rows; the trade said plainly, with option (i-b) recommended; the score claim reworded, its numbers read from the answers table at build; the put-down test; position and condition spelled out; the item number fixed |
 | A2 | fixes check | 1 important (option b said a big-helper "no" gives a worry note; the code gives a plain send-back, and only no answer in an hour gives the note; the table contradicted itself), 4 nits (row 2's "today" left out the hour; the failedTries row's three cases; a safety-only trick with failing models still gets a note; "after the both-worried block" is clearer) | Option (b) and the table corrected: a "no" is a plain send-back, as today; the failedTries row lists its cases; the out-of-scope note said; the position reworded. Only test 365-371 changes (confirmed) |
+| C1 | code review (high) | 1 important (no test kept a welfare worry going to the big helper when the safety model also worried: deleting that guard left every test green), 4 nits (the trade didn't say a safety-only unlisted worry now reaches nobody; an unused `realRisk` in a test; a personal-details assertion that can't fail here; the process steps still to come) | The test added (it fails without the guard: tried); the trade says the safety-only case; the unused value and the assertion dropped; the score and scan still to come |
 
 ## The owner's OKs
 

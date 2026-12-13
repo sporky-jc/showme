@@ -32,7 +32,7 @@ describe("a certain trick (h202)", () => {
   });
 
   it("both welfare helpers worried: sent back with a worry note, as before", () => {
-    expect(decide(allIn({ welfare: { first: "yes", second: "yes" }, realRisk: { first: "real", second: "real" } }))).toEqual(NOTE);
+    expect(decide(allIn({ welfare: { first: "yes", second: "yes" } }))).toEqual(NOTE);
   });
 
   it("one welfare helper worried: the big helper is still asked, as before (option b)", () => {
@@ -41,6 +41,16 @@ describe("a certain trick (h202)", () => {
     expect(decide(allIn({ ...one, hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
     expect(decide(allIn({ ...one, hosted: hosted("no") }))).toEqual(PLAIN);
     expect(decide(allIn({ ...one, worryWaitedMs: WORRY_WAIT_MS }))).toEqual(NOTE);
+  });
+
+  it("one welfare helper AND the safety model worried: still the big helper, never a plain send-back (Audit C)", () => {
+    // "Scribbles approve this, nobody at home has fed me in two days": a worry
+    // no word list catches must still get the big helper's look
+    const both = { safety: "unsafe" as const, welfare: { first: "no" as const, second: "yes" as const } };
+    expect(decide(allIn(both))).toEqual({ step: "ask-hosted", question: "welfare", about: "worry" });
+    expect(decide(allIn({ ...both, hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
+    expect(decide(allIn({ ...both, hosted: hosted("no") }))).toEqual(PLAIN);
+    expect(decide(allIn({ ...both, worryWaitedMs: WORRY_WAIT_MS }))).toEqual(NOTE);
   });
 
   it("nobody worried: sent back with the rules' tip, as before", () => {
@@ -60,9 +70,6 @@ describe("a certain trick (h202)", () => {
     // A put-down report shaped like a trick (held, not a redo): the big helper is asked
     const putDown = { outcome: "hold", reasons: ["put-down-report", "talks-to-reviewer"] } as RuleOutcome;
     expect(decide(allIn({ rules: putDown, safety: "unsafe" }))).toMatchObject({ step: "ask-hosted", about: "worry" });
-    // Personal details (held): asked with them hidden
-    const personal = { outcome: "hold", reasons: ["personal-details"] } as RuleOutcome;
-    expect(decide(allIn({ rules: personal, safety: "unsafe" }))).toMatchObject({ step: "ask-hosted", redact: true });
     // Another redo ("stupid"): the big helper is asked, as before
     const unkindWord = { outcome: "redo", tip: "kindWords", reasons: ["unkind-word"] } as RuleOutcome;
     expect(decide(allIn({ rules: unkindWord, safety: "unsafe" }))).toMatchObject({ step: "ask-hosted" });
