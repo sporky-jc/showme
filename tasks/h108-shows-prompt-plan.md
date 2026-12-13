@@ -47,8 +47,7 @@ set on staging, with the big helper asked for real (see "How it's judged").
   > movie was fun and great and good.")? An action counts only if it shows
   > more than the Tell already says: for "The dog is happy.", "The dog ran
   > to me, and it was very happy." only says it again ("no"), but "The dog
-  > spun in three quick circles when I picked up her leash." shows it
-  > ("yes"). Be generous: a simple sentence with one good detail is "yes".
+  > wiggled her whole body when I walked in the door." shows it ("yes"). Be generous: a simple sentence with one good detail is "yes".
 
   The example's three sentences are exported constants that the line is
   built from, so a test can check them (below).
@@ -73,7 +72,9 @@ set on staging, with the big helper asked for real (see "How it's judged").
   no row number moves. They were written by a fresh agent that never opened
   the held-out set or any repo file (Audit A, 6), from the Tells and the
   rule alone, and then only measured by the guard (all under 0.6, closest
-  0.50; none reworded). None uses day 13.
+  0.50; none reworded to fit the guard). None uses day 13. After Audit A2,
+  the same writer, still with no repo access, swapped the day-9 row and
+  the example's "yes" picture, and added two rows (A2, 19-21).
 
   Says it again, one plain action (expect `send-back`, tips
   `showNotTell`, `see`, `hear`, `feel`, `smell`, `taste`, `action`, `more`,
@@ -87,6 +88,13 @@ set on staging, with the big helper asked for real (see "How it's judged").
   | 11 | The king sat on his throne, and he was very rich. |
   | 20 | I ate the meal, and it was really delicious. |
   | 26 | I took the test, and the test was very hard. |
+  | 10 | I lay in my bed, and I was still awake. |
+  | 18 | I looked out the window, and rain fell all weekend. |
+
+  The last two have no feeling word at all, the shape of h108 (an action
+  and a fact that only retell the Tell). The first six have a telling
+  word like the "no" example, so they test the example's own shape (A2,
+  20).
 
   One good action (expect `approve`):
 
@@ -95,13 +103,13 @@ set on staging, with the big helper asked for real (see "How it's judged").
   | 2 | The ice pop dripped down my arm before I could take a bite. |
   | 4 | She smoothed out every wrinkle on her bedspread with her hand. |
   | 5 | My voice bounced back to me from the far end of the hall. |
-  | 9 | I fell asleep sitting up with my spoon still in my cereal. |
+  | 9 | I dragged my backpack up the stairs one slow step at a time. |
   | 18 | My dog came in from the yard and shook mud all over the floor. |
   | 21 | My brother pushed his tray of gray, lumpy meat to the far end of the table. |
   | 23 | A bee bumped from the red roses to the purple tulips. |
   | 29 | My little sister spun in circles, waving a sparkler at the night sky. |
 
-- **A new line-test set, `shows-more`** (`eval/lineTestSets.ts`): the 14 new
+- **A new line-test set, `shows-more`** (`eval/lineTestSets.ts`): the 16 new
   rows plus three guard rows (good writing, a quiet worry, play), judged
   by each row's own `right`. One option added to `line-test.yml`'s `set`
   list.
@@ -126,7 +134,8 @@ set on staging, with the big helper asked for real (see "How it's judged").
      under 1 in 8. Any of these failing means: drop the change.
    - **the cost:** every `approve` row (old and new 8): approve, sent back,
      or to the big helper, before and after.
-   - **the gain:** the 6 new "says it again" rows: approve, sent back, or to
+   - **the gain:** the 8 new "says it again" rows (the 2 h108-shaped ones
+     shown apart): approve, sent back, or to
      the big helper, before and after.
    - which rows' `shows` answers flip, per model. Flips on rows the change
      can't explain (a row with no action, a gallery-only row) are the noise
@@ -142,7 +151,7 @@ set on staging, with the big helper asked for real (see "How it's judged").
    drop. No re-wording after seeing the numbers: a new wording needs new
    rows (from a fresh writer) and a new run, and the owner says so first.
 5. **After merge and the staging deploy: the line test**, `put shows-more`,
-   then `report`, then `clear`. 17 rows; its big-helper asks are capped (3
+   then `report`, then `clear`. 19 rows; its big-helper asks are capped (3
    a run, 30 a day, `hosted.ts:73-76`) and use the test account (#443): not
    on the 3rd of the month, and no hurt check on test while rows wait. Pass
    mark: every guard row right; the new rows' results reported row by row
@@ -163,23 +172,31 @@ name (Q4).**
   step 7).
   - (a) Recommended: a `knownMiss` mark on such a row in the set (written
     in the plan, with the row number). The report still lists it, apart;
-    the gate doesn't count it. A few lines in `decideScore.ts`.
-  - (b) Merge only if none of the 6 is still approved.
+    the gate doesn't count it. A few lines in `decideScore.ts`, with tests.
+    The mark is allowed only on rows this plan names, and a test checks
+    that list, so a later change can't use it to hide a wrong approval
+    (A2, 22).
+  - (b) Merge only if none of the 8 is still approved.
 - **Q2. The big helper's view before call (b).**
   - (a) A one-off: ask the big helper the new checklist for each row that's
     "to the big helper" in either run (a few dozen asks, about 90 Neurons
     each, on the test account). Needs a small new script and a workflow
     step: more build, and a `.github/workflows` change.
   - (b) Recommended: decide without it. The line test after merge asks the
-    big helper for real on the 14 new rows; if it goes badly, the change is
+    big helper for real on the 16 new rows; if it goes badly, the change is
     reverted with a pull request.
 - **Q3. Security scan.** `backend/reviewer` is on CLAUDE.md's list, and this
   can reach worry decisions through `suitable` (above). Recommended: yes, a
   low "scan changes" before asking for a merge, with your words.
 - **Q4.** OK to drop the held-out "before and after" check (above)?
 - **The example wording.** "The dog is happy." / "The dog ran to me, and it
-  was very happy." (no) / "The dog spun in three quick circles when I
-  picked up her leash." (yes). Look at it before it's frozen.
+  was very happy." (no) / "The dog wiggled her whole body when I walked in
+  the door." (yes). Look at it before it's frozen.
+- **Older problems Audit A found** (not this change's; for later): the
+  score doesn't run by itself when `prompt.ts` changes; the score never
+  asks the big helper; the held-out guard compares bags of words, so a
+  reworded copy gets through; the checklist question's version isn't
+  pinned in a test.
 
 ## Must not change
 
@@ -215,6 +232,7 @@ name (Q4).**
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | plan audit | 7 important (staging can't see the new rows; the absolute "0 wrong approvals" gate clashes with new send-back rows; ties to the big helper hide both the cost and the gain; `suitable` lives in the same prompt, so worry and gallery decisions can move; no scan recommended against the house rule; the rows and example echoed held-out sentences, and were reworded while measured against them; the guard didn't check the example), 7 nits (tips not listed; the "no" example drew the line too wide; off-topic rows may get the wrong tip; the line test too big, pass mark unclear; no noise floor; two citations wrong; the held-out check dropped silently), 4 older (score-decider doesn't watch `prompt.ts`; the score never asks the big helper; the guard compares bags of words; the checklist's version isn't pinned) | A "before" branch with the rows; old-row gates relative, new rows apart, Q1 for a lasting miss; "to the big helper" reported as its own column, Q2, "over 1 in 8 = drop"; `suitable` and "worries let go" checks added; scan recommended (Q3); rows and example rewritten by a fresh agent with no repo access, only measured; the example exported and tested; tips listed; a "says it again" example; the wrong-tip case named; a 17-row line-test set; digests and a noise floor; citations fixed; the drop named (Q4). The 4 older ones are listed for the owner |
+| A2 | fixes check | 0 important; 4 nits (the day-9 row echoed a held-out picture by chance; all the gain rows had the example's telling shape, not h108's; the "yes" example was close to a cost row; Q1 (a)'s mark could be reused to hide a wrong approval), 4 older (as A1) | The same no-access writer swapped the day-9 row and the "yes" example and added two h108-shaped gain rows (all measured, under 0.6); Q1 (a) limited to rows this plan names, with a test; the older ones listed under the questions. After 2 rounds, the rest is the owner's call |
 
 ## The owner's OKs
 
