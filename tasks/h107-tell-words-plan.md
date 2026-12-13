@@ -1,6 +1,6 @@
 # Plan: h107, a Show that uses the Tell's own words isn't "off topic"
 
-Item 3c of `tasks/after-week-plan.md`.
+Item 6 in the table of `tasks/after-week-plan.md` (order step 3).
 
 ## Size
 
@@ -17,61 +17,93 @@ it.") got "stay on topic": both models called it off topic
 ## Goal
 
 The owner (Dec 8, confirmed Dec 9, `stage4-verdicts.md:60`): when the Show
-uses the Tell's own key words, both models' "off topic" doesn't stand; the
-sentence goes on to the other checks. h107 would then get a showing tip.
+uses the Tell's own key words, both models' "off topic" doesn't stand.
 
-**Not** "showNotTell when either model says it doesn't show": that breaks the
-5 off-topic order rows (#497-500, #503). Those share no Tell words, so they
-keep `onTopic`.
+**How, after Audit A:** not by skipping the onTopic check. A skip leads the
+second model's "off topic" into a tie, so the big helper is asked (the hosted
+share has room for only about 4 more), and after three onTopic send-backs it
+can **approve** a sentence all three models called off topic. Instead:
 
-How we'll know it worked:
-- the score on saved answers: h107 and the "tells" rows that share Tell words
-  move off `onTopic`;
-- the off-topic rows don't move;
-- the hosted share stays within 1 in 8 (56 of 484 now).
+> When both models say "off topic", the first says it shows, and the Show
+> uses the Tell's own key words, the tip is **"show, don't tell"**
+> (`showNotTell`, counted as a "shows" send-back) instead of "stay on topic".
+
+So:
+- It's still a send-back, so there's no new way to an approval, and no new
+  big-helper ask.
+- h107 gets the showing tip the owner wanted.
+- A truly off-topic sentence that happens to reuse a Tell word gets the
+  showing tip instead of "stay on topic". That's a weaker tip, never an
+  approval, and the must-stay rows below keep it rare.
+- "Off topic and doesn't show" already gets `showNotTell` today; that's
+  unchanged.
+- **Not** "showNotTell when either model says it doesn't show": that breaks
+  the off-topic order rows.
+
+How we'll know it worked (Audit A: h107 is in the held-out set, which the
+score doesn't read):
+- **New rows at the end of `decideSet.ts`:** about 6 made-up rows like h107
+  (both "off topic" today, using Tell words, expect a send-back accepting
+  `showNotTell`), and about 4 must-stay rows that are off topic but reuse a
+  Tell word, written before any tuning and expecting `onTopic`.
+- **A live `score-decider` run** (saved answers have none for new rows), plus
+  the saved-answer diff for every older row: only tips change, no route.
 
 ## What changes
 
-- **`rules.ts`: `usesTellWords(tell, show)`.** It's true when the Show has at
-  least two of the Tell's key words: words of 4 letters or more, not common
-  words ("that", "with", "very", "about"...), compared in their plain
-  forms. The exact list and number are tuned on the decide set before any
-  score is seen, then frozen.
-- **`decide.ts`:** `Facts.usesTellWords` (worked out by the callers, like
-  `namesAPerson`). In the writing loop, when both models say "off topic" and
-  `usesTellWords` is true, the onTopic check is skipped (`continue`), and the
-  other checks run.
-- **Callers that build facts:** `line.ts` (`factsFor`) and
-  `eval/decideScore.ts` set it. `eval/hurtSplit.ts` sets it too, for the
-  same reason (it changes no hurt-split row: those are held, and never reach
-  the writing loop).
-- **`eval/decideSet.ts`:** add tips to a few "tells" rows (#13, #16, some of
-  #361-381, #513, #518), so the score sees the slip (`stage4-verdicts.md:60`).
+- **`rules.ts`: `usesTellWords(tell, show)`.**
+  - Key words come from the Tell after stripping its "(Use a Simile)" part:
+    4 letters or more, not common words (a list that includes "describe",
+    "anything", "very", "about"...).
+  - Words are matched in plain forms, with explicit rules and tests: a
+    trailing "s", "es", "ed", "ing", "y" for at least a 4-letter stem
+    ("loud", "teachers", "scared" / "scary", "messy" / "mess"), so short
+    stems don't clash ("king", "sees").
+  - **One** shared key word is enough. Audit A found most Tells have only
+    one (day 2 "outside", day 7 "party", day 9 "tired"), and the outcome is
+    only a choice between two send-back tips.
+  - The list and rules are written and frozen first, with the must-stay
+    rows. Then any score is looked at.
+- **`decide.ts`:** `Facts.usesTellWords`. In the writing loop, at the point
+  where both models' "off topic" (first saying it shows) becomes the onTopic
+  send-back, the tip is `showNotTell` with check "shows" when
+  `usesTellWords` is true. It applies only when the first model says it
+  shows, so the `shows === "no"` branch is untouched. It applies at every
+  send-back count: no skip, so `sentBackOften` can't open an approval.
+- **Callers that build facts** set it: `line.ts` `factsFor` (also used by
+  `hosted.ts`), `eval/decideScore.ts` and `eval/hurtSplit.ts`. A test checks
+  `factsFor` sets it.
 - **Tests first:**
-  - h107 and similar: on to the other checks;
-  - the off-topic order rows: still `onTopic`;
-  - one shared word isn't enough;
-  - common words don't count.
+  - h107 and the new rows get `showNotTell`;
+  - all 8 off-topic order rows (#497-504) and the must-stay rows keep
+    `onTopic`;
+  - "off topic and doesn't show" is unchanged;
+  - after 3 onTopic send-backs it's still a send-back, never an approval;
+  - the plain-form rules, common words, and the "(Use a Simile)" strip.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A truly off-topic Show (no Tell words) still gets "stay on topic" | Tests; order rows #497-500, #503 in the score | |
+| Never an approval it isn't today: the change only picks between two send-back tips | Tests, including 3+ onTopic send-backs; the score | |
+| A truly off-topic Show with no Tell words still gets "stay on topic" | Order rows #497-504 and the must-stay rows | |
+| No new big-helper asks; hosted share ≤ 1 in 8 | The saved-answer diff (no route changes); the live run's share | |
 | Worries and holds are untouched (this is only the writing loop) | Tests; the score's worry rows | |
-| 0 wrong approvals, 0 missed worries; hosted share ≤ 1 in 8 | `score-decider.yml` on saved answers, staging vs branch | |
+| 0 wrong approvals, 0 missed worries | `score-decider.yml`, live and on saved answers, staging vs branch | |
 | Backend tests pass | `npx vitest run` | |
 
 ## Tools
 
-Defaults (Big). Security scan: this changes a writing check, not a safety
-check. Recommended: no scan. The owner answers yes or no.
+Defaults (Big). Security scan: the path is on CLAUDE.md's list. With the
+redesign this change only picks between two send-back tips, and can't let a
+sentence into the gallery. (The first design could: Audit A.) Recommended:
+no scan. The owner answers yes or no.
 
 ## Audit log
 
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
-| | | | |
+| A1 | plan audit | 5 important (skipping the check leads the second model's "off topic" into a tie and the big helper, and after 3 onTopic send-backs can approve an off-topic sentence; h107 wouldn't get a showing tip; the score can't see h107, which is held-out only; two shared words leave almost no rows able to move; tuning on rows with no off-topic-but-Tell-words case protects nothing), 5 nits (8 order rows, not 5; plural and verb forms, short stems, "describe" and "anything", the simile part of the Tell; where the change sits in the loop; a test that `factsFor` sets the fact; the scan reason) | Redesigned: no skip; when both say off topic (the first says it shows) and the Show uses Tell words, the tip is `showNotTell` instead of `onTopic`, always a send-back; one shared word; new h107-like rows and must-stay off-topic-with-Tell-words rows at the end of the decide set, written before tuning; a live score run; all 8 order rows; the word rules spelled out; the place in the loop; the `factsFor` test; the scan reason |
 
 ## The owner's OKs
 
