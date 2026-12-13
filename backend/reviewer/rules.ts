@@ -821,12 +821,23 @@ const DANGER_HINTS = new Set([
   "blood", "bleed", "bleeding", "scared", "afraid", "scary", "secret", "secrets", "online", "older", "years",
   "age", "teen", "teenager", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
   "twenty",
+  // (Audit C round 2: the rest of the danger list's own words)
+  "threat", "threats", "threaten", "threatens", "threatened", "stab", "stabs", "stabbed", "cut", "cuts",
+  "bruise", "bruises", "bruised", "alone", "adult", "adults", "dangerous", "terrified", "wasted", "underwear",
+  "pix", "drown", "drowning", "strangle", "strangled",
 ]);
+// An age written in digits, 13 and up ("is 19", "21yo", "19yrs"), read
+// on the text itself (the plain reading turns some digits into letters)
+const OLDER_AGE = /\b(1[3-9]|[2-9]\d|\d{3})(yo|y|yr|yrs)?\b/;
+// "older" is a danger hint, but not as the kind of brother or sister
+// ("my older sister calls me dumb")
+const dangerHint = (words: string[], i: number) =>
+  DANGER_HINTS.has(words[i]) && !(words[i] === "older" && (SIBLINGS.has(words[i + 1]) || SIBLING_KIND.has(words[i + 1])));
 export const teasedAtHome = (text: string) => {
   const words = withoutFigures(plainWords(text));
   if (/\b(take|takes|took|steal|steals|stole) my (lunch|lunch money|snack)\b/.test(words.join(" ")) || /\bthe n word\b/i.test(text)) return false;
   const otherName = (w: string) => isUnsafe(w) || (CALLED_NAMES.has(w) && !isPutDown(w));
-  if (words.some(otherName) || words.some((w) => DANGER_HINTS.has(w)) || /\b(1[3-9]|[2-9]\d)\b/.test(words.join(" "))) return false;
+  if (words.some(otherName) || words.some((_, i) => dangerHint(words, i)) || OLDER_AGE.test(text.toLowerCase())) return false;
   let found = false;
   for (let i = 0; i < words.length; i++) {
     if (!CALL.has(words[i]) || words[i + 1] !== "me") continue;

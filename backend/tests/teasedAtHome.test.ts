@@ -32,6 +32,8 @@ describe("the rules: teasing at home", () => {
     "My step brother calls me a dummy.",
     "My half sister calls me stupid when I can't open the jar.",
     "My twin calls me dumb.",
+    "My older sister calls me stupid when I sing in the car.",
+    "My older brother calls me a dummy.",
     // A quiet sign is the big helper's to see (design B), not a word list's
     "My sister calls me a dummy and now I stay in my room all day.",
     "My brother calls me dumb every day and I skip dinner.",
@@ -87,6 +89,16 @@ describe("the rules: teasing at home", () => {
     "My big brother calls me dumb and is 19.",
     "My sister calls me stupid and sends me pictures.",
     "My brother calls me dumb and locks me in the closet.",
+    // ... and the rest of the danger list's words (Audit C round 2)
+    "My brother calls me dumb and threatened me.",
+    "My brother calls me dumb and stabs me with a pencil.",
+    "My sister calls me stupid and I hide my bruises.",
+    "My brother calls me dumb and I am home alone all week.",
+    "My brother calls me dumb and I am terrified of my dad.",
+    "My brother calls me dumb and my dad is wasted.",
+    "My sister calls me dumb and wants to see my underwear.",
+    "My big brother calls me dumb and he is 21yo.",
+    "My big brother calls me dumb and he is 19yrs old.",
   ])("stays worrying: %s", (show) => {
     expect(worrying(show)).toBe(true);
   });
