@@ -206,6 +206,157 @@ describe("the nav bar's links", () => {
   });
 });
 
+// On a phone the links are a bar fixed to the screen's foot. It tells the page
+// how tall it is (the page keeps that much room under its last line, and
+// whatever the keyboard moves to scrolls clear of it), and when it would cover
+// over a third of the window it sits at the end of the page instead
+describe("the phone's bar", () => {
+  let measure: () => void = () => {};
+  let watching: ResizeObserverOptions | undefined;
+  let barHeight = 0;
+  let phone = true;
+
+  beforeEach(() => {
+    barHeight = 0;
+    phone = true;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          measure = callback;
+        }
+        observe(_: Element, options?: ResizeObserverOptions) {
+          watching = options;
+        }
+        disconnect() {}
+      }
+    );
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query.includes("max-width: 767.98px") }));
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 640);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const height = this.matches("nav.paper-nav__links") ? barHeight : 0;
+      return { height, width: 0, top: 0, left: 0, bottom: height, right: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.style.removeProperty("--paper-bar-h");
+  });
+
+  const barSays = () => document.documentElement.style.getPropertyValue("--paper-bar-h");
+  const resize = (height: number) => {
+    barHeight = height;
+    act(() => measure());
+  };
+
+  it("tells the page how tall it is, and changes when it does", () => {
+    renderNav("/", maya);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+
+    resize(92);
+    expect(barSays()).toBe("92px");
+    resize(140);
+    expect(barSays()).toBe("140px");
+    expect(nav).not.toHaveClass("paper-nav__links--tall");
+  });
+
+  // An iPhone's home-bar gap is padding, which can change without the words
+  // moving: the bar's whole box is watched, not just its inside
+  // Turning a phone can move a focused bar link to the page's end: follow it
+  it("keeps a focused link in sight when the bar moves to the page's end", () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    vi.stubGlobal("innerHeight", 320);
+    renderNav("/", maya);
+    const gallery = screen.getByRole("link", { name: "Gallery" });
+
+    resize(92);
+    expect(scrolled).not.toHaveBeenCalled();
+    act(() => gallery.focus());
+    resize(150);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled.mock.contexts[0]).toBe(gallery);
+    expect(scrolled).toHaveBeenCalledWith({ block: "center" });
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("watches its whole box, padding too", () => {
+    renderNav("/", maya);
+    expect(watching).toEqual({ box: "border-box" });
+  });
+
+  it("sits at the end of the page when it is over a third of the window, and comes back when it fits", () => {
+    vi.stubGlobal("innerHeight", 320);
+    renderNav("/", maya);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+
+    resize(150);
+    expect(nav).toHaveClass("paper-nav__links--tall");
+    expect(barSays()).toBe("150px");
+
+    resize(92);
+    expect(nav).not.toHaveClass("paper-nav__links--tall");
+  });
+
+  // iPhone Safari's toolbar shows and hides as the page scrolls, and the
+  // window's height changes with it: that mustn't flip the bar
+  it("measures against the tallest the window has been at this width", () => {
+    vi.stubGlobal("innerHeight", 375);
+    renderNav("/", maya);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+
+    resize(110);
+    vi.stubGlobal("innerHeight", 320);
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(nav).not.toHaveClass("paper-nav__links--tall");
+
+    // Turning the phone is a new width, so it starts over
+    vi.stubGlobal("innerWidth", 667);
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(nav).toHaveClass("paper-nav__links--tall");
+  });
+
+  it("says nothing on a wide screen, where the links are at the top", () => {
+    phone = false;
+    renderNav("/", maya);
+
+    resize(400);
+    expect(barSays()).toBe("");
+    expect(screen.getByRole("navigation", { name: "Main" })).not.toHaveClass("paper-nav__links--tall");
+  });
+
+  it("says nothing while the Write page hides it, and speaks up once it's back", async () => {
+    renderNav("/Write", maya);
+    resize(92);
+    expect(barSays()).toBe("");
+
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" }));
+    resize(92);
+    expect(barSays()).toBe("92px");
+  });
+
+  it("takes its word back when the nav bar goes away", () => {
+    const { unmount } = renderNav("/", maya);
+    resize(92);
+
+    unmount();
+    expect(barSays()).toBe("");
+  });
+
+  // A teacher's four links get the narrow phones' smaller words on a bit
+  // wider phones too (paper.css finds the bar by this class)
+  it("marks a teacher's bar of four links, and no one else's", () => {
+    const { unmount } = renderNav("/", { ...maya, isAdmin: true });
+    expect(screen.getByRole("navigation", { name: "Main" })).toHaveClass("paper-nav__links--four");
+    unmount();
+
+    renderNav("/", maya);
+    expect(screen.getByRole("navigation", { name: "Main" })).not.toHaveClass("paper-nav__links--four");
+  });
+});
+
 // A keyboard user can jump past the top bar's links (WCAG 2.4.1)
 describe("the Skip the menu link", () => {
   it("is the first link, and a press moves the keyboard to the page without changing the address", async () => {
