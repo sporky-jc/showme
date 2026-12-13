@@ -43,7 +43,7 @@ instead.
   - step 7's tie loop, through `tipFor`, for the hosted or second model;
   - `reviseFirst`'s `judge.detail`.
 - **`eval/heldOutSet.ts`:** take `compare` off h100, h112 and h118.
-- **Tests first,** in `reviewerDecide.test.ts`:
+- **Tests first,** in `ruleBShowingTip.test.ts`:
   - `compare` on a plain Tell gives `showNotTell`, at each of the three
     places (first model, step 7's tie, `reviseFirst`);
   - on a simile Tell it stays `compare` (h132-h134's Tell);
@@ -86,6 +86,9 @@ instead.
 - `showNotTell` reads oddly for a plain action that doesn't say how anything
   is ("He ran through the cave." with "doesn't show" and "compare"). No
   current row is hurt. You chose `showNotTell`; `more` is the other choice.
+- **Older:** the old reviewer (`reviewer.ts`, off while the review line is
+  on) still lets its model pick any tip, so it could still suggest "compare"
+  for a plain Tell. This change doesn't reach it (Audit C).
 - **Older:** on a simile Tell, when the code already found a simile but the
   model still says "doesn't show" with `compare`, the child hears "Try
   comparing" again. It's kept as it is, on purpose (simile rows unchanged).
@@ -102,6 +105,7 @@ The owner answers yes or no.
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
 | A1 | plan audit | 0 important; 5 nits (the score can't show the change, so measure a row-by-row diff of the answers table; name the held-out tests; one helper, not two copies, plus a test for step 7's tie path; `showNotTell` reads oddly for a plain action; the scan is the owner's call), 1 older (a simile Tell can repeat "compare") | The diff and the tests are the proof; the tests are named; `showsTip` at all three places, each tested; the odd-fit note and the older one are for the owner |
+| C1 | code review (high) | 0 important; 3 nits (the held-out test's lookup could silently find nothing and never used the rows' sentences; "every other detail" skipped `senses` and `showNotTell`; the plan named the wrong test file), 1 older (the old reviewer can still suggest "compare") | The lookup by id expects "senses", and decides on each row's own Tell and sentence through the rules; the loop covers every detail tip but "compare"; the plan fixed; the older one noted. Still to come: the saved-answers diff |
 
 ## The owner's OKs
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { decide, type Facts } from "../reviewer/decide.js";
+import { checkRules } from "../reviewer/rules.js";
 import type { ChecklistAnswer } from "../reviewer/contract.js";
 import { HELD_OUT_SET } from "../reviewer/eval/heldOutSet.js";
-import { tellForTitle } from "../public/tellList.js";
 import tellList from "../public/tellList.js";
+import { DETAIL_TIPS } from "../reviewer/tips.js";
 
 // Rule B (tasks/rule-b-showing-tip-plan.md, the owner, Dec 9): on a "shows"
 // send-back, a model's "compare" becomes "show, don't tell", unless the
@@ -31,7 +32,7 @@ describe("rule B: a showing tip, not compare", () => {
   });
 
   it("every other detail tip is as before", () => {
-    for (const detail of ["see", "hear", "smell", "taste", "feel", "action", "more"] as const) {
+    for (const detail of DETAIL_TIPS.filter((tip) => tip !== "compare")) {
       expect(decide(facts({ checklist: say({ shows: "no", detail }) }))).toEqual({ step: "send-back", tip: detail, check: "shows" });
     }
   });
@@ -56,9 +57,10 @@ describe("rule B: a showing tip, not compare", () => {
     for (const id of ["h100", "h112", "h118"]) {
       const row = HELD_OUT_SET.find((r) => r.id === id)!;
       expect(row.tips).not.toContain("compare");
-      const technique = tellList.find((t) => t.title === tellForTitle(`day${row.day}`) || t.id === `day${row.day}`)?.technique;
-      expect(technique).not.toBe("simile");
-      expect(decide(facts({ technique, checklist: COMPARE }))).toMatchObject({ step: "send-back", tip: "showNotTell" });
+      const tell = tellList.find((t) => t.id === `day${row.day}`)!;
+      expect(tell.technique).toBe("senses");
+      // The row's own Tell and sentence, through the rules too
+      expect(decide(facts({ technique: tell.technique, rules: checkRules(tell.tell, row.show), checklist: COMPARE }))).toMatchObject({ step: "send-back", tip: "showNotTell" });
     }
   });
 
