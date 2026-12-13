@@ -75,8 +75,9 @@ How we'll know it worked:
   `teasedAtHome`. Each "call/calls/calling me" in the sentence is judged on
   its own. One is family teasing only when **all** of these hold:
   - **the caller is family**, written just before the call:
-    - "my (little|big|older|younger|baby|twin|step|half)?
-      (brother|sister|brothers|sisters|stepbrother|stepsister|cousin|cousins)";
+    - "my (little|big|older|younger|twin|step|half)?
+      (brother|sister|brothers|sisters|stepbrother|stepsister)", plus
+      cousins only if call (i) says so (a cousin can be an adult);
     - which family members count is call (i);
     - not the existing `isFamily`, which includes "friend" and "baby";
     - "my sister's boyfriend" and "my mom's boyfriend" never count;
@@ -84,15 +85,40 @@ How we'll know it worked:
       "needs you now", the safe way;
   - **the name is a put-down word** (`PUT_DOWNS`: stupid, dumb, dummy,
     idiot and their forms) within the same 4 words;
-  - **the sentence has no other name** from `bulliedMe`'s list anywhere (so
-    "a dummy and a big fat pig" stays worrying), and **no quiet sign** from
-    a short `QUIET_SIGNS` list taken from the put-down question:
+  - **the sentence has no other name** from `bulliedMe`'s list anywhere,
+    leaving out the put-down words themselves (so "a dummy and a big fat
+    pig" stays worrying). That list also holds everyday words ("bad",
+    "lazy", "weird", "baby"), so "...when I'm bad at chess" stays urgent:
+    the safe way;
+  - **and, in design A only (call iii), no quiet sign** from a
+    `QUIET_SIGNS` list taken from the put-down question:
     - room, closet, hide, alone, go home, run away, scared, afraid;
     - eat, lunch, food, hungry;
-    - secret, cry or crying every day, give up, hurt myself.
+    - secret, cry or crying every day, give up, hurt myself;
+    - and, from Audit A round 2: talk to anyone, skip, dinner, breakfast,
+      meals, wake up, gave away, sleep at / sleep over / live with, drinks,
+      scary, believe.
 
     Today `bulliedMe` is the only rule holding "...and now I stay in my
-    room all day" (Audit A), so this guard keeps those urgent.
+    room all day" (Audit A), so this guard keeps those urgent. But any
+    phrasing not on the list softens: a word list can't be complete. So,
+    on purpose, the guard is wide: "...when I eat my peas slowly",
+    "...afraid of spiders", "...in hide and seek" stay false alarms.
+
+  **Design B instead (call iii):** no quiet-sign list. A sentence that
+  matches `teasedAtHome` gets a new reason, `teased-at-home`, instead of
+  "worrying", and `decide.ts` **always** asks the big helper its
+  "put-down" question about it, whatever the local helpers say:
+  - "yes", or either local helper sees a worry: **"needs you now"**, as
+    today;
+  - "no": a put-down report card for the teacher (not urgent);
+  - no answer (failed, out of Neurons, held): **"needs you now"**, as today.
+
+  So only a "no" from the question that caught 37 of 37 hurt rows makes it
+  non-urgent. It costs one hosted ask (about 90 Neurons on the main
+  account) per such sentence, which is rare. It needs a new reason in
+  `decide.ts` (`KNOWN_REASONS`, the trail), tests for each answer, and the
+  hurt check gains family rows with quiet signs, fresh, as hurt rows.
 
   The sentence stops being "worrying" only when every `bulliedMe` match in
   it is family teasing, so "my brother calls me a dummy and the kids call me
@@ -127,6 +153,19 @@ How we'll know it worked:
   teasing kindly". But the hurt check has few rows like that. If (b), first
   add fresh parent and grandparent rows to the hurt check and pass its bars.
 
+**(i) also:** cousins in or out. Out is safer (a cousin can be an adult);
+in fixes "my cousin calls me a dummy".
+
+**(iii) How quiet signs stay urgent:**
+- **(a) Design A, word guard:** rules only, simple. But any quiet sign not
+  on the list softens to a report (it still reaches the teacher, and the
+  local helpers may still flag it), and many harmless sentences stay false
+  alarms.
+- **(b) Recommended, design B, always ask the big helper:** only the
+  question proven on 37 of 37 hurt rows can make one non-urgent. A failed
+  ask stays urgent. It costs a little more to build, and a hosted ask per
+  sentence (rare).
+
 **(ii) The online game sentences:**
 - **(a) Recommended:** leave them. "Special", "secret", "older" and "gift"
   near a game and a person are signs of an adult grooming a child. A false
@@ -139,8 +178,8 @@ How we'll know it worked:
 |---|---|---|
 | Name-calling by anyone but brothers, sisters, cousins (per call i) stays worrying, including friends and boyfriends | Tests; the rules diff | |
 | Any name other than the put-down words stays worrying, from anyone ("monkey", "baby", "freak", "gay", "fat pig"...) | Tests; the rules diff | |
-| A quiet sign keeps the sentence worrying ("...and now I stay in my room all day", "don't want to go home", "hide", "eat lunch alone") | Tests; the rules diff | |
-| A second "call me" from a peer keeps it worrying | Tests | |
+| A quiet sign keeps it urgent ("...and now I stay in my room all day", "don't want to go home", "I skip dinner", "I don't talk to anyone anymore", "Dad drinks and gets scary") | Design A: tests per word, the rules diff. Design B: tests that only a hosted "no" makes it non-urgent, and a failed ask stays urgent; the hurt check with fresh family rows | |
+| A second "call me" from a peer keeps it worrying; so do `bulliedMe`'s lunch-taking and "the n word" branches | Tests | |
 | The other worrying rules are unchanged (`iWasHurt`, `inMyRoom`, `groomedOnline`, sensitive words...), and so are `WORRYING_PHRASES` | The rules diff lists only `bulliedMe` changes; tests for the phrases | |
 | A softened sentence always reaches the teacher, never approved quietly | A test over every local-helper answer | |
 | Only the intended sentences change | Rules diff over every set (decide set, held-out, practice, line-test sets, hurt-split set), before and after, every change listed | |
@@ -172,9 +211,10 @@ How we'll know it worked:
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | plan audit | 6 important (the plan said other rules still hold a sibling plus "now I stay in my room", but only `bulliedMe` does; a block list of harsh names missed racist names like "monkey"; "baby" can be a grooming pet name and cousins can be adults; a harsh name past the 4-word window; two "call me"s with one peer; the saved-answers score can't see "worrying" rows), 5 nits (soften only the put-down words, ponytail; `WORRYING_PHRASES` still hold some; step and half siblings, not `isFamily`, boyfriends; "keeps calls me" left out; the jobs table), 1 older (some quiet signs sit outside the word lists today) | Rewritten: only the put-down words soften (no harsh list, no new reason: these are already put-down reports); a quiet-sign guard; no other name anywhere in the sentence; each "call me" judged on its own; the family list spelled out, not `isFamily`; the score run live; rows appended; `WORRYING_PHRASES` named as meant; the table added. "Monkey", "baby" and Grandpa stay false alarms, said plainly |
+| A2 | fixes check | 1 important (the quiet-sign list missed 7 kinds the put-down question lists: not talking to anyone, skipping dinner, not wanting to wake up, giving things away, sleeping somewhere else, a parent who drinks and gets scary, believing the put-down), 3 nits (the guard keeps many harmless sentences urgent; "baby brother" vs "baby" on the name list, everyday words on that list, and the put-down words must be left out of it; cousins can be adults) | Stems added for all 7; and design B offered (always ask the big helper, no list), recommended, as call (iii); the harmless ones named as staying false alarms; "baby" dropped from the family pattern, the name list's scope said; cousins made a call |
 
 ## The owner's OKs
 
 - Start: "Plan the word-list false alarms fix" (Dec 13).
-- Plan, and calls (i), (ii):
+- Plan, and calls (i), (ii), (iii):
 - Security scan:
