@@ -64,30 +64,33 @@ export interface HostedSettings {
 // The line test's own account (the owner's choice, Dec 7): a made-up line
 // test student's sentence is asked there, every other sentence on the main
 // account as before, so testing never uses the class week's share.
-// TEMPORARY: it's the sense tagger's account, free while the tagger isn't
-// being tested; give the line test its own account before it is again.
-// Its 10,000 free Neurons a day are shared with staging's tagger (2,500),
-// production's (500) and the weekly tagger measure (about 6,900 on
-// Sundays): so at most HOSTED_TEST_PER_DAY asks (about 2,700 Neurons), and
-// none on a Sunday (UTC).
+// Since Dec 13 it's the test account (CLOUDFLARE_TEST_*, staging only:
+// tasks/line-test-account-plan.md), no longer the sense tagger's. Its
+// 10,000 free Neurons a day are shared with the hurt-split check (about
+// 6,500 on the 3rd of each month, when the line test asks nothing, and up
+// to about 7,200 when run by hand: don't run both on one UTC day): so at
+// most HOSTED_TEST_PER_DAY asks (about 2,700 Neurons).
 export const HOSTED_TEST_PER_DAY = 30;
 // At most this many test asks a run, after the main account's, and only
 // while the scheduled run has used less than half its 300 seconds
 export const HOSTED_TEST_PER_RUN = 3;
 export const HOSTED_TEST_TIME_MS = 150_000;
 const PRODUCTION_DB = "ShowME";
-// (Not a deploy setting: the sense account's Neurons are counted on that
+// (Not a deploy setting: the test account's Neurons are counted on that
 // number, so it's changed here, with the sum above.)
 export const hostedTestLimits = (env: Record<string, string | undefined> = process.env) => {
   const perDay = HOSTED_TEST_PER_DAY;
   return { perDay, keptForWorries: Math.round((perDay * KEPT_FOR_WORRIES) / HOSTED_PER_DAY), perKid: setting(env.HOSTED_PER_KID, 100, HOSTED_PER_KID) };
 };
 // Only on staging's practice database (set, and not production's: the line
-// test's own lock), with both of the sense account's settings, and never on
-// a Sunday (UTC)
+// test's own lock; production never gets the test keys either), with both
+// of the test account's settings, never when that account is the main or
+// the sense account by another name (their Neurons are someone else's),
+// and never on the 3rd of the month (UTC), the monthly hurt check's day
 export const lineTestAccount = (env: Record<string, string | undefined> = process.env, now = new Date()): HostedSettings | null => {
-  const { DATABASE_NAME: db, CLOUDFLARE_SENSE_ACCOUNT_ID: accountId, CLOUDFLARE_SENSE_AI_TOKEN: token } = env;
-  if (!db || db === PRODUCTION_DB || !accountId || !token || now.getUTCDay() === 0) return null;
+  const { DATABASE_NAME: db, CLOUDFLARE_TEST_ACCOUNT_ID: accountId, CLOUDFLARE_TEST_AI_TOKEN: token } = env;
+  if (!db || db === PRODUCTION_DB || !accountId || !token || now.getUTCDate() === 3) return null;
+  if (accountId === env.CLOUDFLARE_ACCOUNT_ID || accountId === env.CLOUDFLARE_SENSE_ACCOUNT_ID) return null;
   return { accountId, token };
 };
 

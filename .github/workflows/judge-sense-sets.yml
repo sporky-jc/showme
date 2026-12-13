@@ -23,7 +23,7 @@ name: Judge the sense practice sets
 # only the Workers AI permission), the one the tagger uses, so Scribbles'
 # free Neurons are never touched. Without both, the test account
 # (CLOUDFLARE_TEST_*, a separate account since Dec 12: the hurt-split check
-# uses it), else the main one.
+# and the line test use it), else the main one.
 on:
   workflow_dispatch:
     inputs:

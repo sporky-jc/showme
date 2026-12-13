@@ -134,7 +134,7 @@ export const reviewer = onSchedule(
       const { CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_AI_TOKEN: token } = process.env;
       if (full && accountId && token) {
         // The line test's sentences on its own account, on staging only
-        // (hosted.ts, lineTestAccount: temporary, the sense account)
+        // (hosted.ts, lineTestAccount: the test account)
         const testAccount = lineTestAccount();
         const hosted = await askHosted({ accountId, token }, testAccount ? { test: { settings: testAccount, startedAt: started } } : {});
         if (hosted.asked > 0 || hosted.held > 0 || hosted.stopped) {
