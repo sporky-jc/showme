@@ -14,8 +14,9 @@ name: Line test on staging
 #                     hosted model's asks for any line test go to the test
 #                     Cloudflare account (backend/reviewer/hosted.ts), which
 #                     the hurt-split check shares: never on the 3rd of the
-#                     month (UTC), and don't put a line test on a UTC day a
-#                     hurt check ran on the test account
+#                     month (UTC), and nothing stops both on one day: don't
+#                     put a line test on a UTC day a hurt check ran on the
+#                     test account, and clear it before running one
 #   put + put-downs   a child reporting a put-down: each must reach the
 #                     teacher, never kind words
 #                     (tasks/stage4-put-down-reports-plan.md)

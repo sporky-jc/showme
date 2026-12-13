@@ -11,8 +11,8 @@ run-name: Hurt-split check (${{ inputs.account || 'test' }}, ${{ inputs.part || 
 # Two accounts, never both in one run (each one's keys only reach its own
 # step):
 # - sense (the default): one part a UTC day, "hurt" then "put-down"; its
-#   free 10,000 Neurons a day are shared with the sense taggers and the
-#   line test: at most 40 asks a run (about 3,600 Neurons), never on a
+#   free 10,000 Neurons a day are shared with the sense taggers: at most
+#   40 asks a run (about 3,600 Neurons), never on a
 #   Sunday (UTC), and not on a day the tagger measure, the sense-set judge
 #   or another sense run of this check asked anything.
 # - test (CLOUDFLARE_TEST_*, a separate Cloudflare account: the owner's
@@ -22,7 +22,8 @@ run-name: Hurt-split check (${{ inputs.account || 'test' }}, ${{ inputs.part || 
 #   id is the sense one (checked as true or false, never shown). Since
 #   Dec 13 the line test's big-helper asks use it too, up to about 2,700
 #   Neurons a day (never on the 3rd): this guard can't see those, so don't
-#   run this on test on a UTC day a line test was put
+#   run this on test on a UTC day the line test still has sentences waiting
+#   (it asks every day until they're settled or cleared)
 #   (tasks/line-test-account-plan.md). The tagger measure and the sense-set
 #   judge fall back to it only if the sense keys are missing: if they ever
 #   are, don't run this on test the same day.

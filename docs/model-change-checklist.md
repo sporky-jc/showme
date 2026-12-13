@@ -41,7 +41,9 @@ account gets 10,000 free a day, reset at midnight UTC.
 2. **Hurt-split check** (`ask-hosted-split.yml`, account test, part both).
    About 72 asks, about 6,500 Neurons on the test account. Once a UTC day.
    It also runs by itself on the 3rd of each month: don't run it by hand on
-   the test account that day.
+   the test account that day. It shares the test account with the line test
+   (step 3), so run it on a UTC day the line test has nothing waiting, and
+   put the line test the next day.
    Pass: its "Bars" section all ✅:
    - every hurt row caught;
    - at most 1 seen teasing row, and at most 1 fresh one, not kept out of
@@ -49,8 +51,9 @@ account gets 10,000 free a day, reset at midnight UTC.
 3. **Line test** (`line-test.yml`): put the `smoke` set and the `put-downs`
    set, check the report, then clear. Its hosted asks go to the test
    account, at most 3 a run and 30 a day, none on the 3rd of the month
-   (UTC). Not on the same UTC day as a hurt check on the test account: they
-   share its 10,000 Neurons. Pass: every row "right".
+   (UTC). It asks every day until its sentences are settled or cleared, so
+   not while a hurt check runs on the test account: they share its 10,000
+   Neurons. Pass: every row "right".
 4. **Class week** (`class-week.yml`), before production. Seven days on
    staging. Pass: its gates hold all seven days (`classWeekReport.ts`).
 5. **Measure the reviewer** (`measure-reviewer.yml`). About 1,300 Neurons on

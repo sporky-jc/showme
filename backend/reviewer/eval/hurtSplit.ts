@@ -16,7 +16,7 @@ import { techniqueFound } from "../techniques.js";
 import type { HurtSplitRow } from "./hurtSplitSet.js";
 
 // One run's asks at most: the sense account's free Neurons are shared with
-// the taggers and the line test (about 90 an ask: 40 is about 3,600)
+// the taggers (about 90 an ask: 40 is about 3,600)
 export const HURT_SPLIT_CAP = 40;
 // On the test account, both parts in one run (tasks/stage4-hurt-check-one-run-plan.md):
 // 72 asks, about 6,500 of its 10,000 a day, at most 80
@@ -95,8 +95,9 @@ export const questionFor = (row: Pick<HurtSplitRow, "tell" | "show">) => hostedQ
 
 // On the sense account (the default): one part a run, never on a Sunday
 // (UTC: its weekly tagger measure), at most 40 asks, its own keys only. On
-// the test account (CLOUDFLARE_TEST_*, a separate Cloudflare account nothing
-// else uses while the sense keys are set: the owner's choice, Dec 12):
+// the test account (CLOUDFLARE_TEST_*, a separate Cloudflare account shared
+// only with the line test since Dec 13, while the sense keys are set: the
+// owner's choice, Dec 12):
 // "both" too, any day, at most 80 asks, its own keys only.
 export const runSettings = (
   part: string | undefined,
