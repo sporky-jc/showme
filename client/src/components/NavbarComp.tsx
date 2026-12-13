@@ -305,9 +305,16 @@ function NavbarComp() {
   // for 10 seconds or until someone signs in again
   const [loggedOut, setLoggedOut] = useState(false);
   const [wasSignedIn, setWasSignedIn] = useState(signedIn);
+  // Logging out just worked: Sign in gets the keyboard, then the line is said
+  const [justLeft, setJustLeft] = useState(false);
   if (signedIn !== wasSignedIn) {
     setWasSignedIn(signedIn);
-    if (signedIn) setLoggedOut(false);
+    if (signedIn) {
+      setLoggedOut(false);
+      setJustLeft(false);
+    }
+    // An old failure is no one's business once someone signs in or out
+    setLogOutFailed(false);
   }
   useEffect(() => {
     if (!loggedOut) return;
@@ -322,6 +329,20 @@ function NavbarComp() {
   useEffect(() => {
     if (logOutFailed) accountButton.current?.focus();
   }, [logOutFailed]);
+
+  // When logging out works, the account button is gone: the keyboard goes to
+  // Sign in, in its place. Then, a moment later, the status line says so
+  // (a screen reader can drop a polite message when the focus moves with it).
+  const signInButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!justLeft) return;
+    signInButton.current?.focus();
+    const say = setTimeout(() => {
+      setJustLeft(false);
+      setLoggedOut(true);
+    }, 100);
+    return () => clearTimeout(say);
+  }, [justLeft]);
 
   // The cover's own "Logging out..." and spinner are hidden from screen
   // readers: the status line says it. Only the cover's box over the whole
@@ -341,6 +362,8 @@ function NavbarComp() {
   const handleShowLoginModal = useCallback((start?: unknown) => {
     setLoginStart(start === "slip" ? "slip" : undefined);
     setShowLoginModal(true);
+    // Not "You're logged out." over the pop-up's own name
+    setJustLeft(false);
   }, []);
 
   // Function to handle hiding the login modal. useCallback keeps it the same
@@ -352,7 +375,7 @@ function NavbarComp() {
 
   // Sign out whoever is signed in, or open the sign-in pop-up
   const signInorOut = () =>
-    authService(user, setLoading, handleShowLoginModal, setLogOutFailed, () => setLoggedOut(true));
+    authService(user, setLoading, handleShowLoginModal, setLogOutFailed, () => setJustLeft(true));
 
   // A kid's menu (spec/SPEC-family-sign-up.md). For a kid the server's
   // log-out only ends this device's session, and "forget" only takes this
@@ -385,7 +408,7 @@ function NavbarComp() {
         dispatch({ type: "LOGOUT" });
         return true;
       },
-      () => setLoggedOut(true)
+      () => setJustLeft(true)
     );
 
   // On a phone the main links are a bar along the bottom of the screen. It
@@ -488,6 +511,7 @@ function NavbarComp() {
               }
               onClick={signInorOut}
               inert={loading}
+              ref={signInButton}
             >
               Sign in
             </button>

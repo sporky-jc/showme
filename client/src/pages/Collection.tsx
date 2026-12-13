@@ -137,7 +137,8 @@ function Collection() {
           </button>
         </div>
       ) : (
-        <div className="paper-gallery" ref={page}>
+        // Out of reach under the cover while it loads
+        <div className="paper-gallery" ref={page} inert={loading}>
           <div className="paper-gallery__top">
             <div className="paper-gallery__title">
               <h1>Show ME gallery</h1>

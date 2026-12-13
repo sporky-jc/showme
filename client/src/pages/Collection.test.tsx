@@ -33,7 +33,7 @@ const renderCollection = ({
   remembered = [],
   lit = true,
 }: {
-  server?: SentenceWithAuthor[] | ((call: number) => Outcome);
+  server?: SentenceWithAuthor[] | ((call: number) => Outcome | Promise<Outcome>);
   remembered?: SentenceWithAuthor[];
   // The senseHighlights feature (see features.ts)
   lit?: boolean;
@@ -126,6 +126,19 @@ describe("Collection", () => {
     expect(message).toHaveTextContent(/couldn't load the gallery/i);
     expect(within(message).getByRole("button", { name: /try again/i })).toBeInTheDocument();
     expect(shownOrder()).toHaveLength(0);
+  });
+
+  // Under the "Loading..." cover, nothing can be reached by Tab or a screen reader
+  it("puts the page out of reach while it loads, and back after", async () => {
+    let answer: (o: Outcome) => void = () => {};
+    renderCollection({ server: () => new Promise<Outcome>((done) => (answer = done)) });
+
+    const heading = screen.getByRole("heading", { level: 1, name: "Show ME gallery", hidden: true });
+    await waitFor(() => expect(heading.closest("[inert]")).not.toBeNull());
+
+    answer({ status: 200, data: fromServer(3) });
+    await waitFor(() => expect(shownOrder()).toHaveLength(3));
+    expect(heading.closest("[inert]")).toBeNull();
   });
 
   it("Try again loads the gallery again", async () => {
