@@ -10,6 +10,7 @@ import type { SenseKey } from "../senses";
 import { useLikes } from "../components/useLikes";
 import { useOpenLogin } from "../components/loginPopup";
 import LoadingOverlay from "react-loading-overlay-ts";
+import { useSayLoading } from "../components/sayLoading";
 import { fetchApprovedSentences } from "../actions/approvedsentences";
 import type { GallerySentence } from "../api/types";
 import type { AppDispatch, RootState } from "../reducers/types";
@@ -117,10 +118,12 @@ function Collection() {
   const firstName = useSelector((state: RootState) => state.user.firstName);
   const showing = found.slice(0, limit);
   const mineIsUp = showing.some((sentence) => likes?.[sentence._id]?.mine);
+  const cover = useSayLoading(loading);
 
   // The Show ME gallery: every approved sentence, from every student
   return (
     <LoadingOverlay
+      ref={cover}
       active={loading}
       spinner
       text="Loading..."
