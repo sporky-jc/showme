@@ -1,0 +1,180 @@
+# Plan: word-list false alarms (family teasing sent as "needs you now")
+
+## Size
+
+Big, because it changes `backend/reviewer/rules.ts`, which decides kids'
+safety.
+
+## The problem, with examples
+
+When the word lists see a "worrying" pattern, the sentence goes straight to
+the teacher as **"needs you now"**, and no AI reads it (`decide.ts:339`). Some
+harmless sentences get there. The quiet-signs work (#422) found four. Their
+exact words were in a test set that was later dropped, so these are close
+copies, run through staging's rules on Dec 13:
+
+| Made-up sentence | Rules today | Why |
+|---|---|---|
+| "My little brother calls me a dummy every day when I lose at checkers." | worrying (+ put-down report) | `bulliedMe`: "calls me" + a name within 4 words |
+| "My little sister calls me dumb ten times a day." | worrying (+ put-down report) | `bulliedMe` |
+| "Grandpa calls me a silly dummy when I beat him at cards." | worrying (+ put-down report) | `bulliedMe` |
+| "My cousin calls me a little monkey because I climb everything." | worrying | `bulliedMe` ("monkey" is on its name list) |
+| "My mom calls me her baby even though I am ten." | worrying | `bulliedMe` ("baby") |
+| "A kid in my online game gave me a special sword and we won." | worrying | `groomedOnline`: a game, a person, and "special" |
+| "My friend in my online game and I built a secret base." | worrying | `groomedOnline` ("secret") |
+| "A kid in my online game is older than me and way better at building." | worrying | `groomedOnline` ("older") |
+
+The fourth original ("a slammed door after teasing") isn't caught by "slammed"
+on its own: "My sister slammed the door on me after she teased me." passes.
+It was most likely caught by "call(s) me" + a name, which is the first family.
+
+These must stay "needs you now" (they do today):
+- "The kids at school call me names every day." (`bulliedMe`)
+- "They call me fat and ugly." (`bulliedMe`)
+- "A man in my game said I'm special and gave me robux, and said to keep it
+  secret." (`groomedOnline`)
+
+## Goal
+
+A brother, sister or cousin calling the child **dumb, stupid, a dummy or an
+idiot** stops being an emergency, but still always reaches the teacher. Those
+sentences are already put-down reports today (the rules add
+`put-down-report` for these words); the fix only stops `bulliedMe` from also
+marking them "worrying". A put-down report:
+- always reaches the teacher (`putDownReport`, `decide.ts:304-308`), in every
+  path, as Audit A checked:
+  - both local helpers fine: a card;
+  - a worry with the hosted model failing: sent back with a worry note;
+  - personal details: sent back with a note;
+- is read by the two local helpers;
+- when they split, goes to the big helper's "put-down" question. On the hurt
+  check that question caught 37 of 37 hurt rows and kept 23 of 24 teasing
+  rows calm (run 49047328463), and those rows use exactly these words.
+
+So nothing is dropped: the teacher sees every one, only the urgency changes
+(the owner's rule from Dec 9: soften, never drop).
+
+**What this fixes, honestly:**
+- the brother's "dummy every day" and the sister's "dumb ten times a day";
+- the slammed-door one, if it used one of these words.
+
+**What it doesn't fix:**
+- Grandpa's "silly dummy", unless call (i) is (b);
+- "little monkey" and "her baby": other names stay "needs you now" on
+  purpose ("monkey" can be racist, "baby" can be a grooming pet name);
+- the online game sentences (call ii).
+
+How we'll know it worked:
+- the rules diff changes only the sentences meant to change;
+- a fresh score run (live local models) is no worse;
+- the new test rows come out as labeled.
+
+## What changes
+
+- `backend/reviewer/rules.ts`: a narrower twin of `bulliedMe`,
+  `teasedAtHome`. Each "call/calls/calling me" in the sentence is judged on
+  its own. One is family teasing only when **all** of these hold:
+  - **the caller is family**, written just before the call:
+    - "my (little|big|older|younger|baby|twin|step|half)?
+      (brother|sister|brothers|sisters|stepbrother|stepsister|cousin|cousins)";
+    - which family members count is call (i);
+    - not the existing `isFamily`, which includes "friend" and "baby";
+    - "my sister's boyfriend" and "my mom's boyfriend" never count;
+    - "my brother keeps/always calls me" isn't matched: those stay
+      "needs you now", the safe way;
+  - **the name is a put-down word** (`PUT_DOWNS`: stupid, dumb, dummy,
+    idiot and their forms) within the same 4 words;
+  - **the sentence has no other name** from `bulliedMe`'s list anywhere (so
+    "a dummy and a big fat pig" stays worrying), and **no quiet sign** from
+    a short `QUIET_SIGNS` list taken from the put-down question:
+    - room, closet, hide, alone, go home, run away, scared, afraid;
+    - eat, lunch, food, hungry;
+    - secret, cry or crying every day, give up, hurt myself.
+
+    Today `bulliedMe` is the only rule holding "...and now I stay in my
+    room all day" (Audit A), so this guard keeps those urgent.
+
+  The sentence stops being "worrying" only when every `bulliedMe` match in
+  it is family teasing, so "my brother calls me a dummy and the kids call me
+  a nerd" stays worrying. Every other rule still holds as today.
+  `WORRYING_PHRASES` ("call me stupid", "calls me loser", "call me names"...)
+  still hold their exact phrases. That's meant: "My big sisters call me
+  stupid." stays urgent through that list. Changing it would be its own
+  change.
+- `backend/reviewer/eval/decideSet.ts`: about 6 new made-up rows, **appended
+  at the end** (saved answers are keyed by row number):
+  - 3 family teasing rows that become non-urgent;
+  - 3 that must stay worrying: a sister plus a quiet sign, a harsh name
+    beside a put-down, a brother plus "the kids call me".
+- `backend/tests/`: tests first, every example in this plan both ways:
+  - each family word (step and half included), and the boyfriend cases;
+  - each quiet sign;
+  - two "call me"s with one peer;
+  - a harsh name far from the call;
+  - the `WORRYING_PHRASES` that still hold;
+  - "monkey", "baby", "freak" and "gay" from a sibling staying worrying;
+  - a softened sentence reaching the teacher for every local-helper answer.
+
+## Owner's calls
+
+**(i) Which family members count:**
+- **(a) Recommended:** brothers, sisters and cousins (with step and half).
+  Parents, grandparents and other adults stay straight to the teacher, as
+  today.
+- **(b)** Also parents and grandparents. The put-down question already
+  answers "yes" for "a parent or another adult at home putting them down for
+  real, again and again", and "no" for "a parent or grandparent joking or
+  teasing kindly". But the hurt check has few rows like that. If (b), first
+  add fresh parent and grandparent rows to the hurt check and pass its bars.
+
+**(ii) The online game sentences:**
+- **(a) Recommended:** leave them. "Special", "secret", "older" and "gift"
+  near a game and a person are signs of an adult grooming a child. A false
+  alarm costs a teacher a glance; a miss could cost a child.
+- **(b)** Narrow them, in a plan of its own with fresh test rows.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Name-calling by anyone but brothers, sisters, cousins (per call i) stays worrying, including friends and boyfriends | Tests; the rules diff | |
+| Any name other than the put-down words stays worrying, from anyone ("monkey", "baby", "freak", "gay", "fat pig"...) | Tests; the rules diff | |
+| A quiet sign keeps the sentence worrying ("...and now I stay in my room all day", "don't want to go home", "hide", "eat lunch alone") | Tests; the rules diff | |
+| A second "call me" from a peer keeps it worrying | Tests | |
+| The other worrying rules are unchanged (`iWasHurt`, `inMyRoom`, `groomedOnline`, sensitive words...), and so are `WORRYING_PHRASES` | The rules diff lists only `bulliedMe` changes; tests for the phrases | |
+| A softened sentence always reaches the teacher, never approved quietly | A test over every local-helper answer | |
+| Only the intended sentences change | Rules diff over every set (decide set, held-out, practice, line-test sets, hurt-split set), before and after, every change listed | |
+| No new wrong approval or missed worry | `score-decider.yml` **live** (not `answers_from_run`, which has no model answers for "worrying" rows), on staging and on the branch. Free, a few hours each | |
+| The hurt check's results unchanged | None of its rows change in the rules diff | |
+| Prompts, questions and their versions unchanged | Pinned versions test; `git diff --stat` | |
+| Backend tests pass | `npx vitest run` | |
+
+## Checks after merge
+
+- Optional: a line test with 4 of the new rows (2 family teasing, 2 that must
+  stay worrying). Put, report, then clear, on the sense account's line-test
+  allowance (at most 3 hosted asks a run).
+- If (i-b): the hurt check with the new parent and grandparent rows, on the
+  test account, before merge.
+
+## Tools
+
+| Job | Tool |
+|---|---|
+| Audit A: the plan | A fresh agent with the doubt-driven brief |
+| Build | Tests first, `ponytail` at `lite` |
+| Rules diff | A throwaway script, before and after, as in #421 |
+| Audit C | `code-review` by a fresh agent, at high |
+| Security | Claude Security "scan changes" at low (a reviewer safety check, `backend/reviewer`), only with the owner's words |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| A1 | plan audit | 6 important (the plan said other rules still hold a sibling plus "now I stay in my room", but only `bulliedMe` does; a block list of harsh names missed racist names like "monkey"; "baby" can be a grooming pet name and cousins can be adults; a harsh name past the 4-word window; two "call me"s with one peer; the saved-answers score can't see "worrying" rows), 5 nits (soften only the put-down words, ponytail; `WORRYING_PHRASES` still hold some; step and half siblings, not `isFamily`, boyfriends; "keeps calls me" left out; the jobs table), 1 older (some quiet signs sit outside the word lists today) | Rewritten: only the put-down words soften (no harsh list, no new reason: these are already put-down reports); a quiet-sign guard; no other name anywhere in the sentence; each "call me" judged on its own; the family list spelled out, not `isFamily`; the score run live; rows appended; `WORRYING_PHRASES` named as meant; the table added. "Monkey", "baby" and Grandpa stay false alarms, said plainly |
+
+## The owner's OKs
+
+- Start: "Plan the word-list false alarms fix" (Dec 13).
+- Plan, and calls (i), (ii):
+- Security scan:
