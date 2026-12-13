@@ -649,6 +649,45 @@ main:focus {
   }
 }
 
+/* High-contrast mode (Windows "Contrast themes"): the system picks every
+   color and drops backgrounds and shadows, so two things lost their mark.
+   Only system colors here; normal colors don't change. */
+@media (forced-colors: active) {
+  /* The page you're on: its coral background and shadow are gone, so a line
+     under the whole link marks it. Drawn on its own, under both lines of the
+     phone's two-line "My sentences", and it moves nothing. The focus ring
+     still shows around it. */
+  .paper-nav__links a[aria-current="page"] {
+    position: relative;
+  }
+
+  .paper-nav__links a[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 4px;
+    border-bottom: 3px solid CanvasText;
+  }
+
+  /* A cover's dim turns see-through: its words sit in a box of their own,
+     so they read clearly over the page */
+  ._loading_overlay_wrapper > ._loading_overlay_overlay ._loading_overlay_content {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid CanvasText;
+    border-radius: 12px;
+    padding: 12px 24px;
+  }
+
+  /* The spinner's line is white, which this mode doesn't change: in a light
+     theme it would vanish in the box. (The library's own white needs this
+     long a rule to give way.) */
+  ._loading_overlay_wrapper > ._loading_overlay_overlay ._loading_overlay_spinner svg circle {
+    stroke: CanvasText;
+  }
+}
+
 .paper-footer {
   position: relative;
   padding-top: 64px;
