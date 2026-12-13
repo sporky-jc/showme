@@ -134,5 +134,5 @@ no scan. The owner answers yes or no.
 ## The owner's OKs
 
 - Start: "Start item 3, the decider changes" (Dec 13).
-- Plan:
-- Security scan:
+- Plan: "Yes, all recommended" (Dec 13).
+- Security scan: no (the owner, Dec 13).
