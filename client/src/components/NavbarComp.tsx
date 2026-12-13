@@ -347,6 +347,11 @@ function NavbarComp() {
     return () => clearTimeout(say);
   }, [justLeft]);
 
+  // "Loading" while a page's cover is up. Not just after logging out, while
+  // the keyboard moves to Sign in: the page that was loading goes a moment
+  // later, and "You're logged out." comes next.
+  const sayLoading = covers > 0 && !justLeft;
+
   // The cover's own "Logging out..." and spinner are hidden from screen
   // readers: the status line says it. Only the cover's box over the whole
   // page, not a page's own Loading cover. The library takes no prop for it.
@@ -450,140 +455,141 @@ function NavbarComp() {
       <LoadingOverlay ref={shell} className="paper-shell" active={loading} spinner text="Logging out...">
         {/* Pages' "Loading..." covers tell the status line they're up */}
         <CoversProvider value={changeCovers}>
-        {/* While the cover is up, each part under it is inert: no Tab, no
-            press, nothing for a screen reader. Not the whole top bar, so
-            its status line can still say "Logging out..." */}
-        <a href="#main" className="paper-skip" onClick={skipToPage} inert={loading}>
-          Skip the menu
-        </a>
-        <header className="paper-nav">
-          {/* The cover's "Logging out..." is only seen: this says it for
-              screen readers, then that it's done. It says "Loading" while a
-              page's cover is up, and is empty the rest of the time. Not after "Let someone else write", whose sign-in
-              pop-up is read out instead. */}
-          <p role="status" className="visually-hidden">
-            {loading ? "Logging out..." : loggedOut ? "You're logged out." : covers > 0 ? "Loading" : ""}
-          </p>
-          <Link to="/" className="paper-nav__logo" aria-label="Show ME: home" inert={loading}>
-            <Logo size={24} />
-          </Link>
-          {/* NavLink marks the page you're on, which shows in orange */}
-          <nav ref={bar} className={linksClass} aria-label="Main" inert={loading}>
+          {/* While the cover is up, each part under it is inert: no Tab, no
+              press, nothing for a screen reader. Not the whole top bar, so
+              its status line can still say "Logging out..." */}
+          <a href="#main" className="paper-skip" onClick={skipToPage} inert={loading}>
+            Skip the menu
+          </a>
+          <header className="paper-nav">
+            {/* The cover's "Logging out..." is only seen: this says it for
+                screen readers, then that it's done. It says "Loading" while a
+                page's cover is up, and is empty the rest of the time. Not
+                after "Let someone else write", whose sign-in pop-up is read
+                out instead. */}
+            <p role="status" className="visually-hidden">
+              {loading ? "Logging out..." : loggedOut ? "You're logged out." : sayLoading ? "Loading" : ""}
+            </p>
+            <Link to="/" className="paper-nav__logo" aria-label="Show ME: home" inert={loading}>
+              <Logo size={24} />
+            </Link>
+            {/* NavLink marks the page you're on, which shows in orange */}
+            <nav ref={bar} className={linksClass} aria-label="Main" inert={loading}>
+              {signedIn ? (
+                <>
+                  <NavLink to="/" end>
+                    Home
+                  </NavLink>
+                  {!parent && <NavLink to="/MySentences">My sentences</NavLink>}
+                  <NavLink to="/Gallery">Gallery</NavLink>
+                  {parent && <NavLink to="/MyKids">My kids</NavLink>}
+                  {user.isAdmin && (
+                    <TeacherLink checkIn={counts?.checkIn ?? 0} waiting={counts?.waiting ?? 0} />
+                  )}
+                </>
+              ) : (
+                <>
+                  {/* Only in the phone's bottom bar: on a wide screen the logo
+                      is the way home */}
+                  <NavLink to="/" end className="paper-nav__phone-only">
+                    Home
+                  </NavLink>
+                  <NavLink to="/Gallery">Gallery</NavLink>
+                  <NavLink to="/about">About</NavLink>
+                </>
+              )}
+            </nav>
             {signedIn ? (
-              <>
-                <NavLink to="/" end>
-                  Home
-                </NavLink>
-                {!parent && <NavLink to="/MySentences">My sentences</NavLink>}
-                <NavLink to="/Gallery">Gallery</NavLink>
-                {parent && <NavLink to="/MyKids">My kids</NavLink>}
-                {user.isAdmin && (
-                  <TeacherLink checkIn={counts?.checkIn ?? 0} waiting={counts?.waiting ?? 0} />
-                )}
-              </>
+              <AccountMenu
+                // A grown-up who signed up has no name here: only their email is kept
+                firstName={parent ? "Grown-up" : user.firstName}
+                lastName={user.lastName}
+                onLogOut={signInorOut}
+                kid={isKid ? { onSomeoneElse: someoneElse, onForget: forgetMe } : undefined}
+                inert={loading}
+                buttonRef={accountButton}
+                describedBy={logOutFailed ? "logout-failed" : undefined}
+              />
             ) : (
-              <>
-                {/* Only in the phone's bottom bar: on a wide screen the logo
-                    is the way home */}
-                <NavLink to="/" end className="paper-nav__phone-only">
-                  Home
-                </NavLink>
-                <NavLink to="/Gallery">Gallery</NavLink>
-                <NavLink to="/about">About</NavLink>
-              </>
+              <button
+                type="button"
+                // Quiet on the Welcome page, whose own "Sign in with Google"
+                // is the one coral button there (paper.css)
+                className={
+                  location.pathname === "/"
+                    ? "paper-btn paper-btn--action paper-nav__signin paper-nav__signin--quiet"
+                    : "paper-btn paper-btn--action paper-nav__signin"
+                }
+                onClick={signInorOut}
+                inert={loading}
+                ref={signInButton}
+              >
+                Sign in
+              </button>
             )}
-          </nav>
-          {signedIn ? (
-            <AccountMenu
-              // A grown-up who signed up has no name here: only their email is kept
-              firstName={parent ? "Grown-up" : user.firstName}
-              lastName={user.lastName}
-              onLogOut={signInorOut}
-              kid={isKid ? { onSomeoneElse: someoneElse, onForget: forgetMe } : undefined}
-              inert={loading}
-              buttonRef={accountButton}
-              describedBy={logOutFailed ? "logout-failed" : undefined}
-            />
-          ) : (
-            <button
-              type="button"
-              // Quiet on the Welcome page, whose own "Sign in with Google"
-              // is the one coral button there (paper.css)
-              className={
-                location.pathname === "/"
-                  ? "paper-btn paper-btn--action paper-nav__signin paper-nav__signin--quiet"
-                  : "paper-btn paper-btn--action paper-nav__signin"
-              }
-              onClick={signInorOut}
-              inert={loading}
-              ref={signInButton}
-            >
-              Sign in
-            </button>
+          </header>
+          {logOutFailed && signedIn && (
+            <p className="paper-nav__failed" role="alert" id="logout-failed">
+              {isKid
+                ? "That didn't work. Check your internet, then try again."
+                : "We couldn't log you out. Check your internet, then press Log out again."}
+            </p>
           )}
-        </header>
-        {logOutFailed && signedIn && (
-          <p className="paper-nav__failed" role="alert" id="logout-failed">
-            {isKid
-              ? "That didn't work. Check your internet, then try again."
-              : "We couldn't log you out. Check your internet, then press Log out again."}
-          </p>
-        )}
-        <main
-          id="main"
-          ref={mainRef}
-          className={pageClass}
-          inert={loading}
-          onBlur={(event) => event.target === event.currentTarget && event.currentTarget.removeAttribute("tabindex")}
-        >
-          <PageErrorBoundary resetKey={location.pathname}>
-            <Suspense fallback={<PageLoading />}>
-              {/* Lets pages open the sign-in pop-up (see loginPopup.ts) */}
-              <OpenLoginContext.Provider value={handleShowLoginModal}>
-                <Routes>
-                  <Route path="/admin" element={<Admin />} />
-                  <Route path="/Gallery" element={<Collection />} />
-                  <Route path="/about" element={<About />} />
-                  <Route
-                    path="/login"
-                    element={<OpenLogin onOpen={handleShowLoginModal} />}
-                  />
-                  {/* A grown-up who signed up doesn't write: the writing
-                      pages lead them to My kids */}
-                  <Route path="/MySentences" element={parent ? <Navigate to="/MyKids" replace /> : <MyPage />} />
-                  {/* The pages' old addresses (bookmarks, links in old emails) */}
-                  <Route path="/Collections" element={<Navigate to="/Gallery" replace />} />
-                  <Route path="/MyPage" element={<Navigate to="/MySentences" replace />} />
-                  {/* A new sentence, or with an id, an edit of that one */}
-                  <Route path="/Write/:id?" element={parent ? <Navigate to="/MyKids" replace /> : <Write />} />
-                  {/* The frame an approved sentence has in the gallery */}
-                  <Route path="/Frame/:id" element={<Frame />} />
-                  {/* Every explainer film, for anyone */}
-                  <Route path="/Films" element={<Films />} />
-                  {/* A grown-up's own family (the classCodes feature). No link
-                      leads here yet: it is reached by its address. */}
-                  {classCodes && <Route path="/MyKids" element={<MyKids />} />}
-                  {/* For grown-ups: what is kept. Most of it is about families,
-                      so it comes and goes with family sign-up. */}
-                  {classCodes && <Route path="/privacy" element={<Privacy />} />}
-                  <Route path="/" element={<Home />} />
-                  {/* An address no page has (a typo, an old bookmark) goes
-                      home: once the features are answered, since /MyKids
-                      above is only a page when its feature is on */}
-                  <Route path="*" element={featuresAnswered ? <Navigate to="/" replace /> : <PageLoading />} />
-                </Routes>
-              </OpenLoginContext.Provider>
-            </Suspense>
-          </PageErrorBoundary>
-        </main>
-        {/* Conditionally render the LoginModal */}
-        {showLoginModal && (
-          <PageErrorBoundary>
-            <Suspense fallback={null}>
-              <Login show={showLoginModal} start={loginStart} onHide={handleHideLoginModal} />
-            </Suspense>
-          </PageErrorBoundary>
-        )}
+          <main
+            id="main"
+            ref={mainRef}
+            className={pageClass}
+            inert={loading}
+            onBlur={(event) => event.target === event.currentTarget && event.currentTarget.removeAttribute("tabindex")}
+          >
+            <PageErrorBoundary resetKey={location.pathname}>
+              <Suspense fallback={<PageLoading />}>
+                {/* Lets pages open the sign-in pop-up (see loginPopup.ts) */}
+                <OpenLoginContext.Provider value={handleShowLoginModal}>
+                  <Routes>
+                    <Route path="/admin" element={<Admin />} />
+                    <Route path="/Gallery" element={<Collection />} />
+                    <Route path="/about" element={<About />} />
+                    <Route
+                      path="/login"
+                      element={<OpenLogin onOpen={handleShowLoginModal} />}
+                    />
+                    {/* A grown-up who signed up doesn't write: the writing
+                        pages lead them to My kids */}
+                    <Route path="/MySentences" element={parent ? <Navigate to="/MyKids" replace /> : <MyPage />} />
+                    {/* The pages' old addresses (bookmarks, links in old emails) */}
+                    <Route path="/Collections" element={<Navigate to="/Gallery" replace />} />
+                    <Route path="/MyPage" element={<Navigate to="/MySentences" replace />} />
+                    {/* A new sentence, or with an id, an edit of that one */}
+                    <Route path="/Write/:id?" element={parent ? <Navigate to="/MyKids" replace /> : <Write />} />
+                    {/* The frame an approved sentence has in the gallery */}
+                    <Route path="/Frame/:id" element={<Frame />} />
+                    {/* Every explainer film, for anyone */}
+                    <Route path="/Films" element={<Films />} />
+                    {/* A grown-up's own family (the classCodes feature). No link
+                        leads here yet: it is reached by its address. */}
+                    {classCodes && <Route path="/MyKids" element={<MyKids />} />}
+                    {/* For grown-ups: what is kept. Most of it is about families,
+                        so it comes and goes with family sign-up. */}
+                    {classCodes && <Route path="/privacy" element={<Privacy />} />}
+                    <Route path="/" element={<Home />} />
+                    {/* An address no page has (a typo, an old bookmark) goes
+                        home: once the features are answered, since /MyKids
+                        above is only a page when its feature is on */}
+                    <Route path="*" element={featuresAnswered ? <Navigate to="/" replace /> : <PageLoading />} />
+                  </Routes>
+                </OpenLoginContext.Provider>
+              </Suspense>
+            </PageErrorBoundary>
+          </main>
+          {/* Conditionally render the LoginModal */}
+          {showLoginModal && (
+            <PageErrorBoundary>
+              <Suspense fallback={null}>
+                <Login show={showLoginModal} start={loginStart} onHide={handleHideLoginModal} />
+              </Suspense>
+            </PageErrorBoundary>
+          )}
         </CoversProvider>
       </LoadingOverlay>
       {/* Drawn here, after the cover's box (not under it), so it can be

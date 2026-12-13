@@ -462,7 +462,7 @@ describe("the account button", () => {
     let answer: (o: Outcome) => void = () => {};
     renderNav("/Gallery", maya, () => new Promise<Outcome>((done) => (answer = done)));
     const status = within(screen.getByRole("banner")).getByRole("status");
-    expect(status).not.toHaveTextContent(/log/i);
+    expect(status).toHaveTextContent(/^(Loading)?$/);
 
     await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
     await userEvent.click(screen.getByRole("button", { name: "Log out" }));
@@ -797,26 +797,44 @@ describe("the status line while a page loads", () => {
     await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
     await userEvent.click(screen.getByRole("button", { name: "Log out" }));
     await waitFor(() => expect(status()).toHaveTextContent(/^Logging out\.\.\.$/));
+    // Every text the line takes from here on
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(status().textContent ?? ""));
+    watch.observe(status(), { childList: true, characterData: true, subtree: true });
     held.logOut(200);
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+    watch.disconnect();
+
+    // Not "Loading" for a moment as the Gallery's cover goes
+    expect(said).not.toContain("Loading");
   });
 
-  it("keeps You're logged out. when a page starts loading right after", async () => {
-    const held = renderGallery(maya);
-    held.answer({ status: 200, data: [] });
-    await waitFor(() => expect(status()).toHaveTextContent(/^$/));
-    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
-    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
-    held.logOut(200);
-    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+  it("keeps You're logged out. when a page starts loading right after, then says Loading", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const held = renderGallery(maya);
+      held.answer({ status: 200, data: [] });
+      await waitFor(() => expect(status()).toHaveTextContent(/^$/));
+      await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+      await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+      held.logOut(200);
+      await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
 
-    // Off to the Gallery again, which loads
-    await userEvent.click(
-      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" })
-    );
-    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/Gallery$/));
-    expect(screen.getByText("Loading...")).toBeInTheDocument();
-    expect(status()).toHaveTextContent(/^You're logged out\.$/);
+      // Off to the Gallery again, which loads
+      await userEvent.click(
+        within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" })
+      );
+      await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/Gallery$/));
+      expect(screen.getByText("Loading...")).toBeInTheDocument();
+      expect(status()).toHaveTextContent(/^You're logged out\.$/);
+
+      // Its 10 seconds over, the page still loading
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(status()).toHaveTextContent(/^Loading$/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("hides the Gallery cover's own box from screen readers, and not the page under it", async () => {
@@ -830,7 +848,6 @@ describe("the status line while a page loads", () => {
     expect(screen.getByRole("main").querySelector(".paper-gallery")?.closest("[aria-hidden]")).toBeNull();
   });
 });
-
 
 // A grown-up who signed up for their kids (the classCodes feature): no name,
 // not a teacher, and they don't write
@@ -1054,6 +1071,24 @@ describe("a kid's account menu", () => {
     // and the keyboard is in the pop-up, not on Sign in
     const dialog = screen.getByRole("dialog", { name: "Hi! Ready to write?" });
     await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+  });
+
+  it("doesn't say Loading over the sign-in pop-up, when \"Let someone else write\" leaves a page that's loading", async () => {
+    // My sentences keeps its Loading cover up
+    renderKid((url) => (url === "/MyPage" ? new Promise<Outcome>(() => {}) : undefined));
+    await waitFor(() => expect(status()).toHaveTextContent(/^Loading$/));
+    await openMenu();
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(status().textContent ?? ""));
+    watch.observe(status(), { childList: true, characterData: true, subtree: true });
+    await userEvent.click(screen.getByRole("button", { name: "Let someone else write" }));
+
+    expect(await screen.findByRole("dialog", { name: "Hi! Ready to write?" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+    watch.disconnect();
+    expect(said).toContain("Logging out...");
+    expect(said.slice(said.indexOf("Logging out...") + 1)).not.toContain("Loading");
+    expect(status()).toHaveTextContent(/^$/);
   });
 
   it("\"Forget me on this computer\" asks first, and does nothing until the kid says so", async () => {
