@@ -520,6 +520,49 @@ main:focus {
   }
 }
 
+/* The logging-out cover (react-loading-overlay-ts; its classes are kept in
+   the build by vite.config.ts). Each rule starts at .paper-shell's own
+   cover, so the pages' "Loading" covers don't change. */
+
+/* On a phone the cover fills the window, so the dim doesn't stop partway
+   down a short page and the bottom bar is under it too. The library's
+   100% width and height give way to the window's edges. On a wide screen
+   the page's box already reaches the footer. */
+@media (max-width: 767.98px) {
+  .paper-shell > ._loading_overlay_overlay {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
+  }
+}
+
+/* While it goes away the cover stays a moment, see-through: let presses
+   through to the page. The library's redraw wipes -exit at once, so
+   -exit-active is the one that stays for the fade. */
+.paper-shell > ._loading-overlay-transition-exit,
+.paper-shell > ._loading-overlay-transition-exit-active {
+  pointer-events: none;
+}
+
+/* Motion turned down: no fade, and a still arc in place of the spinning one
+   (the spinner's own middle shape, so it isn't just a dot) */
+@media (prefers-reduced-motion: reduce) {
+  .paper-shell > ._loading_overlay_overlay {
+    transition: none;
+  }
+
+  .paper-shell > ._loading_overlay_overlay ._loading_overlay_spinner svg,
+  .paper-shell > ._loading_overlay_overlay ._loading_overlay_spinner svg circle {
+    animation: none;
+  }
+
+  .paper-shell > ._loading_overlay_overlay ._loading_overlay_spinner svg circle {
+    stroke-dasharray: 89, 200;
+    stroke-dashoffset: -35px;
+  }
+}
+
 .paper-footer {
   position: relative;
   padding-top: 64px;
