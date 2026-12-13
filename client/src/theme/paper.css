@@ -421,26 +421,50 @@ main:focus {
    screen, in reach of a thumb. It takes the footer's place. */
 @media (max-width: 767.98px) {
   .paper-nav__links {
+    --paper-bar-pad: 6px;
     position: fixed;
     z-index: 20;
     left: 0;
     right: 0;
     bottom: 0;
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 8px;
     padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
     background: var(--paper-hill-2);
     border-radius: 26px 26px 0 0;
   }
 
+  /* The links share the row evenly, but none is narrower than its longest
+     word: when the words don't fit (big text), the bar takes a second row.
+     The 10px between rows keeps the Teacher badge off the link above. */
+  .paper-nav__links > * {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+
   .paper-nav__links a {
     min-height: 50px;
-    padding: 0 6px;
+    padding: 0 var(--paper-bar-pad);
     box-shadow: 0 4px 0 var(--paper-hill-3);
     font-size: 0.95rem;
     line-height: 1.15;
+  }
+
+  /* The Teacher link's box takes the same side room as the other links, so
+     all four come out the same width */
+  .paper-nav__badged {
+    padding-inline: var(--paper-bar-pad);
+  }
+
+  .paper-nav__badged a {
+    margin-inline: calc(-1 * var(--paper-bar-pad));
+  }
+
+  /* A bar over a third of the window (a phone on its side, big text) would
+     hide too much: it sits at the end of the page instead (usePhoneBar.ts) */
+  .paper-nav__links--tall {
+    position: absolute;
   }
 
   /* The page you're on, on the green: coral alone doesn't stand out from
@@ -449,9 +473,23 @@ main:focus {
     box-shadow: 0 0 0 3px var(--paper-ink);
   }
 
-  /* Room for the bar under the last thing on the page */
+  /* Room for the bar under the last thing on the page, and whatever the
+     keyboard moves to scrolls clear of it. usePhoneBar.ts measures the bar
+     (home-bar gap included); until then, its one-row height. */
+  html {
+    --paper-bar-room: calc(var(--paper-bar-h, calc(72px + env(safe-area-inset-bottom))) + 12px);
+    scroll-padding-bottom: var(--paper-bar-room);
+  }
+
+  /* No bar on the screen's foot (the Write page, or a tall bar sitting at the
+     page's end): nothing for the keyboard to scroll clear of */
+  html:has(.paper-nav__links--away),
+  html:has(.paper-nav__links--tall) {
+    scroll-padding-bottom: 0;
+  }
+
   .paper-page {
-    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    padding-bottom: var(--paper-bar-room);
   }
 
   /* The Write page: no bar (the keyboard needs the room) */
@@ -476,16 +514,30 @@ main:focus {
   }
 }
 
-/* The narrowest phones: a teacher's four links still fit their buttons */
+/* The narrowest phones, and a teacher's four links a bit wider: smaller
+   words, so the links still fit in one row at the phone's usual text size */
 @media (max-width: 359.98px) {
   .paper-nav__links {
-    gap: 6px;
+    --paper-bar-pad: 2px;
+    column-gap: 6px;
     padding-left: 8px;
     padding-right: 8px;
   }
 
   .paper-nav__links a {
-    padding: 0 2px;
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 399.98px) {
+  .paper-nav__links--four {
+    --paper-bar-pad: 2px;
+    column-gap: 6px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .paper-nav__links--four a {
     font-size: 0.82rem;
   }
 }
@@ -3410,13 +3462,6 @@ main:focus {
   border-color: var(--paper-retry-ink);
 }
 
-/* The phone's fixed bottom menu must not cover the box or Save when the
-   keyboard moves to them */
-.paper-review__owner-box,
-.paper-review__owner-ceiling button {
-  scroll-margin-bottom: 96px;
-}
-
 .paper-review__switch--paused {
   background: var(--paper-turn-bg);
   box-shadow: 0 4px 0 var(--paper-turn-edge);
@@ -5681,15 +5726,6 @@ html.paper-film-open {
   margin-top: 14px;
 }
 
-/* The keyboard is sent to these buttons after a press: none may land under
-   the bar of links fixed to a phone's foot */
-.paper-kids__wait .paper-btn,
-.paper-kids__ask .paper-btn,
-.paper-kids__remove .paper-btn,
-.paper-kids__leaving .paper-btn {
-  scroll-margin-bottom: 96px;
-}
-
 /* "Remove" sits apart, at the foot of a kid's card */
 .paper-kids__remove {
   padding-top: 12px;
@@ -6389,14 +6425,6 @@ html.paper-film-open {
   color: var(--paper-ink);
   font-weight: 800;
   text-decoration: underline;
-}
-
-/* On a phone the fixed bottom menu must not cover a part's button that the
-   keyboard has just moved to */
-@media (max-width: 767.98px) {
-  html:has(.paper-privacy) {
-    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
-  }
 }
 
 /* Paper holds the whole page: every part prints, open or shut */
