@@ -79,6 +79,22 @@ below.
 | No decision Scribbles makes changes | Only the report file and its test change | |
 | Backend tests pass | `npx vitest run` | |
 
+## Build check
+
+- `classWeekReport.ts`:
+  - `workerGaps(from, to, sentences)` reads only the class week's lines;
+  - a line still waiting only on the big helper (every `need` is "hosted")
+    isn't a gap;
+  - the comment and the report line now say "Class sentences waiting over
+    30 min with no worker answer", with no "did the alert email you?".
+- `classWeekReport.test.ts`: 11 tests (8 before).
+  - New: another test's waiting lines don't make a gap; its answers don't
+    hide one; a second try waiting counts; a big-helper-only wait doesn't
+    count, while a line owed a local answer does; the report's new wording.
+  - The second-try case passed before too, since every line counted then.
+- All 2,872 backend tests pass; the typecheck is clean. No other file used
+  the old wording.
+
 ## Tools
 
 Defaults (Big): Audit A, then the owner's OK; tests first; Audit C at high.
@@ -95,4 +111,4 @@ no with the plan OK.
 ## The owner's OKs
 
 - Start: "Start item 1" (Dec 13), item 1 of `tasks/after-week-plan.md`.
-- Plan:
+- Plan: "OK plan, no scan" (Dec 13). Security scan: no (the owner).

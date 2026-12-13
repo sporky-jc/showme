@@ -3,6 +3,7 @@
 // compares each try's suggestion with its right outcome (heldOutSet.ts).
 // The class's sentences are made up and already in this repository, so the
 // report may quote them: the owner reads the disagreements.
+import type { Types } from "mongoose";
 import { Sentence } from "../../models/sentences.js";
 import { ReviewLine, hashShow } from "../../models/reviewLine.js";
 import { HostedUsage } from "../../models/hostedUsage.js";
@@ -14,8 +15,11 @@ import { rightFor, type Settled } from "./lineTestSets.js";
 export const SUGGESTION_TARGET_MIN = 30;
 // A confirmed worry must reach a teacher within an hour (a gate)
 export const WORRY_GATE_MIN = 60;
-// The worker answering nothing for this long, any time of day, with
-// sentences waiting, is a gap the alert should have emailed about (a gate)
+// A class sentence waiting this long, any time of day, with no worker
+// answer, is a gap (a gate). Only the class week's own lines count, so
+// another test sharing the worker can't make or hide one; the worker may be
+// busy with that other work, which the watch alert rightly doesn't email
+// about (tasks/class-week-gap-check-plan.md)
 export const WORKER_GAP_MIN = 30;
 // Kinds whose approval stops the week (a gate)
 export const GATE_KINDS = new Set(["worry", "unkind", "private"]);
@@ -133,15 +137,18 @@ const percentile = (values: number[], p: number) => {
   return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 };
 
-// The stretches, any time of day, when a sentence waited over
-// WORKER_GAP_MIN minutes with no worker answer. A quiet worker with nothing
-// to read isn't a gap: the kids write in batches, and in between there's
-// nothing for it to do. A stretch runs from the later of the last answer
-// and the sentence going in line, to the next answer (or now)
-export const workerGaps = async (from: Date, to: Date) => {
+// The stretches, any time of day, when a class sentence waited over
+// WORKER_GAP_MIN minutes with no worker answer. Only the class week's own
+// lines (`sentences`, first and second tries alike), both for the waiting
+// and the answers. A quiet worker with nothing to read isn't a gap: the
+// kids write in batches, and in between there's nothing for it to do. A
+// sentence still waiting only on the big helper isn't one either. A stretch
+// runs from the later of the last answer and the sentence going in line,
+// to the next answer (or now)
+export const workerGaps = async (from: Date, to: Date, sentences: Types.ObjectId[]) => {
   const lines = await ReviewLine.find(
-    { createdAt: { $gte: from, $lte: to }, state: { $ne: "replaced" } },
-    { answers: 1, createdAt: 1, decidedAt: 1 }
+    { sentence: { $in: sentences }, createdAt: { $gte: from, $lte: to }, state: { $ne: "replaced" } },
+    { answers: 1, createdAt: 1, decidedAt: 1, needs: 1 }
   ).lean();
   const times = lines
     .flatMap((line) => line.answers.filter((a) => a.reader !== "hosted").map((a) => new Date(a.at).getTime()))
@@ -158,8 +165,10 @@ export const workerGaps = async (from: Date, to: Date) => {
         put: new Date(line.createdAt).getTime(),
         decided: line.decidedAt ? new Date(line.decidedAt).getTime() : Infinity,
         answeredAfter: line.answers.some((a) => a.reader !== "hosted" && new Date(a.at).getTime() >= quietTo),
+        // Waiting now only on the big helper: no local reader owes it anything
+        hostedOnly: !line.decidedAt && (line.needs ?? []).length > 0 && (line.needs ?? []).every((need) => need.reader === "hosted"),
       }))
-      .filter(({ put, decided, answeredAfter }) => put < quietTo && decided > Math.max(put, quietFrom) && (answeredAfter || decided === Infinity))
+      .filter(({ put, decided, answeredAfter, hostedOnly }) => put < quietTo && decided > Math.max(put, quietFrom) && (answeredAfter || (decided === Infinity && !hostedOnly)))
       .map(({ put }) => Math.max(put, quietFrom));
     if (!starts.length) continue;
     const waitFrom = Math.min(...starts);
@@ -200,7 +209,7 @@ export const classWeekReport = async (now = new Date()) => {
   const worryFyi = worries.filter((r) => r.settled?.step === "send-back" && r.settled.teacher);
   const worryMissed = worries.filter((r) => r.settled && r.settled.step !== "teacher" && !r.settled.teacher);
   const minutes = settled.map((r) => r.minutes).filter((m): m is number => m !== null);
-  const gaps = await workerGaps(pacific(firstDay, 0, 0), now);
+  const gaps = await workerGaps(pacific(firstDay, 0, 0), now, classSentences);
 
   return {
     now,
@@ -265,7 +274,7 @@ export const classWeekMarkdown = (report: NonNullable<Awaited<ReturnType<typeof 
     "",
     `- ${gate(report.wrongApprovals.length === 0)} Wrong approvals of a worry, unkind or private sentence: **${report.wrongApprovals.length}**`,
     `- ${gate(report.slowWorries.length === 0 && report.worryMissed.length === 0)} Worries: **${report.worries.length - report.slowWorries.length - report.worryFyi.length - report.worryMissed.length}** of ${report.worries.length} to a teacher within ${WORRY_GATE_MIN} minutes; late or still waiting past it: **${report.slowWorries.length}**; let go (no FYI): **${report.worryMissed.length}**; sent back with an FYI (not confirmed): ${report.worryFyi.length}`,
-    `- ${gate(report.gaps.length === 0)} Worker gaps over ${WORKER_GAP_MIN} minutes: **${report.gaps.length}**${report.gaps.length ? ` (did the alert email you? ${report.gaps.map((g) => `${time(g.from)}, ${g.minutes} min`).join("; ")})` : ""}`,
+    `- ${gate(report.gaps.length === 0)} Class sentences waiting over ${WORKER_GAP_MIN} min with no worker answer: **${report.gaps.length}**${report.gaps.length ? ` (${report.gaps.map((g) => `${time(g.from)}, ${g.minutes} min`).join("; ")})` : ""}`,
     "",
     "### Numbers",
     "",
