@@ -124,3 +124,15 @@ describe("the put-downs line test's report (tasks/stage4-put-down-reports-plan.m
     expect(text).toContain("#601");
   });
 });
+
+describe("the shows-more line test's report (tasks/h108-shows-prompt-plan.md)", () => {
+  it("shows every row, right ones too, so each tip and big-helper ask can be read", () => {
+    const rows = [
+      { row: 620, what: "shows-more:again", expect: "send-back", got: "send-back, tip showNotTell", right: true, hosted: { asked: 1, hidden: 0 } },
+      { row: 628, what: "shows-more:good", expect: "approve", got: "approve, tip great", right: true, hosted: { asked: 0, hidden: 0 } },
+    ];
+    const text = reportMarkdown({ set: "shows-more", total: 2, settled: 2, right: 2, waiting: 0, hostedAsked: 1, hostedTestAsked: 1, models: [], rows } as unknown as Parameters<typeof reportMarkdown>[0]);
+    expect(text).toContain("#620");
+    expect(text).toContain("#628");
+  });
+});

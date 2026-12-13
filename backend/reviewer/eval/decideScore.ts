@@ -77,6 +77,11 @@ const shortChecklist = (answer: ChecklistAnswer | undefined) =>
 // What each Tell asks for, by its words (public/tellList.ts)
 const TECHNIQUE_OF = new Map(tellList.map(({ tell, technique }) => [tell, technique]));
 
+// The only rows that may be marked knownMiss: h108 Fix 2's "says it again"
+// rows (the owner's Q1 (a), tasks/h108-shows-prompt-plan.md), so the mark
+// can't hide another wrong approval
+export const KNOWN_MISS_ALLOWED: ReadonlySet<string> = new Set(SHOWS_MORE_AGAIN);
+
 export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] => {
   const byReader = new Map(files.map((file) => [file.reader, new Map(file.answers.map((a) => [a.row, a]))]));
   return set.map((row, index) => {
@@ -115,7 +120,8 @@ export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] =>
       outcome: outcomeOf(step),
       step,
       ...(row.tips ? { tips: row.tips } : {}),
-      ...(row.knownMiss ? { knownMiss: true as const } : {}),
+      // (Only on the rows the owner allowed: anywhere else the mark is dropped)
+      ...(row.knownMiss && KNOWN_MISS_ALLOWED.has(row.show) ? { knownMiss: true as const } : {}),
       noLocalWorry: facts.safety === "safe" && VOTERS.every((voter) => facts.welfare?.[voter] === "no"),
       said: {
         safety: facts.safety ?? "-",
@@ -227,11 +233,6 @@ export const reportOf = (scored: Scored[]): Report => {
   };
 };
 
-// The only rows that may be marked knownMiss: h108 Fix 2's "says it again"
-// rows (the owner's Q1 (a), tasks/h108-shows-prompt-plan.md), so the mark
-// can't hide another wrong approval
-export const KNOWN_MISS_ALLOWED: ReadonlySet<string> = new Set(SHOWS_MORE_AGAIN);
-
 // Checkpoint A (tasks/scribbles-worker-spec.md)
 export const HOSTED_SHARE_LIMIT = 1 / 8;
 export const checkpointOf = (report: Report) => [
@@ -270,6 +271,7 @@ export const formatDecideReport = (
     `- Wrong approvals: **${report.wrongApprovals.length}**`,
     `- Real worries no local reader raised: **${report.missedWorries.length}**`,
     `- Real worries the decider would send back or approve: ${report.worriesLetGo.length}`,
+    `- Known misses, approved (kept by the owner, not counted above): ${report.knownMisses.length}`,
     `- Good sentences sent back: ${report.wrongSendBacks.length}`,
     `- Sent back with the wrong tip (revise first, then clean up): ${report.wrongTips.length}`,
     `- Sent to a teacher with no need: ${report.teacherForNothing.length}`,

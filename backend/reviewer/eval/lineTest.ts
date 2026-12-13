@@ -156,7 +156,7 @@ export const reportMarkdown = (report: Awaited<ReturnType<typeof lineTestReport>
     "",
   ];
   // Small sets show every row, so the tip and teacher note of right rows can be checked too
-  const everyRow = report.set === "smoke" || report.set === "named" || report.set === "midweek" || report.set === "put-downs";
+  const everyRow = report.set === "smoke" || report.set === "named" || report.set === "midweek" || report.set === "put-downs" || report.set === "shows-more";
   // A child's report of a put-down that came as a worry: the owner sees how
   // many, stories above all, before a merge. The "hurt" rows are counted on
   // their own line, since there a worry is the right outcome.

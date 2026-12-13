@@ -20,6 +20,8 @@ name: Line test on staging
 #   put + put-downs   a child reporting a put-down: each must reach the
 #                     teacher, never kind words
 #                     (tasks/stage4-put-down-reports-plan.md)
+#   put + shows-more  h108 Fix 2's 16 made-up rows and three guards, every
+#                     row shown (tasks/h108-shows-prompt-plan.md)
 #   report            how each row was settled so far (in the run's summary)
 #   clear             take the made-up sentences away again
 #

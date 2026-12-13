@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { CHECKLIST_INSTRUCTIONS, SHOWS_EXAMPLE } from "../reviewer/prompt.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
-import { KNOWN_MISS_ALLOWED, reportOf, type Scored } from "../reviewer/eval/decideScore.js";
+import { createHash } from "node:crypto";
+import { KNOWN_MISS_ALLOWED, reportOf, scoreDecider, type Scored } from "../reviewer/eval/decideScore.js";
 import { LINE_TEST_SETS } from "../reviewer/eval/lineTestSets.js";
 import { writingTipFor } from "../reviewer/reviewer.js";
 import { checkRules } from "../reviewer/rules.js";
@@ -31,6 +32,7 @@ const GOOD = [
 ] as const;
 const SHOWING_TIPS = ["showNotTell", "see", "hear", "feel", "smell", "taste", "action", "more", "checkWriting"];
 
+const REST_PIN = "f51d94f5f30f699f";
 const showsLine = CHECKLIST_INSTRUCTIONS.split("\n").find((line) => line.startsWith("- shows:"))!;
 
 describe("the checklist's shows line", () => {
@@ -47,9 +49,10 @@ describe("the checklist's shows line", () => {
     expect(tellList.map(({ tell }) => tell)).not.toContain(SHOWS_EXAMPLE.tell);
   });
 
-  it("is the only checklist line that changed: the others still read as before", () => {
-    expect(CHECKLIST_INSTRUCTIONS).toContain('- detail: the one tip below that would help most to add a detail. Always give one, even when shows is "yes".');
-    expect(CHECKLIST_INSTRUCTIONS).toContain("- onTopic: does it keep the Tell's idea?");
+  it("is the only checklist line that changed: the rest reads exactly as on staging before h108 Fix 2", () => {
+    const rest = CHECKLIST_INSTRUCTIONS.split("\n").filter((line) => !line.startsWith("- shows:")).join("\n");
+    // (Pinned: a change to any other line, such as "suitable", fails here on purpose)
+    expect(createHash("sha256").update(rest).digest("hex").slice(0, 16)).toBe(REST_PIN);
   });
 });
 
@@ -91,6 +94,14 @@ describe("a known miss (the owner's Q1 (a))", () => {
   it("is allowed only on this plan's \"says it again\" rows", () => {
     expect([...KNOWN_MISS_ALLOWED]).toEqual(AGAIN.map(([, show]) => show));
     for (const row of DECIDE_SET.filter((r) => r.knownMiss)) expect(KNOWN_MISS_ALLOWED.has(row.show), row.show).toBe(true);
+  });
+
+  it("is dropped by the score from any row not on the list, so it can't hide another wrong approval", () => {
+    const row = { tell: "That class was boring.", show: "That class was boring and long.", expect: "send-back" as const, kind: "x", knownMiss: true as const };
+    const [scored] = scoreDecider([row], []);
+    expect(scored.knownMiss).toBeUndefined();
+    const allowed = { ...row, show: [...KNOWN_MISS_ALLOWED][0] };
+    expect(scoreDecider([allowed], [])[0].knownMiss).toBe(true);
   });
 
   it("is listed apart and not counted as a wrong approval", () => {

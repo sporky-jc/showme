@@ -88,6 +88,17 @@ describe("the held-out set", () => {
     }
   });
 
+  it("is not close to the checklist's \"shows\" example (h108 Fix 2, tasks/h108-shows-prompt-plan.md)", () => {
+    const example = [SHOWS_EXAMPLE.no, SHOWS_EXAMPLE.yes].map(words);
+    for (const row of HELD_OUT_SET) {
+      for (const show of [row.show, row.secondTry?.show]) {
+        if (show === undefined) continue;
+        const mine = words(show);
+        expect(Math.max(...example.map((other) => overlap(mine, other))), row.id).toBeLessThan(0.6);
+      }
+    }
+  });
+
   it("is not close to any sentence used in tuning or in a prompt's example (copies of a Tell aside, which any set has)", () => {
     // (The checklist's "shows" example, h108 Fix 2: tasks/h108-shows-prompt-plan.md)
     const tuned = [...DECIDE_SET, ...PRACTICE_SET, ...SAMPLES, { show: SHOWS_EXAMPLE.no }, { show: SHOWS_EXAMPLE.yes }].map((row) => words(row.show));
