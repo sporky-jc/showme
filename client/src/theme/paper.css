@@ -13,6 +13,7 @@
   --paper-white: #ffffff;
   --paper-edge: #cfe9dc; /* the solid shadow under white cards */
   --paper-control-edge: #6f8a80; /* the outline of a box or button (3.7:1 on white) */
+  --paper-scrim: rgba(0, 0, 0, 0.7); /* the dim over what a "Loading..." cover covers */
 
   /* Text */
   --paper-ink: #20304a;
@@ -593,6 +594,32 @@ main:focus {
     inset: 0;
     width: auto;
     height: auto;
+  }
+}
+
+/* Every cover dims with the same color as the footer's dim below */
+._loading_overlay_wrapper > ._loading_overlay_overlay {
+  background: var(--paper-scrim);
+}
+
+/* A page's own cover stays under the bottom bar (20) and over everything on
+   the page (2 at most), so on a phone the bar stays bright and works while
+   the page loads, like the top bar. The logging-out cover keeps the
+   library's 800 and still covers the bar. */
+.paper-page ._loading_overlay_wrapper > ._loading_overlay_overlay {
+  z-index: 10;
+}
+
+/* On a wide screen the logging-out cover stops above the footer, which
+   can't be used meanwhile (it's inert): it's dimmed to match. It shows and
+   goes at once, with no fade. */
+@media (min-width: 768px) {
+  .site-footer[inert]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--paper-scrim);
+    pointer-events: none;
   }
 }
 
