@@ -232,6 +232,16 @@ No code changes in Part 1.
   - cancelled: create;
   - success with one open: comment and close.
 
+## After merge (Part 2)
+
+- #432 merged Dec 12 (c9a1200). The hand run on `staging` (run 49047328463,
+  account test, part both, 72 asks): "Bars" all ✅. Hurt 37 of 37; seen
+  teasing 13 of 14 (not: #39); fresh teasing 10 of 10; not asked 0 of 62. The
+  `report` job was skipped, as it should be for a hand run. The first monthly
+  run is Jan 3, 2027.
+- Part 1, the checklist (`docs/model-change-checklist.md`), follows in its
+  own pull request.
+
 ## Tools
 
 Defaults. Part 1 (Tiny): no audits needed; Audit A checks its facts anyway
