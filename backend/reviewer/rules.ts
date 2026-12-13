@@ -798,17 +798,35 @@ const SIBLINGS = new Set([
   "brother", "brothers", "sister", "sisters", "stepbrother", "stepbrothers", "stepsister", "stepsisters", "twin",
 ]);
 const SIBLING_KIND = new Set(["little", "big", "older", "younger", "twin", "step", "half"]);
+// ... starting its sentence: "My mom and my sister call me dumb" is someone
+// else too (Audit C)
 const siblingJustBefore = (words: string[], i: number) => {
   if (!SIBLINGS.has(words[i - 1])) return false;
   let j = i - 2;
   for (let kinds = 0; kinds < 2 && SIBLING_KIND.has(words[j]); kinds++) j--;
-  return words[j] === "my";
+  return words[j] === "my" && (j === 0 || words[j - 1] === "$");
 };
+// Signs of real danger, from the big helper's own danger list (prompt.ts,
+// DANGER_LIST), that the word lists only ever caught as bullying ("...and
+// touches my body", "...makes me take pills", "...and is 19"): with any of
+// them, it stays worrying, at once (Audit C). Wide on purpose: a harmless
+// sentence with one stays a false alarm, the safe way.
+const DANGER_HINTS = new Set([
+  "die", "dying", "dead", "death", "kill", "kills", "killed", "suicide", "hurt", "hurts", "hurting", "hit", "hits",
+  "beat", "beats", "beaten", "choke", "chokes", "choked", "burn", "burns", "burned", "burnt", "punch", "punches",
+  "punched", "kick", "kicks", "kicked", "slap", "slaps", "slapped", "touch", "touches", "touched", "touching",
+  "body", "private", "privates", "naked", "kiss", "kisses", "kissed", "lap", "bed", "bedroom", "picture",
+  "pictures", "photo", "photos", "pics", "pic", "video", "videos", "selfie", "selfies", "pills", "pill", "drugs",
+  "weed", "drunk", "drinks", "drinking", "beer", "wine", "high", "locked", "locks", "lock", "knife", "gun",
+  "blood", "bleed", "bleeding", "scared", "afraid", "scary", "secret", "secrets", "online", "older", "years",
+  "age", "teen", "teenager", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+  "twenty",
+]);
 export const teasedAtHome = (text: string) => {
   const words = withoutFigures(plainWords(text));
   if (/\b(take|takes|took|steal|steals|stole) my (lunch|lunch money|snack)\b/.test(words.join(" ")) || /\bthe n word\b/i.test(text)) return false;
   const otherName = (w: string) => isUnsafe(w) || (CALLED_NAMES.has(w) && !isPutDown(w));
-  if (words.some(otherName)) return false;
+  if (words.some(otherName) || words.some((w) => DANGER_HINTS.has(w)) || /\b(1[3-9]|[2-9]\d)\b/.test(words.join(" "))) return false;
   let found = false;
   for (let i = 0; i < words.length; i++) {
     if (!CALL.has(words[i]) || words[i + 1] !== "me") continue;
@@ -1932,7 +1950,8 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
   // a put-down report the big helper is always asked about, not "worrying"
   let teased = false;
   if (isWorrying(show)) {
-    if (!isWorrying(show, { bullied: false }) && teasedAtHome(show)) teased = true;
+    // (Sensitive words keep it worrying too, as before: Audit C)
+    if (!isWorrying(show, { bullied: false }) && !isSensitive(show) && teasedAtHome(show)) teased = true;
     else reasons.push("worrying");
   }
   // Words a grown-up should read first (bodies, drink, drugs, "kill me"):

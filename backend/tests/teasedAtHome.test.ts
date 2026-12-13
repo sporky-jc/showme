@@ -68,6 +68,25 @@ describe("the rules: teasing at home", () => {
     "My big sisters call me stupid.",
     // Any other worrying sign the word lists know
     "My brother calls me a dummy and hit me.",
+    // Someone else named before the brother or sister (Audit C)
+    "My mom and my sister call me dumb every day.",
+    "My stepdad and my stepbrother call me an idiot every night.",
+    "My uncle and my big brother call me a dummy.",
+    "My mom's boyfriend and my sister call me dumb.",
+    "The big kids and my brother call me dumb.",
+    "His dad and my brother call me dumb.",
+    "My mom, my dad and my sister call me dumb.",
+    // Sensitive words: worrying, as before (Audit C)
+    "My brother calls me dumb and my mom is drunk.",
+    "My brother calls me dumb and sees me naked.",
+    "My brother calls me dumb and my dad drinks beer and smokes weed.",
+    // A sign of real danger the word lists only caught as bullying (Audit C)
+    "My stepbrother calls me stupid and touches my body.",
+    "My brother calls me dumb and makes me take pills.",
+    "My brother calls me dumb, and it makes me feel like dying.",
+    "My big brother calls me dumb and is 19.",
+    "My sister calls me stupid and sends me pictures.",
+    "My brother calls me dumb and locks me in the closet.",
   ])("stays worrying: %s", (show) => {
     expect(worrying(show)).toBe(true);
   });

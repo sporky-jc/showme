@@ -156,7 +156,7 @@ export interface Facts {
 }
 
 export type TeacherBecause =
-  | "worrying-words" // an explicit worrying phrase (step 1): no AI read it
+  | "worrying-words" // an explicit worrying phrase (step 1): no AI read it; or a brother or sister's put-down word the big helper couldn't answer about in time
   | "too-long" // the rules couldn't read it at all (no longer decided: sent back now; kept for older records)
   | "worry" // both local models, or the hosted model, saw a worry
   | "worry-not-checked" // a split worry the hosted model couldn't be asked about (no longer decided: sent back now; kept for older records)
@@ -375,7 +375,8 @@ const decideSteps = (given: Facts): Step => {
   // teacher now, as before. Only the big helper's "no" to its put-down
   // question, asked every time, makes it a put-down report (the owner's
   // choice, design B: tasks/word-list-false-alarms-plan.md).
-  const teased = rules.outcome === "hold" && rules.teasedAtHome === true;
+  // (Only with the put-down report that always reaches the teacher)
+  const teased = rules.outcome === "hold" && rules.teasedAtHome === true && reasons.includes("put-down-report");
   if (teased && READERS.some((reader) => (failedTries[reader] ?? 0) >= MAX_FAILED_TRIES)) {
     return { step: "teacher", because: "worrying-words" };
   }

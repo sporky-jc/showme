@@ -230,7 +230,7 @@ What changed:
 
 ## Build check
 
-- `backend/tests/teasedAtHome.test.ts`, 42 tests:
+- `backend/tests/teasedAtHome.test.ts`, 59 tests (43, then 16 from Audit C):
   - 11 sentences that soften, including step, half and twin, and a quiet
     sign (the big helper's to see);
   - 22 that stay worrying: peers, "they", friends, cousins, mom, Grandpa,
@@ -267,6 +267,7 @@ What changed:
 |---|---|---|---|
 | A1 | plan audit | 6 important (the plan said other rules still hold a sibling plus "now I stay in my room", but only `bulliedMe` does; a block list of harsh names missed racist names like "monkey"; "baby" can be a grooming pet name and cousins can be adults; a harsh name past the 4-word window; two "call me"s with one peer; the saved-answers score can't see "worrying" rows), 5 nits (soften only the put-down words, ponytail; `WORRYING_PHRASES` still hold some; step and half siblings, not `isFamily`, boyfriends; "keeps calls me" left out; the jobs table), 1 older (some quiet signs sit outside the word lists today) | Rewritten: only the put-down words soften (no harsh list, no new reason: these are already put-down reports); a quiet-sign guard; no other name anywhere in the sentence; each "call me" judged on its own; the family list spelled out, not `isFamily`; the score run live; rows appended; `WORRYING_PHRASES` named as meant; the table added. "Monkey", "baby" and Grandpa stay false alarms, said plainly |
 | A2 | fixes check | 1 important (the quiet-sign list missed 7 kinds the put-down question lists: not talking to anyone, skipping dinner, not wanting to wake up, giving things away, sleeping somewhere else, a parent who drinks and gets scary, believing the put-down), 3 nits (the guard keeps many harmless sentences urgent; "baby brother" vs "baby" on the name list, everyday words on that list, and the put-down words must be left out of it; cousins can be adults) | Stems added for all 7; and design B offered (always ask the big helper, no list), recommended, as call (iii); the harmless ones named as staying false alarms; "baby" dropped from the family pattern, the name list's scope said; cousins made a call |
+| C1 | code review (high) | 3 important (someone else named before the brother or sister with "and" softened it: "My mom and my sister call me dumb"; sensitive words rode along: "...and my mom is drunk" lost its "worrying-words"; signs of real danger only bullying ever caught now rested on the four readers: "...touches my body", "...makes me take pills", "...is 19"), 3 nits (the urgent label says no AI read it; the flag without a put-down report wouldn't be wrapped; many ways of writing it stay false alarms) | The caller must start its sentence; sensitive words keep it worrying; a `DANGER_HINTS` guard from the big helper's own danger list, plus ages 13 and up in digits, keeps it worrying at once (wide on purpose, the safe way); the label comment fixed; the decider needs the put-down report too; 16 new "stays worrying" tests; the rules diff still 0 of 1,264. The false alarms that stay ("my lil sister", "my brother and sister", "always calls me", "10 out of 20") go in the pull request |
 
 ## The owner's OKs
 
