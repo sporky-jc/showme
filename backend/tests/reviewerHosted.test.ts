@@ -434,15 +434,37 @@ describe("the line test's own account", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("is only on staging's practice database, with both of the sense account's settings, and never on a Sunday (UTC)", () => {
+  it("is the test account (tasks/line-test-account-plan.md): only on staging's practice database, with both of its settings", () => {
     const monday = new Date("2026-12-07T20:00:00Z");
-    const sunday = new Date("2026-12-06T20:00:00Z");
-    const env = { DATABASE_NAME: "ShowME-dev", CLOUDFLARE_SENSE_ACCOUNT_ID: "a".repeat(32), CLOUDFLARE_SENSE_AI_TOKEN: "token" };
-    expect(lineTestAccount(env, monday)).toEqual({ accountId: "a".repeat(32), token: "token" });
-    expect(lineTestAccount(env, sunday)).toBeNull();
+    const env = { DATABASE_NAME: "ShowME-dev", CLOUDFLARE_TEST_ACCOUNT_ID: "t".repeat(32), CLOUDFLARE_TEST_AI_TOKEN: "token" };
+    expect(lineTestAccount(env, monday)).toEqual({ accountId: "t".repeat(32), token: "token" });
     expect(lineTestAccount({ ...env, DATABASE_NAME: undefined }, monday)).toBeNull();
     expect(lineTestAccount({ ...env, DATABASE_NAME: "ShowME" }, monday)).toBeNull();
-    expect(lineTestAccount({ ...env, CLOUDFLARE_SENSE_AI_TOKEN: undefined }, monday)).toBeNull();
+    expect(lineTestAccount({ ...env, CLOUDFLARE_TEST_AI_TOKEN: undefined }, monday)).toBeNull();
+    expect(lineTestAccount({ ...env, CLOUDFLARE_TEST_ACCOUNT_ID: undefined }, monday)).toBeNull();
+    // The sense account alone no longer starts it
+    expect(lineTestAccount({ DATABASE_NAME: "ShowME-dev", CLOUDFLARE_SENSE_ACCOUNT_ID: "s".repeat(32), CLOUDFLARE_SENSE_AI_TOKEN: "token" }, monday)).toBeNull();
+  });
+
+  it("never uses the test account when it's the main or the sense account by another name", () => {
+    const monday = new Date("2026-12-07T20:00:00Z");
+    const env = { DATABASE_NAME: "ShowME-dev", CLOUDFLARE_TEST_ACCOUNT_ID: "t".repeat(32), CLOUDFLARE_TEST_AI_TOKEN: "token" };
+    expect(lineTestAccount({ ...env, CLOUDFLARE_ACCOUNT_ID: "t".repeat(32) }, monday)).toBeNull();
+    expect(lineTestAccount({ ...env, CLOUDFLARE_SENSE_ACCOUNT_ID: "t".repeat(32) }, monday)).toBeNull();
+    expect(lineTestAccount({ ...env, CLOUDFLARE_ACCOUNT_ID: "m".repeat(32), CLOUDFLARE_SENSE_ACCOUNT_ID: "s".repeat(32) }, monday)).not.toBeNull();
+  });
+
+  it("asks on a Sunday now, but never on the 3rd (UTC), the monthly hurt check's day", () => {
+    const env = { DATABASE_NAME: "ShowME-dev", CLOUDFLARE_TEST_ACCOUNT_ID: "t".repeat(32), CLOUDFLARE_TEST_AI_TOKEN: "token" };
+    expect(lineTestAccount(env, new Date("2026-12-06T20:00:00Z"))).not.toBeNull();
+    expect(lineTestAccount(env, new Date("2027-01-03T00:00:00Z"))).toBeNull();
+    expect(lineTestAccount(env, new Date("2027-01-03T23:59:00Z"))).toBeNull();
+    expect(lineTestAccount(env, new Date("2027-01-02T23:59:00Z"))).not.toBeNull();
+  });
+
+  it("keeps the line test's caps: 30 asks a day, 3 a run", () => {
+    expect(HOSTED_TEST_PER_DAY).toBe(30);
+    expect(HOSTED_TEST_PER_RUN).toBe(3);
   });
 });
 

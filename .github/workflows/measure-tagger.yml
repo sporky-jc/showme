@@ -17,7 +17,7 @@ name: Measure the sense tagger
 # only the Workers AI permission), the one the tagger uses, so Scribbles'
 # free Neurons are never touched. Without both, the test account
 # (CLOUDFLARE_TEST_*, a separate account since Dec 12: the hurt-split check
-# uses it), else the main one.
+# and the line test use it), else the main one.
 #
 # Every week too (Sundays), so a model Cloudflare changes or retires can't
 # quietly make kids' highlights worse. Its verdict:
