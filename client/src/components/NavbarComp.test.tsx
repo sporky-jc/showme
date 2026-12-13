@@ -824,6 +824,19 @@ describe("the keyboard, when what it was on goes away", () => {
     expect(topSignIn()).not.toHaveFocus();
   });
 
+  it("stays put when a mouse press on the top bar's blank space closed the menu while one of its items had it", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    screen.getByRole("button", { name: "Log out" }).focus();
+    await userEvent.click(screen.getByRole("banner"));
+    expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
+    signOutHere(store);
+
+    expect(topSignIn()).toBeInTheDocument();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(topSignIn()).not.toHaveFocus();
+  });
+
   it("stays put when Tab took it from the bar into the page", async () => {
     const { store } = renderNav("/Gallery", maya);
     const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
@@ -1220,7 +1233,11 @@ describe("a kid's account menu", () => {
 
       // Test browsers have no modal dialog: its Escape is its "cancel" event
       if (how === "Escape") fireEvent(dialog, new Event("cancel", { cancelable: true }));
-      else await userEvent.click(within(dialog).getByRole("button", { name: "Not now" }));
+      else {
+        // By keyboard: a mouse user's keyboard place isn't moved
+        within(dialog).getByRole("button", { name: "Not now" }).focus();
+        await userEvent.keyboard("{Enter}");
+      }
 
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       await waitFor(() =>

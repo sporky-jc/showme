@@ -363,10 +363,10 @@ function NavbarComp() {
       const on = event.target as Element;
       lastFocus.current = on.matches?.(":focus-visible") ? { on, inBar: inBar(on) } : null;
     };
-    // A press anywhere else forgets it too (it can close the account menu
-    // while one of its items still has the keyboard)
+    // A press anywhere but on it forgets it too (a press can close the
+    // account menu while one of its items still has the keyboard)
     const pressed = (event: PointerEvent) => {
-      if (!inBar(event.target as Element)) lastFocus.current = null;
+      if (!lastFocus.current?.on.contains(event.target as Node)) lastFocus.current = null;
     };
     // The keyboard left it while it's still on the page (a mouse click on the
     // page, say): forget it. Checked a moment later, since the browser says
