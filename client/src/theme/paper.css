@@ -407,6 +407,22 @@ main:focus {
   outline-offset: 2px;
 }
 
+/* Focus rings sit up to 8px outside their control. When Tab brings in
+   something half hidden at the window's top or bottom, the browser scrolls
+   just enough to show its box, which cut the ring off: this leaves room for
+   all of it. Only what Tab reaches (things moved to from script, like the
+   Gallery's cards, keep tabindex -1 and behave as before). On a phone it
+   adds to the room the bottom bar keeps. */
+a[href],
+button,
+input,
+select,
+textarea,
+summary,
+[tabindex]:not([tabindex="-1"]) {
+  scroll-margin-block: 12px;
+}
+
 /* The copyright line on About, for phones (they have no footer) */
 .paper-about__copyright {
   display: none;
