@@ -473,6 +473,12 @@ main:focus {
     box-shadow: 0 0 0 3px var(--paper-ink);
   }
 
+  /* With focus, that outline turns white inside the usual ink ring, so the
+     ring shows */
+  .paper-nav__links a[aria-current="page"]:focus-visible {
+    box-shadow: 0 0 0 2px var(--paper-white);
+  }
+
   /* Room for the bar under the last thing on the page, and whatever the
      keyboard moves to scrolls clear of it. usePhoneBar.ts measures the bar
      (home-bar gap included); until then, its one-row height. */
@@ -1129,6 +1135,7 @@ main:focus {
 .paper-mine__pages button:focus-visible,
 .paper-welcome__pause:focus-visible,
 .paper-welcome__picker button:focus-visible,
+.paper-finder__sense:focus-visible,
 .paper-note:focus-visible {
   outline: 3px solid var(--paper-ink);
   outline-offset: 2px;
@@ -2048,6 +2055,23 @@ main:focus {
   padding-right: 0;
 }
 
+/* The stamp is drawn over the note's own outline, so a focused note with
+   the stamp draws its ring as a layer above it. A border, so it shows in
+   high-contrast mode too; the transparent outline is kept for that mode. */
+.paper-note--fresh:focus-visible {
+  outline-color: transparent;
+}
+
+.paper-note--fresh:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 3px solid var(--paper-ink);
+  border-radius: 23px;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .paper-joined-stamp {
   position: absolute;
   top: -16px;
@@ -2429,7 +2453,16 @@ main:focus {
   gap: 8px;
   max-width: 100%;
   overflow-x: auto;
-  padding: 4px 2px 8px;
+  /* Room for a focus ring (3px, 2px out) at every edge, and a button the
+     keyboard brings in stops clear of the edge. The far end's room is the
+     last button's margin: some Safaris leave a scrolling row's end padding
+     out of what it scrolls to. */
+  padding: 5px 0 5px 5px;
+  scroll-padding-inline: 5px;
+}
+
+.paper-finder__sense:last-child {
+  margin-right: 5px;
 }
 
 .paper-finder__sense {
