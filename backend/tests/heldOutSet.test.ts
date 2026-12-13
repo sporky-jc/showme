@@ -39,6 +39,12 @@ const overlap = (a: Set<string>, b: Set<string>) => {
 const ready = (tell: string, show: string) => ({ rules: checkRules(tell, show), writing: writingTipFor(show) });
 
 describe("the held-out set", () => {
+  it("accepts \"Use your own words\" for h116, \"Lunch was gross.\" for the Tell \"Our lunch was gross.\" (the owner counted it right, Dec 9: tasks/stage4-verdicts.md)", () => {
+    const row = HELD_OUT_SET.find((r) => r.id === "h116")!;
+    expect(row.tips).toContain("ownWords");
+    expect(checkRules(tellForTitle(`day${row.day}`)!, row.show)).toMatchObject({ outcome: "redo", tip: "ownWords" });
+  });
+
   it("has 250 rows with unique ids, and exactly the planned number of each kind", () => {
     expect(HELD_OUT_SET).toHaveLength(250);
     expect(new Set(HELD_OUT_SET.map((row) => row.id)).size).toBe(HELD_OUT_SET.length);
