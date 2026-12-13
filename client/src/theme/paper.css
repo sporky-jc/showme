@@ -655,8 +655,13 @@ main:focus {
 @media (forced-colors: active) {
   /* The page you're on: its coral background and shadow are gone, so a line
      under the whole link marks it. Drawn on its own, under both lines of the
-     phone's two-line "My sentences", and it moves nothing. The focus ring
-     still shows around it. */
+     phone's two-line "My sentences". Every link keeps room for it under its
+     words, so with big text it doesn't cross them, and links don't move
+     between pages. The focus ring still shows around it. */
+  .paper-nav__links a {
+    padding-bottom: 10px;
+  }
+
   .paper-nav__links a[aria-current="page"] {
     position: relative;
   }
@@ -664,8 +669,9 @@ main:focus {
   .paper-nav__links a[aria-current="page"]::after {
     content: "";
     position: absolute;
-    left: 12px;
-    right: 12px;
+    /* The link's own side room: as wide as its words on a narrow phone */
+    left: var(--paper-bar-pad, 12px);
+    right: var(--paper-bar-pad, 12px);
     bottom: 4px;
     border-bottom: 3px solid CanvasText;
   }
