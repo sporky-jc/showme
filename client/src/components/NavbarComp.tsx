@@ -347,6 +347,54 @@ function NavbarComp() {
     return () => clearTimeout(say);
   }, [justLeft]);
 
+  // When someone is signed out here (a 401 on any request, or the sign-in
+  // pop-up closing after "Let someone else write"), what had the keyboard can
+  // go away with them: the account button, its menu, the pop-up. The browser
+  // then drops the keyboard to the page's body; it goes to Sign in instead.
+  // `lastFocus` is what has the keyboard now, and whether it's in the top bar
+  // or the pop-up (asked now: once it's gone from the page, it can't be).
+  const topBar = useRef<HTMLElement>(null);
+  const lastFocus = useRef<{ on: Element; inBar: boolean } | null>(null);
+  useEffect(() => {
+    const inBar = (on: Element) => !!topBar.current?.contains(on) || !!on.closest?.(".paper-signin");
+    // Only what the keyboard moved to: a mouse user's click isn't kept, so
+    // nothing moves (or scrolls) for them later
+    const focusIn = (event: FocusEvent) => {
+      const on = event.target as Element;
+      lastFocus.current = on.matches?.(":focus-visible") ? { on, inBar: inBar(on) } : null;
+    };
+    // A press anywhere but on it forgets it too (a press can close the
+    // account menu while one of its items still has the keyboard)
+    const pressed = (event: PointerEvent) => {
+      if (!lastFocus.current?.on.contains(event.target as Node)) lastFocus.current = null;
+    };
+    // The keyboard left it while it's still on the page (a mouse click on the
+    // page, say): forget it. Checked a moment later, since the browser says
+    // an element that is being removed is still on the page.
+    const focusOut = (event: FocusEvent) => {
+      const off = event.target as Element;
+      setTimeout(() => {
+        if (off.isConnected && lastFocus.current?.on === off) lastFocus.current = null;
+      });
+    };
+    document.addEventListener("focusin", focusIn);
+    document.addEventListener("focusout", focusOut);
+    document.addEventListener("pointerdown", pressed, true);
+    return () => {
+      document.removeEventListener("focusin", focusIn);
+      document.removeEventListener("focusout", focusOut);
+      document.removeEventListener("pointerdown", pressed, true);
+    };
+  }, []);
+  // After someone is signed out or the pop-up closes (and after the pop-up
+  // gives the keyboard back to what opened it, when that's still here)
+  useEffect(() => {
+    const last = lastFocus.current;
+    if (document.activeElement !== document.body || !last?.inBar || last.on.isConnected) return;
+    // The keyboard was lost anyway: the page needn't scroll
+    signInButton.current?.focus({ preventScroll: true });
+  }, [signedIn, showLoginModal]);
+
   // "Loading" while a page's cover is up. Not just after logging out, while
   // the keyboard moves to Sign in: the page that was loading goes a moment
   // later, and "You're logged out." comes next.
@@ -461,7 +509,7 @@ function NavbarComp() {
           <a href="#main" className="paper-skip" onClick={skipToPage} inert={loading}>
             Skip the menu
           </a>
-          <header className="paper-nav">
+          <header className="paper-nav" ref={topBar}>
             {/* The cover's "Logging out..." is only seen: this says it for
                 screen readers, then that it's done. It says "Loading" while a
                 page's cover is up, and is empty the rest of the time. Not

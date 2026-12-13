@@ -753,6 +753,125 @@ describe("the account button", () => {
 // A page's "Loading..." cover is only seen: the top bar's status line says
 // "Loading" while one is up. "Logging out..." and "You're logged out." come
 // first, so a page loading then doesn't cut them off.
+// A 401 on any request signs the person out here (the 401 handler in
+// api/interceptors.ts): the account button goes away. If it had the
+// keyboard, the keyboard goes to Sign in, in its place, not to the page's body.
+describe("the keyboard, when what it was on goes away", () => {
+  const topSignIn = () => within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" });
+  const signOutHere = (store: { dispatch: (action: { type: string }) => unknown }) =>
+    act(() => {
+      store.dispatch({ type: "LOGOUT" });
+    });
+
+  it("goes to Sign in when the account button had it", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    screen.getByRole("button", { name: "Account: Maya Rivera" }).focus();
+    signOutHere(store);
+
+    await waitFor(() => expect(topSignIn()).toHaveFocus());
+  });
+
+  it("goes to Sign in when Log out had it, in the open menu", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    screen.getByRole("button", { name: "Log out" }).focus();
+    signOutHere(store);
+
+    await waitFor(() => expect(topSignIn()).toHaveFocus());
+  });
+
+  it("isn't left on the page's body when a main link had it", async () => {
+    const { store } = renderNav("/MySentences", maya);
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" }).focus();
+    signOutHere(store);
+
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(screen.getByRole("banner")).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it("isn't moved when the session ends before anyone touches anything", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    signOutHere(store);
+
+    expect(topSignIn()).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("stays put when a mouse click on the page took it off the account button first", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("main"));
+    // The menu closed; the keyboard is on the page's body, put there by the click
+    expect(document.body).toHaveFocus();
+    signOutHere(store);
+
+    expect(topSignIn()).toBeInTheDocument();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(topSignIn()).not.toHaveFocus();
+  });
+
+  it("stays put when a mouse click on the page closed the menu while one of its items had it", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    screen.getByRole("button", { name: "Log out" }).focus();
+    // The press closes the menu, so its item goes while it has the keyboard
+    await userEvent.click(screen.getByRole("main"));
+    expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
+    signOutHere(store);
+
+    expect(topSignIn()).toBeInTheDocument();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(topSignIn()).not.toHaveFocus();
+  });
+
+  it("stays put when a mouse press on the top bar's blank space closed the menu while one of its items had it", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    screen.getByRole("button", { name: "Log out" }).focus();
+    await userEvent.click(screen.getByRole("banner"));
+    expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
+    signOutHere(store);
+
+    expect(topSignIn()).toBeInTheDocument();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(topSignIn()).not.toHaveFocus();
+  });
+
+  it("stays put when Tab took it from the bar into the page", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
+    account.focus();
+    const out = document.createElement("button");
+    screen.getByRole("main").append(out);
+    out.focus();
+    signOutHere(store);
+
+    expect(out).toHaveFocus();
+    out.remove();
+  });
+
+  it("goes back to Sign in when the pop-up opened from Sign in closes, as before", async () => {
+    renderNav("/Gallery");
+    await userEvent.click(topSignIn());
+    await screen.findByRole("dialog");
+    await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(topSignIn()).toHaveFocus();
+  });
+
+  it("goes back to Join Us! when the pop-up opened from About closes, as before", async () => {
+    renderNav("/about");
+    const join = await screen.findByRole("link", { name: "Join Us!" });
+    await userEvent.click(join);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent(dialog, new Event("cancel", { cancelable: true })); // Escape
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(join).toHaveFocus();
+  });
+});
+
 describe("the status line while a page loads", () => {
   // The Gallery, with its sentences (and any Log out) held back until the
   // test answers
@@ -1032,6 +1151,15 @@ describe("a kid's account menu", () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
+    // Test browsers ignore inert: here, as in real ones, nothing under the
+    // logging-out cover can take the keyboard
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      if (!this.closest("[inert]")) focus.call(this, options);
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("shows the whole picked name and the kid's two choices, and no Log out", async () => {
@@ -1090,6 +1218,33 @@ describe("a kid's account menu", () => {
     expect(said.slice(said.indexOf("Logging out...") + 1)).not.toContain("Loading");
     expect(status()).toHaveTextContent(/^$/);
   });
+
+  it.each(["Not now", "Escape"])(
+    "puts the keyboard on Sign in when the pop-up after \"Let someone else write\" closes with %s",
+    async (how) => {
+      renderKid();
+      await openMenu();
+      await userEvent.click(screen.getByRole("button", { name: "Let someone else write" }));
+      const dialog = await screen.findByRole("dialog", { name: "Hi! Ready to write?" });
+      await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+      await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+      // Sign in was under the cover: the pop-up has nothing to give it back to
+      expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).not.toHaveFocus();
+
+      // Test browsers have no modal dialog: its Escape is its "cancel" event
+      if (how === "Escape") fireEvent(dialog, new Event("cancel", { cancelable: true }));
+      else {
+        // By keyboard: a mouse user's keyboard place isn't moved
+        within(dialog).getByRole("button", { name: "Not now" }).focus();
+        await userEvent.keyboard("{Enter}");
+      }
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() =>
+        expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toHaveFocus()
+      );
+    }
+  );
 
   it("\"Forget me on this computer\" asks first, and does nothing until the kid says so", async () => {
     const { sent, store } = renderKid();
