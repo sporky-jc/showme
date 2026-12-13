@@ -147,19 +147,23 @@ Three small things in `NavbarComp.tsx`, all about the same moment:
   little bits fly out of it. The bits land up to 7px past the screen's
   right edge at 320 and 390 (measured: the page scrolls sideways by 7px;
   QA Wolf saw the same). They fade out but stay where they landed.
-- Change: the page's box (`main.paper-page`) clips what sticks out sideways
-  (`overflow-x: clip`). It is always the full width of the window, so only
-  things past the screen's own edge are cut: the stamp, its glow and the
-  notes' focus rings sit well inside. Clipping only sideways keeps
-  everything above and below whole, and `clip` (unlike `hidden`) doesn't
-  make a scroll box, so sticky parts (the Write page's coach) still stick.
-  No `hidden` fallback: a browser without `clip` (Safari before 16) just
-  keeps today's look.
-- Not clipping at the list or the page's inner box: measured, the stamp
-  itself sticks out past the list, and at 1280 My sentences' box is 900px
-  wide, so its bits would be cut where they look fine today.
-- Screen: on phones and at 768, the last few pixels of the bits' flight are
-  cut at the screen's edge. Nothing else.
+- Measured frame by frame (slowed down): the stamp itself starts at 2.2
+  times its size and grows from its middle, so in its first frames it
+  reaches 23 to 38px past the screen's edge at 320 to 768. The bits stay
+  7px past after they fade (`both` keeps their last spot).
+- Change (owner's pick, Fix B, 13 December): the stamp's animation, not the
+  page. The stamp grows from its bottom right corner
+  (`transform-origin: 100% 100%`), so it never reaches right of where it
+  lands. The bits keep their first spot only (`backwards`), so after they
+  fade they go back inside the stamp. Under 960px wide, the bits that fly
+  right go 40px at most, not 46 and 50px (`--paper-bit-right`).
+- Not clipping (the first plan): `overflow-x: clip` on `main` also cut
+  real content when a 320px phone uses 200% text (the My sentences
+  heading, the Edit links, "See all my sentences", the Gallery's Newest
+  button), which today can still be reached by scrolling sideways.
+- Screen: the stamp drops in from a little up and to the left, and lands
+  3px further left and 4 to 5px lower (its tilt now turns on its corner); on screens under 960px the two right-hand bits fly 40px.
+  Nothing else (picture shown to the owner in chat).
 - Test: none in jsdom (layout); browser at 320, 390, 768 and 1280 on My
   sentences and Today with a just-joined sentence (the fake answers mark
   one sentence approved and `showme:seen-approved:<id>` as `[]`):
@@ -170,7 +174,7 @@ Three small things in `NavbarComp.tsx`, all about the same moment:
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Logging out still works three ways, and a failure still shows its alert | the log-out tests pass | Fix 1: yes (923 tests pass); Fix 2: yes (932 tests pass); Fix 3: #433's cover checks rerun on the built site: phone fill at 320 and 390, wide sizes unchanged, a tap 100 ms after a failure works |
+| Logging out still works three ways, and a failure still shows its alert | the log-out tests pass | Fix 1: yes (923 tests pass); Fix 2: yes (932 tests pass); Fix 3: #433's cover checks rerun on the built site: phone fill at 320 and 390, wide sizes unchanged, a tap 100 ms after a failure works; Fix 4: 932 tests pass (`npm run check`) |
 | "Logging out..." still read out by the status line | the #427 test's "Logging out..." part passes unchanged | Fix 2: yes, only its last line changed; browser: "Logging out..." during, at 390 and 1280 |
 | Nothing is inert or hidden when not logging out | tests: no `inert`, no `aria-hidden` on the cover's box or footer on a normal page | Fix 1: the footer test checks no `inert` when not told; browser: after log-out ends, Tab reaches the skip link again; Fix 2: `aria-hidden` only on the top bar's cover while it is up (test: a Gallery's own Loading cover has none) |
 | Footer layout on wide screens (at the window's bottom on a short page, #423) | browser at 1280 on a short page | Fix 1: footer bottom = window bottom (900) on My sentences |
@@ -178,13 +182,13 @@ Three small things in `NavbarComp.tsx`, all about the same moment:
 | Phones still hide the footer | browser at 390 | Fix 1: footer `display: none` at 320 and 390 |
 | The sign-in pop-up after "Let someone else write" still opens and takes the focus | the kid test passes; the focus move on failure only runs on failure | Fix 2: the kid test passes, and the status stays empty after it |
 | Spinners still spin without reduced motion | browser: animation names kept | Fix 3: motion on, the Gallery, startup and logging-out arcs keep their animations and the covers their 0.5 s fade |
-| The stamp still shows, and with reduced motion still just shows | browser at 390 and 1280, both motion settings | |
-| No sideways scroll anywhere | `scrollWidth <= clientWidth` at 320, 390, 768, 1280 on My sentences, Today, Gallery | |
-| The new rules survive the build | browser checks on `vite preview` | Fix 1: `.paper-footer__home` is in the built CSS; Show ME 81x44 at 768 and 1280 (4px each side for its ring); Fix 2: built site at 1280 and 390: cover `aria-hidden="true"`; "You're logged out." then empty after 10 s; after a failure the focus is on the account button with `aria-describedby="logout-failed"`; Fix 3: the wrapper rules are in the built CSS and `animation-duration` in `styles.css`; with reduced motion every arc is still (`animation-name: none`, dash 89 200) and every cover's `transition-duration` is 0 s; the startup loader is hidden at first and shown (opacity 1) at 0.6 s; while the Gallery's cover goes, a press in the page reaches the page |
+| The stamp still shows, and with reduced motion still just shows | browser at 390 and 1280, both motion settings | Fix 4: shows at 320, 390, 768 and 1280 on My sentences and Today, whole; with reduced motion at 390 and 1280 it just shows (no animation, no bits) |
+| No sideways scroll anywhere | `scrollWidth <= clientWidth` at 320, 390, 768, 1280 on My sentences, Today, Gallery | Fix 4: before, up to 23 to 38 px during the stamp at 320 to 768; after, 0 at every size on My sentences and Today (sampled every frame: the stamp at most 16px inside the edge, the bits at most 3px inside) |
+| The new rules survive the build | browser checks on `vite preview` | Fix 1: `.paper-footer__home` is in the built CSS; Show ME 81x44 at 768 and 1280 (4px each side for its ring); Fix 2: built site at 1280 and 390: cover `aria-hidden="true"`; "You're logged out." then empty after 10 s; after a failure the focus is on the account button with `aria-describedby="logout-failed"`; Fix 3: the wrapper rules are in the built CSS and `animation-duration` in `styles.css`; with reduced motion every arc is still (`animation-name: none`, dash 89 200) and every cover's `transition-duration` is 0 s; the startup loader is hidden at first and shown (opacity 1) at 0.6 s; while the Gallery's cover goes, a press in the page reaches the page; Fix 4: `transform-origin:100% 100%` and `--paper-bit-right` are in the built CSS |
 | One footer on the page | App test: exactly one contentinfo | Fix 1: yes; browser: one `footer` at 768 and 1280 |
 | Nobody hears "You're logged out." who didn't log out | test: a signed-out session check says nothing | Fix 2: test: a visitor's status line is empty; the line only follows a Log out or Forget me that worked |
-| Today's note focus ring, the stamp's landing and glow whole | browser at 390 and 1280 | |
-| The Write page's coach still sticks | browser at 1280 and 390, scrolled | |
+| Today's note focus ring, the stamp's landing and glow whole | browser at 390 and 1280 | Fix 4: stamp, glow and a Today focus ring whole at 320, 390, 768 and 1280 |
+| The Write page's coach still sticks | browser at 1280 and 390, scrolled | Fix 4: no layout rule changes; at 1280 it still sticks at 16 px; page heights the same as before on Write, My sentences, Today and Gallery |
 | QA Wolf names | no visible words change ("You're logged out." is only read out); flows run on each PR | |
 | Fix 1: Tab reaches nothing while logging out on wide screens | browser at 768 and 1280, slow log-out: four Tabs stay on the page body | Fix 1: yes |
 | The #423 footer layout with sign-up off and on | browser at 1280 on a short page | Fix 1: both at the bottom; label 251x56 (off), 331x56 (on) |
@@ -212,6 +216,7 @@ Three small things in `NavbarComp.tsx`, all about the same moment:
 | 1 | C: fix 1 code, and its built screens | 0 / 4 / 4 | Code review approved; accessibility audit found nothing important (footer out of reach and out of the screen reader tree while logging out, one footer, 44px targets, ring 13:1 on white). Nits taken: two comments said the cover lies over the footer (reworded); Show ME's ring sat on the text and Privacy's ring overlapped its "E" (4px side padding on Show ME). Nits left: the footer test only checks the prop (the cover tests check the real thing). Older, listed: the bright inert footer; focus falls to the page when log-out starts; Privacy's ring offset 2px vs Show ME's 0 |
 | 1 | C: fix 2 code, and its built screens | 0 / 4 / 3 | Code review approved (mutation checks: the cover, sign-in reset and redraw tests each fail without their code); accessibility audit found nothing important at 390 and 1280, student and kid ("Logging out..." once in Chromium's tree, no unnamed image; "You're logged out." then quiet; after a failure the focus and description are right and the alert is still a live alert; Escape and the menu still work). Nit taken: the unmount test now checks the 10-second wait itself is cleared (it fails without the clean-up). Nits left for the owner's screen reader check: the failure message may be read twice; whether "You're logged out." is heard during the move home (VoiceOver on iOS most of all). Nit left: `aria-hidden` rests on the library's class name (the test would catch a rename). Older, listed: focus lands on the page body after logging out; on a phone, Tab after the page wraps to the top before the bottom bar; an old failure alert can come back after a later sign-in |
 | 1 | C: fix 3 code, and its built screens | 0 / 2 / 1 | Code review approved (every cover's overlay is matched once, through its own wrapper; ours beat the library's one-class rules in any order; presses pass only while a cover leaves; the startup loader's 0 s animation shows it at 0.3 s). Accessibility audit found nothing important at 390 and 1280: with reduced motion nothing on the three loaders moves, up or leaving; the still arc reads as a loader (8:1); "Loading..." text 8.5:1; motion on is unchanged; no other animation runs on Today, Gallery, My sentences or Write. Nits taken: the build's keep-list comment now says every cover; the PR says presses pass through a leaving cover for everyone, not only with reduced motion. Older, listed: the Gallery's own cover doesn't dim the footer or the phone's bottom bar |
+| 1 | C: fix 4 code, and its built screens | 0 / 5 / 2 | First build clipped `main`; the accessibility audit found it cut real content at 320 with 200% text (important), so the owner picked Fix B (the stamp's animation) after a picture of both. Fix B: code review approved; accessibility audit found nothing important (0 px sideways at 320 to 1280, sampled every 10 ms; nothing clipped; reduced motion still; the stamp stays out of the screen reader tree). Nits taken: a comment on the corner rule; the 3 to 5px resting shift said in the plan and PR. Nits left: the bits stop 3px from the edge at 320 (no jsdom test can check layout; the browser check is in the PR); at 200% text the first 100 ms add a little width to a page that already scrolls sideways (staging added more); two bits land close together under 960px. Older, listed: the stamp's words spill out of its box at 200% text; the stamp covers the top right corner of a focused Today note's ring (as on staging) |
 
 ## The owner's OKs
 
