@@ -138,6 +138,8 @@ export interface Facts {
   // ... and is only about them: no "I", "me", "my", "we", "us" or "our"
   // (rules.ts, onlyAboutSomeoneNamed)
   onlyAboutSomeoneNamed?: boolean;
+  // The Show uses two of the Tell's own key words (rules.ts, usesTellWords)
+  usesTellWords?: boolean;
   // The narrower "is it real?" question, asked only when both local models
   // worried and nothing else was found (prompt.ts, REAL_RISK_INSTRUCTIONS)
   realRisk?: Partial<Record<Voter, "real" | "not-real">>;
@@ -553,6 +555,12 @@ const decideSteps = (given: Facts): Step => {
     // the Tell again ("I was super tired because I was so tired."), so the
     // tip is "show, don't tell" (the owner's choice)
     if (check === "onTopic" && checklist.shows === "no") return { step: "send-back", tip: "showNotTell", check: "shows" };
+    // Off topic by both models, but it uses two of the Tell's own words
+    // ("the class was loud and the teacher was mad"): it only tells, so the
+    // tip is "show, don't tell". Still counted as an onTopic send-back, so
+    // every count is as before, and it's always a send-back (Stage 4's
+    // h107: tasks/h107-tell-words-plan.md)
+    if (check === "onTopic" && facts.usesTellWords) return { step: "send-back", tip: "showNotTell", check: "onTopic" };
     if (check === "grammar" && second) {
       const revise = reviseFirst(second, facts, topicTie);
       if (revise) return revise;

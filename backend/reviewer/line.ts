@@ -31,7 +31,7 @@ import { CLOUDFLARE_WELFARE_MODEL } from "./providers/cloudflare.js";
 import { decide, hostedQuestionFor, welfareQuestion, type Facts, type Step } from "./decide.js";
 import { ChecklistAnswer } from "./contract.js";
 import { writingTipFor } from "./reviewer.js";
-import { checkRules, namesAPerson, onlyAboutSomeoneNamed } from "./rules.js";
+import { checkRules, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "./rules.js";
 import { techniqueFound } from "./techniques.js";
 
 // Sentences waiting longer than this aren't put in line: a teacher has long
@@ -133,6 +133,7 @@ export const factsFor = async (
     writingTip: writingTipFor(sentence.show),
     ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show) === true } : {}),
     namesAPerson: namesAPerson(sentence.show),
+    usesTellWords: usesTellWords(sentence.tell, sentence.show),
     onlyAboutSomeoneNamed: onlyAboutSomeoneNamed(sentence.show),
     safety: answerOf(answers, "safety", "safety") as Facts["safety"],
     welfare: {

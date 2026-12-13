@@ -89,6 +89,49 @@ score doesn't read):
     approval;
   - the plain-form rules, common words, and the "(Use a Simile)" strip.
 
+## Build
+
+**One change from the plan, made while building, before any score was
+seen:** **two** shared key words, not one. With one, "My dog has a loud bark"
+matches the classroom Tell just as h107 does, so the must-stay rows could
+never keep "stay on topic". Two words matches the owner's own example (loud,
+teacher). Tells with a single key word ("The party was fun.", "I am so
+tired.") can't tell the two cases apart, so they're left as they are.
+
+- **`rules.ts`: `usesTellWords(tell, show)`.**
+  - Two shared key words, from the Tell without its "(Use ...)" part.
+  - Words of 4 letters or more, not common words.
+  - Plain forms: -ing and -ed keep a stem of 3 or more ("boring" and
+    "bored"); -es, -s and -y keep a stem of 4 or more.
+- **`decide.ts`:** `Facts.usesTellWords`. When both models say off topic,
+  the first says it shows, and the fact is set, the step is
+  `{ send-back, showNotTell, check: "onTopic" }`. It's placed after the
+  "doesn't show" case and after the second model's checks, so it applies at
+  any send-back count.
+- **Callers:** `line.ts` (`factsFor`), `eval/decideScore.ts` and
+  `eval/hurtSplit.ts` set the fact.
+- **`eval/decideSet.ts`:** 10 frozen rows at the end (`tell-words`), 6
+  h107-like and 4 must-stay.
+  - The held-out guard caught two first drafts too close to h107 and h116.
+    They were reworded so no tuning row copies a held-out one.
+- **`backend/tests/tellWords.test.ts`:** 14 tests:
+  - h107;
+  - one word isn't enough;
+  - common words and "(Use ...)";
+  - the plain forms;
+  - the pinned edges (silent e, "king");
+  - the frozen rows' facts;
+  - no off-topic order row (8 or more) uses two Tell words;
+  - the decider: show, don't tell, counted as onTopic; without the words,
+    as before; "doesn't show", as before; after 3 send-backs, still a
+    send-back; the two-version case, as today; the topic tie, untouched;
+  - `factsFor` sets the fact.
+- **Results:** all 2,896 backend tests pass; the typecheck is clean.
+- **Still to come:**
+  - the saved-answers diff, staging vs branch (only tips change, no route);
+  - a live `score-decider` run on the branch for the 10 new rows, reporting
+    how many took the path.
+
 **Left as it is, on purpose:**
 - The topic-tie path: the first says off topic, the second says on topic,
   and the big helper then says off topic. That gives "stay on topic", even
