@@ -103,6 +103,16 @@ const renderNav = (route: string, user: object = {}, logOut: () => Outcome | Pro
     }
   );
 
+// What the logging-out cover lies over: the skip link, the logo, the main
+// links, the account button and the page
+const underTheCover = (account: string) => [
+  screen.getByRole("link", { name: "Skip the menu" }),
+  screen.getByRole("link", { name: "Show ME: home" }),
+  screen.getByRole("navigation", { name: "Main" }),
+  screen.getByRole("button", { name: account }),
+  screen.getByRole("main"),
+];
+
 const mainLinks = () =>
   within(screen.getByRole("navigation", { name: "Main" }))
     .getAllByRole("link")
@@ -308,6 +318,38 @@ describe("the account button", () => {
     expect(within(screen.getByRole("banner")).getByRole("status")).toHaveTextContent(/^$/);
   });
 
+  // Under the cover nothing can be reached: not with Tab, not with a press,
+  // not by a screen reader. The status line stays, so it can still speak.
+  it("puts everything under the cover out of reach while it works, then gives it back", async () => {
+    let answer: (o: Outcome) => void = () => {};
+    renderNav("/Gallery", maya, () => new Promise<Outcome>((done) => (answer = done)));
+    const parts = underTheCover("Account: Maya Rivera");
+    const status = within(screen.getByRole("banner")).getByRole("status");
+    for (const part of parts) expect(part.closest("[inert]")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(status).toHaveTextContent(/^Logging out\.\.\.$/));
+    for (const part of parts) expect(part.closest("[inert]")).not.toBeNull();
+    expect(status.closest("[inert]")).toBeNull();
+
+    answer(200);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+    expect(document.querySelectorAll("[inert]")).toHaveLength(0);
+  });
+
+  it("gives everything back when logging out fails", async () => {
+    let answer: (o: Outcome) => void = () => {};
+    renderNav("/Gallery", maya, () => new Promise<Outcome>((done) => (answer = done)));
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(document.querySelectorAll("[inert]").length).toBeGreaterThan(0));
+
+    answer(500);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(document.querySelectorAll("[inert]")).toHaveLength(0);
+  });
+
   // The server cancels the login and deletes its cookie. If it never got the
   // message, the student is still signed in: saying "logged out" would leave
   // the next person on a shared computer signed in as them after a reload.
@@ -495,7 +537,7 @@ describe("an address no page has", () => {
 // someone else write" and "Forget me on this computer". No Log out.
 describe("a kid's account menu", () => {
   const otter = { id: "kid-1", firstName: "Brave Otter", role: "kid" as const, isAdmin: false };
-  const renderKid = (answer: (url: string) => number | "offline" | undefined = () => undefined) => {
+  const renderKid = (answer: (url: string) => Outcome | Promise<Outcome> | undefined = () => undefined) => {
     const sent: string[] = [];
     const view = renderWithApp(
       <>
@@ -591,6 +633,26 @@ describe("a kid's account menu", () => {
     expect(window.sessionStorage.getItem("showme.draft:kid-1:s1")).toBeNull();
     expect(window.localStorage.getItem("showme.draft:kid-2:day3")).toBe("A sister's words");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it.each<[string, string, string[]]>([
+    ["Let someone else write", "/Logout", ["Let someone else write"]],
+    ["Forget me", "/auth/device/forget", ["Forget me on this computer", "Forget me"]],
+  ])("puts everything under the cover out of reach while \"%s\" works", async (_name, url, presses) => {
+    let answer: (o: Outcome) => void = () => {};
+    const waiting = new Promise<Outcome>((done) => (answer = done));
+    renderKid((asked) => (asked === url ? waiting : undefined));
+    const parts = underTheCover("Account: Brave Otter");
+    await openMenu();
+    for (const name of presses) await userEvent.click(screen.getByRole("button", { name }));
+
+    await waitFor(() => expect(screen.getByRole("main")).toHaveAttribute("inert"));
+    for (const part of parts) expect(part.closest("[inert]")).not.toBeNull();
+    expect(within(screen.getByRole("banner")).getByRole("status").closest("[inert]")).toBeNull();
+
+    answer(200);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+    expect(document.querySelectorAll("[inert]")).toHaveLength(0);
   });
 
   it.each<[string, string, string[]]>([

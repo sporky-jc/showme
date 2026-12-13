@@ -137,11 +137,14 @@ function AccountMenu({
   lastName,
   onLogOut,
   kid,
+  inert,
 }: {
   firstName?: string;
   lastName?: string;
   onLogOut: () => void;
   kid?: { onSomeoneElse: () => void; onForget: () => void };
+  // Out of reach while the logging-out cover is up
+  inert?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // "Forget me on this computer" was pressed: the menu asks before it does it
@@ -179,6 +182,7 @@ function AccountMenu({
     <div
       className="paper-account"
       ref={wrapper}
+      inert={inert}
       // Tabbing out of the menu closes it too
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -368,7 +372,10 @@ function NavbarComp() {
       {/* paper-shell: on a wide screen this box grows, so the footer sits at
           the window's bottom on a short page (paper.css) */}
       <LoadingOverlay className="paper-shell" active={loading} spinner text="Logging out...">
-        <a href="#main" className="paper-skip" onClick={skipToPage}>
+        {/* While the cover is up, each part under it is inert: no Tab, no
+            press, nothing for a screen reader. Not the whole top bar, so
+            its status line can still say "Logging out..." */}
+        <a href="#main" className="paper-skip" onClick={skipToPage} inert={loading}>
           Skip the menu
         </a>
         <header className="paper-nav">
@@ -377,11 +384,11 @@ function NavbarComp() {
           <p role="status" className="visually-hidden">
             {loading ? "Logging out..." : ""}
           </p>
-          <Link to="/" className="paper-nav__logo" aria-label="Show ME: home">
+          <Link to="/" className="paper-nav__logo" aria-label="Show ME: home" inert={loading}>
             <Logo size={24} />
           </Link>
           {/* NavLink marks the page you're on, which shows in orange */}
-          <nav className={linksClass} aria-label="Main">
+          <nav className={linksClass} aria-label="Main" inert={loading}>
             {signedIn ? (
               <>
                 <NavLink to="/" end>
@@ -413,6 +420,7 @@ function NavbarComp() {
               lastName={user.lastName}
               onLogOut={signInorOut}
               kid={isKid ? { onSomeoneElse: someoneElse, onForget: forgetMe } : undefined}
+              inert={loading}
             />
           ) : (
             <button
@@ -425,6 +433,7 @@ function NavbarComp() {
                   : "paper-btn paper-btn--action paper-nav__signin"
               }
               onClick={signInorOut}
+              inert={loading}
             >
               Sign in
             </button>
@@ -441,6 +450,7 @@ function NavbarComp() {
           id="main"
           ref={mainRef}
           className={pageClass}
+          inert={loading}
           onBlur={(event) => event.target === event.currentTarget && event.currentTarget.removeAttribute("tabindex")}
         >
           <PageErrorBoundary resetKey={location.pathname}>

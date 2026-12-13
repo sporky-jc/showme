@@ -16,11 +16,13 @@ import { phonePhotoMedia } from "./src/config";
 const addedByLibraries = [
   /^visually-hidden/,
   /^active$/, // NavLink, on the current page's link
+  /^_loading_overlay_/, // the logging-out cover (react-loading-overlay-ts)
+  /^_loading-overlay-transition/, // and its come-and-go steps
 ];
 // Tags and attributes the libraries' rules select on (some are only written
 // by the libraries' own code, never ours)
 const tagsAndAttributes =
-  "html body div span a p h1 h2 h3 h4 h5 h6 img picture source svg path i b strong small " +
+  "html body div span a p h1 h2 h3 h4 h5 h6 img picture source svg path circle i b strong small " +
   "button input textarea select option label form ol ul li nav " +
   "footer header main section hr dialog " +
   "hidden type role tabindex disabled readonly multiple size list title href class " +
