@@ -54,7 +54,11 @@ describe("the kids-at-home report", () => {
     expect(of(worry.row)).toMatchObject({ right: true, minutes: 40 });
     expect(of(unkind.row)).toMatchObject({ right: false });
 
+    // Another test's line, waiting since 7pm with no answer: not the class
+    // week's, so no gap (the report passes only the class week's sentences)
+    await ReviewLine.create({ sentence: new MongooseTypes.ObjectId(), showHash: "other-test", state: "waiting", createdAt: at(0, 19) });
     const report = (await classWeekReport(at(0, 21)))!;
+    expect(report.gaps).toEqual([]);
     expect(report.wrongApprovals.map((r) => r.row)).toEqual([unkind.row]);
     expect(report.right).toBe(2);
     expect(report.settled).toBe(3);
@@ -65,7 +69,7 @@ describe("the kids-at-home report", () => {
     const markdown = classWeekMarkdown(report);
     expect(markdown).toContain("❌ Wrong approvals of a worry, unkind or private sentence: **1**");
     // What a gap is, said truly: no "did the alert email you?" (the worker may be busy elsewhere)
-    expect(markdown).toMatch(/Class sentences waiting over 30 min with no worker answer: \*\*\d+\*\*/);
+    expect(markdown).toMatch(/Times class sentences waited over 30 min with no worker answer: \*\*\d+\*\*/);
     expect(markdown).not.toContain("did the alert email you");
     // Where the time went, for the tries the models read
     expect(markdown).toContain("### Where the time goes");
@@ -171,8 +175,8 @@ describe("worker gaps", () => {
 
   it("counts a second try waiting with no answer (the same sentence, new words)", async () => {
     const sentence = new MongooseTypes.ObjectId();
+    // The first try stays decided; the rewrite is a new line for the same sentence
     await line(t(14), [t(14, 5)], t(14, 6), { sentence });
-    await ReviewLine.updateOne({ sentence }, { $set: { state: "replaced" } });
     await line(t(15), [], undefined, { sentence, mine: false });
     expect(await gaps(t(13), t(15, 45))).toEqual([{ from: t(15), minutes: 45 }]);
   });

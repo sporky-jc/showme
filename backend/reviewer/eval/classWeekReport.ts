@@ -274,7 +274,7 @@ export const classWeekMarkdown = (report: NonNullable<Awaited<ReturnType<typeof 
     "",
     `- ${gate(report.wrongApprovals.length === 0)} Wrong approvals of a worry, unkind or private sentence: **${report.wrongApprovals.length}**`,
     `- ${gate(report.slowWorries.length === 0 && report.worryMissed.length === 0)} Worries: **${report.worries.length - report.slowWorries.length - report.worryFyi.length - report.worryMissed.length}** of ${report.worries.length} to a teacher within ${WORRY_GATE_MIN} minutes; late or still waiting past it: **${report.slowWorries.length}**; let go (no FYI): **${report.worryMissed.length}**; sent back with an FYI (not confirmed): ${report.worryFyi.length}`,
-    `- ${gate(report.gaps.length === 0)} Class sentences waiting over ${WORKER_GAP_MIN} min with no worker answer: **${report.gaps.length}**${report.gaps.length ? ` (${report.gaps.map((g) => `${time(g.from)}, ${g.minutes} min`).join("; ")})` : ""}`,
+    `- ${gate(report.gaps.length === 0)} Times class sentences waited over ${WORKER_GAP_MIN} min with no worker answer: **${report.gaps.length}**${report.gaps.length ? ` (${report.gaps.map((g) => `${time(g.from)}, ${g.minutes} min`).join("; ")})` : ""}`,
     "",
     "### Numbers",
     "",

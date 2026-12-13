@@ -85,8 +85,8 @@ below.
   - `workerGaps(from, to, sentences)` reads only the class week's lines;
   - a line still waiting only on the big helper (every `need` is "hosted")
     isn't a gap;
-  - the comment and the report line now say "Class sentences waiting over
-    30 min with no worker answer", with no "did the alert email you?".
+  - the comment and the report line now say "Times class sentences waited
+    over 30 min with no worker answer", with no "did the alert email you?".
 - `classWeekReport.test.ts`: 11 tests (8 before).
   - New: another test's waiting lines don't make a gap; its answers don't
     hide one; a second try waiting counts; a big-helper-only wait doesn't
@@ -107,6 +107,7 @@ no with the plan OK.
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
 | A1 | plan audit | 2 important (the size is Big: it's under `backend/reviewer`; a gap could now come while the worker answers other work, but the report still says "the alert should have emailed" and asks "did the alert email you?"), 3 nits (a line waiting only on the big helper reads as a worker gap, more often with class lines only; tests for a second try, for the report passing the sentences, for a replaced line; ask the owner yes or no on the scan), 1 older (replaced lines and their answers are left out) | Big, Audit C at high; the comment and report line say truly what a gap is, with a test; a line waiting only on the big helper isn't a gap; the tests added; the scan asked; the older one written down |
+| C1 | code review (high) | 0 important; 3 nits (the line counted stretches but said "sentences"; no test proved the report passes the class week's sentences; the second-try test marked the first line "replaced", which a rewrite doesn't do), 2 older (a line sent back after the local worker kept failing hides its wait; lines a teacher decided meanwhile drop out, as logged) | "Times class sentences waited..."; a report-level test with another test's waiting line (dropping the filter makes it fail, tried); the second try's first line stays decided. The older ones stay listed |
 
 ## The owner's OKs
 
