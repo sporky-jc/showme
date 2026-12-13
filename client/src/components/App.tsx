@@ -1,6 +1,5 @@
 import React, { useEffect } from "react";
 import NavbarComp from "./NavbarComp";
-import Footer from "./Footer";
 import { useDispatch } from "react-redux";
 import { getTellSentences } from "../actions/tellsentences";
 import { getFeatures } from "../actions/features";
@@ -29,8 +28,8 @@ function App() {
   return (
     <>
       <BrowserRouter>
+        {/* The top bar draws the footer too, after the page */}
         <NavbarComp />
-        <Footer />
       </BrowserRouter>
     </>
   );

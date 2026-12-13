@@ -597,6 +597,19 @@ main:focus {
   font-weight: 800;
 }
 
+/* "Show ME" link: a 44px tall target, with room beside it for its ring */
+.paper-footer__home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+}
+
+.paper-footer__home:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 0;
+}
+
 /* ---- Logo ---- */
 
 .paper-logo {
