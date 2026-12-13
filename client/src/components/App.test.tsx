@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import reducers from "../reducers";
@@ -26,5 +26,18 @@ describe("App", () => {
     );
 
     expect(document.getElementById("app-loading")).toBeNull();
+  });
+
+  // The footer is drawn by the top bar (so it can be put out of reach while
+  // logging out): there is still just one
+  it("has one footer", () => {
+    API.defaults.adapter = fakeNetwork(() => 401);
+    render(
+      <Provider store={configureStore({ reducer: reducers })}>
+        <App />
+      </Provider>
+    );
+
+    expect(screen.getAllByRole("contentinfo")).toHaveLength(1);
   });
 });

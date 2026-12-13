@@ -6,6 +6,7 @@ import PageErrorBoundary from "./PageErrorBoundary";
 import { useFeature } from "../features";
 import { isParent } from "../grownUp";
 import PageLoading from "./PageLoading";
+import Footer from "./Footer";
 import { useDispatch, useSelector } from "react-redux";
 import LoadingOverlay from "react-loading-overlay-ts";
 import useAuthService from "../service/authService";
@@ -502,6 +503,9 @@ function NavbarComp() {
           </PageErrorBoundary>
         )}
       </LoadingOverlay>
+      {/* Drawn here, after the cover's box, so it is out of reach while
+          logging out too */}
+      <Footer inert={loading} />
     </>
   );
 }

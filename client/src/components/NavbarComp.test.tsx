@@ -103,9 +103,10 @@ const renderNav = (route: string, user: object = {}, logOut: () => Outcome | Pro
     }
   );
 
-// What the logging-out cover lies over: the skip link, the logo, the main
-// links, the account button and the page
+// What the logging-out cover lies over: the footer, the skip link, the logo,
+// the main links, the account button and the page
 const underTheCover = (account: string) => [
+  screen.getByRole("contentinfo"),
   screen.getByRole("link", { name: "Skip the menu" }),
   screen.getByRole("link", { name: "Show ME: home" }),
   screen.getByRole("navigation", { name: "Main" }),

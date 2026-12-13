@@ -32,6 +32,15 @@ describe("Footer", () => {
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
   });
 
+  // While someone logs out the footer is out of reach, like the page above it
+  it("is out of reach only when told", () => {
+    const { unmount } = renderWithApp(<Footer inert />);
+    expect(screen.getByRole("contentinfo", { hidden: true })).toHaveAttribute("inert");
+    unmount();
+    renderFooter(false);
+    expect(screen.getByRole("contentinfo")).not.toHaveAttribute("inert");
+  });
+
   it("links to the Privacy page while family sign-up is on", () => {
     renderFooter(true);
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
