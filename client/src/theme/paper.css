@@ -2023,6 +2023,9 @@ main:focus {
   text-align: center;
   text-transform: uppercase;
   transform: rotate(-8deg);
+  /* Grow from the bottom right corner, so the big first frame stays on the
+     screen */
+  transform-origin: 100% 100%;
   animation: paper-joined-stamp 0.42s cubic-bezier(0.2, 1.6, 0.5, 1) both;
 }
 
@@ -2034,7 +2037,7 @@ main:focus {
   height: 10px;
   border-radius: 2px;
   opacity: 0;
-  animation: paper-joined-bit 0.95s 0.3s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+  animation: paper-joined-bit 0.95s 0.3s cubic-bezier(0.2, 0.7, 0.4, 1) backwards;
 }
 
 @keyframes paper-joined-stamp {
@@ -2057,17 +2060,25 @@ main:focus {
   }
   55% {
     opacity: 1;
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--turn));
+    transform: translate(calc(-50% + min(var(--dx), var(--paper-bit-right, 50px))), calc(-50% + var(--dy))) rotate(var(--turn));
   }
   100% {
     opacity: 0;
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 18px)) rotate(var(--turn));
+    transform: translate(calc(-50% + min(var(--dx), var(--paper-bit-right, 50px))), calc(-50% + var(--dy) + 18px)) rotate(var(--turn));
   }
 }
 
 @keyframes paper-joined-glow {
   40% {
     box-shadow: 0 5px 0 var(--paper-done-edge), 0 0 0 8px var(--paper-done-edge);
+  }
+}
+
+/* Where the note comes near the screen's side, the bits that fly right go
+   less far, so they don't make the page scroll sideways */
+@media (max-width: 959.98px) {
+  .paper-joined-stamp {
+    --paper-bit-right: 40px;
   }
 }
 
