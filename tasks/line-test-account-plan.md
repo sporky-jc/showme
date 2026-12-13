@@ -154,6 +154,10 @@ with asks, and the sense tagger's numbers don't move.
 - **Results:** all 2,882 backend tests pass; the typecheck is clean; the
   workflows parse.
 
+- **Before merge:** the `line-test.yml` report on staging (run 49074686103,
+  Dec 13) shows 0 sentences, 0 waiting. Nothing will be asked when the keys
+  arrive.
+
 ## Tools
 
 Defaults (Big): Audit A, the owner's OK, tests first, Audit C at high, and
