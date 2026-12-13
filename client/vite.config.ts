@@ -16,7 +16,7 @@ import { phonePhotoMedia } from "./src/config";
 const addedByLibraries = [
   /^visually-hidden/,
   /^active$/, // NavLink, on the current page's link
-  /^_loading_overlay_/, // the logging-out cover (react-loading-overlay-ts)
+  /^_loading_overlay_/, // every "Loading..." and "Logging out..." cover (react-loading-overlay-ts)
   /^_loading-overlay-transition/, // and its come-and-go steps
 ];
 // Tags and attributes the libraries' rules select on (some are only written
