@@ -26,7 +26,11 @@ can **approve** a sentence all three models called off topic. Instead:
 
 > When both models say "off topic", the first says it shows, and the Show
 > uses the Tell's own key words, the tip is **"show, don't tell"**
-> (`showNotTell`, counted as a "shows" send-back) instead of "stay on topic".
+> (`showNotTell`) instead of "stay on topic". It's still **counted as an
+> "onTopic" send-back** (`check: "onTopic"`), so every send-back count is
+> exactly as today. Counting it as "shows" would let three of them trip
+> "keeps disagreeing, so it passes" for showing, and approve a later version
+> (Audit A round 2).
 
 So:
 - It's still a send-back, so there's no new way to an approval, and no new
@@ -66,7 +70,7 @@ score doesn't read):
     rows. Then any score is looked at.
 - **`decide.ts`:** `Facts.usesTellWords`. In the writing loop, at the point
   where both models' "off topic" (first saying it shows) becomes the onTopic
-  send-back, the tip is `showNotTell` with check "shows" when
+  send-back, the tip is `showNotTell` (check still "onTopic") when
   `usesTellWords` is true. It applies only when the first model says it
   shows, so the `shows === "no"` branch is untouched. It applies at every
   send-back count: no skip, so `sentBackOften` can't open an approval.
@@ -79,7 +83,28 @@ score doesn't read):
     `onTopic`;
   - "off topic and doesn't show" is unchanged;
   - after 3 onTopic send-backs it's still a send-back, never an approval;
+  - **the two-version case** (Audit A round 2): three Tell-word versions sent
+    back, then an on-topic version where the second model says it doesn't
+    show, gives the same step as today (a hosted writing tie), never an
+    approval;
   - the plain-form rules, common words, and the "(Use a Simile)" strip.
+
+**Left as it is, on purpose:**
+- The topic-tie path: the first says off topic, the second says on topic,
+  and the big helper then says off topic. That gives "stay on topic", even
+  with Tell words. It's still a send-back. Today's approval there after three
+  onTopic send-backs is older (Audit A round 2), and isn't changed here.
+- Some word-rule edges, each pinned in the frozen tests:
+  - no silent-e rule ("scare" doesn't match "scared");
+  - "part" matches "party" through the "y" rule;
+  - very common Tell words like "favorite", "great" and "sees" count.
+
+  They only choose between two send-back tips.
+
+**What the live run can show:** decide-set rows have no send-back history,
+so the two-version case is a unit test only. A new h107-like row tests the
+change only if both live models say off topic and the first says it shows.
+The build reports how many new rows took that path.
 
 ## Must not change
 
@@ -104,6 +129,7 @@ no scan. The owner answers yes or no.
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
 | A1 | plan audit | 5 important (skipping the check leads the second model's "off topic" into a tie and the big helper, and after 3 onTopic send-backs can approve an off-topic sentence; h107 wouldn't get a showing tip; the score can't see h107, which is held-out only; two shared words leave almost no rows able to move; tuning on rows with no off-topic-but-Tell-words case protects nothing), 5 nits (8 order rows, not 5; plural and verb forms, short stems, "describe" and "anything", the simile part of the Tell; where the change sits in the loop; a test that `factsFor` sets the fact; the scan reason) | Redesigned: no skip; when both say off topic (the first says it shows) and the Show uses Tell words, the tip is `showNotTell` instead of `onTopic`, always a send-back; one shared word; new h107-like rows and must-stay off-topic-with-Tell-words rows at the end of the decide set, written before tuning; a live score run; all 8 order rows; the word rules spelled out; the place in the loop; the `factsFor` test; the scan reason |
+| A2 | fixes check | 1 important (counting the new send-back as "shows" lets three of them trip "keeps disagreeing, so it passes" for showing, so a later version is approved where today it goes to a hosted tie), 3 nits (the topic-tie path is untouched: say so; word-rule edges: silent e, "part"/"party", very common Tell words; decide-set rows have no send-back history, and a new row only tests the change if the live models take that path), 1 older (today's approval on the topic-tie path after three onTopic send-backs) | Counted as an "onTopic" send-back, with the `showNotTell` tip; the two-version test; the topic-tie path and the word-rule edges written down, pinned in tests; the build reports how many new rows took the path |
 
 ## The owner's OKs
 
