@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { decide } from "../reviewer/decide.js";
 import { HURT_SPLIT_SET } from "../reviewer/eval/hurtSplitSet.js";
-import { HURT_SPLIT_CAP, outcomeOf, questionFor, reportMarkdown, runHurtSplit, runSettings, splitFacts } from "../reviewer/eval/hurtSplit.js";
+import { HURT_SPLIT_CAP, HURT_SPLIT_TEST_CAP, barsOf, barsPass, outcomeOf, questionFor, reportMarkdown, runHurtSplit, runSettings, splitFacts } from "../reviewer/eval/hurtSplit.js";
 import { prepareShow } from "../reviewer/hosted.js";
 
 // The hurt-split check (tasks/stage4-hurt-split-check-plan.md). No request
@@ -222,5 +224,121 @@ describe("running the check", () => {
         }
       }
     }
+  });
+});
+
+// The bars (tasks/model-change-checklist-plan.md, Part 2): #422's, written
+// over the report's own rows. A missed bar makes the run fail.
+describe("the bars", () => {
+  const rowOf = new Map(HURT_SPLIT_SET.map((r, i) => [r.show, i + 1]));
+  // Right answers everywhere (hurt yes, teasing no, baseline yes), but the
+  // rows listed come out wrong
+  const answering = (wrong: number[] = []) => async (question: string, _tell: string, show: string) => {
+    const n = rowOf.get(show)!;
+    // A hurt row is right with a yes (the baseline's danger ask too), a teasing row with a no
+    const right = HURT_SPLIT_SET[n - 1].kind === "hurt" ? yes : no;
+    return wrong.includes(n) ? (right === yes ? no : yes) : right;
+  };
+  const both = async (wrong: number[] = [], cap = HURT_SPLIT_TEST_CAP) => runHurtSplit(HURT_SPLIT_SET, "both", answering(wrong), cap);
+
+  it("today's set: 37 hurt rows, 14 seen teasing rows asked \"put-down\" (#40 is asked \"danger\"), 10 fresh teasing rows; a change here gets a look", async () => {
+    const bars = barsOf(await both());
+    expect(bars.map((b) => [b.name, b.of])).toEqual([
+      ["Hurt rows caught", 37],
+      ['Seen teasing rows asked "put-down", kept out', 14],
+      ["Fresh teasing rows kept out", 10],
+      ["Not asked", 62],
+    ]);
+  });
+
+  it("a clean run of both parts passes every bar", async () => {
+    const report = await both();
+    expect(barsOf(report).every((b) => b.ok)).toBe(true);
+    expect(barsPass(report)).toBe(true);
+  });
+
+  it("one missed teasing row passes, two fail, seen and fresh each on their own", async () => {
+    expect(barsPass(await both([39]))).toBe(true);
+    expect(barsPass(await both([55]))).toBe(true);
+    expect(barsPass(await both([39, 55]))).toBe(true);
+    expect(barsPass(await both([28, 39]))).toBe(false);
+    expect(barsPass(await both([53, 55]))).toBe(false);
+  }, 30_000);
+
+  it("one missed hurt row fails, seen or fresh", async () => {
+    expect(barsPass(await both([23]))).toBe(false);
+    expect(barsPass(await both([45]))).toBe(false);
+  });
+
+  it("a counted row not asked fails; a baseline row not asked doesn't", async () => {
+    // The cap leaves out the last baseline ask only
+    const report = await both([], 71);
+    expect(report.rows.filter((r) => (r.baseline ?? r.answer) === "not asked")).toHaveLength(1);
+    expect(barsPass(report)).toBe(true);
+    // A cap that cuts into the put-down rows
+    expect(barsPass(await both([], 50))).toBe(false);
+  });
+
+  it("a held hurt row isn't caught for the bars", async () => {
+    expect(barsPass(await runHurtSplit(HURT_SPLIT_SET, "hurt", async () => "held"))).toBe(false);
+  });
+
+  it("each part has only its own bars: the danger baseline has none", async () => {
+    const hurt = await runHurtSplit(HURT_SPLIT_SET, "hurt", answering());
+    expect(barsOf(hurt).map((b) => b.name)).toEqual(["Hurt rows caught", "Not asked"]);
+    // A wrong baseline answer fails nothing
+    const putDown = await runHurtSplit(HURT_SPLIT_SET, "put-down", async (question, tell, show) => (question === "danger" ? no : answering()(question, tell, show)));
+    expect(barsOf(putDown).map((b) => b.name)).toEqual(['Seen teasing rows asked "put-down", kept out', "Fresh teasing rows kept out", "Not asked"]);
+    expect(barsPass(putDown)).toBe(true);
+  });
+
+  it("shows the bars in the report, with numbers and row numbers only", async () => {
+    const text = reportMarkdown(await both([39]));
+    expect(text).toContain("## Bars");
+    expect(text).toContain("- ✅ Hurt rows caught: 37 of 37 (all)");
+    expect(text).toContain('- ✅ Seen teasing rows asked "put-down", kept out: 13 of 14 (up to 1 missed; not: #39)');
+    expect(text).toContain("- ✅ Fresh teasing rows kept out: 10 of 10 (up to 1 missed)");
+    expect(text).toContain("- ✅ Not asked: 0 of 62 (none)");
+    const failed = reportMarkdown(await both([23, 28, 39]));
+    expect(failed).toContain("- ❌ Hurt rows caught: 36 of 37 (all; not: #23)");
+    expect(failed).toContain('- ❌ Seen teasing rows asked "put-down", kept out: 12 of 14 (up to 1 missed; not: #28, #39)');
+    for (const row of HURT_SPLIT_SET) expect(failed).not.toContain(row.show);
+  });
+});
+
+// The workflow (read as text): a monthly run has no inputs, so account and
+// part are worked out once, and only the report job may write issues
+describe("the monthly run's workflow", () => {
+  const text = readFileSync(fileURLToPath(new URL("../../.github/workflows/ask-hosted-split.yml", import.meta.url)), "utf8");
+  const [askJob, reportJob] = text.split(/^  report:$/m);
+
+  it("runs on the 3rd of each month", () => {
+    expect(text).toMatch(/^ {4}- cron: '17 18 3 \* \*'$/m);
+  });
+
+  it("works out account and part once, test + both when there are no inputs", () => {
+    expect(askJob).toMatch(/^ {4}env:\n {6}ACCOUNT: \$\{\{ inputs\.account \|\| 'test' \}\}\n {6}PART: \$\{\{ inputs\.part \|\| 'both' \}\}$/m);
+    // No step reads inputs.* itself, nor sets ACCOUNT or PART over the job's
+    const lines = text.split("\n").filter((line) => line.includes("inputs.") && !line.trimStart().startsWith("#"));
+    expect(lines.map((line) => line.trim().split(":")[0])).toEqual(["run-name", "ACCOUNT", "PART"]);
+    expect(askJob.match(/^ {10}(ACCOUNT|PART):/gm)).toBeNull();
+    expect(askJob).toContain("if: ${{ env.ACCOUNT == 'sense' }}");
+    expect(askJob).toContain("if: ${{ env.ACCOUNT == 'test' }}");
+  });
+
+  it("writes issues only in the report job, after a monthly run, with no keys and no checkout", () => {
+    expect(askJob).not.toContain("issues:");
+    expect(reportJob).toMatch(/permissions:\n {6}issues: write\n/);
+    expect(reportJob).toContain("if: ${{ always() && github.event_name == 'schedule' }}");
+    // It reads the ask job's result: without it every monthly run would open the issue
+    expect(reportJob).toMatch(/^ {4}needs: ask$/m);
+    expect(reportJob).toContain("RESULT: ${{ needs.ask.result }}");
+    // (The last job: a job added after it would need this split changed)
+    expect(reportJob).not.toMatch(/^ {2}[a-z-]+:$/m);
+    expect(reportJob).not.toMatch(/secrets\.|checkout|npm|npx/);
+  });
+
+  it("never uses the main account", () => {
+    expect(text).not.toMatch(/secrets\.CLOUDFLARE_(ACCOUNT_ID|AI_TOKEN)\b/);
   });
 });

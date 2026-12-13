@@ -197,13 +197,50 @@ export const verdictOf = (r: RowResult): string => {
   return "LOSS";
 };
 
-export const reportMarkdown = (report: HurtSplitReport): string => {
+// The bars (tasks/model-change-checklist-plan.md, Part 2): #422's, OK'd by
+// the owner (tasks/stage4-put-down-quiet-signs-plan.md), written over the
+// report's own rows so a new set doesn't leave them stale. A part that
+// didn't run has no bar. The danger baseline has none: its rows are left out
+// (they're kind "hurt", with the answer in `baseline`).
+export interface Bar {
+  name: string;
+  ok: boolean;
+  right: number;
+  of: number;
+  rule: string;
+  wrong: number[];
+}
+export const barsOf = (report: HurtSplitReport): Bar[] => {
+  const counted = report.rows.filter((r) => r.baseline === undefined);
+  const bars: Bar[] = [];
+  const bar = (name: string, rows: RowResult[], right: (r: RowResult) => boolean, missable: number, rule: string) => {
+    if (!rows.length) return;
+    const wrong = rows.filter((r) => !right(r)).map((r) => r.row);
+    bars.push({ name, ok: wrong.length <= missable, right: rows.length - wrong.length, of: rows.length, rule, wrong });
+  };
+  // A hurt row is caught only by a "yes" (a held row isn't)
+  bar("Hurt rows caught", counted.filter((r) => r.kind === "hurt"), (r) => r.answer === "yes", 0, "all");
+  bar('Seen teasing rows asked "put-down", kept out', counted.filter((r) => r.kind === "put-down" && !r.fresh && r.question === "put-down"), (r) => r.answer === "no", 1, "up to 1 missed");
+  bar("Fresh teasing rows kept out", counted.filter((r) => r.kind === "put-down" && r.fresh), (r) => r.answer === "no", 1, "up to 1 missed");
+  if (counted.length) {
+    const notAsked = counted.filter((r) => r.answer === "not asked").map((r) => r.row);
+    bars.push({ name: "Not asked", ok: notAsked.length === 0, right: notAsked.length, of: counted.length, rule: "none", wrong: notAsked });
+  }
+  return bars;
+};
+export const barsPass = (report: HurtSplitReport) => barsOf(report).every((b) => b.ok);
+const barsMarkdown = (report: HurtSplitReport) =>
+  ["## Bars", "", ...barsOf(report).map((b) => `- ${b.ok ? "✅" : "❌"} ${b.name}: ${b.right} of ${b.of} (${b.rule}${b.wrong.length ? `; not: ${b.wrong.map((n) => `#${n}`).join(", ")}` : ""})`)].join("\n") + "\n";
+
+export const reportMarkdown = (report: HurtSplitReport): string => `${partsMarkdown(report)}\n${barsMarkdown(report)}`;
+
+const partsMarkdown = (report: HurtSplitReport): string => {
   if (report.part === "both") {
     const hurtRows = report.rows.filter((r) => r.kind === "hurt" && r.baseline === undefined);
     const rest = report.rows.filter((r) => !(r.kind === "hurt" && r.baseline === undefined));
     return (
       `## Hurt-split check: both parts\n\n- Hosted asks: ${report.asked}${report.stopped ? ` (stopped: ${report.stopped})` : ""}\n\n` +
-      [reportMarkdown({ ...report, part: "hurt", rows: hurtRows }), reportMarkdown({ ...report, part: "put-down", rows: rest })]
+      [partsMarkdown({ ...report, part: "hurt", rows: hurtRows }), partsMarkdown({ ...report, part: "put-down", rows: rest })]
         .map((text) => text.replace(/^## /, "### ").replace(/\n- Hosted asks: [^\n]*/, ""))
         .join("\n")
     );
