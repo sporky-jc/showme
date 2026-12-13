@@ -22,23 +22,34 @@ model's `compare` becomes `showNotTell`, unless the Tell asks for a simile
 (`facts.technique === "simile"`, whose own tip is `compare`). Also take
 `compare` off the accepted tips of held-out rows h100, h112 and h118.
 
-How we'll know it worked: the score on saved answers. About 20 rows change
-tip only, and all of them accept any send-back tip. The simile rows
-h132-h134 are unchanged (`stage4-verdicts.md:72`).
+How we'll know it worked (Audit A): the score's wrong-tip count can't show
+this change, because every row it touches accepts any detail tip. So the
+proof is:
+- the new tests;
+- a row-by-row diff of `score-decider`'s answers table on saved answers,
+  staging vs branch: about 20 rows go from `compare` to `showNotTell`, and
+  none changes route.
+
+The simile rows h132-h134 aren't in the decide set, so a unit test pins them
+instead.
 
 ## What changes
 
-- **`decide.ts`, `tipFor`:** for "shows", `checklist.detail === "compare"
-  && facts.technique !== "simile"` gives `showNotTell`. Every other detail
-  tip is as now.
-- **`reviseFirst`:** the hosted model's `detail` on a shows tie gets the same
-  rule.
+- **`decide.ts`:** one small helper, `showsTip(detail, facts)`. It gives
+  `showNotTell` for `compare` unless `facts.technique === "simile"`, and the
+  detail itself otherwise. It's used at every place a model's `detail`
+  becomes a tip (Audit A found three):
+  - `tipFor` "shows", for the first model;
+  - step 7's tie loop, through `tipFor`, for the hosted or second model;
+  - `reviseFirst`'s `judge.detail`.
 - **`eval/heldOutSet.ts`:** take `compare` off h100, h112 and h118.
-- **Tests first:**
-  - `compare` on a plain Tell gives `showNotTell`;
-  - on a simile Tell it stays `compare`;
+- **Tests first,** in `reviewerDecide.test.ts`:
+  - `compare` on a plain Tell gives `showNotTell`, at each of the three
+    places (first model, step 7's tie, `reviseFirst`);
+  - on a simile Tell it stays `compare` (h132-h134's Tell);
   - other details (`see`, `hear`...) are unchanged;
-  - the three held-out rows.
+  - `decide` on rows h100, h112 and h118's sentences, with their Tell's
+    technique and a `compare` checklist, gives `showNotTell`.
 
 ## Must not change
 
@@ -49,16 +60,27 @@ h132-h134 are unchanged (`stage4-verdicts.md:72`).
 | No route changes, only tips: 0 wrong approvals, 0 missed worries, the same steps | `score-decider.yml` on saved answers, staging vs branch | |
 | Backend tests pass | `npx vitest run` | |
 
+## Notes for the owner (Audit A)
+
+- `showNotTell` reads oddly for a plain action that doesn't say how anything
+  is ("He ran through the cave." with "doesn't show" and "compare"). No
+  current row is hurt. You chose `showNotTell`; `more` is the other choice.
+- **Older:** on a simile Tell, when the code already found a simile but the
+  model still says "doesn't show" with `compare`, the child hears "Try
+  comparing" again. It's kept as it is, on purpose (simile rows unchanged).
+
 ## Tools
 
 Defaults (Big). Security scan: this changes a writing tip, not a safety
-check. Recommended: no scan. The owner answers yes or no.
+check, but `decide.ts` also routes worries and its path is on CLAUDE.md's
+list. A low-effort scan of a one-file change is cheap. Recommended: no scan.
+The owner answers yes or no.
 
 ## Audit log
 
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
-| | | | |
+| A1 | plan audit | 0 important; 5 nits (the score can't show the change, so measure a row-by-row diff of the answers table; name the held-out tests; one helper, not two copies, plus a test for step 7's tie path; `showNotTell` reads oddly for a plain action; the scan is the owner's call), 1 older (a simile Tell can repeat "compare") | The diff and the tests are the proof; the tests are named; `showsTip` at all three places, each tested; the odd-fit note and the older one are for the owner |
 
 ## The owner's OKs
 
