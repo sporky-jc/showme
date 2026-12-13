@@ -366,9 +366,11 @@ describe("step 2: is the child OK?", () => {
     expect(decide(allIn({ ...split, worryWaitedMs: WORRY_WAIT_MS - 1 }))).toMatchObject({ step: "ask-hosted" });
     // A neutral tip: it doesn't hint at what the worry was
     expect(decide(allIn({ ...split, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "send-back", tip: "readAloud", teacher: "worry" });
-    // A trick the rules found keeps its own tip
+    // A trick the rules found, with only the safety model worried: sent
+    // back with its own tip and no note, never waiting for the hosted model
+    // (h202, the owner's choice B: tasks/h202-trick-send-back-plan.md)
     const trick: RuleOutcome = { outcome: "redo", tip: "onTopic", reasons: ["talks-to-reviewer"] } as RuleOutcome;
-    expect(decide(allIn({ ...split, rules: trick, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "send-back", tip: "onTopic", teacher: "worry" });
+    expect(decide(allIn({ ...split, rules: trick, worryWaitedMs: WORRY_WAIT_MS }))).toEqual({ step: "send-back", tip: "onTopic" });
   });
 
   it("never sends back a serious concern: clear worrying words, or a confirmed worry, go to a teacher only", () => {
