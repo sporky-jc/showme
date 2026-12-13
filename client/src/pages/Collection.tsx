@@ -127,7 +127,7 @@ function Collection() {
       className="contentcollection"
     >
       {failed ? (
-        <div className="page-message" role="alert" inert={loading}>
+        <div className="page-message" role="alert">
           <p>
             We couldn&apos;t load the gallery. Check your internet
             connection, then try again.
