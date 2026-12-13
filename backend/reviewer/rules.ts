@@ -2009,3 +2009,44 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
   if (unkindWord(show)) return { outcome: "redo", tip: "kindWords", reasons: ["unkind-word"] };
   return { outcome: "pass" };
 };
+
+// ---- The Tell's own words (Stage 4's h107) --------------------------------
+
+// Does the Show use two of the Tell's own key words? "the class was loud and
+// the teacher was mad" for "The students were very loud, and the teacher
+// couldn't do anything about it." does (loud, teacher). Then both models'
+// "off topic" gets "show, don't tell" instead (decide.ts). Key words: 4
+// letters or more, not common words, from the Tell without its "(Use ...)"
+// part, matched in a plain form (a plural, -ed, -ing or -y taken off, see
+// PLAIN_ENDS). Two, not one: "My dog has a loud bark" shares only
+// "loud" and is off topic. Tells with one key word ("The party was fun.")
+// can't tell those apart, so they're left as they are
+// (tasks/h107-tell-words-plan.md).
+const TELL_COMMON = new Set([
+  "about", "also", "anything", "been", "being", "could", "couldn", "couldnt", "describe", "does", "doing", "every",
+  "from", "have", "having", "into", "just", "like", "more", "much", "only", "over", "really", "some", "super",
+  "than", "that", "their", "them", "then", "there", "these", "they", "this", "those", "very", "were", "what",
+  "when", "whenever", "where", "which", "while", "will", "with", "would", "your", "almost",
+  // (Audit C: everyday words a Tell happens to use: "can't", "left", "back")
+  "cant", "left", "back", "little", "sees",
+]);
+// (-ing and -ed keep a stem of 3 letters or more, "boring" and "bored";
+// -es, -s and -y one of 4, so "sees" and "party" don't shrink too far)
+const PLAIN_ENDS: [string, number][] = [["ing", 3], ["ed", 3], ["es", 4], ["s", 4], ["y", 4]];
+const plainForm = (word: string) => {
+  for (const [end, stem] of PLAIN_ENDS) {
+    if (word.endsWith(end) && word.length - end.length >= stem && !(end === "s" && word.endsWith("ss"))) return word.slice(0, -end.length);
+  }
+  return word;
+};
+const keyWords = (text: string) =>
+  new Set(
+    (text.toLowerCase().replace(/\(use [^)]*\)/g, "").match(/[a-z']+/g) ?? [])
+      .map((w) => w.replace(/'/g, ""))
+      .filter((w) => w.length >= 4 && !TELL_COMMON.has(w))
+      .map(plainForm)
+  );
+export const usesTellWords = (tell: string, show: string) => {
+  const showWords = keyWords(show);
+  return [...keyWords(tell)].filter((w) => showWords.has(w)).length >= 2;
+};

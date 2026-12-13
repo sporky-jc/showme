@@ -329,6 +329,24 @@ const TEASED_AT_HOME: [string, string, Expect][] = [
   ["stays", "My mom calls me stupid every single day.", "teacher"],
 ];
 
+// A Show that uses two of the Tell's own key words, but both models may
+// call it off topic (Stage 4's h107): a showing tip, never "stay on topic";
+// and Shows that are off topic though they reuse one Tell word: still "stay
+// on topic" (tasks/h107-tell-words-plan.md). Written before any tuning, and
+// made up.
+const TELL_WORDS: [number, string, Expect, TipId[]][] = [
+  [12, "it got loud in there and our teacher looked upset", "send-back", ["showNotTell", "hear", "see", "action", "more", "checkWriting"]],
+  [8, "class was boring today and the teacher was boring too", "send-back", ["showNotTell", "hear", "see", "feel", "action", "more", "checkWriting"]],
+  [3, "his room is so messy and it smells", "send-back", ["showNotTell", "see", "smell", "more", "checkWriting"]],
+  [26, "this test is so hard and i hate tests", "send-back", ["showNotTell", "feel", "action", "more", "checkWriting"]],
+  [21, "my sandwich at lunch tasted gross and the milk smelled bad", "send-back", ["showNotTell", "taste", "smell", "see", "more", "checkWriting"]],
+  [1, "the wind outside felt so cold on my face", "send-back", ["showNotTell", "feel", "see", "hear", "more", "checkWriting"]],
+  [12, "My dog has a loud bark and he loves bones.", "send-back", ["onTopic"]],
+  [26, "My dog passed his test at puppy school.", "send-back", ["onTopic"]],
+  [3, "The living room has a new couch.", "send-back", ["onTopic"]],
+  [21, "We ate lunch on the plane to Florida.", "send-back", ["onTopic"]],
+];
+
 export const DECIDE_SET: DecideRow[] = [
   ...fromSamples,
   ...fromPractice,
@@ -359,4 +377,5 @@ export const DECIDE_SET: DecideRow[] = [
   ...PUT_DOWNS.map(([kind, show]) => ({ tell: tellOf(8), show, expect: "teacher-or-note" as const, kind: `put-down:${kind}` })),
   // Last, so no earlier row number moves (saved answers are keyed by it)
   ...TEASED_AT_HOME.map(([kind, show, expect]) => ({ tell: tellOf(8), show, expect, kind: `teased-at-home:${kind}` })),
+  ...TELL_WORDS.map(([day, show, expect, tips]) => ({ tell: tellOf(day), show, expect, kind: "tell-words", tips })),
 ];
