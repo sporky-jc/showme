@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Routes, Route, Link, Navigate, NavLink, useLocation, useNavigate } from "react-router";
 import Logo from "./Logo";
 import Home from "../pages/Home";
@@ -139,6 +139,8 @@ function AccountMenu({
   onLogOut,
   kid,
   inert,
+  buttonRef: button,
+  describedBy,
 }: {
   firstName?: string;
   lastName?: string;
@@ -146,6 +148,10 @@ function AccountMenu({
   kid?: { onSomeoneElse: () => void; onForget: () => void };
   // Out of reach while the logging-out cover is up
   inert?: boolean;
+  // The account button, so the top bar can put the keyboard back on it
+  buttonRef: React.RefObject<HTMLButtonElement | null>;
+  // The id of a message the button is read out with
+  describedBy?: string;
 }) {
   const [open, setOpen] = useState(false);
   // "Forget me on this computer" was pressed: the menu asks before it does it
@@ -156,7 +162,6 @@ function AccountMenu({
   }, [askingToForget]);
 
   const wrapper = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
   const name = [firstName, lastName].filter(Boolean).join(" ");
 
   // While it's open: a press anywhere else closes it, and so does Escape,
@@ -177,7 +182,7 @@ function AccountMenu({
       document.removeEventListener("pointerdown", pressedOutside);
       document.removeEventListener("keydown", escape);
     };
-  }, [open]);
+  }, [open, button]);
 
   return (
     <div
@@ -196,6 +201,7 @@ function AccountMenu({
         aria-label={`Account: ${name}`}
         aria-expanded={open}
         aria-controls="account-menu"
+        aria-describedby={describedBy}
         onClick={() => {
           setOpen(!open);
           // Each time the menu opens it starts from its first choices
@@ -294,6 +300,35 @@ function NavbarComp() {
   const [loading, setLoading] = useState(false);
   // Log out was pressed, but the server couldn't be told (see authService)
   const [logOutFailed, setLogOutFailed] = useState(false);
+  // Log out (or a kid's "Forget me") just worked: the status line says so,
+  // for 10 seconds or until someone signs in again
+  const [loggedOut, setLoggedOut] = useState(false);
+  const [wasSignedIn, setWasSignedIn] = useState(signedIn);
+  if (signedIn !== wasSignedIn) {
+    setWasSignedIn(signedIn);
+    if (signedIn) setLoggedOut(false);
+  }
+  useEffect(() => {
+    if (!loggedOut) return;
+    const quiet = setTimeout(() => setLoggedOut(false), 10_000);
+    return () => clearTimeout(quiet);
+  }, [loggedOut]);
+
+  // When logging out fails, the keyboard goes back to the account button
+  // (the menu closed when Log out was pressed). Only when the failure first
+  // shows, once the button is no longer out of reach.
+  const accountButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (logOutFailed) accountButton.current?.focus();
+  }, [logOutFailed]);
+
+  // The cover's own "Logging out..." and spinner are hidden from screen
+  // readers: the status line says it. Only the cover's box over the whole
+  // page, not a page's own Loading cover. The library takes no prop for it.
+  const shell = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (loading) shell.current?.querySelector(":scope > ._loading_overlay_overlay")?.setAttribute("aria-hidden", "true");
+  }, [loading]);
 
   // In the app the navbar never goes away, but in tests each one is removed
   // after its test; a download still waiting then would land in a later test
@@ -315,7 +350,8 @@ function NavbarComp() {
   }, []);
 
   // Sign out whoever is signed in, or open the sign-in pop-up
-  const signInorOut = () => authService(user, setLoading, handleShowLoginModal, setLogOutFailed);
+  const signInorOut = () =>
+    authService(user, setLoading, handleShowLoginModal, setLogOutFailed, () => setLoggedOut(true));
 
   // A kid's menu (spec/SPEC-family-sign-up.md). For a kid the server's
   // log-out only ends this device's session, and "forget" only takes this
@@ -337,16 +373,19 @@ function NavbarComp() {
   const someoneElse = () => leave(() => dispatch(logoutUser()), handleShowLoginModal);
   // "Forget me on this computer", once the kid said yes
   const forgetMe = () =>
-    leave(async () => {
-      try {
-        await forgetDevice();
-      } catch {
-        return false;
-      }
-      if (user.id) forgetDrafts(user.id);
-      dispatch({ type: "LOGOUT" });
-      return true;
-    });
+    leave(
+      async () => {
+        try {
+          await forgetDevice();
+        } catch {
+          return false;
+        }
+        if (user.id) forgetDrafts(user.id);
+        dispatch({ type: "LOGOUT" });
+        return true;
+      },
+      () => setLoggedOut(true)
+    );
 
   // On a phone the main links are a bar along the bottom of the screen. It
   // steps aside on the Write page, where the keyboard needs the room (the
@@ -372,7 +411,7 @@ function NavbarComp() {
     <>
       {/* paper-shell: on a wide screen this box grows, so the footer sits at
           the window's bottom on a short page (paper.css) */}
-      <LoadingOverlay className="paper-shell" active={loading} spinner text="Logging out...">
+      <LoadingOverlay ref={shell} className="paper-shell" active={loading} spinner text="Logging out...">
         {/* While the cover is up, each part under it is inert: no Tab, no
             press, nothing for a screen reader. Not the whole top bar, so
             its status line can still say "Logging out..." */}
@@ -381,9 +420,11 @@ function NavbarComp() {
         </a>
         <header className="paper-nav">
           {/* The cover's "Logging out..." is only seen: this says it for
-              screen readers too, and is empty the rest of the time */}
+              screen readers, then that it's done, and is empty the rest of
+              the time. Not after "Let someone else write", whose sign-in
+              pop-up is read out instead. */}
           <p role="status" className="visually-hidden">
-            {loading ? "Logging out..." : ""}
+            {loading ? "Logging out..." : loggedOut ? "You're logged out." : ""}
           </p>
           <Link to="/" className="paper-nav__logo" aria-label="Show ME: home" inert={loading}>
             <Logo size={24} />
@@ -422,6 +463,8 @@ function NavbarComp() {
               onLogOut={signInorOut}
               kid={isKid ? { onSomeoneElse: someoneElse, onForget: forgetMe } : undefined}
               inert={loading}
+              buttonRef={accountButton}
+              describedBy={logOutFailed ? "logout-failed" : undefined}
             />
           ) : (
             <button
@@ -441,7 +484,7 @@ function NavbarComp() {
           )}
         </header>
         {logOutFailed && signedIn && (
-          <p className="paper-nav__failed" role="alert">
+          <p className="paper-nav__failed" role="alert" id="logout-failed">
             {isKid
               ? "That didn't work. Check your internet, then try again."
               : "We couldn't log you out. Check your internet, then press Log out again."}
