@@ -666,6 +666,51 @@ summary,
   }
 }
 
+/* High-contrast mode (Windows "Contrast themes"): the system picks every
+   color and drops backgrounds and shadows, so two things lost their mark.
+   Only system colors here; normal colors don't change. */
+@media (forced-colors: active) {
+  /* The page you're on: its coral background and shadow are gone, so a line
+     under the whole link marks it. Drawn on its own, under both lines of the
+     phone's two-line "My sentences". Every link keeps room for it under its
+     words, so with big text it doesn't cross them, and links don't move
+     between pages. The focus ring still shows around it. */
+  .paper-nav__links a {
+    padding-bottom: 10px;
+  }
+
+  .paper-nav__links a[aria-current="page"] {
+    position: relative;
+  }
+
+  .paper-nav__links a[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    /* The link's own side room: as wide as its words on a narrow phone */
+    left: var(--paper-bar-pad, 12px);
+    right: var(--paper-bar-pad, 12px);
+    bottom: 4px;
+    border-bottom: 3px solid CanvasText;
+  }
+
+  /* A cover's dim turns see-through: its words sit in a box of their own,
+     so they read clearly over the page */
+  ._loading_overlay_wrapper > ._loading_overlay_overlay ._loading_overlay_content {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid CanvasText;
+    border-radius: 12px;
+    padding: 12px 24px;
+  }
+
+  /* The spinner's line is white, which this mode doesn't change: in a light
+     theme it would vanish in the box. (The library's own white needs this
+     long a rule to give way.) */
+  ._loading_overlay_wrapper > ._loading_overlay_overlay ._loading_overlay_spinner svg circle {
+    stroke: CanvasText;
+  }
+}
+
 .paper-footer {
   position: relative;
   padding-top: 64px;
