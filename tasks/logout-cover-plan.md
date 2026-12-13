@@ -151,7 +151,7 @@ not the dev server.
 | Right after the cover goes, a tap works | browser: a press on the bottom bar 100ms after a failed log-out lands on the link | Yes: at 390, 100ms after a failed log-out, with and without reduced motion, the tap lands on Home and goes home |
 | The footer stays at the bottom on a wide screen | a browser look at 1280 on a short page | Yes: at 1280 the footer's top is at 684 of 800, as today |
 | No sideways scroll | `scrollWidth <= clientWidth` at 320, 390, 768, 1280 with the cover up | Yes: no sideways scroll at 320, 390, 768 and 1280 with the cover up |
-| QA Wolf names | none change (no words change). `inert` hides the page from roles only while "Logging out..." shows; the QA Wolf run on the PR checks no flow looks for a button in that moment | No words change; QA Wolf on the PR: to do |
+| QA Wolf names | none change (no words change). `inert` hides the page from roles only while "Logging out..." shows; the QA Wolf run on the PR checks no flow looks for a button in that moment | No words change; QA Wolf on the PR (#433): 42 of 42 passed |
 
 ## Tools
 

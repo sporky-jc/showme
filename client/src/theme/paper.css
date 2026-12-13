@@ -520,14 +520,15 @@ main:focus {
   }
 }
 
-/* The logging-out cover (react-loading-overlay-ts; its classes are kept in
-   the build by vite.config.ts). Each rule starts at .paper-shell's own
-   cover, so the pages' "Loading" covers don't change. */
+/* The "Loading..." and "Logging out..." covers (react-loading-overlay-ts;
+   its classes are kept in the build by vite.config.ts). Rules for every
+   cover start at the library's wrapper: two classes beat the library's own
+   one-class rules, which come later in the page. */
 
-/* On a phone the cover fills the window, so the dim doesn't stop partway
-   down a short page and the bottom bar is under it too. The library's
-   100% width and height give way to the window's edges. On a wide screen
-   the page's box already reaches the footer. */
+/* Only the logging-out cover: on a phone it fills the window, so the dim
+   doesn't stop partway down a short page and the bottom bar is under it
+   too. The library's 100% width and height give way to the window's edges.
+   On a wide screen the page's box already reaches the footer. */
 @media (max-width: 767.98px) {
   .paper-shell > ._loading_overlay_overlay {
     position: fixed;
@@ -537,26 +538,27 @@ main:focus {
   }
 }
 
-/* While it goes away the cover stays a moment, see-through: let presses
-   through to the page. -exit-active is the class that stays for the fade
-   (the library's redraw wipes the plain -exit at once). */
-.paper-shell > ._loading-overlay-transition-exit-active {
+/* Every cover: while it goes away it stays a moment, see-through, so let
+   presses through to the page. -exit-active is the class that stays for the
+   fade (the library's redraw wipes the plain -exit at once). */
+._loading_overlay_wrapper > ._loading-overlay-transition-exit-active {
   pointer-events: none;
 }
 
-/* Motion turned down: no fade, and a still arc in place of the spinning one
-   (the spinner's own middle shape, so it isn't just a dot) */
+/* Every cover, with motion turned down: no fade, and a still arc in place
+   of the spinning one (the spinner's own middle shape, so it isn't just a
+   dot) */
 @media (prefers-reduced-motion: reduce) {
-  .paper-shell > ._loading_overlay_overlay {
+  ._loading_overlay_wrapper > ._loading_overlay_overlay {
     transition: none;
   }
 
-  .paper-shell > ._loading_overlay_overlay ._loading_overlay_spinner svg,
-  .paper-shell > ._loading_overlay_overlay ._loading_overlay_spinner svg circle {
+  ._loading_overlay_wrapper > ._loading_overlay_overlay ._loading_overlay_spinner svg,
+  ._loading_overlay_wrapper > ._loading_overlay_overlay ._loading_overlay_spinner svg circle {
     animation: none;
   }
 
-  .paper-shell > ._loading_overlay_overlay ._loading_overlay_spinner svg circle {
+  ._loading_overlay_wrapper > ._loading_overlay_overlay ._loading_overlay_spinner svg circle {
     stroke-dasharray: 89, 200;
     stroke-dashoffset: -35px;
   }
@@ -595,6 +597,19 @@ main:focus {
 .paper-footer__text a {
   color: var(--paper-ink);
   font-weight: 800;
+}
+
+/* "Show ME" link: a 44px tall target, with room beside it for its ring */
+.paper-footer__home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+}
+
+.paper-footer__home:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 0;
 }
 
 /* ---- Logo ---- */

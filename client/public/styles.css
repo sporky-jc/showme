@@ -103,6 +103,24 @@ body {
   animation: app-loading-dash 1.5s ease-in-out infinite;
 }
 
+/* Motion turned down: it still waits 0.3 s, then shows at once (not
+   `animation: none`, which would keep it hidden), with a still arc */
+@media (prefers-reduced-motion: reduce) {
+  #app-loading {
+    animation-duration: 0s;
+  }
+
+  .app-loading-spinner svg,
+  .app-loading-spinner circle {
+    animation: none;
+  }
+
+  .app-loading-spinner circle {
+    stroke-dasharray: 89, 200;
+    stroke-dashoffset: -35px;
+  }
+}
+
 @keyframes app-loading-appear {
   to {
     opacity: 1;
