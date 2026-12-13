@@ -84,4 +84,4 @@ the owner decides.
 ## The owner's OKs
 
 - Start: "Plan the after-week list items" (Dec 13).
-- The order and calls (a), (c):
+- The order and calls (a), (c): "OK the order" (Dec 13): the order as written; (a) the line test moves to the test account.
