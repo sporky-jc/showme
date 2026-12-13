@@ -53,13 +53,17 @@ export const markRefresherSeen =
 // (JavaScript can't). Only once it has said so is the user forgotten on
 // screen: if it never got the message, the cookie still works, and a screen
 // that looked logged out would sign the next person in as this user on the
-// next reload. Answers whether the user is now logged out.
+// next reload. A 401 means the server already counts nobody signed in (the
+// session ran out), so the cookie no longer works: that is logged out too.
+// Answers whether the user is now logged out.
 export const logoutUser = (): AppThunk<Promise<boolean>> => async (dispatch) => {
   try {
     await api.logoutUser();
   } catch (error) {
-    console.error((error as Error).message);
-    return false;
+    if ((error as { response?: { status?: number } }).response?.status !== 401) {
+      console.error((error as Error).message);
+      return false;
+    }
   }
   dispatch({ type: "LOGOUT" });
   return true;

@@ -470,7 +470,10 @@ describe("the account button", () => {
 
     answer(200);
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
-    expect(within(screen.getByRole("banner")).getByRole("status")).toHaveTextContent(/^You're logged out\.$/);
+    // A moment after the keyboard moves to Sign in
+    await waitFor(() =>
+      expect(within(screen.getByRole("banner")).getByRole("status")).toHaveTextContent(/^You're logged out\.$/)
+    );
   });
 
   it.each(["/", "/Gallery"])("says You're logged out. once Log out works, starting from %s", async (route) => {
@@ -479,7 +482,50 @@ describe("the account button", () => {
     await userEvent.click(screen.getByRole("button", { name: "Log out" }));
 
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
-    expect(status()).toHaveTextContent(/^You're logged out\.$/);
+    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+  });
+
+  // The account button went away: the keyboard goes to Sign in, in its place
+  it.each(["/", "/Gallery"])("puts the keyboard on Sign in once Log out works, starting from %s", async (route) => {
+    renderNav(route, maya);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+
+    const signIn = await within(screen.getByRole("banner")).findByRole("button", { name: "Sign in" });
+    await waitFor(() => expect(signIn).toHaveFocus());
+    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+  });
+
+  // The server says nobody is signed in: the session had already run out
+  it("counts a log-out the server answers with 401 as logged out", async () => {
+    const { store } = renderNav("/Gallery", maya, () => 401);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+    expect(store.getState().user).toEqual({});
+    const signIn = within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" });
+    await waitFor(() => expect(signIn).toHaveFocus());
+    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // An old failure must not greet the next person to sign in on this device
+  it("shows no old failure to whoever signs in next", async () => {
+    const { store } = renderNav("/Gallery", maya, () => 500);
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    // Some other request finds the session over (the 401 handler signs them out)
+    act(() => {
+      store.dispatch({ type: "LOGOUT" });
+    });
+    act(() => {
+      store.dispatch({ type: "FIND_USER", payload: { ...maya, id: "g-sam", firstName: "Sam" } });
+    });
+    expect(screen.getByRole("button", { name: "Account: Sam Rivera" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("goes quiet 10 seconds after You're logged out.", async () => {
@@ -882,6 +928,9 @@ describe("a kid's account menu", () => {
     expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");
     // The pop-up's own name is read out instead
     expect(status()).toHaveTextContent(/^$/);
+    // and the keyboard is in the pop-up, not on Sign in
+    const dialog = screen.getByRole("dialog", { name: "Hi! Ready to write?" });
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
   });
 
   it("\"Forget me on this computer\" asks first, and does nothing until the kid says so", async () => {
@@ -918,7 +967,10 @@ describe("a kid's account menu", () => {
     expect(window.sessionStorage.getItem("showme.draft:kid-1:s1")).toBeNull();
     expect(window.localStorage.getItem("showme.draft:kid-2:day3")).toBe("A sister's words");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(status()).toHaveTextContent(/^You're logged out\.$/);
+    await waitFor(() =>
+      expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toHaveFocus()
+    );
+    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
   });
 
   it.each<[string, string, string[]]>([
