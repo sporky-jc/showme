@@ -228,7 +228,10 @@ const suggest = async (
 ): Promise<ReviewResult> => {
   // Only the two texts are passed on, whatever else the caller's object holds
   const shown: ReviewInput = { tell: input.tell, show: input.show };
-  const rules = checkRules(shown.tell, shown.show);
+  // The old reviewer has no big helper to ask: name-calling at home
+  // (rules.ts, teasedAtHome) is held as worrying, as before Dec 13
+  const checked = checkRules(shown.tell, shown.show);
+  const rules = checked.outcome === "hold" && checked.teasedAtHome ? { outcome: "hold" as const, reasons: ["worrying" as const, ...checked.reasons] } : checked;
   // Held only for rude or unkind words: back to the student with the
   // kind-words tip. The welfare check's stricter question reads it too:
   // danger, and it's a Check in as well; no answer, and it's held as

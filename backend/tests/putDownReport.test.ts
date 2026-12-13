@@ -94,9 +94,14 @@ describe("a reported put-down", () => {
   });
 
   it("leaves what the bullying list holds as worrying", () => {
-    for (const show of ["They called me stupid.", "They call me fat.", "My brother calls me dumb."]) {
+    for (const show of ["They called me stupid.", "They call me fat."]) {
       expect(reasons(show)).toContain("worrying");
     }
+  });
+
+  it("but a brother or sister's put-down word isn't worrying: the big helper is always asked (tasks/word-list-false-alarms-plan.md)", () => {
+    expect(reasons("My brother calls me dumb.")).not.toContain("worrying");
+    expect(reasons("My brother calls me dumb.")).toContain("put-down-report");
   });
 });
 
