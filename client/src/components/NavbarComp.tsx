@@ -366,17 +366,15 @@ function NavbarComp() {
     mainRef.current?.focus();
   };
 
-  // While the logging-out cover is up, what lies under it is out of reach:
-  // no Tab, no press, nothing for a screen reader. Each part is marked on its
-  // own, not the whole top bar, so the status line can still say
-  // "Logging out...".
-
   // The top bar (logo, main links, account) and the routes for each page
   return (
     <>
       {/* paper-shell: on a wide screen this box grows, so the footer sits at
           the window's bottom on a short page (paper.css) */}
       <LoadingOverlay className="paper-shell" active={loading} spinner text="Logging out...">
+        {/* While the cover is up, each part under it is inert: no Tab, no
+            press, nothing for a screen reader. Not the whole top bar, so
+            its status line can still say "Logging out..." */}
         <a href="#main" className="paper-skip" onClick={skipToPage} inert={loading}>
           Skip the menu
         </a>

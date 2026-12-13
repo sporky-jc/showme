@@ -538,9 +538,8 @@ main:focus {
 }
 
 /* While it goes away the cover stays a moment, see-through: let presses
-   through to the page. The library's redraw wipes -exit at once, so
-   -exit-active is the one that stays for the fade. */
-.paper-shell > ._loading-overlay-transition-exit,
+   through to the page. -exit-active is the class that stays for the fade
+   (the library's redraw wipes the plain -exit at once). */
 .paper-shell > ._loading-overlay-transition-exit-active {
   pointer-events: none;
 }

@@ -54,10 +54,10 @@ not the dev server.
 - While the cover goes away it stays in place, see-through, for the fade
   (0.5s). With the fade gone (reduced motion) it would block taps for that
   half second with nothing to show for it, so the cover takes
-  `pointer-events: none` while it leaves, for everyone. The rule names both
-  `._loading-overlay-transition-exit` and `._loading-overlay-transition-exit-active`:
-  the library's redraw wipes `-exit` at once, and `-exit-active` is the one
-  on the cover for the rest of the fade (checked by round 2 in jsdom).
+  `pointer-events: none` while it leaves, for everyone. The rule names
+  `._loading-overlay-transition-exit-active`: the library's redraw wipes the
+  plain `-exit` at once, and `-exit-active` is the one on the cover for the
+  rest of the fade (checked by round 2 in jsdom).
 - Screen: only with reduced motion: a still arc in place of a spinning one;
   the cover comes and goes without a fade.
 - Test: none in jsdom (CSS); checked in a browser with reduced motion
@@ -174,6 +174,7 @@ not the dev server.
 | 1 | A: the plan | 2 / 7 / 3 | Important: the build would drop the rules (keep-list added, checks on the built site); a fixed cover on wide screens sits over footer links Tab still reaches (fixed only under 768; footer listed as older). Nits taken: `>` selectors so page loaders don't change; `pointer-events: none` while the cover leaves; Tab checked in a browser; a "Forget me" test; `inset: 0`; tools table and mockup; QA Wolf check. Older: focus on body after a failed log-out; the cover's own words heard twice in browse mode; footer links reachable during log-out on wide screens; page loaders still spin under reduced motion |
 | 1 | B: plan and mockup | 1 / 2 / 3 | Important: the same `-exit` class problem as A round 2 (confirmed in a browser: the plan's first selector let an invisible cover swallow a tap; `-exit-active` lets it through); already fixed. Nits: the still arc now matches the mockup (`stroke-dashoffset: -35px` too); a real screen reader check of "Logging out..." with the page inert (NVDA and VoiceOver, by the owner, noted in the PR). Older: the spinner's picture has no name for screen readers; "Logging out..." is in the tree twice; a finished log-out is never said out loud. Checked fine: Tab, the live region, contrast (about 8.5:1), reduced motion, the phone cover |
 | 2 | A: the fixes | 1 / 4 / 0 | 8 of 9 fixed. Important: `pointer-events: none` named `-exit`, which the library's redraw wipes at once; now names `-exit-active` too. Nits taken: `circle` in the build's kept tags; `width/height: auto` so `inset` decides the fixed cover's size; the build check greps the real selectors; wording matched |
+| 1 | C: code review (medium) | 0 / 3 / 0 | Approved. Nits taken: the lone comment before `return` moved onto the parts it explains; the one-frame `-exit` selector dropped. Nit left: jsdom tests can't show Tab or presses blocked; that rests on the browser checks here |
 
 ## The owner's OKs
 
