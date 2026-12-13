@@ -151,6 +151,65 @@ describe("Collection", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  // In the app the page sits in the top bar's <main> (NavbarComp)
+  const renderInMain = (server: (call: number) => Outcome | Promise<Outcome>) => {
+    let calls = 0;
+    return renderWithApp(
+      <main id="main">
+        <Collection />
+      </main>,
+      {
+        state: { tellsentences, approvedsentences: [], features: { senseHighlights: false, senseCoach: false, classCodes: false } },
+        route: "/Gallery",
+        respond: (config) => {
+          if (config.url !== "/Collections") return 200;
+          calls += 1;
+          return server(calls);
+        },
+      }
+    );
+  };
+
+  it("Try again puts the keyboard on the page while it loads, and the next Tab goes into the gallery", async () => {
+    const user = userEvent.setup();
+    let answer: (o: Outcome) => void = () => {};
+    renderInMain((call) => (call === 1 ? "offline" : new Promise<Outcome>((done) => (answer = done))));
+
+    const again = await screen.findByRole("button", { name: "Try again" });
+    again.focus();
+    await user.keyboard("{Enter}");
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveFocus();
+    expect(main).toHaveAttribute("tabindex", "-1");
+
+    answer({ status: 200, data: fromServer(3) });
+    await waitFor(() => expect(shownOrder()).toHaveLength(3));
+    expect(main).toHaveFocus();
+    await user.tab();
+    expect(order("Shuffle")).toHaveFocus();
+  });
+
+  it("puts the keyboard on the new Try again when it fails again after Try again", async () => {
+    const user = userEvent.setup();
+    renderInMain(() => "offline");
+
+    const first = await screen.findByRole("button", { name: "Try again" });
+    // The first failure, as the page opens, moves nothing
+    expect(first).not.toHaveFocus();
+    first.focus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus());
+  });
+
+  it("moves nothing when the gallery fails as the page opens", async () => {
+    renderInMain(() => "offline");
+
+    await screen.findByRole("button", { name: "Try again" });
+    expect(document.body).toHaveFocus();
+  });
+
   it("never brings back an old list remembered by the browser when loading fails", async () => {
     const old = [{ ...fromServer(1)[0], _id: "old", show: "Sentence 99" }];
     renderCollection({ server: () => "offline", remembered: old });

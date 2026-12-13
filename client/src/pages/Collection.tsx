@@ -73,12 +73,26 @@ function Collection() {
     };
   }, [dispatch, attempt]);
 
-  // After a failed request: show the loader again and ask once more
+  // After a failed request: show the loader again and ask once more. The
+  // button goes away while it loads, so the keyboard goes to the page itself
+  // (as "Skip the menu" does), and the next Tab goes into the gallery.
+  const cover = useSayLoading(loading);
+  const triedAgain = useRef(false);
   const tryAgain = () => {
+    triedAgain.current = true;
+    const main = cover.current?.closest("main");
+    main?.setAttribute("tabindex", "-1");
+    main?.focus();
     setFailed(false);
     setLoading(true);
     setAttempt((n) => n + 1);
   };
+  // If that fails too, the new Try again gets the keyboard back. Not on the
+  // first failure as the page opens: the keyboard isn't moved then.
+  const again = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (failed && triedAgain.current) again.current?.focus();
+  }, [failed]);
 
   // The two orders. Shuffle again deals the cards afresh.
   const showShuffled = () => {
@@ -118,7 +132,6 @@ function Collection() {
   const firstName = useSelector((state: RootState) => state.user.firstName);
   const showing = found.slice(0, limit);
   const mineIsUp = showing.some((sentence) => likes?.[sentence._id]?.mine);
-  const cover = useSayLoading(loading);
 
   // The Show ME gallery: every approved sentence, from every student
   return (
@@ -135,7 +148,7 @@ function Collection() {
             We couldn&apos;t load the gallery. Check your internet
             connection, then try again.
           </p>
-          <button type="button" className="paper-btn paper-btn--action" onClick={tryAgain}>
+          <button type="button" ref={again} className="paper-btn paper-btn--action" onClick={tryAgain}>
             Try again
           </button>
         </div>
