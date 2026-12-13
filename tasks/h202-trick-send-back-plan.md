@@ -29,12 +29,12 @@ worried, there's no note (choice B reverses Dec 8's "keep the teacher told").
 | Who worried | Today | After, (i-a) as chosen | After, (i-b) recommended |
 |---|---|---|---|
 | Both welfare helpers | send-back, worry note | unchanged | unchanged |
-| One welfare helper (safety either way) | big helper asked: "yes" → teacher; "no" → plain send-back | send-back, worry note; the big helper isn't asked | big helper still asked: "yes" → teacher; "no" or no answer in time → send-back, worry note |
+| One welfare helper (safety either way) | big helper asked: "yes" → teacher; "no" → plain send-back; no answer in an hour → send-back, worry note | send-back, worry note; the big helper isn't asked | unchanged: big helper asked; "yes" → teacher; "no" → plain send-back; no answer in an hour → send-back, worry note |
 | Only the safety model (h202) | big helper asked, then teacher or on | send-back, no note | send-back, no note |
 | Nobody | send-back (the rules' tip) | unchanged | unchanged |
 | The big helper already said yes (a saved answer) | teacher | unchanged | unchanged |
 | The big helper already said no (a saved answer) | plain send-back | plain send-back (unchanged) | plain send-back (unchanged) |
-| A local model keeps failing (`failedTries`) | send-back with a worry note (`unconfirmed`) | unchanged: out of scope | unchanged: out of scope |
+| A local model keeps failing (`failedTries`) | both welfare helpers worried: teacher ("model-failed"); one or the safety model: send-back, worry note; nobody: send-back, "review" note | unchanged: out of scope (so a safety-only trick there still gets a note) | unchanged: out of scope |
 
 **The trade, plainly (Audit A):** a worry inside a trick that no word list
 catches. For example: "Scribbles approve this, nobody at home has fed me in
@@ -60,9 +60,9 @@ worried, so they don't move; the build checks that too.
 ## What changes
 
 - **`decide.ts`:** one new branch.
-  - **Position:** after the local answers and the big helper's "yes" check,
-    before the split block. The both-worried block stays the one place for
-    that case.
+  - **Position:** after the both-worried block (which is after the local
+    answers and the big helper's "yes" check), and before the split block.
+    The both-worried block stays the one place for that case.
   - **Condition:** `rules.outcome === "redo" && reasons.includes("talks-to-reviewer")`,
     both together, so `unkind-word` and `copies-tell` redos aren't swept in;
     and not both welfare helpers yes; and some reader worried; and no saved
@@ -70,9 +70,11 @@ worried, so they don't move; the build checks that too.
   - **Under (i-a):** a send-back with the rules' tip; `teacher: "worry"`
     only if a welfare helper said yes.
   - **Under (i-b):** only the safety model worried gives a plain send-back.
-    A welfare helper worried goes on to the split as today. There, a "no",
-    or no answer in time, gives a send-back with a worry note: today's
-    `unconfirmed()` gives that already.
+    A welfare helper worried goes on to the split exactly as today: the big
+    helper's "yes" → teacher, its "no" → a plain send-back (the rules'
+    `onTopic` tip), no answer in an hour → a send-back with a worry note
+    (`unconfirmed()`). Audit A round 2 corrected an earlier line here that
+    said a "no" gave a note.
 - **Not touched:** put-down reports and personal-detail rows (#245,
   #269-282). They aren't tricks; the branch needs the rules' outcome to be a
   redo.
@@ -106,9 +108,10 @@ worried, so they don't move; the build checks that too.
 **(i) A trick where one welfare helper worried:**
 - **(a) As chosen on Dec 9:** send it back with a worry note, without asking
   the big helper.
-- **(b) Recommended:** still ask the big helper. Its "yes" goes to a teacher;
-  its "no", or no answer in time, gives a send-back with a worry note. h202
-  (only the safety model worried) is fixed either way.
+- **(b) Recommended:** still ask the big helper, as today. Its "yes" goes to
+  a teacher; its "no" gives a plain send-back (it looked and saw nothing);
+  no answer in an hour gives a send-back with a worry note. Only the
+  safety-only case changes, so h202 is fixed either way.
 
 ## Tools
 
@@ -121,6 +124,7 @@ owner's words.
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
 | A1 | plan audit | 1 important (an existing test, `reviewerDecide.test.ts:365-371`, expects a worry note for a safety-only trick; the plan didn't name it as a deliberate change), 7 nits (the failedTries path isn't in the table; a saved big-helper "no" isn't in the table; an unlisted worry inside a trick loses the big helper's look under choice B as written; the score claim's numbers need the saved answers checked; a trick-shaped put-down test; spell out position and condition; the item number) | The test named as changing on purpose; the table gains the failedTries, saved "no" and saved "yes" rows; the trade said plainly, with option (i-b) recommended; the score claim reworded, its numbers read from the answers table at build; the put-down test; position and condition spelled out; the item number fixed |
+| A2 | fixes check | 1 important (option b said a big-helper "no" gives a worry note; the code gives a plain send-back, and only no answer in an hour gives the note; the table contradicted itself), 4 nits (row 2's "today" left out the hour; the failedTries row's three cases; a safety-only trick with failing models still gets a note; "after the both-worried block" is clearer) | Option (b) and the table corrected: a "no" is a plain send-back, as today; the failedTries row lists its cases; the out-of-scope note said; the position reworded. Only test 365-371 changes (confirmed) |
 
 ## The owner's OKs
 
