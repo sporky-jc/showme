@@ -239,6 +239,8 @@ name (Q4).**
 
 - Start: "Plan h108 Fix 2" (Dec 13).
 - Plan, Q1 (a), Q2 (b), Q3 (yes), Q4 (yes), the example: "Yes all
-  recommended" (Dec 13). The scan itself still needs the owner's own words
-  (CLAUDE.md).
+  recommended" (Dec 13).
+- Security scan: "Scan h108, I understand it may take a while and use
+  tokens" (Dec 13). Claude Security "scan changes", low: 0 findings,
+  verified.
 - Call (b), after the run:
