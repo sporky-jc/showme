@@ -2,8 +2,9 @@
 
 ## Size
 
-Normal: it changes how a report measures (`backend/reviewer/eval/classWeekReport.ts`).
-It changes no decision Scribbles makes.
+Big: the file is under `backend/reviewer` (`eval/classWeekReport.ts`), and the
+playbook puts anything there in Big. It changes how a report measures, not any
+decision Scribbles makes.
 
 ## The problem
 
@@ -13,7 +14,8 @@ week, line-test lines included.
 
 On Mon Dec 7 it showed a 33-minute gap at 8:43pm PT. The midweek line test's
 20 sentences went in at 8:34pm. Their answers were deleted when the set was put
-again at 9:18pm, so the check saw sentences waiting with no answers
+again at 9:18pm, so the check saw the class sentences waiting while the
+worker's answers to the test had been deleted
 (`tasks/stage4-verdicts.md:41-45`). Clearing a test set can make more false gaps
 appear after the fact.
 
@@ -35,19 +37,43 @@ below.
 
 ## What changes
 
-- `classWeekReport.ts`: `workerGaps(from, to, sentences)` takes the class
-  week's sentence ids and reads only their lines. `classWeekReport` already
-  works those ids out (`classSentences`, about line 189) and passes them.
+- `classWeekReport.ts`:
+  - `workerGaps(from, to, sentences)` takes the class week's sentence ids
+    and reads only their lines (first and second tries: a rewrite keeps the
+    same sentence id). `classWeekReport` already works those ids out
+    (`classSentences`, about line 189) and passes them.
+  - **What a gap means, said truly** (Audit A): a gap is now "a class
+    sentence waited over 30 minutes with no worker answer". It may be the
+    worker busy with other work, which the watch alert rightly doesn't email
+    about, not only an outage.
+    - The `WORKER_GAP_MIN` comment changes to say so.
+    - So does the report line: "Class sentences waiting over 30 min with no
+      worker answer: N". The "(did the alert email you? ...)" question goes;
+      the times stay.
+  - **A sentence waiting only on the big helper isn't a worker gap**
+    (Audit A): a still-waiting line counts only while it still needs a local
+    reader (its `needs`), not when only "hosted" is left. Today other lines'
+    answers often hide this; with class lines only, it would show.
 - `backend/tests/classWeekReport.test.ts`, tests first:
   - a line-test line with no answers doesn't make a gap;
   - a line-test line's answers don't hide a class-week gap;
+  - a second try (same sentence, new `showHash`) waiting with no answer
+    counts;
+  - a line waiting only on the big helper isn't a gap;
+  - through `classWeekReport`: it passes the class week's sentences, and the
+    report line has the new wording;
   - the three existing cases still pass with the class week's lines.
+
+  A "replaced" line (an older version a kid edited) stays left out, with its
+  answers, as today. It can't invent a gap, and second tries come after the
+  first is decided, so it's rare (Audit A: older).
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
 | A class-week sentence waiting over 30 minutes with no answer is a gap | The existing tests, now with class-week lines | |
+| The report says truly what a gap is, with no "did the alert email you?" | A test of the report line | |
 | A quiet worker with nothing to read isn't a gap | The existing test | |
 | The other gates (worry within an hour, no wrong approvals) | Untouched; `git diff --stat` | |
 | No decision Scribbles makes changes | Only the report file and its test change | |
@@ -55,15 +81,16 @@ below.
 
 ## Tools
 
-Defaults (Normal): Audit A, then the owner's OK; tests first; Audit C at medium.
-A security scan isn't required: it's a report, not one of the reviewer's
-safety checks. It's the owner's call if they want one.
+Defaults (Big): Audit A, then the owner's OK; tests first; Audit C at high.
+Security scan: the path is on CLAUDE.md's list, but this is a report, not one
+of the reviewer's safety checks. Recommended: no scan. The owner answers yes or
+no with the plan OK.
 
 ## Audit log
 
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
-| | | | |
+| A1 | plan audit | 2 important (the size is Big: it's under `backend/reviewer`; a gap could now come while the worker answers other work, but the report still says "the alert should have emailed" and asks "did the alert email you?"), 3 nits (a line waiting only on the big helper reads as a worker gap, more often with class lines only; tests for a second try, for the report passing the sentences, for a replaced line; ask the owner yes or no on the scan), 1 older (replaced lines and their answers are left out) | Big, Audit C at high; the comment and report line say truly what a gap is, with a test; a line waiting only on the big helper isn't a gap; the tests added; the scan asked; the older one written down |
 
 ## The owner's OKs
 
