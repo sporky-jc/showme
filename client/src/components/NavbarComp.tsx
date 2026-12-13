@@ -503,8 +503,8 @@ function NavbarComp() {
           </PageErrorBoundary>
         )}
       </LoadingOverlay>
-      {/* Drawn here, after the cover's box, so it is out of reach while
-          logging out too */}
+      {/* Drawn here, after the cover's box (not under it), so it can be
+          out of reach while logging out too */}
       <Footer inert={loading} />
     </>
   );
