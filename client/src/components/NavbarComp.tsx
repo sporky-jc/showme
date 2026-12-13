@@ -12,6 +12,7 @@ import LoadingOverlay from "react-loading-overlay-ts";
 import useAuthService from "../service/authService";
 import { OpenLoginContext } from "./loginPopup";
 import useReviewCount from "./useReviewCount";
+import usePhoneBar from "./usePhoneBar";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { forgetDevice } from "../api";
 import { logoutUser } from "../actions/user";
@@ -392,7 +393,16 @@ function NavbarComp() {
   // page has its own way back). The class names are written out in full so
   // the build keeps their styles (see vite.config.ts).
   const writing = /^\/write(\/|$)/i.test(location.pathname);
-  const linksClass = writing ? "paper-nav__links paper-nav__links--away" : "paper-nav__links";
+  const [bar, tallBar] = usePhoneBar();
+  // A teacher's bar has four links: on a phone they take smaller words sooner
+  const linksClass = [
+    "paper-nav__links",
+    writing && "paper-nav__links--away",
+    signedIn && user.isAdmin && "paper-nav__links--four",
+    tallBar && "paper-nav__links--tall",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const pageClass = writing ? "paper-page paper-page--full" : "paper-page";
 
   // "Skip the menu" moves the keyboard to the page itself. The press is
@@ -430,7 +440,7 @@ function NavbarComp() {
             <Logo size={24} />
           </Link>
           {/* NavLink marks the page you're on, which shows in orange */}
-          <nav className={linksClass} aria-label="Main" inert={loading}>
+          <nav ref={bar} className={linksClass} aria-label="Main" inert={loading}>
             {signedIn ? (
               <>
                 <NavLink to="/" end>
