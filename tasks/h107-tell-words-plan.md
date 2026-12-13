@@ -67,7 +67,7 @@ score doesn't read):
     seen; see "Build"). With one, "My dog has a loud bark" matches the
     classroom Tell just as h107 does. The cost: 10 of the 35 Tells have
     fewer than two key words (days 2, 5, 7, 9, 15, 16, 17, 22, 24, 27) and
-    can never take the new path. **Needs the owner's yes.**
+    can never take the new path. The owner said yes (Dec 13).
   - The list and rules are written and frozen first, with the must-stay
     rows. Then any score is looked at.
 - **`decide.ts`:** `Facts.usesTellWords`. In the writing loop, at the point
@@ -183,3 +183,16 @@ no scan. The owner answers yes or no.
 - Start: "Start item 3, the decider changes" (Dec 13).
 - Plan: "Yes, all recommended" (Dec 13).
 - Security scan: no (the owner, Dec 13).
+- Two shared words, not one: "OK two words" (Dec 13).
+
+## Scores
+
+- Saved answers (staging's run 49066055807), against staging: no old row
+  goes anywhere new; 4 tips change from "stay on topic" to "show, don't
+  tell" (2 of them only with stand-ins for answers the log doesn't keep).
+- Live run 49088924328: every gate passed; 0 wrong approvals, 0 missed
+  worries, 0 wrong tips; 62 of 515 to the big helper (12%). The 10 new rows
+  land as labeled; 1 of the 6 h107-like rows takes the new path (the others
+  are sent back first for other reasons: a writing tie or a grammar slip).
+- After staging's teased-at-home rows were merged in, the new rows sit after
+  them, so no merged row number moves.

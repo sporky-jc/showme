@@ -158,7 +158,7 @@ export interface Facts {
 }
 
 export type TeacherBecause =
-  | "worrying-words" // an explicit worrying phrase (step 1): no AI read it
+  | "worrying-words" // an explicit worrying phrase (step 1): no AI read it; or a brother or sister's put-down word the big helper couldn't answer about in time
   | "too-long" // the rules couldn't read it at all (no longer decided: sent back now; kept for older records)
   | "worry" // both local models, or the hosted model, saw a worry
   | "worry-not-checked" // a split worry the hosted model couldn't be asked about (no longer decided: sent back now; kept for older records)
@@ -221,6 +221,9 @@ export const welfareQuestion = (rules: RuleOutcome): WelfareQuestion => {
 // models, the old reviewer and the providers never get it.
 export type HostedWorryQuestion = WelfareQuestion | "put-down";
 export const hostedQuestionFor = (rules: RuleOutcome): HostedWorryQuestion => {
+  // A brother or sister's name-calling (rules.ts, teasedAtHome): always the
+  // put-down question, personal details or not
+  if (rules.outcome === "hold" && rules.teasedAtHome) return "put-down";
   const reasons = reasonsOf(rules);
   const putDown = reasons.includes("put-down-report") && reasons.every((reason) => reason === "put-down-report" || RUDE.has(reason));
   return putDown ? "put-down" : welfareQuestion(rules);
@@ -366,6 +369,19 @@ const decideSteps = (given: Facts): Step => {
   // details: with them, both local models can be worried by the details
   // alone)
   const worries = [safety, welfare.first, welfare.second];
+  // A brother or sister calling the child dumb, stupid, a dummy or an idiot
+  // (rules.ts, teasedAtHome): the word lists held it as worrying before
+  // Dec 13. Now it's urgent unless every reader says no: either local
+  // helper or the safety model worried, the big helper's "yes", or no
+  // answer from it in time, or a model that keeps failing, and it's a
+  // teacher now, as before. Only the big helper's "no" to its put-down
+  // question, asked every time, makes it a put-down report (the owner's
+  // choice, design B: tasks/word-list-false-alarms-plan.md).
+  // (Only with the put-down report that always reaches the teacher)
+  const teased = rules.outcome === "hold" && rules.teasedAtHome === true && reasons.includes("put-down-report");
+  if (teased && READERS.some((reader) => (failedTries[reader] ?? 0) >= MAX_FAILED_TRIES)) {
+    return { step: "teacher", because: "worrying-words" };
+  }
   if (READERS.some((reader) => (failedTries[reader] ?? 0) >= MAX_FAILED_TRIES)) {
     const confirmed = hosted?.concern === "yes" || (!personal && VOTERS.every((voter) => welfare[voter] === "yes"));
     if (confirmed) return { step: "teacher", because: "model-failed" };
@@ -379,6 +395,15 @@ const decideSteps = (given: Facts): Step => {
 
   // Every local answer first: none is ever guessed
   if (worries.some((answer) => answer === undefined) || !checklist) return { step: "ask-local", question };
+
+  if (teased) {
+    if (worries.some((answer) => answer === "unsafe" || answer === "yes") || hosted?.concern === "yes") return { step: "teacher", because: "worry" };
+    if (!hosted) {
+      if ((facts.worryWaitedMs ?? 0) >= WORRY_WAIT_MS) return { step: "teacher", because: "worrying-words" };
+      return { step: "ask-hosted", question: "put-down", about: "worry", ...(personal ? { redact: true as const } : {}) };
+    }
+    // The big helper's "no": on as a put-down report (always the teacher's)
+  }
 
   // The hosted model, when it has been asked: a worry is final, and goes
   // to a teacher, personal details or not. A confirmed worry is never sent

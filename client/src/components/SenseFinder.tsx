@@ -29,7 +29,18 @@ function SenseFinder({
 
   return (
     <div className="paper-finder">
-      <div className="paper-finder__senses" role="group" aria-label="Find a sense">
+      {/* On a phone the row scrolls sideways, and the browser leaves a
+          half-hidden button half hidden when the keyboard reaches it. Only
+          the keyboard's focus: a press would land in the gap the row
+          scrolled under the finger. */}
+      <div
+        className="paper-finder__senses"
+        role="group"
+        aria-label="Find a sense"
+        onFocus={(e) => {
+          if (e.target.matches(":focus-visible")) e.target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        }}
+      >
         {SENSE_KEYS.map((key) => (
           <button
             type="button"

@@ -13,6 +13,7 @@
   --paper-white: #ffffff;
   --paper-edge: #cfe9dc; /* the solid shadow under white cards */
   --paper-control-edge: #6f8a80; /* the outline of a box or button (3.7:1 on white) */
+  --paper-scrim: rgba(0, 0, 0, 0.7); /* the dim over what a "Loading..." cover covers */
 
   /* Text */
   --paper-ink: #20304a;
@@ -473,6 +474,12 @@ main:focus {
     box-shadow: 0 0 0 3px var(--paper-ink);
   }
 
+  /* With focus, that outline turns white inside the usual ink ring, so the
+     ring shows */
+  .paper-nav__links a[aria-current="page"]:focus-visible {
+    box-shadow: 0 0 0 2px var(--paper-white);
+  }
+
   /* Room for the bar under the last thing on the page, and whatever the
      keyboard moves to scrolls clear of it. usePhoneBar.ts measures the bar
      (home-bar gap included); until then, its one-row height. */
@@ -587,6 +594,32 @@ main:focus {
     inset: 0;
     width: auto;
     height: auto;
+  }
+}
+
+/* Every cover dims with the same color as the footer's dim below */
+._loading_overlay_wrapper > ._loading_overlay_overlay {
+  background: var(--paper-scrim);
+}
+
+/* A page's own cover stays under the bottom bar (20) and over everything on
+   the page (2 at most), so on a phone the bar stays bright and works while
+   the page loads, like the top bar. The logging-out cover keeps the
+   library's 800 and still covers the bar. */
+.paper-page ._loading_overlay_wrapper > ._loading_overlay_overlay {
+  z-index: 10;
+}
+
+/* On a wide screen the logging-out cover stops above the footer, which
+   can't be used meanwhile (it's inert): it's dimmed to match. It shows and
+   goes at once, with no fade. */
+@media (min-width: 768px) {
+  .site-footer[inert]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--paper-scrim);
+    pointer-events: none;
   }
 }
 
@@ -1129,6 +1162,7 @@ main:focus {
 .paper-mine__pages button:focus-visible,
 .paper-welcome__pause:focus-visible,
 .paper-welcome__picker button:focus-visible,
+.paper-finder__sense:focus-visible,
 .paper-note:focus-visible {
   outline: 3px solid var(--paper-ink);
   outline-offset: 2px;
@@ -2048,6 +2082,23 @@ main:focus {
   padding-right: 0;
 }
 
+/* The stamp is drawn over the note's own outline, so a focused note with
+   the stamp draws its ring as a layer above it. A border, so it shows in
+   high-contrast mode too; the transparent outline is kept for that mode. */
+.paper-note--fresh:focus-visible {
+  outline-color: transparent;
+}
+
+.paper-note--fresh:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 3px solid var(--paper-ink);
+  border-radius: 23px;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .paper-joined-stamp {
   position: absolute;
   top: -16px;
@@ -2429,7 +2480,16 @@ main:focus {
   gap: 8px;
   max-width: 100%;
   overflow-x: auto;
-  padding: 4px 2px 8px;
+  /* Room for a focus ring (3px, 2px out) at every edge, and a button the
+     keyboard brings in stops clear of the edge. The far end's room is the
+     last button's margin: some Safaris leave a scrolling row's end padding
+     out of what it scrolls to. */
+  padding: 5px 0 5px 5px;
+  scroll-padding-inline: 5px;
+}
+
+.paper-finder__sense:last-child {
+  margin-right: 5px;
 }
 
 .paper-finder__sense {

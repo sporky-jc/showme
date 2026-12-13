@@ -532,6 +532,17 @@ describe("the reviewer", () => {
     expect(ai.review).not.toHaveBeenCalled();
   });
 
+  it("holds a brother or sister's put-down word as worrying, as before Dec 13: it has no big helper to ask (tasks/word-list-false-alarms-plan.md)", async () => {
+    const ai = provider("ai", { verdict: "approve", tip: "great" });
+    const welfare = calm();
+
+    const { suggestion } = await reviewSentence({ tell: COLD, show: "My little sister calls me dumb ten times a day." }, [ai], { safety: safetyCheck("safe"), welfare });
+
+    expect(suggestion).toEqual({ verdict: "unsure", tip: null, reasons: ["worrying", "put-down-report"], decidedBy: "rules" });
+    expect(welfare.check).not.toHaveBeenCalled();
+    expect(ai.review).not.toHaveBeenCalled();
+  });
+
   it("makes a child's report of a put-down a Check in when the welfare check is worried", async () => {
     const ai = provider("ai", { verdict: "approve", tip: "great" });
 
