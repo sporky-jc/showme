@@ -10,6 +10,10 @@
 #                           the sense tagger alone (backend/tagger/settings.ts),
 #                           so it never uses Scribbles' free Neurons; both or
 #                           neither
+#   CLOUDFLARE_TEST_ACCOUNT_ID, CLOUDFLARE_TEST_AI_TOKEN
+#                           secrets, optional, staging only: the line test's
+#                           big-helper asks (backend/reviewer/hosted.ts,
+#                           lineTestAccount); both or neither
 #   GROQ_API_KEY            secret, optional: only used with REVIEWER_USE_GROQ
 #   REVIEWER_MODE           variable: "off" (the default) or "suggest"
 #   OWNER_EMAIL             secret: the email of the site's owner, who sees
@@ -93,6 +97,17 @@ if [ -n "${CLOUDFLARE_SENSE_ACCOUNT_ID:-}" ] || [ -n "${CLOUDFLARE_SENSE_AI_TOKE
     line CLOUDFLARE_SENSE_AI_TOKEN "$CLOUDFLARE_SENSE_AI_TOKEN"
   else
     echo "::warning::CLOUDFLARE_SENSE_ACCOUNT_ID (32 letters 0-9 a-f) or CLOUDFLARE_SENSE_AI_TOKEN isn't in the expected shape; the sense tagger uses the main account" >&2
+  fi
+fi
+
+# The line test's big-helper account, staging only (production's deploy
+# never passes it: tasks/line-test-account-plan.md)
+if [ -n "${CLOUDFLARE_TEST_ACCOUNT_ID:-}" ] || [ -n "${CLOUDFLARE_TEST_AI_TOKEN:-}" ]; then
+  if [[ "${CLOUDFLARE_TEST_ACCOUNT_ID:-}" =~ ^[0-9a-f]{32}$ ]] && [[ "${CLOUDFLARE_TEST_AI_TOKEN:-}" =~ ^[A-Za-z0-9_-]{20,200}$ ]]; then
+    line CLOUDFLARE_TEST_ACCOUNT_ID "$CLOUDFLARE_TEST_ACCOUNT_ID"
+    line CLOUDFLARE_TEST_AI_TOKEN "$CLOUDFLARE_TEST_AI_TOKEN"
+  else
+    echo "::warning::CLOUDFLARE_TEST_ACCOUNT_ID (32 letters 0-9 a-f) or CLOUDFLARE_TEST_AI_TOKEN isn't in the expected shape; the line test asks nothing of the big helper" >&2
   fi
 fi
 
