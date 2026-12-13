@@ -170,10 +170,11 @@ owner's words.
 |---|---|---|---|
 | A1 | plan audit | 2 important (the "no overlap" sum is wrong: the hurt check can be hand-run on test any day, up to 80 asks, and the model-change checklist runs it right before the line test; the checklist's line-test step would still say "sense account, none on Sundays", and cites line numbers that move), 4 nits (`docs/ai-reviewer-setup.md` missing; extend `deployEnv.test.ts`; waiting line-test sentences are asked by the scheduled run, not only by `line-test.yml`; the roadmap file wasn't in the repo), 1 older (the staging deploy from another branch would now get the test pair; the fallbacks are unguarded); checked: production can't get the keys, and the per-day count is safe across the switch | The same-day rule written in both workflows' headers and the checklist, with the 3rd kept automatic; the checklist's step 3 and its reference fixed; `ai-reviewer-setup.md` added; `deployEnv.test.ts` extended; a line-test report before the merge; the roadmap file added to this branch; the older ones noted |
 | C1 | code review (high) | 0 important; 5 nits (the report stated the same-day rule as if the code kept it; the rule was tied to the day a line test is put, but it asks every day its sentences wait; the checklist's step 2 lacked the rule; four comments still said the sense account is shared with the line test, or that the test account is used by nothing else; a refused test account logs nothing), 1 older (the measure-tagger and judge fallbacks are unguarded) | The report says plainly that nothing stops both; the rule says "while the line test still has sentences waiting", in both workflows and steps 2 and 3; the four comments fixed (`hurtSplit.ts` and `ask-hosted-split.ts`: comments only); the silent refusal and the older one go in the pull request |
+| Scan | Claude Security "scan changes" (low) at 53c0ec9: 19 files, 446 lines | 0 findings, verified (one researcher, no candidates for the panel) | Nothing to fix |
 
 ## The owner's OKs
 
 - Start: "Start item 2, the line-test account" (Dec 13); call (a), the test
   account, OK'd with the roadmap.
 - Plan: "OK the plan" (Dec 13).
-- Security scan:
+- Security scan: "Scan the line-test account change, I understand it may take a while and use tokens" (Dec 13).
