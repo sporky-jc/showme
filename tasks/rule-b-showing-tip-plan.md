@@ -1,6 +1,6 @@
 # Plan: rule B, a telling sentence gets a showing tip, not "compare"
 
-Item 3b of `tasks/after-week-plan.md`.
+Item 5 in the table of `tasks/after-week-plan.md` (order step 3).
 
 ## Size
 
