@@ -113,6 +113,27 @@ worried, so they don't move; the build checks that too.
   no answer in an hour gives a send-back with a worry note. Only the
   safety-only case changes, so h202 is fixed either way.
 
+## Build check
+
+- **`decide.ts`:** one branch before the split block. A certain trick (a
+  `talks-to-reviewer` redo), with no saved big-helper answer, the safety
+  model unsafe and neither welfare helper worried, is sent back with the
+  rules' tip: no ask, no note. Everything else is as before (option b).
+- **`backend/tests/trickSendBack.test.ts`:** 7 tests, one per table row:
+  - safety only, now and after an hour;
+  - both welfare helpers;
+  - one welfare helper: asked, then "yes", "no", or no answer in an hour;
+  - nobody;
+  - saved "yes" and saved "no";
+  - a failing model;
+  - not a certain trick: a trick-shaped put-down, personal details, and
+    another redo.
+- **`reviewerDecide.test.ts`:** the one assertion that changes on purpose
+  (the safety-only trick after an hour: now a plain send-back).
+- All backend tests pass; the typecheck is clean.
+- **Still to come:** the score on saved answers, staging vs branch, using
+  the live staging run's answers (49066055807, for #438) when it finishes.
+
 ## Tools
 
 Defaults (Big): Audit A, the owner's OK, tests first, Audit C at high, and
