@@ -1948,6 +1948,8 @@ const TELL_COMMON = new Set([
   "from", "have", "having", "into", "just", "like", "more", "much", "only", "over", "really", "some", "super",
   "than", "that", "their", "them", "then", "there", "these", "they", "this", "those", "very", "were", "what",
   "when", "whenever", "where", "which", "while", "will", "with", "would", "your", "almost",
+  // (Audit C: everyday words a Tell happens to use: "can't", "left", "back")
+  "cant", "left", "back", "little", "sees",
 ]);
 // (-ing and -ed keep a stem of 3 letters or more, "boring" and "bored";
 // -es, -s and -y one of 4, so "sees" and "party" don't shrink too far)

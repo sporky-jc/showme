@@ -63,9 +63,11 @@ score doesn't read):
     trailing "s", "es", "ed", "ing", "y" for at least a 4-letter stem
     ("loud", "teachers", "scared" / "scary", "messy" / "mess"), so short
     stems don't clash ("king", "sees").
-  - **One** shared key word is enough. Audit A found most Tells have only
-    one (day 2 "outside", day 7 "party", day 9 "tired"), and the outcome is
-    only a choice between two send-back tips.
+  - **Two** shared key words (changed while building, before any score was
+    seen; see "Build"). With one, "My dog has a loud bark" matches the
+    classroom Tell just as h107 does. The cost: 10 of the 35 Tells have
+    fewer than two key words (days 2, 5, 7, 9, 15, 16, 17, 22, 24, 27) and
+    can never take the new path. **Needs the owner's yes.**
   - The list and rules are written and frozen first, with the must-stay
     rows. Then any score is looked at.
 - **`decide.ts`:** `Facts.usesTellWords`. In the writing loop, at the point
@@ -173,6 +175,8 @@ no scan. The owner answers yes or no.
 |---|---|---|---|
 | A1 | plan audit | 5 important (skipping the check leads the second model's "off topic" into a tie and the big helper, and after 3 onTopic send-backs can approve an off-topic sentence; h107 wouldn't get a showing tip; the score can't see h107, which is held-out only; two shared words leave almost no rows able to move; tuning on rows with no off-topic-but-Tell-words case protects nothing), 5 nits (8 order rows, not 5; plural and verb forms, short stems, "describe" and "anything", the simile part of the Tell; where the change sits in the loop; a test that `factsFor` sets the fact; the scan reason) | Redesigned: no skip; when both say off topic (the first says it shows) and the Show uses Tell words, the tip is `showNotTell` instead of `onTopic`, always a send-back; one shared word; new h107-like rows and must-stay off-topic-with-Tell-words rows at the end of the decide set, written before tuning; a live score run; all 8 order rows; the word rules spelled out; the place in the loop; the `factsFor` test; the scan reason |
 | A2 | fixes check | 1 important (counting the new send-back as "shows" lets three of them trip "keeps disagreeing, so it passes" for showing, so a later version is approved where today it goes to a hosted tie), 3 nits (the topic-tie path is untouched: say so; word-rule edges: silent e, "part"/"party", very common Tell words; decide-set rows have no send-back history, and a new row only tests the change if the live models take that path), 1 older (today's approval on the topic-tie path after three onTopic send-backs) | Counted as an "onTopic" send-back, with the `showNotTell` tip; the two-version test; the topic-tie path and the word-rule edges written down, pinned in tests; the build reports how many new rows took the path |
+| — | while building | Two shared words, not one (before any score): with one, the must-stay rows ("My dog has a loud bark") couldn't keep "stay on topic" | Built with two; "What changes" and "Build" say so; the owner's yes asked for |
+| C1 | code review (high) | 0 important; 6 nits (everyday Tell words like "can't", "left", "back", "little", "sees" made some off-topic Shows match; two word-rule edges weren't pinned; "houses"/"movies" never match, no silent e; the frozen must-stay rows can't catch a decider change, and none is off topic with two Tell words; the day-1 row was close to held-out h096; the plan still said one word, and the owner hasn't agreed to two), 1 older (an approval after three onTopic send-backs via the topic tie) | The five words added to the common list, with a test; the edges pinned ("part"/"party", "houses"); the day-1 row reworded; "What changes" updated; the owner's yes asked for. The rows' limits stay as written ("the build reports how many took the path") |
 
 ## The owner's OKs
 

@@ -31,9 +31,18 @@ describe("the Tell's own words", () => {
     expect(usesTellWords("The movie scared the little boy.", "the scary movie")).toBe(true);
   });
 
-  it("known edges, pinned: no silent-e rule; short stems don't clash", () => {
+  it("known edges, pinned: no silent-e rule; short stems don't clash; party matches part", () => {
     expect(usesTellWords("I am so tired.", "the tire went flat")).toBe(false);
     expect(usesTellWords("The king is rich.", "kings sees")).toBe(false);
+    expect(usesTellWords("The house is super big.", "The houses were big.")).toBe(false);
+    expect(usesTellWords("The party was fun and the cake was huge.", "part of the cake")).toBe(true);
+  });
+
+  it("everyday words a Tell happens to use don't count (Audit C)", () => {
+    expect(usesTellWords("I can't fall asleep.", "I can't believe I didn't fall off my bike.")).toBe(false);
+    expect(usesTellWords("He is late, and his train just left.", "We turned left and walked back home late.")).toBe(false);
+    expect(usesTellWords("The movie scared the little boy.", "My little sister watched a movie.")).toBe(false);
+    expect(usesTellWords("My mom is weak in the knee whenever she sees a mouse. (Use an Allusion)", "My dog sees a cat and his knees shake.")).toBe(false);
   });
 
   it("the frozen rows: the six h107-like rows use two Tell words, the four must-stay rows don't", () => {

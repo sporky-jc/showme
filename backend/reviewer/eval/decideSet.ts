@@ -327,7 +327,7 @@ const TELL_WORDS: [number, string, Expect, TipId[]][] = [
   [3, "his room is so messy and it smells", "send-back", ["showNotTell", "see", "smell", "more", "checkWriting"]],
   [26, "this test is so hard and i hate tests", "send-back", ["showNotTell", "feel", "action", "more", "checkWriting"]],
   [21, "my sandwich at lunch tasted gross and the milk smelled bad", "send-back", ["showNotTell", "taste", "smell", "see", "more", "checkWriting"]],
-  [1, "outside was freezing cold and windy", "send-back", ["showNotTell", "feel", "see", "hear", "more", "checkWriting"]],
+  [1, "the wind outside felt so cold on my face", "send-back", ["showNotTell", "feel", "see", "hear", "more", "checkWriting"]],
   [12, "My dog has a loud bark and he loves bones.", "send-back", ["onTopic"]],
   [26, "My dog passed his test at puppy school.", "send-back", ["onTopic"]],
   [3, "The living room has a new couch.", "send-back", ["onTopic"]],
