@@ -245,10 +245,16 @@ const passes = (check: Check, answer: ChecklistAnswer, facts: Facts) => {
   return answer[check] === "yes";
 };
 
+// A model's tip for a sentence that doesn't show. "Compare" is for a Tell
+// that asks for a simile; on any other Tell, a sentence that only tells
+// gets "show, don't tell" ("pikachu is cute and yellow and i love him":
+// Stage 4's rule B, the owner, Dec 9: tasks/rule-b-showing-tip-plan.md)
+const showsTip = (detail: TipId, facts: Facts): TipId => (detail === "compare" && facts.technique !== "simile" ? "showNotTell" : detail);
+
 const tipFor = (check: Check, checklist: ChecklistAnswer, facts: Facts): TipId => {
   if (check === "onTopic") return "onTopic";
   if (check === "technique") return (facts.technique && TECHNIQUE_TIP[facts.technique]) || "compare";
-  if (check === "shows") return checklist.detail;
+  if (check === "shows") return showsTip(checklist.detail, facts);
   return firstTip("readAloud", facts.writingTip)!;
 };
 
@@ -281,7 +287,7 @@ const reviseFirst = (second: ChecklistAnswer, facts: Facts, topicTie = false): S
   // only says the Tell again
   if (fails("onTopic") && fails("shows")) return { step: "send-back", tip: "showNotTell", check: "shows" };
   if (fails("onTopic")) return { step: "send-back", tip: "onTopic", check: "onTopic" };
-  if (fails("shows")) return { step: "send-back", tip: judge.detail, check: "shows" };
+  if (fails("shows")) return { step: "send-back", tip: showsTip(judge.detail, facts), check: "shows" };
   return null;
 };
 

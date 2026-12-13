@@ -60,6 +60,27 @@ instead.
 | No route changes, only tips: 0 wrong approvals, 0 missed worries, the same steps | `score-decider.yml` on saved answers, staging vs branch | |
 | Backend tests pass | `npx vitest run` | |
 
+## Build check
+
+- **`decide.ts`:** `showsTip(detail, facts)`, used in `tipFor` "shows"
+  (which serves the first model and step 7's tie) and in `reviseFirst`.
+- **`eval/heldOutSet.ts`:** "compare" taken off h100, h112 and h118.
+- **`backend/tests/ruleBShowingTip.test.ts`:** 7 tests:
+  - the first model's compare;
+  - the simile exception;
+  - other details unchanged;
+  - step 7's tie, with its simile case;
+  - `reviseFirst`, with its simile case;
+  - the three held-out rows;
+  - h132-h134 keep "compare".
+
+  The simile cases passed before the change, which shows each path is
+  reached.
+- All backend tests pass; the typecheck is clean.
+- **Still to come:** the row-by-row tip diff on saved answers, staging vs
+  branch, from the live staging run's answers (49066055807) when it
+  finishes.
+
 ## Notes for the owner (Audit A)
 
 - `showNotTell` reads oddly for a plain action that doesn't say how anything
