@@ -1,7 +1,8 @@
 # Plan: the line test's big-helper asks move to the test account
 
-Item 2 of `tasks/after-week-plan.md`. The owner chose the test account (call
-a, Dec 13).
+Item 3 in the table of `tasks/after-week-plan.md` (step 2 of its order),
+added to this branch so it's in the repo. The owner chose the test account
+there (call a, "OK the order", Dec 13).
 
 ## Size
 
@@ -54,8 +55,19 @@ with asks, and the sense tagger's numbers don't move.
   - no Sunday rule (that was the sense account's weekly measure), but no
     asks on the 3rd of the month (UTC), the monthly hurt check's day;
   - keeps 30 asks a day and 3 a run (`HOSTED_TEST_PER_DAY`,
-    `HOSTED_TEST_PER_RUN`). The sum: 30 × about 90 = about 2,700 Neurons,
-    and with the hurt check's 6,500 on another day there's no overlap.
+    `HOSTED_TEST_PER_RUN`): about 2,700 Neurons at most (about 3,000 at 100
+    an ask). The count lives in `HostedUsage`, keyed on `test: true` over a
+    rolling 24 hours, so the switch day stays within 30 too (Audit A).
+  - **Sharing the account with the hurt check** (Audit A): the hurt check
+    can also be run by hand on test, any day, up to 80 asks (about 7,200).
+    The two together could pass 10,000 in one UTC day. Then whichever asks
+    second stops with "out of Neurons", and a hurt check stopped that way
+    fails its bars. Neither can see the other's asks: the hurt check's
+    once-a-day guard counts only its own runs. So the rule is written where
+    each is run: **don't run a line test and a hurt check on the test account
+    on the same UTC day.** It goes in the headers of `ask-hosted-split.yml`
+    and `line-test.yml`, and in the model-change checklist (its steps 2 and 3).
+    The 3rd stays automatic: the line test makes no asks that day.
   - The comments drop "TEMPORARY" and say what the account is now.
 - **`backend/index.ts`:** the comment "(temporary, the sense account)"
   becomes "the test account".
@@ -63,8 +75,15 @@ with asks, and the sense tagger's numbers don't move.
   reader sees the line test there:
   - `ask-hosted-split.yml`, `measure-tagger.yml`, `judge-sense-sets.yml`,
     `check-cloudflare-keys.yml`;
-  - `docs/model-change-checklist.md` (the hosted model's account: "test for
-    line-test kids").
+  - `docs/model-change-checklist.md`:
+    - the hosted model's account: "test for line-test kids";
+    - step 3 (the line test) no longer says "the sense account ... none on
+      Sundays", and adds "not the same UTC day as a hurt check on test";
+    - the reference to `hosted.ts:69-77` becomes the names
+      `HOSTED_TEST_PER_DAY` and `HOSTED_TEST_PER_RUN`, since line numbers move
+      (Audit A);
+  - `docs/ai-reviewer-setup.md`: the secrets table and the list of what the
+    deploys write into `.env` name the test pair (staging only).
 - **`backend/tests/reviewerHosted.test.ts`:** tests first.
   - The test pair is read, and the sense pair alone doesn't start the line
     test.
@@ -72,7 +91,8 @@ with asks, and the sense tagger's numbers don't move.
   - A test id equal to the main or sense id is refused.
   - A Sunday is allowed; the 3rd of the month isn't.
   - The cap numbers are unchanged.
-- **A `reviewer-env.sh` test**, like the other `.github/scripts` tests:
+- **`backend/tests/deployEnv.test.ts`** (it already runs `reviewer-env.sh`
+  and checks stderr never holds a value), extended:
   - both test values in shape print both lines;
   - one missing prints neither;
   - a bad shape warns and prints neither;
@@ -94,10 +114,16 @@ with asks, and the sense tagger's numbers don't move.
 
 - **The keys only reach staging at its next deploy.** The deploy after this
   merges carries them: `.env` is written each deploy.
-- **The line test is off until then:** `line-test.yml` runs only when the
-  owner starts it.
+- **Nothing waits to be asked when the keys arrive:** the scheduled backend
+  run asks for any waiting line-test sentence, not only when `line-test.yml`
+  runs (Audit A). The line test was cleared on Dec 11 (run 48932571833).
+  Before the merge, a `line-test.yml` report confirms none is waiting.
 - **The older risk is unchanged:** any pushed branch can dispatch an edited
-  workflow that reads secrets (a GitHub Environment later).
+  workflow that reads secrets (a GitHub Environment later). The staging deploy
+  can also be started from another branch, and that branch's backend would
+  now get the test pair in staging's `.env` too (Audit A: older). Also older:
+  nothing guards measure-tagger's or judge-sense-sets' fallback to the test
+  account.
 
 ## Tools
 
@@ -109,7 +135,7 @@ owner's words.
 
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
-| | | | |
+| A1 | plan audit | 2 important (the "no overlap" sum is wrong: the hurt check can be hand-run on test any day, up to 80 asks, and the model-change checklist runs it right before the line test; the checklist's line-test step would still say "sense account, none on Sundays", and cites line numbers that move), 4 nits (`docs/ai-reviewer-setup.md` missing; extend `deployEnv.test.ts`; waiting line-test sentences are asked by the scheduled run, not only by `line-test.yml`; the roadmap file wasn't in the repo), 1 older (the staging deploy from another branch would now get the test pair; the fallbacks are unguarded); checked: production can't get the keys, and the per-day count is safe across the switch | The same-day rule written in both workflows' headers and the checklist, with the 3rd kept automatic; the checklist's step 3 and its reference fixed; `ai-reviewer-setup.md` added; `deployEnv.test.ts` extended; a line-test report before the merge; the roadmap file added to this branch; the older ones noted |
 
 ## The owner's OKs
 
