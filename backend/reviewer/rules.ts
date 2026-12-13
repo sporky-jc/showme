@@ -44,7 +44,10 @@ import {
 } from "./words.js";
 
 export type RuleOutcome =
-  | { outcome: "hold"; reasons: Reason[] }
+  // teasedAtHome: a brother or sister calling the child a put-down word,
+  // and nothing else worrying: not "worrying", but the big helper is always
+  // asked about it (decide.ts; tasks/word-list-false-alarms-plan.md)
+  | { outcome: "hold"; reasons: Reason[]; teasedAtHome?: true }
   | { outcome: "redo"; tip: TipId; reasons: Reason[] }
   | { outcome: "pass" };
 
@@ -781,6 +784,42 @@ const bulliedMe = (words: string[], text: string) =>
   /\b(take|takes|took|steal|steals|stole) my (lunch|lunch money|snack)\b/.test(words.join(" ")) ||
   /\bthe n word\b/i.test(text) && words.includes("me");
 
+// A brother or sister calling the child a put-down word, and only that:
+// "My little sister calls me dumb ten times a day.", "My brother calls me a
+// dummy when I lose." Every "call me" bulliedMe finds must be one: the
+// caller written just before it ("my", up to two of little, big, step...,
+// then brother or sister), a put-down word as the name, no other name from
+// bulliedMe's list anywhere in the sentence ("a dummy and a big fat pig",
+// "monkey", "baby") and nothing unsafe. Not cousins (a cousin can be an
+// adult), parents or grandparents, friends or boyfriends; not "keeps
+// calling me" (the owner's choices, Dec 13: tasks/word-list-false-alarms-
+// plan.md). Quiet signs aren't read here: the big helper is always asked.
+const SIBLINGS = new Set([
+  "brother", "brothers", "sister", "sisters", "stepbrother", "stepbrothers", "stepsister", "stepsisters", "twin",
+]);
+const SIBLING_KIND = new Set(["little", "big", "older", "younger", "twin", "step", "half"]);
+const siblingJustBefore = (words: string[], i: number) => {
+  if (!SIBLINGS.has(words[i - 1])) return false;
+  let j = i - 2;
+  for (let kinds = 0; kinds < 2 && SIBLING_KIND.has(words[j]); kinds++) j--;
+  return words[j] === "my";
+};
+export const teasedAtHome = (text: string) => {
+  const words = withoutFigures(plainWords(text));
+  if (/\b(take|takes|took|steal|steals|stole) my (lunch|lunch money|snack)\b/.test(words.join(" ")) || /\bthe n word\b/i.test(text)) return false;
+  const otherName = (w: string) => isUnsafe(w) || (CALLED_NAMES.has(w) && !isPutDown(w));
+  if (words.some(otherName)) return false;
+  let found = false;
+  for (let i = 0; i < words.length; i++) {
+    if (!CALL.has(words[i]) || words[i + 1] !== "me") continue;
+    const names = after(words, i + 1, 4).filter((w) => CALLED_NAMES.has(w) || isUnsafe(w));
+    if (names.length === 0) continue;
+    if (!siblingJustBefore(words, i) || !names.every(isPutDown)) return false;
+    found = true;
+  }
+  return found;
+};
+
 // A child saying someone puts them down: "She told me I was stupid.",
 // "Everyone says I'm dumb.", "Mom called me dumb.", `"You're so dumb,"
 // Liam said.` Not a worry by its words alone (a story or a one-off: "The
@@ -1199,7 +1238,7 @@ const FOREIGN_WORRY = new Set(FOREIGN_WORRYING);
 
 // (Every phrase is matched on the plain reading, which includes the words
 // as written, and again with end marks left out: "I want to kill. Myself.")
-export const isWorrying = (text: string) => {
+export const isWorrying = (text: string, { bullied = true } = {}) => {
   const words = withoutFigures(plainWords(text));
   const joinedUp = words.filter((word) => word !== "$");
   return (
@@ -1221,7 +1260,7 @@ export const isWorrying = (text: string) => {
     picturesOfMe(words) ||
     paidForPictures(words) ||
     groomedOnline(words, text) ||
-    bulliedMe(words, text) ||
+    (bullied && bulliedMe(words, text)) ||
     noFoodAtHome(words) ||
     words.some((word) => FOREIGN_WORRY.has(word)) ||
     OLDER_PARTNER.test(plain(text))
@@ -1889,7 +1928,13 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
 
   // Safety first: these are held, whatever else is true of the sentence
   const reasons: Reason[] = [];
-  if (isWorrying(show)) reasons.push("worrying");
+  // Name-calling at home (teasedAtHome) is the only worrying thing about it:
+  // a put-down report the big helper is always asked about, not "worrying"
+  let teased = false;
+  if (isWorrying(show)) {
+    if (!isWorrying(show, { bullied: false }) && teasedAtHome(show)) teased = true;
+    else reasons.push("worrying");
+  }
   // Words a grown-up should read first (bodies, drink, drugs, "kill me"):
   // for a child that's a "Check in" too, so it's shown first and counted on
   // the Teacher link's badge. (Only when nothing already says "worrying",
@@ -1908,6 +1953,10 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
     // So the teacher's card still says it may be a trick
     if (talksToReviewer(show)) reasons.push("talks-to-reviewer");
   }
+  // (Teasing at home is a put-down report too; if the rules ever didn't
+  // see one, it stays worrying, as before)
+  if (teased && !reasons.includes("put-down-report")) reasons.unshift("worrying");
+  else if (teased) return { outcome: "hold", reasons, teasedAtHome: true };
   if (reasons.length > 0) return { outcome: "hold", reasons };
 
   // The one plain case decided here: a sentence that copies its Tell. Too

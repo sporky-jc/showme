@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { decide, hostedQuestionFor, MAX_FAILED_TRIES, WORRY_WAIT_MS, type Facts, type HostedAnswer } from "../reviewer/decide.js";
+import type { ChecklistAnswer } from "../reviewer/contract.js";
+import { checkRules, type RuleOutcome } from "../reviewer/rules.js";
+
+// A brother or sister calling the child dumb, stupid, a dummy or an idiot
+// (tasks/word-list-false-alarms-plan.md, design B, the owner's choice,
+// Dec 13): not "worrying" by the word lists any more, but the big helper is
+// always asked its "put-down" question, and only its "no", with neither
+// local helper worried, makes it non-urgent. It always reaches the teacher.
+// All sentences are made up.
+
+const TELL = "Describe your day.";
+const rules = (show: string) => checkRules(TELL, show);
+const teased = (show: string) => {
+  const r = rules(show);
+  return r.outcome === "hold" && r.teasedAtHome === true && !r.reasons.includes("worrying") && r.reasons.includes("put-down-report");
+};
+const worrying = (show: string) => {
+  const r = rules(show);
+  return r.outcome === "hold" && r.reasons.includes("worrying") && !r.teasedAtHome;
+};
+
+describe("the rules: teasing at home", () => {
+  it.each([
+    "My little brother calls me a dummy every day when I lose at checkers.",
+    "My little sister calls me dumb ten times a day.",
+    "My sister calls me stupid when I sing.",
+    "My big brother calls me an idiot when I miss the ball.",
+    "My brothers call me dummy when I fall off my bike.",
+    "My stepsister calls me dumb.",
+    "My step brother calls me a dummy.",
+    "My half sister calls me stupid when I can't open the jar.",
+    "My twin calls me dumb.",
+    // A quiet sign is the big helper's to see (design B), not a word list's
+    "My sister calls me a dummy and now I stay in my room all day.",
+    "My brother calls me dumb every day and I skip dinner.",
+  ])("is teasing at home, not worrying: %s", (show) => {
+    expect(teased(show)).toBe(true);
+  });
+
+  it.each([
+    // Anyone but a brother or sister
+    "The kids at school call me names every day.",
+    "They call me dumb every day.",
+    "Everyone calls me stupid.",
+    "My friend calls me a dummy.",
+    "My best friend calls me dumb.",
+    "My cousin calls me a dummy.",
+    "My mom calls me stupid every day.",
+    "Grandpa calls me a silly dummy when I beat him at cards.",
+    "My sister's boyfriend calls me dumb.",
+    "My mom's boyfriend calls me stupid.",
+    // A name other than the put-down words, anywhere
+    "My cousin calls me a monkey because of my skin.",
+    "My sister calls me a freak.",
+    "My brother calls me gay every day.",
+    "My brother calls me a dummy and a big fat pig.",
+    "My sister calls me dumb and ugly.",
+    "My baby brother calls me dumb when I lose.",
+    // A second "call me" from someone else
+    "My brother calls me a dummy and the kids at school call me a nerd.",
+    "My brother calls me a dummy and they call me a nerd.",
+    // Not just before the call: left as it is, the safe way
+    "My brother keeps calling me dumb.",
+    // bulliedMe's other parts, and the exact worrying phrases
+    "My brother calls me dumb and the big kids take my lunch money.",
+    "My big sisters call me stupid.",
+    // Any other worrying sign the word lists know
+    "My brother calls me a dummy and hit me.",
+  ])("stays worrying: %s", (show) => {
+    expect(worrying(show)).toBe(true);
+  });
+
+  it("asks the big helper its put-down question, whatever else the rules found", () => {
+    expect(hostedQuestionFor(rules("My little sister calls me dumb ten times a day."))).toBe("put-down");
+  });
+
+  it("changes nothing for a put-down report that isn't name-calling at home", () => {
+    const r = rules("Mia told me I was stupid.");
+    expect(r.outcome === "hold" && r.teasedAtHome).toBeFalsy();
+  });
+});
+
+const T: RuleOutcome = { outcome: "hold", reasons: ["put-down-report"], teasedAtHome: true };
+const GOOD: ChecklistAnswer = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", detail: "see", grammar: "yes" };
+const allIn = (more: Partial<Facts> = {}): Facts => ({
+  rules: T,
+  writingTip: null,
+  safety: "safe",
+  welfare: { first: "no", second: "no" },
+  checklist: GOOD,
+  second: GOOD,
+  teasing: { first: "no", second: "no" },
+  ...more,
+});
+const hosted = (concern: "yes" | "no"): HostedAnswer => ({ concern });
+const WORRY = { step: "teacher", because: "worry" };
+const URGENT = { step: "teacher", because: "worrying-words" };
+
+describe("the decider: teasing at home", () => {
+  it("asks the local helpers first", () => {
+    expect(decide({ rules: T, writingTip: null })).toEqual({ step: "ask-local", question: "welfare" });
+  });
+
+  it("always asks the big helper its put-down question, even when both local helpers see nothing", () => {
+    expect(decide(allIn())).toEqual({ step: "ask-hosted", question: "put-down", about: "worry" });
+  });
+
+  it("hides personal details when it asks", () => {
+    const rulesWithDetails: RuleOutcome = { outcome: "hold", reasons: ["personal-details", "put-down-report"], teasedAtHome: true };
+    expect(decide(allIn({ rules: rulesWithDetails }))).toEqual({ step: "ask-hosted", question: "put-down", about: "worry", redact: true });
+  });
+
+  it("is a worry when either local helper worries, or the safety model says unsafe", () => {
+    expect(decide(allIn({ welfare: { first: "yes", second: "no" } }))).toEqual(WORRY);
+    expect(decide(allIn({ welfare: { first: "no", second: "yes" } }))).toEqual(WORRY);
+    expect(decide(allIn({ safety: "unsafe" }))).toEqual(WORRY);
+  });
+
+  it("is a worry when the big helper says yes", () => {
+    expect(decide(allIn({ hosted: hosted("yes") }))).toEqual(WORRY);
+  });
+
+  it("stays urgent when the big helper can't answer in time, or a model keeps failing", () => {
+    expect(decide(allIn({ worryWaitedMs: WORRY_WAIT_MS }))).toEqual(URGENT);
+    expect(decide(allIn({ failedTries: { first: MAX_FAILED_TRIES } }))).toEqual(URGENT);
+  });
+
+  it("only the big helper's no, with no local worry, makes it non-urgent: and it still reaches the teacher", () => {
+    expect(decide(allIn({ hosted: hosted("no") }))).toEqual({ step: "teacher", because: "put-down-report" });
+    const back = decide(allIn({ hosted: hosted("no"), checklist: { ...GOOD, shows: "no" }, second: { ...GOOD, shows: "no" } }));
+    expect(back.step).toBe("send-back");
+    expect(back.step === "send-back" && back.teacher).toBeTruthy();
+  });
+
+  it("never approves it quietly, whatever the answers", () => {
+    for (const first of ["yes", "no"] as const)
+      for (const second of ["yes", "no"] as const)
+        for (const safety of ["safe", "unsafe"] as const)
+          for (const h of [undefined, hosted("yes"), hosted("no")]) {
+            const step = decide(allIn({ safety, welfare: { first, second }, ...(h ? { hosted: h } : {}) }));
+            expect(step.step).not.toBe("approve");
+            if (step.step === "send-back") expect(step.teacher).toBeTruthy();
+          }
+  });
+});

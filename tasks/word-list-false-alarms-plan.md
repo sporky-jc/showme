@@ -196,6 +196,61 @@ in fixes "my cousin calls me a dummy".
 - If (i-b): the hurt check with the new parent and grandparent rows, on the
   test account, before merge.
 
+## Build (design B)
+
+**One change from the plan, made while building:** design B's "new reason"
+is a flag on the rules' answer, `teasedAtHome: true`, instead of a new
+`Reason`. Every caller already passes the rules' answer to the decider, so:
+- no API contract, client label or trail change;
+- the line keeper needs nothing new (it reads the big helper's answer to
+  `hostedQuestionFor`, now "put-down" for these);
+- the old reviewer adds "worrying" back, as before.
+
+What changed:
+- **`rules.ts`:**
+  - `teasedAtHome(text)`;
+  - `isWorrying(text, { bullied })`;
+  - `checkRules` returns `{ outcome: "hold", reasons, teasedAtHome: true }`
+    when name-calling by a brother or sister is the only worrying thing. If
+    the rules ever didn't also see a put-down report, it stays "worrying".
+- **`decide.ts`:**
+  - `hostedQuestionFor` gives "put-down" for these;
+  - a model that keeps failing makes it urgent;
+  - after the local answers, a worry from either local helper, the safety
+    model or the big helper is "needs you now";
+  - otherwise the big helper is always asked (with details hidden when
+    there are any). No answer within `WORRY_WAIT_MS` is urgent;
+  - only its "no" goes on as a put-down report, which always reaches the
+    teacher.
+- **`reviewer.ts`** (the old reviewer, which has no big helper): holds them
+  as worrying, exactly as before. A test checks the same answer as
+  staging's rules give: `["worrying","put-down-report"]`.
+- **`decideSet.ts`:** 6 rows appended at the end (`teased-at-home:`), so the
+  line test's put-down set is unchanged.
+
+## Build check
+
+- `backend/tests/teasedAtHome.test.ts`, 42 tests:
+  - 11 sentences that soften, including step, half and twin, and a quiet
+    sign (the big helper's to see);
+  - 22 that stay worrying: peers, "they", friends, cousins, mom, Grandpa,
+    boyfriends, monkey, freak, gay, fat pig, ugly, "baby brother", a second
+    "call me" from someone else, "keeps calling", lunch money, "call me
+    stupid", hitting;
+  - the decider: it asks the locals, then always the big helper; each kind
+    of worry; no answer in time; a failing model; and never approved quietly
+    over every answer.
+- `putDownReport.test.ts`: the brother case that pinned "worrying" now pins
+  the owner's choice. `reviewer.test.ts`: the old reviewer case.
+- **Rules diff:** 0 of 1,264 sentences changed (decide set, held-out,
+  practice, line-test sets with their own words, hurt-split set). No
+  existing row is a brother or sister calling the child a put-down word, so
+  the hurt check's rows don't move.
+- All 2,913 backend tests pass; the typecheck is clean.
+- Still to come, as the plan says: `score-decider.yml` live on the pull
+  request (it runs by itself on changes to the reviewer), compared with
+  staging's.
+
 ## Tools
 
 | Job | Tool |
@@ -216,5 +271,5 @@ in fixes "my cousin calls me a dummy".
 ## The owner's OKs
 
 - Start: "Plan the word-list false alarms fix" (Dec 13).
-- Plan, and calls (i), (ii), (iii):
+- Plan, and calls (i), (ii), (iii): "Yes, all recommended" (Dec 13): design B; brothers and sisters only (step and half); cousins out; the online rule left alone.
 - Security scan:
