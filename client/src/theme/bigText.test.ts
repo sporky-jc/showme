@@ -130,6 +130,7 @@ describe("the order of a phone's page", () => {
 
   it("keeps Scribbles clear of My sentences under an \"All done\" card", () => {
     const rule = ".paper-today__card--finished + .paper-today__scribbles";
+    expect(has(rule, "bottom: -40px")).toBe(true);
     expect(has(rule, "bottom: -18px", phone)).toBe(true);
     // The same weight as the base rule, so it has to come after it
     const all = blocks(rule);

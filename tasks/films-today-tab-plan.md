@@ -136,6 +136,9 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | C, PR 1 (code review) | 0 / 2 / 0 | Nits: the order test passed with the base Scribbles rule deleted, fixed (it now checks `bottom: -40px` too); the "no order on .paper-stack" test only checks that exact selector, for the owner. |
+| 1 | C, PR 1 (accessibility auditor) | 0 / 1 / 3 | The fix works at 320, 390, 575px, 100% and 200%: Tab, the code and what's seen agree; targets, rings, the bar, reduced motion fine. Nit: on "All done" Today, Scribbles now covers 50x44px of the corner of "See the gallery" and its focus ring (was 50x22); the words and the button still work, for the owner. Older: Welcome's Tell/Show switch comes after "Watch how it works" in Tab (kept on purpose); Welcome at 320/200%, the wrapped header's Tab order; Write's sent heading and "Come back later" cut at 390px too. |
+| 1 | C, PR 2 (code review and accessibility look) | 0 / 2 / 0 | Nits: no test that `index.html` keeps `lang="en"`, for the owner; Safari's choice between a hyphen and `overflow-wrap: anywhere` can't be seen here, so the real-phone check (the split may differ: "Person- / ification" is fine). |
 | 2 | A and B fixes (fresh agent) | 0 / 2 / 0 | Both important fixed (Write's sent view listed and shot; `hyphenate-limit-chars` dropped); Scribbles' 18px drop leaves 4 to 12px clear at 320, 390, 575px. Nits: say where the -18px rule goes (after the base rule), added; check "All done" at 575px too, added. |
 | 1 | B (the mockup, accessibility auditor) | 0 / 3 / 3 | Recommends Films A (B fails WCAG 1.4.4: the title stops at 120%). Today after the fix: what's seen, Tab and the code match at 320/390, 100 to 200%; targets, focus rings, bottom bar clear. Nits: "All done" Scribbles' box overlaps "My sentences" (fixed: an 18px drop on a phone); check hyphens on a real iPhone and Android with VoiceOver and TalkBack, added; ship CSS only, never soft hyphens, in the list. Older: "Watch the film" label cut at 320/200%; Today's Next Tell card has no heading for screen-reader jumps; at 320/200% the focused "Skip the menu" covers the account button. |
 | 1 | A (the plan) | 2 / 5 / 2 | Important: Write's sent view moves too (added to PR 1, with shots); `hyphenate-limit-chars: 10 4 4` would stop "Hyperbole" breaking (dropped). Nits: add `-webkit-hyphens`, done; check hyphens on a real phone at 100% too, added; Tab stops at 320/390 as the fix's proof, added; QA Wolf quiet hours in the list, added; "All done" Scribbles sits 2px above "See all" on a phone (same as 576 to 767px today), for the owner. Older: "All done" Scribbles over the end of "See the gallery"; Films' "Watch the film" button's first line is cut at 320px, 200%. |
@@ -144,8 +147,12 @@ Defaults.
 
 - "All done" Today at 320px with 200% text: "sentence!" in "You showed
   every sentence!" reaches the card's right edge (the same on staging).
-- Write's sent view at 320px with 200% text: "Scribbles is checking!" runs
-  off the right edge (seen while shooting the mockup).
+- Write's sent view at 320 and 390px with 200% text: "Scribbles is
+  checking!" and "Come back later! ..." run off the right edge (seen while
+  shooting the mockup, and Audit C).
+- Welcome on a phone: Tab goes from "Watch how it works" back up to the
+  Tell/Show switch and Pause; at 320px, 200%, the wrapped header's Tab order
+  jumps up too (Audit C).
 - Films at 320px, 200%: the top of "Watch the" in "Watch the film · 34
   seconds" is cut off (Audit A).
 - "All done" Today: Scribbles stands over the right end of "See the
