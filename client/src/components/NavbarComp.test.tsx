@@ -5,6 +5,9 @@ import { useLocation } from "react-router";
 import NavbarComp from "./NavbarComp";
 import { renderWithApp, type Outcome } from "../test/testUtils";
 import { getFeatures } from "../actions/features";
+import { checkSession } from "../actions/user";
+import { API } from "../api";
+import { setupInterceptors } from "../api/interceptors";
 
 // Going to /login directly (an old bookmark, or typing the address) must open
 // the sign-in pop-up over the home page, like the navbar's Login link does,
@@ -1115,6 +1118,32 @@ describe("the status line, after a sign-out nobody here asked for", () => {
     expect(status()).toHaveTextContent(/^$/);
   });
 
+  it("says nothing when the app's own check of who is signed in answers 401 as the site opens", async () => {
+    const { store } = renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route: "/Gallery",
+        state: { user: maya },
+        respond: (config) => (config.url === "/Login" ? 401 : { status: 200, data: [] }),
+      }
+    );
+    // The app's 401 rule, as in index.tsx
+    const rule = setupInterceptors(store);
+    try {
+      await act(() => store.dispatch(checkSession()));
+    } finally {
+      API.interceptors.response.eject(rule);
+    }
+
+    expect(store.getState().session.checked).toBe(true);
+    expect(store.getState().user).toEqual({});
+    await new Promise((done) => setTimeout(done, 200));
+    expect(status()).toHaveTextContent(/^$/);
+  });
+
   it("goes quiet as soon as someone signs in again", async () => {
     const { store } = renderSignedIn();
     signOutHere(store);
@@ -1389,7 +1418,13 @@ describe("a kid's account menu", () => {
       </>,
       {
         route: "/MySentences",
-        state: { user: otter, features: { senseHighlights: false, senseCoach: false, classCodes: true } },
+        // The app has checked who is signed in, so a sign-out nobody here
+        // asked for would be said
+        state: {
+          user: otter,
+          features: { senseHighlights: false, senseCoach: false, classCodes: true },
+          session: { checked: true, featuresAnswered: true },
+        },
         respond: (config) => {
           if (config.method !== "get") sent.push(`${config.method} ${config.url}`);
           const own = answer(config.url ?? "");
@@ -1449,7 +1484,9 @@ describe("a kid's account menu", () => {
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
     // Their unsaved words wait for them: the device still knows them
     expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");
-    // The pop-up's own name is read out instead
+    // The pop-up's own name is read out instead: nothing, also once a
+    // sign-out nobody asked for would have been said
+    await new Promise((done) => setTimeout(done, 200));
     expect(status()).toHaveTextContent(/^$/);
     // and the keyboard is in the pop-up, not on Sign in
     const dialog = screen.getByRole("dialog", { name: "Hi! Ready to write?" });
@@ -1523,6 +1560,9 @@ describe("a kid's account menu", () => {
     window.sessionStorage.setItem("showme.draft:kid-1:s1", "An edit");
     window.localStorage.setItem("showme.draft:kid-2:day3", "A sister's words");
     const { sent, store } = renderKid();
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(status().textContent ?? ""));
+    watch.observe(status(), { childList: true, characterData: true, subtree: true });
     await openMenu();
     await userEvent.click(screen.getByRole("button", { name: "Forget me on this computer" }));
     await userEvent.click(screen.getByRole("button", { name: "Forget me" }));
@@ -1539,6 +1579,10 @@ describe("a kid's account menu", () => {
       expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toHaveFocus()
     );
     await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+    await new Promise((done) => setTimeout(done, 200));
+    watch.disconnect();
+    // They asked to be forgotten: not "You were logged out..."
+    expect(said.some((line) => line.startsWith("You were logged out"))).toBe(false);
   });
 
   it.each<[string, string, string[]]>([
