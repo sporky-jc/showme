@@ -220,6 +220,16 @@ About, then Sign in).
   (its size follows the window). Text size still reaches 200%, so it passes.
 - "Skip the menu" names a menu that, under Tab option A, isn't there on a
   phone. A rename is the owner's call later (QA Wolf finds it by name).
+- Films card titles ("Personification", "Onomatopoeia") break mid-word
+  with no hyphen at 150% and up on a narrow phone. A hyphen (`hyphens:
+  auto`) or a size cap like the big headings would read better; the owner's
+  call.
+- Today on a phone: "Start showing" is the first Tab stop in the page but
+  is drawn near its end (the layout swaps their order).
+- The Write page is 2 to 5px wider than a 320 to 360px phone with big text
+  (its own box hides it; staging is the same).
+- The family code's groups would look odd if a code kept its dash (the
+  test data does; real codes don't).
 - The Gallery's sense row scrolls sideways on purpose; with big text its
   buttons get wider, so it scrolls more.
 
@@ -236,6 +246,8 @@ About, then Sign in).
 |---|---|---|---|
 | 1 | A (fresh agent, plan and stand-in) | 1 / 8 / 0 | Important: option A broke the privacy print rule; added to the plan and the must-not-change list. Nits: where the nav goes; read the query before the first draw; jsdom has no `matchMedia`; My kids re-measured with a real code; B's text-size catch told; "Skip the menu" words; QA Wolf phone flows; `.contenthome` holds Welcome. All taken. |
 | 1 | B (accessibility auditor, plan and mockup) | 1 / 6 / 1 | Important: the mockup said the title "gets 134% bigger"; now "reaches 134% of its normal size". Nits: B tested with its safety net (all 320); "from 276px up"; F94 note; A's cost (about 30 stops on Gallery) on the mockup and plan; Films alt text; "Skip the menu" rename for later. Older: About title under browser zoom, noted. Picks: headings B, Tab order A. |
+| 1 | C, PR 1 (code review) | 1 / 5 / 0 | Important: Welcome's Pause ran past its row with big text (staging too, hidden by a clip); the row now wraps. Nits: a comment moved back; "same at normal text" holds from 320px up (noted); the invisible boxes that grow; the CSS test can't see overrides (said in it); `clip` needs Safari 16 (older Safaris keep the 3px shadow). |
+| 1 | C, PR 1 (accessibility auditor) | 0 / 2 / 3 | Nits: "Watch a film" poked 9px out of its card at 320/200%, fixed; Films titles break with no hyphen, for the owner. Older, for the owner: Today's Tab order, Write 2 to 5px wide, family code dashes. |
 
 ## The owner's OKs
 

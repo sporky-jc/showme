@@ -78,6 +78,7 @@ describe("big text on a 320px phone", () => {
     expect(has(".paper-today__films > div", "flex: 1 1 5rem")).toBe(true);
     expect(has(".paper-mine__actions", "flex: 0 1 auto")).toBe(true);
     expect(has(".paper-mine__actions", "max-width: 100%")).toBe(true);
+    expect(has(".paper-today__films .paper-btn", "max-width: 100%")).toBe(true);
   });
 
   it("keeps the tilted card's shadow from widening Home", () => {
