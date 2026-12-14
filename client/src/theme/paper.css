@@ -1486,6 +1486,7 @@ summary,
    the photo's top corners (below). */
 .paper-welcome__controls {
   display: flex;
+  flex-wrap: wrap; /* big text: Pause goes under Tell / Show */
   align-items: center;
   gap: 8px;
 }
@@ -1935,7 +1936,6 @@ summary,
   bottom: -40px;
 }
 
-/* "My sentences", with the way to all of them beside it */
 /* Home's box: the tilted "Your next Tell" card's shadow can't widen the page */
 .contenthome {
   overflow-x: clip;
@@ -1947,6 +1947,7 @@ summary,
   overflow-wrap: anywhere;
 }
 
+/* "My sentences", with the way to all of them beside it */
 .paper-today__mine-top {
   display: flex;
   flex-wrap: wrap;

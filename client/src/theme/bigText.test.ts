@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 // With a phone's text at 150% to 200%, no page may scroll sideways at 320px.
 // jsdom has no layout, so this only checks the rules that do it are in
-// paper.css; the real check is in a browser (tasks/large-text-tab-plan.md).
+// paper.css (not that nothing later overrides them); the real check is in a
+// browser (tasks/large-text-tab-plan.md).
 const file = ["src/theme/paper.css", "client/src/theme/paper.css"]
   .map((p) => resolve(p))
   .find(existsSync);
@@ -66,6 +67,7 @@ describe("big text on a 320px phone", () => {
       ".paper-toggle",
       ".paper-mine__head",
       ".paper-today__films",
+      ".paper-welcome__controls",
     ]) {
       expect(has(row, "flex-wrap: wrap"), row).toBe(true);
     }

@@ -71,7 +71,13 @@ doesn't fit, so at normal text size nothing moves.
   and 444px wide today at 150, 175 and 200%; 320px at every size with the
   change, and the same boxes at normal size.
 - Today's box (`.contenthome`) also holds the Welcome page; Welcome was
-  checked and looks the same.
+  checked and looks the same at normal text.
+- Welcome: the Tell / Show toggle (the same toggle as the Gallery's) and,
+  with reduced motion, Pause: with big text Pause goes under the toggle
+  (today Pause runs past its row, and the toggle squeezes onto two lines).
+- "Nothing moves at normal text" holds from 320px wide up. Narrower (280
+  to 300px), Today's films row and My sentences' Edit / Pick a frame now
+  wrap where they used to squeeze or poke out 4px.
 - **The big headings (the owner picks one, see the mockup):**
   - **A. Long words break.** The headings keep growing with the text, and a
     word too long for the line breaks onto the next ("senten / ces").
