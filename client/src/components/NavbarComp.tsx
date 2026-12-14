@@ -393,9 +393,13 @@ function NavbarComp() {
   // `lastFocus` is what has the keyboard now, and whether it's in the top bar
   // or the pop-up (asked now: once it's gone from the page, it can't be).
   const topBar = useRef<HTMLElement>(null);
+  // The main links: on a phone a bar at the screen's foot, drawn after the
+  // page (see below)
+  const [bar, tallBar, phone] = usePhoneBar();
   const lastFocus = useRef<{ on: Element; inBar: boolean } | null>(null);
   useEffect(() => {
-    const inBar = (on: Element) => !!topBar.current?.contains(on) || !!on.closest?.(".paper-signin");
+    const inBar = (on: Element) =>
+      !!topBar.current?.contains(on) || !!bar.current?.contains(on) || !!on.closest?.(".paper-signin");
     // Only what the keyboard moved to: a mouse user's click isn't kept, so
     // nothing moves (or scrolls) for them later
     const focusIn = (event: FocusEvent) => {
@@ -428,7 +432,7 @@ function NavbarComp() {
       document.removeEventListener("focusout", focusOut);
       document.removeEventListener("pointerdown", pressed, true);
     };
-  }, []);
+  }, [bar]);
   // After someone signs in or out or the pop-up closes (and after the pop-up
   // gives the keyboard back to what opened it, when that's still here)
   useEffect(() => {
@@ -521,7 +525,6 @@ function NavbarComp() {
   // page has its own way back). The class names are written out in full so
   // the build keeps their styles (see vite.config.ts).
   const writing = /^\/write(\/|$)/i.test(location.pathname);
-  const [bar, tallBar] = usePhoneBar();
   // A teacher's bar has four links: on a phone they take smaller words sooner
   const linksClass = [
     "paper-nav__links",
@@ -543,6 +546,33 @@ function NavbarComp() {
     mainRef.current?.setAttribute("tabindex", "-1");
     mainRef.current?.focus();
   };
+
+  // NavLink marks the page you're on, which shows in orange
+  const mainLinks = (
+    <nav ref={bar} className={linksClass} aria-label="Main" inert={loading}>
+      {signedIn ? (
+        <>
+          <NavLink to="/" end>
+            Home
+          </NavLink>
+          {!parent && <NavLink to="/MySentences">My sentences</NavLink>}
+          <NavLink to="/Gallery">Gallery</NavLink>
+          {parent && <NavLink to="/MyKids">My kids</NavLink>}
+          {user.isAdmin && <TeacherLink checkIn={counts?.checkIn ?? 0} waiting={counts?.waiting ?? 0} />}
+        </>
+      ) : (
+        <>
+          {/* Only in the phone's bottom bar: on a wide screen the logo
+              is the way home */}
+          <NavLink to="/" end className="paper-nav__phone-only">
+            Home
+          </NavLink>
+          <NavLink to="/Gallery">Gallery</NavLink>
+          <NavLink to="/about">About</NavLink>
+        </>
+      )}
+    </nav>
+  );
 
   // The top bar (logo, main links, account) and the routes for each page
   return (
@@ -579,32 +609,8 @@ function NavbarComp() {
             <Link to="/" className="paper-nav__logo" aria-label="Show ME: home" inert={loading}>
               <Logo size={24} />
             </Link>
-            {/* NavLink marks the page you're on, which shows in orange */}
-            <nav ref={bar} className={linksClass} aria-label="Main" inert={loading}>
-              {signedIn ? (
-                <>
-                  <NavLink to="/" end>
-                    Home
-                  </NavLink>
-                  {!parent && <NavLink to="/MySentences">My sentences</NavLink>}
-                  <NavLink to="/Gallery">Gallery</NavLink>
-                  {parent && <NavLink to="/MyKids">My kids</NavLink>}
-                  {user.isAdmin && (
-                    <TeacherLink checkIn={counts?.checkIn ?? 0} waiting={counts?.waiting ?? 0} />
-                  )}
-                </>
-              ) : (
-                <>
-                  {/* Only in the phone's bottom bar: on a wide screen the logo
-                      is the way home */}
-                  <NavLink to="/" end className="paper-nav__phone-only">
-                    Home
-                  </NavLink>
-                  <NavLink to="/Gallery">Gallery</NavLink>
-                  <NavLink to="/about">About</NavLink>
-                </>
-              )}
-            </nav>
+            {/* On a wide screen the main links are here, where they're seen */}
+            {!phone && mainLinks}
             {signedIn ? (
               <AccountMenu
                 // A grown-up who signed up has no name here: only their email is kept
@@ -688,6 +694,9 @@ function NavbarComp() {
               </Suspense>
             </PageErrorBoundary>
           </main>
+          {/* On a phone they're a bar at the screen's foot: drawn after the
+              page, so Tab and screen readers reach them last, as they're seen */}
+          {phone && mainLinks}
           {/* Conditionally render the LoginModal */}
           {showLoginModal && (
             <PageErrorBoundary>
