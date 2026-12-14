@@ -780,6 +780,19 @@ describe("the keyboard, when what it was on goes away", () => {
     await waitFor(() => expect(topSignIn()).toHaveFocus());
   });
 
+  it("goes to Sign in when the keyboard left the account button and came straight back", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
+    account.focus();
+    // Shift+Tab, then Tab, quicker than the check that forgets what it left
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" }).focus();
+    account.focus();
+    await new Promise((done) => setTimeout(done, 20));
+    signOutHere(store);
+
+    await waitFor(() => expect(topSignIn()).toHaveFocus());
+  });
+
   it("isn't left on the page's body when a main link had it", async () => {
     const { store } = renderNav("/MySentences", maya);
     within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" }).focus();
@@ -869,6 +882,119 @@ describe("the keyboard, when what it was on goes away", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(join).toHaveFocus();
+  });
+});
+
+describe("the keyboard, after signing in through the pop-up", () => {
+  const otter = { id: "kid-1", firstName: "Brave Otter", role: "kid" as const, isAdmin: false };
+  // A visitor on a device that knows Brave Otter. Tapping the name signs
+  // them in; from then on the server knows them.
+  const renderVisitor = (route: string) => {
+    let signedIn = false;
+    return renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route,
+        state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: true } },
+        respond: (config) => {
+          if (config.url === "/Login") return signedIn ? { status: 200, data: otter } : 401;
+          if (config.url === "/auth/device")
+            return { status: 200, data: { kids: [{ id: otter.id, name: otter.firstName, private: false }] } };
+          // One sentence, so the Gallery shows Scribbles' invite
+          if (config.url === "/Collections")
+            return {
+              status: 200,
+              data: [{ _id: "s1", tell: "t1", show: "The rain drummed.", approved: true, toRedo: false, createdAt: "2026-10-01T00:00:00.000Z", author: { firstName: "Ada" } }],
+            };
+          // Not at once, as on a real network: the pop-up waits with the
+          // name button disabled
+          if (config.url === "/auth/tap")
+            return new Promise<Outcome>((done) =>
+              setTimeout(() => {
+                signedIn = true;
+                done({ status: 200, data: { user: otter } });
+              }, 50)
+            );
+          return { status: 200, data: [] };
+        },
+      }
+    );
+  };
+  // Chromium drops the keyboard to the body when the focused button is
+  // disabled (as the pop-up does while it signs someone in); test browsers
+  // don't, so this does it for them
+  const dropFocusWhenDisabled = () => {
+    const watch = new MutationObserver(() => {
+      const on = document.activeElement as HTMLButtonElement | null;
+      if (on?.disabled) on.blur();
+    });
+    watch.observe(document.body, { attributes: true, attributeFilter: ["disabled"], subtree: true });
+    return watch;
+  };
+  let watch: MutationObserver | undefined;
+  afterEach(() => watch?.disconnect());
+  const accountButton = () => within(screen.getByRole("banner")).getByRole("button", { name: "Account: Brave Otter" });
+
+  it.each<[string, string, () => HTMLElement]>([
+    ["Sign in", "/MySentences", () => within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })],
+    ["the Gallery's Write one too", "/Gallery", () => screen.getByRole("button", { name: "Write one too" })],
+  ])("goes to the account button after a kid signs in by keyboard, from %s", async (_name, route, opener) => {
+    renderVisitor(route);
+    const open = await waitFor(opener);
+    watch = dropFocusWhenDisabled();
+    open.focus();
+    await userEvent.keyboard("{Enter}");
+    const name = await screen.findByRole("button", { name: /Brave Otter/ });
+    name.focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(accountButton()).toHaveFocus());
+  });
+
+  it("scrolls the account button into sight, since a sign-in can open home part way down", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      renderVisitor("/Gallery");
+      const open = await screen.findByRole("button", { name: "Write one too" });
+      watch = dropFocusWhenDisabled();
+      open.focus();
+      await userEvent.keyboard("{Enter}");
+      (await screen.findByRole("button", { name: /Brave Otter/ })).focus();
+      await userEvent.keyboard("{Enter}");
+
+      await waitFor(() => expect(accountButton()).toHaveFocus());
+      const onAccount = focus.mock.contexts.findLastIndex((on) => on === accountButton());
+      expect(focus.mock.calls[onAccount][0]?.preventScroll).toBeFalsy();
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
+  it("doesn't move the keyboard after a kid signs in with the mouse", async () => {
+    // Test browsers count every focus as a keyboard one; here, as after a
+    // mouse press in a real one, none is
+    const matches = Element.prototype.matches;
+    const byMouse = vi
+      .spyOn(Element.prototype, "matches")
+      .mockImplementation(function (this: Element, selector: string) {
+        return selector === ":focus-visible" ? false : matches.call(this, selector);
+      });
+    try {
+      renderVisitor("/MySentences");
+      await userEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" }));
+      watch = dropFocusWhenDisabled();
+      await userEvent.click(await screen.findByRole("button", { name: /Brave Otter/ }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(accountButton()).toBeInTheDocument());
+      expect(accountButton()).not.toHaveFocus();
+    } finally {
+      byMouse.mockRestore();
+    }
   });
 });
 

@@ -351,6 +351,8 @@ function NavbarComp() {
   // pop-up closing after "Let someone else write"), what had the keyboard can
   // go away with them: the account button, its menu, the pop-up. The browser
   // then drops the keyboard to the page's body; it goes to Sign in instead.
+  // The same after someone signs in through the pop-up: it goes to the
+  // account button, in Sign in's place.
   // `lastFocus` is what has the keyboard now, and whether it's in the top bar
   // or the pop-up (asked now: once it's gone from the page, it can't be).
   const topBar = useRef<HTMLElement>(null);
@@ -370,11 +372,15 @@ function NavbarComp() {
     };
     // The keyboard left it while it's still on the page (a mouse click on the
     // page, say): forget it. Checked a moment later, since the browser says
-    // an element that is being removed is still on the page.
+    // an element that is being removed is still on the page. Not a button
+    // the pop-up disables or hides while it signs someone in: the browser
+    // drops the keyboard from it, and it goes with the pop-up.
     const focusOut = (event: FocusEvent) => {
       const off = event.target as Element;
+      if (off.closest?.(".paper-signin") && (off.matches?.(":disabled") || off.closest?.("[hidden]"))) return;
       setTimeout(() => {
-        if (off.isConnected && lastFocus.current?.on === off) lastFocus.current = null;
+        // (Not if the keyboard is back on it: Shift+Tab, then Tab)
+        if (off.isConnected && off !== document.activeElement && lastFocus.current?.on === off) lastFocus.current = null;
       });
     };
     document.addEventListener("focusin", focusIn);
@@ -386,13 +392,16 @@ function NavbarComp() {
       document.removeEventListener("pointerdown", pressed, true);
     };
   }, []);
-  // After someone is signed out or the pop-up closes (and after the pop-up
+  // After someone signs in or out or the pop-up closes (and after the pop-up
   // gives the keyboard back to what opened it, when that's still here)
   useEffect(() => {
     const last = lastFocus.current;
-    if (document.activeElement !== document.body || !last?.inBar || last.on.isConnected) return;
-    // The keyboard was lost anyway: the page needn't scroll
-    signInButton.current?.focus({ preventScroll: true });
+    if (showLoginModal || document.activeElement !== document.body || !last?.inBar || last.on.isConnected) return;
+    // After a sign-out the keyboard was lost anyway: the page needn't scroll.
+    // A sign-in can open another page (home), left part way down: the
+    // account button is scrolled into sight.
+    if (signedIn) accountButton.current?.focus();
+    else signInButton.current?.focus({ preventScroll: true });
   }, [signedIn, showLoginModal]);
 
   // "Loading" while a page's cover is up. Not just after logging out, while
