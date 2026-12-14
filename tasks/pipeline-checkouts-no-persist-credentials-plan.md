@@ -78,13 +78,13 @@ token on disk, but no step there holds a secret. `sense-words.yml` and
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Each checkout gets the same code (`sparse-checkout` kept; no `ref` or `fetch-depth` change; `actions/checkout@v7` pin kept) | Diff adds only a comment, `with:` (where new) and `persist-credentials: false`; new test | |
-| Job and step names (QA Wolf and branch protection may key on "Backend tests", "Client checks", "Deploy backend to staging", "Test staging with QA Wolf", "Test PR preview with QA Wolf"), order, triggers, `needs`, `if`, concurrency, permissions, timeouts | Diff touches only checkout steps | |
-| The "newest merge" checks still read staging's tip | Their steps are untouched and run without a checkout (diff) | |
-| The deploy's credentials (Google auth, `.env`) | Their steps are untouched (diff) | |
-| QA Wolf quiet hours and labels | `qawolf-pr-preview.yml`'s "Quiet hours?" step and `if:` untouched; no label added | |
-| Which secrets each step holds | Diff touches no `env:` | |
-| Backend and client CI | The PR's own "Backend tests" and "Client checks" pass with the new checkouts | |
+| Each checkout gets the same code (`sparse-checkout` kept; no `ref` or `fetch-depth` change; `actions/checkout@v7` pin kept) | Diff adds only a comment, `with:` (where new) and `persist-credentials: false`; new test || ✅ diff (no `ref`/`fetch-depth`; `@v7` kept); test: `persist-credentials` on all 5, sparse count 1 per file |
+| Job and step names (QA Wolf and branch protection may key on "Backend tests", "Client checks", "Deploy backend to staging", "Test staging with QA Wolf", "Test PR preview with QA Wolf"), order, triggers, `needs`, `if`, concurrency, permissions, timeouts | Diff touches only checkout steps || ✅ diff touches only checkout steps |
+| The "newest merge" checks still read staging's tip | Their steps are untouched and run without a checkout (diff) || ✅ untouched; run before or without a checkout (diff) |
+| The deploy's credentials (Google auth, `.env`) | Their steps are untouched (diff) || ✅ untouched (diff) |
+| QA Wolf quiet hours and labels | `qawolf-pr-preview.yml`'s "Quiet hours?" step and `if:` untouched; no label added || ✅ "Quiet hours?" and `if:` untouched; the label is the owner's choice |
+| Which secrets each step holds | Diff touches no `env:` || ✅ no `env:` touched |
+| Backend and client CI | The PR's own "Backend tests" and "Client checks" pass with the new checkouts || (the PR's CI) |
 
 ## Tools
 
@@ -108,6 +108,7 @@ Otherwise the playbook's defaults:
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 4 nits / 1 older | Taken: (1) the test also checks the two script checkouts keep `sparse-checkout`; (3) the later fold into one test file noted. For the owner: (2) label this PR `qa-wolf` outside quiet hours to prove the preview job before merge. Already true: (4) the two no-secret workflows listed |
+| 1 | Audit C (fresh agent, `code-review`, high) | 0 important / 2 nits / 1 older | (1) Fixed: the sparse check counts script-only checkouts per file (it could pass on none). (2) List ticked; the `ref`/`fetch-depth` row's proof is the diff. Also from part 1's Audit C: steps are split at every `- `, so an unnamed step's lines never count for a checkout. Older: "re-labelling" (British) in a `qawolf-pr-preview.yml` comment this PR doesn't touch |
 
 ## The owner's OKs
 
