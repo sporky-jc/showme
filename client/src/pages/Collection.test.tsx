@@ -210,6 +210,21 @@ describe("Collection", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("reads the message with Try again after each failure, the third too", async () => {
+    const user = userEvent.setup();
+    renderInMain(() => "offline");
+
+    for (const time of [2, 3]) {
+      (await screen.findByRole("button", { name: "Try again" })).focus();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus());
+      expect(screen.getByRole("button", { name: "Try again" }), `failure ${time}`).toHaveAccessibleDescription(
+        /couldn't load the gallery/
+      );
+      expect(document.querySelectorAll("#gallery-failed")).toHaveLength(1);
+    }
+  });
+
   it("moves nothing when the gallery fails as the page opens", async () => {
     renderInMain(() => "offline");
 
