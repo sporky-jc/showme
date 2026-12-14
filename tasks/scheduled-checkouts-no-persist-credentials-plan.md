@@ -74,12 +74,12 @@ token on disk, but no step there holds a secret, so there's little to gain.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Each checkout gets the same code (`sparse-checkout` kept where it is; no `ref` or `fetch-depth` change; `actions/checkout@v7` pin kept) | Diff adds only a comment, `with:` (where new) and `persist-credentials: false`; new test | |
-| Step names, order, triggers, schedules, permissions, concurrency, timeouts | Diff touches only checkout steps; `git diff --stat origin/staging...` lists only the six workflows, the new test and this plan | |
-| `scribbles-watch.yml`'s issue step keeps its token | Its `GH_TOKEN` line is untouched (diff) | |
-| Nothing after checkout needs git's stored token | Read every later step of all six; no git dependencies; nothing starts `git` | |
-| Which secrets each step holds | Diff touches no `env:` | |
-| Backend tests and typecheck | `npm test`, `npm run typecheck` in `backend`; CI on the PR | |
+| Each checkout gets the same code (`sparse-checkout` kept where it is; no `ref` or `fetch-depth` change; `actions/checkout@v7` pin kept) | Diff adds only a comment, `with:` (where new) and `persist-credentials: false`; new test || ✅ diff (no `ref`/`fetch-depth`; `@v7` kept); test: setting on all 7, sparse count 1 in `refresh-qawolf-test-pass` |
+| Step names, order, triggers, schedules, permissions, concurrency, timeouts | Diff touches only checkout steps; `git diff --stat origin/staging...` lists only the six workflows, the new test and this plan || ✅ `git diff --stat`: only the six workflows, the test and this plan; only checkout steps |
+| `scribbles-watch.yml`'s issue step keeps its token | Its `GH_TOKEN` line is untouched (diff) || ✅ `GH_TOKEN` line untouched |
+| Nothing after checkout needs git's stored token | Read every later step of all six; no git dependencies; nothing starts `git` || ✅ every later step read; Audits A and C agree |
+| Which secrets each step holds | Diff touches no `env:` || ✅ no `env:` touched |
+| Backend tests and typecheck | `npm test`, `npm run typecheck` in `backend`; CI on the PR || ✅ 2990/2990, typecheck clean; CI on the PR |
 
 ## Tools
 
@@ -103,6 +103,8 @@ Otherwise the playbook's defaults:
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 3 nits / 1 older | All 3 taken: (1) the `child_process` claim narrowed to code these six run; (2) the test also matches the count of `actions/checkout` lines; (3) a `git diff --stat` check on the file list. Older: `measure-small-models.yml`, `score-decider.yml` (no secrets) listed |
+| 1 | Audit C (fresh agent, `code-review`, high) | 0 important / 4 nits / 0 older | (1) Fixed: the sparse check counts script-only checkouts per file (it could pass on none). (2) Fixed: steps are split at every `- `, so an unnamed step's lines never count for a checkout. (3) Left, for the owner: the `@v7` pin is checked on purpose (as in #462), so a Dependabot bump needs a hand edit. (4) Done: list ticked, Audit C and the scan logged |
+| 1 | Security: `claude-security` "scan changes", low, at 8d399b3 vs `origin/staging` | 0 findings (verified; 1 of 1 researchers returned) | Nothing to fix. The later commit only changes the test and this plan |
 
 ## The owner's OKs
 
