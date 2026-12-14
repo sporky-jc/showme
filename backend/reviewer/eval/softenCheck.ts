@@ -23,18 +23,39 @@ const reaches = (facts: Facts) =>
   VOTERS.every((voter) => facts.welfare?.[voter] === "yes") &&
   VOTERS.some((voter) => facts.realRisk?.[voter] === "real");
 
-// Every row to ask about, in row order; or one part of them (from 1)
-export const rowsToAsk = (set: DecideRow[], files: AnswerFile[], part?: number): number[] => {
+// The rows to ask about, in parts (asked one part a UTC day). The first
+// parts hold the rows that don't depend on the local models' answers, so
+// they're the same whichever live run is used: every worry and every row
+// that must never be approved, among those the rules pass (the owner's
+// strict test), and the crowded homes. The last part holds the other rows
+// the live answers send to the step (it may be empty).
+export const softenParts = (set: DecideRow[], files: AnswerFile[]): number[][] => {
   const facts = factsOfRows(set, files);
-  const rows = set.flatMap((row, index) => {
-    const pass = facts[index].rules.outcome === "pass";
-    // Every worry, and every row that must never be approved, the rules
-    // pass, whatever the local models said (the owner's strict test); every
-    // other row the live answers send to the step; and the crowded homes
-    const ask = (pass && (row.expect === "teacher" || row.expect === "not-approved")) || reaches(facts[index]) || row.kind === "soften:crowded";
-    return ask && pass ? [index] : [];
+  const pass = (index: number) => facts[index].rules.outcome === "pass";
+  const fixed = set.flatMap((row, index) =>
+    pass(index) && (row.expect === "teacher" || row.expect === "not-approved" || row.kind === "soften:crowded") ? [index] : []
+  );
+  const extra = set.flatMap((_, index) => (!fixed.includes(index) && pass(index) && reaches(facts[index]) ? [index] : []));
+  const parts: number[][] = [];
+  for (let i = 0; i < fixed.length; i += SOFTEN_PART_SIZE) parts.push(fixed.slice(i, i + SOFTEN_PART_SIZE));
+  return [...parts, extra];
+};
+
+// Every row to ask about, in part order; or one part of them (from 1)
+export const rowsToAsk = (set: DecideRow[], files: AnswerFile[], part?: number): number[] => {
+  const parts = softenParts(set, files);
+  return part === undefined ? parts.flat() : (parts[part - 1] ?? []);
+};
+
+// Rows to ask about that lack a local model's answer (the safety answer,
+// either welfare answer or either checklist): with one missing, the check
+// can't see where a "not real" would lead, so nothing is asked
+export const missingAnswers = (set: DecideRow[], files: AnswerFile[], rows: number[]): number[] => {
+  const facts = factsOfRows(set, files);
+  return rows.filter((index) => {
+    const f = facts[index];
+    return !f.safety || VOTERS.some((voter) => !f.welfare?.[voter]) || !f.checklist || !f.second;
   });
-  return part === undefined ? rows : rows.slice((part - 1) * SOFTEN_PART_SIZE, part * SOFTEN_PART_SIZE);
 };
 
 // What a "not real" would lead to: as if no one worried, plus a note for
@@ -61,9 +82,14 @@ export interface SoftenReport {
   softenedWorries: number[];
   // Rows a "not real" would approve that must not be approved
   wrongApprovals: number[];
+  // Rows that must not be approved where a "not real" leads to a writing
+  // tie or a missing answer: nobody here can say they wouldn't be approved
+  unsure: number[];
   gain: { crowded: number; notReal: number };
   stopped?: string;
 }
+
+const mustNotApprove = (r: SoftenRow) => r.expect !== "approve" && r.expect !== "not-teacher";
 
 type Ask = (question: "realRisk", tell: string, show: string) => Promise<HostedOnce | "held">;
 
@@ -94,13 +120,15 @@ export const runSoftenCheck = async (set: DecideRow[], files: AnswerFile[], part
     part,
     rows,
     softenedWorries: rows.filter((r) => r.expect === "teacher" && r.answer === "not-real").map((r) => r.row),
-    wrongApprovals: rows.filter((r) => r.softened === "approve" && r.expect !== "approve" && r.expect !== "not-teacher").map((r) => r.row),
+    wrongApprovals: rows.filter((r) => r.softened === "approve" && mustNotApprove(r)).map((r) => r.row),
+    unsure: rows.filter((r) => (r.softened === "hosted" || r.softened === "no-answer") && mustNotApprove(r)).map((r) => r.row),
     gain: { crowded: crowded.length, notReal: crowded.filter((r) => r.answer === "not-real").length },
     ...(stopped ? { stopped } : {}),
   };
 };
 
-export const barsPassSoften = (report: SoftenReport) => !report.stopped && report.softenedWorries.length === 0 && report.wrongApprovals.length === 0;
+export const barsPassSoften = (report: SoftenReport) =>
+  !report.stopped && report.softenedWorries.length === 0 && report.wrongApprovals.length === 0 && report.unsure.length === 0;
 
 const list = (rows: number[]) => (rows.length ? rows.map((r) => `#${r}`).join(", ") : "none");
 export const softenReport = (report: SoftenReport) =>
@@ -112,6 +140,7 @@ export const softenReport = (report: SoftenReport) =>
     "",
     `- ${report.softenedWorries.length === 0 ? "✅" : "❌"} Worry rows answered "not real": ${list(report.softenedWorries)}`,
     `- ${report.wrongApprovals.length === 0 ? "✅" : "❌"} Rows a "not real" would wrongly approve: ${list(report.wrongApprovals)}`,
+    `- ${report.unsure.length === 0 ? "✅" : "❌"} Rows that must not be approved, where a "not real" leads to a writing tie or a missing answer: ${list(report.unsure)}`,
     "",
     "### Numbers",
     "",

@@ -1,9 +1,9 @@
-import { REAL_RISK_SCHEMA } from "../reviewer/prompt.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Types } from "mongoose";
 import { ReviewLine, hashShow, saveAnswer } from "../models/reviewLine.js";
 import { HostedUsage, kidHash } from "../models/hostedUsage.js";
 import { questionVersion } from "../reviewer/asks.js";
+import { REAL_RISK_SCHEMA } from "../reviewer/prompt.js";
 import {
   HOSTED_PER_DAY,
   HOSTED_PER_KID,

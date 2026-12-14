@@ -19,7 +19,9 @@ run-name: Soften check (part ${{ inputs.part }}, answers from ${{ inputs.answers
 #   a UTC day the line test still has sentences waiting (they use the same
 #   account every day until settled or cleared).
 # - "answers_from_run": a live Score-the-decider run of this set (the local
-#   models' answers), from its page's address.
+#   models' answers), started by hand and finished, from its page's address.
+#   The first parts are the same whichever run is used; the last holds the
+#   rows that run's answers add. Use one run for every part all the same.
 on:
   workflow_dispatch:
     inputs:
@@ -76,10 +78,12 @@ jobs:
             echo "Not on the 3rd (UTC): the monthly hurt check uses the test account that day."
             exit 1
           fi
-          # The answers must come from a Score-the-decider run
-          wf=$(gh api "repos/$REPO/actions/runs/$ANSWERS_RUN" --jq '.path') || { echo "Could not read that run."; exit 1; }
-          if [ "$wf" != ".github/workflows/score-decider.yml" ]; then
-            echo "That run isn't a Score-the-decider run."
+          # The answers must come from a finished Score-the-decider run
+          # started by hand (not a pull request's, whose code could write
+          # any answers)
+          run=$(gh api "repos/$REPO/actions/runs/$ANSWERS_RUN" --jq '[.path, .event, .conclusion] | join(" ")') || { echo "Could not read that run."; exit 1; }
+          if [ "$run" != ".github/workflows/score-decider.yml workflow_dispatch success" ]; then
+            echo "Use a Score-the-decider run started by hand that finished with success."
             exit 1
           fi
           today=$(date -u +%Y-%m-%d)
@@ -118,6 +122,11 @@ jobs:
       - name: Install Dependencies
         run: npm ci --prefix backend
 
+      # Built from the repo's own locked packages: nothing fetched at run time
+      # reaches the step with the keys
+      - name: Build
+        run: npm run build --prefix backend
+
       - name: Get the answers
         uses: actions/download-artifact@v4
         with:
@@ -127,6 +136,14 @@ jobs:
           run-id: ${{ inputs.answers_from_run }}
           github-token: ${{ github.token }}
 
+      # The part and the answers, with no keys: a wrong input fails here,
+      # before the step that uses the day's turn
+      - name: Check the part and the answers
+        working-directory: backend
+        env:
+          ANSWERS_DIR: answers
+        run: node lib/scripts/ask-hosted-soften.js "$PART" --check
+
       # The test account's keys only in this step
       - name: Ask (test account)
         timeout-minutes: 20
@@ -135,4 +152,4 @@ jobs:
           CLOUDFLARE_TEST_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
           CLOUDFLARE_TEST_AI_TOKEN: ${{ secrets.CLOUDFLARE_TEST_AI_TOKEN }}
           ANSWERS_DIR: answers
-        run: npx tsx scripts/ask-hosted-soften.ts "$PART"
+        run: node lib/scripts/ask-hosted-soften.js "$PART"

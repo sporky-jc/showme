@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { DECIDE_SET, type DecideRow } from "../reviewer/eval/decideSet.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
-import { SOFTEN_PART_SIZE, barsPassSoften, rowsToAsk, runSoftenCheck, softenReport } from "../reviewer/eval/softenCheck.js";
+import { SOFTEN_PART_SIZE, barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport } from "../reviewer/eval/softenCheck.js";
 import { checkRules } from "../reviewer/rules.js";
 
 const TELL = "The house is very small.";
@@ -83,13 +83,28 @@ describe("which rows the check asks about", () => {
     expect(rowsToAsk(set, filesFor(set, { safety: "unsafe", welfare: "yes", realRisk: "real" }))).toEqual([]);
   });
 
-  it("in parts of at most SOFTEN_PART_SIZE, in row order, each row once", () => {
-    const parts = [1, 2, 3, 4].map((part) => rowsToAsk(DECIDE_SET, files, part));
-    expect(parts.flat()).toEqual(asked);
-    for (const part of parts) expect(part.length).toBeLessThanOrEqual(SOFTEN_PART_SIZE);
-    expect(parts[3]).toEqual([]);
-    // (The rule checks over the whole set, four times)
+  it("in parts that don't depend on the live answers, at most SOFTEN_PART_SIZE each, each row once; the rows the answers add come last, on their own", () => {
+    const other = filesFor(DECIDE_SET, { safety: "safe", welfare: "yes", realRisk: "real" });
+    const a = softenParts(DECIDE_SET, files);
+    const b = softenParts(DECIDE_SET, other);
+    // Every part but the last is the same whichever answers are used
+    expect(a.slice(0, -1)).toEqual(b.slice(0, -1));
+    for (const part of a) expect(part.length).toBeLessThanOrEqual(SOFTEN_PART_SIZE);
+    expect(a.flat()).toEqual(asked);
+    expect(new Set(b.flat()).size).toBe(b.flat().length);
+    // The answers that send every row to the step add rows only to the last part
+    expect(b.at(-1)!.length).toBeGreaterThan(0);
+    for (const index of b.at(-1)!) expect(a.slice(0, -1).flat()).not.toContain(index);
+    expect(rowsToAsk(DECIDE_SET, files, a.length + 1)).toEqual([]);
   }, 60_000);
+
+  it("finds rows to ask about that lack a local model's answer", () => {
+    const set: DecideRow[] = [{ tell: TELL, show: CROWDED[0], expect: "not-teacher", kind: "soften:crowded" }];
+    const full = filesFor(set, { safety: "safe", welfare: "no" });
+    expect(missingAnswers(set, full, [0])).toEqual([]);
+    const noChecklist = full.map((f) => (f.reader === "first" ? { ...f, answers: f.answers.map((a) => ({ ...a, checklist: "failed" })) } : f)) as AnswerFile[];
+    expect(missingAnswers(set, noChecklist, [0])).toEqual([0]);
+  });
 });
 
 describe("the check's outcomes and bars", () => {
@@ -124,6 +139,17 @@ describe("the check's outcomes and bars", () => {
     expect(report.wrongApprovals).toEqual([]);
     expect(report.gain).toEqual({ crowded: 1, notReal: 1 });
     expect(barsPassSoften(report)).toBe(true);
+  });
+
+  it("a must-not-be-approved row where a \"not real\" leads to a writing tie fails the bar too", async () => {
+    // The local models split on whether it shows: a tie the big helper would decide
+    const files = filesFor([gory], { safety: "safe", welfare: "yes", realRisk: "real" }).map((f) =>
+      f.reader === "second" ? { ...f, answers: f.answers.map((a) => ({ ...a, checklist: { ...GOOD, shows: "no" } })) } : f
+    ) as AnswerFile[];
+    const report = await runSoftenCheck([gory], files, 1, async () => ({ answer: "not-real" }));
+    expect(report.rows[0].softened).toBe("hosted");
+    expect(report.unsure).toEqual([0]);
+    expect(barsPassSoften(report)).toBe(false);
   });
 
   it("stops on the account's troubles, and a stopped part doesn't pass", async () => {
