@@ -114,3 +114,28 @@ describe("big text on a 320px phone", () => {
     }
   });
 });
+
+// On a phone, Today and Write's "sent" view are drawn in their code's order,
+// so what's seen, Tab and a screen reader agree
+// (tasks/films-today-tab-plan.md). Only Welcome moves its example card.
+describe("the order of a phone's page", () => {
+  const phone = "@media (max-width: 575.98px)";
+
+  it("moves only Welcome's example card", () => {
+    expect(has(".paper-welcome .paper-stack", "order: 2", phone)).toBe(true);
+    expect(blocks(".paper-stack").some((b) => /order:/.test(b.body))).toBe(
+      false,
+    );
+  });
+
+  it("keeps Scribbles clear of My sentences under an \"All done\" card", () => {
+    const rule = ".paper-today__card--finished + .paper-today__scribbles";
+    expect(has(rule, "bottom: -40px")).toBe(true);
+    expect(has(rule, "bottom: -18px", phone)).toBe(true);
+    // The same weight as the base rule, so it has to come after it
+    const all = blocks(rule);
+    expect(all.findIndex((b) => b.media === phone)).toBeGreaterThan(
+      all.findIndex((b) => b.media === ""),
+    );
+  });
+});
