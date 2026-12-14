@@ -941,8 +941,48 @@ describe("the keyboard, after signing in through the pop-up", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(accountButton()).toHaveFocus());
   });
-  // A mouse user's sign-in moves nothing: checked in Chromium, since test
-  // browsers count every focus as a keyboard one (:focus-visible)
+
+  it("scrolls the account button into sight, since a sign-in can open home part way down", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      renderVisitor("/Gallery");
+      const open = await screen.findByRole("button", { name: "Write one too" });
+      watch = dropFocusWhenDisabled();
+      open.focus();
+      await userEvent.keyboard("{Enter}");
+      (await screen.findByRole("button", { name: /Brave Otter/ })).focus();
+      await userEvent.keyboard("{Enter}");
+
+      await waitFor(() => expect(accountButton()).toHaveFocus());
+      const onAccount = focus.mock.contexts.findLastIndex((on) => on === accountButton());
+      expect(focus.mock.calls[onAccount][0]?.preventScroll).toBeFalsy();
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
+  it("doesn't move the keyboard after a kid signs in with the mouse", async () => {
+    // Test browsers count every focus as a keyboard one; here, as after a
+    // mouse press in a real one, none is
+    const matches = Element.prototype.matches;
+    const byMouse = vi
+      .spyOn(Element.prototype, "matches")
+      .mockImplementation(function (this: Element, selector: string) {
+        return selector === ":focus-visible" ? false : matches.call(this, selector);
+      });
+    try {
+      renderVisitor("/MySentences");
+      await userEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" }));
+      watch = dropFocusWhenDisabled();
+      await userEvent.click(await screen.findByRole("button", { name: /Brave Otter/ }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(accountButton()).toBeInTheDocument());
+      expect(accountButton()).not.toHaveFocus();
+    } finally {
+      byMouse.mockRestore();
+    }
+  });
 });
 
 describe("the status line while a page loads", () => {

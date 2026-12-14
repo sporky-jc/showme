@@ -51,15 +51,18 @@ Change (`NavbarComp`): the same rule as #451, with one more place to go.
 When the keyboard was on something in the top bar or the pop-up, that
 went away, and the keyboard is on the body: it goes to "Sign in" when
 nobody is signed in (as today), and to the account button when someone is.
-Without scrolling, as today.
+After a sign-out without scrolling, as today. After a sign-in it may
+scroll: signing in can open home part way down (Audit C), and the account
+button must be in sight.
 
 One more change, found by Audit A and measured in Chromium (13 December):
 while signing in, the pop-up disables the pressed button (a kid's name,
 "Yes, it's ours", the words and number buttons) or hides Google's button.
 Chromium then drops the keyboard to the body and fires `focusout` while
 the button is still on the page, so #451's rule forgets it, and nothing is
-remembered when the pop-up closes. So: `focusout` doesn't forget something
-inside the pop-up (`.paper-signin`); it goes away with the pop-up. A press
+remembered when the pop-up closes. So: `focusout` doesn't forget a button
+in the pop-up (`.paper-signin`) that is disabled or hidden; it goes away
+with the pop-up. Nothing moves while the pop-up is still open. A press
 anywhere else, or the keyboard moving to something else, still forgets it.
 
 Nothing else changes:
@@ -95,13 +98,15 @@ Tests:
 - Browser check before the pull request (Chromium, the measured path,
   with the keyboard; and the keyboard opening the pop-up with the mouse
   signing in): the account button, and nothing moved, in turn.
-- Built: a mouse user's sign-in is checked in Chromium only (test browsers
-  count every focus as a keyboard one). The tests' tap answers after 50ms,
+- Built: a mouse user's sign-in is tested with `:focus-visible` made false
+  for the test (test browsers count every focus as a keyboard one), and
+  checked in Chromium. The tests' tap answers after 50ms,
   as a real network does: answering at once, they passed without the
   `focusout` change.
 - Checked in Chromium (14 December UTC): "Let someone else write", then a
-  name, by keyboard: the account button. "Write one too" on the Gallery,
-  then a name, by keyboard: the account button (home after signing in).
+  name, by keyboard: the account button. "Write one too" on the Gallery
+  (scrolled to 600), then a name, by keyboard: the account button, home,
+  scrolled to the top, the button 14px from the top.
   All by mouse: nothing moved. Keyboard opens the pop-up, the mouse picks
   the name: nothing moved. Opened and closed by keyboard: back on "Sign
   in".
@@ -224,6 +229,7 @@ Defaults. No mockup (nothing you can see changes).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A: the plan | 3 / 8 / 1 | Important, all changed in the plan: (1) a disabled or hidden button in the pop-up drops the keyboard and #451 forgot it, so fix 1 did nothing on the measured path (measured in Chromium; `focusout` now keeps what's in the pop-up; a browser check before the PR); (2) when the "asked for" flag clears (used up by the sign-out; cleared by a failed log-out); (3) "site opened with an old session" is `session.checked`, not the first check's answer. Nits taken: no "button that stays" test (sign-in navigates), "Write one too" test instead; Google's frame measured; the new line before "Loading", said whether the keyboard moved; wording A; the alert only on the first failure; the id named; three rows added to the list. Older: a 401 during Log out with a failed `/Logout` is silent (listed). |
+| 2 | C: fix 1 (code review, accessibility) | 1 / 5 / 3 | Important (accessibility), fixed: signing in from the Gallery opens home part way down, so the focused account button was out of sight (now it scrolls into sight after a sign-in; a test, and Chromium: scroll 0, the button at 14px). Nits taken: the `focusout` exception only for a disabled or hidden button in the pop-up; nothing moves while the pop-up is open; a test for the mouse case. Nits for the owner: nothing says "you're signed in, this is home" after a sign-in that moves to home; "Loading" may be said after the focus move. Older, for the owner: a failed tap (network) leaves the keyboard on the body inside the pop-up; every page's title is "Show ME"; signing in keeps the old page's scroll. |
 
 ## The owner's OKs
 
