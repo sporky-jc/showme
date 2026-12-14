@@ -95,6 +95,16 @@ Tests:
 - Browser check before the pull request (Chromium, the measured path,
   with the keyboard; and the keyboard opening the pop-up with the mouse
   signing in): the account button, and nothing moved, in turn.
+- Built: a mouse user's sign-in is checked in Chromium only (test browsers
+  count every focus as a keyboard one). The tests' tap answers after 50ms,
+  as a real network does: answering at once, they passed without the
+  `focusout` change.
+- Checked in Chromium (14 December UTC): "Let someone else write", then a
+  name, by keyboard: the account button. "Write one too" on the Gallery,
+  then a name, by keyboard: the account button (home after signing in).
+  All by mouse: nothing moved. Keyboard opens the pop-up, the mouse picks
+  the name: nothing moved. Opened and closed by keyboard: back on "Sign
+  in".
 - #451's tests still pass (signed out: "Sign in").
 
 ### 2. A sign-out the person didn't ask for is said
@@ -218,5 +228,5 @@ Defaults. No mockup (nothing you can see changes).
 ## The owner's OKs
 
 - Asked for: 13 December 2026 (Pacific), in chat: "Plan those three".
-- Plan:
-- Words for fix 2:
+- Plan: 13 December 2026 (Pacific), in chat: "Plan OK use A".
+- Words for fix 2: A, "You were logged out. Sign in again to keep going."

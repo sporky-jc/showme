@@ -872,6 +872,79 @@ describe("the keyboard, when what it was on goes away", () => {
   });
 });
 
+describe("the keyboard, after signing in through the pop-up", () => {
+  const otter = { id: "kid-1", firstName: "Brave Otter", role: "kid" as const, isAdmin: false };
+  // A visitor on a device that knows Brave Otter. Tapping the name signs
+  // them in; from then on the server knows them.
+  const renderVisitor = (route: string) => {
+    let signedIn = false;
+    return renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route,
+        state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: true } },
+        respond: (config) => {
+          if (config.url === "/Login") return signedIn ? { status: 200, data: otter } : 401;
+          if (config.url === "/auth/device")
+            return { status: 200, data: { kids: [{ id: otter.id, name: otter.firstName, private: false }] } };
+          // One sentence, so the Gallery shows Scribbles' invite
+          if (config.url === "/Collections")
+            return {
+              status: 200,
+              data: [{ _id: "s1", tell: "t1", show: "The rain drummed.", approved: true, toRedo: false, createdAt: "2026-10-01T00:00:00.000Z", author: { firstName: "Ada" } }],
+            };
+          // Not at once, as on a real network: the pop-up waits with the
+          // name button disabled
+          if (config.url === "/auth/tap")
+            return new Promise<Outcome>((done) =>
+              setTimeout(() => {
+                signedIn = true;
+                done({ status: 200, data: { user: otter } });
+              }, 50)
+            );
+          return { status: 200, data: [] };
+        },
+      }
+    );
+  };
+  // Chromium drops the keyboard to the body when the focused button is
+  // disabled (as the pop-up does while it signs someone in); test browsers
+  // don't, so this does it for them
+  const dropFocusWhenDisabled = () => {
+    const watch = new MutationObserver(() => {
+      const on = document.activeElement as HTMLButtonElement | null;
+      if (on?.disabled) on.blur();
+    });
+    watch.observe(document.body, { attributes: true, attributeFilter: ["disabled"], subtree: true });
+    return watch;
+  };
+  let watch: MutationObserver | undefined;
+  afterEach(() => watch?.disconnect());
+  const accountButton = () => within(screen.getByRole("banner")).getByRole("button", { name: "Account: Brave Otter" });
+
+  it.each<[string, string, () => HTMLElement]>([
+    ["Sign in", "/MySentences", () => within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })],
+    ["the Gallery's Write one too", "/Gallery", () => screen.getByRole("button", { name: "Write one too" })],
+  ])("goes to the account button after a kid signs in by keyboard, from %s", async (_name, route, opener) => {
+    renderVisitor(route);
+    const open = await waitFor(opener);
+    watch = dropFocusWhenDisabled();
+    open.focus();
+    await userEvent.keyboard("{Enter}");
+    const name = await screen.findByRole("button", { name: /Brave Otter/ });
+    name.focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(accountButton()).toHaveFocus());
+  });
+  // A mouse user's sign-in moves nothing: checked in Chromium, since test
+  // browsers count every focus as a keyboard one (:focus-visible)
+});
+
 describe("the status line while a page loads", () => {
   // The Gallery, with its sentences (and any Log out) held back until the
   // test answers
