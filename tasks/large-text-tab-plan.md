@@ -71,7 +71,13 @@ doesn't fit, so at normal text size nothing moves.
   and 444px wide today at 150, 175 and 200%; 320px at every size with the
   change, and the same boxes at normal size.
 - Today's box (`.contenthome`) also holds the Welcome page; Welcome was
-  checked and looks the same.
+  checked and looks the same at normal text.
+- Welcome: the Tell / Show toggle (the same toggle as the Gallery's) and,
+  with reduced motion, Pause: with big text Pause goes under the toggle
+  (today Pause runs past its row, and the toggle squeezes onto two lines).
+- "Nothing moves at normal text" holds from 320px wide up. Narrower (280
+  to 300px), Today's films row and My sentences' Edit / Pick a frame now
+  wrap where they used to squeeze or poke out 4px.
 - **The big headings (the owner picks one, see the mockup):**
   - **A. Long words break.** The headings keep growing with the text, and a
     word too long for the line breaks onto the next ("senten / ces").
@@ -214,6 +220,16 @@ About, then Sign in).
   (its size follows the window). Text size still reaches 200%, so it passes.
 - "Skip the menu" names a menu that, under Tab option A, isn't there on a
   phone. A rename is the owner's call later (QA Wolf finds it by name).
+- Films card titles ("Personification", "Onomatopoeia") break mid-word
+  with no hyphen at 150% and up on a narrow phone. A hyphen (`hyphens:
+  auto`) or a size cap like the big headings would read better; the owner's
+  call.
+- Today on a phone: "Start showing" is the first Tab stop in the page but
+  is drawn near its end (the layout swaps their order).
+- The Write page is 2 to 5px wider than a 320 to 360px phone with big text
+  (its own box hides it; staging is the same).
+- The family code's groups would look odd if a code kept its dash (the
+  test data does; real codes don't).
 - The Gallery's sense row scrolls sideways on purpose; with big text its
   buttons get wider, so it scrolls more.
 
@@ -230,8 +246,15 @@ About, then Sign in).
 |---|---|---|---|
 | 1 | A (fresh agent, plan and stand-in) | 1 / 8 / 0 | Important: option A broke the privacy print rule; added to the plan and the must-not-change list. Nits: where the nav goes; read the query before the first draw; jsdom has no `matchMedia`; My kids re-measured with a real code; B's text-size catch told; "Skip the menu" words; QA Wolf phone flows; `.contenthome` holds Welcome. All taken. |
 | 1 | B (accessibility auditor, plan and mockup) | 1 / 6 / 1 | Important: the mockup said the title "gets 134% bigger"; now "reaches 134% of its normal size". Nits: B tested with its safety net (all 320); "from 276px up"; F94 note; A's cost (about 30 stops on Gallery) on the mockup and plan; Films alt text; "Skip the menu" rename for later. Older: About title under browser zoom, noted. Picks: headings B, Tab order A. |
+| 1 | C, PR 1 (code review) | 1 / 5 / 0 | Important: Welcome's Pause ran past its row with big text (staging too, hidden by a clip); the row now wraps. Nits: a comment moved back; "same at normal text" holds from 320px up (noted); the invisible boxes that grow; the CSS test can't see overrides (said in it); `clip` needs Safari 16 (older Safaris keep the 3px shadow). |
+| 1 | C, PR 1 (accessibility auditor) | 0 / 2 / 3 | Nits: "Watch a film" poked 9px out of its card at 320/200%, fixed; Films titles break with no hyphen, for the owner. Older, for the owner: Today's Tab order, Write 2 to 5px wide, family code dashes. |
+| 2 | C, PR 1 (code review, the two fixes only) | 0 / 1 / 0 | Both fixed; nothing changes at normal text. Nit: "Watch a film" goes on two lines at 320/200%, reads fine. |
+| 1 | C, PR 2 (code review) | 1 / 2 / 2 | Important: on a phone the Main nav is no longer inside the header (banner); said in the PR for QA Wolf (all 42 flows passed). Nits: a test comment moved back; plain `.focus()` scrolls to the link after a resize (meant). Older: Safari before 14 keeps the old order; other pages print the fixed bar. |
+| 1 | C, PR 2 (accessibility auditor) | 0 / 2 / 2 | Nits: "Skip the menu" words on a phone (owner's call later); a phone screen reader meets the links last (intended). Older: while logging out, Tab can land on the cover's box (staging too); Playwright lists the inert nav during log-out (check with a real screen reader). |
 
 ## The owner's OKs
 
 - Asked for: 13 December 2026 (Pacific), in chat: "Plan large text at
   320px and phone Tab order".
+- OK: 14 December 2026 (Pacific), in chat: "Plan OK use B and A" (headings
+  B, Tab order A).
