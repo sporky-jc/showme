@@ -360,7 +360,6 @@ describe("the phone's bar", () => {
   });
 });
 
-// A keyboard user can jump past the top bar's links (WCAG 2.4.1)
 // On a phone the main links are the bar at the screen's foot, so in the page
 // they come after it: Tab and a screen reader go top bar, page, then bar
 describe("the phone's Tab order", () => {
@@ -457,6 +456,7 @@ describe("the phone's Tab order", () => {
   });
 });
 
+// A keyboard user can jump past the top bar's links (WCAG 2.4.1)
 describe("the Skip the menu link", () => {
   it("is the first link, and a press moves the keyboard to the page without changing the address", async () => {
     renderNav("/Gallery", maya);
