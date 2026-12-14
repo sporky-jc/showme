@@ -77,9 +77,9 @@ function Collection() {
   // button goes away while it loads, so the keyboard goes to the page itself
   // (as "Skip the menu" does), and the next Tab goes into the gallery.
   const cover = useSayLoading(loading);
-  const triedAgain = useRef(false);
+  const [triedAgain, setTriedAgain] = useState(false);
   const tryAgain = () => {
-    triedAgain.current = true;
+    setTriedAgain(true);
     const main = cover.current?.closest("main");
     main?.setAttribute("tabindex", "-1");
     main?.focus({ preventScroll: true });
@@ -91,8 +91,8 @@ function Collection() {
   // first failure as the page opens: the keyboard isn't moved then.
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (failed && triedAgain.current) again.current?.focus();
-  }, [failed]);
+    if (failed && triedAgain) again.current?.focus();
+  }, [failed, triedAgain]);
 
   // The two orders. Shuffle again deals the cards afresh.
   const showShuffled = () => {
@@ -143,12 +143,21 @@ function Collection() {
       className="contentcollection"
     >
       {failed ? (
-        <div className="page-message" role="alert">
-          <p>
+        // An alert the first time, when the keyboard isn't moved. After Try
+        // again the keyboard goes to the new Try again, which is read with
+        // the message, so it isn't an alert too (it would be said twice).
+        <div className="page-message" role={triedAgain ? undefined : "alert"}>
+          <p id="gallery-failed">
             We couldn&apos;t load the gallery. Check your internet
             connection, then try again.
           </p>
-          <button type="button" ref={again} className="paper-btn paper-btn--action" onClick={tryAgain}>
+          <button
+            type="button"
+            ref={again}
+            className="paper-btn paper-btn--action"
+            aria-describedby="gallery-failed"
+            onClick={tryAgain}
+          >
             Try again
           </button>
         </div>
