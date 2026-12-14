@@ -6600,6 +6600,7 @@ html.paper-film-open {
   /* The menus are for the screen: on paper the phone's fixed one would sit
      over the words on every sheet */
   html:has(.paper-privacy) .paper-nav,
+  html:has(.paper-privacy) .paper-nav__links,
   html:has(.paper-privacy) .paper-footer {
     display: none;
   }

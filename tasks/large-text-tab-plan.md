@@ -249,6 +249,8 @@ About, then Sign in).
 | 1 | C, PR 1 (code review) | 1 / 5 / 0 | Important: Welcome's Pause ran past its row with big text (staging too, hidden by a clip); the row now wraps. Nits: a comment moved back; "same at normal text" holds from 320px up (noted); the invisible boxes that grow; the CSS test can't see overrides (said in it); `clip` needs Safari 16 (older Safaris keep the 3px shadow). |
 | 1 | C, PR 1 (accessibility auditor) | 0 / 2 / 3 | Nits: "Watch a film" poked 9px out of its card at 320/200%, fixed; Films titles break with no hyphen, for the owner. Older, for the owner: Today's Tab order, Write 2 to 5px wide, family code dashes. |
 | 2 | C, PR 1 (code review, the two fixes only) | 0 / 1 / 0 | Both fixed; nothing changes at normal text. Nit: "Watch a film" goes on two lines at 320/200%, reads fine. |
+| 1 | C, PR 2 (code review) | 1 / 2 / 2 | Important: on a phone the Main nav is no longer inside the header (banner); said in the PR for QA Wolf (all 42 flows passed). Nits: a test comment moved back; plain `.focus()` scrolls to the link after a resize (meant). Older: Safari before 14 keeps the old order; other pages print the fixed bar. |
+| 1 | C, PR 2 (accessibility auditor) | 0 / 2 / 2 | Nits: "Skip the menu" words on a phone (owner's call later); a phone screen reader meets the links last (intended). Older: while logging out, Tab can land on the cover's box (staging too); Playwright lists the inert nav during log-out (check with a real screen reader). |
 
 ## The owner's OKs
 
