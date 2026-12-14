@@ -780,6 +780,19 @@ describe("the keyboard, when what it was on goes away", () => {
     await waitFor(() => expect(topSignIn()).toHaveFocus());
   });
 
+  it("goes to Sign in when the keyboard left the account button and came straight back", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
+    account.focus();
+    // Shift+Tab, then Tab, quicker than the check that forgets what it left
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" }).focus();
+    account.focus();
+    await new Promise((done) => setTimeout(done, 20));
+    signOutHere(store);
+
+    await waitFor(() => expect(topSignIn()).toHaveFocus());
+  });
+
   it("isn't left on the page's body when a main link had it", async () => {
     const { store } = renderNav("/MySentences", maya);
     within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" }).focus();

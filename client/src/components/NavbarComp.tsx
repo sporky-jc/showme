@@ -379,7 +379,8 @@ function NavbarComp() {
       const off = event.target as Element;
       if (off.closest?.(".paper-signin") && (off.matches?.(":disabled") || off.closest?.("[hidden]"))) return;
       setTimeout(() => {
-        if (off.isConnected && lastFocus.current?.on === off) lastFocus.current = null;
+        // (Not if the keyboard is back on it: Shift+Tab, then Tab)
+        if (off.isConnected && off !== document.activeElement && lastFocus.current?.on === off) lastFocus.current = null;
       });
     };
     document.addEventListener("focusin", focusIn);
