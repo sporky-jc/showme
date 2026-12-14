@@ -107,6 +107,6 @@ Otherwise the playbook's defaults:
 ## The owner's OKs
 
 - The change, in two PRs (this is part 1): Dec 14, 2026, in the chat ("two PRs as you suggested")
-- Plan: (waiting)
-- Security scan ("scan changes", low): (waiting)
+- Plan: Dec 14, 2026, in the chat ("OK both, scan, label").
+- Security scan ("scan changes", low): Dec 14, 2026, in the chat ("scan")
 - Mockup: none (no screen)
