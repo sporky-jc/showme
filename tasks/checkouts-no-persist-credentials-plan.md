@@ -77,12 +77,12 @@ can be a later small PR. Left as they are: `sense-words.yml` and
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Each checkout gets the same code (no `ref`, `sparse-checkout` or `fetch-depth` change), with the `actions/checkout@v7` pin kept | Diff adds only a comment, `with:` and `persist-credentials: false` per file; new test | |
-| Step names, order, triggers, schedules, permissions, concurrency and timeouts in all three | Diff touches only the checkout steps | |
-| `measure-tagger.yml`'s issue and schedule steps still get their token | Their `GH_TOKEN: ${{ github.token }}` lines are unchanged (diff) | |
-| Nothing after checkout needs git's stored token | Read every later step of all three; no git dependencies in either lockfile; no script starts another program | |
-| Which secrets each step holds | Diff touches no `env:` | |
-| Backend and client tests, typecheck | `npm test` and `npm run typecheck` in `backend`; CI on the pull request | |
+| Each checkout gets the same code (no `ref`, `sparse-checkout` or `fetch-depth` change), with the `actions/checkout@v7` pin kept | Diff adds only a comment, `with:` and `persist-credentials: false` per file; new test || ✅ diff: a comment, `with:`, `persist-credentials: false` per file; new test |
+| Step names, order, triggers, schedules, permissions, concurrency and timeouts in all three | Diff touches only the checkout steps || ✅ diff touches only the checkout steps |
+| `measure-tagger.yml`'s issue and schedule steps still get their token | Their `GH_TOKEN: ${{ github.token }}` lines are unchanged (diff) || ✅ `GH_TOKEN` lines untouched (diff) |
+| Nothing after checkout needs git's stored token | Read every later step of all three; no git dependencies in either lockfile; no script starts another program || ✅ every later step read; no git dependencies; Audits A and C agree |
+| Which secrets each step holds | Diff touches no `env:` || ✅ no `env:` touched |
+| Backend and client tests, typecheck | `npm test` and `npm run typecheck` in `backend`; CI on the pull request || ✅ backend 2987/2987, typecheck clean; client untouched; CI on the PR |
 
 ## Tools
 
@@ -106,6 +106,7 @@ Otherwise the playbook's defaults:
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 3 nits / 1 older | All 3 nits taken: (1) the `child_process` claim narrowed to these three workflows; (2) the one-PR choice and #459's "each its own PR" note named in the owner's OK; (3) the scan listed as required before a merge. Older: about 8 more workflows keep the token next to secrets, now listed under "Not in this change" (checked by hand: `git grep` of every workflow) |
+| 1 | Audit C (fresh agent, `code-review`, high) | 0 important / 3 nits / 1 older | Nit 1 fixed: the test checks every checkout step in each file, not only the first (and still fails on staging's `line-test.yml`). Nits 2 and 3: the list is now ticked; the scan waits on the owner's "Yes". Older: the same as Audit A's, already listed |
 
 ## The owner's OKs
 

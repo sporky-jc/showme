@@ -10,10 +10,14 @@ describe("checkouts that keep no token", () => {
   for (const file of WORKFLOWS) {
     it(`${file} checks out without keeping the token`, () => {
       const text = readFileSync(fileURLToPath(new URL(`../../.github/workflows/${file}`, import.meta.url)), "utf8");
-      const checkout = text.split(/^ {6}- name: /m).find((step) => step.startsWith("Checkout Repository\n"));
-      expect(checkout).toMatch(/^ {8}uses: actions\/checkout@v7$/m);
-      expect(checkout).toMatch(/^ {8}with:$/m);
-      expect(checkout).toMatch(/^ {10}persist-credentials: false$/m);
+      // Every checkout in the file, not only the first
+      const checkouts = text.split(/^ {6}- name: /m).filter((step) => /^ {8}uses: actions\/checkout@/m.test(step));
+      expect(checkouts.length).toBeGreaterThan(0);
+      for (const checkout of checkouts) {
+        expect(checkout).toMatch(/^ {8}uses: actions\/checkout@v7$/m);
+        expect(checkout).toMatch(/^ {8}with:$/m);
+        expect(checkout).toMatch(/^ {10}persist-credentials: false$/m);
+      }
     });
   }
 });
