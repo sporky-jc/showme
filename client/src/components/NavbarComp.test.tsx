@@ -998,6 +998,135 @@ describe("the keyboard, after signing in through the pop-up", () => {
   });
 });
 
+describe("the status line, after a sign-out nobody here asked for", () => {
+  const ended = /^You were logged out\. Sign in again to keep going\.$/;
+  // Signed in, with the app's check of who is signed in done (or not yet).
+  // `page`: how the page's own requests are answered.
+  const renderSignedIn = ({
+    route = "/Gallery",
+    checked = true,
+    logOut = () => 200,
+    page = () => ({ status: 200, data: [] }),
+  }: {
+    route?: string;
+    checked?: boolean;
+    logOut?: () => Outcome | Promise<Outcome>;
+    page?: (url: string) => Outcome | Promise<Outcome>;
+  } = {}) =>
+    renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route,
+        state: { user: maya, session: { checked, featuresAnswered: true } },
+        respond: (config) => {
+          if (config.url === "/Login") return { status: 200, data: maya };
+          if (config.url === "/Logout") return logOut();
+          return page(config.url ?? "");
+        },
+      }
+    );
+  // The server says it doesn't know them (a 401): the app signs them out here
+  const signOutHere = (store: { dispatch: (action: { type: string }) => unknown }) =>
+    act(() => {
+      store.dispatch({ type: "LOGOUT" });
+    });
+  // Everything the status line said, in turn
+  const listen = () => {
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(status().textContent ?? ""));
+    watch.observe(status(), { childList: true, characterData: true, subtree: true });
+    return { said, stop: () => watch.disconnect() };
+  };
+
+  it("says so once, a moment after the keyboard goes to Sign in, then goes quiet after 10 seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { store } = renderSignedIn();
+      screen.getByRole("button", { name: "Account: Maya Rivera" }).focus();
+      const heard = listen();
+      signOutHere(store);
+
+      await waitFor(() =>
+        expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toHaveFocus()
+      );
+      await waitFor(() => expect(status()).toHaveTextContent(ended));
+      expect(heard.said.filter((line) => ended.test(line))).toHaveLength(1);
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(status()).toHaveTextContent(ended);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(status()).toHaveTextContent(/^$/);
+      heard.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says so when the keyboard was on the page, and isn't moved", async () => {
+    const { store } = renderSignedIn();
+    signOutHere(store);
+
+    await waitFor(() => expect(status()).toHaveTextContent(ended));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("says it over a page's Loading, and not Loading in between", async () => {
+    // The Gallery keeps its Loading cover up
+    const { store } = renderSignedIn({ page: (url) => (url === "/Collections" ? new Promise<Outcome>(() => {}) : { status: 200, data: [] }) });
+    await waitFor(() => expect(status()).toHaveTextContent(/^Loading$/));
+    signOutHere(store);
+    // Not "Loading" while the keyboard moves, then the new line
+    expect(status()).toHaveTextContent(/^$/);
+
+    await waitFor(() => expect(status()).toHaveTextContent(ended));
+  });
+
+  it("doesn't say it after Log out, which says its own", async () => {
+    renderSignedIn();
+    const heard = listen();
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+
+    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+    heard.stop();
+    expect(heard.said.some((line) => ended.test(line))).toBe(false);
+  });
+
+  it("says it when the server signs them out after a Log out that failed", async () => {
+    const { store } = renderSignedIn({ logOut: () => "offline" });
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await screen.findByRole("alert");
+    signOutHere(store);
+
+    await waitFor(() => expect(status()).toHaveTextContent(ended));
+  });
+
+  it("says nothing when the site opens with an old session, even if a page hears first", async () => {
+    // The check of who is signed in hasn't answered yet; the page's own
+    // request answers 401 first
+    const { store } = renderSignedIn({ checked: false });
+    signOutHere(store);
+
+    await waitFor(() => expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toBeInTheDocument());
+    await new Promise((done) => setTimeout(done, 200));
+    expect(status()).toHaveTextContent(/^$/);
+  });
+
+  it("goes quiet as soon as someone signs in again", async () => {
+    const { store } = renderSignedIn();
+    signOutHere(store);
+    await waitFor(() => expect(status()).toHaveTextContent(ended));
+
+    act(() => {
+      store.dispatch({ type: "FIND_USER", payload: maya });
+    });
+    expect(status()).not.toHaveTextContent(/logged out/);
+  });
+});
+
 describe("the status line while a page loads", () => {
   // The Gallery, with its sentences (and any Log out) held back until the
   // test answers
