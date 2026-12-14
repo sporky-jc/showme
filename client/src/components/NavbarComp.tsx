@@ -310,11 +310,27 @@ function NavbarComp() {
   const [wasSignedIn, setWasSignedIn] = useState(signedIn);
   // Logging out just worked: Sign in gets the keyboard, then the line is said
   const [justLeft, setJustLeft] = useState(false);
+  // Log out, "Let someone else write" or "Forget me" was pressed: the
+  // sign-out that comes is one they asked for
+  const [askedToLeave, setAskedToLeave] = useState(false);
+  // The server signed them out (a 401) and nobody here asked: the status
+  // line says so, a moment later (`endedSoon`), for 10 seconds. Not before
+  // the app has checked who is signed in: as the site opens with an old
+  // session, nothing was lost on this page.
+  const checked = useSelector((state: RootState) => state.session.checked);
+  const [endedSoon, setEndedSoon] = useState(false);
+  const [ended, setEnded] = useState(false);
   if (signedIn !== wasSignedIn) {
     setWasSignedIn(signedIn);
     if (signedIn) {
       setLoggedOut(false);
       setJustLeft(false);
+      setEndedSoon(false);
+      setEnded(false);
+    } else if (askedToLeave) {
+      setAskedToLeave(false);
+    } else if (checked) {
+      setEndedSoon(true);
     }
     // An old failure is no one's business once someone signs in or out
     setLogOutFailed(false);
@@ -324,6 +340,27 @@ function NavbarComp() {
     const quiet = setTimeout(() => setLoggedOut(false), 10_000);
     return () => clearTimeout(quiet);
   }, [loggedOut]);
+  // A moment after the keyboard moves (a screen reader can drop a polite
+  // message when the focus moves with it), as after Log out
+  useEffect(() => {
+    if (!endedSoon) return;
+    const say = setTimeout(() => {
+      setEndedSoon(false);
+      setEnded(true);
+    }, 100);
+    return () => clearTimeout(say);
+  }, [endedSoon]);
+  useEffect(() => {
+    if (!ended) return;
+    const quiet = setTimeout(() => setEnded(false), 10_000);
+    return () => clearTimeout(quiet);
+  }, [ended]);
+  // A Log out (or a kid's choice) that failed leaves them signed in: a
+  // sign-out that comes later isn't the one they asked for
+  const leaveFailed = (failed: boolean) => {
+    if (failed) setAskedToLeave(false);
+    setLogOutFailed(failed);
+  };
 
   // When logging out fails, the keyboard goes back to the account button
   // (the menu closed when Log out was pressed). Only when the failure first
@@ -407,7 +444,7 @@ function NavbarComp() {
   // "Loading" while a page's cover is up. Not just after logging out, while
   // the keyboard moves to Sign in: the page that was loading goes a moment
   // later, and "You're logged out." comes next.
-  const sayLoading = covers > 0 && !justLeft;
+  const sayLoading = covers > 0 && !justLeft && !endedSoon;
 
   // The cover's own "Logging out..." and spinner are hidden from screen
   // readers: the status line says it. Only the cover's box over the whole
@@ -439,8 +476,10 @@ function NavbarComp() {
   }, []);
 
   // Sign out whoever is signed in, or open the sign-in pop-up
-  const signInorOut = () =>
-    authService(user, setLoading, handleShowLoginModal, setLogOutFailed, () => setJustLeft(true));
+  const signInorOut = () => {
+    if (signedIn) setAskedToLeave(true);
+    return authService(user, setLoading, handleShowLoginModal, leaveFailed, () => setJustLeft(true));
+  };
 
   // A kid's menu (spec/SPEC-family-sign-up.md). For a kid the server's
   // log-out only ends this device's session, and "forget" only takes this
@@ -450,10 +489,11 @@ function NavbarComp() {
   const navigate = useNavigate();
   const leave = async (how: () => Promise<boolean>, after?: () => void) => {
     setLogOutFailed(false);
+    setAskedToLeave(true);
     setLoading(true);
     const left = await how();
     setLoading(false);
-    if (!left) return setLogOutFailed(true);
+    if (!left) return leaveFailed(true);
     dispatch(clearAllSentences());
     navigate("/");
     after?.();
@@ -520,12 +560,21 @@ function NavbarComp() {
           </a>
           <header className="paper-nav" ref={topBar}>
             {/* The cover's "Logging out..." is only seen: this says it for
-                screen readers, then that it's done. It says "Loading" while a
-                page's cover is up, and is empty the rest of the time. Not
+                screen readers, then that it's done. After a sign-out nobody
+                here asked for (a 401), it says that. It says "Loading" while
+                a page's cover is up, and is empty the rest of the time. Not
                 after "Let someone else write", whose sign-in pop-up is read
                 out instead. */}
             <p role="status" className="visually-hidden">
-              {loading ? "Logging out..." : loggedOut ? "You're logged out." : sayLoading ? "Loading" : ""}
+              {loading
+                ? "Logging out..."
+                : loggedOut
+                  ? "You're logged out."
+                  : ended
+                    ? "You were logged out. Sign in again to keep going."
+                    : sayLoading
+                      ? "Loading"
+                      : ""}
             </p>
             <Link to="/" className="paper-nav__logo" aria-label="Show ME: home" inert={loading}>
               <Logo size={24} />
