@@ -316,6 +316,13 @@ describe("the monthly run's workflow", () => {
     expect(text).toMatch(/^ {4}- cron: '17 18 3 \* \*'$/m);
   });
 
+  // Checkout keeps no token on disk: nothing after it runs git, and the keyed
+  // steps would otherwise run beside it
+  it("checks out without keeping the token", () => {
+    const checkout = askJob.split(/^ {6}- name: /m).find((step) => step.startsWith("Checkout Repository\n"));
+    expect(checkout).toMatch(/^ {8}uses: actions\/checkout@v7\n {8}with:\n {10}persist-credentials: false$/m);
+  });
+
   it("works out account and part once, test + both when there are no inputs", () => {
     expect(askJob).toMatch(/^ {4}env:\n {6}ACCOUNT: \$\{\{ inputs\.account \|\| 'test' \}\}\n {6}PART: \$\{\{ inputs\.part \|\| 'both' \}\}$/m);
     // No step reads inputs.* itself, nor sets ACCOUNT or PART over the job's
