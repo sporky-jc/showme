@@ -235,3 +235,5 @@ About, then Sign in).
 
 - Asked for: 13 December 2026 (Pacific), in chat: "Plan large text at
   320px and phone Tab order".
+- OK: 14 December 2026 (Pacific), in chat: "Plan OK use B and A" (headings
+  B, Tab order A).
