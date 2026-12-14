@@ -356,6 +356,7 @@ describe("the monthly run's workflow", () => {
     const build = steps.find((step) => step.startsWith("Build\n"));
     expect(build).toMatch(/^ {8}run: npm run build --prefix backend$/m);
     expect(build).not.toContain("secrets.");
+    expect(build).not.toMatch(/^ {8}env:/m);
     for (const name of ["Ask (sense account)", "Ask (test account)"]) {
       const step = steps.find((s) => s.startsWith(`${name}\n`));
       expect(step).toMatch(/^ {8}working-directory: backend$/m);
