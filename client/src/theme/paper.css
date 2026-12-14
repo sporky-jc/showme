@@ -5385,9 +5385,13 @@ html.paper-film-open {
   padding: 18px;
 }
 
+/* A long name ("Personification") breaks with a hyphen when it doesn't fit,
+   as in a book; a browser that can't hyphenate breaks it anywhere */
 .paper-films__card h2 {
   font-size: 1.5rem;
   overflow-wrap: anywhere;
+  -webkit-hyphens: auto;
+  hyphens: auto;
 }
 
 /* Pushes the film to the bottom, so the pictures in a row line up */

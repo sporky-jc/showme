@@ -58,6 +58,11 @@ describe("big text on a 320px phone", () => {
       ),
     ).toBe(true);
     expect(has(".paper-films__card h2", "overflow-wrap: anywhere")).toBe(true);
+    // A title too long for its line breaks with a hyphen, where the
+    // browser knows how (tasks/films-today-tab-plan.md); older iPads need
+    // the prefix
+    expect(has(".paper-films__card h2", "hyphens: auto")).toBe(true);
+    expect(has(".paper-films__card h2", "-webkit-hyphens: auto")).toBe(true);
     expect(has(".paper-films__about", "overflow-wrap: anywhere")).toBe(true);
   });
 
