@@ -68,6 +68,24 @@ of Tab, of a screen reader, and of a wide screen.
 | Today and Write from 576px up (the rule is phone-only) | Shots at 600px, before and after: pixels the same | |
 | QA Wolf names ("Start showing", "My sentences", "Back home", headings) | Not renamed; QA Wolf run on the PR, with the `qa-wolf` label added only outside quiet hours (weekdays 8:30am to 5:30pm PT), and no push while it's on | |
 
+### Check (PR 1, 14 December)
+
+Built staging and PR 1, Chromium, reduced motion on (Scribbles' idle
+animation makes two shots of the same page differ otherwise; a control of
+staging against itself came out the same).
+
+- Pixels the same as staging: Welcome at 320, 390, 575px; Write's form and
+  About at 390px; Today at 576, 600, 768, 1280px; "All done" Today at 600
+  and 768px; Write's sent view at 600 and 768px.
+- Tab at 768 and 1280px: the same stops as staging.
+- The fix, at 320 and 390px, 100% and 200%: Tab goes Skip, Show ME, the
+  account button, then "Start showing" (494px down at 390/100%, was 1012px),
+  then My sentences. Write's sent view: Scribbles is checking, the card,
+  then "Back home". No page wider than the window.
+- "All done" Scribbles: 12px clear of "My sentences" at 100%, 4px at 200%,
+  at 320, 390 and 575px.
+- Tests: 1004 pass, two new (`bigText.test.ts`).
+
 ## PR 2: Films titles break with a hyphen
 
 ### What's wrong today
@@ -124,6 +142,8 @@ Defaults.
 
 ## Older, for the owner
 
+- "All done" Today at 320px with 200% text: "sentence!" in "You showed
+  every sentence!" reaches the card's right edge (the same on staging).
 - Write's sent view at 320px with 200% text: "Scribbles is checking!" runs
   off the right edge (seen while shooting the mockup).
 - Films at 320px, 200%: the top of "Watch the" in "Watch the film · 34
@@ -139,5 +159,5 @@ Defaults.
 
 - Asked to plan: "Plan the films title breaks and Start showing Tab order",
   14 December, in the chat.
-- Plan: (waiting)
-- Mockup: (waiting; recommended: Today as above, Films A)
+- Plan and mockup: "Plan OK use A", 14 December, in the chat. Today and
+  Write as planned; Films option A (hyphen).

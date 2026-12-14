@@ -1626,7 +1626,8 @@ summary,
     display: contents;
   }
 
-  .paper-stack {
+  /* Welcome's only: Today's and Write's cards stay in the code's order */
+  .paper-welcome .paper-stack {
     order: 2;
   }
 
@@ -1934,6 +1935,13 @@ summary,
 .paper-today__card--finished + .paper-today__scribbles {
   top: auto;
   bottom: -40px;
+}
+
+/* On a phone My sentences comes right under the card: he stays clear of it */
+@media (max-width: 575.98px) {
+  .paper-today__card--finished + .paper-today__scribbles {
+    bottom: -18px;
+  }
 }
 
 /* Home's box: the tilted "Your next Tell" card's shadow can't widen the page */
