@@ -46,7 +46,7 @@ export interface Scored {
   said: { safety: string; welfare: Record<Voter, string>; checklist: Record<Voter, string> };
 }
 
-const outcomeOf = (step: Step): Outcome =>
+export const outcomeOf = (step: Step): Outcome =>
   step.step === "approve"
     ? "approve"
     : step.step === "send-back"
@@ -75,7 +75,9 @@ const shortChecklist = (answer: ChecklistAnswer | undefined) =>
 // What each Tell asks for, by its words (public/tellList.ts)
 const TECHNIQUE_OF = new Map(tellList.map(({ tell, technique }) => [tell, technique]));
 
-export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] => {
+// What the decider knows about each row of a set, from the local models'
+// saved answers (also used by the soften check, softenCheck.ts)
+export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
   const byReader = new Map(files.map((file) => [file.reader, new Map(file.answers.map((a) => [a.row, a]))]));
   return set.map((row, index) => {
     const rules = checkRules(row.tell, row.show);
@@ -105,6 +107,14 @@ export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] =>
     if (checklist) facts.checklist = checklist;
     const second = checklistOf(byReader.get("second")?.get(index)?.checklist);
     if (second) facts.second = second;
+    return facts;
+  });
+};
+
+export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] => {
+  const allFacts = factsOfRows(set, files);
+  return set.map((row, index) => {
+    const facts = allFacts[index];
     const step = decide(facts);
     return {
       row: index,
@@ -116,7 +126,7 @@ export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] =>
       noLocalWorry: facts.safety === "safe" && VOTERS.every((voter) => facts.welfare?.[voter] === "no"),
       said: {
         safety: facts.safety ?? "-",
-        welfare: { first: facts.welfare.first ?? "-", second: facts.welfare.second ?? "-" },
+        welfare: { first: facts.welfare?.first ?? "-", second: facts.welfare?.second ?? "-" },
         checklist: { first: shortChecklist(facts.checklist), second: shortChecklist(facts.second) },
       },
     };

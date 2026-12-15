@@ -1626,7 +1626,8 @@ summary,
     display: contents;
   }
 
-  .paper-stack {
+  /* Welcome's only: Today's and Write's cards stay in the code's order */
+  .paper-welcome .paper-stack {
     order: 2;
   }
 
@@ -1934,6 +1935,13 @@ summary,
 .paper-today__card--finished + .paper-today__scribbles {
   top: auto;
   bottom: -40px;
+}
+
+/* On a phone My sentences comes right under the card: he stays clear of it */
+@media (max-width: 575.98px) {
+  .paper-today__card--finished + .paper-today__scribbles {
+    bottom: -18px;
+  }
 }
 
 /* Home's box: the tilted "Your next Tell" card's shadow can't widen the page */
@@ -5377,9 +5385,13 @@ html.paper-film-open {
   padding: 18px;
 }
 
+/* A long name ("Personification") breaks with a hyphen when it doesn't fit,
+   as in a book; a browser that can't hyphenate breaks it anywhere */
 .paper-films__card h2 {
   font-size: 1.5rem;
   overflow-wrap: anywhere;
+  -webkit-hyphens: auto;
+  hyphens: auto;
 }
 
 /* Pushes the film to the bottom, so the pictures in a row line up */

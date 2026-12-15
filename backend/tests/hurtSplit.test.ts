@@ -316,6 +316,15 @@ describe("the monthly run's workflow", () => {
     expect(text).toMatch(/^ {4}- cron: '17 18 3 \* \*'$/m);
   });
 
+  // Checkout keeps no token on disk: nothing after it runs git, and the keyed
+  // steps would otherwise run beside it
+  it("checks out without keeping the token", () => {
+    const checkout = askJob.split(/^ {6}- name: /m).find((step) => step.startsWith("Checkout Repository\n"));
+    expect(checkout).toMatch(/^ {8}uses: actions\/checkout@v7$/m);
+    expect(checkout).toMatch(/^ {8}with:$/m);
+    expect(checkout).toMatch(/^ {10}persist-credentials: false$/m);
+  });
+
   it("works out account and part once, test + both when there are no inputs", () => {
     expect(askJob).toMatch(/^ {4}env:\n {6}ACCOUNT: \$\{\{ inputs\.account \|\| 'test' \}\}\n {6}PART: \$\{\{ inputs\.part \|\| 'both' \}\}$/m);
     // No step reads inputs.* itself, nor sets ACCOUNT or PART over the job's
@@ -336,6 +345,34 @@ describe("the monthly run's workflow", () => {
     // (The last job: a job added after it would need this split changed)
     expect(reportJob).not.toMatch(/^ {2}[a-z-]+:$/m);
     expect(reportJob).not.toMatch(/secrets\.|checkout|npm|npx/);
+  });
+
+  // The keyed steps run the script the job built, so nothing is fetched from
+  // npm while the keys are set. The guard step counts earlier runs by these
+  // exact step names.
+  it("builds first, then runs the built script with node, never npx", () => {
+    const names = [...askJob.matchAll(/^ {6}- name: (.+)$/gm)].map((match) => match[1]);
+    expect(names).toEqual([
+      "Only from staging, the right inputs, and Neurons to spare",
+      "Checkout Repository",
+      "Set Up Node.js",
+      "Install Dependencies",
+      "Build",
+      "Ask (sense account)",
+      "Ask (test account)",
+    ]);
+    const steps = askJob.split(/^ {6}- name: /m);
+    const build = steps.find((step) => step.startsWith("Build\n"));
+    expect(build).toMatch(/^ {8}run: npm run build --prefix backend$/m);
+    expect(build).not.toContain("secrets.");
+    expect(build).not.toMatch(/^ {8}env:/m);
+    for (const name of ["Ask (sense account)", "Ask (test account)"]) {
+      const step = steps.find((s) => s.startsWith(`${name}\n`));
+      expect(step).toMatch(/^ {8}working-directory: backend$/m);
+      expect(step).toMatch(/^ {8}run: node lib\/scripts\/ask-hosted-split\.js "\$PART"$/m);
+    }
+    const code = askJob.split("\n").filter((line) => !line.trimStart().startsWith("#"));
+    expect(code.filter((line) => /\bnpx\b|\btsx\b/.test(line))).toEqual([]);
   });
 
   it("never uses the main account", () => {
