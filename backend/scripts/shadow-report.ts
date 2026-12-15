@@ -35,6 +35,7 @@ import { DEMO_SENTENCES, SAMPLE_SENTENCES, SEED_DOMAIN } from "../utils/sampleDa
 import {
   compareDecisions,
   formatReport,
+  wordsShown,
   type ComparisonRow,
   type SavedSuggestion,
   type TeacherDecision,
@@ -141,8 +142,7 @@ try {
     return { decision, suggestion: forSentence.find((s) => s.show === decision.show) ?? forSentence[0] ?? null };
   });
 
-  const words = process.env.GITHUB_ACTIONS !== "true";
-  const report = formatReport(compareDecisions(rows), { database, leftOut, words });
+  const report = formatReport(compareDecisions(rows), { database, leftOut, words: wordsShown() });
   console.log(`\n${report}`);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
 } catch (error) {

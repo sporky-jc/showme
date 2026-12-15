@@ -248,6 +248,10 @@ const agreed = (t: Tally) => t.approveAgree + t.redoAgree;
 // the start of the words can make a heading or a list)
 const asText = (text: string) => text.replace(/[\\`*_[\]<>|~&]/g, (c) => `\\${c}`);
 
+// Whether the report may show the kids' words: not on GitHub, whose run log
+// and summary anyone can read in this public repository
+export const wordsShown = (env: NodeJS.ProcessEnv = process.env) => env.GITHUB_ACTIONS !== "true";
+
 // The report in Markdown, for the terminal and the workflow's summary.
 // Counts, tips, reasons, dates and (for the disagreements that matter) the
 // shortened words; never who wrote a sentence or who decided. With
