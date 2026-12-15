@@ -364,6 +364,83 @@ describe("My kids", () => {
     expect(await screen.findByText(/My kids is for grown-ups who have signed up/)).toBeInTheDocument();
   });
 
+  // A press that's saving leaves its button where it is, so the keyboard
+  // stays on it; nothing on the card does anything until it's done
+  // (tasks/review-small-fixes-plan.md, PR 7)
+  describe("while a press saves", () => {
+    const busyFox = { ...fox, canRename: true };
+    const heldUntil = () => {
+      let release: () => void = () => {};
+      const held = new Promise<void>((done) => (release = done));
+      return { held, release: () => release() };
+    };
+
+    it.each([
+      ["Show secret for Quiet Fox", "button"],
+      ["Print badge for Quiet Fox", "button"],
+      ["Pick another name for Quiet Fox", "button"],
+      ["Sign out Quiet Fox on every device", "button"],
+      ["Keep this notebook private", "checkbox"],
+    ] as const)("%s keeps the keyboard, and every other control waits", async (name, role) => {
+      const { held, release } = heldUntil();
+      const { sent } = renderKids(
+        (config) => {
+          if (config.method === "get" && config.url === "/Family") return undefined;
+          return held.then(() =>
+            config.url?.endsWith("/secret") ? { status: 200, data: { secret: "frog map tent" } } : { status: 200, data: family([busyFox]) }
+          ) as unknown as Outcome;
+        },
+        { status: 200, data: [family([busyFox])] }
+      );
+      const foxCard = await card("Quiet Fox");
+      const control = within(foxCard).getByRole(role, { name: new RegExp(name) });
+      control.focus();
+      fireEvent.click(control);
+      await waitFor(() => expect(control).toHaveAttribute("aria-disabled", "true"));
+      expect(control).not.toBeDisabled();
+      expect(control).toHaveFocus();
+      const first = sent();
+      expect(first).toHaveLength(1);
+
+      for (const other of [
+        within(foxCard).getByRole("button", { name: "Show secret for Quiet Fox" }),
+        within(foxCard).getByRole("button", { name: "Print badge for Quiet Fox" }),
+        within(foxCard).getByRole("button", { name: "Pick another name for Quiet Fox" }),
+        within(foxCard).getByRole("button", { name: "Sign out Quiet Fox on every device" }),
+        within(foxCard).getByRole("checkbox", { name: /Keep this notebook private/ }),
+      ]) {
+        expect(other).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(other);
+      }
+      expect(sent()).toEqual(first);
+      expect(within(foxCard).getByRole("checkbox", { name: /Keep this notebook private/ })).not.toBeChecked();
+
+      release();
+      await waitFor(() => expect(control).not.toHaveAttribute("aria-disabled"));
+    });
+
+    it("Add a kid keeps the keyboard and adds one kid, however often it's pressed", async () => {
+      const { held, release } = heldUntil();
+      const { sent } = renderKids((config) =>
+        config.method === "post" ? (held.then(() => ({ status: 201, data: family([otter, fox]) })) as unknown as Outcome) : undefined
+      );
+      const add = await screen.findByRole("button", { name: "Add a kid" });
+      add.focus();
+      fireEvent.click(add);
+      await waitFor(() => expect(add).toHaveAttribute("aria-disabled", "true"));
+      expect(add).toHaveTextContent("Saving…");
+      expect(add).not.toBeDisabled();
+      expect(add).toHaveFocus();
+      fireEvent.click(add);
+      fireEvent.click(add);
+      expect(sent()).toEqual(["post /Family/f1/kids"]);
+
+      release();
+      await waitFor(() => expect(add).toHaveTextContent("Add a kid"));
+      expect(add).not.toHaveAttribute("aria-disabled");
+    });
+  });
+
   it("says so when a press fails, and keeps what was there", async () => {
     renderKids((config) => (config.method === "post" ? 500 : undefined));
 
