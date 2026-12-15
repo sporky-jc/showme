@@ -7,8 +7,8 @@ build settings (`client/netlify.toml`), and adds a new screen.
 
 ## Goal
 
-A person can sign in on a pull request's preview or on the staging site as
-a tester parent, teacher or student, without Google. Google won't sign
+A person can sign in on a preview of their own pull request, or on the
+staging site, as a tester parent or tester student, without Google. Google won't sign
 anyone in on previews, because each preview has a new web address. These
 tester accounts are theirs alone: QA Wolf never uses them, so a run never
 wipes their kids or sentences partway through a check.
@@ -16,8 +16,8 @@ wipes their kids or sentences partway through a check.
 How we'll know it worked after merge:
 - On the next pull request's preview, the owner signs in as the tester
   parent, adds a kid, and signs in as that kid.
-- On production, `/tester` shows the normal "page not found" and
-  `POST /api/auth/test` still answers 404.
+- On production, `/tester` goes to the home page (as any unknown address
+  does) and `POST /api/auth/test` still answers 404.
 
 ## How it works today
 
@@ -36,12 +36,18 @@ How we'll know it worked after merge:
 
 ## What changes
 
-1. **Three tester accounts** in `backend/controllers/testLogin.ts`:
-   `tester-parent`, `tester-teacher`, `tester-student`. They are made the same
-   way as the existing test parent, admin and student, so their ids start
-   with `test-` and every rule for test accounts covers them. No QA Wolf flow
-   names them. They show as "Tester P.", "Tester T." and "Tester S.", first
-   name and initial only, never a surname.
+1. **Two tester accounts** in `backend/controllers/testLogin.ts`:
+   `tester-parent` and `tester-student`. Their ids start with `test-`, so
+   every rule for test accounts covers them. No QA Wolf flow names them.
+   They show as "Tester P." and "Tester S." (first name and initial only),
+   which needs a first-name parameter on the existing helpers.
+   - **No tester teacher** (Audit A, I2). Every test teacher shares one
+     queue of all test sentences and may pause any test family
+     (`backend/controllers/routes.ts` review queue, `backend/utils/whoMayPause.ts`).
+     A tester teacher could approve a QA Wolf student's sentence or pause
+     QA Wolf's family in the middle of a run. Neither tester can do that:
+     only teachers review and pause. If teacher testing is wanted later, it
+     needs its own queue first (the owner's choice 2).
 2. **A `/tester` page in the client**, built only for previews and branch
    deploys (the staging site is a branch deploy):
    - `client/netlify.toml` sets `VITE_TESTER_LOGIN = "on"` for the
@@ -51,38 +57,53 @@ How we'll know it worked after merge:
      out entirely.
    - The page holds:
      - a password box, "Tester pass";
-     - three buttons: "Sign in as tester parent", "Sign in as tester
-       teacher", "Sign in as tester student";
+     - two buttons: "Sign in as tester parent" and "Sign in as tester
+       student";
      - a checkbox, "Start clean", off by default. It removes that tester's
        own sentences and kids first, using `fresh: true`.
    - It sends the pass once, as JSON, to `POST /api/auth/test`, then goes to
-     that role's home page. On a wrong or expired pass it says so in
-     `role="alert"`.
+     that role's home page. The call lives in the lazy page itself, never in
+     `client/src/api/index.ts`, so production's bundle has no `/auth/test`.
+   - Plain messages in `role="alert"` for: a wrong or expired pass (401);
+     "this tester is being deleted, tick Start clean" (409); "too many
+     sign-ins just now, wait a minute" (429, the limit is shared with QA
+     Wolf); and "that didn't work, try again" (400 or 500).
    - The pass is never saved: not in local storage, the address bar or a
-     cookie. The browser's password manager is told not to offer to save it.
-   - No link to `/tester` appears anywhere in the app.
-3. **Where a person gets a pass** (the owner's choice, below):
-   - **A:** copy `TEST_LOGIN_SECRET` from QA Wolf: Chi Sandbox workspace,
-     staging environment, variables. It lasts up to 24 hours. No new code.
-   - **B:** if the owner keeps `TEST_LOGIN_KEY` in a password manager, run
-     `node .github/scripts/test-login-pass.mjs print` on their own computer.
-     This would be a new mode that prints a 12-hour pass to the screen and
-     refuses to run inside GitHub Actions, so a pass can't land in the public
-     logs.
-4. **Docs:** a "Testing by hand" section in `README.md` covering where to
-   find the pass, the page address, and that the pass must never go in chat,
-   a pull request or an issue, because the repo is public.
+     cookie. The box uses `autocomplete="one-time-code"`.
+   - No link to `/tester` appears anywhere in the app, and `/tester` is not
+     added to `pageRoutes` in `client/vite.config.ts` (production has no
+     such chunk, so that would break its build).
+   - **A warning on the page:** "Only type the pass on the staging site or
+     on a preview of your own pull request." (Audit A, I1: a preview runs
+     that pull request's own code, so a stranger's pull request could send
+     the pass elsewhere.)
+3. **Where a person gets a pass:** copy `TEST_LOGIN_SECRET` from QA Wolf
+   (Chi Sandbox workspace, staging environment, variables). It lasts up to
+   24 hours. No new code, and the key stays only in GitHub and the staging
+   backend. (A local "print" mode was dropped after Audit A, N4: it would put
+   the key on a laptop and in shell history.)
+4. **Docs:** a "Testing by hand" section in `README.md`:
+   - where to find the pass, and the page address;
+   - the pass never goes in chat, a pull request or an issue (the repo is
+     public), and is typed only on staging or a preview of your own pull
+     request;
+   - what testers can't check: Scribbles never reviews test sentences, no
+     refresher opens by itself, and test kids have no writing limit.
+5. **An owner check outside the code (Audit A, I1):** in Netlify's
+   settings, see whether deploy previews are built for pull requests from
+   forks, and turn that off (or accept it in writing here).
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
 | Production: `/auth/test` answers 404 | Existing tests in `testlogin.test.ts`, still passing | |
-| Production's build has no tester page or its words | A test builds the client without `VITE_TESTER_LOGIN` and searches `build/` for "Tester pass" and "tester-parent": none found | |
-| QA Wolf's roles and `fresh: true` work exactly as today | Existing test-login tests pass. A new test: a fresh login as `parent` never touches `tester-parent`'s kids, and the reverse | |
+| Production's build has no tester page, words or call | A test builds the client twice, clearing `VITE_TESTER_LOGIN` itself: once with it `on`, where `build/` must hold "Tester pass", `tester-parent` and `/auth/test` (so the search is proven to work), and once without, where none of them may appear | |
+| `VITE_TESTER_LOGIN` is set only for previews and branch deploys | A test reads `client/netlify.toml`: only under `[context.deploy-preview.environment]` and `[context.branch-deploy.environment]` | |
+| QA Wolf's roles and `fresh: true` work exactly as today, and a person testing can't change QA Wolf's data | Existing test-login tests pass. New tests: a fresh login as `parent` never touches `tester-parent`'s kids, and the reverse; neither tester role is an admin | |
 | Pass rules: format, at most 26 hours, checked in constant time, checked before the rate limit | `testPass.test.ts` unchanged and passing | |
 | A wrong pass learns nothing (401 whatever the role) | Existing test, plus one with a tester role | |
-| Tester accounts get the test-account rules (sentences kept out of real queues and Scribbles; the tester teacher sees only test accounts' sentences) | Tests: `isTestAccount` is true for all three ids; the tester teacher's review queue holds only test sentences | |
+| Tester accounts get the test-account rules (sentences kept out of real queues and Scribbles) | Tests: `isTestAccount` is true for both ids; a kid added by `tester-parent` gets a `test-kid-` id | |
 | The pass is never stored or sent in an address | A client test: after a sign-in, local storage, session storage and `location` hold no pass, and the request is a JSON POST | |
 | Google sign-in and kids' badge sign-in unchanged | Existing `Login` tests pass | |
 | No QA Wolf flow name changes; no new link in the menus | `NavbarComp` tests unchanged; no headings or buttons renamed | |
@@ -94,6 +115,7 @@ How we'll know it worked after merge:
 |---|---|
 | Audit A: the plan | A fresh agent given the `doubt-driven-development` brief |
 | Mockup | One simple design page (a sign-in card); Audit B by the `accessibility-auditor` agent |
+| Build check | A real build of the client both ways (see the list), not only unit tests |
 | Build | `test-driven-development`, `ponytail` at `lite` |
 | Audit C: code | `code-review` at high, run by a fresh agent |
 | Security | `claude-security` "scan changes" at low (it touches `backend/controllers`), only with the owner's words accepting its time and tokens |
@@ -107,16 +129,18 @@ How we'll know it worked after merge:
 
 ## The owner's choices
 
-1. Where a person gets a pass: **A** (copy it from QA Wolf, no new code) or
-   **B** (a local `print` mode, for owners who keep the key).
-2. Should the tester teacher be an admin (it sees the review page, but only
-   test sentences), like QA Wolf's test admin? The plan says yes.
+1. **Fork previews:** turn off Netlify previews for pull requests from forks
+   (recommended), or keep them and only ever type the pass on staging or your
+   own previews.
+2. **Teacher testing:** none for now (the plan), or a later plan for a tester
+   teacher with its own queue that sees only the testers' sentences and may
+   pause only the tester family.
 
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| 1 | A (the plan) | 3 / 7 / 2 | I1: a stranger's preview could take the pass, now a warning on the page and in the README, plus an owner check of fork previews. I2: a tester teacher would share QA Wolf's queue and pausing, now no tester teacher. I3: the build check had no control, now it builds both ways and also searches for `/auth/test`, with the call kept in the lazy page. Nits taken: the netlify.toml test (N1), "goes to the home page" (N2), not in `pageRoutes` (N3), print mode dropped (N4), `one-time-code` (N5), messages for 409, 429, 400 and 500 (N6), what testers can't check (N7). Older: the test-login limit is shared with QA Wolf (O1, now a message); QA Wolf's two test teachers share a queue (O2). |
 
 ## The owner's OKs
 
