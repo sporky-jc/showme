@@ -14,6 +14,10 @@ const WORKFLOWS = [
   "measure-tagger.yml",
   "judge-sense-sets.yml",
   "line-test.yml",
+  "ask-hosted-soften.yml",
+  "ask-hosted-split.yml",
+  "check-cloudflare-keys.yml",
+  "scan-plugins.yml",
   "class-week.yml",
   "scribbles-watch.yml",
   "shadow-report.yml",
@@ -27,6 +31,7 @@ const WORKFLOWS = [
 ];
 // How many checkouts in each file fetch only the scripts (none elsewhere)
 const SPARSE: Record<string, number> = {
+  "check-cloudflare-keys.yml": 1,
   "refresh-qawolf-test-pass.yml": 1,
   "test-and-deploy-staging.yml": 1,
   "qawolf-pr-preview.yml": 1,
