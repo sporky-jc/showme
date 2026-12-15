@@ -109,8 +109,11 @@ jobs:
             exit 1
           fi
 
+      # Keeps no token on disk: nothing after it runs git
       - name: Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set Up Node.js
         uses: actions/setup-node@v7
