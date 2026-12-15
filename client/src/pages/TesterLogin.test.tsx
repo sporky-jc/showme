@@ -95,6 +95,23 @@ describe("Tester sign-in", () => {
     expect(logins()).toHaveLength(0);
   });
 
+  it("gives the old page title back when you leave", () => {
+    document.title = "Show ME";
+    const { unmount } = renderTester();
+    expect(document.title).toBe("Tester sign-in");
+    unmount();
+    expect(document.title).toBe("Show ME");
+  });
+
+  it("the same message twice is a new alert, so a screen reader says it again", async () => {
+    renderTester();
+    fireEvent.click(parentButton());
+    const first = await screen.findByRole("alert");
+    fireEvent.click(parentButton());
+    await waitFor(() => expect(screen.getByRole("alert")).not.toBe(first));
+    expect(screen.getByRole("alert")).toHaveTextContent("Paste the tester pass first.");
+  });
+
   it("a wrong or old pass: says so, marks the box, and says it again on a second try", async () => {
     const { logins } = renderTester(() => ({ status: 401, data: { message: "Invalid test login secret" } }));
     typePass();
@@ -102,6 +119,7 @@ describe("Tester sign-in", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("That pass didn't work. It may have run out. Copy a new one from QA Wolf.");
     expect(screen.getByLabelText("Tester pass")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Tester pass")).toHaveAccessibleDescription("That pass didn't work. It may have run out. Copy a new one from QA Wolf.");
 
     // The same message again is cleared first, so a screen reader says it again
     fireEvent.click(parentButton());

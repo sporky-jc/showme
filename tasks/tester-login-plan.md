@@ -74,8 +74,9 @@ How we'll know it worked after merge:
      pass box gets `aria-invalid` after a 401; pasting the pass works; the
      page title is "Tester sign-in"; both buttons use `aria-disabled` while a
      sign-in is pending, so a double tap sends one request; buttons and the
-     box use the app's own focus rings; the card reuses the sign-in card's
-     existing style rather than a new copy of its shadow color.
+     box use the app's own focus rings; the card has its own small style (the
+     sign-in card's phone rules turn it into a bottom sheet), with its shadow
+     color as a new token, `--paper-action-glow`, rather than a raw color.
    - The pass is never saved: not in local storage, the address bar or a
      cookie. The box uses `autocomplete="one-time-code"` (Safari may offer a
      code from a text message there; that's expected and harmless).
@@ -111,18 +112,18 @@ How we'll know it worked after merge:
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Production: `/auth/test` answers 404 | Existing tests in `testlogin.test.ts`, still passing | |
-| Production's build has no tester page, words or call | A test builds the client twice, clearing `VITE_TESTER_LOGIN` itself: once with it `on`, where `build/` must hold "Tester pass", `tester-parent` and `/auth/test` (so the search is proven to work), and once without, where none of them may appear | |
-| `VITE_TESTER_LOGIN` is set only for previews and branch deploys | A test reads `client/netlify.toml`: only under `[context.deploy-preview.environment]` and `[context.branch-deploy.environment]` | |
-| QA Wolf's roles and `fresh: true` work exactly as today, and a person testing can't wipe QA Wolf's data or act as a teacher | Existing test-login tests pass. New tests: a fresh login as `parent` never touches `tester-parent`'s kids, and the reverse; neither tester role is an admin | |
-| Pass rules: format, at most 26 hours, checked in constant time, checked before the rate limit | `testPass.test.ts` unchanged and passing | |
-| A wrong pass learns nothing (401 whatever the role) | Existing test, plus one with a tester role | |
-| Tester accounts get the test-account rules (sentences kept out of real queues and Scribbles) | Tests: `isTestAccount` is true for both ids; a kid added by `tester-parent` gets a `test-kid-` id | |
-| The pass is never stored or sent in an address | A client test: after a sign-in, local storage, session storage and `location` hold no pass, and the request is a JSON POST | |
-| Google sign-in and kids' badge sign-in unchanged | Existing `Login` tests pass | |
-| No QA Wolf flow name changes; no new link in the menus | `NavbarComp` tests unchanged; no headings or buttons renamed | |
-| The page's words pass `wording.test.ts` (checked before building whether it scans every page; if so, the page's words follow it) | `wording.test.ts` | |
-| House rules: plain American words, paper.css colors, dark ink on coral, 44px targets, real elements, reduced motion, no surnames | `wording.test.ts`, `contrast.test.ts`, the accessibility auditor, a screenshot at 375 and 1280px | |
+| Production: `/auth/test` answers 404 | Existing tests in `testlogin.test.ts`, still passing | Yes: the shut-door tests pass (39/39) |
+| Production's build has no tester page, words or call (the page's unused `.paper-tester` styles do stay in the CSS: PurgeCSS keeps classes named in `src/`) | A test builds the client twice, clearing `VITE_TESTER_LOGIN` itself: once with it `on`, where `build/` must hold "Tester pass", `tester-parent` and `/auth/test` (so the search is proven to work), and once without, where none of them may appear | Yes: `testerBuild.test.ts` passes, and fails with the guard removed |
+| `VITE_TESTER_LOGIN` is set only for previews and branch deploys | A test reads `client/netlify.toml`: only under `[context.deploy-preview.environment]` and `[context.branch-deploy.environment]` | Yes: the netlify.toml test; Audit C checked it fails in `[build.environment]` and production |
+| QA Wolf's roles and `fresh: true` work exactly as today, and a person testing can't wipe QA Wolf's data or act as a teacher | Existing test-login tests pass. New tests: a fresh login as `parent` never touches `tester-parent`'s kids, and the reverse; neither tester role is an admin | Yes: 3 new tests in `testlogin.test.ts` |
+| Pass rules: format, at most 26 hours, checked in constant time, checked before the rate limit | `testPass.test.ts` unchanged and passing | Yes: unchanged, passing |
+| A wrong pass learns nothing (401 whatever the role) | Existing test, plus one with a tester role | Yes |
+| Tester accounts get the test-account rules (sentences kept out of real queues and Scribbles) | Tests: `isTestAccount` is true for both ids; a kid added by `tester-parent` gets a `test-kid-` id | Yes: both in the testers' tests |
+| The pass is never stored or sent in an address | A client test: after a sign-in, local storage, session storage and `location` hold no pass, and the request is a JSON POST | Yes: `TesterLogin.test.tsx` |
+| Google sign-in and kids' badge sign-in unchanged | Existing `Login` tests pass | Yes: client 1023/1023 |
+| No QA Wolf flow name changes; no new link in the menus | `NavbarComp` tests unchanged; no headings or buttons renamed | Yes: only a `/tester` route added |
+| The page's words pass `wording.test.ts` (checked before building whether it scans every page; if so, the page's words follow it) | `wording.test.ts` | Yes: it scans every page; 16/16 |
+| House rules: plain American words, paper.css colors, dark ink on coral, 44px targets, real elements, reduced motion, no surnames | `wording.test.ts`, `contrast.test.ts`, the accessibility auditor, a screenshot at 375 and 1280px | Yes: tests pass, the auditor found 0 important, screenshots at 375, 1280 and 320 |
 
 ## Tools
 
@@ -158,6 +159,9 @@ How we'll know it worked after merge:
 | 1 | A (the plan) | 3 / 7 / 2 | I1: a stranger's preview could take the pass, now a warning on the page and in the README, plus an owner check of fork previews. I2: a tester teacher would share QA Wolf's queue and pausing, now no tester teacher. I3: the build check had no control, now it builds both ways and also searches for `/auth/test`, with the call kept in the lazy page. Nits taken: the netlify.toml test (N1), "goes to the home page" (N2), not in `pageRoutes` (N3), print mode dropped (N4), `one-time-code` (N5), messages for 409, 429, 400 and 500 (N6), what testers can't check (N7). Older: the test-login limit is shared with QA Wolf (O1, now a message); QA Wolf's two test teachers share a queue (O2). |
 | 2 | A (the fixes) | 0 / 3 / 0 | I1, I3 and N2–N7 fixed. I2 partly: QA Wolf's test teacher still shares the queue with the testers, now said plainly in the README and the list row reworded. N1 partly: a README line about Netlify's dashboard. New nits taken: the row's wording, plainer words on the page, a note on Safari's code offer. |
 | 1 | B (the mockup) | 0 / 8 / 1 | All AA contrast passes; every target 44px or more. Nits taken into item 2: help text tied to the checkbox, the alert set again on each failure plus `aria-invalid`, "Check" not "Tick", focus rings, paste allowed, page title, busy buttons. B's missing alert: moot if A is picked. Older: the card's coral shadow is a raw color used 4 times already; this page reuses the existing card style. The auditor picks A. |
+| 1 | C (the code, high) | 0 / 4 / 0 | Nits taken: a test that the same message twice is a new alert (it fails if the clear-first step goes); an `isTestAccount` check for both ids; the plan now says the page's unused styles stay in production's CSS (PurgeCSS keeps classes named in `src/`) and that the card has its own style with a new shadow token. Not taken: pointing the four older raw shadow colors at the token (outside this change). |
+| 1 | C (accessibility of the built page) | 0 / 4 / 1 | Nits taken: the page gives the old title back when you leave (with a test), and the pass box points to the error after a wrong pass (with a test). Not taken: "Signing in…" words while busy (it would rename the buttons; the fade and `aria-disabled` stay), and the older shadow colors (as above). Older: after a sign-in, focus isn't moved to the new page's heading, as everywhere in the app. Manual: the repeated alert on VoiceOver. |
+| — | Security scan (changes, low) | 0 findings, verified | Nothing to fix. |
 
 ## The owner's OKs
 

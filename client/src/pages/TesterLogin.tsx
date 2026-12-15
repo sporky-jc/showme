@@ -37,7 +37,11 @@ export default function TesterLogin() {
   const [badPass, setBadPass] = useState(false);
 
   useEffect(() => {
+    const was = document.title;
     document.title = "Tester sign-in";
+    return () => {
+      document.title = was;
+    };
   }, []);
 
   // A message is cleared first and set again a moment later, so the same
@@ -80,6 +84,7 @@ export default function TesterLogin() {
             spellCheck={false}
             value={pass}
             aria-invalid={badPass || undefined}
+            aria-describedby={badPass && problem ? "tester-problem" : undefined}
             onChange={(event) => {
               setPass(event.target.value);
               setBadPass(false);
@@ -99,7 +104,7 @@ export default function TesterLogin() {
           Removes this tester's own sentences and kids first.
         </p>
         {problem && (
-          <p role="alert" className="paper-tester__problem">
+          <p id="tester-problem" role="alert" className="paper-tester__problem">
             {problem}
           </p>
         )}

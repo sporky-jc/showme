@@ -10,6 +10,7 @@ import Profile from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import { createSentence, createUser, tokenFromLogin } from "./helpers.js";
 import { mintTestPass } from "../utils/testPass.js";
+import { isTestAccount } from "../config/testAccounts.js";
 
 // A key long enough for the test login door to agree to open, and a pass
 // signed with it that is good for an hour (what QA Wolf sends as "secret")
@@ -438,6 +439,7 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
         expect(await Profile.findOne({ id: "test-tester-parent" }).lean()).toMatchObject({ firstName: "Tester", lastName: "Parent", role: "grownUp", isAdmin: false });
         expect(await Profile.findOne({ id: "test-tester-student" }).lean()).toMatchObject({ firstName: "Tester", lastName: "Student", role: "googleStudent", isAdmin: false });
         expect(await Profile.countDocuments({ id: /^test-tester-/, isAdmin: true })).toBe(0);
+        expect(isTestAccount("test-tester-parent") && isTestAccount("test-tester-student")).toBe(true);
       });
 
       it("the tester parent's kids are test kids, and a fresh QA Wolf parent never touches them (or the other way round)", async () => {
