@@ -162,6 +162,11 @@ jobs:
       - name: Install Dependencies
         run: npm ci --prefix backend
 
+      # Writes backend/lib, with no keys: the ask steps run that, so nothing
+      # is fetched from npm while the keys are set
+      - name: Build
+        run: npm run build --prefix backend
+
       # Each account's keys only in its own step
       - name: Ask (sense account)
         if: ${{ env.ACCOUNT == 'sense' }}
@@ -173,7 +178,7 @@ jobs:
           CLOUDFLARE_SENSE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
           CLOUDFLARE_SENSE_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_AI_TOKEN }}
           HURT_SPLIT_ACCOUNT: sense
-        run: npx tsx scripts/ask-hosted-split.ts "$PART"
+        run: node lib/scripts/ask-hosted-split.js "$PART"
 
       - name: Ask (test account)
         if: ${{ env.ACCOUNT == 'test' }}
@@ -185,7 +190,7 @@ jobs:
           CLOUDFLARE_TEST_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
           CLOUDFLARE_TEST_AI_TOKEN: ${{ secrets.CLOUDFLARE_TEST_AI_TOKEN }}
           HURT_SPLIT_ACCOUNT: test
-        run: npx tsx scripts/ask-hosted-split.ts "$PART"
+        run: node lib/scripts/ask-hosted-split.js "$PART"
 
   # Only after a monthly run: open or update the issue if it didn't pass,
   # close it when it does. Its own job: the right to write issues never

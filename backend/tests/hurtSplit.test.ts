@@ -338,6 +338,34 @@ describe("the monthly run's workflow", () => {
     expect(reportJob).not.toMatch(/secrets\.|checkout|npm|npx/);
   });
 
+  // The keyed steps run the script the job built, so nothing is fetched from
+  // npm while the keys are set. The guard step counts earlier runs by these
+  // exact step names.
+  it("builds first, then runs the built script with node, never npx", () => {
+    const names = [...askJob.matchAll(/^ {6}- name: (.+)$/gm)].map((match) => match[1]);
+    expect(names).toEqual([
+      "Only from staging, the right inputs, and Neurons to spare",
+      "Checkout Repository",
+      "Set Up Node.js",
+      "Install Dependencies",
+      "Build",
+      "Ask (sense account)",
+      "Ask (test account)",
+    ]);
+    const steps = askJob.split(/^ {6}- name: /m);
+    const build = steps.find((step) => step.startsWith("Build\n"));
+    expect(build).toMatch(/^ {8}run: npm run build --prefix backend$/m);
+    expect(build).not.toContain("secrets.");
+    expect(build).not.toMatch(/^ {8}env:/m);
+    for (const name of ["Ask (sense account)", "Ask (test account)"]) {
+      const step = steps.find((s) => s.startsWith(`${name}\n`));
+      expect(step).toMatch(/^ {8}working-directory: backend$/m);
+      expect(step).toMatch(/^ {8}run: node lib\/scripts\/ask-hosted-split\.js "\$PART"$/m);
+    }
+    const code = askJob.split("\n").filter((line) => !line.trimStart().startsWith("#"));
+    expect(code.filter((line) => /\bnpx\b|\btsx\b/.test(line))).toEqual([]);
+  });
+
   it("never uses the main account", () => {
     expect(text).not.toMatch(/secrets\.CLOUDFLARE_(ACCOUNT_ID|AI_TOKEN)\b/);
   });
