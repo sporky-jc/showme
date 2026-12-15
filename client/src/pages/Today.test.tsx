@@ -87,6 +87,9 @@ describe("Today", () => {
 
     expect(await screen.findByText("“Tell 1”")).toBeInTheDocument();
     expect(screen.getByText("Your next Tell")).toBeInTheDocument();
+    // A heading, so a screen reader jumping by headings finds the card
+    // (tasks/big-text-fixes-3-plan.md)
+    expect(screen.getByRole("heading", { level: 2, name: "Your next Tell" })).toBeInTheDocument();
     expect(document.querySelector(".paper-today__photo")).toHaveAttribute("src", "/day1.jpg");
   });
 
@@ -234,6 +237,7 @@ describe("Today", () => {
     renderToday({ tellCount: 2, mine: shows(2) });
 
     expect(await screen.findByText("You showed every sentence!")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "All done" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Start showing" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See the gallery" })).toHaveAttribute("href", "/Gallery");
   });

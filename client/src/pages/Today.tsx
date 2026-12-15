@@ -91,7 +91,7 @@ function Today() {
         {today ? (
           <div className="paper-stack__card paper-today__card">
             <div className="paper-today__tell">
-              <span className="paper-status paper-status--retry">Your next Tell</span>
+              <h2 className="paper-status paper-status--retry">Your next Tell</h2>
               <p className="paper-today__sentence">“{withoutAsk(today.tell)}”</p>
               {ask && <span className="paper-status paper-status--turn">{ask}</span>}
               <p className="paper-today__hint">{hintFor(today.technique)}</p>
@@ -134,7 +134,7 @@ function Today() {
           // Every Tell sentence there is has been written for
           <div className="paper-stack__card paper-today__card paper-today__card--finished">
             <div className="paper-today__tell">
-              <span className="paper-status paper-status--done">All done</span>
+              <h2 className="paper-status paper-status--done">All done</h2>
               <p className="paper-today__sentence">You showed every sentence!</p>
               <p className="paper-today__hint">Nice work!</p>
               <Link to="/Gallery" className="paper-btn paper-btn--action paper-today__start">
