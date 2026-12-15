@@ -259,13 +259,14 @@ describe("Login, with the classCodes feature on", () => {
     route = "/Collections",
     start?: LoginStart,
     // null: the server sent no key for the sign-up step's check
-    signUpCheckKey: string | null = CHECK_KEY
+    signUpCheckKey: string | null = CHECK_KEY,
+    forgetId?: string
   ) => {
     const requests: InternalAxiosRequestConfig[] = [];
     const onHide = vi.fn();
     renderWithApp(
       <Routes>
-        <Route path="*" element={<><Login show start={start} onHide={onHide} /><Where /></>} />
+        <Route path="*" element={<><Login show start={start} forgetId={forgetId} onHide={onHide} /><Where /></>} />
       </Routes>,
       {
         route,
@@ -1351,35 +1352,61 @@ describe("Login, with the classCodes feature on", () => {
       expect(onHide).not.toHaveBeenCalled();
     });
 
-    // "Forget me" found the kid's sign-in had run out (tasks/review-small-fixes-plan.md, PR 6)
-    it("after a \"Forget me\" whose sign-in ran out, says to tap your name, only where there are names", async () => {
+    // "Forget me" found the kid wasn't signed in any more (tasks/review-small-fixes-plan.md, PR 6)
+    describe("after a \"Forget me\" that found the kid signed out", () => {
       const line = "Tap your name, then press Forget me again.";
-      renderWays(
-        (config) =>
-          config.url === "/auth/device" && config.method === "get"
-            ? { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: false }] } }
-            : undefined,
-        "/",
-        "forget-again"
-      );
-      await screen.findByText("Who's writing?");
-      expect(screen.getByText(line)).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "Hi! Ready to write?" })).toHaveAccessibleDescription(line);
-    });
+      const otterLive = { id: "kid-1", name: "Brave Otter", private: false };
+      const foxLive = { id: "kid-2", name: "Calm Heron", private: false };
 
-    it.each<[string, LoginStart | undefined, { id: string; name: string; private: boolean }[]]>([
-      ["opened any other way", undefined, [{ id: "kid-1", name: "Brave Otter", private: false }]],
-      ["the device knows no kid", "forget-again", []],
-    ])("says nothing of it when %s", async (_, start, kids) => {
-      renderWays(
-        (config) => (config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids } } : undefined),
-        "/",
-        start
-      );
-      await screen.findByRole("heading", { name: "Hi! Ready to write?" });
-      await new Promise((done) => setTimeout(done, 50));
-      expect(screen.queryByText("Tap your name, then press Forget me again.")).not.toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "Hi! Ready to write?" })).not.toHaveAccessibleDescription();
+      it("says to tap their name, in a box a screen reader is already watching", async () => {
+        let answer: (o: Outcome) => void = () => {};
+        const later = new Promise<Outcome>((done) => (answer = done));
+        renderWays(
+          (config) => (config.url === "/auth/device" && config.method === "get" ? (later as unknown as Outcome) : undefined),
+          "/",
+          "forget-again",
+          CHECK_KEY,
+          "kid-1"
+        );
+        await screen.findByRole("heading", { name: "Hi! Ready to write?" });
+        // Before the names come: the box is there, and empty
+        const boxes = screen.getAllByRole("status");
+        expect(boxes.some((box) => box.textContent === "")).toBe(true);
+        expect(screen.queryByText(line)).not.toBeInTheDocument();
+
+        answer({ status: 200, data: { kids: [otterLive, foxLive] } });
+        const said = await screen.findByText(line);
+        expect(said.closest("[role=status]")).toBeInTheDocument();
+        expect(boxes).toContain(said.closest("[role=status]"));
+      });
+
+      it.each<[string, { id: string; name: string; private: boolean; paused?: boolean }[]]>([
+        ["their family is paused", [{ ...otterLive, paused: true }, foxLive]],
+        ["the device no longer lists them", [foxLive]],
+        ["the device knows no kid", []],
+      ])("says nothing of it when %s", async (_, kids) => {
+        renderWays(
+          (config) => (config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids } } : undefined),
+          "/",
+          "forget-again",
+          CHECK_KEY,
+          "kid-1"
+        );
+        await screen.findByRole("heading", { name: "Hi! Ready to write?" });
+        if (kids.length) await screen.findByText("Who's writing?");
+        else await waitFor(() => expect(screen.getAllByRole("status").length).toBeGreaterThan(0));
+        expect(screen.queryByText(line)).not.toBeInTheDocument();
+      });
+
+      it("has no such box when the sheet opens any other way", async () => {
+        renderWays(
+          (config) =>
+            config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids: [otterLive] } } : undefined,
+          "/"
+        );
+        await screen.findByText("Who's writing?");
+        expect(screen.queryByText(line)).not.toBeInTheDocument();
+      });
     });
 
     it("a device that knows kids of more than one family still asks for the code", async () => {

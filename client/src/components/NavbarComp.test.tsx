@@ -1681,8 +1681,8 @@ describe("a kid's account menu", () => {
     expect(said.some((line) => line.startsWith("You were logged out"))).toBe(false);
   });
 
-  // The kid's sign-in ran out on this device, which still knows them: they
-  // tap their name to sign in again, then forget (tasks/review-small-fixes-plan.md, PR 6)
+  // The kid isn't signed in any more on this device, which still knows them:
+  // they tap their name to sign in again, then forget (tasks/review-small-fixes-plan.md, PR 6)
   it("\"Forget me\" after the sign-in ran out opens \"Who's writing?\" and says what to do", async () => {
     window.localStorage.setItem("showme.draft:kid-1:day3", "Half a thought");
     const { store } = renderKid((asked) =>
@@ -1697,13 +1697,14 @@ describe("a kid's account menu", () => {
     await userEvent.click(screen.getByRole("button", { name: "Forget me" }));
 
     await waitFor(() => expect(store.getState().user).toEqual({}));
-    // The sheet's heading takes the keyboard, as it always does, and says
-    // what to do; the line sits by "Who's writing?" and the kid's name
-    await screen.findByText("Who's writing?");
-    const heading = screen.getByRole("heading", { name: "Hi! Ready to write?" });
+    // The sheet's heading takes the keyboard, as it always does; the line
+    // comes in a status box by "Who's writing?" and the kid's name
+    const heading = await screen.findByRole("heading", { name: "Hi! Ready to write?" });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(heading).toHaveAccessibleDescription("Tap your name, then press Forget me again.");
+    const line = await screen.findByText("Tap your name, then press Forget me again.");
+    expect(line.closest("[role=status]")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Brave Otter/ })).toBeInTheDocument();
+    expect(status()).not.toHaveTextContent(/You were logged out/);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     // Not forgotten yet: their unsaved words stay until they are
     expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");

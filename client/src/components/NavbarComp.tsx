@@ -467,6 +467,8 @@ function NavbarComp() {
   // Function to handle showing the login modal (the same function between
   // draws, so OpenLogin's effect runs once)
   const [loginStart, setLoginStart] = useState<LoginStart | undefined>(undefined);
+  // The kid whose "Forget me" found them signed out (with "forget-again")
+  const [forgetId, setForgetId] = useState<string | undefined>(undefined);
   const handleShowLoginModal = useCallback((start?: unknown) => {
     setLoginStart(start === "slip" || start === "forget-again" ? start : undefined);
     setShowLoginModal(true);
@@ -506,11 +508,13 @@ function NavbarComp() {
   };
   // "Let someone else write": back to "Who's writing?"
   const someoneElse = () => leave(() => dispatch(logoutUser()), handleShowLoginModal);
-  // "Forget me on this computer", once the kid said yes. If their sign-in
-  // has run out, the server can't tell who to forget: they're signed out
-  // here, and "Who's writing?" says to tap their name, then forget again.
+  // "Forget me on this computer", once the kid said yes. If they aren't
+  // signed in any more (their sign-in ran out, or was ended), the server
+  // can't tell who to forget: they're signed out here, and "Who's writing?"
+  // says to tap their name, then forget again, if it still lists them.
   const forgetMe = () => {
     let ranOut = false;
+    const id = user.id;
     return leave(
       async () => {
         try {
@@ -525,7 +529,11 @@ function NavbarComp() {
         dispatch({ type: "LOGOUT" });
         return true;
       },
-      () => (ranOut ? handleShowLoginModal("forget-again") : setJustLeft(true))
+      () => {
+        if (!ranOut) return setJustLeft(true);
+        setForgetId(id);
+        handleShowLoginModal("forget-again");
+      }
     );
   };
 
@@ -710,7 +718,7 @@ function NavbarComp() {
           {showLoginModal && (
             <PageErrorBoundary>
               <Suspense fallback={null}>
-                <Login show={showLoginModal} start={loginStart} onHide={handleHideLoginModal} />
+                <Login show={showLoginModal} start={loginStart} forgetId={forgetId} onHide={handleHideLoginModal} />
               </Suspense>
             </PageErrorBoundary>
           )}
