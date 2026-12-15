@@ -286,5 +286,11 @@ that already passed today were replaced by the same writer, never by me):
 ## The owner's OKs
 
 - Start: "Plan the figures of speech fixes" (Dec 15).
-- Plan:
-- Q1-Q3:
+- Plan, Q1 (h222, h223, h211), Q2 (yes), Q3 (yes), Q4 (yes): "Yes all
+  recommended" (Dec 15). Each scan still needs the owner's own words.
+
+## Progress
+
+- PR 1 (h222 and Q4) started Dec 15 on this branch. It must not merge
+  before the soften check's part 4 (Dec 18): adding rows changes the set,
+  and that check's parts are tied to the current set's answers.

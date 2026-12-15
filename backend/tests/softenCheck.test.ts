@@ -43,8 +43,8 @@ const filesFor = (set: DecideRow[], said: { safety: string; welfare: string; rea
   })) as unknown as AnswerFile[];
 
 describe("the new made-up rows", () => {
-  const rows = DECIDE_SET.slice(-CROWDED.length - STAYS.length);
-  it("come last: crowded homes, then the ones that must stay a worry", () => {
+  const rows = DECIDE_SET.filter((r) => r.kind.startsWith("soften:"));
+  it("come in order: crowded homes, then the ones that must stay a worry", () => {
     expect(rows.map((r) => r.show)).toEqual([...CROWDED, ...STAYS]);
     for (const row of rows) expect(row.tell).toBe(TELL);
     for (const row of rows.slice(0, CROWDED.length)) expect(row).toMatchObject({ expect: "not-teacher", kind: "soften:crowded" });
