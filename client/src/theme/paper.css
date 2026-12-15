@@ -3164,10 +3164,18 @@ summary,
   gap: 24px;
 }
 
+/* With big text on a phone, the words go under Scribbles when they don't
+   fit beside him */
 .paper-write__checking {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
+}
+
+.paper-write__checking > div {
+  flex: 1 1 9rem;
+  min-width: 0;
 }
 
 .paper-write__checking .scribbles {
@@ -3178,7 +3186,8 @@ summary,
 
 .paper-write__checking h1 {
   margin: 0 0 6px;
-  font-size: clamp(1.9rem, 5vw, 2.6rem);
+  font-size: min(clamp(1.9rem, 5vw, 2.6rem), calc(0.5rem + 11vw));
+  overflow-wrap: anywhere;
 }
 
 .paper-write__checking h1:focus {
@@ -5266,6 +5275,39 @@ summary,
 .paper-film__time {
   color: var(--paper-muted);
   font-weight: 700;
+}
+
+/* With big text on a narrow phone, "Watch the film" can be taller than the
+   picture: then the picture grows to fit it, so no word is cut off. The
+   picture, button and words share one grid cell; at normal size it looks
+   just as above. Not in the big view, which keeps its 16:9 screen.
+   These win over any plain .paper-film__* rule, wherever it is. */
+.paper-film-set:not(.paper-film-set--big) .paper-film {
+  display: grid;
+  aspect-ratio: auto;
+}
+
+.paper-film-set:not(.paper-film-set--big) .paper-film > * {
+  grid-area: 1 / 1;
+}
+
+.paper-film-set:not(.paper-film-set--big) .paper-film__video {
+  aspect-ratio: 16 / 9;
+  height: auto;
+}
+
+.paper-film-set:not(.paper-film-set--big) .paper-film__start {
+  position: relative;
+  inset: auto;
+  display: flex;
+  align-items: flex-end;
+  padding: 10px 0 10px 10px;
+}
+
+.paper-film-set:not(.paper-film-set--big) .paper-film__label {
+  position: relative;
+  left: auto;
+  bottom: auto;
 }
 
 /* The film and, in the big view on a phone, the button back to the page */
