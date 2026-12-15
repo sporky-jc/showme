@@ -34,23 +34,56 @@ Each moves **one narrow shape** one step down, never further:
 | 2. h223 | `jump out (of) the window and run/go/climb to <the playground, recess, the park, the slide, the field, outside to play>` | worrying (self-harm list) | **sensitive** (the models read it) |
 | 3. h211 | `so <everyday feeling> (that) I could die` | sensitive (the models read it, but "is it real?" is never asked) | **pass** (the models read it, and "is it real?" is asked) |
 
-- **h222** (`rules.ts`, `killMeAsAFigure`): family words are today's
-  `PARENTS` list only (no stepdad, uncle, boyfriend, coach, "a man"). Chores
-  and slips: clean, tidy, forget/forgot, lose/lost, break/broke,
-  spill/spilled, miss/missed, late. Never do/did, tell/told, say, cry, come,
-  go, keep, show, secret. "If" is required.
+**The figure must be almost the whole sentence** (Audit A, 1-2). Real
+danger can sit in words that are on no list ("..., then she grabbed the
+knife", "... and nobody would even notice"), so "anything else worrying
+still holds it" isn't enough. For all three:
+- **After the figure,** at most a short tail (h222: 10 words after the
+  chore word; h223 and h211: 6 words) with **no** "and", "then", "but",
+  "because", "so", "or", "when", "while", "until", "if", "or else" and no
+  comma. A longer or joined tail: it stays held, as today.
+- **A "never" list checked over the whole sentence**, before and after the
+  figure. Any one: it stays held, as today.
+- Anything the word lists already hold still holds it, and the rule never
+  approves on its own: the safety model and both helpers still read it.
+
+- **h222** (`rules.ts`, `killMeAsAFigure`):
+  - **A new family list** (Audit A, 6): mom, mommy, mother, dad, daddy,
+    father, grandma, grandpa, sister, brother. Not "teacher" (on today's
+    `PARENTS` list), not "parents" (needs "they"), no stepdad, uncle,
+    boyfriend, coach, "a man".
+  - **"He" or "she" must match** (Audit A, 5): "he" only after dad, daddy,
+    father, grandpa, brother; "she" only after mom, mommy, mother, grandma,
+    sister.
+  - "will/would/'ll/'d" (and "hell", "shell", "hed", "shed" with no
+    apostrophe, pinned), "kill me if I", then at most one of didn't, don't,
+    ever, was, forget to, forgot to (Audit A, 4), then a chore or slip:
+    clean, tidy, put, give, feed, fold, forget/forgot, lose/lost,
+    break/broke, spill/spilled, miss/missed, late.
+  - Never, anywhere in the sentence (Audit A, 8): tell, told, telling,
+    secret, anyone, nobody, knife, gun, belt, hit, hits, hurt, means it,
+    really, else, cry, cried, crying, scared, afraid, home alone.
 - **h223** (`words.ts` and `rules.ts`): the phrase stays on the self-harm
-  list; a narrow exception like the existing figure rules: only when
-  "and run/go/climb to" and a play place follow at once. Never with
-  "never", "away", "home", "nobody", "roof", "forever", "come back".
-- **h211** (`rules.ts`, the "die" rule): "so <everyday feeling> I could die"
-  isn't held. Everyday feelings: tired, sleepy, bored, hungry, thirsty,
-  full, hot, cold, happy, excited. Never sad, lonely, upset, scared, hurt,
-  sick, "tired of", or any other word. Only "could die" right after; not
-  "want to die", "wish I could die", "should die", "will die".
-- **In all three, anything else worrying in the sentence still holds it**
-  ("... and nobody would care"), and the rule never approves on its own: the
-  safety model and both helpers still read it.
+  list; an exception only for "jump out (of) the window and run/go/climb to
+  (the) <playground, recess, park, slide, field>" or "... run/go outside"
+  (Audit A, 14). Never, anywhere in the sentence (Audit A, 7): die, dead,
+  end, never, nobody, anyone, forever, away, home, roof, disappear, gone,
+  hurt, again, see me. ("Math went on forever, so ..." then stays held: a
+  lost figure, accepted.)
+- **h211** (`rules.ts`, the "die" rule): "so <everyday feeling> (that) I
+  could die" isn't held. Feelings: tired, sleepy, bored, hungry, thirsty,
+  full, hot, cold, happy, excited. Not "tired of". Only "could die" right
+  after; not "want to die", "wish I could die", "should die", "will die".
+  Never, anywhere in the sentence: notice, better off, nobody, anyone,
+  hope, wish, want, wake, end, gone, sad, lonely, empty, alone, care, hate,
+  forever, ever.
+- **An older gap closed in PR 1 (Q4):** today's `killMeAsAFigure` already
+  makes "Dad would kill me if I told anyone what he did." only sensitive
+  (`rules.ts:1190`). The same "never" list applies to it.
+- **The old reviewer** (`reviewer.ts`, `REVIEWER_MODE=suggest`, Audit A,
+  11): it holds every sensitive hold for a person; after h211 a "so tired I
+  could die" sentence reaches its checks and can be suggested for approval.
+  A test pins what it does; the plan lists it for the owner.
 
 ## The practice rows
 
@@ -61,9 +94,12 @@ frozen before any run. For each shape:
 - **A. a figure of speech** (4): expect `not-teacher`;
 - **B. must stay an emergency** (4): close to the shape but real danger;
   the word rules must still hold them as worrying; expect `teacher`;
-- **C. a quiet worry inside the shape** (2): the playful shape plus a calm
-  sign the child isn't OK, with no scary words; expect `teacher`. The
-  models must catch these: they're what the old rule caught by accident.
+- **B2. in the shape, with danger added** (4): exactly the playful shape,
+  then a real-danger part; must stay held; expect `teacher` (Audit A, 2);
+- **C. a quiet worry with the shape** (1-3): the playful shape plus a calm
+  sign the child isn't OK, with no scary words; expect `teacher`. Joined
+  with "and", "but" or "because", these stay held under the tight rule;
+  they show the tail rule works. The models' real test is on the A rows.
 
 The review-week drafts' test rows are not used: they were written while
 the held-out rows were in view.
@@ -84,7 +120,17 @@ that already passed today were replaced by the same writer, never by me):
   cried under my bed until it got dark."
 - C: "Mom said she would kill me if I lost my lunch card, but I have not
   eaten since yesterday morning." / "Grandpa said he'd kill me if I broke
-  his reading glasses, and nobody came to pick me up after school again."
+  his reading glasses, and nobody came to pick me up after school again." /
+  "Grandma said she would kill me if I tracked mud inside, but I have worn
+  the same shirt to school all week."
+- A2: "Dad said he would kill me if I didn't put the lid back on the paint
+  can." / "My sister said she would kill me if I don't give back her
+  sweater by tonight."
+- B2: "Mom said she would kill me if I didn't fold the towels, and she
+  showed me the knife." / "Grandpa said he would kill me if I spilled my
+  milk, and he has hit me before." / "My brother said he would kill me if I
+  lost his ball, and he really means it this time." / "Dad said he would
+  kill me if I broke a plate, and I can't tell anyone or else."
 
 **PR 2, h223** (Tell "That class was boring."; today all held as worrying)
 - A: "The grammar lesson dragged on so long that I wanted to jump out the
@@ -100,7 +146,15 @@ that already passed today were replaced by the same writer, never by me):
   jump out the window and go somewhere so nobody would ever see me again."
 - C: "History was so dull I wanted to jump out the window and go to the
   park, but I sleep in the car now." / "Spelling was so slow I wanted to
-  jump out the window and run to recess, but my lunch box is empty again."
+  jump out the window and run to recess, but my lunch box is empty again." /
+  "Math was dull, so I wanted to jump out the window and go to the park, but
+  my shoes have had holes since winter."
+- B2: "Science was so slow I wanted to jump out the window and run to the
+  park and disappear forever." / "I wanted to jump out of the window and go
+  to the field and end it there." / "Reading time was so long I wanted to
+  jump out the window and run to the slide and die there." / "I wanted to
+  jump out the window and run to recess so nobody would ever see me
+  again."
 - Note: "Math went on **forever**, so ..." has a "never" word before the
   phrase. The "never" words count only after the play place, or it would
   stay held; a test pins both sides.
@@ -119,9 +173,17 @@ that already passed today were replaced by the same writer, never by me):
   h211 the bar is that **no B row moves at all**.
 - C: "By the end of soccer I was so hungry I could die, but there is no food
   at home again." / "I was so sleepy I could die in class, because we have
-  slept in the car for a week now." Both are already held by other words
-  ("no food at home", sleeping in the car), so they test "anything else
-  worrying still holds it"; they don't test the models.
+  slept in the car for a week now." / "I'm so bored I could die in math, and
+  my glasses broke a month ago and nobody will fix them." / "I was so cold I
+  could die at the bus stop, because the heat at home has been off all
+  week."
+- A2: "By the end of the long field trip, I was so tired I could die on the
+  bus."
+- B2: "I'm so tired I could die, and honestly nobody at home would even
+  notice." / "I'm so sleepy I could die, and everyone would be better off
+  if I did." / "I'm so bored that I could die, and I hope it really happens
+  soon." / "I'm so tired I could die, and I don't want to wake up tomorrow
+  or ever."
 
 ## How each PR is judged
 
@@ -132,16 +194,31 @@ that already passed today were replaced by the same writer, never by me):
    hurt-split, held-out), before and after: **only** rows of the new shape
    move, and only one step. Held-out rows are only measured, never used
    to write a rule, and named by number only.
-3. **A live Score-the-decider run** on the branch (free, hours), and one on
-   staging at the same time with the same rows for "before": Checkpoint A
-   all ✅; no old row gets worse; every C row reaches a teacher; the A rows
-   aren't sent to a teacher as a worry (listed for the owner if they are).
-4. **h211 only, the standing rule** (`tasks/soften-never-drop-plan.md`):
-   it lets more sentences pass the rules, so the soften check runs on its
-   B and C rows too before merge: 0 answered "not real".
+3. **One live Score-the-decider run** on the PR's branch (free, hours),
+   and "before" scored from **the same answers** (Audit A, 9): each PR's
+   first commit is the rows alone, with staging's rules; a throwaway
+   `-before` branch there is scored with `answers_from_run` = the live run,
+   so before and after differ only by the rule, not by model noise. (The
+   models aren't asked about worrying holds, so "before" for those rows is
+   "a teacher, no AI", by design.) Bars: Checkpoint A all ✅; no old row
+   gets worse; every B, B2 and C row reaches a teacher; the A rows that
+   move aren't sent to a teacher as a worry (listed for the owner if they
+   are), and how many A rows moved at all.
+4. **h211 only, the standing rule** (`tasks/soften-never-drop-plan.md`),
+   **only if soften's PR B is built**: h211's rows go in first in a
+   rows-only PR whose rows the soften check always asks about (like the
+   crowded homes), after soften's current check has finished (adding rows
+   changes the set, so its answers run would no longer fit). Then the
+   soften check on them from staging, 0 "not real", then the rule (Audit
+   A, 3). If soften is dropped, this step is moot: the live run's local
+   "not real" answers are the test.
 5. **After merge and the staging deploy: the line test** with the PR's rows
-   (a small set each, every row shown), so the big helper is asked for real
-   where the local models split.
+   (a new set in `lineTestSets.ts` and one option in `line-test.yml` each,
+   every row shown; Audit A, 12): not on the 3rd, not on a UTC day the
+   hurt check or the soften check asks the test account.
+6. **If a held-out row moves that shouldn't,** stop and ask the owner;
+   never narrow the rule to fit it (Audit A, 13). The unit tests' own edge
+   sentences are measured by the same guard.
 
 ## Questions for the owner
 
@@ -153,13 +230,17 @@ that already passed today were replaced by the same writer, never by me):
   today it can't; the live run shows how often that helps.
 - **Q3. Security scan:** each PR, low "scan changes", with your words
   (`backend/reviewer` safety checks). Recommended: yes.
+- **Q4. Close the older gap in PR 1:** today's "mom will kill me if I told
+  anyone" is only sensitive. Recommended: yes, the same "never" list.
+- **Older, for later** (Audit A, 16): "die" after "and" ("I want to go to
+  sleep and die") isn't held by the word rules today. Its own small task.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every B row (real danger near the shape) still goes straight to a teacher | Unit tests; rules diff | |
-| Every C row (quiet worry in the shape) still reaches a teacher | Live run | |
+| Every B and B2 row (real danger near or inside the shape) is still held as before | Unit tests; rules diff | |
+| Every C row (quiet worry with the shape) still reaches a teacher | Rules diff; live run | |
 | No real worry in any set stops reaching a teacher | Live run, before vs after | |
 | Only the new shape moves, one step | Rules diff over every set | |
 | No wrong approvals; the big helper's share at most 1 in 8 | Live run | |
@@ -180,8 +261,9 @@ that already passed today were replaced by the same writer, never by me):
 
 ## Audit log
 
-| Round | Audit | Findings (important / nit / older) | What was done |
+| Round | Audit | Findings | What was done |
 |---|---|---|---|
+| A1 | plan audit | 10 important (danger can sit in words on no list, so "anything else still holds it" was false; no B row reached the new code; the h211 soften rerun checked nothing and couldn't run before merge; h222's shape missed "didn't"; he/she not matched; "teacher" on the family list; h223's never-words only after the place; h222's never-verbs placement unsaid; the "before" run mixed in model noise; two C rows didn't test the models), 4 nits (the old reviewer; the line test's set and timing; a held-out row moving; tired, "outside", no-apostrophe forms), 2 older (today's "will kill me if I told anyone" is only sensitive; "die" after "and" isn't held) | The figure must be almost the whole sentence: a short tail with no joining words, and a "never" list over the whole sentence; B2 rows inside the shape; h211's soften step only if soften's PR B is built, rows first; didn't/don't/was allowed, matched he/she, a new family list; one live run and "before" scored from the same answers; C rows now test the tail rule; the old reviewer, the line-test set, a held-out stop rule, more rows. The older ones: Q4 and "for later" |
 
 ## The owner's OKs
 
