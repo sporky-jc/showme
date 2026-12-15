@@ -637,7 +637,7 @@ describe("My kids", () => {
       // The notice comes right after the name; no Remove while it waits; the rest still works
       expect(fox1.querySelector("h3")?.nextElementSibling).toHaveClass("paper-kids__wait");
       expect(within(fox1).queryByRole("button", { name: "Remove Quiet Fox" })).not.toBeInTheDocument();
-      expect(within(fox1).getByRole("button", { name: "Show secret for Quiet Fox" })).toBeEnabled();
+      expect(within(fox1).getByRole("button", { name: "Show secret for Quiet Fox" })).not.toHaveAttribute("aria-disabled");
       expect(within(await card("Brave Otter")).queryByText(/will be removed/)).not.toBeInTheDocument();
     });
 
@@ -728,7 +728,7 @@ describe("My kids", () => {
       expect(said()).toContain("Your account will be deleted on Wednesday, December 16.");
       expect(requests.filter((r) => r.method === "post").map((r) => [r.url, r.data])).toEqual([["/Family/delete", "{}"]]);
       // Nothing else changes during the wait
-      expect(screen.getByRole("button", { name: "Add a kid" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Add a kid" })).not.toHaveAttribute("aria-disabled");
     });
 
     it("Keep calls it off", async () => {
