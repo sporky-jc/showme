@@ -153,6 +153,7 @@ How we'll know it worked after merge:
 ## The owner's OKs
 
 - Asked: "Plan tester login", 15 December, in the chat.
-- Plan:
+- Plan: "Plan OK, scan OK", 15 December, in the chat. Choices: fork
+  previews off (the owner changes Netlify's setting), no tester teacher.
 - Mockup:
-- Security scan:
+- Security scan: yes ("scan OK", 15 December).
