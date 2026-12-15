@@ -118,6 +118,32 @@ describe("big text on a 320px phone", () => {
       expect(has(h, "overflow-wrap: anywhere"), h).toBe(true);
     }
   });
+
+  // tasks/big-text-fixes-3-plan.md
+  it("makes a film's picture grow when its words don't fit, but not in the big view", () => {
+    const set = ".paper-film-set:not(.paper-film-set--big)";
+    expect(has(`${set} .paper-film`, "display: grid")).toBe(true);
+    expect(has(`${set} .paper-film`, "aspect-ratio: auto")).toBe(true);
+    expect(has(`${set} .paper-film > *`, "grid-area: 1 / 1")).toBe(true);
+    expect(has(`${set} .paper-film__video`, "aspect-ratio: 16 / 9")).toBe(true);
+    expect(has(`${set} .paper-film__start`, "position: relative")).toBe(true);
+    expect(has(`${set} .paper-film__label`, "position: relative")).toBe(true);
+  });
+
+  it("moves Write's \"sent\" words under Scribbles when they don't fit beside him", () => {
+    expect(has(".paper-write__checking", "flex-wrap: wrap")).toBe(true);
+    expect(has(".paper-write__checking > div", "flex: 1 1 9rem")).toBe(true);
+    expect(has(".paper-write__checking > div", "min-width: 0")).toBe(true);
+    expect(
+      has(
+        ".paper-write__checking h1",
+        "font-size: min(clamp(1.9rem, 5vw, 2.6rem), calc(0.5rem + 11vw))",
+      ),
+    ).toBe(true);
+    expect(has(".paper-write__checking h1", "overflow-wrap: anywhere")).toBe(
+      true,
+    );
+  });
 });
 
 // On a phone, Today and Write's "sent" view are drawn in their code's order,

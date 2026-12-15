@@ -128,4 +128,4 @@ Defaults.
 ## The owner's OKs
 
 - Asked: "yes, lets do it", 15 December, in the chat (the three items).
-- Plan: (waiting)
+- Plan: "Plan OK", 15 December (words kept on the picture)
