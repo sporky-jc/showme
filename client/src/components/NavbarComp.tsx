@@ -310,11 +310,27 @@ function NavbarComp() {
   const [wasSignedIn, setWasSignedIn] = useState(signedIn);
   // Logging out just worked: Sign in gets the keyboard, then the line is said
   const [justLeft, setJustLeft] = useState(false);
+  // Log out, "Let someone else write" or "Forget me" was pressed: the
+  // sign-out that comes is one they asked for
+  const [askedToLeave, setAskedToLeave] = useState(false);
+  // The server signed them out (a 401) and nobody here asked: the status
+  // line says so, a moment later (`endedSoon`), for 10 seconds. Not before
+  // the app has checked who is signed in: as the site opens with an old
+  // session, nothing was lost on this page.
+  const checked = useSelector((state: RootState) => state.session.checked);
+  const [endedSoon, setEndedSoon] = useState(false);
+  const [ended, setEnded] = useState(false);
   if (signedIn !== wasSignedIn) {
     setWasSignedIn(signedIn);
     if (signedIn) {
       setLoggedOut(false);
       setJustLeft(false);
+      setEndedSoon(false);
+      setEnded(false);
+    } else if (askedToLeave) {
+      setAskedToLeave(false);
+    } else if (checked) {
+      setEndedSoon(true);
     }
     // An old failure is no one's business once someone signs in or out
     setLogOutFailed(false);
@@ -324,6 +340,27 @@ function NavbarComp() {
     const quiet = setTimeout(() => setLoggedOut(false), 10_000);
     return () => clearTimeout(quiet);
   }, [loggedOut]);
+  // A moment after the keyboard moves (a screen reader can drop a polite
+  // message when the focus moves with it), as after Log out
+  useEffect(() => {
+    if (!endedSoon) return;
+    const say = setTimeout(() => {
+      setEndedSoon(false);
+      setEnded(true);
+    }, 100);
+    return () => clearTimeout(say);
+  }, [endedSoon]);
+  useEffect(() => {
+    if (!ended) return;
+    const quiet = setTimeout(() => setEnded(false), 10_000);
+    return () => clearTimeout(quiet);
+  }, [ended]);
+  // A Log out (or a kid's choice) that failed leaves them signed in: a
+  // sign-out that comes later isn't the one they asked for
+  const leaveFailed = (failed: boolean) => {
+    if (failed) setAskedToLeave(false);
+    setLogOutFailed(failed);
+  };
 
   // When logging out fails, the keyboard goes back to the account button
   // (the menu closed when Log out was pressed). Only when the failure first
@@ -351,12 +388,18 @@ function NavbarComp() {
   // pop-up closing after "Let someone else write"), what had the keyboard can
   // go away with them: the account button, its menu, the pop-up. The browser
   // then drops the keyboard to the page's body; it goes to Sign in instead.
+  // The same after someone signs in through the pop-up: it goes to the
+  // account button, in Sign in's place.
   // `lastFocus` is what has the keyboard now, and whether it's in the top bar
   // or the pop-up (asked now: once it's gone from the page, it can't be).
   const topBar = useRef<HTMLElement>(null);
+  // The main links: on a phone a bar at the screen's foot, drawn after the
+  // page (see below)
+  const [bar, tallBar, phone] = usePhoneBar();
   const lastFocus = useRef<{ on: Element; inBar: boolean } | null>(null);
   useEffect(() => {
-    const inBar = (on: Element) => !!topBar.current?.contains(on) || !!on.closest?.(".paper-signin");
+    const inBar = (on: Element) =>
+      !!topBar.current?.contains(on) || !!bar.current?.contains(on) || !!on.closest?.(".paper-signin");
     // Only what the keyboard moved to: a mouse user's click isn't kept, so
     // nothing moves (or scrolls) for them later
     const focusIn = (event: FocusEvent) => {
@@ -370,11 +413,15 @@ function NavbarComp() {
     };
     // The keyboard left it while it's still on the page (a mouse click on the
     // page, say): forget it. Checked a moment later, since the browser says
-    // an element that is being removed is still on the page.
+    // an element that is being removed is still on the page. Not a button
+    // the pop-up disables or hides while it signs someone in: the browser
+    // drops the keyboard from it, and it goes with the pop-up.
     const focusOut = (event: FocusEvent) => {
       const off = event.target as Element;
+      if (off.closest?.(".paper-signin") && (off.matches?.(":disabled") || off.closest?.("[hidden]"))) return;
       setTimeout(() => {
-        if (off.isConnected && lastFocus.current?.on === off) lastFocus.current = null;
+        // (Not if the keyboard is back on it: Shift+Tab, then Tab)
+        if (off.isConnected && off !== document.activeElement && lastFocus.current?.on === off) lastFocus.current = null;
       });
     };
     document.addEventListener("focusin", focusIn);
@@ -385,20 +432,23 @@ function NavbarComp() {
       document.removeEventListener("focusout", focusOut);
       document.removeEventListener("pointerdown", pressed, true);
     };
-  }, []);
-  // After someone is signed out or the pop-up closes (and after the pop-up
+  }, [bar]);
+  // After someone signs in or out or the pop-up closes (and after the pop-up
   // gives the keyboard back to what opened it, when that's still here)
   useEffect(() => {
     const last = lastFocus.current;
-    if (document.activeElement !== document.body || !last?.inBar || last.on.isConnected) return;
-    // The keyboard was lost anyway: the page needn't scroll
-    signInButton.current?.focus({ preventScroll: true });
+    if (showLoginModal || document.activeElement !== document.body || !last?.inBar || last.on.isConnected) return;
+    // After a sign-out the keyboard was lost anyway: the page needn't scroll.
+    // A sign-in can open another page (home), left part way down: the
+    // account button is scrolled into sight.
+    if (signedIn) accountButton.current?.focus();
+    else signInButton.current?.focus({ preventScroll: true });
   }, [signedIn, showLoginModal]);
 
   // "Loading" while a page's cover is up. Not just after logging out, while
   // the keyboard moves to Sign in: the page that was loading goes a moment
   // later, and "You're logged out." comes next.
-  const sayLoading = covers > 0 && !justLeft;
+  const sayLoading = covers > 0 && !justLeft && !endedSoon;
 
   // The cover's own "Logging out..." and spinner are hidden from screen
   // readers: the status line says it. Only the cover's box over the whole
@@ -430,8 +480,10 @@ function NavbarComp() {
   }, []);
 
   // Sign out whoever is signed in, or open the sign-in pop-up
-  const signInorOut = () =>
-    authService(user, setLoading, handleShowLoginModal, setLogOutFailed, () => setJustLeft(true));
+  const signInorOut = () => {
+    if (signedIn) setAskedToLeave(true);
+    return authService(user, setLoading, handleShowLoginModal, leaveFailed, () => setJustLeft(true));
+  };
 
   // A kid's menu (spec/SPEC-family-sign-up.md). For a kid the server's
   // log-out only ends this device's session, and "forget" only takes this
@@ -441,10 +493,11 @@ function NavbarComp() {
   const navigate = useNavigate();
   const leave = async (how: () => Promise<boolean>, after?: () => void) => {
     setLogOutFailed(false);
+    setAskedToLeave(true);
     setLoading(true);
     const left = await how();
     setLoading(false);
-    if (!left) return setLogOutFailed(true);
+    if (!left) return leaveFailed(true);
     dispatch(clearAllSentences());
     navigate("/");
     after?.();
@@ -472,7 +525,6 @@ function NavbarComp() {
   // page has its own way back). The class names are written out in full so
   // the build keeps their styles (see vite.config.ts).
   const writing = /^\/write(\/|$)/i.test(location.pathname);
-  const [bar, tallBar] = usePhoneBar();
   // A teacher's bar has four links: on a phone they take smaller words sooner
   const linksClass = [
     "paper-nav__links",
@@ -495,6 +547,33 @@ function NavbarComp() {
     mainRef.current?.focus();
   };
 
+  // NavLink marks the page you're on, which shows in orange
+  const mainLinks = (
+    <nav ref={bar} className={linksClass} aria-label="Main" inert={loading}>
+      {signedIn ? (
+        <>
+          <NavLink to="/" end>
+            Home
+          </NavLink>
+          {!parent && <NavLink to="/MySentences">My sentences</NavLink>}
+          <NavLink to="/Gallery">Gallery</NavLink>
+          {parent && <NavLink to="/MyKids">My kids</NavLink>}
+          {user.isAdmin && <TeacherLink checkIn={counts?.checkIn ?? 0} waiting={counts?.waiting ?? 0} />}
+        </>
+      ) : (
+        <>
+          {/* Only in the phone's bottom bar: on a wide screen the logo
+              is the way home */}
+          <NavLink to="/" end className="paper-nav__phone-only">
+            Home
+          </NavLink>
+          <NavLink to="/Gallery">Gallery</NavLink>
+          <NavLink to="/about">About</NavLink>
+        </>
+      )}
+    </nav>
+  );
+
   // The top bar (logo, main links, account) and the routes for each page
   return (
     <>
@@ -511,42 +590,27 @@ function NavbarComp() {
           </a>
           <header className="paper-nav" ref={topBar}>
             {/* The cover's "Logging out..." is only seen: this says it for
-                screen readers, then that it's done. It says "Loading" while a
-                page's cover is up, and is empty the rest of the time. Not
+                screen readers, then that it's done. After a sign-out nobody
+                here asked for (a 401), it says that. It says "Loading" while
+                a page's cover is up, and is empty the rest of the time. Not
                 after "Let someone else write", whose sign-in pop-up is read
                 out instead. */}
             <p role="status" className="visually-hidden">
-              {loading ? "Logging out..." : loggedOut ? "You're logged out." : sayLoading ? "Loading" : ""}
+              {loading
+                ? "Logging out..."
+                : loggedOut
+                  ? "You're logged out."
+                  : ended
+                    ? "You were logged out. Sign in again to keep going."
+                    : sayLoading
+                      ? "Loading"
+                      : ""}
             </p>
             <Link to="/" className="paper-nav__logo" aria-label="Show ME: home" inert={loading}>
               <Logo size={24} />
             </Link>
-            {/* NavLink marks the page you're on, which shows in orange */}
-            <nav ref={bar} className={linksClass} aria-label="Main" inert={loading}>
-              {signedIn ? (
-                <>
-                  <NavLink to="/" end>
-                    Home
-                  </NavLink>
-                  {!parent && <NavLink to="/MySentences">My sentences</NavLink>}
-                  <NavLink to="/Gallery">Gallery</NavLink>
-                  {parent && <NavLink to="/MyKids">My kids</NavLink>}
-                  {user.isAdmin && (
-                    <TeacherLink checkIn={counts?.checkIn ?? 0} waiting={counts?.waiting ?? 0} />
-                  )}
-                </>
-              ) : (
-                <>
-                  {/* Only in the phone's bottom bar: on a wide screen the logo
-                      is the way home */}
-                  <NavLink to="/" end className="paper-nav__phone-only">
-                    Home
-                  </NavLink>
-                  <NavLink to="/Gallery">Gallery</NavLink>
-                  <NavLink to="/about">About</NavLink>
-                </>
-              )}
-            </nav>
+            {/* On a wide screen the main links are here, where they're seen */}
+            {!phone && mainLinks}
             {signedIn ? (
               <AccountMenu
                 // A grown-up who signed up has no name here: only their email is kept
@@ -630,6 +694,9 @@ function NavbarComp() {
               </Suspense>
             </PageErrorBoundary>
           </main>
+          {/* On a phone they're a bar at the screen's foot: drawn after the
+              page, so Tab and screen readers reach them last, as they're seen */}
+          {phone && mainLinks}
           {/* Conditionally render the LoginModal */}
           {showLoginModal && (
             <PageErrorBoundary>

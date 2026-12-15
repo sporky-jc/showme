@@ -5,6 +5,9 @@ import { useLocation } from "react-router";
 import NavbarComp from "./NavbarComp";
 import { renderWithApp, type Outcome } from "../test/testUtils";
 import { getFeatures } from "../actions/features";
+import { checkSession } from "../actions/user";
+import { API } from "../api";
+import { setupInterceptors } from "../api/interceptors";
 
 // Going to /login directly (an old bookmark, or typing the address) must open
 // the sign-in pop-up over the home page, like the navbar's Login link does,
@@ -354,6 +357,102 @@ describe("the phone's bar", () => {
 
     renderNav("/", maya);
     expect(screen.getByRole("navigation", { name: "Main" })).not.toHaveClass("paper-nav__links--four");
+  });
+});
+
+// On a phone the main links are the bar at the screen's foot, so in the page
+// they come after it: Tab and a screen reader go top bar, page, then bar
+describe("the phone's Tab order", () => {
+  let phone = true;
+  let changed: () => void = () => {};
+  let watched: Element[] = [];
+
+  beforeEach(() => {
+    phone = true;
+    watched = [];
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() {
+        return phone && query.includes("max-width: 767.98px");
+      },
+      addEventListener: (_: string, listener: () => void) => {
+        if (query.includes("max-width: 767.98px")) changed = listener;
+      },
+      removeEventListener: () => {},
+    }));
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(element: Element) {
+          watched.push(element);
+        }
+        disconnect() {}
+      }
+    );
+  });
+
+  const nav = () => screen.getByRole("navigation", { name: "Main" });
+  const turn = (toPhone: boolean) => {
+    phone = toPhone;
+    act(() => changed());
+  };
+  const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("puts the bar after the page on a phone", () => {
+    renderNav("/Gallery", maya);
+    expect(screen.getByRole("banner")).not.toContainElement(nav());
+    expect(after(screen.getByRole("main"), nav())).toBe(true);
+    expect(after(screen.getByRole("button", { name: "Account: Maya Rivera" }), screen.getByRole("main"))).toBe(true);
+  });
+
+  it("keeps it in the top bar on a wide screen, as before", () => {
+    phone = false;
+    renderNav("/Gallery", maya);
+    expect(screen.getByRole("banner")).toContainElement(nav());
+  });
+
+  it("moves it when the window crosses the phone's edge, keeping the keyboard on the same link", () => {
+    phone = false;
+    renderNav("/Gallery", maya);
+    act(() => within(nav()).getByRole("link", { name: "My sentences" }).focus());
+
+    turn(true);
+    expect(screen.getByRole("banner")).not.toContainElement(nav());
+    expect(within(nav()).getByRole("link", { name: "My sentences" })).toHaveFocus();
+
+    turn(false);
+    expect(screen.getByRole("banner")).toContainElement(nav());
+    expect(within(nav()).getByRole("link", { name: "My sentences" })).toHaveFocus();
+  });
+
+  it("leaves the keyboard alone when a move finds it elsewhere", () => {
+    phone = false;
+    renderNav("/Gallery", maya);
+    const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
+    act(() => account.focus());
+
+    turn(true);
+    expect(account).toHaveFocus();
+  });
+
+  it("measures the bar where it's drawn now", () => {
+    phone = false;
+    renderNav("/Gallery", maya);
+    turn(true);
+    expect(watched.at(-1)).toBe(nav());
+  });
+
+  // (A teacher's Teacher link goes with the session; the others stay as a
+  // visitor's links)
+  it("sends the keyboard to Sign in when a bar link had it and went with the session", async () => {
+    const { store } = renderNav("/MySentences", { ...maya, isAdmin: true });
+    within(nav()).getByRole("link", { name: /Teacher/ }).focus();
+    act(() => {
+      store.dispatch({ type: "LOGOUT" });
+    });
+
+    await waitFor(() =>
+      expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toHaveFocus()
+    );
   });
 });
 
@@ -780,6 +879,19 @@ describe("the keyboard, when what it was on goes away", () => {
     await waitFor(() => expect(topSignIn()).toHaveFocus());
   });
 
+  it("goes to Sign in when the keyboard left the account button and came straight back", async () => {
+    const { store } = renderNav("/Gallery", maya);
+    const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
+    account.focus();
+    // Shift+Tab, then Tab, quicker than the check that forgets what it left
+    within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" }).focus();
+    account.focus();
+    await new Promise((done) => setTimeout(done, 20));
+    signOutHere(store);
+
+    await waitFor(() => expect(topSignIn()).toHaveFocus());
+  });
+
   it("isn't left on the page's body when a main link had it", async () => {
     const { store } = renderNav("/MySentences", maya);
     within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Gallery" }).focus();
@@ -869,6 +981,274 @@ describe("the keyboard, when what it was on goes away", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(join).toHaveFocus();
+  });
+});
+
+describe("the keyboard, after signing in through the pop-up", () => {
+  const otter = { id: "kid-1", firstName: "Brave Otter", role: "kid" as const, isAdmin: false };
+  // A visitor on a device that knows Brave Otter. Tapping the name signs
+  // them in; from then on the server knows them.
+  const renderVisitor = (route: string) => {
+    let signedIn = false;
+    return renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route,
+        state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: true } },
+        respond: (config) => {
+          if (config.url === "/Login") return signedIn ? { status: 200, data: otter } : 401;
+          if (config.url === "/auth/device")
+            return { status: 200, data: { kids: [{ id: otter.id, name: otter.firstName, private: false }] } };
+          // One sentence, so the Gallery shows Scribbles' invite
+          if (config.url === "/Collections")
+            return {
+              status: 200,
+              data: [{ _id: "s1", tell: "t1", show: "The rain drummed.", approved: true, toRedo: false, createdAt: "2026-10-01T00:00:00.000Z", author: { firstName: "Ada" } }],
+            };
+          // Not at once, as on a real network: the pop-up waits with the
+          // name button disabled
+          if (config.url === "/auth/tap")
+            return new Promise<Outcome>((done) =>
+              setTimeout(() => {
+                signedIn = true;
+                done({ status: 200, data: { user: otter } });
+              }, 50)
+            );
+          return { status: 200, data: [] };
+        },
+      }
+    );
+  };
+  // Chromium drops the keyboard to the body when the focused button is
+  // disabled (as the pop-up does while it signs someone in); test browsers
+  // don't, so this does it for them
+  const dropFocusWhenDisabled = () => {
+    const watch = new MutationObserver(() => {
+      const on = document.activeElement as HTMLButtonElement | null;
+      if (on?.disabled) on.blur();
+    });
+    watch.observe(document.body, { attributes: true, attributeFilter: ["disabled"], subtree: true });
+    return watch;
+  };
+  let watch: MutationObserver | undefined;
+  afterEach(() => watch?.disconnect());
+  const accountButton = () => within(screen.getByRole("banner")).getByRole("button", { name: "Account: Brave Otter" });
+
+  it.each<[string, string, () => HTMLElement]>([
+    ["Sign in", "/MySentences", () => within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })],
+    ["the Gallery's Write one too", "/Gallery", () => screen.getByRole("button", { name: "Write one too" })],
+  ])("goes to the account button after a kid signs in by keyboard, from %s", async (_name, route, opener) => {
+    renderVisitor(route);
+    const open = await waitFor(opener);
+    watch = dropFocusWhenDisabled();
+    open.focus();
+    await userEvent.keyboard("{Enter}");
+    const name = await screen.findByRole("button", { name: /Brave Otter/ });
+    name.focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(accountButton()).toHaveFocus());
+  });
+
+  it("scrolls the account button into sight, since a sign-in can open home part way down", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      renderVisitor("/Gallery");
+      const open = await screen.findByRole("button", { name: "Write one too" });
+      watch = dropFocusWhenDisabled();
+      open.focus();
+      await userEvent.keyboard("{Enter}");
+      (await screen.findByRole("button", { name: /Brave Otter/ })).focus();
+      await userEvent.keyboard("{Enter}");
+
+      await waitFor(() => expect(accountButton()).toHaveFocus());
+      const onAccount = focus.mock.contexts.findLastIndex((on) => on === accountButton());
+      expect(focus.mock.calls[onAccount][0]?.preventScroll).toBeFalsy();
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
+  it("doesn't move the keyboard after a kid signs in with the mouse", async () => {
+    // Test browsers count every focus as a keyboard one; here, as after a
+    // mouse press in a real one, none is
+    const matches = Element.prototype.matches;
+    const byMouse = vi
+      .spyOn(Element.prototype, "matches")
+      .mockImplementation(function (this: Element, selector: string) {
+        return selector === ":focus-visible" ? false : matches.call(this, selector);
+      });
+    try {
+      renderVisitor("/MySentences");
+      await userEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" }));
+      watch = dropFocusWhenDisabled();
+      await userEvent.click(await screen.findByRole("button", { name: /Brave Otter/ }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(accountButton()).toBeInTheDocument());
+      expect(accountButton()).not.toHaveFocus();
+    } finally {
+      byMouse.mockRestore();
+    }
+  });
+});
+
+describe("the status line, after a sign-out nobody here asked for", () => {
+  const ended = /^You were logged out\. Sign in again to keep going\.$/;
+  // Signed in, with the app's check of who is signed in done (or not yet).
+  // `page`: how the page's own requests are answered.
+  const renderSignedIn = ({
+    route = "/Gallery",
+    checked = true,
+    logOut = () => 200,
+    page = () => ({ status: 200, data: [] }),
+  }: {
+    route?: string;
+    checked?: boolean;
+    logOut?: () => Outcome | Promise<Outcome>;
+    page?: (url: string) => Outcome | Promise<Outcome>;
+  } = {}) =>
+    renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route,
+        state: { user: maya, session: { checked, featuresAnswered: true } },
+        respond: (config) => {
+          if (config.url === "/Login") return { status: 200, data: maya };
+          if (config.url === "/Logout") return logOut();
+          return page(config.url ?? "");
+        },
+      }
+    );
+  // The server says it doesn't know them (a 401): the app signs them out here
+  const signOutHere = (store: { dispatch: (action: { type: string }) => unknown }) =>
+    act(() => {
+      store.dispatch({ type: "LOGOUT" });
+    });
+  // Everything the status line said, in turn
+  const listen = () => {
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(status().textContent ?? ""));
+    watch.observe(status(), { childList: true, characterData: true, subtree: true });
+    return { said, stop: () => watch.disconnect() };
+  };
+
+  it("says so once, a moment after the keyboard goes to Sign in, then goes quiet after 10 seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { store } = renderSignedIn();
+      screen.getByRole("button", { name: "Account: Maya Rivera" }).focus();
+      const heard = listen();
+      signOutHere(store);
+
+      await waitFor(() =>
+        expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toHaveFocus()
+      );
+      await waitFor(() => expect(status()).toHaveTextContent(ended));
+      expect(heard.said.filter((line) => ended.test(line))).toHaveLength(1);
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(status()).toHaveTextContent(ended);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(status()).toHaveTextContent(/^$/);
+      heard.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says so when the keyboard was on the page, and isn't moved", async () => {
+    const { store } = renderSignedIn();
+    signOutHere(store);
+
+    await waitFor(() => expect(status()).toHaveTextContent(ended));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("says it over a page's Loading, and not Loading in between", async () => {
+    // The Gallery keeps its Loading cover up
+    const { store } = renderSignedIn({ page: (url) => (url === "/Collections" ? new Promise<Outcome>(() => {}) : { status: 200, data: [] }) });
+    await waitFor(() => expect(status()).toHaveTextContent(/^Loading$/));
+    signOutHere(store);
+    // Not "Loading" while the keyboard moves, then the new line
+    expect(status()).toHaveTextContent(/^$/);
+
+    await waitFor(() => expect(status()).toHaveTextContent(ended));
+  });
+
+  it("doesn't say it after Log out, which says its own", async () => {
+    renderSignedIn();
+    const heard = listen();
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+
+    await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+    heard.stop();
+    expect(heard.said.some((line) => ended.test(line))).toBe(false);
+  });
+
+  it("says it when the server signs them out after a Log out that failed", async () => {
+    const { store } = renderSignedIn({ logOut: () => "offline" });
+    await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await screen.findByRole("alert");
+    signOutHere(store);
+
+    await waitFor(() => expect(status()).toHaveTextContent(ended));
+  });
+
+  it("says nothing when the site opens with an old session, even if a page hears first", async () => {
+    // The check of who is signed in hasn't answered yet; the page's own
+    // request answers 401 first
+    const { store } = renderSignedIn({ checked: false });
+    signOutHere(store);
+
+    await waitFor(() => expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toBeInTheDocument());
+    await new Promise((done) => setTimeout(done, 200));
+    expect(status()).toHaveTextContent(/^$/);
+  });
+
+  it("says nothing when the app's own check of who is signed in answers 401 as the site opens", async () => {
+    const { store } = renderWithApp(
+      <>
+        <NavbarComp />
+        <Where />
+      </>,
+      {
+        route: "/Gallery",
+        state: { user: maya },
+        respond: (config) => (config.url === "/Login" ? 401 : { status: 200, data: [] }),
+      }
+    );
+    // The app's 401 rule, as in index.tsx
+    const rule = setupInterceptors(store);
+    try {
+      await act(() => store.dispatch(checkSession()));
+    } finally {
+      API.interceptors.response.eject(rule);
+    }
+
+    expect(store.getState().session.checked).toBe(true);
+    expect(store.getState().user).toEqual({});
+    await new Promise((done) => setTimeout(done, 200));
+    expect(status()).toHaveTextContent(/^$/);
+  });
+
+  it("goes quiet as soon as someone signs in again", async () => {
+    const { store } = renderSignedIn();
+    signOutHere(store);
+    await waitFor(() => expect(status()).toHaveTextContent(ended));
+
+    act(() => {
+      store.dispatch({ type: "FIND_USER", payload: maya });
+    });
+    expect(status()).not.toHaveTextContent(/logged out/);
   });
 });
 
@@ -1134,7 +1514,13 @@ describe("a kid's account menu", () => {
       </>,
       {
         route: "/MySentences",
-        state: { user: otter, features: { senseHighlights: false, senseCoach: false, classCodes: true } },
+        // The app has checked who is signed in, so a sign-out nobody here
+        // asked for would be said
+        state: {
+          user: otter,
+          features: { senseHighlights: false, senseCoach: false, classCodes: true },
+          session: { checked: true, featuresAnswered: true },
+        },
         respond: (config) => {
           if (config.method !== "get") sent.push(`${config.method} ${config.url}`);
           const own = answer(config.url ?? "");
@@ -1194,7 +1580,9 @@ describe("a kid's account menu", () => {
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
     // Their unsaved words wait for them: the device still knows them
     expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");
-    // The pop-up's own name is read out instead
+    // The pop-up's own name is read out instead: nothing, also once a
+    // sign-out nobody asked for would have been said
+    await new Promise((done) => setTimeout(done, 200));
     expect(status()).toHaveTextContent(/^$/);
     // and the keyboard is in the pop-up, not on Sign in
     const dialog = screen.getByRole("dialog", { name: "Hi! Ready to write?" });
@@ -1268,6 +1656,9 @@ describe("a kid's account menu", () => {
     window.sessionStorage.setItem("showme.draft:kid-1:s1", "An edit");
     window.localStorage.setItem("showme.draft:kid-2:day3", "A sister's words");
     const { sent, store } = renderKid();
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(status().textContent ?? ""));
+    watch.observe(status(), { childList: true, characterData: true, subtree: true });
     await openMenu();
     await userEvent.click(screen.getByRole("button", { name: "Forget me on this computer" }));
     await userEvent.click(screen.getByRole("button", { name: "Forget me" }));
@@ -1284,6 +1675,10 @@ describe("a kid's account menu", () => {
       expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toHaveFocus()
     );
     await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
+    await new Promise((done) => setTimeout(done, 200));
+    watch.disconnect();
+    // They asked to be forgotten: not "You were logged out..."
+    expect(said.some((line) => line.startsWith("You were logged out"))).toBe(false);
   });
 
   it.each<[string, string, string[]]>([
