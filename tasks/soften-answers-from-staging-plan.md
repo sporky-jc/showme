@@ -138,5 +138,5 @@ a day). The owner's next hand run should pass the guard as before.
 
 ## The owner's OKs
 
-- Plan:
-- Scan:
+- Plan: Dec 15, 2026, in the chat ("OK plan and scan").
+- Scan: Dec 15, 2026, in the chat ("OK plan and scan").
