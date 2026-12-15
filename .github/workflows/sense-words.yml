@@ -67,6 +67,8 @@ jobs:
     name: Find new sense words
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Never name the push token's secret in this job, even in an expression:
+    # GitHub sends a job's runner every secret the job names
     permissions:
       contents: read
     outputs:
@@ -182,6 +184,11 @@ jobs:
         run: |
           bash .github/scripts/check-sense-words-file.sh "$RUNNER_TEMP/handover/senseWordsAdded.ts" client/src/senseWordsAdded.ts
           cp "$RUNNER_TEMP/handover/senseWordsAdded.ts" client/src/senseWordsAdded.ts
+          report="$RUNNER_TEMP/handover/report.md"
+          if [ ! -f "$report" ] || [ -L "$report" ] || [ "$(wc -c < "$report")" -gt 60000 ]; then
+            echo "::error::The report isn't a plain file under 60 KB: stopping."
+            exit 1
+          fi
           changed=$(git status --porcelain)
           if [ "$changed" != " M client/src/senseWordsAdded.ts" ]; then
             echo "::error::Something other than the sense words file changed: stopping."

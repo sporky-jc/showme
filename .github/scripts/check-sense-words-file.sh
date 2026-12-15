@@ -24,7 +24,8 @@ fail() {
 { [ -f "$new" ] && [ ! -L "$new" ]; } || fail "not a plain file"
 [ "$(wc -c < "$new")" -le 200000 ] || fail "too big"
 [ "$(grep -cxF "$marker" "$new")" = 1 ] || fail "the list doesn't start once"
-[ "$(sed "/^${marker}\$/,\$d" "$new")" = "$(sed "/^${marker}\$/,\$d" "$old")" ] || fail "the top isn't staging's"
+# Byte for byte (a shell comparison would drop a NUL byte)
+cmp -s <(sed "/^${marker}\$/,\$d" "$new") <(sed "/^${marker}\$/,\$d" "$old") || fail "the top isn't staging's"
 
 allowed='export const ADDED_SENSE_WORDS: Record<|  SenseKey,|  \{ exact: readonly string\[\]; words: readonly string\[\]; describing: readonly string\[\] \}|> = \{|\};'
 allowed+='|  (see|hear|feel|smell|taste): \{|  \},|  (see|hear|feel|smell|taste): \{ exact: \[\], words: \[\], describing: \[\] \},'

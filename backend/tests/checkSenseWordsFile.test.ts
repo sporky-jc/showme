@@ -41,6 +41,8 @@ describe("the sense words file check", () => {
     ["a new import at the top", `import "./evil";\n${withWords}`],
     ["a changed comment at the top", withWords.replace("Sense words added", "Words added")],
     ["a carriage return", withWords.replace('"barked",', '"barked",\r')],
+    ["a NUL byte at the top (git would call the file binary)", withWords.replace("Sense words added", "Sense words\0 added")],
+    ["a NUL byte in the list", withWords.replace('"barked",', '"barked",\0')],
     ["a second list", `${withWords}export const ADDED_SENSE_WORDS: Record<\n`],
     ["no list", "export const x = 1;\n"],
     ["a sense that isn't one", withWords.replace("  hear: {", "  touch: {")],
@@ -52,5 +54,23 @@ describe("the sense words file check", () => {
     const link = join(dir, "link.ts");
     symlinkSync(staging, link);
     expect(spawnSync("bash", [script, link, staging]).status).toBe(1);
+  });
+});
+
+// The workflow itself: the push token stays out of the job that runs
+// packages (GitHub sends a job's runner every secret the job names), and
+// the job with the token installs and runs no packages
+describe("the sense words workflow's two jobs", () => {
+  const workflow = readFileSync(fileURLToPath(new URL("../../.github/workflows/sense-words.yml", import.meta.url)), "utf8");
+  const job = (name: string) => workflow.split(/^ {2}(?=[a-z-]+:$)/m).find((part) => part.startsWith(`${name}:`)) ?? "";
+
+  it("never names the token where packages run", () => {
+    expect(job("words")).toMatch(/npm ci/);
+    expect(job("words")).not.toMatch(/SENSE_WORDS_TOKEN/);
+  });
+
+  it("installs and runs nothing in the job with the token", () => {
+    expect(job("pull-request")).toMatch(/secrets\.SENSE_WORDS_TOKEN/);
+    expect(job("pull-request")).not.toMatch(/npm|npx|setup-node|node |yarn|pnpm/);
   });
 });
