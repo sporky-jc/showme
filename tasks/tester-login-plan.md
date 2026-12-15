@@ -65,16 +65,17 @@ How we'll know it worked after merge:
      that role's home page. The call lives in the lazy page itself, never in
      `client/src/api/index.ts`, so production's bundle has no `/auth/test`.
    - Plain messages in `role="alert"` for: a wrong or expired pass (401);
-     "this tester is being deleted, tick Start clean" (409); "too many
+     "This tester is still being removed. Tick Start clean and try again." (409); "too many
      sign-ins just now, wait a minute" (429, the limit is shared with QA
      Wolf); and "that didn't work, try again" (400 or 500).
    - The pass is never saved: not in local storage, the address bar or a
-     cookie. The box uses `autocomplete="one-time-code"`.
+     cookie. The box uses `autocomplete="one-time-code"` (Safari may offer a
+     code from a text message there; that's expected and harmless).
    - No link to `/tester` appears anywhere in the app, and `/tester` is not
      added to `pageRoutes` in `client/vite.config.ts` (production has no
      such chunk, so that would break its build).
-   - **A warning on the page:** "Only type the pass on the staging site or
-     on a preview of your own pull request." (Audit A, I1: a preview runs
+   - **A warning on the page:** "Only type the pass on the staging site, or
+     on a preview of a change you made yourself." (Audit A, I1: a preview runs
      that pull request's own code, so a stranger's pull request could send
      the pass elsewhere.)
 3. **Where a person gets a pass:** copy `TEST_LOGIN_SECRET` from QA Wolf
@@ -88,7 +89,12 @@ How we'll know it worked after merge:
      public), and is typed only on staging or a preview of your own pull
      request;
    - what testers can't check: Scribbles never reviews test sentences, no
-     refresher opens by itself, and test kids have no writing limit.
+     refresher opens by itself, and test kids have no writing limit;
+   - that QA Wolf's test teacher shares one queue of all test sentences, so a
+     QA Wolf run may approve, send back or pause the testers' work partway
+     through a check (best to test outside QA Wolf runs);
+   - that `VITE_TESTER_LOGIN` must never be set in Netlify's dashboard for
+     all contexts, since that would reach production.
 5. **An owner check outside the code (Audit A, I1):** in Netlify's
    settings, see whether deploy previews are built for pull requests from
    forks, and turn that off (or accept it in writing here).
@@ -100,13 +106,14 @@ How we'll know it worked after merge:
 | Production: `/auth/test` answers 404 | Existing tests in `testlogin.test.ts`, still passing | |
 | Production's build has no tester page, words or call | A test builds the client twice, clearing `VITE_TESTER_LOGIN` itself: once with it `on`, where `build/` must hold "Tester pass", `tester-parent` and `/auth/test` (so the search is proven to work), and once without, where none of them may appear | |
 | `VITE_TESTER_LOGIN` is set only for previews and branch deploys | A test reads `client/netlify.toml`: only under `[context.deploy-preview.environment]` and `[context.branch-deploy.environment]` | |
-| QA Wolf's roles and `fresh: true` work exactly as today, and a person testing can't change QA Wolf's data | Existing test-login tests pass. New tests: a fresh login as `parent` never touches `tester-parent`'s kids, and the reverse; neither tester role is an admin | |
+| QA Wolf's roles and `fresh: true` work exactly as today, and a person testing can't wipe QA Wolf's data or act as a teacher | Existing test-login tests pass. New tests: a fresh login as `parent` never touches `tester-parent`'s kids, and the reverse; neither tester role is an admin | |
 | Pass rules: format, at most 26 hours, checked in constant time, checked before the rate limit | `testPass.test.ts` unchanged and passing | |
 | A wrong pass learns nothing (401 whatever the role) | Existing test, plus one with a tester role | |
 | Tester accounts get the test-account rules (sentences kept out of real queues and Scribbles) | Tests: `isTestAccount` is true for both ids; a kid added by `tester-parent` gets a `test-kid-` id | |
 | The pass is never stored or sent in an address | A client test: after a sign-in, local storage, session storage and `location` hold no pass, and the request is a JSON POST | |
 | Google sign-in and kids' badge sign-in unchanged | Existing `Login` tests pass | |
 | No QA Wolf flow name changes; no new link in the menus | `NavbarComp` tests unchanged; no headings or buttons renamed | |
+| The page's words pass `wording.test.ts` (checked before building whether it scans every page; if so, the page's words follow it) | `wording.test.ts` | |
 | House rules: plain American words, paper.css colors, dark ink on coral, 44px targets, real elements, reduced motion, no surnames | `wording.test.ts`, `contrast.test.ts`, the accessibility auditor, a screenshot at 375 and 1280px | |
 
 ## Tools
@@ -141,6 +148,7 @@ How we'll know it worked after merge:
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A (the plan) | 3 / 7 / 2 | I1: a stranger's preview could take the pass, now a warning on the page and in the README, plus an owner check of fork previews. I2: a tester teacher would share QA Wolf's queue and pausing, now no tester teacher. I3: the build check had no control, now it builds both ways and also searches for `/auth/test`, with the call kept in the lazy page. Nits taken: the netlify.toml test (N1), "goes to the home page" (N2), not in `pageRoutes` (N3), print mode dropped (N4), `one-time-code` (N5), messages for 409, 429, 400 and 500 (N6), what testers can't check (N7). Older: the test-login limit is shared with QA Wolf (O1, now a message); QA Wolf's two test teachers share a queue (O2). |
+| 2 | A (the fixes) | 0 / 3 / 0 | I1, I3 and N2–N7 fixed. I2 partly: QA Wolf's test teacher still shares the queue with the testers, now said plainly in the README and the list row reworded. N1 partly: a README line about Netlify's dashboard. New nits taken: the row's wording, plainer words on the page, a note on Safari's code offer. |
 
 ## The owner's OKs
 
