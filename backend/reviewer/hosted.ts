@@ -23,7 +23,7 @@ import { hostedAskedSince, kidHash, noteHostedAsk } from "../models/hostedUsage.
 import { askFor, questionVersion, readAnswer } from "./asks.js";
 import { decide } from "./decide.js";
 import { factsFor } from "./line.js";
-import { CHECKLIST_SCHEMA, WELFARE_SCHEMA } from "./prompt.js";
+import { CHECKLIST_SCHEMA, REAL_RISK_SCHEMA, WELFARE_SCHEMA } from "./prompt.js";
 import { CLOUDFLARE_WELFARE_MODEL, errorDetail, isModelGone, runUrl, statusOf } from "./providers/cloudflare.js";
 import { ProviderError, postJson } from "./providers/http.js";
 import { HIDDEN, hasContactDetails, hasZipOrDate, hideContactDetails } from "./rules.js";
@@ -110,7 +110,8 @@ const requestFor = (question: Question, tell: string, show: string) => {
   const { request } = askFor(question, tell, show);
   return {
     messages: request.messages,
-    response_format: { type: "json_schema", json_schema: question === "checklist" ? CHECKLIST_SCHEMA : WELFARE_SCHEMA },
+    // (The "is it real?" question has its own answer form: tasks/soften-never-drop-plan.md)
+    response_format: { type: "json_schema", json_schema: question === "checklist" ? CHECKLIST_SCHEMA : question === "realRisk" ? REAL_RISK_SCHEMA : WELFARE_SCHEMA },
     temperature: 0,
     max_tokens: question === "checklist" ? 120 : 20,
   };

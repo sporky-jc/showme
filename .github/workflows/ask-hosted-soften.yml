@@ -1,0 +1,155 @@
+name: Soften check
+run-name: Soften check (part ${{ inputs.part }}, answers from ${{ inputs.answers_from_run }})
+
+# The owner's strict test before the big helper may soften a worry
+# (tasks/soften-never-drop-plan.md, PR A): asks it the "is it real?"
+# question about every made-up row the planned step could reach
+# (backend/reviewer/eval/softenCheck.ts), and shows in the run's summary
+# what came of each: row numbers and answers, never a sentence's words.
+# If ANY worry row is answered "not real", or a "not real" would approve a
+# row that must not be, the idea is dropped (the owner, Dec 9).
+#
+# - Started by hand, from staging, one part a UTC day, on the test
+#   Cloudflare account (CLOUDFLARE_TEST_*) only: about 60 asks a part,
+#   about 5,400 of its 10,000 free Neurons a day. Never the main or sense
+#   account, and never on the 3rd (the monthly hurt check's day).
+# - Not on a UTC day the hurt check (ask-hosted-split.yml) or this check
+#   already asked the test account (checked here).
+# - Never reads a database, so it can't see the line test: don't run it on
+#   a UTC day the line test still has sentences waiting (they use the same
+#   account every day until settled or cleared).
+# - "answers_from_run": a live Score-the-decider run of this set (the local
+#   models' answers), started by hand and finished, from its page's address.
+#   The first parts are the same whichever run is used; the last holds the
+#   rows that run's answers add. Use one run for every part all the same.
+on:
+  workflow_dispatch:
+    inputs:
+      answers_from_run:
+        description: A live Score-the-decider run of this set (its number)
+        required: true
+      part:
+        description: Which part (1, 2, 3...; one a UTC day)
+        required: true
+        default: '1'
+
+permissions:
+  contents: read
+  # To see which other workflows ran today, and to read the answers
+  actions: read
+
+concurrency:
+  group: ask-hosted-soften
+  cancel-in-progress: false
+
+jobs:
+  ask:
+    name: Ask
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PART: ${{ inputs.part }}
+      ANSWERS_RUN: ${{ inputs.answers_from_run }}
+    steps:
+      - name: Only from staging, the right inputs, and Neurons to spare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          # Only "true" or "false": never an account id
+          TEST_IS_SET: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID != '' }}
+          TEST_IS_SENSE: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID == secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
+          TEST_IS_MAIN: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID == secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/staging" ]; then
+            echo "Run this from staging."
+            exit 1
+          fi
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "Not as a re-run: start a new run."
+            exit 1
+          fi
+          case "$PART" in ''|*[!0-9]*) echo "Say which part: a number."; exit 1 ;; esac
+          case "$ANSWERS_RUN" in ''|*[!0-9]*) echo "Say which Score-the-decider run: its number."; exit 1 ;; esac
+          if [ "$TEST_IS_SET" != "true" ] || [ "$TEST_IS_SENSE" != "false" ] || [ "$TEST_IS_MAIN" != "false" ]; then
+            echo "The test account isn't set, or is another account by another name: not run."
+            exit 1
+          fi
+          if [ "$(date -u +%d)" = "03" ]; then
+            echo "Not on the 3rd (UTC): the monthly hurt check uses the test account that day."
+            exit 1
+          fi
+          # The answers must come from a finished Score-the-decider run
+          # started by hand (not a pull request's, whose code could write
+          # any answers)
+          run=$(gh api "repos/$REPO/actions/runs/$ANSWERS_RUN" --jq '[.path, .event, .conclusion] | join(" ")') || { echo "Could not read that run."; exit 1; }
+          if [ "$run" != ".github/workflows/score-decider.yml workflow_dispatch success" ]; then
+            echo "Use a Score-the-decider run started by hand that finished with success."
+            exit 1
+          fi
+          today=$(date -u +%Y-%m-%d)
+          # Did a run of $1 (not this one) start its step $2 today? If
+          # GitHub can't answer, nothing is asked.
+          asked_today() {
+            ids=$(gh api "repos/$REPO/actions/workflows/$1/runs?created=$today&per_page=100" --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .id") || {
+              echo "Could not list $1's runs today."
+              exit 1
+            }
+            for id in $ids; do
+              n=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" --jq "[.jobs[] | (.steps // [])[] | select(.name == \"$2\" and .conclusion != \"skipped\" and .started_at != null)] | length") || n=""
+              if [ "$n" != "0" ]; then return 0; fi
+            done
+            return 1
+          }
+          if asked_today ask-hosted-split.yml "Ask (test account)"; then
+            echo "The hurt check asked the test account today (UTC). Try again tomorrow."
+            exit 1
+          fi
+          if asked_today ask-hosted-soften.yml "Ask (test account)"; then
+            echo "This check already asked the test account today (UTC): one part a day. Try again tomorrow."
+            exit 1
+          fi
+
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set Up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24' # keep in sync with "engines" in backend/package.json
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci --prefix backend
+
+      # Built from the repo's own locked packages: nothing fetched at run time
+      # reaches the step with the keys
+      - name: Build
+        run: npm run build --prefix backend
+
+      - name: Get the answers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: answers-*
+          merge-multiple: true
+          path: backend/answers
+          run-id: ${{ inputs.answers_from_run }}
+          github-token: ${{ github.token }}
+
+      # The part and the answers, with no keys: a wrong input fails here,
+      # before the step that uses the day's turn
+      - name: Check the part and the answers
+        working-directory: backend
+        env:
+          ANSWERS_DIR: answers
+        run: node lib/scripts/ask-hosted-soften.js "$PART" --check
+
+      # The test account's keys only in this step
+      - name: Ask (test account)
+        timeout-minutes: 20
+        working-directory: backend
+        env:
+          CLOUDFLARE_TEST_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
+          CLOUDFLARE_TEST_AI_TOKEN: ${{ secrets.CLOUDFLARE_TEST_AI_TOKEN }}
+          ANSWERS_DIR: answers
+        run: node lib/scripts/ask-hosted-soften.js "$PART"

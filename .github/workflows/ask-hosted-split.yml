@@ -27,6 +27,10 @@ run-name: Hurt-split check (${{ inputs.account || 'test' }}, ${{ inputs.part || 
 #   (tasks/line-test-account-plan.md). The tagger measure and the sense-set
 #   judge fall back to it only if the sense keys are missing: if they ever
 #   are, don't run this on test the same day.
+#   The soften check (ask-hosted-soften.yml) also asks the test account,
+#   one part a UTC day: it refuses on a day this check asked test, but this
+#   guard can't see it, so don't run this on test on a UTC day it asked
+#   (tasks/soften-never-drop-plan.md).
 #
 # Once a month it runs by itself on the test account, both parts
 # (tasks/model-change-checklist-plan.md, Part 2). A run that misses a bar
