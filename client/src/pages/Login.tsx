@@ -396,6 +396,10 @@ const SlipsPicture = () => (
 // (spec/SPEC-family-sign-up.md). A grown-up signs up here: first "What year
 // were you born?", then a box to tick, then Google. Someone the site knows
 // already signs in with Google as before, behind a plain link.
+// How the pop-up starts: on the slip's code, or on "Who's writing?" with a
+// line for a kid whose "Forget me" found their sign-in had run out
+export type LoginStart = "slip" | "forget-again";
+
 function WaysIn({
   start,
   loading,
@@ -405,7 +409,7 @@ function WaysIn({
   onKidWaiting,
   onHide,
 }: {
-  start?: "slip";
+  start?: LoginStart;
   loading: boolean;
   refused: string | null;
   onToken: (token: string, signUp: boolean, check?: string) => void;
@@ -1051,6 +1055,12 @@ function WaysIn({
           Who&apos;s writing?
         </p>
       )}
+      {/* "Forget me" found the kid's sign-in had run out: this device still
+          knows them, so they sign in again first. The sheet's heading, where
+          the keyboard starts, is described by it. */}
+      {known.length > 0 && start === "forget-again" && (
+        <p id="signin-forget-again" className="paper-signin__again">Tap your name, then press Forget me again.</p>
+      )}
       {/* Kids whose family is paused: their names and why, in one box, with
           nothing to press. The box is here from the start, so a screen
           reader says the line when it comes. */}
@@ -1144,7 +1154,7 @@ function WaysIn({
 }
 
 // `start`: "slip" opens it on a kid's first step (Write's way back in)
-function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?: () => void }) {
+function Login({ show, start, onHide }: { show: boolean; start?: LoginStart; onHide?: () => void }) {
   // dispatch for react redux
   const dispatch = useDispatch<AppDispatch>();
 
@@ -1299,7 +1309,7 @@ function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?
             <path d="M4 4 L14 14 M14 4 L4 14" />
           </svg>
         </button>
-        <h2 id="signin-title" tabIndex={-1}>
+        <h2 id="signin-title" tabIndex={-1} aria-describedby={start === "forget-again" ? "signin-forget-again" : undefined}>
           Hi! Ready to write?
         </h2>
         <p>Sign in to save your Show sentences and get them into the gallery.</p>

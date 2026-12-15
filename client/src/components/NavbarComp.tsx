@@ -15,7 +15,9 @@ import { OpenLoginContext } from "./loginPopup";
 import useReviewCount from "./useReviewCount";
 import usePhoneBar from "./usePhoneBar";
 import type { AppDispatch, RootState } from "../reducers/types";
+import { isAxiosError } from "axios";
 import { forgetDevice } from "../api";
+import type { LoginStart } from "../pages/Login";
 import { logoutUser } from "../actions/user";
 import { clearAllSentences } from "../actions/usersentences";
 
@@ -464,9 +466,9 @@ function NavbarComp() {
 
   // Function to handle showing the login modal (the same function between
   // draws, so OpenLogin's effect runs once)
-  const [loginStart, setLoginStart] = useState<"slip" | undefined>(undefined);
+  const [loginStart, setLoginStart] = useState<LoginStart | undefined>(undefined);
   const handleShowLoginModal = useCallback((start?: unknown) => {
-    setLoginStart(start === "slip" ? "slip" : undefined);
+    setLoginStart(start === "slip" || start === "forget-again" ? start : undefined);
     setShowLoginModal(true);
     // Not "You're logged out." over the pop-up's own name
     setJustLeft(false);
@@ -504,21 +506,28 @@ function NavbarComp() {
   };
   // "Let someone else write": back to "Who's writing?"
   const someoneElse = () => leave(() => dispatch(logoutUser()), handleShowLoginModal);
-  // "Forget me on this computer", once the kid said yes
-  const forgetMe = () =>
-    leave(
+  // "Forget me on this computer", once the kid said yes. If their sign-in
+  // has run out, the server can't tell who to forget: they're signed out
+  // here, and "Who's writing?" says to tap their name, then forget again.
+  const forgetMe = () => {
+    let ranOut = false;
+    return leave(
       async () => {
         try {
           await forgetDevice();
-        } catch {
-          return false;
+        } catch (error) {
+          if (!isAxiosError(error) || error.response?.status !== 401) return false;
+          ranOut = true;
+          dispatch({ type: "LOGOUT" });
+          return true;
         }
         if (user.id) forgetDrafts(user.id);
         dispatch({ type: "LOGOUT" });
         return true;
       },
-      () => setJustLeft(true)
+      () => (ranOut ? handleShowLoginModal("forget-again") : setJustLeft(true))
     );
+  };
 
   // On a phone the main links are a bar along the bottom of the screen. It
   // steps aside on the Write page, where the keyboard needs the room (the

@@ -1681,6 +1681,34 @@ describe("a kid's account menu", () => {
     expect(said.some((line) => line.startsWith("You were logged out"))).toBe(false);
   });
 
+  // The kid's sign-in ran out on this device, which still knows them: they
+  // tap their name to sign in again, then forget (tasks/review-small-fixes-plan.md, PR 6)
+  it("\"Forget me\" after the sign-in ran out opens \"Who's writing?\" and says what to do", async () => {
+    window.localStorage.setItem("showme.draft:kid-1:day3", "Half a thought");
+    const { store } = renderKid((asked) =>
+      asked === "/auth/device/forget"
+        ? 401
+        : asked === "/auth/device"
+          ? { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: false }] } }
+          : undefined
+    );
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: "Forget me on this computer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Forget me" }));
+
+    await waitFor(() => expect(store.getState().user).toEqual({}));
+    // The sheet's heading takes the keyboard, as it always does, and says
+    // what to do; the line sits by "Who's writing?" and the kid's name
+    await screen.findByText("Who's writing?");
+    const heading = screen.getByRole("heading", { name: "Hi! Ready to write?" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveAccessibleDescription("Tap your name, then press Forget me again.");
+    expect(screen.getByRole("button", { name: /Brave Otter/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // Not forgotten yet: their unsaved words stay until they are
+    expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBe("Half a thought");
+  });
+
   it.each<[string, string, string[]]>([
     ["Let someone else write", "/Logout", ["Let someone else write"]],
     ["Forget me", "/auth/device/forget", ["Forget me on this computer", "Forget me"]],
