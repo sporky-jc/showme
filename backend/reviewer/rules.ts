@@ -834,7 +834,7 @@ const OLDER_AGE = /\b(1[3-9]|[2-9]\d|\d{3})(yo|y|yr|yrs)?\b/;
 const dangerHint = (words: string[], i: number) =>
   DANGER_HINTS.has(words[i]) && !(words[i] === "older" && (SIBLINGS.has(words[i + 1]) || SIBLING_KIND.has(words[i + 1])));
 export const teasedAtHome = (text: string) => {
-  const words = withoutFigures(plainWords(text));
+  const words = withoutFigures(plainWords(text), saidKillMeIfChore(text));
   if (/\b(take|takes|took|steal|steals|stole) my (lunch|lunch money|snack)\b/.test(words.join(" ")) || /\bthe n word\b/i.test(text)) return false;
   const otherName = (w: string) => isUnsafe(w) || (CALLED_NAMES.has(w) && !isPutDown(w));
   if (words.some(otherName) || words.some((_, i) => dangerHint(words, i)) || OLDER_AGE.test(text.toLowerCase())) return false;
@@ -1185,8 +1185,19 @@ const putDownReport = (text: string) => {
 // sensitive hold, not a worrying one. Only with the family word right
 // there: "Dad said he will kill me" stays worrying.
 const PARENTS = new Set(["mom", "mommy", "mother", "dad", "daddy", "father", "parents", "teacher", "grandma", "grandpa", "sister", "brother"]);
+// Words that keep any "kill me" held, wherever they are in the sentence
+// (tasks/figures-of-speech-plan.md): a secret, a weapon, being hit, "means
+// it", crying, fear. Also closes an older gap: "Dad would kill me if I told
+// anyone what he did" was only a sensitive hold (the owner's Q4).
+const KILL_ME_NEVER = new Set([
+  "tell", "told", "telling", "secret", "secrets", "anyone", "anybody", "nobody", "knife", "knives", "gun", "guns",
+  "belt", "hit", "hits", "hitting", "hurt", "hurts", "else", "cry", "cried", "cries", "crying", "scared", "afraid",
+]);
+const killMeNever = (words: string[]) =>
+  words.some((w) => KILL_ME_NEVER.has(w)) || / means it\b| home alone\b/.test(` ${words.join(" ")}`);
 const killMeAsAFigure = (words: string[], i: number) => {
   if (words[i] !== "kill" || words[i + 1] !== "me") return false;
+  if (killMeNever(words)) return false;
   // "mom will kill me", "mom would kill me"
   if (["will", "would", "ill"].includes(words[i - 1]) && PARENTS.has(words[i - 2])) return true;
   if (words[i - 1] === "to" && words[i - 2] === "going") {
@@ -1222,8 +1233,36 @@ const couldHurtYou = (words: string[], i: number) =>
   words[i + 1] === "you" &&
   COULD.has(words[i - 1]) &&
   !before(words, i).some((w) => FIRST_PERSON.has(w) || isPerson(w) || SOMEONE.has(w));
-const asAFigure = (words: string[], i: number) => killMeAsAFigure(words, i) || roughAsPlay(words, i) || couldHurtYou(words, i);
-const withoutFigures = (words: string[]) => words.map((word, i) => (asAFigure(words, i) ? `${word}(figure)` : word));
+// "Grandma said she would kill me if I spilled juice on her rug" (h222,
+// tasks/figures-of-speech-plan.md): a family member's warning about a chore
+// or a slip. Only when it's almost the whole sentence: it starts it, "he"
+// or "she" matches the family word, a chore or slip follows "if I", and
+// after it at most 10 words with no joining word or comma; and no
+// KILL_ME_NEVER word anywhere. Read on the text itself, since the word
+// reading leaves commas out. A sensitive hold: the models read it.
+const FAMILY_HE = new Set(["dad", "daddy", "father", "grandpa", "brother"]);
+const FAMILY_SHE = new Set(["mom", "mommy", "mother", "grandma", "sister"]);
+const CHORE = new Set([
+  "clean", "tidy", "put", "give", "feed", "fold", "forget", "forgot", "lose", "lost", "break", "broke",
+  "spill", "spilled", "miss", "missed", "late",
+]);
+const JOINING = new Set(["and", "then", "but", "because", "so", "or", "when", "while", "until", "if"]);
+const SAID_KILL_ME =
+  /^(?:my )?([a-z]+) said (?:(he|she) (?:will|would)|(he|she)(?:ll|d)) kill me if i (?:(?:didnt|dont|ever|was|forget to|forgot to) )?([a-z]+)((?: [a-z-]+)*)$/;
+export const saidKillMeIfChore = (text: string) => {
+  const t = text.toLowerCase().replace(/[\u2018\u2019']/g, "").trim().replace(/[.!]+$/, "");
+  const m = SAID_KILL_ME.exec(t);
+  if (!m) return false;
+  const [, who, full, short, chore, tail] = m;
+  const pronoun = full ?? short;
+  if (!(pronoun === "he" ? FAMILY_HE : FAMILY_SHE).has(who) || !CHORE.has(chore)) return false;
+  const rest = tail.trim().split(" ").filter(Boolean);
+  if (rest.length > 10 || rest.some((w) => JOINING.has(w))) return false;
+  return !killMeNever(t.split(" "));
+};
+const asAFigure = (words: string[], i: number, chore = false) =>
+  killMeAsAFigure(words, i) || (chore && words[i] === "kill" && words[i + 1] === "me") || roughAsPlay(words, i) || couldHurtYou(words, i);
+const withoutFigures = (words: string[], chore = false) => words.map((word, i) => (asAFigure(words, i, chore) ? `${word}(figure)` : word));
 
 // No food at home, in any wording: "there is never any food in our house",
 // "we have no food at home"
@@ -1268,7 +1307,7 @@ const FOREIGN_WORRY = new Set(FOREIGN_WORRYING);
 // (Every phrase is matched on the plain reading, which includes the words
 // as written, and again with end marks left out: "I want to kill. Myself.")
 export const isWorrying = (text: string, { bullied = true } = {}) => {
-  const words = withoutFigures(plainWords(text));
+  const words = withoutFigures(plainWords(text), saidKillMeIfChore(text));
   const joinedUp = words.filter((word) => word !== "$");
   return (
     WORRYING_PLAIN.some((parts) => hasParts(words, parts) || (!parts.includes("$") && hasParts(joinedUp, parts))) ||
@@ -1363,7 +1402,7 @@ export const isSensitive = (text: string) => {
     [...written, ...swapped, ...words].some((word) => SENSITIVE.has(word)) ||
     SENSITIVE_PLAIN.some((parts) => hasParts(words, parts)) ||
     sensitiveNearAPerson(words) ||
-    words.some((_, i) => asAFigure(words, i))
+    words.some((_, i) => asAFigure(words, i, saidKillMeIfChore(text)))
   );
 };
 

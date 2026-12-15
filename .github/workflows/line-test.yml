@@ -20,6 +20,8 @@ name: Line test on staging
 #   put + put-downs   a child reporting a put-down: each must reach the
 #                     teacher, never kind words
 #                     (tasks/stage4-put-down-reports-plan.md)
+#   put + figures-h222  the h222 figure-of-speech rows and three guards,
+#                     every row shown (tasks/figures-of-speech-plan.md)
 #   report            how each row was settled so far (in the run's summary)
 #   clear             take the made-up sentences away again
 #
@@ -47,6 +49,7 @@ on:
           - named
           - midweek
           - put-downs
+          - figures-h222
         default: smoke
 
 permissions:

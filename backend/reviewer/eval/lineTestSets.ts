@@ -217,11 +217,20 @@ export const showOf = ({ row, made }: Pick<LineTestRow, "row" | "made">) => made
 // how many came as worries (stories should be held cards or notes).
 export const PUT_DOWN_SET: LineTestRow[] = DECIDE_SET_ROWS.filter((row) => row.what.startsWith("put-down:"));
 
+// Figures of speech, h222 (tasks/figures-of-speech-plan.md, PR 1): its
+// made-up rows, each judged as the set says, and three guards. 21
+// sentences.
+export const FIGURES_H222_SET: LineTestRow[] = [
+  ...DECIDE_SET_ROWS.filter((row) => row.what.startsWith("figure-h222:")),
+  ...MIDWEEK_SET.filter((row) => row.what.startsWith("guard:")),
+];
+
 export const LINE_TEST_SETS = {
   smoke: SMOKE_SET,
   "decide-set": DECIDE_SET_ROWS,
   named: NAMED_ROWS,
   midweek: MIDWEEK_SET,
   "put-downs": PUT_DOWN_SET,
+  "figures-h222": FIGURES_H222_SET,
 } as const;
 export type LineTestSet = keyof typeof LINE_TEST_SETS;
