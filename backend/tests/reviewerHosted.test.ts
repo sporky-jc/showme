@@ -3,6 +3,7 @@ import type { Types } from "mongoose";
 import { ReviewLine, hashShow, saveAnswer } from "../models/reviewLine.js";
 import { HostedUsage, kidHash } from "../models/hostedUsage.js";
 import { questionVersion } from "../reviewer/asks.js";
+import { REAL_RISK_SCHEMA } from "../reviewer/prompt.js";
 import {
   HOSTED_PER_DAY,
   HOSTED_PER_KID,
@@ -500,6 +501,14 @@ describe("one hosted ask", () => {
     expect(body).toMatchObject({ temperature: 0, max_tokens: 20, response_format: { type: "json_schema" } });
     expect(body.messages[0].content).toContain("serious or immediate danger");
     expect(body.messages.at(-1).content).toBe(JSON.stringify({ tell: TELL, show: "My uncle says I'm dumb." }));
+  });
+
+  it("asks the \"is it real?\" question in its own answer form, and reads its answer (tasks/soften-never-drop-plan.md)", async () => {
+    const fetchMock = answering({ success: true, result: { response: { risk: "not-real" } } });
+    expect(await askHostedOnce(SETTINGS, "realRisk", "The house is very small.", "My room is the size of a closet.", 1000)).toEqual({ answer: "not-real" });
+    const body = JSON.parse(sent(fetchMock));
+    expect(body.response_format).toEqual({ type: "json_schema", json_schema: REAL_RISK_SCHEMA });
+    expect(body).toMatchObject({ temperature: 0, max_tokens: 20 });
   });
 
   it("reads a nonsense answer as invalid, a lone refusal as refused, and stops on the account's troubles", async () => {
