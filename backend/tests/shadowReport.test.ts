@@ -218,7 +218,7 @@ describe("formatReport", () => {
 
   it("is told by the script whether to show the words", () => {
     const script = readFileSync(fileURLToPath(new URL("../scripts/shadow-report.ts", import.meta.url)), "utf8");
-    expect(script).toMatch(/formatReport\([^)]*words: wordsShown\(\)/);
+    expect(script).toMatch(/formatReport\(compareDecisions\(rows\), \{ database, leftOut, words: wordsShown\(\) \}\)/);
   });
 
   it("says so when there is nothing to compare", () => {
