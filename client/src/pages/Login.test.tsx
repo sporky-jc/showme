@@ -352,7 +352,6 @@ describe("Login, with the classCodes feature on", () => {
 
   it("tells someone under 18 to ask a grown-up, never shows Google, and says the same for a day", async () => {
     const { requests } = renderWays();
-    const stored = () => JSON.stringify({ ...window.localStorage });
 
     await answerYear(String(thisYear - 10));
 
@@ -360,8 +359,11 @@ describe("Login, with the classCodes feature on", () => {
     expect(google.accounts.id.initialize).not.toHaveBeenCalled();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     // Nothing typed is stored or sent: only when to stop saying it
-    expect(stored()).not.toContain(String(thisYear - 10));
+    // (the timestamp's digits can hold the year by chance, so look for it as its own word)
+    const typedYear = new RegExp(`\\b${thisYear - 10}\\b`);
+    expect(Object.values({ ...window.localStorage }).filter((v) => typedYear.test(v))).toEqual([]);
     expect(Object.keys({ ...window.localStorage })).toEqual(["showme.askAGrownUpUntil"]);
+    expect(window.localStorage.getItem("showme.askAGrownUpUntil")).toMatch(/^\d+$/);
     const until = Number(window.localStorage.getItem("showme.askAGrownUpUntil"));
     expect(until - Date.now()).toBeGreaterThan(23.9 * 60 * 60 * 1000);
     expect(until - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);

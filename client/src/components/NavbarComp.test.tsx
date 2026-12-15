@@ -360,6 +360,102 @@ describe("the phone's bar", () => {
   });
 });
 
+// On a phone the main links are the bar at the screen's foot, so in the page
+// they come after it: Tab and a screen reader go top bar, page, then bar
+describe("the phone's Tab order", () => {
+  let phone = true;
+  let changed: () => void = () => {};
+  let watched: Element[] = [];
+
+  beforeEach(() => {
+    phone = true;
+    watched = [];
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() {
+        return phone && query.includes("max-width: 767.98px");
+      },
+      addEventListener: (_: string, listener: () => void) => {
+        if (query.includes("max-width: 767.98px")) changed = listener;
+      },
+      removeEventListener: () => {},
+    }));
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(element: Element) {
+          watched.push(element);
+        }
+        disconnect() {}
+      }
+    );
+  });
+
+  const nav = () => screen.getByRole("navigation", { name: "Main" });
+  const turn = (toPhone: boolean) => {
+    phone = toPhone;
+    act(() => changed());
+  };
+  const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it("puts the bar after the page on a phone", () => {
+    renderNav("/Gallery", maya);
+    expect(screen.getByRole("banner")).not.toContainElement(nav());
+    expect(after(screen.getByRole("main"), nav())).toBe(true);
+    expect(after(screen.getByRole("button", { name: "Account: Maya Rivera" }), screen.getByRole("main"))).toBe(true);
+  });
+
+  it("keeps it in the top bar on a wide screen, as before", () => {
+    phone = false;
+    renderNav("/Gallery", maya);
+    expect(screen.getByRole("banner")).toContainElement(nav());
+  });
+
+  it("moves it when the window crosses the phone's edge, keeping the keyboard on the same link", () => {
+    phone = false;
+    renderNav("/Gallery", maya);
+    act(() => within(nav()).getByRole("link", { name: "My sentences" }).focus());
+
+    turn(true);
+    expect(screen.getByRole("banner")).not.toContainElement(nav());
+    expect(within(nav()).getByRole("link", { name: "My sentences" })).toHaveFocus();
+
+    turn(false);
+    expect(screen.getByRole("banner")).toContainElement(nav());
+    expect(within(nav()).getByRole("link", { name: "My sentences" })).toHaveFocus();
+  });
+
+  it("leaves the keyboard alone when a move finds it elsewhere", () => {
+    phone = false;
+    renderNav("/Gallery", maya);
+    const account = screen.getByRole("button", { name: "Account: Maya Rivera" });
+    act(() => account.focus());
+
+    turn(true);
+    expect(account).toHaveFocus();
+  });
+
+  it("measures the bar where it's drawn now", () => {
+    phone = false;
+    renderNav("/Gallery", maya);
+    turn(true);
+    expect(watched.at(-1)).toBe(nav());
+  });
+
+  // (A teacher's Teacher link goes with the session; the others stay as a
+  // visitor's links)
+  it("sends the keyboard to Sign in when a bar link had it and went with the session", async () => {
+    const { store } = renderNav("/MySentences", { ...maya, isAdmin: true });
+    within(nav()).getByRole("link", { name: /Teacher/ }).focus();
+    act(() => {
+      store.dispatch({ type: "LOGOUT" });
+    });
+
+    await waitFor(() =>
+      expect(within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })).toHaveFocus()
+    );
+  });
+});
+
 // A keyboard user can jump past the top bar's links (WCAG 2.4.1)
 describe("the Skip the menu link", () => {
   it("is the first link, and a press moves the keyboard to the page without changing the address", async () => {

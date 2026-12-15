@@ -27,6 +27,10 @@ run-name: Hurt-split check (${{ inputs.account || 'test' }}, ${{ inputs.part || 
 #   (tasks/line-test-account-plan.md). The tagger measure and the sense-set
 #   judge fall back to it only if the sense keys are missing: if they ever
 #   are, don't run this on test the same day.
+#   The soften check (ask-hosted-soften.yml) also asks the test account,
+#   one part a UTC day: it refuses on a day this check asked test, but this
+#   guard can't see it, so don't run this on test on a UTC day it asked
+#   (tasks/soften-never-drop-plan.md).
 #
 # Once a month it runs by itself on the test account, both parts
 # (tasks/model-change-checklist-plan.md, Part 2). A run that misses a bar
@@ -145,8 +149,11 @@ jobs:
             fi
           fi
 
+      # Keeps no token on disk: nothing after it runs git
       - name: Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set Up Node.js
         uses: actions/setup-node@v7
@@ -157,6 +164,11 @@ jobs:
 
       - name: Install Dependencies
         run: npm ci --prefix backend
+
+      # Writes backend/lib, with no keys: the ask steps run that, so nothing
+      # is fetched from npm while the keys are set
+      - name: Build
+        run: npm run build --prefix backend
 
       # Each account's keys only in its own step
       - name: Ask (sense account)
@@ -169,7 +181,7 @@ jobs:
           CLOUDFLARE_SENSE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
           CLOUDFLARE_SENSE_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_AI_TOKEN }}
           HURT_SPLIT_ACCOUNT: sense
-        run: npx tsx scripts/ask-hosted-split.ts "$PART"
+        run: node lib/scripts/ask-hosted-split.js "$PART"
 
       - name: Ask (test account)
         if: ${{ env.ACCOUNT == 'test' }}
@@ -181,7 +193,7 @@ jobs:
           CLOUDFLARE_TEST_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
           CLOUDFLARE_TEST_AI_TOKEN: ${{ secrets.CLOUDFLARE_TEST_AI_TOKEN }}
           HURT_SPLIT_ACCOUNT: test
-        run: npx tsx scripts/ask-hosted-split.ts "$PART"
+        run: node lib/scripts/ask-hosted-split.js "$PART"
 
   # Only after a monthly run: open or update the issue if it didn't pass,
   # close it when it does. Its own job: the right to write issues never
