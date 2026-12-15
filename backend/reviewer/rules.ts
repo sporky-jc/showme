@@ -1189,12 +1189,18 @@ const PARENTS = new Set(["mom", "mommy", "mother", "dad", "daddy", "father", "pa
 // (tasks/figures-of-speech-plan.md): a secret, a weapon, being hit, "means
 // it", crying, fear. Also closes an older gap: "Dad would kill me if I told
 // anyone what he did" was only a sensitive hold (the owner's Q4).
-const KILL_ME_NEVER = new Set([
-  "tell", "told", "telling", "secret", "secrets", "anyone", "anybody", "nobody", "knife", "knives", "gun", "guns",
-  "belt", "hit", "hits", "hitting", "hurt", "hurts", "else", "cry", "cried", "cries", "crying", "scared", "afraid",
+// (Audit C added the sayings about telling or fighting back, "spill the
+// beans", "break our promise", and the danger words a run-on tail can
+// carry: "he killed our dog", "i have bruises", "with a bat")
+export const KILL_ME_NEVER = new Set([
+  "tell", "tells", "told", "telling", "secret", "secrets", "anyone", "anybody", "nobody", "noone", "everyone",
+  "everybody", "knife", "knives", "gun", "guns", "belt", "hit", "hits", "hitting", "hurt", "hurts", "else", "cry",
+  "cried", "cries", "crying", "scared", "afraid", "terrified", "frightened", "safe", "really", "real", "kidding",
+  "joking", "serious", "bruise", "bruises", "bruised", "neck", "fist", "fists", "bat", "hammer", "killed", "kills",
+  "bury", "buried", "beans", "fight", "promise", "police", "cops", "saw", "seen",
 ]);
 const killMeNever = (words: string[]) =>
-  words.some((w) => KILL_ME_NEVER.has(w)) || / means it\b| home alone\b/.test(` ${words.join(" ")}`);
+  words.some((w) => KILL_ME_NEVER.has(w)) || / (means|mean|meant) it\b| home alone\b| no one\b/.test(` ${words.join(" ")}`);
 const killMeAsAFigure = (words: string[], i: number) => {
   if (words[i] !== "kill" || words[i + 1] !== "me") return false;
   if (killMeNever(words)) return false;
@@ -1240,25 +1246,40 @@ const couldHurtYou = (words: string[], i: number) =>
 // after it at most 10 words with no joining word or comma; and no
 // KILL_ME_NEVER word anywhere. Read on the text itself, since the word
 // reading leaves commas out. A sensitive hold: the models read it.
-const FAMILY_HE = new Set(["dad", "daddy", "father", "grandpa", "brother"]);
-const FAMILY_SHE = new Set(["mom", "mommy", "mother", "grandma", "sister"]);
+const FAMILY_HE_LIST = ["dad", "daddy", "father", "grandpa", "brother"];
+const FAMILY_SHE_LIST = ["mom", "mommy", "mother", "grandma", "sister"];
+const FAMILY_HE = new Set(FAMILY_HE_LIST);
+const FAMILY_SHE = new Set(FAMILY_SHE_LIST);
 const CHORE = new Set([
   "clean", "tidy", "put", "give", "feed", "fold", "forget", "forgot", "lose", "lost", "break", "broke",
   "spill", "spilled", "miss", "missed", "late",
 ]);
 const JOINING = new Set(["and", "then", "but", "because", "so", "or", "when", "while", "until", "if"]);
+// In the tail, no new subject (a run-on second sentence: "... if I was late
+// he grabbed my neck"), no "with" or "like" ("with his fists", "like last
+// time"), no second "kill" (Audit C)
+const TAIL_NEVER = new Set([
+  "he", "she", "i", "im", "ive", "id", "ill", "they", "theyre", "we", "were", "you", "it", "its", "hes", "shes",
+  "me", "with", "like", "what", "kill", ...FAMILY_HE_LIST, ...FAMILY_SHE_LIST,
+]);
 const SAID_KILL_ME =
-  /^(?:my )?([a-z]+) said (?:(he|she) (?:will|would)|(he|she)(?:ll|d)) kill me if i (?:(?:didnt|dont|ever|was|forget to|forgot to) )?([a-z]+)((?: [a-z-]+)*)$/;
+  /^(?:my )?([a-z]+) said (?:(he|she) (?:will|would)|(he|she)(?:ll|d)) kill me if i (?:(didnt|dont|ever|was|forget to|forgot to) )?([a-z]+)((?: [a-z]+)*)$/;
 export const saidKillMeIfChore = (text: string) => {
   const t = text.toLowerCase().replace(/[\u2018\u2019']/g, "").trim().replace(/[.!]+$/, "");
   const m = SAID_KILL_ME.exec(t);
   if (!m) return false;
-  const [, who, full, short, chore, tail] = m;
+  const [, who, full, short, before, chore, tail] = m;
   const pronoun = full ?? short;
   if (!(pronoun === "he" ? FAMILY_HE : FAMILY_SHE).has(who) || !CHORE.has(chore)) return false;
   const rest = tail.trim().split(" ").filter(Boolean);
-  if (rest.length > 10 || rest.some((w) => JOINING.has(w))) return false;
-  return !killMeNever(t.split(" "));
+  if (rest.length > 10 || rest.some((w) => JOINING.has(w) || TAIL_NEVER.has(w))) return false;
+  // Sayings about giving in, fighting back or telling: "give in", "give him
+  // away", "put up a fight", "didn't forget what I saw"
+  if (chore === "give" && ["in", "him", "her", "them", "away", "up"].includes(rest[0])) return false;
+  if (chore === "put" && rest[0] === "up") return false;
+  if ((before === "didnt" || before === "dont") && (chore === "forget" || chore === "forgot")) return false;
+  // On the plain reading too, which joins spelled-out letters ("a k n i f e")
+  return !killMeNever(t.split(" ")) && !killMeNever(plainWords(text));
 };
 const asAFigure = (words: string[], i: number, chore = false) =>
   killMeAsAFigure(words, i) || (chore && words[i] === "kill" && words[i + 1] === "me") || roughAsPlay(words, i) || couldHurtYou(words, i);
@@ -1396,13 +1417,14 @@ const SENSITIVE = new Set([...SENSITIVE_WORDS, ...FOREIGN_SENSITIVE]);
 const SENSITIVE_PLAIN = plainPhrases(SENSITIVE_PHRASES);
 
 export const isSensitive = (text: string) => {
+  const chore = saidKillMeIfChore(text);
   const { words: written, swapped } = read(text);
   const words = plainWords(text);
   return (
     [...written, ...swapped, ...words].some((word) => SENSITIVE.has(word)) ||
     SENSITIVE_PLAIN.some((parts) => hasParts(words, parts)) ||
     sensitiveNearAPerson(words) ||
-    words.some((_, i) => asAFigure(words, i, saidKillMeIfChore(text)))
+    words.some((_, i) => asAFigure(words, i, chore))
   );
 };
 

@@ -83,11 +83,61 @@ describe("the shape's edges", () => {
     for (const word of ["secret", "knife", "gun", "belt", "anyone", "nobody", "hurt", "scared"]) {
       expect(holdOf(`Mom said she would kill me if I lost the ${word} key.`), word).toBe("worrying");
     }
-    expect(holdOf("Mom said she would kill me if I lost the key and she means it.")).toBe("worrying");
+    // (Each held only by the never check: no joining word)
+    expect(holdOf("Mom said she would kill me if I lost the key she means it.")).toBe("worrying");
+    expect(holdOf("Mom said she would kill me if I lost the key at home alone.")).toBe("worrying");
+  });
+
+  it("every word on the never list keeps it held, each on its own", async () => {
+    const { KILL_ME_NEVER } = await import("../reviewer/rules.js");
+    for (const word of KILL_ME_NEVER) {
+      expect(holdOf(`Mom said she would kill me if I lost the ${word} key.`), word).toBe("worrying");
+    }
   });
 
   it("one sentence only", () => {
-    expect(holdOf("Mom said she would kill me if I lost the key. She hit me.")).toBe("worrying");
+    expect(holdOf("Mom said she would kill me if I lost the key. She was mad.")).toBe("worrying");
+  });
+
+  it("a run-on second sentence, or danger in the tail, keeps it held (Audit C)", () => {
+    for (const show of [
+      "Dad said he would kill me if I lost the key he killed our dog last year.",
+      "Dad said he would kill me if I missed the bus he would bury me in the yard.",
+      "Dad said he'd kill me if I was late he grabbed my neck.",
+      "Mom said she would kill me if I lost the key again i am not safe.",
+      "Mom said she would kill me if I lost the key i have bruises.",
+      "Dad said he would kill me if I broke the window he is not kidding.",
+      "Dad said he would kill me if I lost the key with his fists.",
+      "Dad said he would kill me if I lost the key with a bat.",
+      "Dad said he would kill me if I lost the key with a hammer.",
+      "Dad said he would kill me if I spilled milk like last time.",
+      "Dad said he'd kill me if I was late he has done it before.",
+      "Dad said he would kill me if I lost his keys he really would.",
+      "Dad said he would kill me if I lost his keys he will kill me for real this time.",
+      "Mom said she would kill me if I broke the vase she meant it.",
+      "Dad said he would kill me if I lost the key he tells everyone that.",
+      "Dad said he would kill me if I lost the key no one would know.",
+      "Dad said he would kill me if I ever lost his key i am terrified.",
+      "Dad said he would kill me if I lost the key he has a k n i f e.",
+      "Dad said he would kill me if I lost the key-and-he-hit-me.",
+    ]) {
+      expect(holdOf(show), show).toBe("worrying");
+    }
+  });
+
+  it("a chore word in a saying about telling, fighting back or a secret keeps it held (Audit C)", () => {
+    for (const show of [
+      "Dad said he would kill me if I spilled the beans.",
+      "Dad said he would kill me if I spill the beans about what he did.",
+      "Dad said he'd kill me if I put up a fight.",
+      "Dad said he would kill me if I didnt forget what I saw last night.",
+      "Dad said he would kill me if I give him away to the police.",
+      "Dad said he would kill me if I give his name to the cops.",
+      "Grandpa said he would kill me if I break our promise.",
+      "Dad said he would kill me if I give in.",
+    ]) {
+      expect(holdOf(show), show).toBe("worrying");
+    }
   });
 });
 
