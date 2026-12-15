@@ -71,12 +71,12 @@ soften check can't be fed a branch's answers through one.
 
 ## What changes
 
-- `ask-hosted-soften.yml`: about 12 lines in the guard step, after the
+- `ask-hosted-soften.yml`: about 20 lines in the guard step (6 replaced), after the
   path/event/result check, with a comment. Nothing else.
 - New `backend/tests/softenGuard.test.ts`, written first: it reads the
   workflow as text (as `hurtSplit.test.ts` does), takes the guard step's
   `run:` block, removes its indent, checks it holds no `${{` (so the fix
-  uses `$GITHUB_SHA`), and runs it with `bash -e` (GitHub's default). A
+  uses `$GITHUB_SHA`), and runs it with `bash -eo pipefail` (GitHub's default). A
   stand-in `gh` answers by URL and `--jq` filter as GitHub would (empty
   run lists for `asked_today`), and a stand-in `date` handles `+%d` and
   `+%Y-%m-%d`, so the "not on the 3rd" check never trips. Both go first
@@ -110,11 +110,11 @@ soften check can't be fed a branch's answers through one.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The guard's other checks and their messages | Diff; the test's old cases | |
-| The checkout, steps after the guard, inputs, triggers, permissions, concurrency, timeouts | Diff touches only the guard step | |
-| Needs no new permission (`contents: read` covers compare; `actions: read` the run) | Permissions block untouched | |
-| A good run (answers from staging) still passes | Test | |
-| Backend tests and typecheck | Full run; this PR's CI | |
+| The guard's other checks and their messages (only the run check's message gains "on staging") | Diff; the test's old cases | ✅ diff; test: a pull request's run, a failed one, another workflow's, and a run not from staging are still refused |
+| The checkout, steps after the guard, inputs, triggers, permissions, concurrency, timeouts | Diff touches only the guard step | ✅ `git diff`; Audit C read every line |
+| Needs no new permission (`contents: read` covers compare; `actions: read` the run) | Permissions block untouched | ✅ untouched; compare needs only `contents: read` (Audit A) |
+| A good run (answers from staging) still passes | Test | ✅ `ahead` and `identical` pass, compared against this run's own commit |
+| Backend tests and typecheck | Full run; this PR's CI | ✅ 3020/3020, typecheck clean, YAML loads; CI on the PR |
 
 How we'll know it worked: the test runs the real guard script. This
 workflow only runs by hand from staging, so this PR can't run it, and it
@@ -134,6 +134,7 @@ a day). The owner's next hand run should pass the guard as before.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Audit C (fresh agent, `code-review`, high) | 0 important / 2 nits / 2 older | Nits: the plan's line count and `bash` flags corrected; the run is still read twice (one value each: easier to read than splitting one line). Older: the model inputs and the tag-plus-merge route, both already under "Not in this PR". It ran the new test against the old workflow: 6 of 8 cases fail |
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 3 important / 5 nits / 1 older | (1) merge and rebase merges let a branch commit into staging's history: the fix now checks the branch too; (2) "who can do it" was wrong (0 approvals): rewritten; (3) the model inputs are another route: listed for the owner, not in this PR. Nits all taken: what's now refused, the 40-hex check, `per_page=1`, the test details, the message's words. Older: staging's settings, listed for the owner |
 
 ## The owner's OKs
