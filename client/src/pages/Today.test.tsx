@@ -88,7 +88,7 @@ describe("Today", () => {
     expect(await screen.findByText("“Tell 1”")).toBeInTheDocument();
     expect(screen.getByText("Your next Tell")).toBeInTheDocument();
     // A heading, so a screen reader jumping by headings finds the card
-    // (tasks/big-text-fixes-3-plan.md)
+    // (tasks/today-tell-heading-plan.md)
     expect(screen.getByRole("heading", { level: 2, name: "Your next Tell" })).toBeInTheDocument();
     expect(document.querySelector(".paper-today__photo")).toHaveAttribute("src", "/day1.jpg");
   });

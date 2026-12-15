@@ -156,7 +156,8 @@ h3,
   text-transform: uppercase;
 }
 
-/* Today's "Your next Tell" is a heading that looks like a badge */
+/* Today's card badge ("Your next Tell", "All done") is a heading that
+   looks like a badge */
 h2.paper-status {
   margin: 0;
   font-family: inherit;

@@ -21,3 +21,9 @@ The plan, audits and the owner's OK are in `tasks/big-text-fixes-3-plan.md`
   badge, My sentences) are spans and don't change.
 - QA Wolf: the flow "Today leads the student into writing" can't be read
   here; the PR run is the check. The words stay the same.
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+| --- | --- | --- | --- |
+| 1 | C (code and accessibility auditor) | 0 / 2 / 1 | Headings read h1, then the badge, "My sentences", "Films"; the badge is the right heading (the sentence would be long and changing); computed style the same as staging. Nits: the test comment named a plan file not on this branch, fixed; the CSS comment named only one heading, fixed. Older: the badge is uppercase in CSS; Chromium reads "Your next Tell", but a real NVDA or VoiceOver check is still to do. |
