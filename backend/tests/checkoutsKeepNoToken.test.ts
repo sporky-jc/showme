@@ -2,15 +2,33 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// The deploy pipeline and the PR preview: no step after a checkout runs git
-// (the newest-merge checks run before or without one), so checkout keeps no
-// token on disk
-// (tasks/pipeline-checkouts-no-persist-credentials-plan.md)
-const WORKFLOWS = ["test-and-deploy-staging.yml", "qawolf-pr-preview.yml"];
+// Workflows whose later steps hold secrets and never run git, so checkout
+// keeps no token on disk for them to find. The deploy pipeline's newest-merge
+// checks run before or without a checkout. Plans:
+// tasks/checkouts-no-persist-credentials-plan.md,
+// tasks/scheduled-checkouts-no-persist-credentials-plan.md,
+// tasks/pipeline-checkouts-no-persist-credentials-plan.md
+const WORKFLOWS = [
+  "measure-tagger.yml",
+  "judge-sense-sets.yml",
+  "line-test.yml",
+  "class-week.yml",
+  "scribbles-watch.yml",
+  "shadow-report.yml",
+  "measure-reviewer.yml",
+  "seed-staging.yml",
+  "refresh-qawolf-test-pass.yml",
+  "test-and-deploy-staging.yml",
+  "qawolf-pr-preview.yml",
+];
 // How many checkouts in each file fetch only the scripts (none elsewhere)
-const SPARSE: Record<string, number> = { "test-and-deploy-staging.yml": 1, "qawolf-pr-preview.yml": 1 };
+const SPARSE: Record<string, number> = {
+  "refresh-qawolf-test-pass.yml": 1,
+  "test-and-deploy-staging.yml": 1,
+  "qawolf-pr-preview.yml": 1,
+};
 
-describe("pipeline checkouts that keep no token", () => {
+describe("checkouts that keep no token", () => {
   for (const file of WORKFLOWS) {
     it(`${file}: every checkout keeps no token`, () => {
       const text = readFileSync(fileURLToPath(new URL(`../../.github/workflows/${file}`, import.meta.url)), "utf8");
