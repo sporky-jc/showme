@@ -65,9 +65,17 @@ How we'll know it worked after merge:
      that role's home page. The call lives in the lazy page itself, never in
      `client/src/api/index.ts`, so production's bundle has no `/auth/test`.
    - Plain messages in `role="alert"` for: a wrong or expired pass (401);
-     "This tester is still being removed. Tick Start clean and try again." (409); "too many
+     "This tester is still being removed. Check Start clean and try again." (409); "too many
      sign-ins just now, wait a minute" (429, the limit is shared with QA
      Wolf); and "that didn't work, try again" (400 or 500).
+   - From the mockup review (Audit B): the "Start clean" help line is tied
+     to its checkbox (`aria-describedby`); the alert is cleared and set
+     again on each failure, so a second failure is read out too, and the
+     pass box gets `aria-invalid` after a 401; pasting the pass works; the
+     page title is "Tester sign-in"; both buttons use `aria-disabled` while a
+     sign-in is pending, so a double tap sends one request; buttons and the
+     box use the app's own focus rings; the card reuses the sign-in card's
+     existing style rather than a new copy of its shadow color.
    - The pass is never saved: not in local storage, the address bar or a
      cookie. The box uses `autocomplete="one-time-code"` (Safari may offer a
      code from a text message there; that's expected and harmless).
@@ -149,11 +157,12 @@ How we'll know it worked after merge:
 |---|---|---|---|
 | 1 | A (the plan) | 3 / 7 / 2 | I1: a stranger's preview could take the pass, now a warning on the page and in the README, plus an owner check of fork previews. I2: a tester teacher would share QA Wolf's queue and pausing, now no tester teacher. I3: the build check had no control, now it builds both ways and also searches for `/auth/test`, with the call kept in the lazy page. Nits taken: the netlify.toml test (N1), "goes to the home page" (N2), not in `pageRoutes` (N3), print mode dropped (N4), `one-time-code` (N5), messages for 409, 429, 400 and 500 (N6), what testers can't check (N7). Older: the test-login limit is shared with QA Wolf (O1, now a message); QA Wolf's two test teachers share a queue (O2). |
 | 2 | A (the fixes) | 0 / 3 / 0 | I1, I3 and N2–N7 fixed. I2 partly: QA Wolf's test teacher still shares the queue with the testers, now said plainly in the README and the list row reworded. N1 partly: a README line about Netlify's dashboard. New nits taken: the row's wording, plainer words on the page, a note on Safari's code offer. |
+| 1 | B (the mockup) | 0 / 8 / 1 | All AA contrast passes; every target 44px or more. Nits taken into item 2: help text tied to the checkbox, the alert set again on each failure plus `aria-invalid`, "Check" not "Tick", focus rings, paste allowed, page title, busy buttons. B's missing alert: moot if A is picked. Older: the card's coral shadow is a raw color used 4 times already; this page reuses the existing card style. The auditor picks A. |
 
 ## The owner's OKs
 
 - Asked: "Plan tester login", 15 December, in the chat.
 - Plan: "Plan OK, scan OK", 15 December, in the chat. Choices: fork
   previews off (the owner changes Netlify's setting), no tester teacher.
-- Mockup:
+- Mockup: two options (A: one button per tester; B: pick, then one button), https://claude.ai/artifact/Um17L16LCUcShmHdpXuz4f. Owner's pick:
 - Security scan: yes ("scan OK", 15 December).
