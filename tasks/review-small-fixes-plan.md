@@ -155,6 +155,6 @@ Cloudflare tokens (job 1 still holds those); job 1's npm cache is saved after pa
 ## The owner's OKs
 
 - Asked: "Plan the small fixes", 15 December.
-- Plan: (waiting)
-- PR 3's removal choice: (waiting)
-- Security scans on PRs 3, 4, 5: (waiting)
+- Plan: "Plan OK, A, scans OK", 15 December, in the chat.
+- PR 3's removal choice: A.
+- Security scans on PRs 3, 4, 5: yes.

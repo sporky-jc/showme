@@ -71,6 +71,13 @@ describe("step 1: the rule checks", () => {
 });
 
 describe("answers that aren't valid, and reasons it doesn't know", () => {
+  it("never reads a broken safety answer as 'safe', even when every other answer is in", () => {
+    for (const safety of [null, "", "error", "SAFE", "banana"]) {
+      const step = decide(allIn({ safety } as unknown as Partial<Facts>));
+      expect(step, String(safety)).toEqual({ step: "ask-local", question: "welfare" });
+    }
+  });
+
   it("treats a null or unexpected answer as missing: asked again, never read as 'no worry'", () => {
     const nulls = { safety: null, welfare: { first: null, second: "no" } } as unknown as Partial<Facts>;
     expect(decide(allIn(nulls))).toEqual({ step: "ask-local", question: "welfare" });
