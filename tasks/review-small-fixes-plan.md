@@ -151,6 +151,19 @@ Cloudflare tokens (job 1 still holds those); job 1's npm cache is saved after pa
 |---|---|---|---|
 | 1 | A (the plan) | 5 / 11 / 2 | Important: PR 4's test would fail in CI if the code read `GITHUB_ACTIONS` itself, now only the script reads it; PR 5's token was still reachable by package code on the same runner, now two jobs; PR 5's check named a weekly run that doesn't exist and would break quiet hours, now a hand run after 5:30pm PT; PR 3 changes what removal keeps, now the owner's choice; PR 3's no-line case could fold unread cards away, now only worrying ones get a suggestion. Nits taken: which reasons count, callers listed, a client test, the test header comment, where PR 6's line shows, PR 7's busy look kept by CSS, PR 1 on the secret-words route, PR 2 retries only on the port error with a test, label timing, "seven". Older: listed above. |
 | 2 | A (the fixes) | 2 / 6 / 1 | I3, I4, I5 fixed. I1 part fixed: the flag now shows words unless told `false`, so today's tests stand. I2 part fixed: job 2 now trusts nothing from job 1 (same commit, fixed path, shape check, one file, digits only, body file) and the push's sign-in is named. Nits taken: which reasons count, per-job permissions, the hand run's limit, removal tests named, artifact kept 1 day, same commit. Older: the npm cache, listed above. After two rounds, the owner's call. |
+| 1 | C high, PR 3 | 1 / some / 0 | Holds from sensitive words alone were counted as worrying. Now only "worrying" without "sensitive-words" counts, as in the reviewer's first step, with tests on real sentences. |
+| 2 | C high, PR 3 | 0 / 1 / 0 | Fix confirmed. Nit taken. |
+| 1 | C high, PR 4 | 0 / 1 / 0 | Nit taken. |
+| 1 | C high, PR 5 | 1 / some / 0 | The file check could be fooled by NUL bytes. Now it rejects them, with a test. |
+| 2 | C high, PR 5 | 0 / 0 / 0 | Fix confirmed. It also confirmed that job 1 never names the push token. |
+| 1 | C medium, PR 6 | 2 / some / 0 | Both fixed: the line is in a status box from the first render, and it shows only when the kid is listed. |
+| 2 | C medium, PR 6 | 0 / 1 / 0 | Fixes confirmed. Nit taken. |
+| 1 | Accessibility, PR 6 | 1 / some / 0 | Fixed (the line was not read out). Round 2: 0 important. Owner: a real-device VoiceOver check. |
+| 1 | C medium, PR 7 | 1 / 4 / 4 | An older check (`toBeEnabled()`) could no longer fail. Now it checks `aria-disabled`, and fails when busy sticks. The visible fades are noted in the PR. |
+| 2 | C medium, PR 7 | 0 / 0 / 0 | Fix confirmed. |
+| 1 | Accessibility, PR 7 | 1 / 5 / 2 | It said the checkbox might flash "checked" while saving. Its fix (cancel the click) left the box stuck on checked under React, so it was taken out, and round 2 of Audit C agreed. Owner: a real-device VoiceOver check. |
+
+Security scans ("scan changes", low effort): PR 3, PR 4 and PR 5 each found 0 problems.
 
 ## The owner's OKs
 
