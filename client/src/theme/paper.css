@@ -24,6 +24,7 @@
   --paper-action: #ff6b5b;
   --paper-action-shadow: #d94a3b;
   --paper-action-ink: #20304a;
+  --paper-action-glow: #ffb3a8; /* the soft coral shadow under a sign-in card */
 
   /* The brand violet: the logo's "ME" tag and the frame around pictures.
      White on it is 4.4:1, so white text on violet must be big and bold
@@ -6666,4 +6667,120 @@ html.paper-film-open {
   html:has(.paper-privacy) .paper-footer {
     display: none;
   }
+}
+
+/* ---- Tester sign-in (staging and previews only, pages/TesterLogin.tsx) ---- */
+
+/* The sign-in card's look, as a page: no room kept for Scribbles above it */
+.paper-tester {
+  width: min(470px, 100%);
+  margin: 32px auto;
+  /* room at the right and foot for the card's coral shadow */
+  padding: 0 28px 14px 16px;
+  box-sizing: border-box;
+}
+
+.paper-tester__card {
+  background: var(--paper-white);
+  border-radius: 32px;
+  box-shadow: 12px 12px 0 var(--paper-action-glow);
+  padding: 32px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.paper-tester h1 {
+  margin: 0;
+  font-size: 2.1rem;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.paper-tester p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.paper-tester__warning {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--paper-turn-bg);
+  border: 2px solid var(--paper-turn-edge);
+  color: var(--paper-turn-ink);
+  font-weight: 700;
+}
+
+.paper-tester__problem {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--paper-retry-bg);
+  border: 2px solid var(--paper-retry-edge);
+  color: var(--paper-retry-ink);
+  font-weight: 700;
+}
+
+.paper-tester__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.paper-tester__field input {
+  min-height: 48px;
+  box-sizing: border-box;
+  border: 2px solid var(--paper-control-edge);
+  border-radius: 14px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--paper-ink);
+  background: var(--paper-white);
+}
+
+.paper-tester__field input:focus-visible,
+.paper-tester__clean input:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 3px;
+}
+
+.paper-tester__clean {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.paper-tester__clean input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
+.paper-tester__help {
+  color: var(--paper-muted);
+  font-size: 0.9rem;
+}
+
+.paper-tester__clean + .paper-tester__help {
+  margin-top: -10px;
+  padding-left: 36px;
+}
+
+.paper-tester .paper-btn {
+  min-height: 56px;
+}
+
+.paper-tester .paper-tester__other {
+  box-shadow: 0 5px 0 var(--paper-edge), inset 0 0 0 2px var(--paper-control-edge);
+}
+
+/* A press while signing in waits (aria-disabled keeps the keyboard there) */
+.paper-tester .paper-btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
 }

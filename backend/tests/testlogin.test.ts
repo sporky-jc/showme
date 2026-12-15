@@ -419,6 +419,55 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
       expect(res.status).toBe(200);
       expect(await Sentence.countDocuments({ GID: "test-student" })).toBe(1);
     });
+
+    // People testing by hand (the /tester page on staging and previews):
+    // accounts of their own, which no QA Wolf flow uses or wipes
+    describe("the testers", () => {
+      const login = (role: string, fresh?: boolean) => request(app).post("/auth/test").send({ secret: pass(), role, fresh });
+      const cookie = (res: request.Response) => `session=${tokenFromLogin(res)}`;
+      const addKid = async (res: request.Response) => {
+        const family = await request(app).get("/Family").set("Cookie", cookie(res));
+        return request(app).post(`/Family/${family.body[0]._id}/kids`).set("Cookie", cookie(res));
+      };
+
+      it("are a tester parent and a tester student, test accounts named Tester, never teachers", async () => {
+        const parent = await login("tester-parent");
+        const student = await login("tester-student");
+        expect(parent.status).toBe(200);
+        expect(student.status).toBe(200);
+        expect(await Profile.findOne({ id: "test-tester-parent" }).lean()).toMatchObject({ firstName: "Tester", lastName: "Parent", role: "grownUp", isAdmin: false });
+        expect(await Profile.findOne({ id: "test-tester-student" }).lean()).toMatchObject({ firstName: "Tester", lastName: "Student", role: "googleStudent", isAdmin: false });
+        expect(await Profile.countDocuments({ id: /^test-tester-/, isAdmin: true })).toBe(0);
+      });
+
+      it("the tester parent's kids are test kids, and a fresh QA Wolf parent never touches them (or the other way round)", async () => {
+        vi.stubEnv("FEATURES", "classCodes");
+        const tester = await login("tester-parent");
+        const qaWolf = await login("parent");
+        const testerKid = await addKid(tester);
+        const qaWolfKid = await addKid(qaWolf);
+        expect(testerKid.status).toBe(201);
+        expect(qaWolfKid.status).toBe(201);
+        const testerKids = await Profile.find({ role: "kid", id: /^test-kid-/ }).lean();
+        expect(testerKids).toHaveLength(2);
+
+        expect((await login("parent", true)).status).toBe(200);
+        const testerFamily = await Class.findOne({ owner: (await Profile.findOne({ id: "test-tester-parent" }).orFail())._id }).orFail();
+        expect(await Profile.countDocuments({ role: "kid", classId: testerFamily._id })).toBe(1);
+
+        await addKid(await login("parent"));
+        expect((await login("tester-parent", true)).status).toBe(200);
+        expect(await Profile.countDocuments({ role: "kid", classId: testerFamily._id })).toBe(0);
+        const qaWolfFamily = await Class.findOne({ owner: (await Profile.findOne({ id: "test-parent" }).orFail())._id }).orFail();
+        expect(await Profile.countDocuments({ role: "kid", classId: qaWolfFamily._id })).toBe(1);
+      });
+
+      it("a wrong pass says the same for a tester as for anyone", async () => {
+        const res = await request(app).post("/auth/test").send({ secret: pass("w".repeat(64)), role: "tester-parent" });
+        expect(res.status).toBe(401);
+        expect(res.body).toEqual({ message: "Invalid test login secret" });
+      });
+    });
   });
 
   describe("when the door must stay shut", () => {

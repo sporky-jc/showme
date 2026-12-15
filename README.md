@@ -86,6 +86,21 @@ The client's types come from the backend's API contract (`backend/contract/api.t
 
 QA Wolf's flows sign in on staging through a test-only login (`backend/controllers/testLogin.ts`, shut on production). It takes short-lived passes signed with the `TEST_LOGIN_KEY` GitHub secret, which QA Wolf never sees. GitHub keeps a fresh 24-hour pass in QA Wolf's staging environment (the "Refresh QA Wolf's test-login pass" workflow, scheduled hourly but run by GitHub every few hours, and after each staging deploy), and gives each deployment's runs their own. If QA Wolf's sign-in flows fail with "Invalid test login secret", run that workflow from the Actions tab (GitHub also turns scheduled workflows off after 60 days without repository activity; the Actions tab offers to turn it back on). Generate `TEST_LOGIN_KEY` with `openssl rand -hex 32` or similar: at least 32 letters, digits, `_` or `-`.
 
+## Testing by hand
+
+Google won't sign anyone in on a pull request's preview (each preview has a new address), so previews and the staging site have a tester sign-in at `/tester`. Production's build leaves the page out, and production's backend refuses the test login.
+
+1. Copy the pass from QA Wolf: Chi Sandbox workspace, the staging environment's variables, `TEST_LOGIN_SECRET`. It lasts up to 24 hours.
+2. Open `/tester` on the staging site, or on a preview of a change you made yourself. A preview runs that pull request's own code, so never type the pass on a preview of someone else's pull request.
+3. Paste the pass and press "Sign in as tester parent" or "Sign in as tester student". "Start clean" first removes that tester's own sentences and kids.
+
+The repo is public: never put the pass in chat, a pull request, an issue or a commit. Never set `VITE_TESTER_LOGIN` in Netlify's dashboard for all contexts; `client/netlify.toml` turns it on for previews and branch deploys only.
+
+What testers share and can't check:
+
+- QA Wolf's test teacher sees one queue of every test account's sentences, so a QA Wolf run may approve, send back or pause a tester's work partway through a check. Test when QA Wolf isn't running.
+- Scribbles never reviews test accounts' sentences, no refresher opens by itself for a tester, and test kids have no writing limit.
+
 ## Project Status
 
 Project is: _in progress_

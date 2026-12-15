@@ -4,6 +4,8 @@ interface ImportMetaEnv {
   // The app's id for Google's sign-in button. Set in Netlify's environment
   // variables (and in .env for local development), not in the code.
   readonly VITE_GOOGLE_CLIENT_ID: string;
+  // "on" only in builds for previews and the staging site (netlify.toml)
+  readonly VITE_TESTER_LOGIN?: string;
 }
 
 // Cloudflare's "are you a person" widget (turnstileScript.ts): the few
