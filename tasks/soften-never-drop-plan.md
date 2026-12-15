@@ -242,6 +242,9 @@ The held-out set (h101, h155 included) isn't used anywhere.
 - Start: "Plan soften, never drop" (Dec 13).
 - Plan, Q1 (a), Q2 (15 minutes), Q3 (yes), Q4 (a), Q5 (a, once): "Yes all
   recommended" (Dec 13). Each scan still needs the owner's own words.
+- Scan, PR A: "Scan soften PR A, I understand it may take a while and use
+  tokens" (Dec 15). Claude Security "scan changes", low: 0 findings,
+  verified.
 
 ## Progress
 
