@@ -244,3 +244,20 @@ name (Q4).**
   tokens" (Dec 13). Claude Security "scan changes", low: 0 findings,
   verified.
 - Call (b), after the run:
+
+## Outcome (Dec 14-15): dropped
+
+- Live runs: before 49162891106 (old wording), after 49162897782 and a
+  repeat 49199528601 (new wording). The two new-wording runs gave the same
+  answer on every row, so every difference from "before" comes from the
+  wording.
+- The fix worked (the 8 "says it again" rows: 7 sent back and 1 to the big
+  helper; none approved) at no cost to good rows (none sent back).
+- But the gallery answer moved from "unsure" to "yes" on the same rows in
+  both runs, adult-content rows #285, #288, #291 (first model) and #294
+  (second model) among them. That breaks the must-not-change item agreed
+  before the run. No outcome let one into the gallery, but the guard was
+  weaker.
+- The owner: "Close PR 454 and drop this wording" (Dec 15). h108 stays a
+  known miss. A later try would put the action rule somewhere it can't
+  move the gallery answer, with new rows from a fresh writer and new runs.
