@@ -5280,7 +5280,8 @@ summary,
 /* With big text on a narrow phone, "Watch the film" can be taller than the
    picture: then the picture grows to fit it, so no word is cut off. The
    picture, button and words share one grid cell; at normal size it looks
-   just as above. Not in the big view, which keeps its 16:9 screen. */
+   just as above. Not in the big view, which keeps its 16:9 screen.
+   These win over any plain .paper-film__* rule, wherever it is. */
 .paper-film-set:not(.paper-film-set--big) .paper-film {
   display: grid;
   aspect-ratio: auto;

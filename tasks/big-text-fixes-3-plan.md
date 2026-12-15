@@ -55,14 +55,14 @@ All in `client/src/theme/paper.css`.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every film at normal text size | Pixels the same as staging: Films page at 320, 390, 768, 1280px; the refresher pop-up's film; the Welcome film | |
-| A playing film, and the big phone view (both ways round) | A look at 390px: plays, fills the screen, "Back to the page" works | |
-| "The film can't play here" message | A look with the video missing: still on the picture | |
-| Write's sent view at normal size | Pixels the same at 320, 390, 600, 768px | |
-| Write's sent view: what's said and focused | The heading still takes focus after sending (existing test) | |
-| No sideways scroll at 320 and 390px, 100% to 200% | The width check from #460 | |
-| QA Wolf names | No wording changes | |
-| Safari (iPhone, iPad) | Can't be checked here (no WebKit). A look on an iPhone or iPad at Films and the Welcome film before merge, including a film after the phone's own player closes; or the PR says it's unchecked | |
+| Every film at normal text size | Pixels the same as staging: Films page at 320, 390, 768, 1280px; the refresher pop-up's film; the Welcome film | Yes: Films (student, visitor) at 320/390/768/1280 and 150% too; the Welcome film at 320/390/768/1280; the refresher (Audit C). Only 320 at 200% changes: box 137 to 176px, words 10..166, none cut |
+| A playing film, and the big phone view (both ways round) | A look at 390px: plays, fills the screen, "Back to the page" works | Yes: big view pixel-same at 390x800 and 800x390 (390x219, 693x390); playing inline at 1280 the same (Audit C) |
+| "The film can't play here" message | A look with the video missing: still on the picture | Yes: pixel-same at 390/100 and 768/200; at 320/200 the same box, only the other films below grew |
+| Write's sent view at normal size | Pixels the same at 320, 390, 600, 768px | Yes, and 1280; at 200% 600px and up the same. 320/200: words end at 273 (were 440); 390/200: 360 (were 440) |
+| Write's sent view: what's said and focused | The heading still takes focus after sending (existing test) | Yes, in the browser at every size and in the test |
+| No sideways scroll at 320 and 390px, 100% to 200% | The width check from #460 | Yes: page width equals the screen at 320 and 390, 100% to 200% |
+| QA Wolf names | No wording changes | Yes: CSS only |
+| Safari (iPhone, iPad) | Can't be checked here (no WebKit). A look on an iPhone or iPad at Films and the Welcome film before merge, including a film after the phone's own player closes; or the PR says it's unchecked | Not here: the PR asks for it |
 
 ### Tests first
 
@@ -115,6 +115,8 @@ Defaults.
 |---|---|---|---|
 | 1 | A (the plan) | 0 / 7 / 3 | Nits: name the tests, added; no Today snapshot, row reworded; check the QA Wolf Today flow, can't read it, so the PR run is the check and the PR says so; describe the 320/200% film as it looks, done; Write's 10rem had no slack at 320px, now 9rem; Safari can't be checked here, row added; `line-height: inherit` "does nothing": kept, it measured 15.4px without it against 19.2px on staging; two fixes in PR 1, said above. Older: at 320px normal text the film's words wrap to 2 lines over the play circle and touch the right edge; the "can't play" message nearly fills the box at 768/200%; the film after the iPhone's own player (in the Safari row). |
 | 1 | B (the mockup, accessibility auditor) | 0 / 2 / 3 | No break of the list; the film's words fit and its ring goes round the grown box; Write fits at 125% to 200% and the heading keeps focus; Today's headings read h1 then h2s. Nits: at 320/200% the words hide the picture, so it reads as a white card (the "words under the picture" option avoids it, owner's call); the capped Write heading grows to 168% at 320px (as in #460), said in the PR. Older: the film's words cover its focus ring on the right (padding it changes normal-size wrapping, so left); the play circle sits under the words at 200%; the sent heading hides its focus ring. |
+| 1 | C, PR 1 (code review) | 0 / 4 / 2 | Approved. Nits: the film rules are three classes deep, so a later plain `.paper-film__*` rule would lose to them, said in the CSS comment; the tests only check the rule text, as the test file says; Safari unchecked (posters are all 16:9, so at worst a short jump), in the PR; on an iPhone the box drops back to 16:9 when its own player opens, harmless. Older: Write's "My sentences" link runs 7px past the screen at 320/200%; the play circle under the words. |
+| 1 | C, PR 1 (accessibility auditor) | 0 / 2 / 2 | Both goals met, normal size byte-same, focus, names, 44px and order kept. Nits: the words cover the ring's right side at 320/200%, `padding: 10px` would fix it but changes normal-size wrapping at 320, so left (as in B); the capped heading (168%), in the PR. Older: the same "My sentences" link; the sent heading has no ring (normal for a heading focused by script). |
 
 ## Older, for the owner
 
@@ -124,6 +126,8 @@ Defaults.
   text (Audit A).
 - Write's sent heading shows no ring when it takes focus after sending
   (Audit B).
+- Write's sent view: the "My sentences" link runs 7px past the screen at
+  320px with 200% text (Audit C).
 
 ## The owner's OKs
 
