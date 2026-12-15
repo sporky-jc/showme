@@ -76,10 +76,12 @@ describe("a line record as a card's suggestion", () => {
     }
   });
 
-  it("still being read, held for sensitive words alone, or nothing: no worry yet", () => {
+  it("still being read, held for sensitive words alone, name-calling at home or nothing: no worry yet", () => {
     for (const show of [
       "I saw a gun under dads bed.",
       "My dad drinks beer every night and yells.",
+      // Name-calling at home: a teasedAtHome hold, never "worrying"
+      "My brother calls me dumb.",
       "The snow fell softly on the hill.",
     ]) {
       const rules = checkRules("It was scary.", show);
