@@ -249,6 +249,22 @@ describe("carrying out a kid's removal", () => {
     expect(await ReviewLine.countDocuments({ sentence: held._id })).toBe(1);
   });
 
+  // The owner's choice A in tasks/review-small-fixes-plan.md (PR 3)
+  it("keeps a waiting sentence the word check holds as worrying, before any model has read it", async () => {
+    const { otter } = await setUp();
+    const waitingInLine = await createSentence(otter, { show: "I saw a gun under dads bed." });
+    await ReviewLine.create({ sentence: waitingInLine._id, showHash: hashShow(waitingInLine.show), state: "waiting" });
+    const notInLine = await createSentence(otter, { show: "My dad drinks beer every night and yells.", title: "day2" });
+    const fine = await createSentence(otter, { show: "The snow fell softly on the hill.", title: "day3" });
+    await due(otter);
+
+    await remove();
+
+    expect((await Sentence.findById(waitingInLine._id))?.GID).toBe(REMOVED_KID_ID);
+    expect((await Sentence.findById(notInLine._id))?.GID).toBe(REMOVED_KID_ID);
+    expect(await Sentence.findById(fine._id)).toBeNull();
+  });
+
   it("doesn't keep a worry about words the kid has since changed, or a sentence already decided", async () => {
     const { otter } = await setUp();
     const changed = await createSentence(otter, { show: "new calm words" });

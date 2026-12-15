@@ -63,6 +63,24 @@ describe("a line record as a card's suggestion", () => {
     expect(suggestion.trail.map((s) => s.check)).toEqual(["words", "safety", "helper"]);
   });
 
+  // A worry the word check already caught needs no model: it's in "Needs you
+  // now" and counted while the models are still reading
+  // (tasks/review-small-fixes-plan.md, PR 3)
+  it("still being read, but the word check holds it as worrying: says so", () => {
+    const suggestion = lineSuggestion({ state: "waiting", answers: [] }, { outcome: "hold", reasons: ["worrying", "sensitive-words"] });
+    expect(suggestion).toMatchObject({ verdict: "unsure", reasons: ["worrying"], waiting: true });
+  });
+
+  it("still being read, held for other reasons: no worry yet", () => {
+    for (const rules of [
+      { outcome: "hold", reasons: ["sensitive-words"] },
+      { outcome: "hold", reasons: ["unkind"], teasedAtHome: true },
+      { outcome: "redo", tip: "senses", reasons: ["ai"] },
+    ] as const) {
+      expect(lineSuggestion({ state: "waiting", answers: [] }, rules as never)).toMatchObject({ reasons: [], waiting: true });
+    }
+  });
+
   it("names each model and version from its saved answer, whatever it is", () => {
     const { trail } = lineSuggestion(
       decided({ step: "teacher", because: "worry" }, [
@@ -149,6 +167,26 @@ describe("the Teacher page with the line as the source", () => {
     // Words the student has since changed: no suggestion from the line
     await ReviewLine.updateOne({ _id: line._id }, { $set: { showHash: "other words" } });
     expect((await queueFor(admin))[0].suggestion).toBeUndefined();
+  });
+
+  it("counts a worry the word check caught while the line still waits, or before it has taken the sentence in", async () => {
+    vi.stubEnv("SUGGESTIONS_FROM", "line");
+    const admin = await createAdmin();
+    const student = await createUser({ id: "google-student", email: "s@example.com" });
+    const inLine = await createSentence(student, { title: "day1", show: "I saw a gun under dads bed." });
+    await ReviewLine.create({ sentence: inLine._id, showHash: hashShow(inLine.show), state: "waiting" });
+    // Not taken in yet
+    await createSentence(student, { title: "day2", show: "My dad drinks beer every night and yells." });
+    // Not taken in yet, and nothing worrying: no suggestion, as before ("Your call")
+    await createSentence(student, { title: "day3", show: "The snow fell softly on the hill." });
+
+    const cards = await queueFor(admin);
+    const byShow = new Map(cards.map((card: { show: string; suggestion?: unknown }) => [card.show, card.suggestion]));
+    expect(byShow.get("I saw a gun under dads bed.")).toMatchObject({ verdict: "unsure", reasons: ["worrying"], waiting: true });
+    expect(byShow.get("My dad drinks beer every night and yells.")).toMatchObject({ reasons: ["worrying"], waiting: true });
+    expect(byShow.get("The snow fell softly on the hill.")).toBeUndefined();
+    const res = await request(app).get("/Admin/count").set("Cookie", sessionCookie(admin));
+    expect(res.body).toEqual({ checkIn: 2, waiting: 3 });
   });
 
   it("counts the line's worries for the badge when it's the source", async () => {
