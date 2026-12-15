@@ -2,12 +2,14 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Workflows whose later steps hold secrets and never run git, so checkout
-// keeps no token on disk for them to find. The deploy pipeline's newest-merge
-// checks run before or without a checkout. Plans:
+// Workflows that never run git after checkout, so checkout keeps no token on
+// disk for later steps to find (most of them hold secrets; the small-model
+// ones hold none). The deploy pipeline's newest-merge checks run before or
+// without a checkout. Plans:
 // tasks/checkouts-no-persist-credentials-plan.md,
 // tasks/scheduled-checkouts-no-persist-credentials-plan.md,
-// tasks/pipeline-checkouts-no-persist-credentials-plan.md
+// tasks/pipeline-checkouts-no-persist-credentials-plan.md,
+// tasks/small-checkouts-no-persist-credentials-plan.md
 const WORKFLOWS = [
   "measure-tagger.yml",
   "judge-sense-sets.yml",
@@ -20,6 +22,8 @@ const WORKFLOWS = [
   "refresh-qawolf-test-pass.yml",
   "test-and-deploy-staging.yml",
   "qawolf-pr-preview.yml",
+  "measure-small-models.yml",
+  "score-decider.yml",
 ];
 // How many checkouts in each file fetch only the scripts (none elsewhere)
 const SPARSE: Record<string, number> = {
