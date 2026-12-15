@@ -12,6 +12,7 @@ const WORKFLOWS = [
   "measure-tagger.yml",
   "judge-sense-sets.yml",
   "line-test.yml",
+  "ask-hosted-soften.yml",
   "class-week.yml",
   "scribbles-watch.yml",
   "shadow-report.yml",
