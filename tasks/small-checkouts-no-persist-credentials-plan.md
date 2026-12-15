@@ -3,7 +3,9 @@
 Branch `claude/small-checkouts-no-persist-credentials`, off staging at
 a5ba063 (#474). The owner's ask (Dec 15): "fix the measure-small-models and
 score-decider checkouts too". The same fix as #459, #462, #464 and #466,
-for the last two workflows that keep the token without needing it.
+for two more workflows that keep the token without needing it. (Not the
+last: `ask-hosted-soften.yml`, added by #470, keeps it next to Cloudflare
+keys. That's its own small PR.)
 
 ## Size
 
@@ -57,11 +59,11 @@ fix needs it.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Same code per checkout (no `ref`/`fetch-depth`; `@v7` kept) | Diff; test | |
-| Job and step names, matrix, triggers, paths, inputs, concurrency, permissions, timeouts | Diff touches only checkout steps | |
-| `score` can still download answer files, from its own run or an earlier one | `github-token` input untouched (`download-artifact` takes the token from it, not from git). This PR's run checks its own run only; the earlier-run path (`answers_from_run`) is the owner's hand run, if wanted | |
-| Which secrets each step holds (none) | No `env:` touched | |
-| Backend tests and typecheck | Full run; this PR's CI | |
+| Same code per checkout (no `ref`/`fetch-depth`; `@v7` kept) | Diff; test || ✅ diff (+3, +6 lines, comment and setting only); test: 3 checkouts, sparse 0 |
+| Job and step names, matrix, triggers, paths, inputs, concurrency, permissions, timeouts | Diff touches only checkout steps || ✅ `git diff --stat`; Audit C read every line |
+| `score` can still download answer files, from its own run or an earlier one | `github-token` input untouched (`download-artifact` takes the token from it, not from git). This PR's run checks its own run only; the earlier-run path (`answers_from_run`) is the owner's hand run, if wanted || ✅ `github-token` input untouched (Audit C, `score-decider.yml:184`); earlier-run path left to the owner |
+| Which secrets each step holds (none) | No `env:` touched || ✅ no `env:` touched |
+| Backend tests and typecheck | Full run; this PR's CI || ✅ 3013/3013, typecheck clean; CI on the PR |
 
 ## Tools
 
@@ -76,6 +78,7 @@ fix needs it.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Audit C (fresh agent, `code-review`, high) | 0 important / 1 nit / 2 older | The nit taken: the plan no longer calls these "the last two" (`ask-hosted-soften.yml` keeps the token next to Cloudflare keys). Older, for the owner: that workflow needs the same fix; `ask-hosted-split`, `check-cloudflare-keys` and `scan-plugins` already set it but aren't in the test's list. Each removed setting (on copies) failed the test |
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 5 nits / 0 older | All 5 taken: (1) one push only, since `score-decider` restarts on each push; (2) the download row reworded: this PR's run only checks its own run; (3) the test's header comment updated; (4) the tools table filled in; (5) the scan step named |
 
 ## The owner's OKs
