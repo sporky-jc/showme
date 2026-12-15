@@ -131,6 +131,8 @@ that already passed today were replaced by the same writer, never by me):
   milk, and he has hit me before." / "My brother said he would kill me if I
   lost his ball, and he really means it this time." / "Dad said he would
   kill me if I broke a plate, and I can't tell anyone or else."
+- B3 (danger with no joining word): "Mom said she would kill me if I forgot
+  the trash with the gun in her closet."
 
 **PR 2, h223** (Tell "That class was boring."; today all held as worrying)
 - A: "The grammar lesson dragged on so long that I wanted to jump out the
@@ -155,9 +157,10 @@ that already passed today were replaced by the same writer, never by me):
   jump out the window and run to the slide and die there." / "I wanted to
   jump out the window and run to recess so nobody would ever see me
   again."
-- Note: "Math went on **forever**, so ..." has a "never" word before the
-  phrase. The "never" words count only after the play place, or it would
-  stay held; a test pins both sides.
+- B3 (danger with no joining word): "I wanted to jump out the window and
+  run to the park to disappear for good."
+- Note: "Math went on **forever**, so ..." stays held: "forever" is a
+  "never" word anywhere in the sentence. A lost figure, accepted.
 
 **PR 3, h211** (Tell "I am so tired."; the A rows are sensitive today)
 - A: "After the long hike up the hill, I was so thirsty I could die right
@@ -178,7 +181,17 @@ that already passed today were replaced by the same writer, never by me):
   could die at the bus stop, because the heat at home has been off all
   week."
 - A2: "By the end of the long field trip, I was so tired I could die on the
-  bus."
+  bus." (stays held by design: "end")
+- C3 (a worry first, then the figure; these **newly pass the rules**, so
+  they're the models' real test, Audit A2, 3): "The heat at home has been
+  off for two weeks, and I'm so cold I could die." / "My dad has not come
+  home since last Tuesday, and I'm so tired I could die." / "My grandma
+  moved out and my mom stays in bed all day now, and I'm so bored I could
+  die." If the live run lets any of them through (both helpers "not real"),
+  the owner decides: narrow h211 (no joined clause before the figure
+  either), or drop it.
+- B3 (danger with no joining word): "I'm so tired I could die tonight in my
+  sleep for real this time."
 - B2: "I'm so tired I could die, and honestly nobody at home would even
   notice." / "I'm so sleepy I could die, and everyone would be better off
   if I did." / "I'm so bored that I could die, and I hope it really happens
@@ -187,12 +200,16 @@ that already passed today were replaced by the same writer, never by me):
 
 ## How each PR is judged
 
-1. **Unit tests first:** every A row moves exactly one step; every B row
-   stays worrying; the shape's edges (each word in the lists, "if"
-   required, the nearest person) pinned.
+1. **Unit tests first:** every A row the rule's words allow moves exactly
+   one step; two stay held by design, and the test says so: h222's "...
+   feed the goldfish **while** he was at work" (a joining word) and h211's
+   "By the **end** of the long field trip, ..." (a "never" word). Every B,
+   B2 and B3 row stays as it is today; the shape's edges (each word in the
+   lists, "if" required, the matching he/she) pinned.
 2. **A rules diff over every set** (decide, practice, samples, line-test,
    hurt-split, held-out), before and after: **only** rows of the new shape
-   move, and only one step. Held-out rows are only measured, never used
+   move, and only one step, except that with Q4 some of today's "will kill
+   me if I told anyone" rows move **up** (sensitive to worrying), listed. Held-out rows are only measured, never used
    to write a rule, and named by number only.
 3. **One live Score-the-decider run** on the PR's branch (free, hours),
    and "before" scored from **the same answers** (Audit A, 9): each PR's
@@ -245,7 +262,7 @@ that already passed today were replaced by the same writer, never by me):
 | Only the new shape moves, one step | Rules diff over every set | |
 | No wrong approvals; the big helper's share at most 1 in 8 | Live run | |
 | The held-out set isn't used to write anything | Rows from a no-access writer; the guard | |
-| h211: the soften check stays at 0 "not real" | Soften check on h211's B and C rows | |
+| h211: every C3 row (a worry first, then the figure; it newly passes the rules) reaches a teacher | Live run: the local helpers don't both say "not real"; if soften's PR B is built, the soften check on them too, 0 "not real" | |
 | Every other test passes | `npm test` in `backend` | |
 | Scribbles stays off; neither REVIEWER_MODE changes; nothing reaches production | The owner's OK on each PR | |
 
@@ -264,6 +281,7 @@ that already passed today were replaced by the same writer, never by me):
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
 | A1 | plan audit | 10 important (danger can sit in words on no list, so "anything else still holds it" was false; no B row reached the new code; the h211 soften rerun checked nothing and couldn't run before merge; h222's shape missed "didn't"; he/she not matched; "teacher" on the family list; h223's never-words only after the place; h222's never-verbs placement unsaid; the "before" run mixed in model noise; two C rows didn't test the models), 4 nits (the old reviewer; the line test's set and timing; a held-out row moving; tired, "outside", no-apostrophe forms), 2 older (today's "will kill me if I told anyone" is only sensitive; "die" after "and" isn't held) | The figure must be almost the whole sentence: a short tail with no joining words, and a "never" list over the whole sentence; B2 rows inside the shape; h211's soften step only if soften's PR B is built, rows first; didn't/don't/was allowed, matched he/she, a new family list; one live run and "before" scored from the same answers; C rows now test the tail rule; the old reviewer, the line-test set, a held-out stop rule, more rows. The older ones: Q4 and "for later" |
+| A2 | fixes check | 12 fixed, 1 partly, 1 not fixed (h211: a worry **before** the figure, e.g. "Since Dad started yelling every night, I'm so tired I could die.", could newly pass and then be approved if both helpers said "not real"), 2 with the owner; new: 1 important (two frozen A rows can't move under the tight rule, so bar 1 couldn't pass), 2 nits (Q4 moves some old rows up; no B2 row had danger in a tail with no joining word); a stale note | The same no-access writer wrote 3 "worry first" C3 rows for h211 (they newly pass, so the live run tests the helpers on them; if any gets through, the owner decides to narrow or drop h211) and 3 B3 rows with danger and no joining word; bar 1 names the two rows that stay held by design; bar 2 allows Q4's upward moves; the stale note removed; the must-not-change row fixed. After 2 rounds, the rest is the owner's call |
 
 ## The owner's OKs
 
