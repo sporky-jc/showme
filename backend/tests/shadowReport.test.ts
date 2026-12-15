@@ -198,6 +198,16 @@ describe("formatReport", () => {
     expect(markdown).toContain("| 2026-11-16 | 3 | 1 of 2 (50%) | 1 | 0 | 1 |");
   });
 
+  it("leaves the kids' words out when told to, keeping the date, the tip and the counts", () => {
+    const text = "Snow piled up to the windows.";
+    const report = compareDecisions([row({ status: "redo", tip: "hear", show: text }, { show: text }), row({})]);
+    const markdown = formatReport(report, { database: "ShowME", leftOut: 0, words: false });
+    expect(markdown).not.toContain("Snow piled");
+    expect(markdown).toContain("- (decided 2026-11-16; teacher's tip: hear)");
+    expect(markdown).toContain("Run it on a computer to see the words.");
+    expect(markdown).toContain("it agreed: **1 of 2 (50%)**");
+  });
+
   it("says so when there is nothing to compare", () => {
     const markdown = formatReport(compareDecisions([]), { database: "ShowME", leftOut: 0 });
     expect(markdown).toContain("Compared (a suggestion for the same words): **0**");
