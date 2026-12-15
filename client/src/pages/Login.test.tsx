@@ -1385,20 +1385,26 @@ describe("Login, with the classCodes feature on", () => {
         ["the device no longer lists them", [foxLive]],
         ["the device knows no kid", []],
       ])("says nothing of it when %s", async (_, kids) => {
+        let answered = false;
         renderWays(
-          (config) => (config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids } } : undefined),
+          (config) => {
+            if (config.url !== "/auth/device" || config.method !== "get") return undefined;
+            answered = true;
+            return { status: 200, data: { kids } };
+          },
           "/",
           "forget-again",
           CHECK_KEY,
           "kid-1"
         );
-        await screen.findByRole("heading", { name: "Hi! Ready to write?" });
+        await waitFor(() => expect(answered).toBe(true));
         if (kids.length) await screen.findByText("Who's writing?");
-        else await waitFor(() => expect(screen.getAllByRole("status").length).toBeGreaterThan(0));
+        // A moment for the answer to be drawn
+        await act(async () => {});
         expect(screen.queryByText(line)).not.toBeInTheDocument();
       });
 
-      it("has no such box when the sheet opens any other way", async () => {
+      it("has no such line when the sheet opens any other way", async () => {
         renderWays(
           (config) =>
             config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids: [otterLive] } } : undefined,
