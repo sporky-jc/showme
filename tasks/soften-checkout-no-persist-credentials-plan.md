@@ -57,13 +57,13 @@ part and the answers" as before.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Same code per checkout (no `ref`/`fetch-depth`; `@v7` kept) | Diff; test | |
-| The guard step before the checkout, step names and order, inputs, triggers, concurrency, permissions, timeouts | Diff touches only the checkout step | |
-| The answers still download from the chosen run | `github-token` input untouched (`download-artifact` takes the token from it, not from git); the owner's next hand run | |
-| Which secrets each step holds | No `env:` touched | |
-| Every other file in the test still passes; `SPARSE` unchanged (this file: 0) | Full test run | |
-| Lands cleanly with #475 (no clash in the test file) | Merge #475's branch into a scratch copy | |
-| Backend tests and typecheck | Full run; this PR's CI | |
+| Same code per checkout (no `ref`/`fetch-depth`; `@v7` kept) | Diff; test | ✅ diff (+3 lines, comment and setting only); test: 1 checkout, sparse 0 |
+| The guard step before the checkout, step names and order, inputs, triggers, concurrency, permissions, timeouts | Diff touches only the checkout step | ✅ `git diff`; Audit C read every line |
+| The answers still download from the chosen run | `github-token` input untouched (`download-artifact` takes the token from it, not from git); the owner's next hand run | ✅ input untouched (Audit C); the hand run is the owner's |
+| Which secrets each step holds | No `env:` touched | ✅ no `env:` touched |
+| Every other file in the test still passes; `SPARSE` unchanged (this file: 0) | Full test run | ✅ 12/12 (red on this file first) |
+| Lands cleanly with #475 (no clash in the test file) | Merge #475's branch into a scratch copy | ✅ merged clean; the list holds all three files |
+| Backend tests and typecheck | Full run; this PR's CI | ✅ 3012/3012, typecheck clean, YAML loads; CI on the PR |
 
 ## Tools
 
@@ -78,6 +78,7 @@ part and the answers" as before.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Audit C (fresh agent, `code-review`, high) | 0 important / 0 nits / 2 older | Nothing to change. Older, for the owner: (1) the guard checks the Score-the-decider run's path, event and result but not its branch, so a hand run from any branch would be accepted (`ask-hosted-soften.yml:84`); (2) the three workflows missing from the test's list, as above |
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 4 nits / 1 older | All 4 taken: (1) the proof says the test checks text, and names the steps the owner's run should get through; (2) why the header doesn't name this plan; (3) two must-not-change rows added (other files, #475 clash); (4) the opening names the two workflows that keep the token on purpose. Older, for later: `ask-hosted-split`, `check-cloudflare-keys` and `scan-plugins` already set it but aren't in the test's list |
 
 ## The owner's OKs
