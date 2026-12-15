@@ -248,3 +248,8 @@ The held-out set (h101, h155 included) isn't used anywhere.
 - PR A built (Dec 14): the 14 rows, the answer form, the soften check
   (138 rows to ask before the live answers add any: 3 parts), its
   workflow, the hurt check's header note. 2996 backend tests pass.
+- PR A's live score run 49188951689 (Dec 14): Checkpoint A all ✅. The 4
+  must-stay rows that pass the rules all reached a teacher. One crowded
+  home (#613, "could fit inside my school gym") went to a teacher as a
+  worry, the false alarm this work is for; the rest were approved or went
+  to the big helper as writing ties.
