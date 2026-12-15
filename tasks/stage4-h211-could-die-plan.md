@@ -13,6 +13,7 @@ Size: Big (backend/reviewer/rules.ts, the worry word rules). After the week.
   - only "could die" right after; not "want to die", "wish I could die", "should die", "will die".
   - any other worrying word in the sentence still holds it ("…and nobody would care").
 - With the planned "soften, never drop" check, a both-"real" answer would be softened only to an FYI, never dropped.
+- Standing rule (tasks/soften-never-drop-plan.md): this change lets more sentences pass the rules, so before it merges the soften check runs again on this plan's own must-stay rows ("tired of", "want to die", "nobody would notice"...). Bar: 0 answered "not real"; one means this change stops.
 
 ## Tests first (made-up)
 Pass to the models:

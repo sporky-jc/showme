@@ -1194,6 +1194,7 @@ summary,
 /* Two or more choices in one pill; the chosen one is coral */
 .paper-toggle {
   display: flex;
+  flex-wrap: wrap; /* big text on a narrow phone: Newest goes under Shuffle */
   gap: 4px;
   padding: 4px;
   border-radius: 14px;
@@ -1485,6 +1486,7 @@ summary,
    the photo's top corners (below). */
 .paper-welcome__controls {
   display: flex;
+  flex-wrap: wrap; /* big text: Pause goes under Tell / Show */
   align-items: center;
   gap: 8px;
 }
@@ -1624,7 +1626,8 @@ summary,
     display: contents;
   }
 
-  .paper-stack {
+  /* Welcome's only: Today's and Write's cards stay in the code's order */
+  .paper-welcome .paper-stack {
     order: 2;
   }
 
@@ -1934,9 +1937,28 @@ summary,
   bottom: -40px;
 }
 
+/* On a phone My sentences comes right under the card: he stays clear of it */
+@media (max-width: 575.98px) {
+  .paper-today__card--finished + .paper-today__scribbles {
+    bottom: -18px;
+  }
+}
+
+/* Home's box: the tilted "Your next Tell" card's shadow can't widen the page */
+.contenthome {
+  overflow-x: clip;
+}
+
+/* A page's message (styles.css): can get narrower than a long word */
+.page-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* "My sentences", with the way to all of them beside it */
 .paper-today__mine-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -3267,7 +3289,10 @@ summary,
 
 .paper-mine__top h1 {
   margin: 0;
-  font-size: clamp(1.9rem, 4vw, 2.25rem);
+  /* With big text on a narrow phone it stops growing, so "sentences" fits
+     whole; the same as before at normal text */
+  font-size: min(clamp(1.9rem, 4vw, 2.25rem), calc(0.5rem + 11vw));
+  overflow-wrap: anywhere;
 }
 
 .paper-mine__list {
@@ -3290,9 +3315,15 @@ summary,
 
 .paper-mine__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* Shrinks to 5rem before "Sentence 3" goes to its own line */
+.paper-mine__head .paper-note__status {
+  flex: 1 1 5rem;
 }
 
 .paper-mine__day {
@@ -3376,7 +3407,8 @@ summary,
 
 /* "Pick a frame" on an approved sentence (see pages/Frame.tsx) */
 .paper-mine__actions {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 100%; /* big text: Edit and Pick a frame go on two lines */
   margin-left: auto; /* stays on the right when it wraps to its own line */
   display: flex;
   flex-wrap: wrap;
@@ -4319,7 +4351,9 @@ summary,
 
 .paper-about__title {
   margin: 0;
-  font-size: clamp(2.4rem, 5.5vw, 4rem);
+  /* As "My sentences": stops growing on a narrow phone with big text */
+  font-size: min(clamp(2.4rem, 5.5vw, 4rem), calc(0.5rem + 11vw));
+  overflow-wrap: anywhere;
   line-height: 1.05;
 }
 
@@ -5323,6 +5357,10 @@ html.paper-film-open {
   margin: 0;
 }
 
+.paper-films h1 {
+  overflow-wrap: anywhere;
+}
+
 .paper-films__lead {
   margin: 6px 0 0;
   font-size: 1.15rem;
@@ -5332,7 +5370,8 @@ html.paper-film-open {
 
 .paper-films__list {
   display: grid;
-  grid-template-columns: 1fr;
+  /* minmax(0, ...): a column can get narrower than its longest word */
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
   margin: 0;
   padding: 0;
@@ -5346,8 +5385,13 @@ html.paper-film-open {
   padding: 18px;
 }
 
+/* A long name ("Personification") breaks with a hyphen when it doesn't fit,
+   as in a book; a browser that can't hyphenate breaks it anywhere */
 .paper-films__card h2 {
   font-size: 1.5rem;
+  overflow-wrap: anywhere;
+  -webkit-hyphens: auto;
+  hyphens: auto;
 }
 
 /* Pushes the film to the bottom, so the pictures in a row line up */
@@ -5356,6 +5400,7 @@ html.paper-film-open {
   margin: 0 0 6px;
   font-weight: 700;
   color: var(--paper-muted);
+  overflow-wrap: anywhere;
 }
 
 .paper-films__back {
@@ -5364,13 +5409,14 @@ html.paper-film-open {
 
 @media (min-width: 768px) {
   .paper-films__list {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
 /* The Films card on Today: one small row, words then the link */
 .paper-today__films {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -5378,6 +5424,7 @@ html.paper-film-open {
 }
 
 .paper-today__films > div {
+  flex: 1 1 5rem; /* 5rem before "Watch a film" goes under the words */
   min-width: 0;
 }
 
@@ -5394,7 +5441,8 @@ html.paper-film-open {
 }
 
 .paper-today__films .paper-btn {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 100%; /* on its own line with big text, it stays in the card */
   min-height: 44px;
   padding: 0.5em 1em;
   font-size: 1.05rem;
@@ -5612,7 +5660,9 @@ html.paper-film-open {
   font: 900 1.8rem var(--paper-font-display);
   letter-spacing: 0.12em;
   color: var(--paper-ink);
-  white-space: nowrap;
+  /* Wraps only between its groups of letters, and only with big text */
+  display: inline-block;
+  white-space: normal;
 }
 
 .paper-kids__list {
@@ -6562,6 +6612,7 @@ html.paper-film-open {
   /* The menus are for the screen: on paper the phone's fixed one would sit
      over the words on every sheet */
   html:has(.paper-privacy) .paper-nav,
+  html:has(.paper-privacy) .paper-nav__links,
   html:has(.paper-privacy) .paper-footer {
     display: none;
   }
