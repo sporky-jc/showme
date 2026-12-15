@@ -67,6 +67,8 @@ describe("the sense words workflow's two jobs", () => {
   it("never names the token where packages run", () => {
     expect(job("words")).toMatch(/npm ci/);
     expect(job("words")).not.toMatch(/SENSE_WORDS_TOKEN/);
+    // Nor for the whole workflow (a workflow-wide env reaches every job)
+    expect(workflow.split(/^jobs:$/m)[0]).not.toMatch(/secrets\./);
   });
 
   it("installs and runs nothing in the job with the token", () => {
