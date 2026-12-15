@@ -100,23 +100,20 @@ const FOUND_FOR_CHECK: Record<string, string> = { gallery: "gallery", onTopic: "
 
 // A worry the word check caught needs no model: while the models are still
 // reading, the card says so, so it's in "Needs you now" and counted on the
-// Teacher link's badge (tasks/review-small-fixes-plan.md, PR 3). A hold for
-// sensitive words alone, or for name-calling at home, waits for the models.
+// Teacher link's badge (tasks/review-small-fixes-plan.md, PR 3). The same
+// test as the line's first step (decide.ts): "worrying" without
+// "sensitive-words". Sensitive words alone, or name-calling at home, wait
+// for the models.
 const wordsWorry = (rules: RuleOutcome): Reason[] =>
-  rules.outcome === "hold" && rules.reasons.includes("worrying") ? ["worrying"] : [];
+  rules.outcome === "hold" && rules.reasons.includes("worrying") && !rules.reasons.includes("sensitive-words")
+    ? ["worrying"]
+    : [];
 
-// A sentence the line hasn't taken in yet: a suggestion only when the word
-// check holds it as worrying; otherwise none, so it stays in "Your call"
+// A sentence the line hasn't taken in yet: the same card as one waiting in
+// the line with no answers, but only when the word check holds it as
+// worrying; otherwise none, so it stays in "Your call"
 export const notInLineYet = (rules: RuleOutcome): LineSuggestion | null =>
-  wordsWorry(rules).length > 0
-    ? {
-        verdict: "unsure",
-        tip: null,
-        reasons: ["worrying"],
-        waiting: true,
-        trail: [{ check: "words", question: "rules", said: "held", found: (rules as { reasons: Reason[] }).reasons, why: true }],
-      }
-    : null;
+  wordsWorry(rules).length > 0 ? lineSuggestion({ state: "waiting", answers: [] } as LineRecord, rules) : null;
 
 export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidden = 0): LineSuggestion => {
   // The word check first

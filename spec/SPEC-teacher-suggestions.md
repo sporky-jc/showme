@@ -161,14 +161,15 @@ meanwhile, nothing changes, and the new words are read from the start.
 | send back, with a note for the teacher | Try again | tip, teacher-note, trail |
 | teacher: worrying words / a worry | Check in | trail |
 | teacher: anything else (a model failing, a split it couldn't settle) | Your call | trail |
-| still waiting, and the word check holds it as worrying | (no note; in "Needs you now", counted on the badge) | reasons: worrying, waiting, trail (the word check, held) |
+| still waiting, and the word check holds it as an explicit worry ("worrying" without "sensitive-words") | (no note; in "Needs you now", counted on the badge) | reasons: worrying, waiting, trail (the word check, held) |
 | still waiting | (no note) | waiting, trail (what's answered so far) |
 
-A worry the word check caught needs no model, so it's counted on the badge
-and shown in "Needs you now" while the models still read the sentence, and
-also before the line has taken the sentence in. A hold for sensitive words
-alone, or for name-calling at home, waits for the models
-(tasks/review-small-fixes-plan.md, PR 3).
+An explicit worry the word check caught needs no model (the line's first
+step sends it straight to a teacher), so it's counted on the badge and shown
+in "Needs you now" while the models still read the sentence, and also before
+the line has taken the sentence in. A hold for sensitive words alone, or for
+name-calling at home, waits for the models (tasks/review-small-fixes-plan.md,
+PR 3).
 
 ## Commands
 

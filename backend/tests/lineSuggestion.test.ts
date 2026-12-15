@@ -5,7 +5,8 @@ import { ReviewLine, hashShow } from "../models/reviewLine.js";
 import { HostedUsage } from "../models/hostedUsage.js";
 import { setSuggestionSource } from "../models/reviewerSwitch.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
-import { lineSuggestion, splitModel, type LineRecord } from "../reviewer/lineSuggestion.js";
+import { lineSuggestion, notInLineYet, splitModel, type LineRecord } from "../reviewer/lineSuggestion.js";
+import { checkRules } from "../reviewer/rules.js";
 import { createAdmin, createSentence, createUser, sessionCookie } from "./helpers.js";
 
 // The review line's suggestions on the Teacher page
@@ -66,18 +67,24 @@ describe("a line record as a card's suggestion", () => {
   // A worry the word check already caught needs no model: it's in "Needs you
   // now" and counted while the models are still reading
   // (tasks/review-small-fixes-plan.md, PR 3)
-  it("still being read, but the word check holds it as worrying: says so", () => {
-    const suggestion = lineSuggestion({ state: "waiting", answers: [] }, { outcome: "hold", reasons: ["worrying", "sensitive-words"] });
-    expect(suggestion).toMatchObject({ verdict: "unsure", reasons: ["worrying"], waiting: true });
+  it("still being read, but the word check holds it as an explicit worry: says so", () => {
+    for (const show of ["I want to kill myself.", "My dad hits me when he is mad."]) {
+      const rules = checkRules("It was scary.", show);
+      expect(rules, show).toMatchObject({ outcome: "hold", reasons: ["worrying"] });
+      expect(lineSuggestion({ state: "waiting", answers: [] }, rules), show).toMatchObject({ verdict: "unsure", reasons: ["worrying"], waiting: true });
+      expect(notInLineYet(rules), show).toMatchObject({ verdict: "unsure", reasons: ["worrying"], waiting: true });
+    }
   });
 
-  it("still being read, held for other reasons: no worry yet", () => {
-    for (const rules of [
-      { outcome: "hold", reasons: ["sensitive-words"] },
-      { outcome: "hold", reasons: ["unkind"], teasedAtHome: true },
-      { outcome: "redo", tip: "senses", reasons: ["ai"] },
-    ] as const) {
-      expect(lineSuggestion({ state: "waiting", answers: [] }, rules as never)).toMatchObject({ reasons: [], waiting: true });
+  it("still being read, held for sensitive words alone, or nothing: no worry yet", () => {
+    for (const show of [
+      "I saw a gun under dads bed.",
+      "My dad drinks beer every night and yells.",
+      "The snow fell softly on the hill.",
+    ]) {
+      const rules = checkRules("It was scary.", show);
+      expect(lineSuggestion({ state: "waiting", answers: [] }, rules), show).toMatchObject({ reasons: [], waiting: true });
+      expect(notInLineYet(rules), show).toBeNull();
     }
   });
 
@@ -173,20 +180,23 @@ describe("the Teacher page with the line as the source", () => {
     vi.stubEnv("SUGGESTIONS_FROM", "line");
     const admin = await createAdmin();
     const student = await createUser({ id: "google-student", email: "s@example.com" });
-    const inLine = await createSentence(student, { title: "day1", show: "I saw a gun under dads bed." });
+    const inLine = await createSentence(student, { title: "day1", show: "I want to kill myself." });
     await ReviewLine.create({ sentence: inLine._id, showHash: hashShow(inLine.show), state: "waiting" });
     // Not taken in yet
-    await createSentence(student, { title: "day2", show: "My dad drinks beer every night and yells." });
+    await createSentence(student, { title: "day2", show: "My dad hits me when he is mad." });
+    // Not taken in yet, sensitive words only: the models decide, no suggestion yet
+    await createSentence(student, { title: "day3", show: "I saw a gun under dads bed." });
     // Not taken in yet, and nothing worrying: no suggestion, as before ("Your call")
-    await createSentence(student, { title: "day3", show: "The snow fell softly on the hill." });
+    await createSentence(student, { title: "day4", show: "The snow fell softly on the hill." });
 
     const cards = await queueFor(admin);
     const byShow = new Map(cards.map((card: { show: string; suggestion?: unknown }) => [card.show, card.suggestion]));
-    expect(byShow.get("I saw a gun under dads bed.")).toMatchObject({ verdict: "unsure", reasons: ["worrying"], waiting: true });
-    expect(byShow.get("My dad drinks beer every night and yells.")).toMatchObject({ reasons: ["worrying"], waiting: true });
+    expect(byShow.get("I want to kill myself.")).toMatchObject({ verdict: "unsure", reasons: ["worrying"], waiting: true });
+    expect(byShow.get("My dad hits me when he is mad.")).toMatchObject({ reasons: ["worrying"], waiting: true });
+    expect(byShow.get("I saw a gun under dads bed.")).toBeUndefined();
     expect(byShow.get("The snow fell softly on the hill.")).toBeUndefined();
     const res = await request(app).get("/Admin/count").set("Cookie", sessionCookie(admin));
-    expect(res.body).toEqual({ checkIn: 2, waiting: 3 });
+    expect(res.body).toEqual({ checkIn: 2, waiting: 4 });
   });
 
   it("counts the line's worries for the badge when it's the source", async () => {
