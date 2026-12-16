@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 import purgeCSSPlugin from "@fullhuman/postcss-purgecss";
 import tell from "./src/tellData";
 import { phonePhotoMedia } from "./src/config";
+import { pageScript, type PageStart } from "./src/earlyStart";
 
 // Bootstrap's reset (Reboot) styles tags, and the libraries' own code adds
 // class names that never appear in our code as written. When building, keep
@@ -87,43 +88,6 @@ const homePhoto = [
   preloadPhoto(firstPhoto.picture, `not all and ${phonePhotoMedia}`),
 ];
 
-// What the tiny script starts for one address: <link> tags (as their
-// attributes) and API requests
-interface PageStart {
-  links: Record<string, string>[];
-  requests?: string[];
-  // Only for someone who isn't signed in (this browser remembers no login):
-  // a signed-in student gets another page at this address, without these
-  visitorsOnly?: boolean;
-}
-
-// The tiny script. `byAddress` lists, for each address, the <link> tags to add
-// (as their attributes) and the API requests to start; the app finds those
-// requests in window.earlyRequests. A tag with a `media` rule is only added on
-// screens that match it, so even a browser that ignored the rule wouldn't
-// download both photos.
-const pageScript = (byAddress: Record<string, PageStart>) => `(function () {
-      var page = ${JSON.stringify(byAddress)}[location.pathname.toLowerCase().replace(/\\/+$/, "") || "/"];
-      if (!page) return;
-      if (page.visitorsOnly) {
-        try {
-          var saved = JSON.parse(localStorage.getItem("persist:root") || "{}");
-          if (Object.keys(JSON.parse(saved.user || "{}")).length) return;
-        } catch (e) {} // nothing remembered, or unreadable: a visitor
-      }
-      (page.links || []).forEach(function (attributes) {
-        if (attributes.media && !matchMedia(attributes.media).matches) return;
-        var link = document.createElement("link");
-        for (var name in attributes) link.setAttribute(name, attributes[name]);
-        document.head.appendChild(link);
-      });
-      (page.requests || []).forEach(function (path) {
-        var request = fetch("/api" + path);
-        request.catch(function () {}); // the app deals with failures
-        (window.earlyRequests = window.earlyRequests || {})[path] = request;
-      });
-    })();`;
-
 const preloadCurrentPage = (): Plugin => ({
   name: "preload-current-page",
   transformIndexHtml: {
@@ -158,6 +122,11 @@ const preloadCurrentPage = (): Plugin => ({
       // add the sense filters above cards already on the screen
       atTheTop["/gallery"].requests = ["/Collections", "/features"];
       atTheTop["/collections"].requests = ["/Collections", "/features"];
+      // A student's own sentences, for Today (at /), Write and My sentences
+      atTheTop["/"] = { links: [] };
+      for (const address of ["/", "/write", "/mysentences", "/mypage"]) {
+        atTheTop[address].studentRequests = ["/MyPage"];
+      }
       // Welcome's photo; a signed-in student sees Today there instead
       const afterTheStylesheets = { "/": { links: homePhoto, visitorsOnly: true } };
 
