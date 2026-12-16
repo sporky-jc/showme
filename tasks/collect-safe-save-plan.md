@@ -156,7 +156,7 @@ report like #492's, and no `.tmp` file in any artifact.
 
 - Plan (parts 1 and 2): Dec 16, 2026, in the chat ("OK the plan").
 - Plan (part 3): Dec 16, 2026, in the chat ("OK plan and scan").
-- Scan:
+- Scan: asked for in the chat ("OK plan and scan"); the cost confirmed in the scan's own question ("Yes"). Low "scan changes" against `origin/claude/collect-known-digest` (commit `869a1fb`, 8 files, 437 lines): 0 findings, verified.
 - Mockup: none (no screen changes)
 
 ## Not in this PR
