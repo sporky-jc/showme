@@ -114,14 +114,14 @@ days, so every file a re-score can read was written by this code.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Whole files are read as before, by both scripts | Tests (whole files pass, unchanged); hand runs | |
-| The "cut off or broken" message and both scripts' next step for it, word for word | Tests; hand runs | |
-| Score-the-decider still leaves a broken file out, writes its report, ends with exit code 1 | Hand run | |
-| The other checks and their messages, and their order | Diff: only `answerFile.ts` and the one message in `ask-hosted-soften.ts` change | |
-| A model name that fits is shown as now | Hand run with `gemma3:4b`: the message word for word as on staging | |
-| The messages hold no parse error or file text, beyond a cut model name | Tests; diff | |
-| Everything else, including `backend/reviewer` and `.github` | The diff touches only the files under What changes, plus this plan | |
-| Backend tests and typecheck | Full run; this PR's CI | |
+| Whole files are read as before, by both scripts | Tests (whole files pass, unchanged); hand runs | ✅ tests; both scripts' hand runs with whole files as before |
+| The "cut off or broken" message and both scripts' next step for it, word for word | Tests; hand runs | ✅ |
+| Score-the-decider still leaves a broken file out, writes its report, ends with exit code 1 | Hand run | ✅ an answer `null` and a missing `digest`: warnings, report, exit code 1 |
+| The other checks and their messages, and their order | Diff: only the files under What changes, and in them only what it lists | ✅ |
+| A model name that fits is shown as now | Hand run with `gemma3:4b`: the message word for word as on staging | ✅ |
+| The messages hold no parse error or file text, beyond a cut model name | Tests; diff | ✅ |
+| Everything else, including `backend/reviewer` and `.github` | The diff touches only the files under What changes, plus this plan | ✅ |
+| Backend tests and typecheck | Full run; this PR's CI | ✅ 3111/3111, typecheck clean; CI on the PR |
 
 How we'll know it worked: the tests and the hand runs. After merge, the
 owner can re-score a past run on staging (`answers_from_run`): about a
@@ -156,8 +156,9 @@ minute, no model asked, and its report should look as before.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Audit C (fresh agent, `code-review`, medium) | 0 important / 1 nit / 0 older | Taken: the diff row now says "only the files under What changes" |
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 4 nits / 2 older | All taken: a separate next step for a file that's wrong inside (a rerun can't help it); a hand run with a short wrong name; plainer wording ("has a part that is missing or the wrong kind"); the stale comment and the unreachable "none" case noted. Older under "Not in this PR" |
 
 ## The owner's OKs
 
-- Plan:
+- Plan: Dec 16, 2026, in the chat ("OK the plan").
