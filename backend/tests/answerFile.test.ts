@@ -9,7 +9,7 @@ const AGAIN = "Start the soften check again with the same Score-the-decider run:
 const CUT = `${NAME} is cut off or broken, so it can't be read. ${AGAIN}`;
 const NOT_ONE = `${NAME} isn't an answer file: it has no list of answers. ${AGAIN}`;
 
-describe("reading an answer file for the soften check", () => {
+describe("reading an answer file for the soften check and Score-the-decider", () => {
   it("gives back a whole file as it was read, an empty answers list too", () => {
     const file = { reader: "second", model: "qwen3.5:9b", digest: "0".repeat(64), set: 3, answers: [{ row: 1 }] };
     expect(readAnswerFile(NAME, JSON.stringify(file), AGAIN)).toEqual({ file });
