@@ -218,7 +218,9 @@ describe("the models the soften check takes", () => {
     const text = readFileSync(fileURLToPath(new URL("../../.github/workflows/score-decider.yml", import.meta.url)), "utf8");
     const want = localModels({});
     for (const reader of ["safety", "first", "second"] as const) {
-      expect(text).toMatch(new RegExp(`^ {6}${reader}_model:\\n {8}description: .*\\n {8}default: ${want[reader].replace(/[.]/g, "\\.")}$`, "m"));
+      // The input's default, compared as text (no model name in a pattern)
+      const input = text.match(new RegExp(`^ {6}${reader}_model:\\n {8}description: .*\\n {8}default: (.*)$`, "m"));
+      expect(input?.[1]).toBe(want[reader]);
       const fallbacks = [...text.matchAll(new RegExp(`inputs\\.${reader}_model \\|\\| '([^']*)'`, "g"))].map((m) => m[1]);
       expect(fallbacks.length).toBeGreaterThan(0);
       for (const fallback of fallbacks) expect(fallback).toBe(want[reader]);
