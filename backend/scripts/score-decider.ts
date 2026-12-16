@@ -10,6 +10,10 @@
 //
 // A reader whose file is missing (its job failed) counts as no answer for
 // every sentence, so the report shows what's missing rather than failing.
+// A broken file (cut off by a time limit mid-save, or by a download) is
+// left out the same way, but the run still ends red after the report, so
+// a run with a file left out never counts as a success
+// (tasks/score-broken-file-plan.md).
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { READERS } from "../reviewer/decide.js";
@@ -21,10 +25,12 @@ import {
   type AnswerFile,
 } from "../reviewer/eval/decideScore.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
+import { readAnswerFile } from "./answerFile.js";
 
 const dir = process.env.ANSWERS_DIR ?? ".";
 const files: AnswerFile[] = [];
 const names = existsSync(dir) ? readdirSync(dir) : [];
+const leftOut: string[] = [];
 for (const reader of READERS) {
   const paths = names
     .filter((name) => new RegExp(`^answers-${reader}(-\\d+)?\\.json$`).test(name))
@@ -34,7 +40,17 @@ for (const reader of READERS) {
     console.warn(`No answers from the ${reader} reader (in ${dir})`);
     continue;
   }
-  const parts = paths.map((path) => ({ path, file: JSON.parse(readFileSync(path, "utf8")) as AnswerFile }));
+  const parts = paths.flatMap((path) => {
+    const read = readAnswerFile(path, readFileSync(path, "utf8"), "Its sentences count as not answered.");
+    if ("file" in read) return [{ path, file: read.file }];
+    console.warn(read.stop);
+    leftOut.push(read.stop);
+    return [];
+  });
+  if (parts.length === 0) {
+    console.warn(`No answers from the ${reader} reader (in ${dir})`);
+    continue;
+  }
   for (const { path, file } of parts) {
     // Answers to another version of the set can't be matched to its rows,
     // and two models' or versions' answers are never mixed. Rows are only
@@ -56,8 +72,10 @@ for (const reader of READERS) {
 }
 
 const scored = scoreDecider(DECIDE_SET, files);
-const report = formatDecideReport(reportOf(scored), DECIDE_SET, files);
+// The files left out, above the report, so its missing answers have their cause
+const report = [...leftOut, formatDecideReport(reportOf(scored), DECIDE_SET, files)].join("\n\n");
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
 // In the log only: every answer, by sentence number
 console.log(`\n### Every answer\n\n${answersTable(scored)}`);
+if (leftOut.length) process.exit(1);
