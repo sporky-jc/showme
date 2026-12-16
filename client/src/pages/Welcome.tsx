@@ -173,7 +173,8 @@ function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: 
                 // under the next example's words while it downloads. The
                 // key is on the <picture>, not the <img>: an <img> taken out
                 // of its <picture> on its own downloads its wide `src`, even
-                // on a phone. (The wipe beside it has the bare key.)
+                // on a phone. The wipe beside it has the bare key, so the
+                // `photo-` start keeps the two keys apart.
                 key={`photo-${example.key}`}
               >
                 <source media={phonePhotoMedia} srcSet={example.phonePicture} />

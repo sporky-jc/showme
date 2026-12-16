@@ -321,6 +321,7 @@ describe("Welcome", () => {
     // The old photo left in its own <picture>, and only the new one is there
     expect(firstPhoto.parentElement).toBe(firstPicture);
     expect(firstPicture.isConnected).toBe(false);
+    // (Back on Tell, so there is no wipe, which has a <picture> of its own)
     expect(document.querySelectorAll(".paper-welcome__photo picture")).toHaveLength(1);
   });
 

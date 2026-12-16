@@ -146,6 +146,7 @@ PR B. Screenshots for the owner use deviceScaleFactor 2; my own checks use 1.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A | 5 / 4 / 1 | **Important, all taken:** <br>- Phone copies are cut square, not wide. <br>- About added. <br>- Widths worked out for tablets (1480 and 1000). <br>- Only shrink, never enlarge. <br>- PR D sized Big. <br>**Nits taken:** <br>- The wipe reads `matchMedia` when it is drawn. <br>- The early answer is used only in `getUserSentences` and dropped on log out or a kid change. <br>- `FEATURES_ANSWERED` test. <br>- Cache note. <br>- The flag note for C. <br>- The playbook table. <br>- More sizes in Must-not-change. <br>**Older (left):** Welcome's photo picker and prefetch decide phone or wide once, so turning the phone can fetch the other set. That already happens today. |
+| 2 | Audit C, PR A (medium) | 0 / 3 / 1 | **Nits taken:** <br>- A comment on why the test has one `<picture>`. <br>- A comment on why the key starts with `photo-`. <br>**Nit left:** jsdom can't show the download itself, so the Chromium check goes in the PR. <br>**Older:** the same as Audit A's. |
 
 ## The owner's OKs
 
