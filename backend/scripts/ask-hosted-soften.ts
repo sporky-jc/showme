@@ -17,7 +17,7 @@ import { READERS } from "../reviewer/decide.js";
 import { HOSTED_TIMEOUT_MS, askHostedOnce, prepareShow } from "../reviewer/hosted.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
-import { barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport } from "../reviewer/eval/softenCheck.js";
+import { barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, wrongModels } from "../reviewer/eval/softenCheck.js";
 
 const fail = (why: string): never => {
   console.error(why);
@@ -44,6 +44,11 @@ const files: AnswerFile[] = READERS.map((reader) => {
   }
   return { ...parts[0], answers: parts.flatMap((file) => file.answers) };
 });
+
+// Only the models Scribbles runs: answers from others test the wrong thing
+for (const { reader, found, wanted } of wrongModels(files)) {
+  fail(`The ${reader} reader's answers are from ${JSON.stringify(found)}, not ${wanted} (the model Scribbles runs). Use a Score-the-decider run with the default models.`);
+}
 
 const all = softenParts(DECIDE_SET, files);
 const part = Number(process.argv[2]);
