@@ -1,4 +1,4 @@
-# Plan: collect-answers saves safely and says when Ollama can't be read
+# Plan: collect-answers saves safely, after every answer, and says when Ollama can't be read
 
 Copy of `tasks/plan-template.md` (see `.claude/playbook.md`). Built on
 sporky-jc/showme#492's branch (`claude/collect-known-digest`). The PR
@@ -7,13 +7,19 @@ opens only after #492 merges: changing `collect-answers.ts` starts a
 Then staging is merged into this branch, and the hand checks run against
 staging's answer-file reader (#498, #500).
 
-Two changes in one PR, on purpose: each PR that changes
-`collect-answers.ts` costs one 5.5-hour run, so both fixes share one.
+Three changes in one PR, on purpose: each PR that changes
+`collect-answers.ts` or `collect.ts` costs one 5.5-hour run, so they share
+one. All three are about not losing answers, and safe saves matter more
+once a job saves hundreds of times instead of 2 to 4.
 
 ## Size
 
-Normal, because it changes what a script in `backend/scripts` does. It
-touches no path CLAUDE.md lists for a scan, and nothing kids see.
+Big, because part 3 changes `backend/reviewer/eval/collect.ts`
+(`backend/reviewer`). Parts 1 and 2 alone were Normal (`backend/scripts`),
+and were planned, OK'd, built and audited at that size. So this PR gets a
+second Audit A (part 3), Audit C at high on the whole change, and the
+low-effort "scan changes" with the owner's words. Nothing kids see: the
+made-up set only, never the live reviewer.
 
 ## Goal
 
@@ -47,6 +53,23 @@ touches no path CLAUDE.md lists for a scan, and nothing kids see.
      all get `it isn't a model list` (today some crash and some say "no
      model called").
 
+3. **Save after every answer.** `collectAnswers` calls `onPassDone` once
+   after each pass (each kind of question). A job stopped by its
+   320-minute limit in the middle of a pass loses every answer of that
+   pass so far: for the second voter's checklist pass, at about 23
+   seconds an answer, that can be hours. After this change, the callback
+   is `onAnswer`, called after each answer a model was asked (not after a
+   sentence a pass skips on purpose: `realRisk` only where the welfare
+   answer was "yes", `teasing` only where the sentence names someone).
+   - A stopped job then loses at most the one answer it was waiting on.
+   - A sentence a pass hadn't reached yet has no field for that pass,
+     which the score already reads as "not answered" (`answered()` in
+     `decideScore.ts` gives `undefined`, and the decider waits to ask
+     again: the same as a pass the job never reached today). So the
+     score's rules don't change.
+   - Each save is about 100 KB and takes a few milliseconds; each answer
+     takes seconds. Hundreds of saves a job cost nothing that matters.
+
 How we'll know it worked: opening the PR starts a Score-the-decider run
 (the workflow's own path filter). It must end with four answer files, a
 report like #492's, and no `.tmp` file in any artifact.
@@ -61,6 +84,15 @@ report like #492's, and no `.tmp` file in any artifact.
   `Tags` or `{ stop }`, as above.
 - `backend/tests/modelVersion.test.ts`: `readTags` tests first, with a
   fake `get`.
+- `backend/reviewer/eval/collect.ts`: `onPassDone` becomes `onAnswer`,
+  called right after each answer is recorded (after its `ms` too), with
+  every entry so far. Its comment says why. The live reviewer doesn't use
+  this file.
+- `backend/scripts/collect-answers.ts`: `onAnswer: save`, and its comment
+  says "after each answer".
+- `backend/tests/reviewerCollect.test.ts`: tests first. A save after each
+  asked answer, none after a skipped one, and an entry a pass hasn't
+  reached has no field for it.
 - `.gitignore` (the repo's one ignore file): `/backend/answers-*.json`
   and `/backend/answers-*.json.tmp`, so a hand run's files aren't
   committed by mistake. Anchored to `backend/`, so a fixture with that
@@ -71,7 +103,11 @@ report like #492's, and no `.tmp` file in any artifact.
 | Must not change | How it's checked | Done |
 |---|---|---|
 | The answer file's name, place and contents (reader, model, digest, set, answers), so the upload step and score-decider.ts read it as now | The `save` call's JSON is untouched in the diff; a hand run with a fake Ollama gives a file that staging's score-decider reads | ✅ diff; hand run: keys reader, model, digest, set, answers (530 rows). Read by staging's score-decider: after staging is merged in |
-| Saved after each pass (a timed-out job keeps the passes it finished) | `onPassDone: save` is unchanged in the diff | ✅ |
+| A timed-out job keeps every answer it finished (now each one, not each pass) | reviewerCollect test: one save per asked answer | |
+| The answers themselves: what is asked, in what order, how each is read, and `ms` | All other reviewerCollect tests pass unchanged; the loop's asking code is unchanged in the diff | |
+| A sentence a pass skips on purpose (`realRisk`, `teasing`) still has no answer for it, and gets no save | reviewerCollect test | |
+| How the score reads a missing answer, and the report for a whole run | `decideScore.ts` unchanged in the diff; decideScore tests pass; the PR's own run gives a report like #492's | |
+| The live reviewer | `collect.ts` is used only by `collect-answers.ts` and tests: checked with grep | |
 | The side file is never uploaded | The upload step names the exact file (`answers-<reader>-<part>.json`), not a pattern: read in the workflow; no workflow change | ✅ |
 | The side file is never read as answers | Its name fails the readers' pattern `^answers-<reader>(-\d+)?\.json$` (score-decider.ts, ask-hosted-soften.ts): checked by hand | ✅ `answers-safety-1.json.tmp` fails it |
 | A whole save leaves no `.tmp` file and replaces the old answer file | Hand run with a fake Ollama: one file after, no `.tmp` | ✅ an old file was replaced; only `answers-safety-1.json` left |
@@ -81,7 +117,7 @@ report like #492's, and no `.tmp` file in any artifact.
 | The Ollama URL is read with trailing slashes removed, as now | readTags test with `http://x:11434/` | ✅ |
 | Nothing is asked when the model list can't be read | Hand run with Ollama down: exit 1, the plain line, no answer file | ✅ down, 404, HTML and `null`: each exit 1, one line, no file |
 | Messages stay plain, short words (house rule) | Read in review | ✅ Audit C |
-| No workflow, reviewer or client change | The diff touches only `backend/scripts`, `backend/tests`, the root `.gitignore` and this plan | ✅ `git diff --stat` |
+| No workflow or client change, and in `backend/reviewer` only `eval/collect.ts` | `git diff --stat` | |
 
 ## Tools
 
@@ -98,15 +134,13 @@ report like #492's, and no `.tmp` file in any artifact.
 
 ## The owner's OKs
 
-- Plan: Dec 16, 2026, in the chat ("OK the plan").
+- Plan (parts 1 and 2): Dec 16, 2026, in the chat ("OK the plan").
+- Plan (part 3):
+- Scan:
 - Mockup: none (no screen changes)
 
 ## Not in this PR
 
-- Saving after every answer, not once per pass (older, from Audit A): a
-  job cut at its time limit loses the pass it was in, which can be hours
-  of answers, a bigger loss than a cut file. It changes
-  `backend/reviewer/eval/collect.ts`, so it is Big: the owner's call.
 - The workflow's path filter misses `backend/scripts/modelVersion.ts`
   (older; a workflow change, Big).
 - Soften parts from different days may use different runs (item 5, left
