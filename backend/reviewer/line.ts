@@ -14,6 +14,7 @@
 // teachers. It needs no AI and no network: it only reads and writes the
 // database, so it can run every few minutes.
 import mongoose from "mongoose";
+import { logger } from "firebase-functions/logger";
 import tellList from "../public/tellList.js";
 import { TEST_SENTENCES } from "../config/testAccounts.js";
 import { Sentence } from "../models/sentences.js";
@@ -279,13 +280,37 @@ export const keepLine = async (options: Parameters<typeof factsFor>[2] = {}) => 
   const entered = await fillLine(options.now);
   const waiting = await toStep();
   const settled: Record<string, number> = {};
+  let stepped = 0;
+  let failed = 0;
   for (const { _id } of waiting) {
-    const step = await stepLine(_id, options);
+    let step: Step | null;
+    try {
+      step = await stepLine(_id, options);
+    } catch (error) {
+      // One version that can't be stepped doesn't stop the others. Its id
+      // and the kind of error only: an error's message could quote the
+      // words (tasks/line-one-bad-version-plan.md)
+      failed++;
+      const kind = error instanceof Error ? error.name : typeof error;
+      logger.warn(`Review line: couldn't look at version ${String(_id)} (${kind})`, { reviewLineVersion: String(_id), error: kind });
+      // To the back of its group, so it doesn't come first every run. If
+      // even this can't be written, the database is away: the run stops,
+      // as any error did before, rather than spend its 300 seconds on
+      // time-outs (and the count is logged first)
+      try {
+        await ReviewLine.updateOne({ _id, state: "waiting" }, { $set: { steppedAt: options.now ?? new Date() } });
+      } catch {
+        logger.warn(`Review line stopped: ${stepped} stepped, ${failed} couldn't be looked at, settled ${JSON.stringify(settled)}`, { reviewLineFailed: failed });
+        throw error;
+      }
+      continue;
+    }
+    stepped++;
     if (step && (step.step === "approve" || step.step === "send-back" || step.step === "teacher")) {
       settled[step.step] = (settled[step.step] ?? 0) + 1;
     }
   }
-  return { entered, stepped: waiting.length, settled };
+  return { entered, stepped, settled, failed };
 };
 
 // The models the line uses now, each with the version it last answered

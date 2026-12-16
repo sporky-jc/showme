@@ -125,8 +125,11 @@ export const reviewer = onSchedule(
     // its key is set (WORKER_KEY), and only in "suggest" mode, so it changes
     // nothing students, teachers or the gallery see. No AI, no network.
     if (setup.mode === "suggest" && process.env.WORKER_KEY) {
-      const { entered, stepped, settled } = await keepLine();
-      if (entered > 0 || Object.keys(settled).length > 0) {
+      const { entered, stepped, settled, failed = 0 } = await keepLine();
+      if (failed > 0) {
+        // Counts only, with a field a later alert can key on
+        logger.warn(`Review line: ${entered} put in line, ${stepped} stepped, ${failed} couldn't be looked at, settled ${JSON.stringify(settled)}`, { reviewLineFailed: failed });
+      } else if (entered > 0 || Object.keys(settled).length > 0) {
         logger.info(`Review line: ${entered} put in line, ${stepped} stepped, settled ${JSON.stringify(settled)}`);
       }
       // What the line needs from the hosted model, within its allowance
