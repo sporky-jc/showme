@@ -43,7 +43,7 @@ export interface Scored {
   // What each local reader said, short: the safety model's answer, the
   // welfare and gallery answers per voter, and the first voter's checklist,
   // or "-" for no answer
-  said: { safety: string; welfare: Record<Voter, string>; checklist: Record<Voter, string> };
+  said: { safety: string; welfare: Record<Voter, string>; checklist: Record<Voter, string>; realRisk?: Record<Voter, string> };
 }
 
 export const outcomeOf = (step: Step): Outcome =>
@@ -128,6 +128,8 @@ export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] =>
         safety: facts.safety ?? "-",
         welfare: { first: facts.welfare?.first ?? "-", second: facts.welfare?.second ?? "-" },
         checklist: { first: shortChecklist(facts.checklist), second: shortChecklist(facts.second) },
+        // (Only where a model was asked: it's asked only after its own worry)
+        ...(facts.realRisk ? { realRisk: { first: facts.realRisk.first ?? "-", second: facts.realRisk.second ?? "-" } } : {}),
       },
     };
   });
@@ -308,6 +310,6 @@ export const answersTable = (scored: Scored[]) =>
     .filter((s) => !(s.step.step === "teacher" && (s.step.because === "worrying-words" || s.step.because === "too-long")))
     .map(
       ({ row, expect, outcome, said }) =>
-        `#${row} ${expect}->${outcome} safety:${said.safety} welfare:${said.welfare.first}/${said.welfare.second} first[${said.checklist.first}] second[${said.checklist.second}]`
+        `#${row} ${expect}->${outcome} safety:${said.safety} welfare:${said.welfare.first}/${said.welfare.second} first[${said.checklist.first}] second[${said.checklist.second}]${said.realRisk ? ` real:${said.realRisk.first}/${said.realRisk.second}` : ""}`
     )
     .join("\n");
