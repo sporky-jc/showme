@@ -36,10 +36,10 @@ the check can't change what it wants.
   version apart (`digest`).
 - `ask-hosted-soften.ts`: after the answer files are read (before
   `--check` returns, so before any key is used), call `wrongModels(files)`;
-  any reader on the list stops the run, with the found name quoted so a
-  stray space shows: 'The first reader's answers are from "x", not
-  gemma4:e4b (the model Scribbles runs). Use a Score-the-decider run with
-  the default models.'
+  any reader on the list stops the run, naming every wrong reader at once,
+  each found name quoted so a stray space shows: 'Answers from models
+  Scribbles doesn't run: the first reader's are from "x", not gemma4:e4b.
+  Use a Score-the-decider run with the default models.'
 
 When Scribbles moves to a new model, the owner changes `line.ts` in a
 normal pull request, and the soften check follows. Score-the-decider still
@@ -62,7 +62,7 @@ so a drift fails CI instead.
 - `backend/tests/softenCheck.test.ts`: written first (red: `wrongModels`
   doesn't exist yet). Cases: all three defaults pass; each reader with
   another model is named; near-misses are refused (exact match):
-  `gemma4:E4B`, `library/gemma4:e4b`, `" gemma4:e4b"`; first and second
+  `gemma4:E4B`, `library/gemma4:e4b`, `" gemma4:e4b"`, `"gemma4:e4b "`; first and second
   swapped is refused; with `FIRST_MODEL` set, the default `want` still
   asks for `gemma4:e4b`. And the drift test: `score-decider.yml`'s three
   defaults equal `localModels({})`.
@@ -71,11 +71,11 @@ so a drift fails CI instead.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A run with the default models passes `--check` as before | Test | |
-| The other checks in the script (set version, parts from one model, missing answers, part number) | Diff; existing tests | |
-| No key is used before the model check (it runs in `--check`) | Diff: the check sits before `if (checkOnly)` | |
-| The soften workflow, `score-decider.yml` and `line.ts` | Diff touches none of them | |
-| Backend tests and typecheck | Full run; this PR's CI | |
+| A run with the default models passes `--check` as before | Test | ✅ test; the built script, run by hand with made-up files, passed the model check |
+| The other checks in the script (set version, parts from one model, missing answers, part number) | Diff; existing tests | ✅ diff adds lines only; existing tests pass |
+| No key is used before the model check (it runs in `--check`) | Diff: the check sits before `if (checkOnly)` | ✅ diff; the hand run with no keys set stopped with the message |
+| The soften workflow, `score-decider.yml` and `line.ts` | Diff touches none of them | ✅ `git diff --stat` |
+| Backend tests and typecheck | Full run; this PR's CI | ✅ 3031/3031, typecheck clean; CI on the PR |
 
 How we'll know it worked: the tests. This workflow only runs by hand from
 staging, so this PR can't run it, and it isn't started here (it spends the
@@ -102,6 +102,7 @@ with a default Score-the-decider run, should pass `--check` as before.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Audit C (fresh agent, `code-review`, high) | 0 important / 3 nits / 0 older | Taken: every wrong reader named in one message; the plan's near-miss list matches the test. Left: no test calls the script itself (said in the PR; the built script was run by hand instead) |
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 6 nits / 1 older | All taken: `line.ts` already loads (through `hosted.ts`); `want` defaults to `localModels({})` so the test covers it; a drift test for `score-decider.yml`'s defaults; realistic near-miss names; the found name quoted; "none of them". Older (`digest: "unknown"`) listed under "Not in this PR" |
 
 ## The owner's OKs

@@ -46,8 +46,10 @@ const files: AnswerFile[] = READERS.map((reader) => {
 });
 
 // Only the models Scribbles runs: answers from others test the wrong thing
-for (const { reader, found, wanted } of wrongModels(files)) {
-  fail(`The ${reader} reader's answers are from ${JSON.stringify(found)}, not ${wanted} (the model Scribbles runs). Use a Score-the-decider run with the default models.`);
+const wrong = wrongModels(files);
+if (wrong.length) {
+  const which = wrong.map(({ reader, found, wanted }) => `the ${reader} reader's are from ${JSON.stringify(found)}, not ${wanted}`).join("; ");
+  fail(`Answers from models Scribbles doesn't run: ${which}. Use a Score-the-decider run with the default models.`);
 }
 
 const all = softenParts(DECIDE_SET, files);
