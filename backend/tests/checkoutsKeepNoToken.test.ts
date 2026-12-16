@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Workflows that never run git after checkout, so checkout keeps no token on
-// disk for later steps to find (most of them hold secrets; the small-model
-// ones hold none). The deploy pipeline's newest-merge checks run before or
-// without a checkout. Plans:
+// Workflows where checkout keeps no token on disk for later steps to find
+// (most of them hold secrets; the small-model ones hold none). The sense
+// words job's git push is given its token for that one command
+// (tasks/review-small-fixes-plan.md, PR 5). The deploy pipeline's
+// newest-merge checks run before or without a checkout. Plans:
 // tasks/checkouts-no-persist-credentials-plan.md,
 // tasks/scheduled-checkouts-no-persist-credentials-plan.md,
 // tasks/pipeline-checkouts-no-persist-credentials-plan.md,
@@ -26,6 +27,7 @@ const WORKFLOWS = [
   "refresh-qawolf-test-pass.yml",
   "test-and-deploy-staging.yml",
   "qawolf-pr-preview.yml",
+  "sense-words.yml",
   "measure-small-models.yml",
   "score-decider.yml",
 ];
