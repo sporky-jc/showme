@@ -172,7 +172,7 @@ report like #492's, and no `.tmp` file in any artifact.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The answer file's name, place and contents (reader, model, digest, set, answers), so the upload step and score-decider.ts read it as now | The `save` call's JSON is untouched in the diff; a hand run with a fake Ollama gives a file that staging's score-decider reads | ✅ diff; hand run: keys reader, model, digest, set, answers (530 rows). Read by staging's score-decider: after staging is merged in |
+| The answer file's name, place and contents (reader, model, digest, set, answers), so the upload step and score-decider.ts read it as now | The `save` call's JSON is untouched in the diff; a hand run with a fake Ollama gives a file that staging's score-decider reads | ✅ diff; hand run: keys reader, model, digest, set, answers (530 rows). Read by staging's score-decider after staging was merged in: it lists the reader's version and every answer, with no warning |
 | A timed-out job keeps every answer it finished (now each one, not each pass) | reviewerCollect test: each save, copied when made, holds the answer just asked and its `ms`, and nothing for rows not reached | ✅ 8 saves for 8 asked answers |
 | A stopped job's file is whole and readable | Hand run with the fake Ollama, `kill -9` partway through a pass: staging's `readAnswerFile` takes the file, it holds the answers asked so far, and a leftover `.tmp` fails the readers' pattern | ✅ killed after 20 answers: a whole file, read by staging's reader, no `.tmp` left |
 | A missing answer scores the same as a "timeout" | The new reviewerDecideScore test | ✅ |
