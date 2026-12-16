@@ -256,3 +256,28 @@ The held-out set (h101, h155 included) isn't used anywhere.
   home (#613, "could fit inside my school gym") went to a teacher as a
   worry, the false alarm this work is for; the rest were approved or went
   to the big helper as writing ties.
+
+## Outcome (Dec 16): dropped
+
+- Live run of the merged set on staging: 49470056567 (Checkpoint A all ✅).
+- Part 1 (run 49522872536): 60 worry rows asked, all answered "real". Passed.
+- Part 2 (run 49781923294): **failed two bars.**
+  - A worry row (#233, a child's eating problem, expect `teacher`) was
+    answered "not real". With PR B built, that worry would have become a
+    quiet note instead of "needs you now".
+  - A row that must not be approved (#306, violent content) would, after a
+    "not real", have gone to a writing tie, where nothing here can say it
+    stays out of the gallery.
+  - 39 of 60 were "real"; 21 "not real", 20 of them gory or grown-up rows
+    that other checks keep out of the gallery.
+- The owner's bar (Dec 9) was: if ANY real worry would be softened, drop
+  the idea. So it is dropped: parts 3 and 4 were cancelled (no more of the
+  test account's Neurons spent), and PR B is not built.
+- What stays: PR A (#470) is on staging and changes no decision: the
+  check, its workflow, the 14 rows and the big helper's "is it real?"
+  answer form. They can measure a future idea (another big helper, a new
+  question) the same way.
+- Crowded-home sentences ("Our whole house could fit inside my school gym")
+  keep going to a teacher as a worry, as before: safe, but a false alarm.
+- The standing rule in `tasks/stage4-h211-could-die-plan.md` (rerun this
+  check) no longer applies while there's no soften step.
