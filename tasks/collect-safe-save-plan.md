@@ -17,7 +17,7 @@ stop at the start plain.
 ## Size
 
 Big, because part 3 changes `backend/reviewer/eval/collect.ts`
-(`backend/reviewer`). Parts 1 and 2 alone were Normal (`backend/scripts`),
+(`backend/reviewer`) and part 5 changes `.github/workflows/score-decider.yml`. Parts 1 and 2 alone were Normal (`backend/scripts`),
 and were planned, OK'd, built and audited at that size. So this PR gets a
 second Audit A (part 3), Audit C at high on the whole change, and the
 low-effort "scan changes" with the owner's words. Nothing kids see: the
@@ -100,8 +100,20 @@ made-up set only, never the live reviewer.
    - Every step before "Collect answers" gets its own `timeout-minutes`:
      checkout 3, Node 3, `npm ci` 5, build 3, "Start Ollama" 4 (each
      `curl` there gets `--max-time 5`), "Download the model" 15 (`curl
-     --max-time 600`, so a stuck try leaves time for a retry). Today they
-     take 2 s, 1 to 3 s, 7 s, 2 s, about 40 s and about 25 s.
+     --max-time 600 --retry-max-time 840`). Today they take 2 s, 1 to 3 s,
+     7 s, 2 s, about 40 s and about 25 s. After one try times out only one
+     more fits (curl retries a timeout); quick failures still get all
+     three retries, and `--retry-max-time` makes curl give up with its own
+     message just before the step's limit.
+   - "Start Ollama" tries 25 times, not 30, so its worst case (image pull
+     plus 25 × 7 s) ends with "Ollama didn't start" before its 4 minutes.
+   - The budget is fully used, on purpose: a stalled cache or a download
+     over 15 minutes now fails the job at the start (nothing asked, cheap
+     to run again) instead of costing a part's answers hours later.
+   - The smaller way, `if: always()` on "Keep the answers", isn't taken:
+     whether it runs after a job's own limit can't be checked from here,
+     it would also upload partial files from runs cancelled by a newer
+     push, and it changes an `if:` this plan keeps.
    - "Keep the answers" gets 3 minutes (it takes 1 to 2 s).
    - So: 33 + 320 + 3 = 356 of 360 minutes, leaving 4 for GitHub's own
      set-up and clean-up steps (a few seconds each). A download slower
@@ -109,9 +121,14 @@ made-up set only, never the live reviewer.
      asked, instead of costing a part's answers hours later.
    - The two comments that say how it works are brought up to date ("the
      questions it finished" becomes "every answer it finished").
-   - A test reads the collect job and checks the sum: every step before
-     "Collect answers" has a limit, and those limits plus 320 plus "Keep
-     the answers" plus 4 fit in the job's limit, which is at most 360.
+   - A test reads the collect job only (from `  collect:` to the next
+     job) and checks: every step has exactly one whole-number
+     `timeout-minutes`; all of them plus 4 fit in the job's limit, which
+     is at most 360; "Collect answers" has 320; "Keep the answers" comes
+     right after it with `if: ${{ !cancelled() }}`. It doesn't match the
+     artifact action's version (Dependabot's #293 changes it).
+   - The new `timeout-minutes` on "Keep the answers" goes after `name:`,
+     away from the `uses:` line #293 changes, so the two merge cleanly.
 
 How we'll know it worked: opening the PR starts a Score-the-decider run
 (the workflow's own path filter). It must end with four answer files, a
@@ -174,8 +191,11 @@ report like #492's, and no `.tmp` file in any artifact.
 | Messages stay plain, short words (house rule) | Read in review | ✅ Audit C |
 | No client change; in `backend/reviewer` only `eval/collect.ts`; in the workflows only `score-decider.yml`'s collect job | `git diff --stat` and the workflow diff | |
 | "Collect answers" still has 320 minutes, and "Keep the answers" still runs after it stops at its limit (`if: !cancelled()` unchanged) | The new test; the diff | |
-| A normal run's steps do the same work (same commands, same order, same model download) | The diff: only limits and comments change | |
-| The score job, the inputs, the matrix and the triggers | Unchanged in the diff | |
+| A normal run's steps do the same work (same commands, same order, same model download) | The diff: only limits (step limits, the two `curl` limits, 25 tries) and comments change | |
+| "Keep the answers" comes right after "Collect answers" | The new test | |
+| "Start Ollama" still fails with its own message when Ollama never answers | Read in the diff: the loop still ends in "Ollama didn't start", within the step's limit | |
+| The new test guards the sum | Raising one limit for a moment turns it red | |
+| The score job, the inputs, the matrix, the triggers, `runs-on`, `concurrency` and `permissions` | Unchanged in the diff | |
 | The workflow still parses, and the checkout test and the defaults test still pass | YAML parse; the full backend suite | |
 | The PR's own run: every step well under its new limit | The run's step times, read after it ends | |
 
@@ -194,13 +214,14 @@ report like #492's, and no `.tmp` file in any artifact.
 | 1 | Audit C (code, medium) | 0 / 4 / 0 | All 4 taken: the ignore lines anchored to `/backend/` and the plan fixed to name the root `.gitignore`; a URL with a user name or password stops with its own line (fetch won't send it); a model list's names must be text; tests for `not a url`, `ftp://` and both new cases. |
 | 1 | Audit C (high, whole PR) | 1 / 4 / 1 | Important: the missing-vs-timeout test didn't reach `realRisk` or `teasing`. Fixed: it compares `factsOfRows` too, the first voter says "real" on #3, and a sentence names someone. Both slips (a timeout read as "real", or as "no teasing") now fail it: checked by making each slip for a moment. Nits: the plan's `<why>` list brought up to date; `/backend/answers/` ignored; the workflow comment "the questions it finished" left for the next workflow PR. Not taken (owner's call): moving `save` into a tested function (the hand runs cover it). Older: no time limit on the `/api/tags` request (below). |
 | 3 | Audit A (part 4) | 0 / 5 / 2 | Part 4 dropped by the owner after this audit. Before that: the reason corrected (fetch already stops after about 5 minutes; this makes it 30 seconds and clearer); `signal.aborted` checked first in both catches; the words come from the limit; more must-not-change rows, with a hand run on the real fetch; "four changes" wording. Older (both workflow, below): the job's 330-minute limit can come before the step's 320 when setup is slow, and the "Start Ollama" curl has no time limit. |
+| 4 | Audit A (part 5) | 0 / 8 / 1 | All 8 taken: the test checks every step of the collect job, the order and the `if:`, and is proven to go red; `--retry-max-time 840` and the one-retry note; 25 tries in "Start Ollama"; the smaller way (`always()`) written down; the new line placed away from #293's; more must-not-change rows; Size names the workflow; the fully used budget said. Older: below. |
 
 ## The owner's OKs
 
 - Plan (parts 1 and 2): Dec 16, 2026, in the chat ("OK the plan").
 - Plan (part 3): Dec 16, 2026, in the chat ("OK plan and scan").
 - Plan (part 5):
-- Scan (part 5, `.github/workflows`):
+- Scan (part 5, `.github/workflows`; it touches no token or permission, so whether to scan it is the owner's call):
 - Part 4 (a 30-second limit on the model-list request): planned and audited, then dropped by the owner (Dec 16, 2026, "Drop part 4"): fetch already gives up after about 5 minutes with a plain line.
 - Scan: asked for in the chat ("OK plan and scan"); the cost confirmed in the scan's own question ("Yes"). Low "scan changes" against `origin/claude/collect-known-digest` (commit `869a1fb`, 8 files, 437 lines): 0 findings, verified.
 - Mockup: none (no screen changes)
@@ -214,6 +235,11 @@ report like #492's, and no `.tmp` file in any artifact.
 - A shorter limit on the `/api/tags` request (part 4, dropped): fetch
   already gives up after about 5 minutes with a plain line; only a server
   that trickles a byte every few minutes has no limit.
+- A push to a PR while its Score-the-decider run is going cancels the run
+  (`cancel-in-progress`), and a cancelled job uploads nothing, so every
+  saved answer is lost (older, from Audit A on part 5). A later fix could
+  add a separate upload with `always()` for partial files, kept apart
+  from the scored path.
 - Dependabot's sporky-jc/showme#292 and #293 change this workflow's
   artifact steps, so each time staging moves they start a new 5.5-hour
   run and cancel the last (seen in today's runs). Not this PR's to fix;
