@@ -45,6 +45,10 @@ const Frame = lazy(loadFrame);
 const Films = lazy(loadFilms);
 const MyKids = lazy(loadMyKids);
 const Privacy = lazy(loadPrivacy);
+// The tester sign-in (tasks/tester-login-plan.md): only builds for previews
+// and the staging site set VITE_TESTER_LOGIN (netlify.toml), so production's
+// build leaves this page out entirely. No link leads to it.
+const TesterLogin = import.meta.env.VITE_TESTER_LOGIN === "on" ? lazy(() => import("../pages/TesterLogin")) : null;
 
 // Once the first page is showing and the browser has nothing else to do,
 // download the other pages' files in the background, so opening them later
@@ -701,6 +705,7 @@ function NavbarComp() {
                     {/* For grown-ups: what is kept. Most of it is about families,
                         so it comes and goes with family sign-up. */}
                     {classCodes && <Route path="/privacy" element={<Privacy />} />}
+                    {TesterLogin && <Route path="/tester" element={<TesterLogin />} />}
                     <Route path="/" element={<Home />} />
                     {/* An address no page has (a typo, an old bookmark) goes
                         home: once the features are answered, since /MyKids

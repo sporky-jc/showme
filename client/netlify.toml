@@ -28,6 +28,15 @@
 [context.branch-deploy]
   command = "npm run build && node scripts/use-staging-api.js"
 
+# The tester sign-in page (/tester, tasks/tester-login-plan.md): only in
+# builds that use the staging backend. Never set VITE_TESTER_LOGIN here for
+# production, nor in Netlify's dashboard for all contexts.
+[context.deploy-preview.environment]
+  VITE_TESTER_LOGIN = "on"
+
+[context.branch-deploy.environment]
+  VITE_TESTER_LOGIN = "on"
+
 # How long browsers may keep files before asking Netlify again. Netlify's
 # default makes them re-check every file on every visit (max-age=0), which
 # adds a round trip per file to each page refresh.
