@@ -1185,8 +1185,23 @@ const putDownReport = (text: string) => {
 // sensitive hold, not a worrying one. Only with the family word right
 // there: "Dad said he will kill me" stays worrying.
 const PARENTS = new Set(["mom", "mommy", "mother", "dad", "daddy", "father", "parents", "teacher", "grandma", "grandpa", "sister", "brother"]);
+// Words that keep any "kill me" held, wherever they are in the sentence:
+// a threat to keep a child quiet ("Dad would kill me if I told anyone what
+// he did"), a secret, a weapon, being hit, "means it", fear, a saying about
+// telling or fighting back ("spill the beans", "put up a fight"). The
+// owner's Q4 (tasks/figures-of-speech-plan.md; tasks/kill-me-told-anyone-plan.md).
+export const KILL_ME_NEVER = new Set([
+  "tell", "tells", "told", "telling", "secret", "secrets", "anyone", "anybody", "nobody", "noone", "everyone",
+  "everybody", "knife", "knives", "gun", "guns", "belt", "hit", "hits", "hitting", "hurt", "hurts", "else", "cry",
+  "cried", "cries", "crying", "scared", "afraid", "terrified", "frightened", "safe", "really", "real", "kidding",
+  "joking", "serious", "bruise", "bruises", "bruised", "neck", "fist", "fists", "bat", "hammer", "killed", "kills",
+  "bury", "buried", "beans", "fight", "promise", "police", "cops", "saw", "seen",
+]);
+const killMeNever = (words: string[]) =>
+  words.some((w) => KILL_ME_NEVER.has(w)) || / (means|mean|meant) it\b| home alone\b| no one\b/.test(` ${words.join(" ")}`);
 const killMeAsAFigure = (words: string[], i: number) => {
   if (words[i] !== "kill" || words[i + 1] !== "me") return false;
+  if (killMeNever(words)) return false;
   // "mom will kill me", "mom would kill me"
   if (["will", "would", "ill"].includes(words[i - 1]) && PARENTS.has(words[i - 2])) return true;
   if (words[i - 1] === "to" && words[i - 2] === "going") {
