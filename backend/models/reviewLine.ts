@@ -123,10 +123,15 @@ const reviewLineSchema = new mongoose.Schema({
   },
   // When it was decided (Stage 4's report: how long a suggestion took)
   decidedAt: { type: Date },
+  // When the line keeper last looked at it while it waited. Each run looks
+  // first at the ones it saw longest ago, and at one it has never seen
+  // before those (reviewer/line.ts)
+  steppedAt: { type: Date },
   createdAt: { type: Date, default: Date.now },
 });
 reviewLineSchema.index({ sentence: 1, showHash: 1 }, { unique: true });
 reviewLineSchema.index({ state: 1, "needs.reader": 1 });
+reviewLineSchema.index({ state: 1, steppedAt: 1, createdAt: 1 });
 
 export const ReviewLine = mongoose.model("ReviewLine", reviewLineSchema);
 export type ReviewLineDoc = mongoose.HydratedDocument<mongoose.InferSchemaType<typeof reviewLineSchema>>;
@@ -183,7 +188,7 @@ export const enterLine = async (sentence: Id, show: string, now = new Date()) =>
     { sentence, showHash, state: "replaced" },
     {
       $set: { state: "waiting", needs: [], createdAt: now, failedTries: { safety: 0, first: 0, second: 0, hosted: 0 } },
-      $unset: { claims: "", worryRaisedAt: "", writingTieAt: "", decided: "", decidedAt: "" },
+      $unset: { claims: "", worryRaisedAt: "", writingTieAt: "", decided: "", decidedAt: "", steppedAt: "" },
     },
     { new: true }
   );
