@@ -185,7 +185,7 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
   const facts = await factsFor(line as Parameters<typeof factsFor>[0], sentence, { ...options, now });
   const step = decide(facts);
   const question = welfareQuestion(facts.rules);
-  const set: Record<string, unknown> = {};
+  const set: Record<string, unknown> = { steppedAt: now };
   switch (step.step) {
     case "ask-local":
       set.needs = localNeeds(facts, question);
@@ -257,10 +257,27 @@ export const fillLine = async (now = new Date()) => {
   return entered;
 };
 
-// One run: put new sentences in line, then step every waiting version
+// The waiting versions to look at this run: first those ready for a step
+// (nothing asked yet, or every answer asked for is in), then the rest; in
+// each, the longest since last looked at first, and one never looked at
+// before any. Taking the oldest 200 alone let a backlog fill every run, so
+// a newer sentence, even an explicit worry, was never looked at (the
+// review of Dec 15, item 4: tasks/line-takes-turns-plan.md)
+const toStep = async () => {
+  const turn = { steppedAt: 1, createdAt: 1 } as const;
+  const ready = await ReviewLine.find({ state: "waiting", needs: { $size: 0 } }, { _id: 1 }).sort(turn).limit(STEP_PER_RUN).lean();
+  const rest =
+    ready.length < STEP_PER_RUN
+      ? await ReviewLine.find({ state: "waiting", "needs.0": { $exists: true } }, { _id: 1 }).sort(turn).limit(STEP_PER_RUN - ready.length).lean()
+      : [];
+  return [...ready, ...rest];
+};
+
+// One run: put new sentences in line, then step the waiting versions whose
+// turn it is
 export const keepLine = async (options: Parameters<typeof factsFor>[2] = {}) => {
   const entered = await fillLine(options.now);
-  const waiting = await ReviewLine.find({ state: "waiting" }, { _id: 1 }).sort({ createdAt: 1 }).limit(STEP_PER_RUN).lean();
+  const waiting = await toStep();
   const settled: Record<string, number> = {};
   for (const { _id } of waiting) {
     const step = await stepLine(_id, options);
