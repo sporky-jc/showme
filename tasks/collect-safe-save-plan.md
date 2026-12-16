@@ -44,10 +44,14 @@ made-up set only, never the live reviewer.
      and quoted like #492's messages, so it can't start a log line.
    - `<why>` is fixed words: `no answer (<code>)` with the quoted
      `cause.code` (such as ECONNREFUSED), `it answered <status>`, `the
-     answer isn't JSON`, or `it isn't a model list`. It never prints the
+     answer was cut off`, `the answer isn't JSON`, or `it isn't a model
+     list`. It never prints the
      server's text or a parse error (the rule in `answerFile.ts`).
-   - The body is read inside the same try, so a body cut halfway gives
-     the line too.
+   - The body is read in its own try, so a body cut halfway gives the
+     line too (`the answer was cut off`).
+   - Two more lines stop before anything is sent: `LOCAL_AI_URL isn't a
+     web address` (not http or https), and `LOCAL_AI_URL has a user name
+     or password in it, which can't be sent` (fetch won't send one).
    - "A model list" is an object whose `models` is missing or an array of
      objects. `null`, `[]`, `5`, `{"models":"x"}` and `{"models":[null]}`
      all get `it isn't a model list` (today some crash and some say "no
@@ -107,7 +111,8 @@ report like #492's, and no `.tmp` file in any artifact.
 - `.gitignore` (the repo's one ignore file): `/backend/answers-*.json`
   and `/backend/answers-*.json.tmp`, so a hand run's files aren't
   committed by mistake. Anchored to `backend/`, so a fixture with that
-  name elsewhere is still tracked.
+  name elsewhere is still tracked. Also `/backend/answers/`, where a run's
+  files are downloaded to score or soften by hand.
 
 ## Must not change
 
@@ -145,6 +150,7 @@ report like #492's, and no `.tmp` file in any artifact.
 | 1 | Audit A (plan) | 0 / 8 / 2 | All 8 nits taken: inline save (no new module), the bundle's reason written, model-list shape checked, fixed `<why>` words, origin only, more must-not-change rows plus `.gitignore`, the PR's own run is the check, staging merged in after #492. Both older ones are below. |
 | 2 | Audit A (part 3) | 0 / 5 / 1 | All 5 nits taken: true sizes and counts; snapshots copied when made, with the answer and `ms` checked; a test that missing scores as "timeout"; the stopped job's red result named as the sign; a `kill -9` hand run. Older: below. |
 | 1 | Audit C (code, medium) | 0 / 4 / 0 | All 4 taken: the ignore lines anchored to `/backend/` and the plan fixed to name the root `.gitignore`; a URL with a user name or password stops with its own line (fetch won't send it); a model list's names must be text; tests for `not a url`, `ftp://` and both new cases. |
+| 1 | Audit C (high, whole PR) | 1 / 4 / 1 | Important: the missing-vs-timeout test didn't reach `realRisk` or `teasing`. Fixed: it compares `factsOfRows` too, the first voter says "real" on #3, and a sentence names someone. Both slips (a timeout read as "real", or as "no teasing") now fail it: checked by making each slip for a moment. Nits: the plan's `<why>` list brought up to date; `/backend/answers/` ignored; the workflow comment "the questions it finished" left for the next workflow PR. Not taken (owner's call): moving `save` into a tested function (the hand runs cover it). Older: no time limit on the `/api/tags` request (below). |
 
 ## The owner's OKs
 
@@ -159,6 +165,11 @@ report like #492's, and no `.tmp` file in any artifact.
   voter's `realRisk` answer is missing or failed (`softenParts` reads
   `reaches`, and `missingAnswers` never checks `realRisk`). Older, from
   Audit A on part 3; part 3 doesn't make it worse.
+- No time limit on the `/api/tags` request (older, from Audit C): an
+  Ollama that takes the connection but never answers holds the step to
+  its limit. Unlikely, since the "Start Ollama" step already had an answer.
+- The "Keep the answers" step's comment still says "the questions it
+  finished" (a workflow change, for the next workflow PR).
 - The workflow's path filter misses `backend/scripts/modelVersion.ts`
   (older; a workflow change, Big).
 - Soften parts from different days may use different runs (item 5, left

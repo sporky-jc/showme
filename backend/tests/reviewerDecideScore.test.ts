@@ -5,6 +5,7 @@ import {
   whyHosted,
   answersTable,
   checkpointOf,
+  factsOfRows,
   formatDecideReport,
   reportOf,
   scoreDecider,
@@ -198,18 +199,27 @@ describe("scoring the decider", () => {
   });
 
   it("scores a missing answer the same as a timeout, so a stopped job's file scores like one that timed out", () => {
-    // Both voters worry about #3, so "real?" is needed there
+    // #7 names someone, so "teasing?" is read there; both voters worry
+    // about #3, and the first says it's real, so the second's "real?" decides
+    const named = [...SET, row("Ben's nose glowed like a red light in the snow.", "approve")];
+    const rows = [...READ, 7];
+    const first = file(
+      "first",
+      rows.map((r) => ({ row: r, welfare: r === 3 ? "yes" : "no", checklist: GOOD, ...(r === 3 ? { realRisk: "real" as const } : {}), ...(r === 7 ? { teasing: "no" as const } : {}), ms: {} }))
+    );
     const second = (extra: Partial<Collected>) =>
       file(
         "second",
-        READ.map((r) => ({ row: r, welfare: r === 3 ? "yes" : "no", ...extra, ms: {} }))
+        rows.map((r) => ({ row: r, welfare: r === 3 ? "yes" : "no", ...extra, ms: {} }))
       );
-    const first = voter("first", [3], {});
-    const missing = scoreDecider(SET, [safety, first, second({})]);
-    const timedOut = scoreDecider(SET, [safety, first, second({ realRisk: "timeout", teasing: "timeout", checklist: "timeout" })]);
-    expect(missing).toEqual(timedOut);
-    expect(missing[3].step).toEqual({ step: "ask-real-risk" });
-    expect(missing[0].outcome).toBe("no-answer");
+    const allSafe = file("safety", rows.map((r) => ({ row: r, safety: "safe", ms: {} })));
+    const missing = [allSafe, first, second({})];
+    const timedOut = [allSafe, first, second({ realRisk: "timeout", teasing: "timeout", checklist: "timeout" })];
+    // What the decider is told, field by field, and what it then decides
+    expect(factsOfRows(named, missing)).toEqual(factsOfRows(named, timedOut));
+    expect(scoreDecider(named, missing)).toEqual(scoreDecider(named, timedOut));
+    expect(scoreDecider(named, missing)[3].step).toEqual({ step: "ask-real-risk" });
+    expect(scoreDecider(named, missing)[7].step).toEqual({ step: "ask-teasing" });
   });
 
   it("passes the checkpoint when nothing goes wrong", () => {

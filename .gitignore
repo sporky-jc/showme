@@ -29,6 +29,8 @@ CLAUDE-SECURITY-*/
 # collect-answers.ts), and the side file each save is written to first
 /backend/answers-*.json
 /backend/answers-*.json.tmp
+# ... and a run's answer files downloaded to score or soften by hand
+/backend/answers/
 
 # Logs (npm's, and the Firebase emulator's firebase-debug.log and ui-debug.log)
 *.log
