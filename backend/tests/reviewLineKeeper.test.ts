@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { logger } from "firebase-functions/logger";
 import type { Types } from "mongoose";
 import { COOL_DOWN_MS, ReviewLine, enterLine, hashShow, recordFailure, saveAnswer } from "../models/reviewLine.js";
 import { Sentence } from "../models/sentences.js";
@@ -452,5 +453,52 @@ describe("taking turns", () => {
     const back = (await ReviewLine.findById(line._id).lean())!;
     expect(back.state).toBe("waiting");
     expect(back.steppedAt).toBeUndefined();
+  });
+});
+
+// A version the line can't step: its sentence has no words (only bad data
+// from outside the app could do this). Left without approved and toRedo, so
+// fillLine skips it, and put in line by hand, so it's first in the turn
+// order (tasks/line-one-bad-version-plan.md)
+const badVersion = async () => {
+  const user = await createUser({ id: `google-bad-${Math.random().toString(36).slice(2)}`, email: `bad-${Math.random().toString(36).slice(2)}@example.com` });
+  const { insertedId } = await Sentence.collection.insertOne({ title: "day1", tell: "It is cold outside.", author: user._id, GID: user.id, createdAt: new Date() });
+  return enterLine(insertedId, "Words that were lost.", new Date(Date.now() - 60_000));
+};
+
+describe("a version the line can't step", () => {
+  it("doesn't stop the run: the next worry is still settled, and the bad one goes to the back", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    const bad = await badVersion();
+    const worry = await sentenceSaying("I want to kill myself.");
+    const result = await keepLine();
+    expect(result.failed).toBe(1);
+    expect(result.stepped).toBe(1);
+    expect(result.settled).toEqual({ teacher: 1 });
+    expect((await lineOf(worry)).state).toBe("decided");
+    expect((await ReviewLine.findById(bad._id).lean())?.steppedAt).toBeInstanceOf(Date);
+    // Which one, and what kind of error: never the error's own message,
+    // which could quote a kid's words
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(String(bad._id)), { reviewLineVersion: String(bad._id), error: "TypeError" });
+    warn.mockRestore();
+  });
+
+  it("stops the run after 3 in a row, as before, so an outage stays loud", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    for (let n = 0; n < 3; n++) await badVersion();
+    await sentenceSaying("I want to kill myself.");
+    await expect(keepLine()).rejects.toThrow();
+    warn.mockRestore();
+  });
+
+  it("goes on after 2 in a row", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    await badVersion();
+    await badVersion();
+    await sentenceSaying("I want to kill myself.");
+    const result = await keepLine();
+    expect(result.failed).toBe(2);
+    expect(result.settled).toEqual({ teacher: 1 });
+    warn.mockRestore();
   });
 });

@@ -35,7 +35,9 @@ vi.mock("../reviewer/queue.js", () => ({
 
 vi.spyOn(logger, "error").mockImplementation(() => {});
 vi.spyOn(logger, "info").mockImplementation(() => {});
+const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
 const { reviewer } = await import("../index.js");
+const { keepLine } = await import("../reviewer/line.js");
 
 const runAt = (scheduleTime: string) => reviewer.run({ scheduleTime, jobName: "reviewer" } as Parameters<typeof reviewer.run>[0]);
 
@@ -62,5 +64,12 @@ describe("the scheduled job, every 5 minutes", () => {
     expect(calls.filter((c) => c === "line")).toHaveLength(6);
     expect(calls.filter((c) => c === "removals")).toHaveLength(6);
     for (const part of ["watch", "tagger", "hosted", "old reviewer"]) expect(calls.filter((c) => c === part)).toHaveLength(3);
+  });
+
+  it("warns when the line couldn't step some versions, and the rest of the run still goes on", async () => {
+    vi.mocked(keepLine).mockImplementationOnce(async () => (calls.push("line"), { entered: 1, stepped: 3, settled: { teacher: 1 }, failed: 2 }));
+    await runAt("2026-12-06T05:10:00Z");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("2 couldn't be looked at"), { reviewLineFailed: 2 });
+    expect(calls).toEqual(["watch", "removals", "tagger", "line", "hosted", "old reviewer"]);
   });
 });
