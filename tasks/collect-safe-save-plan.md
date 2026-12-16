@@ -189,14 +189,14 @@ report like #492's, and no `.tmp` file in any artifact.
 | The Ollama URL is read with trailing slashes removed, as now | readTags test with `http://x:11434/` | ✅ |
 | Nothing is asked when the model list can't be read | Hand run with Ollama down: exit 1, the plain line, no answer file | ✅ down, 404, HTML and `null`: each exit 1, one line, no file |
 | Messages stay plain, short words (house rule) | Read in review | ✅ Audit C |
-| No client change; in `backend/reviewer` only `eval/collect.ts`; in the workflows only `score-decider.yml`'s collect job | `git diff --stat` and the workflow diff | |
-| "Collect answers" still has 320 minutes, and "Keep the answers" still runs after it stops at its limit (`if: !cancelled()` unchanged) | The new test; the diff | |
-| A normal run's steps do the same work (same commands, same order, same model download) | The diff: only limits (step limits, the two `curl` limits, 25 tries) and comments change | |
-| "Keep the answers" comes right after "Collect answers" | The new test | |
-| "Start Ollama" still fails with its own message when Ollama never answers | Read in the diff: the loop still ends in "Ollama didn't start", within the step's limit | |
-| The new test guards the sum | Raising one limit for a moment turns it red | |
-| The score job, the inputs, the matrix, the triggers, `runs-on`, `concurrency` and `permissions` | Unchanged in the diff | |
-| The workflow still parses, and the checkout test and the defaults test still pass | YAML parse; the full backend suite | |
+| No client change; in `backend/reviewer` only `eval/collect.ts`; in the workflows only `score-decider.yml`'s collect job | `git diff --stat` and the workflow diff | ✅ every hunk is above the score job |
+| "Collect answers" still has 320 minutes, and "Keep the answers" still runs after it stops at its limit (`if: !cancelled()` unchanged) | The new test; the diff | ✅ |
+| A normal run's steps do the same work (same commands, same order, same model download) | The diff: only limits (step limits, the two `curl` limits, 25 tries) and comments change | ✅ |
+| "Keep the answers" comes right after "Collect answers" | The new test | ✅ |
+| "Start Ollama" still fails with its own message when Ollama never answers | Read in the diff: the loop still ends in "Ollama didn't start", within the step's limit | ✅ 25 × (5 + 2) s = 175 s plus the image pull, under 240 s |
+| The new test guards the sum | Raising one limit for a moment turns it red | ✅ download 15→16 turned the sum test red; taking Build's limit off turned two red; file restored |
+| The score job, the inputs, the matrix, the triggers, `runs-on`, `concurrency` and `permissions` | Unchanged in the diff | ✅ |
+| The workflow still parses, and the checkout test and the defaults test still pass | YAML parse; the full backend suite | ✅ parses; 3148 tests pass |
 | The PR's own run: every step well under its new limit | The run's step times, read after it ends | |
 
 ## Tools
@@ -220,7 +220,7 @@ report like #492's, and no `.tmp` file in any artifact.
 
 - Plan (parts 1 and 2): Dec 16, 2026, in the chat ("OK the plan").
 - Plan (part 3): Dec 16, 2026, in the chat ("OK plan and scan").
-- Plan (part 5):
+- Plan (part 5): Dec 16, 2026, in the chat ("OK both and stop run"; the run had already ended).
 - Scan (part 5, `.github/workflows`; it touches no token or permission, so whether to scan it is the owner's call):
 - Part 4 (a 30-second limit on the model-list request): planned and audited, then dropped by the owner (Dec 16, 2026, "Drop part 4"): fetch already gives up after about 5 minutes with a plain line.
 - Scan: asked for in the chat ("OK plan and scan"); the cost confirmed in the scan's own question ("Yes"). Low "scan changes" against `origin/claude/collect-known-digest` (commit `869a1fb`, 8 files, 437 lines): 0 findings, verified.

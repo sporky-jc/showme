@@ -51,7 +51,11 @@ jobs:
     if: ${{ !inputs.answers_from_run }}
     name: Answers from ${{ matrix.reader }} (${{ matrix.model }}), part ${{ matrix.part }} of ${{ matrix.parts }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 330
+    # GitHub's ceiling. Every step below has its own limit, and they add up
+    # to 356, so "Collect answers" always stops at its own limit first and
+    # "Keep the answers" still runs: a job stopped by its own limit is
+    # cancelled, and keeps nothing (backend/tests/collectTimeLimits.test.ts)
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       # The second voter (Qwen 3.5 9B) takes about 23 s an answer, five hours
@@ -80,11 +84,13 @@ jobs:
     steps:
       # Keeps no token on disk: nothing after it runs git
       - name: Checkout Repository
+        timeout-minutes: 3
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set Up Node.js
+        timeout-minutes: 3
         uses: actions/setup-node@v7
         with:
           node-version: '24' # keep in sync with "engines" in backend/package.json
@@ -92,29 +98,36 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - name: Install Dependencies
+        timeout-minutes: 5
         run: npm ci
 
       - name: Build
+        timeout-minutes: 3
         run: npm run build
 
       # Started here, not as a service: a service's whole log is printed at
       # the end of the job, and Ollama's is thousands of lines
       - name: Start Ollama
+        timeout-minutes: 4
         run: |
           docker run -d --name ollama -p 11434:11434 ollama/ollama:0.40.14
-          for try in $(seq 1 30); do
-            curl -fsS http://localhost:11434/api/version && exit 0
+          for try in $(seq 1 25); do
+            curl -fsS --max-time 5 http://localhost:11434/api/version && exit 0
             sleep 2
           done
           echo "Ollama didn't start" && exit 1
 
       # The name goes in as data (jq), never into the command itself
+      # A download slower than this fails the job here, with nothing asked,
+      # rather than leaving the answers too little time. After one try times
+      # out only one more fits; curl gives up just before the step does
       - name: Download the model
+        timeout-minutes: 15
         env:
           MODEL: ${{ matrix.model }}
         run: |
           jq -n --arg model "$MODEL" '{model: $model, stream: false}' |
-            curl -fsS --retry 3 --max-time 1800 http://localhost:11434/api/pull -d @-
+            curl -fsS --retry 3 --max-time 600 --retry-max-time 840 http://localhost:11434/api/pull -d @-
 
       - name: Collect answers
         env:
@@ -123,13 +136,14 @@ jobs:
           READER: ${{ matrix.reader }}
           PART: ${{ matrix.part }}/${{ matrix.parts }}
           ANSWERS_FILE: answers-${{ matrix.reader }}-${{ matrix.part }}.json
-        # Stops before the job's own limit, so the answers saved so far are
-        # still kept
+        # Stops before the job's own limit (see the job's), so the answers
+        # saved so far are still kept
         timeout-minutes: 320
         run: node lib/scripts/collect-answers.js
 
-      # Even when collecting stopped early: the questions it finished count
+      # Even when collecting stopped early: every answer it finished counts
       - name: Keep the answers
+        timeout-minutes: 3
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
