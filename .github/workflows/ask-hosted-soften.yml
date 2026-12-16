@@ -78,12 +78,26 @@ jobs:
             echo "Not on the 3rd (UTC): the monthly hurt check uses the test account that day."
             exit 1
           fi
-          # The answers must come from a finished Score-the-decider run
-          # started by hand (not a pull request's, whose code could write
-          # any answers)
-          run=$(gh api "repos/$REPO/actions/runs/$ANSWERS_RUN" --jq '[.path, .event, .conclusion] | join(" ")') || { echo "Could not read that run."; exit 1; }
-          if [ "$run" != ".github/workflows/score-decider.yml workflow_dispatch success" ]; then
-            echo "Use a Score-the-decider run started by hand that finished with success."
+          # The answers must come from a finished Score-the-decider run of
+          # staging's own code, started by hand (a pull request's run, or a
+          # hand run on another branch, has code that could write any
+          # answers). Both checks are needed: a tag can be named "staging",
+          # and a branch's commit can reach staging's history by a merge.
+          run=$(gh api "repos/$REPO/actions/runs/$ANSWERS_RUN" --jq '[.path, .event, .conclusion, .head_branch] | join(" ")') || { echo "Could not read that run."; exit 1; }
+          if [ "$run" != ".github/workflows/score-decider.yml workflow_dispatch success staging" ]; then
+            echo "Use a Score-the-decider run started by hand on staging that finished with success."
+            exit 1
+          fi
+          sha=$(gh api "repos/$REPO/actions/runs/$ANSWERS_RUN" --jq .head_sha) || { echo "Could not read that run."; exit 1; }
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Could not read that run's commit."
+            exit 1
+          fi
+          # This run is on staging (checked first), so its own commit is
+          # staging's: does it hold that run's commit?
+          held=$(gh api "repos/$REPO/compare/$sha...$GITHUB_SHA?per_page=1" --jq .status) || { echo "Could not check that run's code."; exit 1; }
+          if [ "$held" != "ahead" ] && [ "$held" != "identical" ]; then
+            echo "Use a Score-the-decider run of staging's code."
             exit 1
           fi
           today=$(date -u +%Y-%m-%d)
@@ -109,8 +123,11 @@ jobs:
             exit 1
           fi
 
+      # Keeps no token on disk: nothing after it runs git
       - name: Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set Up Node.js
         uses: actions/setup-node@v7
