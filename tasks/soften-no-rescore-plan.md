@@ -91,12 +91,12 @@ fi
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A good run still passes the guard | Test (the existing "takes a run of staging's code" case, with answer files) | |
-| Every other refusal and its message (not staging, a re-run, inputs, the test account, the 3rd, the run's workflow/event/conclusion/branch, its commit, asked today) | Existing tests, their assertions unchanged (only a default answer-files file added in `guard()`); in the guard's `run:` block the diff only adds lines, between the run check and the commit check | |
-| No `${{ }}` in the guard, nothing from GitHub put into a command | Existing test ("is plain shell"); review | |
-| The workflow's permissions, triggers, steps and keys | Diff: only the guard's `run:` block and the header comment change | |
-| Every other file, including `backend/scripts` and `backend/reviewer` | The diff touches only the two files under What changes, plus this plan | |
-| Backend tests and typecheck | Full run; this PR's CI | |
+| A good run still passes the guard | Test (the existing "takes a run of staging's code" case, with answer files) | ✅ |
+| Every other refusal and its message (not staging, a re-run, inputs, the test account, the 3rd, the run's workflow/event/conclusion/branch, its commit, asked today) | Existing tests, their assertions unchanged (only a default answer-files file added in `guard()`); in the guard's `run:` block the diff only adds lines, between the run check and the commit check | ✅ 8 old tests pass unchanged |
+| No `${{ }}` in the guard, nothing from GitHub put into a command | Existing test ("is plain shell"); review | ✅ test; Audit C |
+| The workflow's permissions, triggers, steps and keys | Diff: only the guard's `run:` block and the header comment change | ✅ |
+| Every other file, including `backend/scripts` and `backend/reviewer` | The diff touches only the two files under What changes, plus this plan | ✅ |
+| Backend tests and typecheck | Full run; this PR's CI | ✅ 3114/3114, typecheck clean; CI on the PR |
 
 How we'll know it worked: the tests, which run the guard's own text with
 bash as GitHub does. The soften workflow only runs by hand from staging
@@ -127,9 +127,10 @@ should pass the guard as before.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Audit C (fresh agent, `code-review`, high) | 0 important / 2 nits / 0 older | Taken: the header also names the 30-day case, in plainer words; this plan's ticks and OKs filled in |
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 4 nits / 1 older | All taken: why one file is enough, said right (a failed collect job ends the run red, not #498); refuse unless the count is a number 1 or more, with a test; the "must not change" rows made exact; the header names `answers_from_run`. Older under "Not in this PR" |
 
 ## The owner's OKs
 
-- Plan:
-- Scan:
+- Plan: Dec 16, 2026, in the chat ("OK plan and scan").
+- Scan: asked for in the chat ("OK plan and scan"); the cost is confirmed in the scan's own question.

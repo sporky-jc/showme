@@ -22,8 +22,9 @@ run-name: Soften check (part ${{ inputs.part }}, answers from ${{ inputs.answers
 #   models' answers), started by hand and finished, from its page's address.
 #   The first parts are the same whichever run is used; the last holds the
 #   rows that run's answers add. Use one run for every part all the same.
-#   Not one started with its own "answers_from_run": it asked no model, so
-#   it has no answer files (checked here).
+#   Not a Score-the-decider run that was itself started with an earlier
+#   run's number (it asked no model), and not one more than 30 days old:
+#   neither has answer files (checked here).
 on:
   workflow_dispatch:
     inputs:
