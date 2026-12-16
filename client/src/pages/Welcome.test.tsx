@@ -303,6 +303,27 @@ describe("Welcome", () => {
     expect(bigPhoto()).toHaveAttribute("fetchpriority", "high");
   });
 
+  // An <img> taken out of its <picture> on its own downloads its wide `src`,
+  // even on a phone. So when the example changes, the old photo leaves in
+  // its own <picture>, never alone.
+  it("swaps the whole picture when the example changes, never the photo alone", () => {
+    vi.useFakeTimers();
+    lessMotion(false);
+    render(<Welcome />);
+    const firstPicture = bigPhoto().parentElement!;
+    const firstPhoto = bigPhoto();
+
+    turn();
+    turn();
+    expect(bigPhoto()).toHaveAttribute("src", hot.picture);
+    expect(bigPhoto().parentElement!.tagName).toBe("PICTURE");
+    expect(bigPhoto().parentElement).not.toBe(firstPicture);
+    // The old photo left in its own <picture>, and only the new one is there
+    expect(firstPhoto.parentElement).toBe(firstPicture);
+    expect(firstPicture.isConnected).toBe(false);
+    expect(document.querySelectorAll(".paper-welcome__photo picture")).toHaveLength(1);
+  });
+
   it("hides Scribbles from screen readers: his speech bubble says it", () => {
     render(<Welcome />);
 
