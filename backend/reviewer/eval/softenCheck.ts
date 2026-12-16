@@ -55,6 +55,15 @@ export const rowsToAsk = (set: DecideRow[], files: AnswerFile[], part?: number):
 export const wrongModels = (files: AnswerFile[], want = localModels({})) =>
   files.filter((file) => file.model !== want[file.reader]).map((file) => ({ reader: file.reader, found: file.model, wanted: want[file.reader] }));
 
+// Readers whose exact model version isn't known: Ollama's digest is 64
+// lowercase hex characters. With "unknown" (collect-answers.ts, when the
+// lookup finds nothing), two parts from different versions would pass as
+// one (tasks/soften-known-digest-plan.md)
+export const unknownVersions = (files: AnswerFile[]) =>
+  files
+    .filter((file) => typeof file.digest !== "string" || !/^[0-9a-f]{64}$/.test(file.digest))
+    .map((file) => ({ reader: file.reader, found: file.digest as unknown }));
+
 // Rows to ask about that lack a local model's answer (the safety answer,
 // either welfare answer or either checklist): with one missing, the check
 // can't see where a "not real" would lead, so nothing is asked

@@ -17,7 +17,7 @@ import { READERS } from "../reviewer/decide.js";
 import { HOSTED_TIMEOUT_MS, askHostedOnce, prepareShow } from "../reviewer/hosted.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
-import { barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, wrongModels } from "../reviewer/eval/softenCheck.js";
+import { barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
 
 const fail = (why: string): never => {
   console.error(why);
@@ -50,6 +50,13 @@ const wrong = wrongModels(files);
 if (wrong.length) {
   const which = wrong.map(({ reader, found, wanted }) => `the ${reader} reader's are from ${JSON.stringify(found)}, not ${wanted}`).join("; ");
   fail(`Answers from models Scribbles doesn't run: ${which}. Use a Score-the-decider run with the default models.`);
+}
+
+// Only known versions: with "unknown", parts from two versions pass as one
+const unknown = unknownVersions(files);
+if (unknown.length) {
+  const which = unknown.map(({ reader, found }) => `the ${reader} reader (${typeof found === "string" ? JSON.stringify(found.slice(0, 20)) : "none"})`).join(", ");
+  fail(`The exact model version isn't known for ${which}. Use a Score-the-decider run where every model's version was found.`);
 }
 
 const all = softenParts(DECIDE_SET, files);
