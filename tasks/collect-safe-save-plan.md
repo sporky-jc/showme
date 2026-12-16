@@ -80,6 +80,22 @@ made-up set only, never the live reviewer.
      sentence it hadn't reached is one the decider settles without it, so
      the report's "every reader answered" line can still pass.
 
+4. **A time limit on the model-list request.** `readTags` asks Ollama's
+   `/api/tags` with no time limit. An Ollama that takes the connection
+   but never answers (or stops partway through the answer) holds the step
+   to its 320-minute limit, then ends red with no plain line. After this
+   change the request, body included, has 30 seconds (`AbortSignal.timeout`,
+   passed to `get`). When the time is up it stops like the other cases:
+   `Could not read Ollama's model list at "<origin>" (no answer in 30 seconds). Nothing was asked.`
+   - 30 seconds is far more than it needs: the list is a few KB, and the
+     "Start Ollama" step has already had an answer from `/api/version`.
+     The model's download, which can be slow, comes before this and isn't
+     timed by it.
+   - A timeout while the body is being read says "no answer in 30
+     seconds", not "the answer was cut off".
+   - The questions themselves keep their own 120-second limit (`collect.ts`),
+     unchanged.
+
 How we'll know it worked: opening the PR starts a Score-the-decider run
 (the workflow's own path filter). It must end with four answer files, a
 report like #492's, and no `.tmp` file in any artifact.
@@ -93,7 +109,10 @@ report like #492's, and no `.tmp` file in any artifact.
 - `backend/scripts/modelVersion.ts`: `readTags(url, get = fetch)` returns
   `Tags` or `{ stop }`, as above.
 - `backend/tests/modelVersion.test.ts`: `readTags` tests first, with a
-  fake `get`.
+  fake `get`. Part 4: a fake `get` that never answers until the signal
+  ends it, both before the headers and while the body is read, with the
+  limit made short for the test (an optional third argument, 30 seconds
+  by default).
 - `backend/reviewer/eval/collect.ts`: `onPassDone` becomes `onAnswer`,
   called right after each answer is recorded (after its `ms` too), with
   every entry so far. Its comment says why. The live reviewer doesn't use
@@ -133,6 +152,8 @@ report like #492's, and no `.tmp` file in any artifact.
 | The settings, PART and version stop messages and exit codes | Unchanged in the diff | ✅ |
 | The tag lookup still comes after the settings and PART checks and before the first question | Read in the diff | ✅ |
 | The Ollama URL is read with trailing slashes removed, as now | readTags test with `http://x:11434/` | ✅ |
+| A model list that answers in time is read as before | All other readTags tests pass unchanged, with the signal passed | |
+| No new wait in a normal run | The default limit is only a ceiling: the request ends as soon as Ollama answers (read in the diff) | |
 | Nothing is asked when the model list can't be read | Hand run with Ollama down: exit 1, the plain line, no answer file | ✅ down, 404, HTML and `null`: each exit 1, one line, no file |
 | Messages stay plain, short words (house rule) | Read in review | ✅ Audit C |
 | No workflow or client change, and in `backend/reviewer` only `eval/collect.ts` | `git diff --stat` | ✅ |
@@ -156,6 +177,7 @@ report like #492's, and no `.tmp` file in any artifact.
 
 - Plan (parts 1 and 2): Dec 16, 2026, in the chat ("OK the plan").
 - Plan (part 3): Dec 16, 2026, in the chat ("OK plan and scan").
+- Plan (part 4):
 - Scan: asked for in the chat ("OK plan and scan"); the cost confirmed in the scan's own question ("Yes"). Low "scan changes" against `origin/claude/collect-known-digest` (commit `869a1fb`, 8 files, 437 lines): 0 findings, verified.
 - Mockup: none (no screen changes)
 
@@ -165,9 +187,6 @@ report like #492's, and no `.tmp` file in any artifact.
   voter's `realRisk` answer is missing or failed (`softenParts` reads
   `reaches`, and `missingAnswers` never checks `realRisk`). Older, from
   Audit A on part 3; part 3 doesn't make it worse.
-- No time limit on the `/api/tags` request (older, from Audit C): an
-  Ollama that takes the connection but never answers holds the step to
-  its limit. Unlikely, since the "Start Ollama" step already had an answer.
 - The "Keep the answers" step's comment still says "the questions it
   finished" (a workflow change, for the next workflow PR).
 - The workflow's path filter misses `backend/scripts/modelVersion.ts`
