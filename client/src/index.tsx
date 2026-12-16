@@ -10,6 +10,7 @@ import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import reducers from "./reducers";
 import { setupInterceptors } from "./api/interceptors";
+import { forgetOwnSentencesOnSignOut } from "./api";
 import { PersistGate } from "redux-persist/integration/react";
 import {
   persistStore,
@@ -44,6 +45,8 @@ const store = configureStore({
 
 // Log out everywhere whenever the backend answers 401
 setupInterceptors(store);
+// A student's own sentences index.html asked for go when they sign out
+forgetOwnSentencesOnSignOut(store);
 
 // Pages are downloaded on demand (see NavbarComp). After a new deploy, a tab
 // that was opened earlier may ask for an old page file that no longer exists.

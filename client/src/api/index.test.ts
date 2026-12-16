@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { API, fetchApprovedSentences, fetchOwnSentencesAtStart, fetchUserSentences } from "./index";
+import { API, fetchApprovedSentences, fetchOwnSentencesAtStart, fetchUserSentences, forgetOwnSentencesOnSignOut } from "./index";
+import { configureStore } from "@reduxjs/toolkit";
+import reducers from "../reducers";
 import { fakeNetwork } from "../test/testUtils";
 import type { Respond } from "../test/testUtils";
 
@@ -127,7 +129,7 @@ describe("fetchOwnSentencesAtStart", () => {
     expect(adapter).toHaveBeenCalledTimes(1);
   });
 
-  it("asks again the usual way when it failed (an old login: the usual way signs out)", async () => {
+  it("asks again the usual way when it failed (an old login), which reports the 401 as usual", async () => {
     startedFor("kid-1", Promise.resolve(answer(401, { message: "Sign in again" })));
     network(() => 401);
 
@@ -142,5 +144,28 @@ describe("fetchOwnSentencesAtStart", () => {
 
     expect(data).toEqual([]);
     expect(adapter).toHaveBeenCalledTimes(1);
+  });
+});
+
+// An answer index.html asked for that no page used must not stay on the page
+// after its student signs out, where the next one could find it
+describe("forgetOwnSentencesOnSignOut", () => {
+  it("throws away a student's unused early answer when they sign out", () => {
+    const store = configureStore({
+      reducer: reducers,
+      preloadedState: { user: { id: "kid-1", firstName: "Ada", isAdmin: false } },
+    });
+    forgetOwnSentencesOnSignOut(store);
+    window.earlyRequests = { "/MyPage": Promise.resolve(answer(200, [])), "/features": Promise.resolve(answer(200, {})) };
+    window.earlyRequestsFor = { "/MyPage": "kid-1" };
+
+    store.dispatch({ type: "FETCH_FEATURES", payload: { senseHighlights: false, senseCoach: false, classCodes: false } });
+    expect(window.earlyRequests["/MyPage"]).toBeDefined();
+
+    store.dispatch({ type: "LOGOUT" });
+    expect(window.earlyRequests["/MyPage"]).toBeUndefined();
+    expect(window.earlyRequestsFor["/MyPage"]).toBeUndefined();
+    // Others' early answers aren't anyone's own: they stay
+    expect(window.earlyRequests["/features"]).toBeDefined();
   });
 });

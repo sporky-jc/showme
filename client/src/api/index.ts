@@ -103,14 +103,26 @@ export const fetchUser = () => API.get<User>("/Login");
 // retrieve/create/update user sentences on mypage
 export const fetchUserSentences = () => API.get<OwnSentence[]>("/MyPage");
 // The same, when a student's page first loads: index.html may have asked
-// already, for this same student (see earlyOrAsk and earlyStart.ts). One
-// asked for anyone else is thrown away.
+// already (see earlyOrAsk and earlyStart.ts). It is used only for the
+// student whose login started it, so another student who signs in later on
+// the same page never gets it; one asked for anyone else is thrown away.
 export const fetchOwnSentencesAtStart = (student: string) => {
   const askedFor = window.earlyRequestsFor?.["/MyPage"];
   if (askedFor !== undefined) delete window.earlyRequestsFor?.["/MyPage"];
   if (askedFor !== student) takeEarlyRequest("/MyPage");
   return earlyOrAsk<OwnSentence[]>("/MyPage");
 };
+// And when nobody is signed in anymore, one no page used is thrown away, so
+// it doesn't stay on the page for whoever comes next
+export const forgetOwnSentencesOnSignOut = (store: {
+  getState: () => { user: object };
+  subscribe: (listener: () => void) => unknown;
+}) =>
+  store.subscribe(() => {
+    if (Object.keys(store.getState().user).length > 0) return;
+    delete window.earlyRequests?.["/MyPage"];
+    delete window.earlyRequestsFor?.["/MyPage"];
+  });
 export const createSentence = (newSentence: NewSentenceBody) =>
   API.post<OwnSentence>("/MyPage", newSentence);
 export const editUserSentences = (editedSentence: EditSentenceBody) =>

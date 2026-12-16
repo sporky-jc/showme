@@ -29,6 +29,7 @@ afterEach(() => {
   delete window.earlyRequests;
   delete window.earlyRequestsFor;
   window.history.pushState({}, "", "/");
+  document.head.querySelectorAll("link").forEach((link) => link.remove());
 });
 
 describe("the script at the top of index.html", () => {
@@ -65,6 +66,32 @@ describe("the script at the top of index.html", () => {
     run("/write", pages);
 
     expect(fetched).toEqual([]);
+  });
+
+  describe("a visitors-only page (Welcome's photo)", () => {
+    const welcome = { "/": { links: [{ rel: "preload", href: "/images/winter.jpg" }], visitorsOnly: true } };
+    const photo = () => document.head.querySelector('link[href="/images/winter.jpg"]');
+
+    it("starts for a visitor, and when what's remembered can't be read", () => {
+      run("/", welcome);
+      expect(photo()).not.toBeNull();
+      photo()!.remove();
+
+      localStorage.setItem("persist:root", "{not json");
+      run("/", welcome);
+      expect(photo()).not.toBeNull();
+    });
+
+    it("doesn't start for someone signed in", () => {
+      remember(kid);
+      run("/", welcome);
+      expect(photo()).toBeNull();
+    });
+  });
+
+  it("keeps a page's addresses from closing the script", () => {
+    const script = pageScript({ "/</script><b>": { links: [] } });
+    expect(script).not.toContain("</script>");
   });
 
   it("still adds a page's links for a visitor", () => {

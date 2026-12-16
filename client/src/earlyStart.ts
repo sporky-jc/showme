@@ -10,8 +10,9 @@ export interface PageStart {
   requests?: string[];
   // Only when this browser remembers a login that isn't a grown-up's (a
   // student's own pages): requests for that student's own things. The app
-  // uses each one only for that same student (window.earlyRequestsFor), so
-  // nobody who signs in later on the same page ever gets it.
+  // uses each one only for the student whose login started it
+  // (window.earlyRequestsFor), and drops it when they sign out, so another
+  // student who signs in later on the same page never gets it.
   studentRequests?: string[];
   // Only for someone who isn't signed in (this browser remembers no login):
   // a signed-in student gets another page at this address, without these
@@ -23,8 +24,9 @@ export interface PageStart {
 // requests in window.earlyRequests. A tag with a `media` rule is only added on
 // screens that match it, so even a browser that ignored the rule wouldn't
 // download both photos.
+// ("<" written as \u003c, so nothing in the list can end the <script>)
 export const pageScript = (byAddress: Record<string, PageStart>) => `(function () {
-      var page = ${JSON.stringify(byAddress)}[location.pathname.toLowerCase().replace(/\\/+$/, "") || "/"];
+      var page = ${JSON.stringify(byAddress).replace(/</g, "\\u003c")}[location.pathname.toLowerCase().replace(/\\/+$/, "") || "/"];
       if (!page) return;
       var user = {};
       try {
