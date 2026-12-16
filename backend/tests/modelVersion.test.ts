@@ -105,18 +105,18 @@ describe("reading Ollama's model list", () => {
     expect(cut).toBe(`Could not read Ollama's model list at "http://localhost:11434" (the answer was cut off). ${NOTHING}`);
   });
 
-  it.each(["null", "[]", "5", '"x"', '{"models":"x"}', '{"models":{}}', '{"models":[null]}', '{"models":[1]}'])(
+  it.each(["null", "[]", "5", '"x"', '{"models":"x"}', '{"models":{}}', '{"models":[null]}', '{"models":[1]}', '{"models":[{}]}', '{"models":[{"name":null}]}'])(
     "says %s isn't a model list",
     async (body) => {
       expect(await stopOf(answer(200, body))).toBe(`Could not read Ollama's model list at "http://localhost:11434" (it isn't a model list). ${NOTHING}`);
     },
   );
 
-  it("shows only the address's origin, quoted, with no password or new line", async () => {
+  it("shows only the address's origin, quoted, with no path or new line", async () => {
     const down = async () => {
       throw new TypeError("fetch failed");
     };
-    const stop = await stopOf(down, "http://user:pass@ollama.local:11434/a/b?k=v");
+    const stop = await stopOf(down, "http://ollama.local:11434/a/b?k=v");
     expect(stop).toBe(`Could not read Ollama's model list at "http://ollama.local:11434" (no answer). ${NOTHING}`);
     const odd = await stopOf(async () => {
       throw Object.assign(new TypeError("fetch failed"), { cause: { code: "E\n::warning::x" } });
@@ -130,7 +130,12 @@ describe("reading Ollama's model list", () => {
       asked = true;
       return answer(200, "{}")();
     };
-    expect(await stopOf(get, "localhost\n:11434")).toBe(`Could not read Ollama's model list: LOCAL_AI_URL isn't a web address. ${NOTHING}`);
+    for (const url of ["not a url", "ftp://x:11434", "localhost\n:11434"]) {
+      expect(await stopOf(get, url)).toBe(`Could not read Ollama's model list: LOCAL_AI_URL isn't a web address. ${NOTHING}`);
+    }
+    expect(await stopOf(get, "http://user:pass@ollama.local:11434")).toBe(
+      `Could not read Ollama's model list: LOCAL_AI_URL has a user name or password in it, which can't be sent. ${NOTHING}`,
+    );
     expect(asked).toBe(false);
   });
 });

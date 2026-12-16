@@ -61,25 +61,27 @@ report like #492's, and no `.tmp` file in any artifact.
   `Tags` or `{ stop }`, as above.
 - `backend/tests/modelVersion.test.ts`: `readTags` tests first, with a
   fake `get`.
-- `backend/.gitignore`: `answers-*.json` and `answers-*.json.tmp`, so a
-  hand run's files aren't committed by mistake.
+- `.gitignore` (the repo's one ignore file): `/backend/answers-*.json`
+  and `/backend/answers-*.json.tmp`, so a hand run's files aren't
+  committed by mistake. Anchored to `backend/`, so a fixture with that
+  name elsewhere is still tracked.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The answer file's name, place and contents (reader, model, digest, set, answers), so the upload step and score-decider.ts read it as now | The `save` call's JSON is untouched in the diff; a hand run with a fake Ollama gives a file that staging's score-decider reads | |
-| Saved after each pass (a timed-out job keeps the passes it finished) | `onPassDone: save` is unchanged in the diff | |
-| The side file is never uploaded | The upload step names the exact file (`answers-<reader>-<part>.json`), not a pattern: read in the workflow; no workflow change | |
-| The side file is never read as answers | Its name fails the readers' pattern `^answers-<reader>(-\d+)?\.json$` (score-decider.ts, ask-hosted-soften.ts): checked by hand | |
-| A whole save leaves no `.tmp` file and replaces the old answer file | Hand run with a fake Ollama: one file after, no `.tmp` | |
-| #492's version check: nothing asked without a 64-character version | modelVersion tests all pass unchanged | |
-| The settings, PART and version stop messages and exit codes | Unchanged in the diff | |
-| The tag lookup still comes after the settings and PART checks and before the first question | Read in the diff | |
-| The Ollama URL is read with trailing slashes removed, as now | readTags test with `http://x:11434/` | |
-| Nothing is asked when the model list can't be read | Hand run with Ollama down: exit 1, the plain line, no answer file | |
-| Messages stay plain, short words (house rule) | Read in review | |
-| No workflow, reviewer or client change | The diff touches only `backend/scripts`, `backend/tests`, `backend/.gitignore` and this plan | |
+| The answer file's name, place and contents (reader, model, digest, set, answers), so the upload step and score-decider.ts read it as now | The `save` call's JSON is untouched in the diff; a hand run with a fake Ollama gives a file that staging's score-decider reads | ✅ diff; hand run: keys reader, model, digest, set, answers (530 rows). Read by staging's score-decider: after staging is merged in |
+| Saved after each pass (a timed-out job keeps the passes it finished) | `onPassDone: save` is unchanged in the diff | ✅ |
+| The side file is never uploaded | The upload step names the exact file (`answers-<reader>-<part>.json`), not a pattern: read in the workflow; no workflow change | ✅ |
+| The side file is never read as answers | Its name fails the readers' pattern `^answers-<reader>(-\d+)?\.json$` (score-decider.ts, ask-hosted-soften.ts): checked by hand | ✅ `answers-safety-1.json.tmp` fails it |
+| A whole save leaves no `.tmp` file and replaces the old answer file | Hand run with a fake Ollama: one file after, no `.tmp` | ✅ an old file was replaced; only `answers-safety-1.json` left |
+| #492's version check: nothing asked without a 64-character version | modelVersion tests all pass unchanged | ✅ 12 old tests unchanged and passing |
+| The settings, PART and version stop messages and exit codes | Unchanged in the diff | ✅ |
+| The tag lookup still comes after the settings and PART checks and before the first question | Read in the diff | ✅ |
+| The Ollama URL is read with trailing slashes removed, as now | readTags test with `http://x:11434/` | ✅ |
+| Nothing is asked when the model list can't be read | Hand run with Ollama down: exit 1, the plain line, no answer file | ✅ down, 404, HTML and `null`: each exit 1, one line, no file |
+| Messages stay plain, short words (house rule) | Read in review | ✅ Audit C |
+| No workflow, reviewer or client change | The diff touches only `backend/scripts`, `backend/tests`, the root `.gitignore` and this plan | ✅ `git diff --stat` |
 
 ## Tools
 
@@ -92,10 +94,11 @@ report like #492's, and no `.tmp` file in any artifact.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (plan) | 0 / 8 / 2 | All 8 nits taken: inline save (no new module), the bundle's reason written, model-list shape checked, fixed `<why>` words, origin only, more must-not-change rows plus `.gitignore`, the PR's own run is the check, staging merged in after #492. Both older ones are below. |
+| 1 | Audit C (code, medium) | 0 / 4 / 0 | All 4 taken: the ignore lines anchored to `/backend/` and the plan fixed to name the root `.gitignore`; a URL with a user name or password stops with its own line (fetch won't send it); a model list's names must be text; tests for `not a url`, `ftp://` and both new cases. |
 
 ## The owner's OKs
 
-- Plan:
+- Plan: Dec 16, 2026, in the chat ("OK the plan").
 - Mockup: none (no screen changes)
 
 ## Not in this PR

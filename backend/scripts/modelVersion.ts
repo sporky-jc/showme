@@ -31,13 +31,18 @@ export const modelVersion = (tags: Tags, model: string): { digest: string } | { 
 type Get = (address: string) => Promise<{ ok: boolean; status: number; text: () => Promise<string> }>;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isList = (value: unknown): value is Tags =>
-  isObject(value) && (value.models === undefined || (Array.isArray(value.models) && value.models.every(isObject)));
+  isObject(value) &&
+  (value.models === undefined || (Array.isArray(value.models) && value.models.every((m) => isObject(m) && typeof m.name === "string")));
 
 export const readTags = async (url: string, get: Get = fetch): Promise<{ tags: Tags } | { stop: string }> => {
   const base = url.replace(/\/+$/, "");
   const address = URL.canParse(base) ? new URL(base) : undefined;
   if (!address || !/^https?:$/.test(address.protocol)) {
     return { stop: "Could not read Ollama's model list: LOCAL_AI_URL isn't a web address. Nothing was asked." };
+  }
+  // fetch won't send these, so it would fail before asking anyone
+  if (address.username || address.password) {
+    return { stop: "Could not read Ollama's model list: LOCAL_AI_URL has a user name or password in it, which can't be sent. Nothing was asked." };
   }
   const stop = (why: string) => ({ stop: `Could not read Ollama's model list at ${shown(address.origin)} (${why}). Nothing was asked.` });
   let answer: Awaited<ReturnType<Get>>;
