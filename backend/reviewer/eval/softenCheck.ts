@@ -8,6 +8,7 @@ import { decide, VOTERS, type Facts, type Step } from "../decide.js";
 import type { HostedOnce } from "../hosted.js";
 import { factsOfRows, outcomeOf, type AnswerFile, type Outcome } from "./decideScore.js";
 import type { DecideRow } from "./decideSet.js";
+import { localModels } from "../line.js";
 
 // About 90 Neurons an ask: a part is about 5,400 of the test account's
 // 10,000 a day, one part a UTC day
@@ -46,6 +47,13 @@ export const rowsToAsk = (set: DecideRow[], files: AnswerFile[], part?: number):
   const parts = softenParts(set, files);
   return part === undefined ? parts.flat() : (parts[part - 1] ?? []);
 };
+
+// Readers whose answers come from another model than the one Scribbles
+// runs (its default; no setting counts here), with the name found and the
+// one wanted. Exact names: a run of other models tests the wrong thing
+// (tasks/soften-default-models-plan.md)
+export const wrongModels = (files: AnswerFile[], want = localModels({})) =>
+  files.filter((file) => file.model !== want[file.reader]).map((file) => ({ reader: file.reader, found: file.model, wanted: want[file.reader] }));
 
 // Rows to ask about that lack a local model's answer (the safety answer,
 // either welfare answer or either checklist): with one missing, the check

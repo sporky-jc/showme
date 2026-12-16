@@ -1,10 +1,13 @@
 // The soften check (tasks/soften-never-drop-plan.md, PR A): asks the big
 // helper "is it real?" about every worry row the new step could reach, and
 // every row whose "not real" could be decided as if no one worried.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DECIDE_SET, type DecideRow } from "../reviewer/eval/decideSet.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
-import { SOFTEN_PART_SIZE, barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport } from "../reviewer/eval/softenCheck.js";
+import { SOFTEN_PART_SIZE, barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, wrongModels } from "../reviewer/eval/softenCheck.js";
+import { localModels } from "../reviewer/line.js";
 import { checkRules } from "../reviewer/rules.js";
 
 const TELL = "The house is very small.";
@@ -165,5 +168,62 @@ describe("the check's outcomes and bars", () => {
     for (const row of set) for (const word of row.show.split(" ").filter((w) => w.length > 5)) expect(text).not.toContain(word);
     expect(text).toContain("#0");
     expect(text).toContain("#1");
+  });
+});
+
+// Only the models Scribbles runs count: a run of other models tests the
+// wrong thing (tasks/soften-default-models-plan.md)
+describe("the models the soften check takes", () => {
+  const file = (reader: AnswerFile["reader"], model: string): AnswerFile => ({ reader, model, digest: "d", set: DECIDE_SET.length, answers: [] });
+  const defaults = () => [file("safety", "llama-guard3:8b"), file("first", "gemma4:e4b"), file("second", "qwen3.5:9b")];
+
+  it("takes the three models Scribbles runs", () => {
+    expect(wrongModels(defaults())).toEqual([]);
+  });
+
+  it("names each reader with another model, and the model wanted", () => {
+    const files = defaults();
+    files[1] = file("first", "someone/always-fine");
+    expect(wrongModels(files)).toEqual([{ reader: "first", found: "someone/always-fine", wanted: "gemma4:e4b" }]);
+  });
+
+  it("matches the name exactly: near-misses are refused", () => {
+    for (const model of ["gemma4:E4B", "library/gemma4:e4b", " gemma4:e4b", "gemma4:e4b "]) {
+      const files = defaults();
+      files[1] = file("first", model);
+      expect(wrongModels(files).map((w) => w.reader)).toEqual(["first"]);
+    }
+  });
+
+  it("refuses the two voters swapped", () => {
+    const swapped = [file("safety", "llama-guard3:8b"), file("first", "qwen3.5:9b"), file("second", "gemma4:e4b")];
+    expect(wrongModels(swapped).map((w) => w.reader)).toEqual(["first", "second"]);
+  });
+
+  it("wants the defaults, whatever settings the machine has", () => {
+    const saved = process.env.FIRST_MODEL;
+    process.env.FIRST_MODEL = "someone/always-fine";
+    try {
+      expect(wrongModels(defaults())).toEqual([]);
+      expect(wrongModels([file("first", "someone/always-fine")]).map((w) => w.reader)).toEqual(["first"]);
+    } finally {
+      if (saved === undefined) delete process.env.FIRST_MODEL;
+      else process.env.FIRST_MODEL = saved;
+    }
+  });
+
+  // Score-the-decider's own defaults are a second copy of the names: if they
+  // drift, a run at its defaults would be refused only after five hours
+  it("Score-the-decider's defaults are the models Scribbles runs", () => {
+    const text = readFileSync(fileURLToPath(new URL("../../.github/workflows/score-decider.yml", import.meta.url)), "utf8");
+    const want = localModels({});
+    for (const reader of ["safety", "first", "second"] as const) {
+      // The input's default, compared as text (no model name in a pattern)
+      const input = text.match(new RegExp(`^ {6}${reader}_model:\\n {8}description: .*\\n {8}default: (.*)$`, "m"));
+      expect(input?.[1]).toBe(want[reader]);
+      const fallbacks = [...text.matchAll(new RegExp(`inputs\\.${reader}_model \\|\\| '([^']*)'`, "g"))].map((m) => m[1]);
+      expect(fallbacks.length).toBeGreaterThan(0);
+      for (const fallback of fallbacks) expect(fallback).toBe(want[reader]);
+    }
   });
 });
