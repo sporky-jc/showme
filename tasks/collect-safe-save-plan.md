@@ -67,8 +67,14 @@ made-up set only, never the live reviewer.
      `decideScore.ts` gives `undefined`, and the decider waits to ask
      again: the same as a pass the job never reached today). So the
      score's rules don't change.
-   - Each save is about 100 KB and takes a few milliseconds; each answer
-     takes seconds. Hundreds of saves a job cost nothing that matters.
+   - Each save is up to about 200 KB (the first voter's whole file; a
+     second-voter part is about 95 KB) and takes about a millisecond.
+     The first voter's job saves about 1,300 times, the others 530 to
+     700; each answer takes 5 to 23 seconds. The cost doesn't matter.
+   - A stopped job still ends red (its step hits the time limit). That
+     red job is the sign a job was stopped: a part can stop where every
+     sentence it hadn't reached is one the decider settles without it, so
+     the report's "every reader answered" line can still pass.
 
 How we'll know it worked: opening the PR starts a Score-the-decider run
 (the workflow's own path filter). It must end with four answer files, a
@@ -92,7 +98,12 @@ report like #492's, and no `.tmp` file in any artifact.
   says "after each answer".
 - `backend/tests/reviewerCollect.test.ts`: tests first. A save after each
   asked answer, none after a skipped one, and an entry a pass hasn't
-  reached has no field for it.
+  reached has no field for it. Each save is copied to text when it's
+  made, so a later answer can't show up in an earlier save.
+- `backend/tests/reviewerDecideScore.test.ts`: one test that a missing
+  answer and a "timeout" score the same (`realRisk`, `teasing`,
+  `checklist`), so a later change can't quietly score a stopped job's
+  file differently.
 - `.gitignore` (the repo's one ignore file): `/backend/answers-*.json`
   and `/backend/answers-*.json.tmp`, so a hand run's files aren't
   committed by mistake. Anchored to `backend/`, so a fixture with that
@@ -103,7 +114,9 @@ report like #492's, and no `.tmp` file in any artifact.
 | Must not change | How it's checked | Done |
 |---|---|---|
 | The answer file's name, place and contents (reader, model, digest, set, answers), so the upload step and score-decider.ts read it as now | The `save` call's JSON is untouched in the diff; a hand run with a fake Ollama gives a file that staging's score-decider reads | ✅ diff; hand run: keys reader, model, digest, set, answers (530 rows). Read by staging's score-decider: after staging is merged in |
-| A timed-out job keeps every answer it finished (now each one, not each pass) | reviewerCollect test: one save per asked answer | |
+| A timed-out job keeps every answer it finished (now each one, not each pass) | reviewerCollect test: each save, copied when made, holds the answer just asked and its `ms`, and nothing for rows not reached | |
+| A stopped job's file is whole and readable | Hand run with the fake Ollama, `kill -9` partway through a pass: staging's `readAnswerFile` takes the file, it holds the answers asked so far, and a leftover `.tmp` fails the readers' pattern | |
+| A missing answer scores the same as a "timeout" | The new reviewerDecideScore test | |
 | The answers themselves: what is asked, in what order, how each is read, and `ms` | All other reviewerCollect tests pass unchanged; the loop's asking code is unchanged in the diff | |
 | A sentence a pass skips on purpose (`realRisk`, `teasing`) still has no answer for it, and gets no save | reviewerCollect test | |
 | How the score reads a missing answer, and the report for a whole run | `decideScore.ts` unchanged in the diff; decideScore tests pass; the PR's own run gives a report like #492's | |
@@ -130,6 +143,7 @@ report like #492's, and no `.tmp` file in any artifact.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (plan) | 0 / 8 / 2 | All 8 nits taken: inline save (no new module), the bundle's reason written, model-list shape checked, fixed `<why>` words, origin only, more must-not-change rows plus `.gitignore`, the PR's own run is the check, staging merged in after #492. Both older ones are below. |
+| 2 | Audit A (part 3) | 0 / 5 / 1 | All 5 nits taken: true sizes and counts; snapshots copied when made, with the answer and `ms` checked; a test that missing scores as "timeout"; the stopped job's red result named as the sign; a `kill -9` hand run. Older: below. |
 | 1 | Audit C (code, medium) | 0 / 4 / 0 | All 4 taken: the ignore lines anchored to `/backend/` and the plan fixed to name the root `.gitignore`; a URL with a user name or password stops with its own line (fetch won't send it); a model list's names must be text; tests for `not a url`, `ftp://` and both new cases. |
 
 ## The owner's OKs
@@ -141,6 +155,10 @@ report like #492's, and no `.tmp` file in any artifact.
 
 ## Not in this PR
 
+- The soften check's last part can leave out rows silently where a
+  voter's `realRisk` answer is missing or failed (`softenParts` reads
+  `reaches`, and `missingAnswers` never checks `realRisk`). Older, from
+  Audit A on part 3; part 3 doesn't make it worse.
 - The workflow's path filter misses `backend/scripts/modelVersion.ts`
   (older; a workflow change, Big).
 - Soften parts from different days may use different runs (item 5, left
