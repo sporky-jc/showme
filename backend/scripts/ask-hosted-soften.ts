@@ -25,6 +25,11 @@ const fail = (why: string): never => {
   process.exit(1);
 };
 
+// The files in a run this takes were read whole by that run's own score
+// step (score-decider.ts ends a run red if it left one out), so a broken
+// one most likely broke in this run's download
+const AGAIN = "Start the soften check again with the same Score-the-decider run: the file most likely broke on the way here.";
+
 const checkOnly = process.argv.includes("--check");
 const { CLOUDFLARE_TEST_ACCOUNT_ID: accountId, CLOUDFLARE_TEST_AI_TOKEN: token, ANSWERS_DIR: dir = "answers" } = process.env;
 if (!checkOnly && (!accountId || !token)) fail("Set CLOUDFLARE_TEST_ACCOUNT_ID and CLOUDFLARE_TEST_AI_TOKEN for the test account.");
@@ -38,7 +43,7 @@ const files: AnswerFile[] = READERS.map((reader) => {
     .filter((name) => new RegExp(`^answers-${reader}(-\\d+)?\\.json$`).test(name))
     .sort()
     .map((name) => {
-      const read = readAnswerFile(name, readFileSync(join(dir, name), "utf8"));
+      const read = readAnswerFile(name, readFileSync(join(dir, name), "utf8"), AGAIN);
       return "stop" in read ? fail(read.stop) : read.file;
     });
   if (parts.length === 0) return fail(`No answers from the ${reader} reader in ${dir}.`);
