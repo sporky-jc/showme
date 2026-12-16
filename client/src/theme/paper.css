@@ -6056,6 +6056,11 @@ html.paper-film-open {
   outline: none;
 }
 
+/* "Tap your name, then press Forget me again." under "Who's writing?" */
+.paper-signin__again {
+  text-align: center;
+}
+
 .paper-signin__year {
   width: 8em;
   min-height: 56px;
