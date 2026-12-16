@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DECIDE_SET, type DecideRow } from "../reviewer/eval/decideSet.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
-import { SOFTEN_PART_SIZE, barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, wrongModels } from "../reviewer/eval/softenCheck.js";
+import { SOFTEN_PART_SIZE, barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
 import { localModels } from "../reviewer/line.js";
 import { checkRules } from "../reviewer/rules.js";
 
@@ -225,5 +225,38 @@ describe("the models the soften check takes", () => {
       expect(fallbacks.length).toBeGreaterThan(0);
       for (const fallback of fallbacks) expect(fallback).toBe(want[reader]);
     }
+  });
+});
+
+// Each reader's exact model version must be known: with "unknown", two
+// parts from different versions would pass as one
+// (tasks/soften-known-digest-plan.md)
+describe("the model versions the soften check takes", () => {
+  const HEX = "0123456789abcdef".repeat(4);
+  const file = (reader: AnswerFile["reader"], digest: unknown): AnswerFile =>
+    ({ reader, model: "m", digest, set: DECIDE_SET.length, answers: [] }) as unknown as AnswerFile;
+  const known = () => [file("safety", HEX), file("first", HEX), file("second", HEX)];
+
+  it("takes full versions: 64 lowercase hex characters", () => {
+    expect(HEX).toHaveLength(64);
+    expect(unknownVersions(known())).toEqual([]);
+  });
+
+  it("names a reader whose version is unknown, with what it found", () => {
+    const files = known();
+    files[2] = file("second", "unknown");
+    expect(unknownVersions(files)).toEqual([{ reader: "second", found: "unknown" }]);
+  });
+
+  it("refuses anything that isn't a full version", () => {
+    for (const digest of ["", HEX.slice(0, 12), HEX.slice(0, 63), `${HEX}0`, HEX.toUpperCase(), `sha256:${HEX}`, `${HEX} `, `${HEX}\n`, undefined, null, 12]) {
+      const files = known();
+      files[1] = file("first", digest);
+      expect(unknownVersions(files).map((u) => u.reader)).toEqual(["first"]);
+    }
+  });
+
+  it("names every reader whose version is unknown, not just the first", () => {
+    expect(unknownVersions([file("safety", "unknown"), file("first", HEX), file("second", "")]).map((u) => u.reader)).toEqual(["safety", "second"]);
   });
 });

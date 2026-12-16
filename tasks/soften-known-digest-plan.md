@@ -98,5 +98,5 @@ spends the test account's Neurons and its one turn a day).
 
 ## The owner's OKs
 
-- Plan:
-- Scan:
+- Plan: Dec 16, 2026, in the chat ("OK plan and scan").
+- Scan: Dec 16, 2026, in the chat ("OK plan and scan").
