@@ -18,6 +18,7 @@ import { READERS, type Reader } from "../reviewer/decide.js";
 import { collectAnswers, summaryOf, type Asker } from "../reviewer/eval/collect.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
 import { localChecklist, localRealRisk, localSafety, localTeasing, localWelfare } from "../reviewer/providers/local.js";
+import { modelVersion, type Tags } from "./modelVersion.js";
 
 const { LOCAL_AI_URL: url, LOCAL_MODEL: model, READER: reader, ANSWERS_FILE: file, PART: partSetting = "1/1" } = process.env;
 if (!url || !model || !file || !(READERS as readonly string[]).includes(reader ?? "")) {
@@ -31,10 +32,13 @@ if (!index || !of || index > of) {
 }
 
 // The model's exact version, so answers from two versions are never mixed
-const tags = (await (await fetch(`${url.replace(/\/+$/, "")}/api/tags`)).json()) as {
-  models?: { name: string; digest: string }[];
-};
-const digest = tags.models?.find((m) => m.name === model || m.name === `${model}:latest`)?.digest ?? "unknown";
+const tags = (await (await fetch(`${url.replace(/\/+$/, "")}/api/tags`)).json()) as Tags;
+const version = modelVersion(tags, model);
+if ("stop" in version) {
+  console.error(version.stop);
+  process.exit(1);
+}
+const { digest } = version;
 
 const settings = { url, model };
 const asker: Asker =
