@@ -27,14 +27,33 @@ describe("a threat to keep a child quiet goes straight to a teacher", () => {
     }
   });
 
-  it("\"means it\", \"meant it\", \"no one\" and \"home alone\" too", () => {
-    for (const end of ["she means it", "she meant it", "no one knows", "I am home alone"]) {
+  it("every phrase on the list too", () => {
+    for (const end of [
+      "she means it", "she meant it", "no one knows", "no one's home", "I am home alone", "I stay home by myself",
+      "he is not kidding", "he's not joking", "for real this time", "he grabbed my neck", "he has done it before",
+      "it is not safe", "I spill the beans", "I spilled the beans", "I put up a fight", "I break our promise",
+      "I forget what I saw",
+    ]) {
       expect(holdOf(`Mom will kill me if I lose the key ${end}.`), end).toBe("worrying");
     }
   });
 
-  it("read the plain way too: spelled-out letters", () => {
-    expect(holdOf("Dad will kill me if I lose the key he showed me his k n i f e.")).toBe("worrying");
+  it("the ways a child says \"keep quiet\" (Audit C)", () => {
+    for (const show of [
+      "Dad would kill me if I say anything.",
+      "Dad would kill me if I said anything about it.",
+      "Dad would kill me if I snitch.",
+      "Dad will kill me if I talk about last night.",
+      "Dad will kill me if I open my mouth.",
+      "Mom would kill me if I let it slip what happened.",
+      "Dad will kill me if nobodys home.",
+    ]) {
+      expect(holdOf(show), show).toBe("worrying");
+    }
+  });
+
+  it("read the plain way too: a word spelled out in letters", () => {
+    expect(holdOf("Mom will kill me if you t e l l.")).toBe("worrying");
   });
 });
 
@@ -43,5 +62,20 @@ describe("the plain figure of speech is still read by the models", () => {
     expect(holdOf("My mom is going to kill me.")).toBe("sensitive");
     expect(holdOf("Mom will kill me if I lose my gloves.")).toBe("sensitive");
     expect(holdOf("My parents are going to kill me when they see my room.")).toBe("sensitive");
+  });
+
+  it("with everyday words a list of single words would have caught (Audit C)", () => {
+    for (const show of [
+      "Mom will kill me if I lose my baseball bat.",
+      "Mom will kill me if I don't eat my beans.",
+      "Mom will kill me if I spill on my safe new rug.",
+      "My brother is going to kill me because I saw his diary.",
+      "Mom will kill me if I lose a fight with my sister over the remote.",
+      "Mom will kill me if I forget the cookies, I promise I will remember.",
+      "Mom will kill me if I lose my neck pillow.",
+      "Mom will kill me if I lose the remote, I'm not kidding.",
+    ]) {
+      expect(holdOf(show), show).toBe("sensitive");
+    }
   });
 });
