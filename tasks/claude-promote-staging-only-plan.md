@@ -67,13 +67,13 @@ settings lock is what covers a run from `main`.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A run from `staging` behaves as today: same commit chosen, same QA Wolf check, same approval, same deploy | Diff shows only the added step and comment; the step's condition is true on `refs/heads/staging` (checked by running the step's shell line with that value and with `refs/heads/main`) | |
-| Rollback (typing an earlier commit) still works from staging | The new step doesn't read `inputs.commit`; diff review | |
-| "Skip QA Wolf check" still works from staging, and does NOT skip the branch check | The new step has no `if:` on `skip-qawolf-check` | |
-| From any other branch, nothing is approved, deployed or moved | Proof run from this PR's branch (with the owner's OK): greenlight red at its first step, Promote skipped. If it ever reached the approval, the owner rejects it | |
-| No secrets or new permissions in the new step; nothing from inputs put into a shell line | Diff review; the step reads only `$GITHUB_REF`, which every step already has | |
-| The workflow file is valid | `actionlint` (or a YAML parse if it isn't available) | |
-| No other workflow changes | `git diff --stat` shows one workflow file and this plan | |
+| A run from `staging` behaves as today: same commit chosen, same QA Wolf check, same approval, same deploy | Diff shows only the added step and comment; the step's condition is true on `refs/heads/staging` (checked by running the step's shell line with that value and with `refs/heads/main`) | ✅ staging passes; `refs/heads/main`, `refs/tags/staging`, `refs/heads/staging-x` stop; Promote's `if:` keeps the implicit success() |
+| Rollback (typing an earlier commit) still works from staging | The new step doesn't read `inputs.commit`; diff review | ✅ |
+| "Skip QA Wolf check" still works from staging, and does NOT skip the branch check | The new step has no `if:` on `skip-qawolf-check` | ✅ |
+| From any other branch, nothing is approved, deployed or moved | Proof run from this PR's branch (with the owner's OK): greenlight red at its first step, Promote skipped. If it ever reached the approval, the owner rejects it | Proof run not OK'd; shown by the shell check and Audit C instead |
+| No secrets or new permissions in the new step; nothing from inputs put into a shell line | Diff review; the step reads only `$GITHUB_REF`, which every step already has | ✅ |
+| The workflow file is valid | `actionlint` (or a YAML parse if it isn't available) | ✅ actionlint passes |
+| No other workflow changes | `git diff --stat` shows one workflow file and this plan | ✅ `.github/workflows/promote-production.yml` +15/-1, and this plan |
 
 ## Tools
 
@@ -87,6 +87,8 @@ settings lock is what covers a run from `main`.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (plan) | 1 / 5 / 1 | Important: the plan said the settings lock covers more than it does; reworded, and the secrets and `main` rule questions moved to a follow-up for the owner. Nits all taken: Branch rule type, change the setting at merge, proof run named as the check, job `if:` on Promote, plain `$GITHUB_REF`. Older: the follow-up above |
+| 2 | Audit C (code, high) | 0 / 1 / 1 | Nit taken: the comment's reason for keeping the check in this job reworded. Older: `main`'s copy has no check until this is promoted, so the settings change is due at merge (already in the plan) |
+| 3 | Claude Security, scan changes, low | 0 findings (verified) | Nothing to fix |
 
 ## The owner's OKs
 

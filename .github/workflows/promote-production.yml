@@ -66,9 +66,9 @@ jobs:
 
     steps:
       # The branch picked under "Use workflow from" decides which copy of this
-      # file and its scripts runs, so only staging's copy may promote. In this
-      # job, not a job of its own: "re-run failed jobs" would skip a guard job
-      # that passed before.
+      # file and its scripts runs, so only staging's copy may promote. Kept in
+      # this job, not a job of its own, so it can't be skipped or reordered
+      # by itself.
       - name: Only from the staging branch
         run: |
           if [ "$GITHUB_REF" != "refs/heads/staging" ]; then
