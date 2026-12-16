@@ -5789,7 +5789,8 @@ html.paper-film-open {
   box-shadow: 0 5px 0 var(--paper-action-shadow);
 }
 
-.paper-kids .paper-btn:disabled {
+.paper-kids .paper-btn:disabled,
+.paper-kids .paper-btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
   transform: none;
@@ -5813,6 +5814,12 @@ html.paper-film-open {
   height: 28px;
   margin: 2px 0 0;
   accent-color: var(--paper-ink);
+}
+
+/* While a press saves the box can't change, and looks it */
+.paper-kids__private:has(input[aria-disabled="true"]) {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .paper-kids__private small {
