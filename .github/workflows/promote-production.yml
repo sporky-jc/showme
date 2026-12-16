@@ -6,7 +6,8 @@ run-name: Promote ${{ inputs.commit || 'what staging runs' }} to production
 
 # Copies the version that is on staging (and that QA Wolf tested) to
 # production: both halves, from the same commit. Run it from the Actions tab
-# with "Run workflow".
+# with "Run workflow", with "staging" picked under "Use workflow from" (from
+# any other branch it stops at its first step).
 #
 # `main` is production: it always points at the commit production runs. The
 # live site is Netlify's build of `main`, so moving `main` to the tested
@@ -64,6 +65,17 @@ jobs:
       sha: ${{ steps.pick.outputs.sha }}
 
     steps:
+      # The branch picked under "Use workflow from" decides which copy of this
+      # file and its scripts runs, so only staging's copy may promote. Kept in
+      # this job, not a job of its own, so it can't be skipped or reordered
+      # by itself.
+      - name: Only from the staging branch
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/staging" ]; then
+            echo "::error::Run this from staging: pick \"staging\" under \"Use workflow from\". Nothing was promoted."
+            exit 1
+          fi
+
       - name: Checkout Repository
         uses: actions/checkout@v7
         with:
@@ -105,6 +117,8 @@ jobs:
   promote:
     name: Promote
     needs: greenlight
+    # Also here, in case the check above is ever moved
+    if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04
     # The "production" environment (repo Settings > Environments) asks a
     # required reviewer to approve before this job starts
