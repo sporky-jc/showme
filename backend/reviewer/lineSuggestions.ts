@@ -1,12 +1,13 @@
 // The review line's suggestions for the sentences on a Teacher page
 // (spec/SPEC-teacher-suggestions.md): for each sentence, its line record
 // for its current words, turned into a card's suggestion
-// (lineSuggestion.ts). A sentence the line hasn't taken in yet gets none.
+// (lineSuggestion.ts). A sentence the line hasn't taken in yet gets none,
+// unless the word check holds it as worrying.
 import type { Types } from "mongoose";
 import { ReviewLine, hashShow } from "../models/reviewLine.js";
 import { HostedUsage } from "../models/hostedUsage.js";
 import { checkRules } from "./rules.js";
-import { lineSuggestion, type LineRecord, type LineSuggestion } from "./lineSuggestion.js";
+import { lineSuggestion, notInLineYet, type LineRecord, type LineSuggestion } from "./lineSuggestion.js";
 
 type Waiting = { _id: Types.ObjectId; tell: string; show: string };
 
@@ -25,8 +26,14 @@ export const lineSuggestionsFor = async (sentences: Waiting[]): Promise<Map<stri
   const suggestions = new Map<string, LineSuggestion>();
   for (const sentence of sentences) {
     const line = byWords.get(`${String(sentence._id)} ${hashShow(sentence.show)}`);
-    if (!line) continue;
-    suggestions.set(String(sentence._id), lineSuggestion(line as LineRecord, checkRules(sentence.tell, sentence.show), hidden.get(String(line._id)) ?? 0));
+    const rules = checkRules(sentence.tell, sentence.show);
+    if (!line) {
+      // Not taken in yet: only a worry the word check caught
+      const early = notInLineYet(rules);
+      if (early) suggestions.set(String(sentence._id), early);
+      continue;
+    }
+    suggestions.set(String(sentence._id), lineSuggestion(line as LineRecord, rules, hidden.get(String(line._id)) ?? 0));
   }
   return suggestions;
 };

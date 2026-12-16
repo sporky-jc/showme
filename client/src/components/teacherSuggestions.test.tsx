@@ -57,6 +57,9 @@ describe("groups", () => {
     ["plain approve", suggestion({}), "routine"],
     ["plain send back", suggestion({ verdict: "redo", tip: KIND }), "routine"],
     ["still being read", suggestion({ verdict: "unsure", tip: null, reasons: [], waiting: true }), "reading"],
+    // The word check caught a worry while the models still read it
+    // (tasks/review-small-fixes-plan.md, PR 3)
+    ["still being read, worrying words", suggestion({ verdict: "unsure", tip: null, reasons: ["worrying"], waiting: true }), "needs-you"],
   ])("%s goes in %s", (_, s, group) => expect(groupOf(s)).toBe(group));
 
   it("puts a card whose group was removed in routine, and orders groups by the list", () => {
