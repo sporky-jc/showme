@@ -22,6 +22,9 @@ run-name: Soften check (part ${{ inputs.part }}, answers from ${{ inputs.answers
 #   models' answers), started by hand and finished, from its page's address.
 #   The first parts are the same whichever run is used; the last holds the
 #   rows that run's answers add. Use one run for every part all the same.
+#   Not a Score-the-decider run that was itself started with an earlier
+#   run's number (it asked no model), and not one more than 30 days old:
+#   neither has answer files (checked here).
 on:
   workflow_dispatch:
     inputs:
@@ -86,6 +89,13 @@ jobs:
           run=$(gh api "repos/$REPO/actions/runs/$ANSWERS_RUN" --jq '[.path, .event, .conclusion, .head_branch] | join(" ")') || { echo "Could not read that run."; exit 1; }
           if [ "$run" != ".github/workflows/score-decider.yml workflow_dispatch success staging" ]; then
             echo "Use a Score-the-decider run started by hand on staging that finished with success."
+            exit 1
+          fi
+          # A run started with answers_from_run asked no model and has no
+          # answer files of its own; a run's files are deleted after 30 days
+          files=$(gh api "repos/$REPO/actions/runs/$ANSWERS_RUN/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("answers-")) and (.expired | not))] | length') || { echo "Could not read that run's files."; exit 1; }
+          if ! [[ "$files" =~ ^[1-9][0-9]*$ ]]; then
+            echo "That Score-the-decider run has no answer files to use: it only scored another run's answers, or its files are more than 30 days old. Use a run that asked the models."
             exit 1
           fi
           sha=$(gh api "repos/$REPO/actions/runs/$ANSWERS_RUN" --jq .head_sha) || { echo "Could not read that run."; exit 1; }

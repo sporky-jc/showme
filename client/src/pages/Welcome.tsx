@@ -168,12 +168,17 @@ function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: 
               {/* Phones held upright get the phone-shaped copy, which
                   index.html has usually started downloading already
                   (vite.config.ts) */}
-              <picture>
+              <picture
+                // A new photo for each example, so the last one never shows
+                // under the next example's words while it downloads. The
+                // key is on the <picture>, not the <img>: an <img> taken out
+                // of its <picture> on its own downloads its wide `src`, even
+                // on a phone. The wipe beside it has the bare key, so the
+                // `photo-` start keeps the two keys apart.
+                key={`photo-${example.key}`}
+              >
                 <source media={phonePhotoMedia} srcSet={example.phonePicture} />
                 <img
-                  // A new <img> for each example, so the last photo never
-                  // shows under the next example's words while it downloads
-                  key={example.key}
                   className={showing ? undefined : "paper-welcome__faded"}
                   src={example.picture}
                   alt={example.alt}

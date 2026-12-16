@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import Today from "./Today";
 import { renderWithApp } from "../test/testUtils";
@@ -76,6 +76,49 @@ const notes = () =>
   within(within(screen.getByRole("region", { name: "My sentences" })).getByRole("list")).getAllByRole("link");
 
 describe("Today", () => {
+  // On a fresh load, index.html may already have asked for the student's
+  // sentences, noting whose login it asked for (earlyStart.ts)
+  describe("sentences index.html asked for", () => {
+    const early = (data: Sentence[] | object, status = 200) =>
+      Promise.resolve(new Response(JSON.stringify(data), { status }));
+    afterEach(() => {
+      delete window.earlyRequests;
+      delete window.earlyRequestsFor;
+    });
+
+    it("are used for the same student, without asking again", async () => {
+      window.earlyRequests = { "/MyPage": early(shows(3)) };
+      window.earlyRequestsFor = { "/MyPage": "ada-1" };
+      const { requests } = renderToday({ who: { ...ada, id: "ada-1" }, mine: [] });
+
+      expect(await screen.findByText("“Tell 4”")).toBeInTheDocument();
+      expect(requests).not.toContain("get /MyPage");
+    });
+
+    it("are never shown to another student signed in on the same page", async () => {
+      window.earlyRequests = { "/MyPage": early(shows(3)) };
+      window.earlyRequestsFor = { "/MyPage": "kid-a" };
+      const { requests } = renderToday({ who: { ...ada, id: "kid-b" }, mine: shows(1) });
+
+      expect(await screen.findByText("“Tell 2”")).toBeInTheDocument();
+      expect(requests).toContain("get /MyPage");
+      expect(screen.queryByText("Show 3")).not.toBeInTheDocument();
+    });
+
+    it("that failed say so, as asking would have, and Try again asks", async () => {
+      window.earlyRequests = { "/MyPage": early({ message: "down" }, 500) };
+      window.earlyRequestsFor = { "/MyPage": "ada-1" };
+      const { requests } = renderToday({ who: { ...ada, id: "ada-1" }, mine: shows(3) });
+
+      const tryAgain = await screen.findByRole("button", { name: "Try again" });
+      expect(requests).not.toContain("get /MyPage");
+
+      fireEvent.click(tryAgain);
+      expect(await screen.findByText("“Tell 4”")).toBeInTheDocument();
+      expect(requests).toEqual(expect.arrayContaining(["get /MyPage"]));
+    });
+  });
+
   it("greets the student by first name", async () => {
     renderToday();
 
@@ -91,6 +134,8 @@ describe("Today", () => {
     // (tasks/today-tell-heading-plan.md)
     expect(screen.getByRole("heading", { level: 2, name: "Your next Tell" })).toBeInTheDocument();
     expect(document.querySelector(".paper-today__photo")).toHaveAttribute("src", "/day1.jpg");
+    // The biggest thing on the page: fetched before anything else waiting
+    expect(document.querySelector(".paper-today__photo")).toHaveAttribute("fetchpriority", "high");
   });
 
   it("moves on to the Tell sentence after the student's last one", async () => {

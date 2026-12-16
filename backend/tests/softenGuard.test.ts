@@ -32,6 +32,7 @@ writeFileSync(
 path=$2; filter=$4
 case "$path" in
   */actions/runs/*/jobs*) file=jobs ;;
+  */actions/runs/*/artifacts*) file=artifacts ;;
   */actions/workflows/*) file=list ;;
   */actions/runs/*) file=run ;;
   */compare/*) file=compare; echo "$path" > "$FAKE/compare-path" ;;
@@ -47,9 +48,13 @@ chmodSync(join(dir, "date"), 0o755);
 writeFileSync(join(dir, "guard.sh"), script);
 
 let n = 0;
-function guard(run: Record<string, unknown>, compare: string | null, env: Record<string, string> = {}) {
+// A normal run's answer files (score-decider.yml's "Keep the answers")
+const answerFiles = ["safety-1", "first-1", "second-1", "second-2"].map((name) => ({ name: `answers-${name}`, expired: false }));
+
+function guard(run: Record<string, unknown>, compare: string | null, env: Record<string, string> = {}, artifacts: unknown = { artifacts: answerFiles }) {
   const fake = mkdtempSync(join(dir, `case-${n++}-`));
   writeFileSync(join(fake, "run.json"), JSON.stringify(run));
+  if (artifacts !== null) writeFileSync(join(fake, "artifacts.json"), JSON.stringify(artifacts));
   if (compare !== null) writeFileSync(join(fake, "compare.json"), JSON.stringify({ status: compare }));
   writeFileSync(join(fake, "list.json"), JSON.stringify({ workflow_runs: [] }));
   const { GH_TOKEN: _token, ...rest } = process.env;
@@ -151,5 +156,39 @@ describe("the soften check's guard", () => {
     const result = guard(good, "ahead", { GITHUB_REF: "refs/heads/my-branch" });
     expect(result.status).toBe(1);
     expect(result.out).toContain("Run this from staging.");
+  });
+
+  // A run started with answers_from_run asked no model and has no answer
+  // files; a run's files are gone after 30 days (tasks/soften-no-rescore-plan.md)
+  const NONE = "That Score-the-decider run has no answer files to use: it only scored another run's answers, or its files are more than 30 days old. Use a run that asked the models.";
+
+  it("refuses a run with no answer files of its own, before the commit check", () => {
+    for (const artifacts of [
+      { artifacts: [] },
+      { artifacts: [{ name: "report", expired: false }] },
+      { artifacts: answerFiles.map((file) => ({ ...file, expired: true })) },
+    ]) {
+      const result = guard(good, "ahead", {}, artifacts);
+      expect(result.status).toBe(1);
+      expect(result.out).toContain(NONE);
+      expect(result.comparePath).toBe("");
+    }
+  });
+
+  it("takes a run with one answer file still kept (the script says which readers are missing)", () => {
+    const result = guard(good, "ahead", {}, { artifacts: [{ ...answerFiles[0], expired: false }, ...answerFiles.slice(1).map((file) => ({ ...file, expired: true }))] });
+    expect(result.out).toBe("");
+    expect(result.status).toBe(0);
+  });
+
+  it("refuses when GitHub can't list the run's files, or answers something else", () => {
+    const failed = guard(good, "ahead", {}, null);
+    expect(failed.status).toBe(1);
+    expect(failed.out).toContain("Could not read that run's files.");
+    expect(failed.comparePath).toBe("");
+
+    const odd = guard(good, "ahead", {}, { message: "Not Found" });
+    expect(odd.status).toBe(1);
+    expect(odd.comparePath).toBe("");
   });
 });
