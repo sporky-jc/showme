@@ -51,9 +51,9 @@ interface TestAccount {
   isAdmin: boolean;
 }
 
-const testStudent = (role: string): TestAccount => ({
+const testStudent = (role: string, firstName = "Test"): TestAccount => ({
   id: `${TEST_ACCOUNT_PREFIX}${role}`,
-  firstName: "Test",
+  firstName,
   lastName: "Student",
   email: `test-${role}@showme.test`,
   role: "googleStudent",
@@ -63,9 +63,9 @@ const testStudent = (role: string): TestAccount => ({
 // A test parent, for My kids and the screens kids get in by. A grown-up who
 // isn't a teacher. The kids it adds are test accounts too (their ids start
 // "test-kid-", config/kidAccounts.ts), and `fresh: true` removes them all.
-const testParent = (role: string): TestAccount => ({
+const testParent = (role: string, firstName = "Test"): TestAccount => ({
   id: `${TEST_ACCOUNT_PREFIX}${role}`,
-  firstName: "Test",
+  firstName,
   lastName: "Parent",
   email: `test-${role}@showme.test`,
   role: "grownUp",
@@ -123,6 +123,13 @@ const TEST_ACCOUNTS: Record<string, TestAccount> = {
   // staging their wait is a minute, not 7 days (controllers/classes.ts).
   "parent-remove": testParent("parent-remove"),
   "parent-delete": testParent("parent-delete"),
+  // People testing by hand, from the /tester page on staging and previews
+  // (tasks/tester-login-plan.md). No QA Wolf flow uses these, so a run never
+  // wipes a tester's kids or sentences partway through a check. No tester
+  // teacher: every test teacher shares one queue of all test sentences and
+  // may pause any test family, so one would reach into QA Wolf's runs.
+  "tester-parent": testParent("tester-parent", "Tester"),
+  "tester-student": testStudent("tester-student", "Tester"),
 };
 
 // Firebase tells the code which project it's running in

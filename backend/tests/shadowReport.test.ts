@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import app from "../app.js";
@@ -5,6 +7,7 @@ import { ReviewDecision } from "../models/reviewDecisions.js";
 import {
   compareDecisions,
   formatReport,
+  wordsShown,
   MAX_TEXT,
   shorten,
   weekOf,
@@ -196,6 +199,26 @@ describe("formatReport", () => {
       "- My \\*best\\* friend \\[Sam\\](http://example.com) \\<b\\>yelled\\</b\\> \\| loud (decided 2026-11-16; teacher's tip: hear)"
     );
     expect(markdown).toContain("| 2026-11-16 | 3 | 1 of 2 (50%) | 1 | 0 | 1 |");
+  });
+
+  it("leaves the kids' words out when told to, keeping the date, the tip and the counts", () => {
+    const text = "Snow piled up to the windows.";
+    const report = compareDecisions([row({ status: "redo", tip: "hear", show: text }, { show: text }), row({})]);
+    const markdown = formatReport(report, { database: "ShowME", leftOut: 0, words: false });
+    expect(markdown).not.toContain("Snow piled");
+    expect(markdown).toContain("- (decided 2026-11-16; teacher's tip: hear)");
+    expect(markdown).toContain("Run it on a computer to see the words.");
+    expect(markdown).toContain("it agreed: **1 of 2 (50%)**");
+  });
+
+  it("shows the words on a computer, never on GitHub", () => {
+    expect(wordsShown({})).toBe(true);
+    expect(wordsShown({ GITHUB_ACTIONS: "true" })).toBe(false);
+  });
+
+  it("is told by the script whether to show the words", () => {
+    const script = readFileSync(fileURLToPath(new URL("../scripts/shadow-report.ts", import.meta.url)), "utf8");
+    expect(script).toMatch(/formatReport\(compareDecisions\(rows\), \{ database, leftOut, words: wordsShown\(\) \}\)/);
   });
 
   it("says so when there is nothing to compare", () => {

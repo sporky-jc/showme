@@ -98,6 +98,23 @@ const WORRYING_SAID = new Set<TrailStep["said"]>(["unsafe", "worried", "real"]);
 // The check a send-back was for, as a checklist finds it
 const FOUND_FOR_CHECK: Record<string, string> = { gallery: "gallery", onTopic: "topic", technique: "technique", shows: "shows", grammar: "grammar" };
 
+// A worry the word check caught needs no model: while the models are still
+// reading, the card says so, so it's in "Needs you now" and counted on the
+// Teacher link's badge (tasks/review-small-fixes-plan.md, PR 3). The same
+// test as the line's first step (decide.ts): "worrying" without
+// "sensitive-words". Sensitive words alone, or name-calling at home, wait
+// for the models.
+const wordsWorry = (rules: RuleOutcome): Reason[] =>
+  rules.outcome === "hold" && rules.reasons.includes("worrying") && !rules.reasons.includes("sensitive-words")
+    ? ["worrying"]
+    : [];
+
+// A sentence the line hasn't taken in yet: the same card as one waiting in
+// the line with no answers, but only when the word check holds it as
+// worrying; otherwise none, so it stays in "Your call"
+export const notInLineYet = (rules: RuleOutcome): LineSuggestion | null =>
+  wordsWorry(rules).length > 0 ? lineSuggestion({ state: "waiting", answers: [] } as LineRecord, rules) : null;
+
 export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidden = 0): LineSuggestion => {
   // The word check first
   const words: TrailStep =
@@ -121,7 +138,7 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   const trail = [words, ...models];
 
   const decided = line.state === "decided" ? line.decided : null;
-  if (!decided) return { verdict: "unsure", tip: null, reasons: [], waiting: true, trail };
+  if (!decided) return { verdict: "unsure", tip: null, reasons: wordsWorry(rules), waiting: true, trail };
 
   const teacher = decided.teacher === "worry" || decided.teacher === "review" ? decided.teacher : undefined;
   const tip = (decided.tip ?? null) as TipId | null;

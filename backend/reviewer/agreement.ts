@@ -248,12 +248,18 @@ const agreed = (t: Tally) => t.approveAgree + t.redoAgree;
 // the start of the words can make a heading or a list)
 const asText = (text: string) => text.replace(/[\\`*_[\]<>|~&]/g, (c) => `\\${c}`);
 
+// Whether the report may show the kids' words: not on GitHub, whose run log
+// and summary anyone can read in this public repository
+export const wordsShown = (env: NodeJS.ProcessEnv = process.env) => env.GITHUB_ACTIONS !== "true";
+
 // The report in Markdown, for the terminal and the workflow's summary.
 // Counts, tips, reasons, dates and (for the disagreements that matter) the
-// shortened words; never who wrote a sentence or who decided.
+// shortened words; never who wrote a sentence or who decided. With
+// `words: false` (a run on GitHub, whose summary others can read) the
+// disagreements keep their date and tip but not the kids' words.
 export const formatReport = (
   report: ShadowReport,
-  { database, leftOut }: { database: string; leftOut: number }
+  { database, leftOut, words = true }: { database: string; leftOut: number; words?: boolean }
 ) => {
   const t = report.total;
   const lines = [
@@ -278,9 +284,10 @@ export const formatReport = (
     "",
   ];
   if (report.approveButRedo.length === 0) lines.push("None.");
+  else if (!words) lines.push("Run it on a computer to see the words.", "");
   for (const d of report.approveButRedo) {
     const when = d.decidedOn ? `decided ${d.decidedOn}` : `suggested ${d.suggestedOn}, decision date unknown`;
-    lines.push(`- ${asText(d.text)} (${when}; teacher's tip: ${d.teacherTip ?? "none"})`);
+    lines.push(`- ${words ? `${asText(d.text)} ` : ""}(${when}; teacher's tip: ${d.teacherTip ?? "none"})`);
   }
   lines.push("", `### Scribbles would have sent it back, the teacher approved: ${t.redoButApprove}`, "");
   if (report.redoButApproveTips.length === 0) lines.push("None.");

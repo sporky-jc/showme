@@ -15,7 +15,9 @@ import { OpenLoginContext } from "./loginPopup";
 import useReviewCount from "./useReviewCount";
 import usePhoneBar from "./usePhoneBar";
 import type { AppDispatch, RootState } from "../reducers/types";
+import { isAxiosError } from "axios";
 import { forgetDevice } from "../api";
+import type { LoginStart } from "../pages/Login";
 import { logoutUser } from "../actions/user";
 import { clearAllSentences } from "../actions/usersentences";
 
@@ -43,6 +45,10 @@ const Frame = lazy(loadFrame);
 const Films = lazy(loadFilms);
 const MyKids = lazy(loadMyKids);
 const Privacy = lazy(loadPrivacy);
+// The tester sign-in (tasks/tester-login-plan.md): only builds for previews
+// and the staging site set VITE_TESTER_LOGIN (netlify.toml), so production's
+// build leaves this page out entirely. No link leads to it.
+const TesterLogin = import.meta.env.VITE_TESTER_LOGIN === "on" ? lazy(() => import("../pages/TesterLogin")) : null;
 
 // Once the first page is showing and the browser has nothing else to do,
 // download the other pages' files in the background, so opening them later
@@ -464,9 +470,11 @@ function NavbarComp() {
 
   // Function to handle showing the login modal (the same function between
   // draws, so OpenLogin's effect runs once)
-  const [loginStart, setLoginStart] = useState<"slip" | undefined>(undefined);
+  const [loginStart, setLoginStart] = useState<LoginStart | undefined>(undefined);
+  // The kid whose "Forget me" found them signed out (with "forget-again")
+  const [forgetId, setForgetId] = useState<string | undefined>(undefined);
   const handleShowLoginModal = useCallback((start?: unknown) => {
-    setLoginStart(start === "slip" ? "slip" : undefined);
+    setLoginStart(start === "slip" || start === "forget-again" ? start : undefined);
     setShowLoginModal(true);
     // Not "You're logged out." over the pop-up's own name
     setJustLeft(false);
@@ -504,21 +512,34 @@ function NavbarComp() {
   };
   // "Let someone else write": back to "Who's writing?"
   const someoneElse = () => leave(() => dispatch(logoutUser()), handleShowLoginModal);
-  // "Forget me on this computer", once the kid said yes
-  const forgetMe = () =>
-    leave(
+  // "Forget me on this computer", once the kid said yes. If they aren't
+  // signed in any more (their sign-in ran out, or was ended), the server
+  // can't tell who to forget: they're signed out here, and "Who's writing?"
+  // says to tap their name, then forget again, if it still lists them.
+  const forgetMe = () => {
+    let ranOut = false;
+    const id = user.id;
+    return leave(
       async () => {
         try {
           await forgetDevice();
-        } catch {
-          return false;
+        } catch (error) {
+          if (!isAxiosError(error) || error.response?.status !== 401) return false;
+          ranOut = true;
+          dispatch({ type: "LOGOUT" });
+          return true;
         }
         if (user.id) forgetDrafts(user.id);
         dispatch({ type: "LOGOUT" });
         return true;
       },
-      () => setJustLeft(true)
+      () => {
+        if (!ranOut) return setJustLeft(true);
+        setForgetId(id);
+        handleShowLoginModal("forget-again");
+      }
     );
+  };
 
   // On a phone the main links are a bar along the bottom of the screen. It
   // steps aside on the Write page, where the keyboard needs the room (the
@@ -684,6 +705,7 @@ function NavbarComp() {
                     {/* For grown-ups: what is kept. Most of it is about families,
                         so it comes and goes with family sign-up. */}
                     {classCodes && <Route path="/privacy" element={<Privacy />} />}
+                    {TesterLogin && <Route path="/tester" element={<TesterLogin />} />}
                     <Route path="/" element={<Home />} />
                     {/* An address no page has (a typo, an old bookmark) goes
                         home: once the features are answered, since /MyKids
@@ -701,7 +723,7 @@ function NavbarComp() {
           {showLoginModal && (
             <PageErrorBoundary>
               <Suspense fallback={null}>
-                <Login show={showLoginModal} start={loginStart} onHide={handleHideLoginModal} />
+                <Login show={showLoginModal} start={loginStart} forgetId={forgetId} onHide={handleHideLoginModal} />
               </Suspense>
             </PageErrorBoundary>
           )}

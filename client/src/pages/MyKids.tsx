@@ -250,14 +250,17 @@ function KidCard({
         </div>
       )}
 
+      {/* Not `disabled` while a press saves: the keyboard stays on the
+          button that was pressed (as on Keep) */}
       <div className="paper-kids__row">
         {secret === null ? (
           <button
             type="button"
             className="paper-btn"
             aria-label={`Show secret for ${kid.name}`}
-            disabled={busy}
+            aria-disabled={busy || undefined}
             onClick={() =>
+              !busy &&
               press(() => api.fetchKidSecret(kid.id), isSecret, (data) => {
                 setSecret(data.secret);
                 onSaid(`${kid.name}'s secret words are showing.`);
@@ -283,8 +286,9 @@ function KidCard({
           type="button"
           className="paper-btn"
           aria-label={`Print badge for ${kid.name}`}
-          disabled={busy}
+          aria-disabled={busy || undefined}
           onClick={() =>
+            !busy &&
             press(() => api.fetchKidSecret(kid.id), isSecret, (data) => {
               setSlip(data.secret);
               onSaid(`${kid.name}'s badge is ready to print.`);
@@ -298,8 +302,9 @@ function KidCard({
             type="button"
             className="paper-btn"
             aria-label={`Pick another name for ${kid.name}`}
-            disabled={busy}
+            aria-disabled={busy || undefined}
             onClick={() =>
+              !busy &&
               changeFamily(
                 () => api.renameKid(kid.id),
                 (family) => `${kid.name} is now ${family.kids.find((k) => k.id === kid.id)?.name ?? "renamed"}.`
@@ -343,8 +348,8 @@ function KidCard({
             type="button"
             className="paper-btn"
             aria-label={`Sign out ${kid.name} on every device`}
-            disabled={busy}
-            onClick={() => changeFamily(() => api.forgetKidDevices(kid.id), () => `${kid.name} is signed out on every device.`)}
+            aria-disabled={busy || undefined}
+            onClick={() => !busy && changeFamily(() => api.forgetKidDevices(kid.id), () => `${kid.name} is signed out on every device.`)}
           >
             Sign out on every device
           </button>
@@ -355,8 +360,9 @@ function KidCard({
         <input
           type="checkbox"
           checked={kid.private}
-          disabled={busy}
+          aria-disabled={busy || undefined}
           onChange={(event) => {
+            if (busy) return;
             const keep = event.target.checked;
             changeFamily(
               () => api.setKidPrivate(kid.id, keep),
@@ -842,8 +848,9 @@ function MyFamily({ focusAfter, canLeave, onTryAgain }: { focusAfter: boolean; c
             <button
               type="button"
               className="paper-btn paper-btn--action"
-              disabled={busy}
+              aria-disabled={busy || undefined}
               onClick={() =>
+                !busy &&
                 change(family, () => api.addKid(family._id), (saved) => `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} is added.`)
               }
             >

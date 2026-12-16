@@ -20,6 +20,18 @@ name: Weekly sense words
 # Neurons (on the Workers Free plan, going over fails and is never billed)
 # and GitHub Actions minutes. Only single words are sent to the AI.
 #
+# Two jobs, so the push token is never on a runner that installs packages:
+# - "Find new sense words" checks staging out with the run's own read-only
+#   token, keeps no token on disk, installs packages, counts and asks the
+#   AI, and hands over the changed file and the report (kept 1 day).
+# - "Open the pull request" (only when something changed, not on a dry run)
+#   installs nothing and trusts nothing the first job hands over: it checks
+#   out staging and stops unless it's the commit the first job used, takes
+#   only senseWordsAdded.ts by its fixed name, checks its shape
+#   (.github/scripts/check-sense-words-file.sh), checks nothing else
+#   changed, and only then commits, pushes and opens the pull request with
+#   the token.
+#
 # Needs the SENSE_WORDS_TOKEN secret: a fine-grained GitHub token for this
 # repository only, with Contents, Pull requests and Issues set to read and
 # write. (A pull request opened with the workflow's own token wouldn't start
@@ -41,10 +53,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: read
-  # To switch this workflow's own schedule back on (the last step)
-  actions: write
+permissions: {}
 
 concurrency:
   group: sense-words
@@ -58,22 +67,25 @@ jobs:
     name: Find new sense words
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Never name the push token's secret in this job, even in an expression:
+    # GitHub sends a job's runner every secret the job names
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+      changed: ${{ steps.ask.outputs.changed }}
+      added: ${{ steps.ask.outputs.added }}
     steps:
-      - name: Check the token is set
-        if: ${{ !inputs.dry_run }}
-        env:
-          SENSE_WORDS_TOKEN: ${{ secrets.SENSE_WORDS_TOKEN }}
-        run: |
-          if [ -z "$SENSE_WORDS_TOKEN" ]; then
-            echo "::error::Add the SENSE_WORDS_TOKEN secret first (see the top of this workflow)."
-            exit 1
-          fi
-
       - name: Checkout staging
         uses: actions/checkout@v7
         with:
           ref: staging
-          token: ${{ inputs.dry_run && github.token || secrets.SENSE_WORDS_TOKEN }}
+          persist-credentials: false
+
+      # The second job checks out exactly this commit
+      - name: Note the commit
+        id: commit
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set Up Node.js
         uses: actions/setup-node@v7
@@ -106,6 +118,83 @@ jobs:
           npm ci
           npx tsx scripts/sense-words.ts "$RUNNER_TEMP/counts.json" "$RUNNER_TEMP/report.md" $DRY_RUN
 
+      - name: Hand over the file and the report
+        if: ${{ !inputs.dry_run && steps.ask.outputs.changed == 'true' }}
+        run: |
+          mkdir "$RUNNER_TEMP/handover"
+          cp client/src/senseWordsAdded.ts "$RUNNER_TEMP/report.md" "$RUNNER_TEMP/handover/"
+
+      - name: Upload them
+        if: ${{ !inputs.dry_run && steps.ask.outputs.changed == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sense-words
+          path: ${{ runner.temp }}/handover/
+          retention-days: 1
+          if-no-files-found: error
+
+  pull-request:
+    name: Open the pull request
+    needs: words
+    if: ${{ !inputs.dry_run && needs.words.outputs.changed == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # The first job ran packages: what it hands over is checked here, and
+      # reaches a command only through env
+      - name: Check the token and what the first job says
+        env:
+          SENSE_WORDS_TOKEN: ${{ secrets.SENSE_WORDS_TOKEN }}
+          COMMIT: ${{ needs.words.outputs.commit }}
+          ADDED: ${{ needs.words.outputs.added }}
+        run: |
+          if [ -z "$SENSE_WORDS_TOKEN" ]; then
+            echo "::error::Add the SENSE_WORDS_TOKEN secret first (see the top of this workflow)."
+            exit 1
+          fi
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Not a commit: stopping."; exit 1; }
+          [[ "$ADDED" =~ ^[0-9]{1,4}$ ]] || { echo "::error::Not a count: stopping."; exit 1; }
+
+      # Staging itself, never a commit the first job names: if staging has
+      # moved since, stop (run it again)
+      - name: Checkout staging
+        uses: actions/checkout@v7
+        with:
+          ref: staging
+          persist-credentials: false
+
+      - name: Check it's the commit the first job used
+        env:
+          COMMIT: ${{ needs.words.outputs.commit }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$COMMIT" ]; then
+            echo "::error::Staging moved while the words were found: run the job again."
+            exit 1
+          fi
+
+      - name: Download what the first job handed over
+        uses: actions/download-artifact@v4
+        with:
+          name: sense-words
+          path: ${{ runner.temp }}/handover
+
+      - name: Check the file, and take it alone
+        run: |
+          bash .github/scripts/check-sense-words-file.sh "$RUNNER_TEMP/handover/senseWordsAdded.ts" client/src/senseWordsAdded.ts
+          cp "$RUNNER_TEMP/handover/senseWordsAdded.ts" client/src/senseWordsAdded.ts
+          report="$RUNNER_TEMP/handover/report.md"
+          if [ ! -f "$report" ] || [ -L "$report" ] || [ "$(wc -c < "$report")" -gt 60000 ]; then
+            echo "::error::The report isn't a plain file under 60 KB: stopping."
+            exit 1
+          fi
+          changed=$(git status --porcelain)
+          if [ "$changed" != " M client/src/senseWordsAdded.ts" ]; then
+            echo "::error::Something other than the sense words file changed: stopping."
+            exit 1
+          fi
+
       # One job pull request at a time: rebuild last week's if it's open.
       # "Last week's" is an open pull request from a sense-words/ branch IN
       # THIS REPOSITORY. Anyone can open one from a fork with a branch of
@@ -113,11 +202,10 @@ jobs:
       # pull request for its own, put its title and report on it, and open
       # none of its own. A branch in this repository can only be made by
       # someone who may already push here.
-      - name: Open or update the pull request
-        if: ${{ !inputs.dry_run && steps.ask.outputs.changed == 'true' }}
+      - name: Find last week's pull request
+        id: open
         env:
           GH_TOKEN: ${{ secrets.SENSE_WORDS_TOKEN }}
-          ADDED: ${{ steps.ask.outputs.added }}
         run: |
           open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base staging --limit 100 \
             --json number,headRefName,isCrossRepository,headRepositoryOwner \
@@ -132,26 +220,57 @@ jobs:
             number=$(echo "$open" | jq -r .number)
           else
             branch="${BRANCH_PREFIX}$(date -u +%Y-%m-%d)"
+            number=""
           fi
-          title="Sense words: $ADDED new words from the weekly job"
+          [[ "$branch" =~ ^sense-words/[A-Za-z0-9._-]+$ ]] || { echo "::error::Not a sense words branch: stopping."; exit 1; }
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # The token is given to git for the push alone, never saved
+      - name: Commit and push
+        env:
+          SENSE_WORDS_TOKEN: ${{ secrets.SENSE_WORDS_TOKEN }}
+          BRANCH: ${{ steps.open.outputs.branch }}
+          ADDED: ${{ needs.words.outputs.added }}
+        run: |
           git config user.name "Show ME sense words"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -C "$branch"
+          git switch -C "$BRANCH"
           git add client/src/senseWordsAdded.ts
-          git commit -m "$title"
+          git commit -m "Sense words: $ADDED new words from the weekly job"
+          auth=$(printf 'x-access-token:%s' "$SENSE_WORDS_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
           # The job's own branch, rebuilt from staging each week
-          git push --force origin "$branch"
-          if [ -n "$open" ]; then
-            gh pr edit "$number" --title "$title" --body-file "$RUNNER_TEMP/report.md"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push --no-verify --force origin "HEAD:refs/heads/$BRANCH"
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ secrets.SENSE_WORDS_TOKEN }}
+          BRANCH: ${{ steps.open.outputs.branch }}
+          NUMBER: ${{ steps.open.outputs.number }}
+          ADDED: ${{ needs.words.outputs.added }}
+        run: |
+          title="Sense words: $ADDED new words from the weekly job"
+          if [ -n "$NUMBER" ]; then
+            gh pr edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/handover/report.md"
           else
-            gh pr create --base staging --head "$branch" --title "$title" \
-              --body-file "$RUNNER_TEMP/report.md" --label qa-wolf
+            gh pr create --repo "$GITHUB_REPOSITORY" --base staging --head "$BRANCH" --title "$title" \
+              --body-file "$RUNNER_TEMP/handover/report.md" --label qa-wolf
           fi
 
-      # GitHub turns off scheduled workflows in a public repository after 60
-      # days without commits. Switching it back on each run restarts that.
+  # GitHub turns off scheduled workflows in a public repository after 60
+  # days without commits. Switching it back on each run restarts that.
+  schedule-on:
+    name: Keep the weekly schedule on
+    needs: [words, pull-request]
+    if: ${{ always() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
       - name: Keep the weekly schedule on
-        if: ${{ always() && github.event_name == 'schedule' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/sense-words.yml/enable"

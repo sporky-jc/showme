@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { logger } from "firebase-functions/logger";
 import {
@@ -18,6 +18,7 @@ import {
   testLoginRateLimitStore,
   workerRateLimitStore,
 } from "../middlewares/rateLimit.js";
+import { startDatabase } from "./startDatabase.js";
 
 let mongod: MongoMemoryServer;
 
@@ -28,7 +29,7 @@ vi.spyOn(logger, "write").mockImplementation(() => {});
 // Start a throwaway MongoDB and point mongoose at it, just as index.ts
 // connects to Atlas in production.
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  mongod = await startDatabase();
   await mongoose.connect(mongod.getUri());
 });
 

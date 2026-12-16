@@ -396,8 +396,13 @@ const SlipsPicture = () => (
 // (spec/SPEC-family-sign-up.md). A grown-up signs up here: first "What year
 // were you born?", then a box to tick, then Google. Someone the site knows
 // already signs in with Google as before, behind a plain link.
+// How the pop-up starts: on the slip's code, or on "Who's writing?" with a
+// line for a kid whose "Forget me" found they weren't signed in any more
+export type LoginStart = "slip" | "forget-again";
+
 function WaysIn({
   start,
+  forgetId,
   loading,
   refused,
   onToken,
@@ -405,7 +410,9 @@ function WaysIn({
   onKidWaiting,
   onHide,
 }: {
-  start?: "slip";
+  start?: LoginStart;
+  // With "forget-again": the kid who pressed Forget me
+  forgetId?: string;
   loading: boolean;
   refused: string | null;
   onToken: (token: string, signUp: boolean, check?: string) => void;
@@ -1051,6 +1058,17 @@ function WaysIn({
           Who&apos;s writing?
         </p>
       )}
+      {/* "Forget me" found the kid wasn't signed in any more: if this device
+          still lists them, they sign in again first. The box is here from
+          the start, so a screen reader says the line when the names come
+          (the keyboard is on the sheet's heading by then). */}
+      {start === "forget-again" && (
+        <div role="status">
+          {liveKids.some((each) => each.id === forgetId) && (
+            <p className="paper-signin__again">Tap your name, then press Forget me again.</p>
+          )}
+        </div>
+      )}
       {/* Kids whose family is paused: their names and why, in one box, with
           nothing to press. The box is here from the start, so a screen
           reader says the line when it comes. */}
@@ -1144,7 +1162,17 @@ function WaysIn({
 }
 
 // `start`: "slip" opens it on a kid's first step (Write's way back in)
-function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?: () => void }) {
+function Login({
+  show,
+  start,
+  forgetId,
+  onHide,
+}: {
+  show: boolean;
+  start?: LoginStart;
+  forgetId?: string;
+  onHide?: () => void;
+}) {
   // dispatch for react redux
   const dispatch = useDispatch<AppDispatch>();
 
@@ -1304,7 +1332,7 @@ function Login({ show, start, onHide }: { show: boolean; start?: "slip"; onHide?
         </h2>
         <p>Sign in to save your Show sentences and get them into the gallery.</p>
         {classCodes ? (
-          <WaysIn start={start} loading={loading} refused={refused} onToken={signIn} onKid={kidIn}
+          <WaysIn start={start} forgetId={forgetId} loading={loading} refused={refused} onToken={signIn} onKid={kidIn}
             onKidWaiting={() => {
               kidWaiting.current = true;
             }}
