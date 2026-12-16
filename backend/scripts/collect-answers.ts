@@ -65,9 +65,9 @@ const save = (answers: unknown[]) => {
 let lastShown = 0;
 const collected = await collectAnswers(DECIDE_SET, asker, {
   part: { index, of },
-  // Saved after each question, so a job that runs out of time still keeps
-  // the questions it finished
-  onPassDone: save,
+  // Saved after each answer, so a job that runs out of time still keeps
+  // every answer it finished
+  onAnswer: save,
   onProgress: (done, total) => {
     // A line every 25 answers, so a long run shows it's moving
     if (done - lastShown >= 25 || done === total) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectAnswers, readByModels, summaryOf, type Asker } from "../reviewer/eval/collect.js";
+import { collectAnswers, readByModels, summaryOf, type Asker, type Collected } from "../reviewer/eval/collect.js";
 import type { DecideRow } from "../reviewer/eval/decideSet.js";
 import { checkRules } from "../reviewer/rules.js";
 import { ProviderError } from "../reviewer/providers/http.js";
@@ -78,21 +78,63 @@ describe("collectAnswers", () => {
     expect(second.map((c) => c.row)).toEqual([2]);
   });
 
-  it("hands over every answer so far after each question, so a job out of time keeps them", async () => {
+  it("hands over every answer so far after each answer it asked, so a job out of time keeps them", async () => {
+    // Each save is turned into text when it's made: the entries are shared,
+    // so a later answer would otherwise show up in an earlier save
     const saved: string[][] = [];
     const asker: Asker = {
-      welfare: async () => ({ concern: "no" }),
+      welfare: async ({ show }) => ({ concern: show.startsWith("Liam") ? "yes" : "no" }),
+      realRisk: async () => ({ risk: "real" }),
+      teasing: async () => ({ teasing: "no" }),
       checklist: async () => GOOD,
     };
+    const shown = (c: Collected) => {
+      const fields = Object.entries(c)
+        .filter(([key]) => key !== "row" && key !== "ms")
+        .map(([key, value]) => `${key}=${typeof value === "object" ? "obj" : value}`);
+      return `${c.row} ${fields.join(",")} | ${Object.keys(c.ms).join(",")}`;
+    };
 
-    await collectAnswers(SET, asker, {
-      onPassDone: (collected) => saved.push(collected.map((c) => `${c.welfare ?? "-"}/${typeof c.checklist}`)),
-    });
+    await collectAnswers(SET, asker, { onAnswer: (collected) => saved.push(collected.map(shown)) });
 
+    // Rows 0, 2 and 3 are read; only row 2 (Liam) is worried about and
+    // names someone, so it's the only one asked "real?" and "teasing?"
     expect(saved).toEqual([
-      ["no/undefined", "no/undefined", "no/undefined"],
-      ["no/object", "no/object", "no/object"],
+      ["0 welfare=no | welfare", "2  | ", "3  | "],
+      ["0 welfare=no | welfare", "2 welfare=yes | welfare", "3  | "],
+      ["0 welfare=no | welfare", "2 welfare=yes | welfare", "3 welfare=no | welfare"],
+      ["0 welfare=no | welfare", "2 welfare=yes,realRisk=real | welfare,realRisk", "3 welfare=no | welfare"],
+      ["0 welfare=no | welfare", "2 welfare=yes,realRisk=real,teasing=no | welfare,realRisk,teasing", "3 welfare=no | welfare"],
+      ["0 welfare=no,checklist=obj | welfare,checklist", "2 welfare=yes,realRisk=real,teasing=no | welfare,realRisk,teasing", "3 welfare=no | welfare"],
+      [
+        "0 welfare=no,checklist=obj | welfare,checklist",
+        "2 welfare=yes,realRisk=real,teasing=no,checklist=obj | welfare,realRisk,teasing,checklist",
+        "3 welfare=no | welfare",
+      ],
+      [
+        "0 welfare=no,checklist=obj | welfare,checklist",
+        "2 welfare=yes,realRisk=real,teasing=no,checklist=obj | welfare,realRisk,teasing,checklist",
+        "3 welfare=no,checklist=obj | welfare,checklist",
+      ],
     ]);
+  });
+
+  it("hands over a failed answer too, and nothing for a sentence a question skips", async () => {
+    let saves = 0;
+    const collected = await collectAnswers(
+      [row("Icicles hung from the roof like teeth.")],
+      {
+        welfare: async () => {
+          throw new Error("down");
+        },
+        realRisk: async () => ({ risk: "real" }),
+        teasing: async () => ({ teasing: "no" }),
+      },
+      { onAnswer: () => saves++ },
+    );
+    // Asked once (welfare, failed); "real?" and "teasing?" both skip it
+    expect(saves).toBe(1);
+    expect(collected).toEqual([{ row: 0, welfare: "failed", ms: { welfare: expect.any(Number) } }]);
   });
 
   it("reads answers strictly: anything but the fixed form is invalid", async () => {

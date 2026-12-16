@@ -114,13 +114,13 @@ report like #492's, and no `.tmp` file in any artifact.
 | Must not change | How it's checked | Done |
 |---|---|---|
 | The answer file's name, place and contents (reader, model, digest, set, answers), so the upload step and score-decider.ts read it as now | The `save` call's JSON is untouched in the diff; a hand run with a fake Ollama gives a file that staging's score-decider reads | ✅ diff; hand run: keys reader, model, digest, set, answers (530 rows). Read by staging's score-decider: after staging is merged in |
-| A timed-out job keeps every answer it finished (now each one, not each pass) | reviewerCollect test: each save, copied when made, holds the answer just asked and its `ms`, and nothing for rows not reached | |
-| A stopped job's file is whole and readable | Hand run with the fake Ollama, `kill -9` partway through a pass: staging's `readAnswerFile` takes the file, it holds the answers asked so far, and a leftover `.tmp` fails the readers' pattern | |
-| A missing answer scores the same as a "timeout" | The new reviewerDecideScore test | |
-| The answers themselves: what is asked, in what order, how each is read, and `ms` | All other reviewerCollect tests pass unchanged; the loop's asking code is unchanged in the diff | |
-| A sentence a pass skips on purpose (`realRisk`, `teasing`) still has no answer for it, and gets no save | reviewerCollect test | |
-| How the score reads a missing answer, and the report for a whole run | `decideScore.ts` unchanged in the diff; decideScore tests pass; the PR's own run gives a report like #492's | |
-| The live reviewer | `collect.ts` is used only by `collect-answers.ts` and tests: checked with grep | |
+| A timed-out job keeps every answer it finished (now each one, not each pass) | reviewerCollect test: each save, copied when made, holds the answer just asked and its `ms`, and nothing for rows not reached | ✅ 8 saves for 8 asked answers |
+| A stopped job's file is whole and readable | Hand run with the fake Ollama, `kill -9` partway through a pass: staging's `readAnswerFile` takes the file, it holds the answers asked so far, and a leftover `.tmp` fails the readers' pattern | ✅ killed after 20 answers: a whole file, read by staging's reader, no `.tmp` left |
+| A missing answer scores the same as a "timeout" | The new reviewerDecideScore test | ✅ |
+| The answers themselves: what is asked, in what order, how each is read, and `ms` | All other reviewerCollect tests pass unchanged; the loop's asking code is unchanged in the diff | ✅ |
+| A sentence a pass skips on purpose (`realRisk`, `teasing`) still has no answer for it, and gets no save | reviewerCollect test | ✅ |
+| How the score reads a missing answer, and the report for a whole run | `decideScore.ts` unchanged in the diff; decideScore tests pass; the PR's own run gives a report like #492's | ✅ unchanged, tests pass; the run is after the PR opens |
+| The live reviewer | `collect.ts` is used only by `collect-answers.ts` and tests: checked with grep | ✅ |
 | The side file is never uploaded | The upload step names the exact file (`answers-<reader>-<part>.json`), not a pattern: read in the workflow; no workflow change | ✅ |
 | The side file is never read as answers | Its name fails the readers' pattern `^answers-<reader>(-\d+)?\.json$` (score-decider.ts, ask-hosted-soften.ts): checked by hand | ✅ `answers-safety-1.json.tmp` fails it |
 | A whole save leaves no `.tmp` file and replaces the old answer file | Hand run with a fake Ollama: one file after, no `.tmp` | ✅ an old file was replaced; only `answers-safety-1.json` left |
@@ -130,7 +130,7 @@ report like #492's, and no `.tmp` file in any artifact.
 | The Ollama URL is read with trailing slashes removed, as now | readTags test with `http://x:11434/` | ✅ |
 | Nothing is asked when the model list can't be read | Hand run with Ollama down: exit 1, the plain line, no answer file | ✅ down, 404, HTML and `null`: each exit 1, one line, no file |
 | Messages stay plain, short words (house rule) | Read in review | ✅ Audit C |
-| No workflow or client change, and in `backend/reviewer` only `eval/collect.ts` | `git diff --stat` | |
+| No workflow or client change, and in `backend/reviewer` only `eval/collect.ts` | `git diff --stat` | ✅ |
 
 ## Tools
 
@@ -149,7 +149,7 @@ report like #492's, and no `.tmp` file in any artifact.
 ## The owner's OKs
 
 - Plan (parts 1 and 2): Dec 16, 2026, in the chat ("OK the plan").
-- Plan (part 3):
+- Plan (part 3): Dec 16, 2026, in the chat ("OK plan and scan").
 - Scan:
 - Mockup: none (no screen changes)
 

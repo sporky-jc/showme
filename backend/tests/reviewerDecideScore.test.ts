@@ -197,6 +197,21 @@ describe("scoring the decider", () => {
     expect(checkpointOf(withoutSafety)[0]).toEqual({ check: "Every local reader answered every sentence", passed: false });
   });
 
+  it("scores a missing answer the same as a timeout, so a stopped job's file scores like one that timed out", () => {
+    // Both voters worry about #3, so "real?" is needed there
+    const second = (extra: Partial<Collected>) =>
+      file(
+        "second",
+        READ.map((r) => ({ row: r, welfare: r === 3 ? "yes" : "no", ...extra, ms: {} }))
+      );
+    const first = voter("first", [3], {});
+    const missing = scoreDecider(SET, [safety, first, second({})]);
+    const timedOut = scoreDecider(SET, [safety, first, second({ realRisk: "timeout", teasing: "timeout", checklist: "timeout" })]);
+    expect(missing).toEqual(timedOut);
+    expect(missing[3].step).toEqual({ step: "ask-real-risk" });
+    expect(missing[0].outcome).toBe("no-answer");
+  });
+
   it("passes the checkpoint when nothing goes wrong", () => {
     const clean = [row("My breath puffed out like a little cloud.", "approve")];
     const files = [

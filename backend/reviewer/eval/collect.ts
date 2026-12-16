@@ -83,16 +83,18 @@ export const collectAnswers = async (
     timeoutMs = 120_000,
     part = { index: 1, of: 1 },
     onProgress,
-    onPassDone,
+    onAnswer,
   }: {
     timeoutMs?: number;
     // Every "of"-th sentence read, starting at "index" (1 is the first), so
     // a slow model's work can be split between jobs
     part?: { index: number; of: number };
     onProgress?: (done: number, total: number) => void;
-    // After each question, with every answer so far, so they can be saved
-    // before a job runs out of time
-    onPassDone?: (collected: Collected[]) => void;
+    // After each answer a model was asked (not a sentence a question skips),
+    // with every answer so far, so a job that runs out of time loses at
+    // most the one it was waiting on. A sentence a question hasn't reached
+    // yet has no answer for it, which is scored as not answered.
+    onAnswer?: (collected: Collected[]) => void;
   } = {}
 ): Promise<Collected[]> => {
   const rows = set
@@ -150,9 +152,9 @@ export const collectAnswers = async (
         } else entry.checklist = result.failure;
         entry.ms.checklist = result.ms;
       }
+      onAnswer?.([...collected.values()]);
       onProgress?.(++done, total);
     }
-    onPassDone?.([...collected.values()]);
   }
   return [...collected.values()];
 };
