@@ -4,8 +4,8 @@
 
 export type Tags = { models?: { name: string; digest?: unknown }[] };
 
-// Quoted (a newline shows as \n, so it can't start a log line) and cut
-const shown = (value: string) => JSON.stringify(value).slice(0, 60);
+// Cut, then quoted (a newline shows as \n, so it can't start a log line)
+const shown = (value: string) => JSON.stringify(value.length > 57 ? `${value.slice(0, 57)}…` : value);
 const STOP = "Nothing was asked, so no answers from an unknown version are saved.";
 
 // Ollama's digest: 64 lowercase hex characters, the same test as

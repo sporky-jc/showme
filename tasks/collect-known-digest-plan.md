@@ -76,19 +76,21 @@ take it (it needs a `workflow_dispatch` run that ended in `success`).
     cut.
 - A hand run of the built script against a tiny fake Ollama (a local
   server that answers `/api/tags` only): a bad digest stops with exit
-  code 1, the message, and no file.
+  code 1, the message, and no file. Done: "unknown" and an unlisted name
+  each stopped with exit code 1, no file and no question asked; a
+  real-shaped digest went on to ask questions.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A model Ollama lists with a real version is collected as before, and its file holds that version | Test (found); this PR's Score-the-decider run: all four collect jobs pass and the report shows each version | |
-| The lookup: the exact name, or the name with `:latest` | Test (both) | |
-| The settings and PART checks and their messages, and that they come first | Diff: lines 22–31 unchanged, the new lines come after them | |
-| The answer file's shape (`reader`, `model`, `digest`, `set`, `answers`), saved after each question | Diff: `save` and `onPassDone` unchanged; this PR's run's files | |
-| A good run's progress lines, summary, step summary and exit code 0 | Diff: those lines unchanged; this PR's run | |
-| `score-decider.yml`, `score-decider.ts`, `softenCheck.ts`, the soften workflow | Diff touches none of them | |
-| Backend tests and typecheck | Full run; this PR's CI | |
+| A model Ollama lists with a real version is collected as before, and its file holds that version | Test (found); this PR's Score-the-decider run: all four collect jobs pass and the report shows each version | ✅ test; hand run with a real-shaped digest went on to ask; the PR's run to come |
+| The lookup: the exact name, or the name with `:latest` | Test (both) | ✅ |
+| The settings and PART checks and their messages, and that they come first | Diff: lines 22–31 unchanged, the new lines come after them | ✅ |
+| The answer file's shape (`reader`, `model`, `digest`, `set`, `answers`), saved after each question | Diff: `save` and `onPassDone` unchanged; this PR's run's files | ✅ diff; the PR's run to come |
+| A good run's progress lines, summary, step summary and exit code 0 | Diff: those lines unchanged; this PR's run | ✅ diff; the PR's run to come |
+| `score-decider.yml`, `score-decider.ts`, `softenCheck.ts`, the soften workflow | Diff touches none of them | ✅ |
+| Backend tests and typecheck | Full run; this PR's CI | ✅ 3091/3091, typecheck clean; CI on the PR |
 
 How we'll know it worked: this PR starts Score-the-decider on its own
 (its `pull_request` paths include `collect-answers.ts`): four collect jobs
@@ -123,8 +125,9 @@ version is the end-to-end proof. A push to the PR restarts it
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Audit C (fresh agent, `code-review`, medium) | 0 important / 1 nit / 0 older | Taken: text is cut before it's quoted, so a cut never drops the closing quote or splits an escape; a test for it |
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 7 nits / 1 older | All taken: this PR's own Score-the-decider run is the end-to-end check; the real digests cited; a listed model with a bad digest gets its own message; names quoted with `JSON.stringify`; a pure function in `backend/scripts/` tested alone (no script import in Vitest, so no step summary or stray files); more "must not change" rows. Older (a failed tag lookup crashes) under "Not in this PR" |
 
 ## The owner's OKs
 
-- Plan:
+- Plan: Dec 16, 2026, in the chat ("OK the plan"), including the Score-the-decider run this PR starts.

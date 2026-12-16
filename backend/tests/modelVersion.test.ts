@@ -4,6 +4,7 @@ import { modelVersion } from "../scripts/modelVersion.js";
 // collect-answers.ts asks nothing unless Ollama gives the model's exact
 // version (tasks/collect-known-digest-plan.md)
 const HEX = "0123456789abcdef".repeat(4);
+const cut = (value: string) => JSON.stringify(value.length > 57 ? `${value.slice(0, 57)}…` : value);
 const STOP = "Nothing was asked, so no answers from an unknown version are saved.";
 
 describe("the model version collecting answers takes", () => {
@@ -23,16 +24,16 @@ describe("the model version collecting answers takes", () => {
   it.each([
     ["unknown", "unknown", '"unknown"'],
     ["empty", "", '""'],
-    ["uppercase", HEX.toUpperCase(), JSON.stringify(HEX.toUpperCase())],
-    ["a sha256: prefix", `sha256:${HEX}`, JSON.stringify(`sha256:${HEX}`)],
-    ["63 characters", HEX.slice(1), JSON.stringify(HEX.slice(1))],
-    ["65 characters", `${HEX}0`, JSON.stringify(`${HEX}0`)],
-    ["a trailing newline", `${HEX}\n`, JSON.stringify(`${HEX}\n`)],
+    ["uppercase", HEX.toUpperCase(), cut(HEX.toUpperCase())],
+    ["a sha256: prefix", `sha256:${HEX}`, cut(`sha256:${HEX}`)],
+    ["63 characters", HEX.slice(1), cut(HEX.slice(1))],
+    ["65 characters", `${HEX}0`, cut(`${HEX}0`)],
+    ["a trailing newline", `${HEX}\n`, cut(`${HEX}\n`)],
     ["no digest", undefined, "none"],
     ["not text", 12, "none"],
   ])("stops on a listed model whose version is %s", (_, digest, shown) => {
     const result = modelVersion({ models: [{ name: "gemma4:e4b", digest } as never] }, "gemma4:e4b");
-    expect(result).toEqual({ stop: `Ollama lists "gemma4:e4b", but its version (${shown.slice(0, 60)}) isn't the 64-character kind. ${STOP}` });
+    expect(result).toEqual({ stop: `Ollama lists "gemma4:e4b", but its version (${shown}) isn't the 64-character kind. ${STOP}` });
   });
 
   it("shows a newline in a name as \\n, and cuts long names and lists", () => {
@@ -43,6 +44,10 @@ describe("the model version collecting answers takes", () => {
     const many = modelVersion({ models: Array.from({ length: 12 }, (_, i) => ({ name: `m${i}${"z".repeat(100)}`, digest: HEX })) }, "gemma4:e4b");
     const listed = "stop" in many ? (many.stop.match(/\(it lists: (.*)\)\. /)?.[1] ?? "") : "";
     expect(listed.split(", ")).toHaveLength(10);
-    expect(listed.split(", ").every((name) => name.length === 60)).toBe(true);
+    expect(listed.split(", ").every((name) => name.length === 60 && name.endsWith('…"'))).toBe(true);
+
+    // A cut never splits an escape or drops the closing quote
+    const long = modelVersion({ models: [{ name: "gemma4:e4b", digest: `${"a".repeat(56)}\n${"b".repeat(20)}` }] }, "gemma4:e4b");
+    expect("stop" in long && long.stop).toContain(`(${JSON.stringify(`${"a".repeat(56)}\n…`)})`);
   });
 });
