@@ -83,12 +83,12 @@ account)" step is skipped, so the day's turn isn't used.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Good answer files are read as before | Test (whole file); hand run (made-up whole files get to the missing-answers check) | |
-| The other checks and their messages (no answers, set version, parts from one model, wrong models, unknown versions, part number, missing answers) and their order after reading | Diff: only the `.map` that reads each part and one import change; lines from `if (parts.length === 0)` on are unchanged; existing tests | |
-| The new messages hold no parse error or file text | Test | |
-| No key is used before the new check | Diff: it runs while reading, before `if (checkOnly)`; hand run with no keys | |
-| `softenCheck.ts`, `score-decider.ts`, `collect-answers.ts`, the workflows | Diff touches none of them | |
-| Backend tests and typecheck | Full run; this PR's CI | |
+| Good answer files are read as before | Test (whole file); hand run (made-up whole files get to the missing-answers check) | ✅ test; hand run reached the missing-answers message |
+| The other checks and their messages (no answers, set version, parts from one model, wrong models, unknown versions, part number, missing answers) and their order after reading | Diff: only the `.map` that reads each part and one import change; lines from `if (parts.length === 0)` on are unchanged; existing tests | ✅ |
+| The new messages hold no parse error or file text | Test | ✅ |
+| No key is used before the new check | Diff: it runs while reading, before `if (checkOnly)`; hand run with no keys | ✅ cut and `null` files each stopped under `--check` with no keys, exit code 1, no stack trace |
+| `softenCheck.ts`, `score-decider.ts`, `collect-answers.ts`, the workflows | Diff touches none of them | ✅ |
+| Backend tests and typecheck | Full run; this PR's CI | ✅ 3093/3093, typecheck clean; CI on the PR |
 
 How we'll know it worked: the tests and the hand run. The soften workflow
 only runs by hand from staging and isn't started here (it spends the test
@@ -122,8 +122,9 @@ account's Neurons and its one turn a day).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Audit C (fresh agent, `code-review`, medium) | 0 important / 0 nits / 0 older | Nothing to do |
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 1 important / 4 nits / 2 older | Important, fixed: the messages said to use another run, against "one run for every part"; now they say to start again with the same run, and why. Nits taken: no "JSON" in the messages; the diff row made checkable; how the hand run's good files pass; "the new messages", not "the log". Older listed under "Not in this PR" (an uncut `model` in a message; a wrong-shaped answer entry) |
 
 ## The owner's OKs
 
-- Plan:
+- Plan: Dec 16, 2026, in the chat ("OK the plan").
