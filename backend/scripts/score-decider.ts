@@ -31,6 +31,7 @@ const dir = process.env.ANSWERS_DIR ?? ".";
 const files: AnswerFile[] = [];
 const names = existsSync(dir) ? readdirSync(dir) : [];
 const leftOut: string[] = [];
+const LEFT_OUT = "Its sentences count as not answered.";
 for (const reader of READERS) {
   const paths = names
     .filter((name) => new RegExp(`^answers-${reader}(-\\d+)?\\.json$`).test(name))
@@ -41,7 +42,7 @@ for (const reader of READERS) {
     continue;
   }
   const parts = paths.flatMap((path) => {
-    const read = readAnswerFile(path, readFileSync(path, "utf8"), "Its sentences count as not answered.");
+    const read = readAnswerFile(path, readFileSync(path, "utf8"), { cut: LEFT_OUT, wrong: LEFT_OUT });
     if ("file" in read) return [{ path, file: read.file }];
     console.warn(read.stop);
     leftOut.push(read.stop);
