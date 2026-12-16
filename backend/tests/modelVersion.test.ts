@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelVersion } from "../scripts/modelVersion.js";
+import { modelVersion, readTags } from "../scripts/modelVersion.js";
 
 // collect-answers.ts asks nothing unless Ollama gives the model's exact
 // version (tasks/collect-known-digest-plan.md)
@@ -49,5 +49,88 @@ describe("the model version collecting answers takes", () => {
     // A cut never splits an escape or drops the closing quote
     const long = modelVersion({ models: [{ name: "gemma4:e4b", digest: `${"a".repeat(56)}\n${"b".repeat(20)}` }] }, "gemma4:e4b");
     expect("stop" in long && long.stop).toContain(`(${JSON.stringify(`${"a".repeat(56)}\n…`)})`);
+  });
+});
+
+// collect-answers.ts stops with one plain line when Ollama's model list
+// can't be read (tasks/collect-safe-save-plan.md)
+describe("reading Ollama's model list", () => {
+  const NOTHING = "Nothing was asked.";
+  const answer = (status: number, body: string | (() => Promise<string>)) => async () => ({
+    ok: status >= 200 && status < 300,
+    status,
+    text: typeof body === "string" ? async () => body : body,
+  });
+  const stopOf = async (get: Parameters<typeof readTags>[1], url = "http://localhost:11434") => {
+    const result = await readTags(url, get);
+    return "stop" in result ? result.stop : "";
+  };
+
+  it("gives the list, and asks at /api/tags with trailing slashes taken off", async () => {
+    const asked: string[] = [];
+    const list = { models: [{ name: "gemma4:e4b", digest: HEX }] };
+    const get = async (address: string) => {
+      asked.push(address);
+      return answer(200, JSON.stringify(list))();
+    };
+    expect(await readTags("http://x:11434//", get)).toEqual({ tags: list });
+    expect(asked).toEqual(["http://x:11434/api/tags"]);
+    expect(await readTags("http://x:11434", answer(200, "{}"))).toEqual({ tags: {} });
+  });
+
+  it("says no one answered, with the reason's code", async () => {
+    const refused = async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+    };
+    expect(await stopOf(refused)).toBe(`Could not read Ollama's model list at "http://localhost:11434" (no answer ("ECONNREFUSED")). ${NOTHING}`);
+    const bare = async () => {
+      throw new TypeError("fetch failed");
+    };
+    expect(await stopOf(bare)).toBe(`Could not read Ollama's model list at "http://localhost:11434" (no answer). ${NOTHING}`);
+  });
+
+  it("says what status came back, and never the server's own words", async () => {
+    const stop = await stopOf(answer(404, "<!DOCTYPE html>secret page"));
+    expect(stop).toBe(`Could not read Ollama's model list at "http://localhost:11434" (it answered 404). ${NOTHING}`);
+  });
+
+  it("says when the answer isn't JSON or was cut off, without the text or the parse error", async () => {
+    const notJson = await stopOf(answer(200, "<!DOCTYPE html>\n<x>"));
+    expect(notJson).toBe(`Could not read Ollama's model list at "http://localhost:11434" (the answer isn't JSON). ${NOTHING}`);
+    const cut = await stopOf(
+      answer(200, async () => {
+        throw new TypeError("terminated");
+      }),
+    );
+    expect(cut).toBe(`Could not read Ollama's model list at "http://localhost:11434" (the answer was cut off). ${NOTHING}`);
+  });
+
+  it.each(["null", "[]", "5", '"x"', '{"models":"x"}', '{"models":{}}', '{"models":[null]}', '{"models":[1]}'])(
+    "says %s isn't a model list",
+    async (body) => {
+      expect(await stopOf(answer(200, body))).toBe(`Could not read Ollama's model list at "http://localhost:11434" (it isn't a model list). ${NOTHING}`);
+    },
+  );
+
+  it("shows only the address's origin, quoted, with no password or new line", async () => {
+    const down = async () => {
+      throw new TypeError("fetch failed");
+    };
+    const stop = await stopOf(down, "http://user:pass@ollama.local:11434/a/b?k=v");
+    expect(stop).toBe(`Could not read Ollama's model list at "http://ollama.local:11434" (no answer). ${NOTHING}`);
+    const odd = await stopOf(async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "E\n::warning::x" } });
+    });
+    expect(odd.includes("\n")).toBe(false);
+  });
+
+  it("stops, asking nothing, on an address that isn't a web address", async () => {
+    let asked = false;
+    const get = async () => {
+      asked = true;
+      return answer(200, "{}")();
+    };
+    expect(await stopOf(get, "localhost\n:11434")).toBe(`Could not read Ollama's model list: LOCAL_AI_URL isn't a web address. ${NOTHING}`);
+    expect(asked).toBe(false);
   });
 });
