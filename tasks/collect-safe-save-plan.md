@@ -99,14 +99,16 @@ made-up set only, never the live reviewer.
    - The job goes to 360 minutes, GitHub's ceiling for its own runners.
    - Every step before "Collect answers" gets its own `timeout-minutes`:
      checkout 3, Node 3, `npm ci` 5, build 3, "Start Ollama" 4 (each
-     `curl` there gets `--max-time 5`), "Download the model" 15 (`curl
-     --max-time 600 --retry-max-time 840`). Today they take 2 s, 1 to 3 s,
-     7 s, 2 s, about 40 s and about 25 s. After one try times out only one
-     more fits (curl retries a timeout); quick failures still get all
-     three retries, and `--retry-max-time` makes curl give up with its own
-     message just before the step's limit.
-   - "Start Ollama" tries 25 times, not 30, so its worst case (image pull
-     plus 25 × 7 s) ends with "Ollama didn't start" before its 4 minutes.
+     `curl` there gets `--max-time 3`), "Download the model" 15 (`curl
+     --max-time 420 --retry-max-time 840`). Today they take 2 s, 1 to 3 s,
+     7 s, 2 s, about 40 s and about 25 s. Each try has 7 minutes, so two
+     fit in the step (curl retries a timeout); `--retry-max-time` only
+     stops a new try from starting, it doesn't cut one that is running.
+     Quick failures still get all three retries.
+   - "Start Ollama" tries 25 times, not 30, 3 seconds each, so its worst
+     case (image pull plus 25 × 5 s = 125 s) ends with "Ollama didn't
+     start" before its 4 minutes unless the pull takes over about 2
+     minutes (today the whole step takes 34 to 48 s).
    - The budget is fully used, on purpose: a stalled cache or a download
      over 15 minutes now fails the job at the start (nothing asked, cheap
      to run again) instead of costing a part's answers hours later.
@@ -193,7 +195,7 @@ report like #492's, and no `.tmp` file in any artifact.
 | "Collect answers" still has 320 minutes, and "Keep the answers" still runs after it stops at its limit (`if: !cancelled()` unchanged) | The new test; the diff | ✅ |
 | A normal run's steps do the same work (same commands, same order, same model download) | The diff: only limits (step limits, the two `curl` limits, 25 tries) and comments change | ✅ |
 | "Keep the answers" comes right after "Collect answers" | The new test | ✅ |
-| "Start Ollama" still fails with its own message when Ollama never answers | Read in the diff: the loop still ends in "Ollama didn't start", within the step's limit | ✅ 25 × (5 + 2) s = 175 s plus the image pull, under 240 s |
+| "Start Ollama" still fails with its own message when Ollama never answers | Read in the diff: the loop still ends in "Ollama didn't start", within the step's limit | ✅ 25 × (3 + 2) s = 125 s plus the image pull (under 48 s today), under 240 s |
 | The new test guards the sum | Raising one limit for a moment turns it red | ✅ download 15→16 turned the sum test red; taking Build's limit off turned two red; file restored |
 | The score job, the inputs, the matrix, the triggers, `runs-on`, `concurrency` and `permissions` | Unchanged in the diff | ✅ |
 | The workflow still parses, and the checkout test and the defaults test still pass | YAML parse; the full backend suite | ✅ parses; 3148 tests pass |
@@ -215,6 +217,7 @@ report like #492's, and no `.tmp` file in any artifact.
 | 1 | Audit C (high, whole PR) | 1 / 4 / 1 | Important: the missing-vs-timeout test didn't reach `realRisk` or `teasing`. Fixed: it compares `factsOfRows` too, the first voter says "real" on #3, and a sentence names someone. Both slips (a timeout read as "real", or as "no teasing") now fail it: checked by making each slip for a moment. Nits: the plan's `<why>` list brought up to date; `/backend/answers/` ignored; the workflow comment "the questions it finished" left for the next workflow PR. Not taken (owner's call): moving `save` into a tested function (the hand runs cover it). Older: no time limit on the `/api/tags` request (below). |
 | 3 | Audit A (part 4) | 0 / 5 / 2 | Part 4 dropped by the owner after this audit. Before that: the reason corrected (fetch already stops after about 5 minutes; this makes it 30 seconds and clearer); `signal.aborted` checked first in both catches; the words come from the limit; more must-not-change rows, with a hand run on the real fetch; "four changes" wording. Older (both workflow, below): the job's 330-minute limit can come before the step's 320 when setup is slow, and the "Start Ollama" curl has no time limit. |
 | 4 | Audit A (part 5) | 0 / 8 / 1 | All 8 taken: the test checks every step of the collect job, the order and the `if:`, and is proven to go red; `--retry-max-time 840` and the one-retry note; 25 tries in "Start Ollama"; the smaller way (`always()`) written down; the new line placed away from #293's; more must-not-change rows; Size names the workflow; the fully used budget said. Older: below. |
+| 2 | Audit C (high, part 5) | 0 / 3 / 0 | All 3 taken: each download try 7 minutes (`--retry-max-time` doesn't cut a running try, so 10 left no room for a second); "Start Ollama" tries 3 seconds each; clearer comments, with no number the test doesn't check. Its mutations (limits raised or moved, a step added, the `if:` changed) all turned the test red; a real merge with Dependabot's #293 was clean. |
 
 ## The owner's OKs
 

@@ -51,10 +51,10 @@ jobs:
     if: ${{ !inputs.answers_from_run }}
     name: Answers from ${{ matrix.reader }} (${{ matrix.model }}), part ${{ matrix.part }} of ${{ matrix.parts }}
     runs-on: ubuntu-24.04-arm
-    # GitHub's ceiling. Every step below has its own limit, and they add up
-    # to 356, so "Collect answers" always stops at its own limit first and
-    # "Keep the answers" still runs: a job stopped by its own limit is
-    # cancelled, and keeps nothing (backend/tests/collectTimeLimits.test.ts)
+    # GitHub's ceiling. Every step below has its own limit, and together they
+    # fit under this one, so "Collect answers" always stops at its own limit
+    # first and "Keep the answers" still runs: a job stopped by its own limit
+    # is cancelled, and keeps nothing (backend/tests/collectTimeLimits.test.ts)
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -112,22 +112,22 @@ jobs:
         run: |
           docker run -d --name ollama -p 11434:11434 ollama/ollama:0.40.14
           for try in $(seq 1 25); do
-            curl -fsS --max-time 5 http://localhost:11434/api/version && exit 0
+            curl -fsS --max-time 3 http://localhost:11434/api/version && exit 0
             sleep 2
           done
           echo "Ollama didn't start" && exit 1
 
       # The name goes in as data (jq), never into the command itself
-      # A download slower than this fails the job here, with nothing asked,
-      # rather than leaving the answers too little time. After one try times
-      # out only one more fits; curl gives up just before the step does
+      # A download slower than 15 minutes fails the job here, with nothing
+      # asked, rather than leaving the answers too little time. Each try has
+      # 7 minutes, so a second try fits after one times out
       - name: Download the model
         timeout-minutes: 15
         env:
           MODEL: ${{ matrix.model }}
         run: |
           jq -n --arg model "$MODEL" '{model: $model, stream: false}' |
-            curl -fsS --retry 3 --max-time 600 --retry-max-time 840 http://localhost:11434/api/pull -d @-
+            curl -fsS --retry 3 --max-time 420 --retry-max-time 840 http://localhost:11434/api/pull -d @-
 
       - name: Collect answers
         env:
@@ -136,8 +136,8 @@ jobs:
           READER: ${{ matrix.reader }}
           PART: ${{ matrix.part }}/${{ matrix.parts }}
           ANSWERS_FILE: answers-${{ matrix.reader }}-${{ matrix.part }}.json
-        # Stops before the job's own limit (see the job's), so the answers
-        # saved so far are still kept
+        # Stops before the job's own limit, so the answers saved so far are
+        # still kept
         timeout-minutes: 320
         run: node lib/scripts/collect-answers.js
 
