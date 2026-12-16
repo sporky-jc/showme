@@ -17,6 +17,7 @@ import {
   newSecret,
 } from "../utils/kidWords.js";
 import { createAdmin, createSentence, createUser, fieldsOf, sessionCookie } from "./helpers.js";
+import { CLASSES_REQUESTS_PER_MINUTE } from "../middlewares/rateLimit.js";
 
 // My kids (spec/SPEC-family-sign-up.md): a grown-up has one family, adds
 // kids to it (the app picks each name and secret), and looks up or renews a
@@ -569,5 +570,19 @@ describe("My kids while the family is paused", () => {
 
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ message: "This kid has signed in, so their name stays" });
+  });
+});
+
+// The only limit on reading and renewing a kid's secret words
+// (tasks/review-small-fixes-plan.md)
+describe("the My kids request limit", () => {
+  it("refuses a grown-up's secret-words requests past the limit in a minute", async () => {
+    const parent = await createParent();
+    // Adding the kid is one of the minute's requests, and so is the family look-up
+    const [kid] = (await addKid(parent)).body.kids;
+    for (let i = 0; i < CLASSES_REQUESTS_PER_MINUTE - 2; i++) {
+      expect((await as(parent).get(`/Family/kids/${kid.id}/secret`)).status).toBe(200);
+    }
+    expect((await as(parent).get(`/Family/kids/${kid.id}/secret`)).status).toBe(429);
   });
 });
