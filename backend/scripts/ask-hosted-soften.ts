@@ -18,6 +18,7 @@ import { HOSTED_TIMEOUT_MS, askHostedOnce, prepareShow } from "../reviewer/hoste
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
 import { barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
+import { readAnswerFile } from "./answerFile.js";
 
 const fail = (why: string): never => {
   console.error(why);
@@ -36,7 +37,10 @@ const files: AnswerFile[] = READERS.map((reader) => {
   const parts = names
     .filter((name) => new RegExp(`^answers-${reader}(-\\d+)?\\.json$`).test(name))
     .sort()
-    .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")) as AnswerFile);
+    .map((name) => {
+      const read = readAnswerFile(name, readFileSync(join(dir, name), "utf8"));
+      return "stop" in read ? fail(read.stop) : read.file;
+    });
   if (parts.length === 0) return fail(`No answers from the ${reader} reader in ${dir}.`);
   if (parts.some((file) => file.set !== DECIDE_SET.length)) return fail(`The ${reader} answers are for another version of the set: use a live run of this one.`);
   if (parts.some((file) => file.reader !== reader || file.model !== parts[0].model || file.digest !== parts[0].digest)) {
