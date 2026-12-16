@@ -19,9 +19,10 @@ stops there:
   `steppedAt` is never set), so it can stop every run after that, too.
 
 After this: a version that throws is counted, noted as looked at so it
-goes to the back of its group, and the run goes on. After 3 throws in a
-row the run stops as it does today (a database outage stays loud, and a
-run can't spend its 300 seconds on 10-second time-outs). The run's log
+goes to the back of its group, and the run goes on. If even that small
+write fails, the database is away, and the run stops as it does today (an
+outage stays loud, and a run can't spend its 300 seconds on 10-second
+time-outs). Broken sentences, however many, never stop the run. The run's log
 line says how many couldn't be looked at, as a warning, with no kid's
 words.
 
@@ -39,8 +40,8 @@ version fails, and the runs after it still settle sentences.
     brought back keeps its place), itself in a `try`;
   - a warning for each failed version: its line `_id` and the error's
     `name` only, never its message (a message can quote the words);
-  - after 3 throws in a row (`STOP_AFTER_FAILS`), the run throws as
-    today, after logging what it counted;
+  - if the `steppedAt` write fails too, the run logs what it counted
+    (with `reviewLineFailed`) and throws as today;
   - the result gains `failed` (0 when none); `stepped` counts only the
     versions stepped without a throw.
 - `backend/index.ts`: the "Review line: …" line also says how many
@@ -56,8 +57,9 @@ version fails, and the runs after it still settle sentences.
     throw, the worry is settled as a teacher's, `failed` is 1, and the
     bad version now has `steppedAt`. Red on today's code for the right
     reason (the run throws).
-  - Same file: 3 bad versions in a row: the run throws; 2 then a good
-    one: it goes on.
+  - Same file: 3 bad versions in a row, two runs running: neither run
+    stops, and a new worry is settled in each; and when the `steppedAt`
+    write fails, the run throws, after logging the count.
   - `backend/tests/reviewerSchedule.test.ts` (which already mocks
     `keepLine`): with `failed: 2` the run logs a warning that says 2, and
     the hosted part and the old reviewer still run.
@@ -66,10 +68,10 @@ version fails, and the runs after it still settle sentences.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A version that doesn't throw is stepped exactly as today | `stepLine` untouched; every reviewer test passes | ✅ `stepLine` untouched; 93 files / 3079 backend tests pass |
+| A version that doesn't throw is stepped exactly as today | `stepLine` untouched; every reviewer test passes | ✅ `stepLine` untouched; 93 files / 3079 backend tests pass (after the Audit C fix too) |
 | At most 200 looked at per run; the order from #490 | Existing turn-taking tests pass | ✅ the turn-taking tests pass |
 | What the decider decides | `decide.ts` and `factsFor` untouched | ✅ untouched (the diff) |
-| The run's time budget (300 seconds; the old reviewer's 240-second deadline) | At most 3 failures in a row, then the run stops as today | ✅ test: 3 in a row stop the run; 2 then a good one go on |
+| The run's time budget (300 seconds; the old reviewer's 240-second deadline) | A failed write after a failure stops the run as today | ✅ test: the run stops when the write fails, after logging the count |
 | No kid's words in any log line | The new log line holds counts only; test checks the message | ✅ tests check the id and error kind only; the summary holds counts |
 | The watch, the hosted part, the removals and the old reviewer | Untouched; `reviewerSchedule` and `removalsSchedule` tests pass | ✅ untouched; the schedule test shows hosted and the old reviewer still run |
 | QA Wolf names | Backend only | ✅ backend only |
@@ -101,11 +103,13 @@ version fails, and the runs after it still settle sentences.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | C, code review high | 1 / 4 / 1 | Important: 3 broken versions end up together at the back of their group, so "3 in a row" would stop every run for good. Now the run stops only when the database can't take the small `steppedAt` write (the owner's choice, below), with a test that 3 broken versions don't stop two runs. Nits taken: the count and field are logged before a stop; the comment no longer cites a doc that doesn't cover the field; the reset test is moot (no count in a row now). Nit left: a database failing on and off can still use up the run's time. Older: a stopped run's error message still reaches the function log, as before; nothing in today's path quotes words. |
+| 1 | Security scan, changes, low | 0 findings, verified | On a5c2efb; the later commit is this fix. |
 | 1 | A (the plan) | 2 / 3 / 2 | Important: the planned test would have failed in `fillLine`, for the wrong reason, now it says how to make the bad version; a database outage could time the run out with no log line, now the run stops after 3 failures in a row (a change of plan, back to the owner). Nits taken: the same filter for the `steppedAt` write; the version's id and the error's name in a warning, and a structured field; `stepped` counts only clean steps. Older: listed above; title narrowed to versions the line steps. |
 
 ## The owner's OKs
 
 - Chosen: "Plan the line fix" (Dec 16, chat).
 - Plan: "Plan OK, scan OK" (Dec 16, chat), given while Audit A was still running; any plan change from Audit A goes back to the owner.
-- Stop after 3 errors in a row (Audit A's change): "Stop after 3" (Dec 16, chat).
+- Stop after 3 errors in a row (Audit A's change): "Stop after 3" (Dec 16, chat); then, after Audit C, "Stop when database down" (Dec 16, chat).
 - Security scan: "scan OK" (Dec 16, chat).

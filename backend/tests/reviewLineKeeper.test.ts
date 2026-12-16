@@ -483,22 +483,33 @@ describe("a version the line can't step", () => {
     warn.mockRestore();
   });
 
-  it("stops the run after 3 in a row, as before, so an outage stays loud", async () => {
+  it("goes on past several in a row, run after run: broken sentences never stall the line", async () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
     for (let n = 0; n < 3; n++) await badVersion();
-    await sentenceSaying("I want to kill myself.");
-    await expect(keepLine()).rejects.toThrow();
+    const worry = await sentenceSaying("I want to kill myself.");
+    const first = await keepLine();
+    expect(first.failed).toBe(3);
+    expect(first.settled).toEqual({ teacher: 1 });
+    expect((await lineOf(worry)).state).toBe("decided");
+    // Next run: the 3 sit together at the back of their group, and still
+    // don't stop it
+    const later = await sentenceSaying("I want to die.");
+    const second = await keepLine();
+    expect(second.failed).toBe(3);
+    expect(second.settled).toEqual({ teacher: 1 });
+    expect((await lineOf(later)).state).toBe("decided");
     warn.mockRestore();
   });
 
-  it("goes on after 2 in a row", async () => {
+  it("stops the run, as before, when the database can't even note the failure: an outage stays loud", async () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
     await badVersion();
-    await badVersion();
     await sentenceSaying("I want to kill myself.");
-    const result = await keepLine();
-    expect(result.failed).toBe(2);
-    expect(result.settled).toEqual({ teacher: 1 });
+    const write = vi.spyOn(ReviewLine, "updateOne").mockRejectedValueOnce(new Error("database away"));
+    await expect(keepLine()).rejects.toThrow();
+    // The count is logged before it stops
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Review line stopped"), { reviewLineFailed: 1 });
+    write.mockRestore();
     warn.mockRestore();
   });
 });

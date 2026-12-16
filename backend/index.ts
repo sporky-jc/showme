@@ -127,7 +127,7 @@ export const reviewer = onSchedule(
     if (setup.mode === "suggest" && process.env.WORKER_KEY) {
       const { entered, stepped, settled, failed = 0 } = await keepLine();
       if (failed > 0) {
-        // Counts only; a field an alert can key on (docs/scribbles-watch-alerts.md)
+        // Counts only, with a field a later alert can key on
         logger.warn(`Review line: ${entered} put in line, ${stepped} stepped, ${failed} couldn't be looked at, settled ${JSON.stringify(settled)}`, { reviewLineFailed: failed });
       } else if (entered > 0 || Object.keys(settled).length > 0) {
         logger.info(`Review line: ${entered} put in line, ${stepped} stepped, settled ${JSON.stringify(settled)}`);

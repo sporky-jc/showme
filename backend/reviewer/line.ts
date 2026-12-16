@@ -48,10 +48,6 @@ export const STEP_PER_RUN = 200;
 // many pages a run
 export const FILL_PAGE = 200;
 export const FILL_PAGES = 10;
-// A version that can't be stepped is skipped, but this many in a row stop
-// the run, as any error did before: most likely the database is away, and
-// each try could take 10 seconds of the run's 300
-export const STOP_AFTER_FAILS = 3;
 
 // The models the worker should be running, by name. An answer from another
 // model doesn't count; the exact version (after "@") is kept with each answer.
@@ -286,7 +282,6 @@ export const keepLine = async (options: Parameters<typeof factsFor>[2] = {}) => 
   const settled: Record<string, number> = {};
   let stepped = 0;
   let failed = 0;
-  let inARow = 0;
   for (const { _id } of waiting) {
     let step: Step | null;
     try {
@@ -298,16 +293,18 @@ export const keepLine = async (options: Parameters<typeof factsFor>[2] = {}) => 
       failed++;
       const kind = error instanceof Error ? error.name : typeof error;
       logger.warn(`Review line: couldn't look at version ${String(_id)} (${kind})`, { reviewLineVersion: String(_id), error: kind });
-      if (++inARow >= STOP_AFTER_FAILS) throw error;
-      // To the back of its group, so it doesn't come first every run
+      // To the back of its group, so it doesn't come first every run. If
+      // even this can't be written, the database is away: the run stops,
+      // as any error did before, rather than spend its 300 seconds on
+      // time-outs (and the count is logged first)
       try {
         await ReviewLine.updateOne({ _id, state: "waiting" }, { $set: { steppedAt: options.now ?? new Date() } });
       } catch {
-        // Tried again next run
+        logger.warn(`Review line stopped: ${stepped} stepped, ${failed} couldn't be looked at, settled ${JSON.stringify(settled)}`, { reviewLineFailed: failed });
+        throw error;
       }
       continue;
     }
-    inARow = 0;
     stepped++;
     if (step && (step.step === "approve" || step.step === "send-back" || step.step === "teacher")) {
       settled[step.step] = (settled[step.step] ?? 0) + 1;
