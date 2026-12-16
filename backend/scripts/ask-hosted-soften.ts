@@ -27,8 +27,12 @@ const fail = (why: string): never => {
 
 // The files in a run this takes were read whole by that run's own score
 // step (score-decider.ts ends a run red if it left one out), so a broken
-// one most likely broke in this run's download
-const AGAIN = "Start the soften check again with the same Score-the-decider run: the file most likely broke on the way here.";
+// one most likely broke in this run's download. One written wrong never
+// comes whole, and every part must use one run, so the parts start over
+const NEXT = {
+  cut: "Start the soften check again with the same Score-the-decider run: the file most likely broke on the way here.",
+  wrong: "This run's answers can't be used. Use another Score-the-decider run, and start again from part 1.",
+};
 
 const checkOnly = process.argv.includes("--check");
 const { CLOUDFLARE_TEST_ACCOUNT_ID: accountId, CLOUDFLARE_TEST_AI_TOKEN: token, ANSWERS_DIR: dir = "answers" } = process.env;
@@ -43,7 +47,7 @@ const files: AnswerFile[] = READERS.map((reader) => {
     .filter((name) => new RegExp(`^answers-${reader}(-\\d+)?\\.json$`).test(name))
     .sort()
     .map((name) => {
-      const read = readAnswerFile(name, readFileSync(join(dir, name), "utf8"), AGAIN);
+      const read = readAnswerFile(name, readFileSync(join(dir, name), "utf8"), NEXT);
       return "stop" in read ? fail(read.stop) : read.file;
     });
   if (parts.length === 0) return fail(`No answers from the ${reader} reader in ${dir}.`);
@@ -57,7 +61,7 @@ const files: AnswerFile[] = READERS.map((reader) => {
 // Only the models Scribbles runs: answers from others test the wrong thing
 const wrong = wrongModels(files);
 if (wrong.length) {
-  const which = wrong.map(({ reader, found, wanted }) => `the ${reader} reader's are from ${JSON.stringify(found)}, not ${wanted}`).join("; ");
+  const which = wrong.map(({ reader, found, wanted }) => `the ${reader} reader's are from ${JSON.stringify(found.slice(0, 60))}, not ${wanted}`).join("; ");
   fail(`Answers from models Scribbles doesn't run: ${which}. Use a Score-the-decider run with the default models.`);
 }
 
