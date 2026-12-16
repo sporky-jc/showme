@@ -54,7 +54,8 @@ A teacher sees these without a model reading them first.
   the wording says "anywhere in what the child wrote" (only ever moves up);
   the test now uses a sentence that is sensitive on staging. Rules diff
   still 0 of 1,492; 3,064 tests pass.
-- Security scan: "scan changes", low, with the owner's words.
+- Security scan: "Scan the kill-me fix, I understand it may take a while and
+  use tokens" (Dec 16). "Scan changes", low: 0 findings, verified.
 
 ## The owner's OKs
 
