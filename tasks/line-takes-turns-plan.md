@@ -94,9 +94,11 @@ How we'll know it worked after merge:
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A (the plan) | 7 / 6 / 1 | All 7 important are on PR 2: "approve" or "send-back" can still flag a teacher; either source alone could delete what the other holds; "no hold reasons" didn't match real suggestions; the delete doesn't check the words; two existing tests would have to change; the Privacy line would be untrue, and in production (Scribbles off) every waiting sentence would be kept; the parents' "deleted for good" words become untrue. The owner dropped PR 2. PR 1 nits taken: ready versions first (also fixes the order right after deploy), real-shaped backlog in the test, after-merge check that can show the fix. Older: listed above. |
+| 1 | C, code review high | 0 / 2 / 1 | No important. Checked that the 5 new tests fail on the old code and that the ready and waiting lists split the line exactly. Nit taken: two comments in plainer words. Nit for the owner: a step that only needs time to pass (a worry wait running out, a model failing too often) now waits its turn among versions with questions out, so with about 1,000 waiting it may settle about 25 minutes late (before, past the oldest 200 it never settled). Older: an answer saved while a version is being looked at can be asked for once more (one extra model call). |
+| 1 | Security scan, changes, low | 0 findings, verified | Report kept out of the repo. |
 
 ## The owner's OKs
 
 - Items 4 and 8 chosen: "Plan items 4 and 8" (Dec 16, chat).
 - PR 2 (item 8) dropped, PR 1 OK: "Drop PR 2, OK PR 1" (Dec 16, chat).
-- Security scan: <waiting for the owner's words>
+- Security scan: "Run the scan", then "Yes" to its cost question (Dec 16, chat).

@@ -258,9 +258,9 @@ export const fillLine = async (now = new Date()) => {
 };
 
 // The waiting versions to look at this run: first those ready for a step
-// (nothing asked yet, or every answer asked for is in), then the rest; in
-// each, the longest since last looked at first, and one never looked at
-// before any. Taking the oldest 200 alone let a backlog fill every run, so
+// (nothing asked yet, or every answer asked for is in), then the rest. In
+// each group, one never looked at goes first, then the one looked at
+// longest ago. Taking the oldest 200 alone let a backlog fill every run, so
 // a newer sentence, even an explicit worry, was never looked at (the
 // review of Dec 15, item 4: tasks/line-takes-turns-plan.md)
 const toStep = async () => {

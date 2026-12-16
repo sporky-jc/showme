@@ -123,8 +123,9 @@ const reviewLineSchema = new mongoose.Schema({
   },
   // When it was decided (Stage 4's report: how long a suggestion took)
   decidedAt: { type: Date },
-  // When the line keeper last looked at it while it waited (none yet: it
-  // goes first). Each run takes the longest unlooked-at (reviewer/line.ts)
+  // When the line keeper last looked at it while it waited. Each run looks
+  // first at the ones it saw longest ago, and at one it has never seen
+  // before those (reviewer/line.ts)
   steppedAt: { type: Date },
   createdAt: { type: Date, default: Date.now },
 });
