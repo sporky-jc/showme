@@ -11,7 +11,8 @@
 // otherwise does by itself. It prints counts, tips, reasons and dates, and
 // the shortened words of the sentences Scribbles would have approved and the
 // teacher sent back (teachers already see those); never a name, an email or
-// an account id.
+// an account id. Run on GitHub (GITHUB_ACTIONS), it leaves those words out
+// too, so the workflow's log and summary hold no kid's sentence.
 //
 // Where the decisions come from:
 // - Recorded ones (models/reviewDecisions.ts): every decision made on the
@@ -34,6 +35,7 @@ import { DEMO_SENTENCES, SAMPLE_SENTENCES, SEED_DOMAIN } from "../utils/sampleDa
 import {
   compareDecisions,
   formatReport,
+  wordsShown,
   type ComparisonRow,
   type SavedSuggestion,
   type TeacherDecision,
@@ -140,7 +142,7 @@ try {
     return { decision, suggestion: forSentence.find((s) => s.show === decision.show) ?? forSentence[0] ?? null };
   });
 
-  const report = formatReport(compareDecisions(rows), { database, leftOut });
+  const report = formatReport(compareDecisions(rows), { database, leftOut, words: wordsShown() });
   console.log(`\n${report}`);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
 } catch (error) {

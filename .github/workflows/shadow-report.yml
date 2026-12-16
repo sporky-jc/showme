@@ -9,9 +9,10 @@ name: Shadow report
 # (backend/scripts/shadow-report.ts). Production asks for the production
 # approval first, like a promotion, since it reads real students' work.
 #
-# Prints counts, tips, reasons and dates, and the shortened words of the
-# sentences Scribbles would have approved and the teacher sent back; never a
-# name, an email or an account id.
+# Prints counts, tips, reasons and dates; never a name, an email or an
+# account id. The public repo's run logs and summary hold no kid's sentence:
+# for the sentences Scribbles would have approved and the teacher sent back,
+# run it on a computer to see the words.
 on:
   workflow_dispatch:
     inputs:
