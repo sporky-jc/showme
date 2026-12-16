@@ -316,3 +316,14 @@ that already passed today were replaced by the same writer, never by me):
   from a real worry, ask it about these figure rows too (about 25 asks)
   before building anything. The h222 work stays on the branch
   `claude/figures-of-speech`.
+
+## Update (Dec 16): the soften check failed, so h222 and h223 stay paused
+
+The big helper called a real worry "not real" in the soften check's part 2
+(`tasks/soften-never-drop-plan.md`, "Outcome"), so it can't be trusted to
+soften a "kill me" or "jump out the window" figure either. The planned test
+of the big helper on these rows is cancelled. h222 and h223 stay paused;
+the "kill me" safety part shipped on its own (#489). h211 is unchanged:
+still the next item, with no soften step to lean on (Q2: still worth doing,
+the owner said, Dec 15).
+

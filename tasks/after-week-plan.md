@@ -25,6 +25,11 @@ All example sentences are the made-up ones from the week.
 | 8 | **Soften, never drop** (h101, h155) | "Our house is so small that my bed is in the kitchen, right next to the stove" went to a teacher | When only the two helpers said "real", the big helper is asked. Its "not real" gives the normal decision plus a note to the teacher. "Real" or no answer: a worry, as today. If any real worry row would be softened, the idea is dropped (owner, Dec 9) | Big (`decide.ts`, `hosted.ts`) |
 | 9 | **Figures of speech**: h222, h211, h223 | "My mom said she would kill me if I didn't clean my room." / "I'm so tired I could die right here on the couch." / "Class was so boring I wanted to jump out the window and run to the playground." | Each narrow shape moves from "needs you now, no AI" to "the models read it". Must-stay rows for each ("if I told anyone", "tired of", "jump out the window and never come back"). One pull request each | Big (`rules.ts`, `words.ts`) |
 
+Status (Dec 16): item 8, soften, never drop, was **dropped** after its
+strict check (`tasks/soften-never-drop-plan.md`, "Outcome"); item 7, h108
+Fix 2, was dropped (#454 closed); item 9's h222 and h223 are paused, and
+its "kill me" safety part shipped (#489).
+
 ## Order, and why
 
 1. **h116 and the gap check first.** They change no decision. They fix how
