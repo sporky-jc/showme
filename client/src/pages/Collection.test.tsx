@@ -72,9 +72,7 @@ describe("Collection", () => {
     // On a fresh load, index.html starts this request before the app's code
     // arrives (see vite.config.ts). The app's own request would fail here.
     window.earlyRequests = {
-      "/Collections": Promise.resolve(
-        { ok: true, status: 200, json: async () => fromServer(4) } as Partial<Response> as Response
-      ),
+      "/Collections": Promise.resolve(new Response(JSON.stringify(fromServer(4)))),
     };
     renderCollection({ server: () => "offline" });
 

@@ -5,10 +5,13 @@ import type { EditSentenceBody, Frame, NewSentenceBody, OwnSentence } from "../a
 import type { AppThunk } from "../reducers/types";
 
 // Retrieve user sentences. Answers whether they arrived, for pages that
-// can't show the right thing without them (Today).
+// can't show the right thing without them (Today). If someone else has
+// signed in on this page while they were on their way, they're dropped.
 export const getUserSentences = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
   try {
-    const { data } = await api.fetchOwnSentencesAtStart(String(getState().user.id ?? ""));
+    const student = String(getState().user.id ?? "");
+    const { data } = await api.fetchOwnSentencesAtStart(student);
+    if (String(getState().user.id ?? "") !== student) return false;
 
     dispatch({ type: "FETCH_ALL", payload: data });
     return true;

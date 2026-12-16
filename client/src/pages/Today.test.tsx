@@ -79,8 +79,8 @@ describe("Today", () => {
   // On a fresh load, index.html may already have asked for the student's
   // sentences, noting whose login it asked for (earlyStart.ts)
   describe("sentences index.html asked for", () => {
-    const early = (data: Sentence[]) =>
-      Promise.resolve({ ok: true, status: 200, json: async () => data } as Partial<Response> as Response);
+    const early = (data: Sentence[] | object, status = 200) =>
+      Promise.resolve(new Response(JSON.stringify(data), { status }));
     afterEach(() => {
       delete window.earlyRequests;
       delete window.earlyRequestsFor;
@@ -103,6 +103,19 @@ describe("Today", () => {
       expect(await screen.findByText("“Tell 2”")).toBeInTheDocument();
       expect(requests).toContain("get /MyPage");
       expect(screen.queryByText("Show 3")).not.toBeInTheDocument();
+    });
+
+    it("that failed say so, as asking would have, and Try again asks", async () => {
+      window.earlyRequests = { "/MyPage": early({ message: "down" }, 500) };
+      window.earlyRequestsFor = { "/MyPage": "ada-1" };
+      const { requests } = renderToday({ who: { ...ada, id: "ada-1" }, mine: shows(3) });
+
+      const tryAgain = await screen.findByRole("button", { name: "Try again" });
+      expect(requests).not.toContain("get /MyPage");
+
+      fireEvent.click(tryAgain);
+      expect(await screen.findByText("“Tell 4”")).toBeInTheDocument();
+      expect(requests).toEqual(expect.arrayContaining(["get /MyPage"]));
     });
   });
 
