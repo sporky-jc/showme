@@ -102,6 +102,15 @@ export const fetchUser = () => API.get<User>("/Login");
 
 // retrieve/create/update user sentences on mypage
 export const fetchUserSentences = () => API.get<OwnSentence[]>("/MyPage");
+// The same, when a student's page first loads: index.html may have asked
+// already, for this same student (see earlyOrAsk and earlyStart.ts). One
+// asked for anyone else is thrown away.
+export const fetchOwnSentencesAtStart = (student: string) => {
+  const askedFor = window.earlyRequestsFor?.["/MyPage"];
+  if (askedFor !== undefined) delete window.earlyRequestsFor?.["/MyPage"];
+  if (askedFor !== student) takeEarlyRequest("/MyPage");
+  return earlyOrAsk<OwnSentence[]>("/MyPage");
+};
 export const createSentence = (newSentence: NewSentenceBody) =>
   API.post<OwnSentence>("/MyPage", newSentence);
 export const editUserSentences = (editedSentence: EditSentenceBody) =>

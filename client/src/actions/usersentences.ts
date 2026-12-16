@@ -6,9 +6,9 @@ import type { AppThunk } from "../reducers/types";
 
 // Retrieve user sentences. Answers whether they arrived, for pages that
 // can't show the right thing without them (Today).
-export const getUserSentences = (): AppThunk<Promise<boolean>> => async (dispatch) => {
+export const getUserSentences = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
   try {
-    const { data } = await api.fetchUserSentences();
+    const { data } = await api.fetchOwnSentencesAtStart(String(getState().user.id ?? ""));
 
     dispatch({ type: "FETCH_ALL", payload: data });
     return true;

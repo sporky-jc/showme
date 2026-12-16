@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { API, fetchApprovedSentences } from "./index";
+import { API, fetchApprovedSentences, fetchOwnSentencesAtStart, fetchUserSentences } from "./index";
 import { fakeNetwork } from "../test/testUtils";
 import type { Respond } from "../test/testUtils";
 
@@ -26,6 +26,7 @@ const network = (respond: Respond) => {
 
 afterEach(() => {
   delete window.earlyRequests;
+  delete window.earlyRequestsFor;
 });
 
 describe("fetchApprovedSentences", () => {
@@ -79,6 +80,67 @@ describe("fetchApprovedSentences", () => {
     const { data } = await fetchApprovedSentences();
 
     expect(data).toEqual(sentences);
+    expect(adapter).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A kid's own sentences: on a fresh load of Today, Write or My sentences,
+// index.html asks for them when this browser remembers a kid, and notes
+// which kid (see earlyStart.ts)
+describe("fetchOwnSentencesAtStart", () => {
+  const mine = [{ _id: "1", title: "day1", show: "My words" }];
+  const startedFor = (kid: string, early: Promise<Response>) => {
+    window.earlyRequests = { "/MyPage": early };
+    window.earlyRequestsFor = { "/MyPage": kid };
+  };
+
+  it("uses the answer index.html asked for this kid, without asking again", async () => {
+    startedFor("kid-1", Promise.resolve(answer(200, mine)));
+    const adapter = network(() => ({ status: 200, data: [] }));
+
+    const { data } = await fetchOwnSentencesAtStart("kid-1");
+
+    expect(data).toEqual(mine);
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it("never uses one asked for another kid, and throws it away", async () => {
+    startedFor("kid-1", Promise.resolve(answer(200, mine)));
+    const adapter = network(() => ({ status: 200, data: [] }));
+
+    const { data } = await fetchOwnSentencesAtStart("kid-2");
+
+    expect(data).toEqual([]);
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(window.earlyRequests?.["/MyPage"]).toBeUndefined();
+    expect(window.earlyRequestsFor?.["/MyPage"]).toBeUndefined();
+  });
+
+  it("uses it only once: loading again asks the server", async () => {
+    startedFor("kid-1", Promise.resolve(answer(200, mine)));
+    const adapter = network(() => ({ status: 200, data: [] }));
+
+    await fetchOwnSentencesAtStart("kid-1");
+    const { data } = await fetchOwnSentencesAtStart("kid-1");
+
+    expect(data).toEqual([]);
+    expect(adapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again the usual way when it failed (an old login: the usual way signs out)", async () => {
+    startedFor("kid-1", Promise.resolve(answer(401, { message: "Sign in again" })));
+    network(() => 401);
+
+    await expect(fetchOwnSentencesAtStart("kid-1")).rejects.toMatchObject({ response: { status: 401 } });
+  });
+
+  it("isn't used by the reload after a save", async () => {
+    startedFor("kid-1", Promise.resolve(answer(200, mine)));
+    const adapter = network(() => ({ status: 200, data: [] }));
+
+    const { data } = await fetchUserSentences();
+
+    expect(data).toEqual([]);
     expect(adapter).toHaveBeenCalledTimes(1);
   });
 });
