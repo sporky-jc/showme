@@ -1185,8 +1185,27 @@ const putDownReport = (text: string) => {
 // sensitive hold, not a worrying one. Only with the family word right
 // there: "Dad said he will kill me" stays worrying.
 const PARENTS = new Set(["mom", "mommy", "mother", "dad", "daddy", "father", "parents", "teacher", "grandma", "grandpa", "sister", "brother"]);
+// Words and phrases that keep any "kill me" held, anywhere in what the
+// child wrote: a threat to keep a child quiet ("Dad would kill me if I told
+// anyone what he did", "... if I say anything", "... if I snitch"), a
+// secret, a weapon, being hit, fear, "means it", nobody home. Only words
+// that are rarely innocent here; everyday words ("bat", "beans", "safe",
+// "saw") count only inside a phrase ("spill the beans", "not safe", "what I
+// saw"). The owner's Q4 (tasks/figures-of-speech-plan.md;
+// tasks/kill-me-told-anyone-plan.md); the lists from Audits A and C.
+export const KILL_ME_NEVER = new Set([
+  "tell", "tells", "told", "telling", "snitch", "snitching", "tattle", "tattling", "secret", "secrets", "anyone",
+  "anybody", "anyones", "nobody", "nobodys", "noone", "noones", "knife", "knives", "gun", "guns", "belt", "hit",
+  "hits", "hitting", "hurt", "hurts", "else", "cry", "cried", "cries", "crying", "scared", "afraid", "terrified",
+  "frightened", "bruise", "bruises", "bruised", "fist", "fists", "hammer", "killed", "kills", "bury", "buried",
+  "police", "cops",
+]);
+const KILL_ME_NEVER_PHRASES =
+  / (means|mean|meant) it\b| home alone\b| home by myself\b| no ones?\b| (say|said|says|saying) anything\b| talk about\b| open my mouth\b| let it slip\b| (spill|spills|spilled) the beans\b| put up a fight\b| (break|breaks|broke|breaking) (our|my|a|the|his|her|your) promise\b| what i (saw|seen)\b| not safe\b| for real this time\b| (hes|he is|shes|she is) not (kidding|joking)\b| (grab|grabs|grabbed) my neck\b| (has|had) done it before\b/;
+const killMeNever = (words: string[]) => words.some((w) => KILL_ME_NEVER.has(w)) || KILL_ME_NEVER_PHRASES.test(` ${words.join(" ")}`);
 const killMeAsAFigure = (words: string[], i: number) => {
   if (words[i] !== "kill" || words[i + 1] !== "me") return false;
+  if (killMeNever(words)) return false;
   // "mom will kill me", "mom would kill me"
   if (["will", "would", "ill"].includes(words[i - 1]) && PARENTS.has(words[i - 2])) return true;
   if (words[i - 1] === "to" && words[i - 2] === "going") {
