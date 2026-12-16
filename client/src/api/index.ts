@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { AxiosError } from "axios";
 import type {
   DeviceKids,
   Family,
@@ -102,6 +102,34 @@ export const fetchUser = () => API.get<User>("/Login");
 
 // retrieve/create/update user sentences on mypage
 export const fetchUserSentences = () => API.get<OwnSentence[]>("/MyPage");
+// The same, when a student's page first loads: index.html may have asked
+// already (see earlyOrAsk and earlyStart.ts). It is used only for the
+// student whose login started it, so another student who signs in later on
+// the same page never gets it; one asked for anyone else is thrown away.
+export const fetchOwnSentencesAtStart = (student: string) => {
+  const askedFor = window.earlyRequestsFor?.["/MyPage"];
+  if (askedFor !== undefined) delete window.earlyRequestsFor?.["/MyPage"];
+  if (askedFor !== student) takeEarlyRequest("/MyPage");
+  return earlyOrAsk<OwnSentence[]>("/MyPage");
+};
+// And when the student signs out, one no page used is thrown away, so it
+// doesn't stay on the page for whoever comes next. (A fresh page has nobody
+// signed in until the remembered login is back: that isn't signing out.)
+export const forgetOwnSentencesOnSignOut = (store: {
+  getState: () => { user: object };
+  subscribe: (listener: () => void) => unknown;
+}) => {
+  const signedIn = () => Object.keys(store.getState().user).length > 0;
+  let was = signedIn();
+  return store.subscribe(() => {
+    const is = signedIn();
+    const signedOut = was && !is;
+    was = is;
+    if (!signedOut) return;
+    delete window.earlyRequests?.["/MyPage"];
+    delete window.earlyRequestsFor?.["/MyPage"];
+  });
+};
 export const createSentence = (newSentence: NewSentenceBody) =>
   API.post<OwnSentence>("/MyPage", newSentence);
 export const editUserSentences = (editedSentence: EditSentenceBody) =>
@@ -225,19 +253,44 @@ const takeEarlyRequest = (path: string) => {
   return early;
 };
 
-// The answer index.html already asked for, if it did. If that didn't work,
-// ask again the usual way, which reports failures as usual.
+// The answer index.html already asked for, if it did. It goes through axios
+// as if axios had asked, so a failure (a server error, an old login) is
+// reported and handled just as usual, without asking a second time. Only
+// when there was no answer at all (e.g. offline) is the server asked again.
 async function earlyOrAsk<T>(path: string): Promise<{ data: T }> {
   const early = takeEarlyRequest(path);
-  if (early) {
-    try {
-      const response = await early;
-      if (response.ok) return { data: (await response.json()) as T };
-    } catch {
-      // no answer (e.g. offline): ask again below
-    }
+  if (!early) return API.get<T>(path);
+  let got: Response;
+  let body: string;
+  try {
+    got = await early;
+    body = await got.text();
+  } catch {
+    return API.get<T>(path);
   }
-  return API.get<T>(path);
+  let used = false;
+  return API.get<T>(path, {
+    adapter: (config) => {
+      // If anything sends this request again, really ask
+      if (used) return axios.getAdapter(API.defaults.adapter, config)(config);
+      used = true;
+      const response = {
+        data: body,
+        status: got.status,
+        statusText: got.statusText,
+        headers: Object.fromEntries(got.headers.entries()),
+        config,
+        request: {},
+      };
+      // As axios's own way of asking does: a failing status is an error
+      const { status } = response;
+      if (!status || !config.validateStatus || config.validateStatus(status)) return Promise.resolve(response);
+      const code = status >= 400 && status < 500 ? AxiosError.ERR_BAD_REQUEST : AxiosError.ERR_BAD_RESPONSE;
+      return Promise.reject(
+        new AxiosError(`Request failed with status code ${status}`, code, config, response.request, response)
+      );
+    },
+  });
 }
 
 // retrieve approved sentences: index.html may have asked already

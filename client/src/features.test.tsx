@@ -40,7 +40,7 @@ describe("features", () => {
   // when the flags answer late
   describe("asked early by index.html", () => {
     const early = (status: number, data: unknown) =>
-      Promise.resolve({ ok: status < 300, status, json: async () => data } as Partial<Response> as Response);
+      Promise.resolve(new Response(JSON.stringify(data), { status }));
     afterEach(() => {
       delete window.earlyRequests;
     });
@@ -55,11 +55,8 @@ describe("features", () => {
       expect(window.earlyRequests?.["/features"]).toBeUndefined();
     });
 
-    it.each([
-      ["an error", () => early(500, {})],
-      ["no answer (offline)", () => Promise.reject(new TypeError("Failed to fetch"))],
-    ])("asks again the usual way after %s", async (_, answer) => {
-      window.earlyRequests = { "/features": answer() };
+    it("asks again the usual way after no answer (offline)", async () => {
+      window.earlyRequests = { "/features": Promise.reject(new TypeError("Failed to fetch")) };
       const { store } = renderWithApp(<Shows name="senseCoach" />, {
         respond: (config) => (config.url === "/features" ? { status: 200, data: { senseCoach: true } } : 200),
       });
@@ -69,13 +66,20 @@ describe("features", () => {
       expect(store.getState().session.featuresAnswered).toBe(true);
     });
 
-    it("is answered, all off, when asking again fails too", async () => {
+    it("is answered, all off, after a server error, as asking would have been", async () => {
       window.earlyRequests = { "/features": early(500, {}) };
-      const { store } = renderWithApp(<Shows name="senseCoach" />, { respond: () => 500 });
+      const requests: string[] = [];
+      const { store } = renderWithApp(<Shows name="senseCoach" />, {
+        respond: (config) => {
+          requests.push(`${config.method} ${config.url}`);
+          return config.url === "/features" ? { status: 200, data: { senseCoach: true } } : 200;
+        },
+      });
       await store.dispatch(getFeatures());
 
       expect(store.getState().features).toEqual(NO_FEATURES);
       expect(store.getState().session.featuresAnswered).toBe(true);
+      expect(requests).not.toContain("get /features");
     });
   });
 

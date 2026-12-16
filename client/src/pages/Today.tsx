@@ -127,8 +127,9 @@ function Today() {
                 </p>
               )}
             </div>
-            {/* Scenery for the sentence beside it, which says it all */}
-            <img className="paper-today__photo" src={today.image} alt="" />
+            {/* Scenery for the sentence beside it, which says it all. The
+                biggest thing on the page, so it is fetched first. */}
+            <img className="paper-today__photo" src={today.image} alt="" fetchPriority="high" />
           </div>
         ) : (
           // Every Tell sentence there is has been written for

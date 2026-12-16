@@ -35,4 +35,6 @@ interface Window {
   // Requests the script in index.html starts before the app's code has
   // downloaded, by API address (see vite.config.ts and src/api/index.ts)
   earlyRequests?: Record<string, Promise<Response>>;
+  // For a student's own requests among them: whose login started each
+  earlyRequestsFor?: Record<string, string>;
 }
