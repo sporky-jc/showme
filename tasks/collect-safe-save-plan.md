@@ -7,9 +7,10 @@ opens only after #492 merges: changing `collect-answers.ts` starts a
 Then staging is merged into this branch, and the hand checks run against
 staging's answer-file reader (#498, #500).
 
-Three changes in one PR, on purpose: each PR that changes
-`collect-answers.ts` or `collect.ts` costs one 5.5-hour run, so they share
-one. Parts 1 and 3 are about not losing answers (safe saves matter more
+Four changes in one PR, on purpose (parts 1, 2, 3 and 5; part 4 was
+dropped): each PR that changes `collect-answers.ts`, `collect.ts` or
+`score-decider.yml` costs one 5.5-hour run, so they share one. Part 5
+keeps saved answers from being thrown away by the job's own limit. Parts 1 and 3 are about not losing answers (safe saves matter more
 once a job saves hundreds of times instead of 2 to 4); part 2 makes a
 stop at the start plain.
 
@@ -81,6 +82,37 @@ made-up set only, never the live reviewer.
      sentence it hadn't reached is one the decider settles without it, so
      the report's "every reader answered" line can still pass.
 
+5. **The job's own limit can't come first.** In `score-decider.yml` the
+   collect job has 330 minutes and the "Collect answers" step 320, so the
+   step stops first and "Keep the answers" (`if: !cancelled()`) uploads
+   what was saved. That holds only while the steps before it take under
+   about 10 minutes. Today they take about 1.3 minutes (#492's run), but
+   two have no limit that fits: "Download the model" may take up to about
+   2 hours (`--retry 3 --max-time 1800`), and "Start Ollama"'s `curl` has
+   no time limit at all. If they run long, the job's limit stops "Collect
+   answers" instead. A job stopped by its own limit is most likely
+   treated as cancelled (GitHub's docs couldn't be read from this
+   session; every cancelled run in this repo's history skipped "Keep the
+   answers"), so every saved answer would be lost.
+   - Not shortened: "Collect answers" keeps 320 minutes. The second
+     voter's parts need most of it.
+   - The job goes to 360 minutes, GitHub's ceiling for its own runners.
+   - Every step before "Collect answers" gets its own `timeout-minutes`:
+     checkout 3, Node 3, `npm ci` 5, build 3, "Start Ollama" 4 (each
+     `curl` there gets `--max-time 5`), "Download the model" 15 (`curl
+     --max-time 600`, so a stuck try leaves time for a retry). Today they
+     take 2 s, 1 to 3 s, 7 s, 2 s, about 40 s and about 25 s.
+   - "Keep the answers" gets 3 minutes (it takes 1 to 2 s).
+   - So: 33 + 320 + 3 = 356 of 360 minutes, leaving 4 for GitHub's own
+     set-up and clean-up steps (a few seconds each). A download slower
+     than 15 minutes now ends the job red at the start, with nothing
+     asked, instead of costing a part's answers hours later.
+   - The two comments that say how it works are brought up to date ("the
+     questions it finished" becomes "every answer it finished").
+   - A test reads the collect job and checks the sum: every step before
+     "Collect answers" has a limit, and those limits plus 320 plus "Keep
+     the answers" plus 4 fit in the job's limit, which is at most 360.
+
 How we'll know it worked: opening the PR starts a Score-the-decider run
 (the workflow's own path filter). It must end with four answer files, a
 report like #492's, and no `.tmp` file in any artifact.
@@ -105,6 +137,10 @@ report like #492's, and no `.tmp` file in any artifact.
   asked answer, none after a skipped one, and an entry a pass hasn't
   reached has no field for it. Each save is copied to text when it's
   made, so a later answer can't show up in an earlier save.
+- `.github/workflows/score-decider.yml` (part 5): the collect job's and
+  its steps' time limits, the two `curl` limits, two comments.
+- `backend/tests/collectTimeLimits.test.ts` (new, part 5): the sum above,
+  test first.
 - `backend/tests/reviewerDecideScore.test.ts`: one test that a missing
   answer and a "timeout" score the same (`realRisk`, `teasing`,
   `checklist`), so a later change can't quietly score a stopped job's
@@ -136,7 +172,12 @@ report like #492's, and no `.tmp` file in any artifact.
 | The Ollama URL is read with trailing slashes removed, as now | readTags test with `http://x:11434/` | ✅ |
 | Nothing is asked when the model list can't be read | Hand run with Ollama down: exit 1, the plain line, no answer file | ✅ down, 404, HTML and `null`: each exit 1, one line, no file |
 | Messages stay plain, short words (house rule) | Read in review | ✅ Audit C |
-| No workflow or client change, and in `backend/reviewer` only `eval/collect.ts` | `git diff --stat` | ✅ |
+| No client change; in `backend/reviewer` only `eval/collect.ts`; in the workflows only `score-decider.yml`'s collect job | `git diff --stat` and the workflow diff | |
+| "Collect answers" still has 320 minutes, and "Keep the answers" still runs after it stops at its limit (`if: !cancelled()` unchanged) | The new test; the diff | |
+| A normal run's steps do the same work (same commands, same order, same model download) | The diff: only limits and comments change | |
+| The score job, the inputs, the matrix and the triggers | Unchanged in the diff | |
+| The workflow still parses, and the checkout test and the defaults test still pass | YAML parse; the full backend suite | |
+| The PR's own run: every step well under its new limit | The run's step times, read after it ends | |
 
 ## Tools
 
@@ -158,6 +199,8 @@ report like #492's, and no `.tmp` file in any artifact.
 
 - Plan (parts 1 and 2): Dec 16, 2026, in the chat ("OK the plan").
 - Plan (part 3): Dec 16, 2026, in the chat ("OK plan and scan").
+- Plan (part 5):
+- Scan (part 5, `.github/workflows`):
 - Part 4 (a 30-second limit on the model-list request): planned and audited, then dropped by the owner (Dec 16, 2026, "Drop part 4"): fetch already gives up after about 5 minutes with a plain line.
 - Scan: asked for in the chat ("OK plan and scan"); the cost confirmed in the scan's own question ("Yes"). Low "scan changes" against `origin/claude/collect-known-digest` (commit `869a1fb`, 8 files, 437 lines): 0 findings, verified.
 - Mockup: none (no screen changes)
@@ -171,17 +214,10 @@ report like #492's, and no `.tmp` file in any artifact.
 - A shorter limit on the `/api/tags` request (part 4, dropped): fetch
   already gives up after about 5 minutes with a plain line; only a server
   that trickles a byte every few minutes has no limit.
-- The job's 330-minute limit can hit before the collect step's 320-minute
-  one when the steps before it (setup, the model download with up to
-  about 2 hours of retries) take more than about 10 minutes. A job
-  stopped by its own limit is likely counted as cancelled, so "Keep the
-  answers" (`if: !cancelled()`) would be skipped and every saved answer
-  lost (older, from Audit A on part 4; to be checked against GitHub's
-  docs; a workflow change, Big).
-- The "Start Ollama" step's `curl` has no `--max-time`, and the step has
-  no `timeout-minutes` (older; a workflow change).
-- The "Keep the answers" step's comment still says "the questions it
-  finished" (a workflow change, for the next workflow PR).
+- Dependabot's sporky-jc/showme#292 and #293 change this workflow's
+  artifact steps, so each time staging moves they start a new 5.5-hour
+  run and cancel the last (seen in today's runs). Not this PR's to fix;
+  one of them may need to be merged again after this one.
 - The workflow's path filter misses `backend/scripts/modelVersion.ts`
   (older; a workflow change, Big).
 - Soften parts from different days may use different runs (item 5, left
