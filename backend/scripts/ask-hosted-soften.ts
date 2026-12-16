@@ -55,7 +55,7 @@ if (wrong.length) {
 // Only known versions: with "unknown", parts from two versions pass as one
 const unknown = unknownVersions(files);
 if (unknown.length) {
-  const which = unknown.map(({ reader, found }) => `the ${reader} reader (${JSON.stringify(String(found).slice(0, 20))})`).join(", ");
+  const which = unknown.map(({ reader, found }) => `the ${reader} reader (${typeof found === "string" ? JSON.stringify(found.slice(0, 20)) : "none"})`).join(", ");
   fail(`The exact model version isn't known for ${which}. Use a Score-the-decider run where every model's version was found.`);
 }
 

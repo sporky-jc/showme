@@ -40,7 +40,10 @@ writes `digest: "unknown"` and carries on. The soften check takes that:
   isn't known for the second reader ("unknown"). Use a Score-the-decider
   run where every model's version was found.' The check also comes
   before the summary line that cuts each digest (`f.digest.slice`, which
-  would crash on a file with no digest).
+  would crash on a file with no digest). A missing or non-text digest
+  shows as "none". If one of the second reader's two parts says "unknown"
+  and the other has a real version, the run still stops, but earlier,
+  with the existing "parts aren't all from one model" message.
 
 Not changed here: `collect-answers.ts` still writes "unknown" when the
 lookup fails, so Score-the-decider's own scoring still runs. Making it
@@ -63,12 +66,12 @@ The owner's call, in a separate PR if wanted.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A run with known versions passes `--check` as before | Test; the built script run by hand with made-up files (good models, 64-hex digests) | |
-| The script calls the new check (no test runs the script itself) | Hand run: good models, an "unknown" digest, no keys set: stops with the new message | |
-| The script's other checks (models, set version, parts from one model, missing answers, part number) | Diff changes only the import line and adds lines; existing tests | |
-| No key is used before the new check | Diff: it sits before `if (checkOnly)`; hand run with no keys | |
-| `collect-answers.ts`, `score-decider.yml`, the soften workflow | Diff touches none of them | |
-| Backend tests and typecheck | Full run; this PR's CI | |
+| A run with known versions passes `--check` as before | Test; the built script run by hand with made-up files (good models, 64-hex digests) | ✅ test; hand run got past the check |
+| The script calls the new check (no test runs the script itself) | Hand run: good models, an "unknown" digest, no keys set: stops with the new message | ✅ "unknown" and a missing digest both stopped with it (no crash) |
+| The script's other checks (models, set version, parts from one model, missing answers, part number) | Diff changes only the import line and adds lines; existing tests | ✅ |
+| No key is used before the new check | Diff: it sits before `if (checkOnly)`; hand run with no keys | ✅ |
+| `collect-answers.ts`, `score-decider.yml`, the soften workflow | Diff touches none of them | ✅ |
+| Backend tests and typecheck | Full run; this PR's CI | ✅ 3067/3067, typecheck clean; CI on the PR |
 
 How we'll know it worked: the tests, and the built script run by hand.
 This workflow only runs by hand from staging and isn't started here (it
@@ -80,6 +83,11 @@ spends the test account's Neurons and its one turn a day).
   Score-the-decider run, so parts on different days could use runs with
   different versions. Saving each part's digests and comparing them would
   be a later PR, if wanted.
+
+- If an answer file isn't valid JSON, or a part has no answers list, the
+  script crashes with a stack trace instead of a plain message
+  (`ask-hosted-soften.ts:38`, `:44`). Older than this change; a small PR
+  if wanted.
 
 ## Tools
 
@@ -94,6 +102,7 @@ spends the test account's Neurons and its one turn a day).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Audit C (fresh agent, `code-review`, high) | 0 important / 3 nits / 1 older | Taken: a non-text digest shows as "none"; the one-"unknown"-one-real case noted (stops at the parts check). Left: no test of the message text (the hand run covers it). Older (a broken answer file crashes) listed under "Not in this PR" |
 | 1 | Audit A (fresh agent, `doubt-driven-development`) | 0 important / 6 nits / 1 older | All taken: the real runs' digests cited; more test cases (63/65, spaces, missing digest); a hand run for the wiring; "isn't known" in the message; values cut to 20 characters on one line; "changes only the import line". Older listed under "Not in this PR" |
 
 ## The owner's OKs
