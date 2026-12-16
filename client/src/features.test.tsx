@@ -1,5 +1,5 @@
 import signUpCheckKey from "./reducers/signUpCheckKey";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { getFeatures } from "./actions/features";
 import { NO_FEATURES, useFeature, type Feature } from "./features";
@@ -33,6 +33,50 @@ describe("features", () => {
       expect(store.getState().features).toEqual(NO_FEATURES);
       unmount();
     }
+  });
+
+  // On a fresh load of the Gallery, index.html asks for the flags before the
+  // app's code arrives (see vite.config.ts), so its cards don't move down
+  // when the flags answer late
+  describe("asked early by index.html", () => {
+    const early = (status: number, data: unknown) =>
+      Promise.resolve({ ok: status < 300, status, json: async () => data } as Partial<Response> as Response);
+    afterEach(() => {
+      delete window.earlyRequests;
+    });
+
+    it("uses that answer, without asking again", async () => {
+      window.earlyRequests = { "/features": early(200, { senseHighlights: true, senseCoach: false }) };
+      const { store } = renderWithApp(<Shows name="senseHighlights" />, { respond: () => "offline" });
+      await store.dispatch(getFeatures());
+
+      expect(store.getState().features).toEqual({ senseHighlights: true, senseCoach: false, classCodes: false });
+      expect(store.getState().session.featuresAnswered).toBe(true);
+      expect(window.earlyRequests?.["/features"]).toBeUndefined();
+    });
+
+    it.each([
+      ["an error", () => early(500, {})],
+      ["no answer (offline)", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ])("asks again the usual way after %s", async (_, answer) => {
+      window.earlyRequests = { "/features": answer() };
+      const { store } = renderWithApp(<Shows name="senseCoach" />, {
+        respond: (config) => (config.url === "/features" ? { status: 200, data: { senseCoach: true } } : 200),
+      });
+      await store.dispatch(getFeatures());
+
+      expect(store.getState().features.senseCoach).toBe(true);
+      expect(store.getState().session.featuresAnswered).toBe(true);
+    });
+
+    it("is answered, all off, when asking again fails too", async () => {
+      window.earlyRequests = { "/features": early(500, {}) };
+      const { store } = renderWithApp(<Shows name="senseCoach" />, { respond: () => 500 });
+      await store.dispatch(getFeatures());
+
+      expect(store.getState().features).toEqual(NO_FEATURES);
+      expect(store.getState().session.featuresAnswered).toBe(true);
+    });
   });
 
   it("only keeps flags it knows, and only a real true turns one on", () => {
