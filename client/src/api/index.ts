@@ -47,7 +47,8 @@ import type {
 export const API = axios.create({ baseURL: "/api" });
 
 // Which features being tried out are on for this site's backend
-export const fetchFeatures = () => API.get<FeaturesAnswer>("/features");
+// The features on: index.html may have asked already (see earlyOrAsk below)
+export const fetchFeatures = () => earlyOrAsk<FeaturesAnswer>("/features");
 
 // retrieve tell sentences
 export const fetchTellSentences = () => API.get<TellSentence[]>("/");
@@ -224,19 +225,20 @@ const takeEarlyRequest = (path: string) => {
   return early;
 };
 
-// retrieve approved sentences: index.html may have asked already. If that
-// didn't work, ask again the usual way, which reports failures as usual.
-export const fetchApprovedSentences = async (): Promise<{
-  data: GallerySentence[];
-}> => {
-  const early = takeEarlyRequest("/Collections");
+// The answer index.html already asked for, if it did. If that didn't work,
+// ask again the usual way, which reports failures as usual.
+async function earlyOrAsk<T>(path: string): Promise<{ data: T }> {
+  const early = takeEarlyRequest(path);
   if (early) {
     try {
       const response = await early;
-      if (response.ok) return { data: await response.json() };
+      if (response.ok) return { data: (await response.json()) as T };
     } catch {
       // no answer (e.g. offline): ask again below
     }
   }
-  return API.get<GallerySentence[]>("/Collections");
-};
+  return API.get<T>(path);
+}
+
+// retrieve approved sentences: index.html may have asked already
+export const fetchApprovedSentences = () => earlyOrAsk<GallerySentence[]>("/Collections");

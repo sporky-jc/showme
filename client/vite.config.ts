@@ -154,8 +154,10 @@ const preloadCurrentPage = (): Plugin => ({
         }));
         atTheTop[address] = { links };
       }
-      atTheTop["/gallery"].requests = ["/Collections"];
-      atTheTop["/collections"].requests = ["/Collections"];
+      // The Gallery's sentences, and the features: a late answer would
+      // add the sense filters above cards already on the screen
+      atTheTop["/gallery"].requests = ["/Collections", "/features"];
+      atTheTop["/collections"].requests = ["/Collections", "/features"];
       // Welcome's photo; a signed-in student sees Today there instead
       const afterTheStylesheets = { "/": { links: homePhoto, visitorsOnly: true } };
 
