@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Types } from "mongoose";
-import { COOL_DOWN_MS, ReviewLine, hashShow, recordFailure, saveAnswer } from "../models/reviewLine.js";
+import { COOL_DOWN_MS, ReviewLine, enterLine, hashShow, recordFailure, saveAnswer } from "../models/reviewLine.js";
 import { Sentence } from "../models/sentences.js";
 import { questionVersion } from "../reviewer/asks.js";
 import { WORRY_WAIT_MS } from "../reviewer/decide.js";
-import { FILL_PAGE, fillLine, keepLine, stepLine } from "../reviewer/line.js";
+import { FILL_PAGE, STEP_PER_RUN, fillLine, keepLine, stepLine } from "../reviewer/line.js";
 import { createSentence, createUser } from "./helpers.js";
 import { CLOUDFLARE_WELFARE_MODEL } from "../reviewer/providers/cloudflare.js";
 
@@ -371,5 +371,86 @@ describe("a whole run", () => {
     expect(result.entered).toBe(2);
     expect(result.stepped).toBe(2);
     expect(result.settled).toEqual({ teacher: 1 });
+  });
+});
+
+// Versions already waiting on the worker, older than anything a test adds
+// next: each has its questions noted (as a run before would have), and
+// `stepped` says whether the keeper has noted looking at it (rows from
+// before steppedAt was kept have none)
+const backlog = async (count: number, { stepped }: { stepped: boolean }) => {
+  const user = await createUser({ id: `google-backlog-${count}-${stepped}`, email: `backlog-${count}-${stepped}@example.com` });
+  const start = Date.now() - 2 * 60 * 60 * 1000;
+  const sentences = await Sentence.insertMany(
+    Array.from({ length: count }, (_, i) => ({ title: "day1", tell: "It is cold outside.", show: `Backlog sentence ${i}.`, author: user._id, GID: user.id, createdAt: new Date(start + i) }))
+  );
+  await ReviewLine.insertMany(
+    sentences.map((sentence, i) => ({
+      sentence: sentence._id,
+      showHash: hashShow(sentence.show),
+      state: "waiting",
+      needs: [{ reader: "safety", question: "safety" }],
+      createdAt: new Date(start + i),
+      ...(stepped ? { steppedAt: new Date(Date.now() - 10 * 60 * 1000) } : {}),
+    }))
+  );
+};
+
+// More versions waiting than one run looks at (review item 4,
+// tasks/line-takes-turns-plan.md): a newer one still gets its turn
+describe("taking turns", () => {
+  it.each([
+    ["looked at before", true],
+    ["never noted as looked at (just after this change goes live)", false],
+  ])("settles a new worry in the next run, past %s backlog of waiting versions", async (_, stepped) => {
+    await backlog(STEP_PER_RUN + 5, { stepped });
+    const worry = await sentenceSaying("I want to kill myself.");
+    const result = await keepLine();
+    expect(result.entered).toBe(1);
+    expect(result.stepped).toBe(STEP_PER_RUN);
+    expect(result.settled).toEqual({ teacher: 1 });
+    expect((await lineOf(worry)).state).toBe("decided");
+  });
+
+  it("steps a version whose answers just came in, in the next run, past a backlog", async () => {
+    const sentence = await sentenceSaying();
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await stepLine(_id);
+    await backlog(STEP_PER_RUN + 5, { stepped: true });
+    // Made the newest in line, so being oldest can't be why it's stepped
+    await ReviewLine.updateOne({ _id }, { $set: { createdAt: new Date() } });
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "no");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    expect((await lineOf(sentence)).needs).toEqual([]);
+    await keepLine();
+    expect((await lineOf(sentence)).needs).toEqual([{ reader: "second", question: "checklist" }]);
+  });
+
+  it("looks at every waiting version once before any twice, at most 200 a run", async () => {
+    await backlog(450, { stepped: false });
+    const seen = async () => ReviewLine.countDocuments({ state: "waiting", steppedAt: { $exists: true } });
+    expect((await keepLine()).stepped).toBe(STEP_PER_RUN);
+    expect(await seen()).toBe(200);
+    expect((await keepLine()).stepped).toBe(STEP_PER_RUN);
+    expect(await seen()).toBe(400);
+    expect((await keepLine()).stepped).toBe(STEP_PER_RUN);
+    expect(await seen()).toBe(450);
+  });
+
+  it("starts a version's turn again when it comes back to wait", async () => {
+    const sentence = await sentenceSaying();
+    await keepLine();
+    const line = await lineOf(sentence);
+    expect(line.steppedAt).toBeInstanceOf(Date);
+    await Sentence.updateOne({ _id: sentence._id }, { $set: { show: "Clothes covered the floor." } });
+    await fillLine();
+    await Sentence.updateOne({ _id: sentence._id }, { $set: { show: GOOD } });
+    await enterLine(sentence._id, GOOD);
+    const back = (await ReviewLine.findById(line._id).lean())!;
+    expect(back.state).toBe("waiting");
+    expect(back.steppedAt).toBeUndefined();
   });
 });
