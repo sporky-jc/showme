@@ -119,3 +119,22 @@ Defaults (Big). Security scan: low, under the standing permissions once
 
 - Start: "plan the shadow soften" (Dec 17).
 - Plan:
+
+## Outcome (Dec 17): stopped before building
+
+Audit A (round 1) showed the plan can't work as written, and the owner
+stopped it:
+- **No real source of proof.** Real teachers' decisions on real sentences
+  only exist with Scribbles on in production (suggest mode), which is the
+  production go/no-go itself. Staging's class weeks are made-up kids, the
+  held-out set and a script, so they prove nothing.
+- **Too rare to matter.** Stage 4 had 3 crowded-house false alarms in 344
+  sentences; 30 for the bar would take months and save about 3 clicks a
+  week.
+- **The signal is wrong.** A teacher's "approve" on a worry card doesn't
+  mean "false alarm" (they may handle the child offline), and the Teacher
+  page can't record "real worry".
+- Also found: the never list was built from its own test rows; keys 2 and
+  3 are the same model; shadow asks could crowd out a real worry ask.
+- The bigger time-saver is production readiness: with Scribbles off in
+  production, a person reviews every sentence. That is the next work.
