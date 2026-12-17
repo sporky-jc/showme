@@ -1,6 +1,7 @@
 import { SENSE_KEYS } from "../tagger/senseTags.js";
 import mongoose from "mongoose";
 import { TIP_IDS } from "../reviewer/tips.js";
+import { DECIDERS } from "./reviewDecisions.js";
 import { FRAMES } from "../contract/api.js";
 
 // User sentence schema
@@ -63,7 +64,7 @@ const sentenceSchema = new mongoose.Schema({
   // Who made that decision: a teacher on the Teacher page, or Scribbles in
   // "decide" mode (reviewer/apply.ts). Cleared with decidedAt. Sentences
   // decided before this was added have none (a teacher decided them).
-  decidedBy: { type: String, enum: ["teacher", "scribbles"] },
+  decidedBy: { type: String, enum: DECIDERS },
   // The words (hashShow, models/reviewLine.ts) whose decision a teacher took
   // back (PATCH /Admin/undo), added in the undo's own write. Scribbles never
   // decides these words again by itself, whoever decided them first

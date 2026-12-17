@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Types } from "mongoose";
 import request from "supertest";
@@ -60,9 +62,10 @@ describe("mayAutoDecide: who Scribbles may never decide for", () => {
     expect(await mayAutoDecide({ author: student._id, GID })).toBe(false);
   });
 
-  it("says no when the writer can't be told (no GID)", async () => {
+  it("says no when the writer can't be told (no GID, or no author)", async () => {
     const student = await createUser();
     expect(await mayAutoDecide({ author: student._id, GID: undefined })).toBe(false);
+    expect(await mayAutoDecide({ author: undefined, GID: student.id })).toBe(false);
   });
 });
 
@@ -130,18 +133,41 @@ describe("the undo mark: Scribbles never decides the same words again", () => {
     expect((await Sentence.findById(s._id, { undoneHashes: 1 }).lean())?.undoneHashes).toEqual([hashShow("I was happy.")]);
   });
 
-  it("a student's edit keeps the marks (editing away and back can't clear them)", () => {
-    const update = newWordsUpdate("other words", undefined);
-    expect(update.$set).not.toHaveProperty("undoneHashes");
-    expect(update.$unset).not.toHaveProperty("undoneHashes");
+  it("a student's edit keeps the marks: editing away and back can't clear them", async () => {
+    const { admin, s } = await approveThenUndo();
+    await undo(admin, { status: "approve", sentence: asReviewed(s) });
+    const student = { id: s.GID };
+    const edit = (show: string) => request(app).patch("/MyPage").set("Cookie", sessionCookie(student)).send({ title: s.title, show });
+    expect((await edit("Something else entirely.")).status).toBe(201);
+    expect((await edit(s.show)).status).toBe(201);
+    const stored = await Sentence.findById(s._id, { show: 1, undoneHashes: 1 }).lean();
+    expect(stored?.show).toBe(s.show);
+    expect(stored?.undoneHashes).toEqual([hashShow(s.show)]);
   });
 
-  it("the marks never reach a browser", async () => {
+  it("neither the marks nor who decided reach a browser", async () => {
     const { admin, s } = await approveThenUndo();
-    const res = await undo(admin, { status: "approve", sentence: asReviewed(s) });
-    expect(JSON.stringify(res.body)).not.toContain(hashShow(s.show));
-    const queue = await request(app).get("/Admin").set("Cookie", sessionCookie(admin));
-    expect(JSON.stringify(queue.body)).not.toContain(hashShow(s.show));
+    const hash = hashShow(s.show);
+    const undone = await undo(admin, { status: "approve", sentence: asReviewed(s) });
+    // Decided again, so it's in the gallery, the student's page and the
+    // recent decisions, with both fields stored
+    const again = await Sentence.findById(s._id).lean();
+    await decide(admin, { status: "approve", sentence: asReviewed({ _id: s._id, createdAt: again!.createdAt }) });
+    const stored = await Sentence.findById(s._id, { decidedBy: 1, undoneHashes: 1 }).lean();
+    expect(stored).toMatchObject({ decidedBy: "teacher", undoneHashes: [hash] });
+    const answers = [
+      undone.body,
+      (await request(app).get("/Admin").set("Cookie", sessionCookie(admin))).body,
+      (await request(app).get("/Admin/decisions").set("Cookie", sessionCookie(admin))).body,
+      (await request(app).get("/MyPage").set("Cookie", sessionCookie({ id: s.GID }))).body,
+      (await request(app).get("/")).body,
+    ];
+    for (const body of answers) {
+      const text = JSON.stringify(body);
+      expect(text).not.toContain(hash);
+      expect(text).not.toContain("undoneHashes");
+      expect(text).not.toContain("decidedBy");
+    }
   });
 });
 
@@ -156,6 +182,12 @@ describe("the shadow report counts only teachers' decisions", () => {
     await ReviewDecision.collection.insertOne({ sentence: b._id, show: "older words", status: "redo", tip: null, decidedAt: new Date() });
     const shows = (await ReviewDecision.find(TEACHERS_DECISIONS).lean()).map((d) => d.show).sort();
     expect(shows).toEqual(["older words", "words a"]);
+  });
+
+  it("the report script uses both", () => {
+    const script = readFileSync(fileURLToPath(new URL("../scripts/shadow-report.ts", import.meta.url)), "utf8");
+    expect(script).toMatch(/ReviewDecision\.find\(TEACHERS_DECISIONS,/);
+    expect(script).toMatch(/!decidedByATeacher\(s\)\) continue;/);
   });
 
   it("its fallback (decisions read from the sentence itself) leaves Scribbles' out too", () => {

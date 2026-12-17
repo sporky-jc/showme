@@ -6,7 +6,7 @@
 // for the write itself.
 import { Types } from "mongoose";
 import { Sentence } from "./sentences.js";
-import { ReviewDecision } from "./reviewDecisions.js";
+import { ReviewDecision, type Decider } from "./reviewDecisions.js";
 import { ReviewLine } from "./reviewLine.js";
 import { ReviewSuggestion } from "./reviewSuggestions.js";
 import { PRAISE, type TipId } from "../reviewer/tips.js";
@@ -35,9 +35,6 @@ export const newWordsUpdate = (show: string, tell: string | undefined, now = new
 });
 
 export type Decision = "approve" | "redo";
-// Who decides: a teacher on the Teacher page (or Stage 4's made-up class),
-// or Scribbles in "decide" mode (reviewer/apply.ts)
-export type Decider = "teacher" | "scribbles";
 
 // A teacher's decision, saved in one write that matches the stored date
 // and words exactly as read (the database driver, unlike Mongoose, doesn't

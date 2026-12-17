@@ -170,7 +170,10 @@ in order:
    - **Checks, in turn:**
      - `mayAutoDecide`;
      - that the words still hash to the version;
-     - that the hash isn't in `undoneHashes`;
+     - that the hash isn't in `undoneHashes`. This check is also in the
+       write's own filter (`only: { undoneHashes: { $ne: hash } }`), so a
+       read that leaves out the `select: false` field can't fail open, and
+       an undo landing in between wins (Audit C on PR 1, nit 5);
      - for a send-back, that `redoCount < MAX_SEND_BACKS`
        (`sendBacks.ts`). A third send-back is a teacher's (A1, 4).
    - **Reads the family's pause and the switches once more, right before
@@ -371,6 +374,7 @@ Defaults (`.claude/playbook.md`), plus:
 | B1 | mockup (accessibility) | All text passes AA. 4 important: two buttons named "Recent decisions"; the filter had no group and showed its choice by coral alone; filter and "Show older" changes not read out; the Owner switch's change not read out. 7 nits: group names with the state in them; "on" with no button where the deploy says suggest; a coral "go" after a safety stop; unclear words; no paused state in decide, and "it" vs "He"; a label on a plain div; the list's name when filtered | All 11 taken into the mockup and PRs 3 to 5 |
 | A3 | the backlog fix, asked for by the owner | 3 important: a pause and unpause between two applier runs was never seen; a run's own start time as `liveSince` let in versions settled earlier in that run; one failed clear left a stale `liveSince`. 3 nits: the "set if missing" write raced the owner route; overlapping revisions in a deploy (`concurrency` not 1); the non-"decide" clear would sit after the "off" return | `liveSince` dropped. Instead: the line saves the mode it settled in (only "decide" counts), and each switch keeps its last change time in the same write as the change; a version must have settled after all of them, every switch must be on right before the write, and `FRESH_MS` stays as a backstop. The limit is one conditional write; `concurrency: 1`; the applier runs straight after `keepLine`. Nit 6 is moot (nothing to clear) |
 | A3 follow-up | the new backlog rule | Holds: all 6 fixed or moot; 0 important; 4 nits (a missing change time; clocks a little apart; an old revision's last run in a deploy; a failed limit write) | Nits 1, 2 and 4 taken in; nit 3 accepted and written down |
+| C1 | PR 1 code (high) | 0 important; 7 nits (a missing author passed the guard; the no-leak test missed /MyPage, the gallery and Recent decisions; the edit-away-and-back case wasn't run through the route; the shadow report's use of the filter wasn't tested; PR 2's read of a `select: false` field could fail open; `decidedBy` had a default; the deciders list written three times) | 6 taken in (nit 5 in PR 2's plan). Nit 6 dropped: removing the default broke 20 tests' fixtures, and `saveDecision`'s required argument already stops a forgotten decider in the app |
 | A2 follow-up | N1's fix checked | N2-N5 fixed; 1 important (`liveSince` could stay set while the mode was "suggest" or the Owner switch flipped between runs, and with `FRESH_MS` gone, an old backlog could be applied); 1 nit (line-test kids could use up the hourly limit) | Both taken in: `FRESH_MS` kept as a second limit; `liveSince` cleared by every non-"decide" tick, by any Owner-switch change, and by the applier, which runs while paused; test kids skipped before the claim. Past 2 rounds: the owner's call whether this needs another look |
 
 ## The owner's OKs

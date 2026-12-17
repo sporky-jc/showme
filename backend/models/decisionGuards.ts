@@ -28,6 +28,6 @@ export const writerIsPaused = async (author: unknown) => {
 // students (the line test reads the settled steps and needs none applied).
 // A sentence whose writer can't be told is left for a teacher too.
 export const mayAutoDecide = async ({ author, GID }: { author: unknown; GID: string | undefined | null }) => {
-  if (!GID || GID === REMOVED_KID_ID || TEST_SENTENCES.test(GID) || LINE_TEST_STUDENT.test(GID)) return false;
+  if (!author || !GID || GID === REMOVED_KID_ID || TEST_SENTENCES.test(GID) || LINE_TEST_STUDENT.test(GID)) return false;
   return !(await writerIsPaused(author));
 };
