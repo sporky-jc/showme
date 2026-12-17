@@ -293,7 +293,7 @@ const teacherRound = async (roundAt: Date, now: Date) => {
     const what = teacherDecides(attempt);
     if (what === "acts") {
       row.teacherSawAt = now;
-    } else if (await saveDecision({ _id: stored._id, createdAt: stored.createdAt, show: stored.show }, what.decision, what.tip, { now })) {
+    } else if (await saveDecision({ _id: stored._id, createdAt: stored.createdAt, show: stored.show }, what.decision, what.tip, "teacher", { now })) {
       const record = { status: what.decision, tip: what.tip, at: now };
       if (onSecond) row.secondDecided = record;
       else {

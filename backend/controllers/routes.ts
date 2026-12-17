@@ -36,7 +36,8 @@ import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
 import { notFromRemovedKid, REMOVED_KID_ID } from "../models/removedKid.js";
-import Class from "../models/class.js";
+import { pausedWriters, writerIsPaused } from "../models/decisionGuards.js";
+import { hashShow } from "../models/reviewLine.js";
 import { familyTag } from "../utils/kidWords.js";
 import { familiesMayPause } from "../utils/whoMayPause.js";
 import tellList, { tellForTitle } from "../public/tellList.js";
@@ -346,21 +347,6 @@ const reviewQueue = async (adminId: string | undefined) => {
   };
 };
 
-// The kids of every paused family
-const pausedWriters = async () => {
-  const families = await Class.find({ paused: true }, { _id: 1 }).lean();
-  if (families.length === 0) return [];
-  const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) }, role: "kid" }, { _id: 1 }).lean();
-  return kids.map((kid) => kid._id);
-};
-
-// Whether this writer's family is paused. Asked last before a teacher's
-// decision, or its undo, is written.
-const writerIsPaused = async (author: unknown) => {
-  const writer = await Profile.findOne({ _id: { $eq: author }, role: "kid" }, { classId: 1 }).lean();
-  return writer?.classId ? (await Class.exists({ _id: writer.classId, paused: true })) !== null : false;
-};
-
 // Each waiting sentence written by a family's kid gets its family's tag
 // ("Family QX7M"), so a teacher can tell one family's sentences from
 // another's. Teachers only, and only on the queue. With it, for a teacher
@@ -614,7 +600,7 @@ export const updatePendingApprovalSentences = async (
     // the decision's record for the shadow report (models/sentenceWrites.ts).
     // The author is matched too: a sentence that moved to the stand-in
     // author since it was read isn't decided this way.
-    const saved = await saveDecision({ _id: sentence._id, createdAt: stored.createdAt, show: stored.show }, status, tip, {
+    const saved = await saveDecision({ _id: sentence._id, createdAt: stored.createdAt, show: stored.show }, status, tip, "teacher", {
       only: { ...(isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {}), ...(stored.author ? { author: stored.author } : {}) },
       onRecordError: (error) => logger.warn(`Could not record a teacher's decision: ${messageOf(error)}`, { sentence: sentence._id }),
     });
@@ -744,7 +730,14 @@ export const undoDecision = async (req: Request, res: Response) => {
         show: { $eq: stored.show },
       },
       // (and its sense highlights: they're for approved sentences)
-      { $set: { approved: false, toRedo: false }, $unset: { tip: "", decidedAt: "", senseTags: "", taggedShow: "" } }
+      // The words taken back are marked in this same write (undoneHashes,
+      // models/sentences.ts), so Scribbles never decides them again by
+      // itself: the mark can't be lost while the undo stands
+      {
+        $set: { approved: false, toRedo: false },
+        $unset: { tip: "", decidedAt: "", decidedBy: "", senseTags: "", taggedShow: "" },
+        $addToSet: { undoneHashes: hashShow(stored.show) },
+      }
     );
     if (matchedCount === 0) {
       return res.status(409).json({ message: UNDO_STALE });

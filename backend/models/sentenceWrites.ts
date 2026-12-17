@@ -6,7 +6,7 @@
 // for the write itself.
 import { Types } from "mongoose";
 import { Sentence } from "./sentences.js";
-import { ReviewDecision } from "./reviewDecisions.js";
+import { ReviewDecision, type Decider } from "./reviewDecisions.js";
 import { ReviewLine } from "./reviewLine.js";
 import { ReviewSuggestion } from "./reviewSuggestions.js";
 import { PRAISE, type TipId } from "../reviewer/tips.js";
@@ -30,7 +30,8 @@ export const newWordsUpdate = (show: string, tell: string | undefined, now = new
   // ... and when a teacher decided it: it's waiting again
   // ... and its look: it waits to be approved again
   // ... and its sense highlights: found again once it's re-approved
-  $unset: { tip: "", lastTriedAt: "", decidedAt: "", look: "", senseTags: "", taggedShow: "" },
+  // (who decided goes with it; the undo marks, undoneHashes, stay)
+  $unset: { tip: "", lastTriedAt: "", decidedAt: "", decidedBy: "", look: "", senseTags: "", taggedShow: "" },
 });
 
 export type Decision = "approve" | "redo";
@@ -42,11 +43,13 @@ export type Decision = "approve" | "redo";
 // (with the teacher's tip, or none). A "redo" counts one more send-back for
 // this sentence (redoCount, models/sentences.ts). Then a ReviewDecision for
 // the shadow report. Whether it was saved: false when the sentence changed
-// or was decided meanwhile.
+// or was decided meanwhile. Who decided (`by`) goes on both, and must be
+// given: no caller can leave it out by mistake.
 export const saveDecision = async (
   stored: { _id: Types.ObjectId | string; createdAt?: Date | string; show: string },
   status: Decision,
   tip: TipId | null | undefined,
+  by: Decider,
   { only = {}, now = new Date(), onRecordError = (_error: unknown) => {} }: { only?: Record<string, unknown>; now?: Date; onRecordError?: (error: unknown) => void } = {}
 ) => {
   const { matchedCount } = await Sentence.collection.updateOne(
@@ -60,15 +63,15 @@ export const saveDecision = async (
       show: stored.show,
     },
     status === "approve"
-      ? { $set: { approved: true, toRedo: false, tip: PRAISE, decidedAt: now } }
+      ? { $set: { approved: true, toRedo: false, tip: PRAISE, decidedAt: now, decidedBy: by } }
       : tip
-        ? { $set: { approved: false, toRedo: true, tip, decidedAt: now }, $inc: { redoCount: 1 } }
-        : { $set: { approved: false, toRedo: true, decidedAt: now }, $unset: { tip: "" }, $inc: { redoCount: 1 } }
+        ? { $set: { approved: false, toRedo: true, tip, decidedAt: now, decidedBy: by }, $inc: { redoCount: 1 } }
+        : { $set: { approved: false, toRedo: true, decidedAt: now, decidedBy: by }, $unset: { tip: "" }, $inc: { redoCount: 1 } }
   );
   if (matchedCount === 0) return false;
   // The decision has already been made, so a failure here is only reported
   try {
-    await ReviewDecision.create({ sentence: stored._id, show: stored.show, status, tip: status === "approve" ? PRAISE : (tip ?? null), decidedAt: now });
+    await ReviewDecision.create({ sentence: stored._id, show: stored.show, status, tip: status === "approve" ? PRAISE : (tip ?? null), decidedBy: by, decidedAt: now });
   } catch (error) {
     onRecordError(error);
   }

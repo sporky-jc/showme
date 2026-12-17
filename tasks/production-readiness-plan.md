@@ -53,7 +53,13 @@ in production is the owner's.
 - Stage 4's item 6 no longer applies: the line test uses the test account
   by the owner's choice (#443).
 
-### 3. Proof that measures the right reviewer
+### 3. Proof that measures the right reviewer (parked, Dec 17)
+
+Parked by the owner: there are no real students for now, so a production
+"suggest" week would have nothing to measure. It comes back when real
+students are coming: their first week runs in "suggest", with this report
+changed first.
+
 
 - The shadow report compares teachers' decisions with **the line's**
   settled steps, not only the old reviewer's suggestions (today it reads
@@ -112,7 +118,7 @@ passes a teacher), so each is the owner's call. (A2, 21)
 
 ### 6. The owner turns it on, one step at a time (T17)
 
-1. **"suggest" on production** for a real class week. It needs steps 3
+1. *(Parked with step 3: no real students yet.)* **"suggest" on production** for a real class week. It needs steps 3
    and 4 (the right proof, a production worker), not step 5, so it can
    start while step 5 is built. The only real proof there is.
 2. "decide" on **staging**, with made-up sentences through every path.
@@ -174,3 +180,8 @@ Each step: one short go/no-go note from Claude, with the numbers.
   apart from class weeks), Q4 (the production mode behind the
   environment's reviewer): "Yes recommended answers" (Dec 17). Q3 (the next
   real class week) is still open; it's needed only at step 6.1.
+- Park step 3 and 6.1, and start decide mode (step 5): "we wont have real
+  students writing sentences for now, product needs to be ready for
+  automation", then "Yes, park step 3 and start decide mode" (Dec 17).
+  Readiness without real students rests on the test sets and step 2's
+  class week on staging. Step 5's own plan: `tasks/decide-mode-plan.md`.
