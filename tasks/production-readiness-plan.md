@@ -27,73 +27,122 @@ small change each.
 
 ## The steps
 
-### 1. Sense locked off in production (no risk; Claude, under the standing permissions)
+Claude builds under the standing permissions; anything that reaches
+production lands only with **the owner's next promote**, and every switch
+in production is the owner's.
 
-- `promote-production.yml`: stop passing `CLOUDFLARE_SENSE_*` and set the
-  tagger's budget to 0, so the tagger can't run in production even if the
-  switch is flipped.
-- A deploy check that refuses `senseHighlights` or `senseCoach` in
-  production's `FEATURES`, with a test.
-- Staging keeps sense as it is (issue #467, the weekly tagger measure, is a
-  staging matter and doesn't block production).
+### 1. Sense locked off in production, in code
 
-### 2. The last Stage 4 gates (no risk; Claude)
+- The tagger runs only when the `senseHighlights` feature is on. Today,
+  without the sense keys it falls back to Scribbles' own account
+  (`tagger/settings.ts:14-20`), so taking the keys away isn't enough
+  (Audit A, 11). Production's budget goes to 0, and its comment no longer
+  says to raise it.
+- A step in `promote-production.yml` itself (not `reviewer-env.sh`, which
+  a rollback runs from an older commit) refuses `senseHighlights` or
+  `senseCoach` in production's `FEATURES`, with a test.
+- Issue #467 (the weekly tagger measure) is staging only and doesn't block.
 
-- Run the worry gate and the worker-gap gate again with nothing else on the
-  worker: one class week on staging (`class-week.yml`), from its report.
-- Stage 4's item 6 (move the line test's big-helper asks back to the main
-  account) no longer applies: the owner chose the test account for them
-  (#443).
+### 2. The last Stage 4 gates
 
-### 3. The decide switch and auto-decisions (T15, T16; Claude builds, off by default)
+- One class week on staging (`class-week.yml`), with nothing else on the
+  worker: no line test, no live Score-the-decider run and no hand testing
+  that week (listed in the run's notes).
+- Its gates are reported twice: all rows, and only the rows no fix since
+  Stage 4 touched (a 0 on fixed rows is partly by construction).
+- Stage 4's item 6 no longer applies: the line test uses the test account
+  by the owner's choice (#443).
 
-- A third REVIEWER_MODE, "decide", off unless set; if the setting can't be
-  read, it's off. Only the owner changes it (a GitHub variable, as today).
-- In "decide", an approve or a send-back with its tip is applied like a
-  teacher's, marked as Scribbles' (`reviewDecisions.decidedBy:
-  "scribbles"`), so the shadow report keeps them apart. A teacher can undo
-  it. **Every worry still goes to a teacher; nothing about worries
-  changes.**
-- An hourly limit: past it, Scribbles pauses and an issue opens. The
-  teachers' pause stops "decide" too.
-- The Owner settings panel shows which mode is on (a screen change: mockup
-  and Audit B).
-- Tests: in "suggest" nothing a kid sees changes; in "decide" a kid sees the
-  approval or the tip; undo works; the limit pauses it. QA Wolf on the PR.
+### 3. Proof that measures the right reviewer
 
-### 4. The owner turns it on, one step at a time (T17; the owner's calls)
+- The shadow report compares teachers' decisions with **the line's**
+  settled steps, not only the old reviewer's suggestions (today it reads
+  only `ReviewSuggestion`, which only the old reviewer writes).
+- Leaves out the class-week kids too (`classweek-*`), as well as test and
+  sample accounts.
 
-1. "decide" on **staging**, with made-up sentences through every path.
-2. A week of **"suggest" on production**: real teachers, real sentences;
-   the shadow report shows how often they agreed with Scribbles, and what
-   went to a teacher that didn't need to. (This is also the only real proof
-   for any later false-alarm work.)
-3. **"decide" on production.** The switch back to "off" stops it at the
-   next sentence.
+### 4. Production's own helpers and alarms (the owner's steps; Claude writes the how-to)
 
-Each step: Claude sends one short go/no-go note with the numbers.
+- **A production worker:** today the worker serves one backend, staging's.
+  Either a second service on the VM with production's worker key, or a
+  second VM. Kept apart from the class week's worker.
+- **Production alerts:** a stalled worker, a spent big-helper allowance
+  (worries waiting their hour) and the hourly limit, keyed on log fields
+  the build adds.
+
+### 5. The decide mode (T15, T16), off by default
+
+- **The line decides.** In "decide", the old reviewer stays off; the line
+  and the watch run (`index.ts:85, 127` run them only in "suggest" today);
+  the Teacher page's cards show the line's suggestions; `reviewer-env.sh`
+  accepts "decide".
+- **Only steps with no teacher field are applied** (a plain approve, a
+  plain send-back with its tip). Every step that tells a teacher, a
+  `teacher: "worry"` send-back or a `teacher: "review"` approve, waits for
+  a teacher exactly as today, so it stays on the Teacher page's list. A
+  test for each such line in `decide.ts`. (Audit A, 1)
+- **Never for a paused family or a removed kid's stand-in sentence:** the
+  same checks as the teacher route. (Audit A, 8)
+- **Undo sticks:** an undo records that the version was undone,
+  `factsFor` passes `undone`, and the next step is a teacher card, never a
+  second auto-decision. (Audit A, 2)
+- **Teachers can see and undo Scribbles' decisions:** `decidedBy:
+  "scribbles"` on the sentence, in the same write as the decision; Recent
+  decisions shows "Scribbles decided" with its own list for undo. (Audit
+  A, 3)
+- **A stop switch in the Owner settings panel**, stored in the database,
+  read before each auto-decision. It can only stop or lower "decide",
+  never turn it on, so stopping doesn't need a promote. (Audit A, 6)
+- **The teachers' pause** stops auto-decisions in "decide"; "suggest"
+  works as today. The panel shows in every mode, including ones it
+  doesn't know yet; its words say what the pause stops. (Audit A, 7, 17)
+- **An hourly limit:** past it, auto-decisions pause in their own state,
+  which only the owner clears, and a log line the alert keys on. (Audit
+  A, 10)
+- Screens change (the Owner panel, Recent decisions, the pause words):
+  mockup and Audit B. QA Wolf on the PR (outside quiet hours).
+
+### 6. The owner turns it on, one step at a time (T17)
+
+1. **"suggest" on production** for a real class week. It needs steps 3
+   and 4 (the right proof, a production worker), not step 5, so it can
+   start while step 5 is built. The only real proof there is.
+2. "decide" on **staging**, with made-up sentences through every path.
+3. **"decide" on production.** The Owner panel's stop switch stops it at
+   the next sentence; the REVIEWER_MODE variable changes only with a
+   promote.
+
+Each step: one short go/no-go note from Claude, with the numbers.
 
 ## Questions for the owner
 
-- **Q1.** Lock sense off in production as in step 1 (recommended), or
-  leave the keys there but switched off?
-- **Q2.** When is the next real class week for step 4.2? It's the only
-  source of real proof, and it needs the owner's switch.
+- **Q1.** Lock sense off in code as in step 1 (recommended).
+- **Q2.** The production worker: a second service on the same VM
+  (cheaper; it must stay apart from class weeks) or a second VM?
+- **Q3.** When is the next real class week, for step 6.1?
+- **Q4.** Move `PRODUCTION_REVIEWER_MODE` to the "production" environment,
+  behind its required reviewer, so only an approved change can set it
+  (recommended)? Today any admin login can, and GitHub can't tell
+  Claude's from the owner's.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Sense stays off in production | Deploy check and its test; no sense keys in the production job | |
-| Every worry reaches a teacher, in every mode | Unit tests; Score the decider; the class-week worry gate | |
-| "suggest" changes nothing a kid sees | Tests; QA Wolf | |
-| Production changes only by the owner's switch | REVIEWER_MODE stays a GitHub variable only the owner sets | |
+| Sense stays off in production | The tagger needs `senseHighlights`; the promote step and its test | |
+| Every worry, and every step that tells a teacher, waits for a teacher, in every mode | A test per `decide.ts` teacher step; the class-week worry gate | |
+| An undone decision is never decided again by Scribbles | Test | |
+| Paused families and removed kids' sentences are never auto-decided | Tests | |
+| "suggest" changes nothing a kid or teacher sees | Tests; QA Wolf | |
+| The teachers' pause is always on screen | Client test with every mode | |
+| Production changes only by the owner (promote, the variable, the stop switch) | Policy; Q4 | |
 | Every other test passes | `npm test` in `backend` and `client` | |
 
 ## Audit log
 
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
+| A1 | plan audit | 11 important (decide would have applied steps that tell a teacher, hiding worries; undo didn't stick; teachers couldn't see Scribbles' decisions; the proof compared the old reviewer, not the line; which reviewer decides, and the line only ran in suggest; switching off needed a promote; the pause vanished in a new mode; paused families and removed kids not skipped; no production worker; no production alarms or limit owner; removing the sense keys moved the tagger onto Scribbles' account), 6 nits (where the deploy check lives; step 1 lands only with a promote; the class week's held-out rows and a busy worker; who can set the variable; 6.1 can start earlier; the pause in suggest) | All taken into the steps above: only teacher-free steps applied; undo, skips, decidedBy and a list for undo; the shadow report reads the line; the line decides and runs in decide; a database stop switch; the pause in every mode; the owner's production worker and alerts; sense locked in code; the promote step; gates on untouched rows too; Q4; 6.1 moved earlier |
 
 ## The owner's OKs
 
