@@ -156,6 +156,8 @@ Each step: one short go/no-go note from Claude, with the numbers.
   comments: fixed; the Owner panel in production says "needs the
   Cloudflare keys" when sense is simply off: left for a later screen
   change, since the tagger can't run anyway).
+  Claude Security "scan changes", low (standing permission): 0 findings,
+  verified.
 
 ## Audit log
 
