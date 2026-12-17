@@ -13,12 +13,12 @@
 // "second" (asked the welfare question and the checklist, decide.ts). PART, such as
 // "1/2", reads only that share of the sentences, for a slow model split
 // between jobs; the score script joins the files back up.
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, renameSync, writeFileSync } from "node:fs";
 import { READERS, type Reader } from "../reviewer/decide.js";
 import { collectAnswers, summaryOf, type Asker } from "../reviewer/eval/collect.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
 import { localChecklist, localRealRisk, localSafety, localTeasing, localWelfare } from "../reviewer/providers/local.js";
-import { modelVersion, type Tags } from "./modelVersion.js";
+import { modelVersion, readTags } from "./modelVersion.js";
 
 const { LOCAL_AI_URL: url, LOCAL_MODEL: model, READER: reader, ANSWERS_FILE: file, PART: partSetting = "1/1" } = process.env;
 if (!url || !model || !file || !(READERS as readonly string[]).includes(reader ?? "")) {
@@ -32,8 +32,12 @@ if (!index || !of || index > of) {
 }
 
 // The model's exact version, so answers from two versions are never mixed
-const tags = (await (await fetch(`${url.replace(/\/+$/, "")}/api/tags`)).json()) as Tags;
-const version = modelVersion(tags, model);
+const list = await readTags(url);
+if ("stop" in list) {
+  console.error(list.stop);
+  process.exit(1);
+}
+const version = modelVersion(list.tags, model);
 if ("stop" in version) {
   console.error(version.stop);
   process.exit(1);
@@ -51,15 +55,19 @@ const asker: Asker =
         teasing: (input, signal) => localTeasing(settings).check(input, signal),
       };
 
-const save = (answers: unknown[]) =>
-  writeFileSync(file, JSON.stringify({ reader, model, digest, set: DECIDE_SET.length, answers }, null, 1));
+// Written to a side file, then renamed over the answer file: a rename is
+// all or nothing, so a job stopped mid-save keeps its last whole save
+const save = (answers: unknown[]) => {
+  writeFileSync(`${file}.tmp`, JSON.stringify({ reader, model, digest, set: DECIDE_SET.length, answers }, null, 1));
+  renameSync(`${file}.tmp`, file);
+};
 
 let lastShown = 0;
 const collected = await collectAnswers(DECIDE_SET, asker, {
   part: { index, of },
-  // Saved after each question, so a job that runs out of time still keeps
-  // the questions it finished
-  onPassDone: save,
+  // Saved after each answer, so a job that runs out of time still keeps
+  // every answer it finished
+  onAnswer: save,
   onProgress: (done, total) => {
     // A line every 25 answers, so a long run shows it's moving
     if (done - lastShown >= 25 || done === total) {

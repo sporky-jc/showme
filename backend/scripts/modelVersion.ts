@@ -24,3 +24,46 @@ export const modelVersion = (tags: Tags, model: string): { digest: string } | { 
   }
   return { digest };
 };
+
+// Ollama's model list, or one plain line on why it can't be read. Fixed
+// words only: never the server's text or a parse error, and the address's
+// origin alone (no user name or password)
+type Get = (address: string) => Promise<{ ok: boolean; status: number; text: () => Promise<string> }>;
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isList = (value: unknown): value is Tags =>
+  isObject(value) &&
+  (value.models === undefined || (Array.isArray(value.models) && value.models.every((m) => isObject(m) && typeof m.name === "string")));
+
+export const readTags = async (url: string, get: Get = fetch): Promise<{ tags: Tags } | { stop: string }> => {
+  const base = url.replace(/\/+$/, "");
+  const address = URL.canParse(base) ? new URL(base) : undefined;
+  if (!address || !/^https?:$/.test(address.protocol)) {
+    return { stop: "Could not read Ollama's model list: LOCAL_AI_URL isn't a web address. Nothing was asked." };
+  }
+  // fetch won't send these, so it would fail before asking anyone
+  if (address.username || address.password) {
+    return { stop: "Could not read Ollama's model list: LOCAL_AI_URL has a user name or password in it, which can't be sent. Nothing was asked." };
+  }
+  const stop = (why: string) => ({ stop: `Could not read Ollama's model list at ${shown(address.origin)} (${why}). Nothing was asked.` });
+  let answer: Awaited<ReturnType<Get>>;
+  try {
+    answer = await get(`${base}/api/tags`);
+  } catch (error) {
+    const code = (error as { cause?: { code?: unknown } }).cause?.code;
+    return stop(typeof code === "string" ? `no answer (${shown(code)})` : "no answer");
+  }
+  if (!answer.ok) return stop(`it answered ${Number(answer.status)}`);
+  let text: string;
+  try {
+    text = await answer.text();
+  } catch {
+    return stop("the answer was cut off");
+  }
+  let tags: unknown;
+  try {
+    tags = JSON.parse(text);
+  } catch {
+    return stop("the answer isn't JSON");
+  }
+  return isList(tags) ? { tags } : stop("it isn't a model list");
+};
