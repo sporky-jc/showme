@@ -166,15 +166,11 @@ jobs:
           # and off unless PRODUCTION_REVIEWER_MODE says otherwise
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
-          CLOUDFLARE_SENSE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_SENSE_ACCOUNT_ID }}
-          CLOUDFLARE_SENSE_AI_TOKEN: ${{ secrets.CLOUDFLARE_SENSE_AI_TOKEN }}
-          # The sense tagger's daily Neuron budget here: a cap, spent only as
-          # new approved sentences are read (about 50 each). Staging and
-          # production share the sense account's free 10,000, counted over
-          # any 24 hours, with the weekly measure (about 6,900).
-          # While nobody uses production: staging 2,500, production 500.
-          # When production has real classes: staging 500, production 2,500.
-          TAGGER_NEURONS_PER_DAY: "500"
+          # Sense stays off in production (the owner, Dec 17;
+          # tasks/production-readiness-plan.md): no sense keys, no tagger
+          # budget, no sense feature. The tagger also needs senseHighlights
+          # on to run at all (backend/tagger/settings.ts).
+          TAGGER_NEURONS_PER_DAY: "0"
           # The features being tried out that are on for production (see
           # backend/config/features.ts): none, to keep production simple.
           # Add a name here only once it has been tried on staging.
@@ -193,6 +189,14 @@ jobs:
           REVIEWER_USE_GROQ: ${{ vars.REVIEWER_USE_GROQ }}
           CLOUDFLARE_REVIEW_MODEL: ${{ vars.CLOUDFLARE_REVIEW_MODEL }}
         run: |
+          # Sense stays off in production (the owner, Dec 17): this step
+          # always runs from staging's copy of this file, so a rollback to an
+          # older commit is checked too
+          case ",$FEATURES," in
+            *,senseHighlights,*|*,senseCoach,*)
+              echo "::error::Sense stays off in production: take senseHighlights and senseCoach out of FEATURES"
+              exit 1 ;;
+          esac
           for name in DATABASE_ACCESS GOOGLE_CLIENT_ID JWT_SECRET; do
             if [ -z "${!name}" ]; then
               echo "::error::GitHub secret $name is empty or missing"
