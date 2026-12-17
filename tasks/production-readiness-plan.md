@@ -146,6 +146,17 @@ Each step: one short go/no-go note from Claude, with the numbers.
 | Production changes only by the owner (promote, the variable, the stop switch) | Policy; Q4 | |
 | Every other test passes | `npm test` in `backend` and `client` | |
 
+## Progress
+
+- Step 1 built (Dec 17): the tagger needs `senseHighlights`; production's
+  deploy passes no sense keys, a 0 budget, and refuses a sense feature
+  (spaces taken out first), checked from staging's copy. Audit C (high):
+  1 important (the workflow test ran the wrong text: fixed, the guard is
+  matched on its own lines), 3 nits (spaces in FEATURES: fixed; stale
+  comments: fixed; the Owner panel in production says "needs the
+  Cloudflare keys" when sense is simply off: left for a later screen
+  change, since the tagger can't run anyway).
+
 ## Audit log
 
 | Round | Audit | Findings | What was done |

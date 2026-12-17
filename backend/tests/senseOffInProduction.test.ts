@@ -8,8 +8,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const workflow = readFileSync(fileURLToPath(new URL("../../.github/workflows/promote-production.yml", import.meta.url)), "utf8");
-// The guard, as written in the step that writes production's .env
-const guard = workflow.match(/# Sense stays off in production[\s\S]*?\n\s*esac\n/)?.[0] ?? "";
+// The guard, as written in the step that writes production's .env: from its
+// spaces line to the end of its case, nothing of the YAML around it
+const guard = workflow.match(/^\s*features_plain=[\s\S]*?^\s*esac$/m)?.[0] ?? "";
 
 const runGuard = (features: string) =>
   spawnSync("bash", ["-c", guard], { env: { PATH: process.env.PATH, FEATURES: features }, encoding: "utf8" });
@@ -22,10 +23,12 @@ describe("production's deploy", () => {
   });
 
   it("refuses a .env that turns on a sense feature", () => {
-    expect(guard).not.toBe("");
+    expect(guard).toMatch(/^\s*features_plain=/);
+    expect(guard).not.toContain("${{");
+    expect(guard).not.toContain("run:");
     expect(runGuard("").status).toBe(0);
     expect(runGuard("classCodes").status).toBe(0);
-    for (const features of ["senseHighlights", "senseCoach", "classCodes,senseCoach", "senseHighlights,classCodes"]) {
+    for (const features of ["senseHighlights", "senseCoach", "classCodes,senseCoach", "senseHighlights,classCodes", " senseHighlights", "classCodes, senseCoach"]) {
       const run = runGuard(features);
       expect(run.status, features).not.toBe(0);
       expect(run.stdout, features).toContain("Sense stays off in production");

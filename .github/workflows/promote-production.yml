@@ -192,7 +192,9 @@ jobs:
           # Sense stays off in production (the owner, Dec 17): this step
           # always runs from staging's copy of this file, so a rollback to an
           # older commit is checked too
-          case ",$FEATURES," in
+          # (Spaces taken out first: the backend trims each name)
+          features_plain="${FEATURES//[[:space:]]/}"
+          case ",$features_plain," in
             *,senseHighlights,*|*,senseCoach,*)
               echo "::error::Sense stays off in production: take senseHighlights and senseCoach out of FEATURES"
               exit 1 ;;
