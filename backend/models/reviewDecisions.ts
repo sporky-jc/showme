@@ -19,9 +19,9 @@ const reviewDecisionSchema = new mongoose.Schema({
   // The tip the student got: the praise with an approval, the teacher's
   // choice (or none) with "redo"
   tip: { type: String, enum: [...TIP_IDS, null], default: null },
-  // Who decided. Only "teacher" today; an automatic mode would say "scribbles"
-  // here, so the report can keep the two apart.
-  decidedBy: { type: String, enum: ["teacher"], default: "teacher", required: true },
+  // Who decided: a teacher, or Scribbles in "decide" mode
+  // (reviewer/apply.ts), so the report can keep the two apart.
+  decidedBy: { type: String, enum: ["teacher", "scribbles"], default: "teacher", required: true },
   decidedAt: { type: Date, default: Date.now, required: true },
   // When a teacher took this decision back (PATCH /Admin/undo: out of the
   // gallery, or no longer sent back), so the sentence waits again. The
@@ -35,3 +35,12 @@ reviewDecisionSchema.index({ sentence: 1, show: 1 });
 const ReviewDecision = mongoose.model("ReviewDecision", reviewDecisionSchema);
 
 export { ReviewDecision };
+
+// The decisions the shadow report compares with Scribbles' suggestions:
+// teachers' only. Scribbles' own would always agree with itself. Records
+// from before decidedBy was written have none, and are a teacher's.
+export const TEACHERS_DECISIONS = { decidedBy: { $ne: "scribbles" as const } };
+
+// The same, for a decision read from the sentence's own state (the report's
+// fallback when there is no record)
+export const decidedByATeacher = (sentence: { decidedBy?: string | null }) => sentence.decidedBy !== "scribbles";

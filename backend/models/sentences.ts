@@ -60,6 +60,17 @@ const sentenceSchema = new mongoose.Schema({
   // student edits the sentence: it is waiting again. Sentences decided
   // before this was added have none. Not in any answer the contract sends.
   decidedAt: { type: Date },
+  // Who made that decision: a teacher on the Teacher page, or Scribbles in
+  // "decide" mode (reviewer/apply.ts). Cleared with decidedAt. Sentences
+  // decided before this was added have none (a teacher decided them).
+  decidedBy: { type: String, enum: ["teacher", "scribbles"] },
+  // The words (hashShow, models/reviewLine.ts) whose decision a teacher took
+  // back (PATCH /Admin/undo), added in the undo's own write. Scribbles never
+  // decides these words again by itself, whoever decided them first
+  // (tasks/decide-mode-plan.md). Kept when the student edits, so editing
+  // away and back can't clear them. Only read on the server (select: false),
+  // and in no answer the contract sends.
+  undoneHashes: { type: [String], default: undefined, select: false },
   // How many times a teacher has sent this sentence back with "Try again"
   // (PATCH /Admin), one more each time; one less when a send-back is taken
   // back (PATCH /Admin/undo), since the teacher changed their mind. Never
