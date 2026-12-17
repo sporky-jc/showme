@@ -26,6 +26,11 @@ const reviewerSwitchSchema = new mongoose.Schema({
   // When it was last paused, for the Teacher page ("paused since ...").
   // Cleared when Scribbles is turned back on.
   pausedAt: { type: Date },
+  // When it was last turned back on. Written in the same write as the
+  // unpause, so Scribbles' own decisions (reviewer/apply.ts) never apply
+  // one the line settled while it was paused, however quickly it was
+  // turned back on (tasks/decide-mode-plan.md, PR 2, rule 2).
+  resumedAt: { type: Date },
   // Which suggestions the Teacher page's cards show, when a teacher picked
   // one there: the old reviewer's ("old") or the review line's ("line").
   // Not stored: the deploy's default (SUGGESTIONS_FROM) is used.
@@ -35,16 +40,20 @@ const reviewerSwitchSchema = new mongoose.Schema({
 const ReviewerSwitch = mongoose.model("ReviewerSwitch", reviewerSwitchSchema);
 
 // The switch as stored: not paused when nothing was ever stored
-export const readReviewerSwitch = async (): Promise<{ paused: boolean; pausedAt?: Date }> => {
-  const stored = await ReviewerSwitch.findById(SWITCH_ID).lean<{ paused?: boolean; pausedAt?: Date }>();
-  return { paused: stored?.paused === true, ...(stored?.pausedAt ? { pausedAt: stored.pausedAt } : {}) };
+export const readReviewerSwitch = async (): Promise<{ paused: boolean; pausedAt?: Date; resumedAt?: Date }> => {
+  const stored = await ReviewerSwitch.findById(SWITCH_ID).lean<{ paused?: boolean; pausedAt?: Date; resumedAt?: Date }>();
+  return {
+    paused: stored?.paused === true,
+    ...(stored?.pausedAt ? { pausedAt: stored.pausedAt } : {}),
+    ...(stored?.resumedAt ? { resumedAt: stored.resumedAt } : {}),
+  };
 };
 
 // Pauses Scribbles, or turns him back on. Pausing again keeps the first
 // pausedAt, so the page still says since when.
 export const setReviewerPaused = async (paused: boolean) => {
   if (!paused) {
-    await ReviewerSwitch.updateOne({ _id: SWITCH_ID }, { $set: { paused: false }, $unset: { pausedAt: "" } });
+    await ReviewerSwitch.updateOne({ _id: SWITCH_ID }, { $set: { paused: false, resumedAt: new Date() }, $unset: { pausedAt: "" } });
     return readReviewerSwitch();
   }
   // Stored and on: paused from now

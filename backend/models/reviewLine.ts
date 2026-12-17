@@ -117,12 +117,21 @@ const reviewLineSchema = new mongoose.Schema({
         check: { type: String },
         teacher: { type: String },
         because: { type: String },
+        // The REVIEWER_MODE of the run that settled it. Scribbles applies
+        // only versions settled in "decide" (reviewer/apply.ts); none from
+        // before this was written.
+        mode: { type: String },
       },
       { _id: false }
     ),
   },
   // When it was decided (Stage 4's report: how long a suggestion took)
   decidedAt: { type: Date },
+  // When Scribbles claimed it to apply in "decide" mode (reviewer/apply.ts),
+  // and what came of that: "scribbles" (decided) or "skipped:<why>". Never
+  // cleared, so a version is looked at once. The hourly limit counts these.
+  appliedAt: { type: Date },
+  appliedBy: { type: String },
   // When the line keeper last looked at it while it waited. Each run looks
   // first at the ones it saw longest ago, and at one it has never seen
   // before those (reviewer/line.ts)
@@ -132,6 +141,8 @@ const reviewLineSchema = new mongoose.Schema({
 reviewLineSchema.index({ sentence: 1, showHash: 1 }, { unique: true });
 reviewLineSchema.index({ state: 1, "needs.reader": 1 });
 reviewLineSchema.index({ state: 1, steppedAt: 1, createdAt: 1 });
+reviewLineSchema.index({ appliedAt: 1 });
+reviewLineSchema.index({ state: 1, "decided.mode": 1, decidedAt: 1 });
 
 export const ReviewLine = mongoose.model("ReviewLine", reviewLineSchema);
 export type ReviewLineDoc = mongoose.HydratedDocument<mongoose.InferSchemaType<typeof reviewLineSchema>>;

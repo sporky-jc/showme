@@ -32,6 +32,7 @@ import { CLOUDFLARE_WELFARE_MODEL } from "./providers/cloudflare.js";
 import { decide, hostedQuestionFor, welfareQuestion, type Facts, type Step } from "./decide.js";
 import { ChecklistAnswer } from "./contract.js";
 import { writingTipFor } from "./reviewer.js";
+import { reviewerMode } from "./settings.js";
 import { checkRules, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "./rules.js";
 import { techniqueFound } from "./techniques.js";
 
@@ -219,6 +220,9 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
         ...("check" in step && step.check ? { check: step.check } : {}),
         ...("teacher" in step && step.teacher ? { teacher: step.teacher } : {}),
         ...("because" in step ? { because: step.because } : {}),
+        // Which mode this run had: only versions settled in "decide" may be
+        // applied by Scribbles (reviewer/apply.ts)
+        mode: reviewerMode(),
       };
   }
   await ReviewLine.updateOne({ _id: line._id, state: "waiting" }, { $set: set });
