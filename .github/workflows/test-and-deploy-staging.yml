@@ -268,11 +268,10 @@ jobs:
           CLOUDFLARE_TEST_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_TEST_ACCOUNT_ID }}
           CLOUDFLARE_TEST_AI_TOKEN: ${{ secrets.CLOUDFLARE_TEST_AI_TOKEN }}
           # The sense tagger's daily Neuron budget here: a cap, spent only as
-          # new approved sentences are read (about 50 each). Staging and
-          # production share the sense account's free 10,000, counted over
-          # any 24 hours, with the weekly measure (about 6,900).
-          # While nobody uses production: staging 2,500, production 500.
-          # When production has real classes: staging 500, production 2,500.
+          # new approved sentences are read (about 50 each), from the sense
+          # account's free 10,000 a day, shared with the weekly measure
+          # (about 6,900). Sense stays off in production (the owner, Dec 17):
+          # production has no tagger and no budget.
           TAGGER_NEURONS_PER_DAY: "2500"
           # The features being tried out that are on for staging (see
           # backend/config/features.ts). Production's list is empty.

@@ -8,10 +8,16 @@
 //
 // Whether it runs is the owner's switch (models/ownerSettings.ts), read at
 // each scheduled run; without an account it can't run, whatever the switch
-// says.
+// says. And it's part of the sense features: without senseHighlights on
+// (config/features.ts) there's no tagger at all, so it never runs in
+// production, where sense stays off (the owner, Dec 17;
+// tasks/production-readiness-plan.md). Without the sense keys it would
+// otherwise fall back to Scribbles' own account.
+import { features } from "../config/features.js";
 import type { TaggerSettings } from "./tagger.js";
 
 export const taggerSetup = (env = process.env): TaggerSettings | null => {
+  if (!features(env).senseHighlights) return null;
   if (env.CLOUDFLARE_SENSE_ACCOUNT_ID && env.CLOUDFLARE_SENSE_AI_TOKEN) {
     return { accountId: env.CLOUDFLARE_SENSE_ACCOUNT_ID, token: env.CLOUDFLARE_SENSE_AI_TOKEN };
   }

@@ -22,6 +22,8 @@ beforeEach(() => {
   vi.stubEnv("OWNER_EMAIL", OWNER);
   vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "a".repeat(32));
   vi.stubEnv("CLOUDFLARE_AI_TOKEN", "t".repeat(40));
+  // (The tagger runs only where the sense features are on: tagger/settings.ts)
+  vi.stubEnv("FEATURES", "senseHighlights");
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -199,5 +201,15 @@ describe("switchOffAiHighlights (the weekly measure's switch)", () => {
     const before = await readOwnerSettings();
     expect(await switchOffAiHighlights()).toEqual({ wasOn: false });
     expect(await readOwnerSettings()).toEqual(before);
+  });
+});
+
+describe("the sense tagger's switch where sense is off (production)", () => {
+  it("is never ready, whatever keys are set", async () => {
+    vi.stubEnv("FEATURES", "");
+    const owner = await createAdmin({ email: OWNER });
+    const res = await settingsFor(owner);
+    expect(res.status).toBe(200);
+    expect(res.body.senseTagger).toMatchObject({ ready: false });
   });
 });

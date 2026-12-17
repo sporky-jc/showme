@@ -107,7 +107,8 @@ export const reviewer = onSchedule(
     // Then the sense tagger (tagger/queue.ts): highlights for approved
     // sentences, from two models that must agree. It runs whether or not
     // Scribbles is on, only while the owner's switch is on (Owner settings
-    // on the Teacher page) and the Cloudflare keys are set, and starts no
+    // on the Teacher page), the Cloudflare keys are set and the
+    // senseHighlights feature is on (never in production), and starts no
     // new sentence after 45 seconds. Scribbles gets the rest of its 240.
     const tagger = taggerSetup();
     if (full && tagger && (await readOwnerSettings()).senseTagger) {
