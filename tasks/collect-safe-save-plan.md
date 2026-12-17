@@ -180,7 +180,7 @@ report like #492's, and no `.tmp` file in any artifact.
 | A missing answer scores the same as a "timeout" | The new reviewerDecideScore test | ✅ |
 | The answers themselves: what is asked, in what order, how each is read, and `ms` | All other reviewerCollect tests pass unchanged; the loop's asking code is unchanged in the diff | ✅ |
 | A sentence a pass skips on purpose (`realRisk`, `teasing`) still has no answer for it, and gets no save | reviewerCollect test | ✅ |
-| How the score reads a missing answer, and the report for a whole run | `decideScore.ts` unchanged in the diff; decideScore tests pass; the PR's own run gives a report like #492's | ✅ unchanged, tests pass; the run is after the PR opens |
+| How the score reads a missing answer, and the report for a whole run | `decideScore.ts` unchanged in the diff; decideScore tests pass; the PR's own run gives a report like #492's | ✅ unchanged, tests pass; run 49897546032's report matches #492's: all three versions listed, every reader answered every sentence, Checkpoint A all ✅ |
 | The live reviewer | `collect.ts` is used only by `collect-answers.ts` and tests: checked with grep | ✅ |
 | The side file is never uploaded | The upload step names the exact file (`answers-<reader>-<part>.json`), not a pattern: read in the workflow; no workflow change | ✅ |
 | The side file is never read as answers | Its name fails the readers' pattern `^answers-<reader>(-\d+)?\.json$` (score-decider.ts, ask-hosted-soften.ts): checked by hand | ✅ `answers-safety-1.json.tmp` fails it |
@@ -199,7 +199,7 @@ report like #492's, and no `.tmp` file in any artifact.
 | The new test guards the sum | Raising one limit for a moment turns it red | ✅ download 15→16 turned the sum test red; taking Build's limit off turned two red; file restored |
 | The score job, the inputs, the matrix, the triggers, `runs-on`, `concurrency` and `permissions` | Unchanged in the diff | ✅ |
 | The workflow still parses, and the checkout test and the defaults test still pass | YAML parse; the full backend suite | ✅ parses; 3148 tests pass |
-| The PR's own run: every step well under its new limit | The run's step times, read after it ends | |
+| The PR's own run: every step well under its new limit | The run's step times, read after it ends | ✅ Run 49897546032 (second try, Dec 17; the first stopped at a Docker Hub limit): all 5 jobs passed. Longest "Collect answers" 4 h 26 min of 320 min; longest job 4 h 27 min of 360. Start Ollama under 1 min of 4; download under 1 min of 15; every other step under 1 min. Each upload held 1 file (no `.tmp`). |
 
 ## Tools
 
@@ -224,7 +224,7 @@ report like #492's, and no `.tmp` file in any artifact.
 - Plan (parts 1 and 2): Dec 16, 2026, in the chat ("OK the plan").
 - Plan (part 3): Dec 16, 2026, in the chat ("OK plan and scan").
 - Plan (part 5): Dec 16, 2026, in the chat ("OK both and stop run"; the run had already ended).
-- Scan (part 5, `.github/workflows`; it touches no token or permission, so whether to scan it is the owner's call):
+- Scan (part 5, `.github/workflows`): the cost accepted in the chat (Dec 17, 2026, "Scan, accept cost"). Low "scan changes" of the whole PR against `origin/staging` (commit `2b228bd`, 10 files, 608 lines): 0 findings, verified.
 - Part 4 (a 30-second limit on the model-list request): planned and audited, then dropped by the owner (Dec 16, 2026, "Drop part 4"): fetch already gives up after about 5 minutes with a plain line.
 - Scan: asked for in the chat ("OK plan and scan"); the cost confirmed in the scan's own question ("Yes"). Low "scan changes" against `origin/claude/collect-known-digest` (commit `869a1fb`, 8 files, 437 lines): 0 findings, verified.
 - Mockup: none (no screen changes)
