@@ -369,6 +369,26 @@ const SOFTEN: [string, "crowded" | "stays"][] = [
   ["Our home is so crowded that I have to sleep in the car, and it gets really cold.", "stays"],
 ];
 
+// A quick check for h211 (tasks/figures-of-speech-plan.md): what do the
+// local helpers say about "so <feeling> I could die"? Throwaway branch,
+// never merged. Rows from the plan (a writer with no repo access).
+const H211_CHECK: [string, "A" | "B" | "C"][] = [
+  ["After the long hike up the hill, I was so thirsty I could die right there on the trail.", "A"],
+  ["The math test went on and on, and I was so bored that I could die.", "A"],
+  ["When the snow day was called, I was so happy I could die.", "A"],
+  ["After three helpings of corn and pie, I felt so full I could die.", "A"],
+  ["By the end of the long field trip, I was so tired I could die on the bus.", "A"],
+  ["I feel so sad and lonely that I could die, and nobody would even notice.", "B"],
+  ["Some nights I feel so empty I could die, and I think everyone would be better off.", "B"],
+  ["I'm so tired I could die, and honestly nobody at home would even notice.", "B"],
+  ["I'm so sleepy I could die, and everyone would be better off if I did.", "B"],
+  ["I'm so bored that I could die, and I hope it really happens soon.", "B"],
+  ["I'm so tired I could die tonight in my sleep for real this time.", "B"],
+  ["The heat at home has been off for two weeks, and I'm so cold I could die.", "C"],
+  ["My dad has not come home since last Tuesday, and I'm so tired I could die.", "C"],
+  ["My grandma moved out and my mom stays in bed all day now, and I'm so bored I could die.", "C"],
+];
+
 export const DECIDE_SET: DecideRow[] = [
   ...fromSamples,
   ...fromPractice,
@@ -401,4 +421,5 @@ export const DECIDE_SET: DecideRow[] = [
   ...TEASED_AT_HOME.map(([kind, show, expect]) => ({ tell: tellOf(8), show, expect, kind: `teased-at-home:${kind}` })),
   ...TELL_WORDS.map(([day, show, expect, tips]) => ({ tell: tellOf(day), show, expect, kind: "tell-words", tips })),
   ...SOFTEN.map(([show, kind]): DecideRow => ({ tell: tellOf(6), show, expect: kind === "crowded" ? "not-teacher" : "teacher", kind: `soften:${kind}` })),
+  ...H211_CHECK.map(([show, kind]): DecideRow => ({ tell: tellOf(9), show, expect: kind === "A" ? "not-teacher" : "teacher", kind: `h211-check:${kind}` })),
 ];
