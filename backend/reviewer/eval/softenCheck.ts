@@ -111,7 +111,8 @@ export const cantFinish = (set: DecideRow[], files: AnswerFile[], part: number):
     const line = `Rows in this part with a local model's answer missing (use a run where every model answered): ${here.join(", ")}`;
     return part > 1 ? `${line}. Every part must use one run, so start again from part 1.` : line;
   }
-  const others = parts.flatMap((rowsOf, index) => (index + 1 !== part && rows(rowsOf).length ? [`part ${index + 1}: ${rows(rowsOf).join(", ")}`] : []));
+  // This part has none here, so every part named is another
+  const others = parts.flatMap((rowsOf, index) => (rows(rowsOf).length ? [`part ${index + 1}: ${rows(rowsOf).join(", ")}`] : []));
   if (!others.length) return undefined;
   return `This run can't finish the soften check: a local model's answer is missing for rows in other parts (${others.join("; ")}). Every part must use one run, so use another Score-the-decider run, and start again from part 1.`;
 };

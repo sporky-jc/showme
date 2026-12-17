@@ -82,6 +82,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (plan) | 0 / 4 / 0 | All 4 nits taken: two test names that would mislead are renamed and stop part 1; past part 1, the line for a gap in this part says to start again from part 1; the exact words for one part and two parts, pinned by a test; the `--check` line added to the list. |
+| 2 | Audit C (code, high) | 0 / 2 / 1 | Every must-not-change row holds; 5 of 5 mutations caught; the hand check reproduced. Both nits taken: a condition that never changed the result dropped (with a comment), and the script's header says a gap in any part stops every part. The older one (no size cap on the last part) is already listed in `tasks/soften-missing-welfare-plan.md`. |
 
 ## The owner's OKs
 

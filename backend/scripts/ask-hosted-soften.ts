@@ -8,6 +8,8 @@
 //
 // With --check, it only checks the part and the answers (no keys, nothing
 // asked), so a wrong input fails before the step that uses a day's turn.
+// A missing answer in any part stops every part, part 1 too: every part
+// must use one run, so a run with a gap can't finish.
 // ANSWERS_DIR holds a live Score-the-decider run's answer files (the
 // local models' answers, to see which rows reach the step and what a
 // "not real" would lead to). Run from GitHub: Actions → "Soften check".
