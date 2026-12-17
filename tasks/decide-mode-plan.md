@@ -52,23 +52,41 @@ with the class week's made-up kids.
   - a staging test account (`TEST_SENTENCES`);
   - the line test's made-up students (`linetest-`). The line test reads
     the settled steps and never needs them applied.
-- **Undo sticks** (Audit A on the readiness plan, items 2 and 18):
-  - `factsFor` (`reviewer/line.ts`) sets `undone` when a decision on these
-    exact words has an `undoneAt` (`ReviewDecision {sentence, show,
-    undoneAt}`). The decider already answers `undone` with a teacher
-    (`decide.ts:342`); nothing set it until now.
-  - The teacher's undo route also puts that line version back to
-    "waiting" (with `decided` cleared), so the next run settles it as
-    `teacher: "undone"` and the card asks a teacher.
-  - Tests: undo, then a step; undo, then the kid's same words entering
-    again; an undo with no line record.
+- **Undo sticks** (readiness Audit A, items 2 and 18; this plan's A1, 1
+  and 2):
+  - The undo's own write to the sentence (the one `updateOne` that takes it
+    out of the gallery or the send-back) also adds the words' hash to
+    `Sentence.undoneHashes` (`$addToSet`). It can't half-succeed: no
+    sentence change without the mark. A kid's edit (`newWordsUpdate`)
+    keeps the list.
+  - The applier never decides words whose hash is on that list, whoever
+    decided and undid them. A teacher who undoes their own misclick in
+    "decide" doesn't get it decided by Scribbles a minute later.
+  - Nothing else changes: the line isn't reset, and `factsFor` doesn't set
+    `undone`. So in "suggest" a teacher's undo shows the same card as
+    today (A1, 1). In "decide" the card still shows the line's suggestion,
+    and the sentence waits for the teacher's click.
+  - Tests:
+    - undo, then a run: not decided;
+    - undo, then the kid edits away and back: not decided;
+    - an undo whose `ReviewDecision` is missing: still not decided;
+    - in "suggest", the card after an undo is as before.
 - **`decidedBy`:**
   - `ReviewDecision.decidedBy` accepts `"scribbles"`.
   - `Sentence` gains `decidedBy` (`"teacher"` or `"scribbles"`).
     `saveDecision` writes it in the same write as the decision, and undo
     and a kid's edit clear it.
-  - `saveDecision` takes the decider's name; the teacher's route passes
-    `"teacher"`.
+  - `saveDecision` takes the decider's name as a **required** argument,
+    so a forgotten caller fails to compile. The teacher's route and the
+    class week (`classWeek.ts:296`) pass `"teacher"`.
+- **The shadow report** (`scripts/shadow-report.ts:84`) reads only
+  teachers' decisions (`decidedBy` "teacher" or missing), so Scribbles'
+  own decisions never count as agreeing with Scribbles (A1, 6). Its
+  fallback, which reads decisions from the sentence's own state when there
+  is no record (`shadow-report.ts:114-125`), skips sentences whose
+  `decidedBy` is "scribbles" (A2, N2). Test.
+- `saveDecision` writes `decidedBy` on both the sentence and the
+  `ReviewDecision` record.
 
 ### PR 2: the applier (nothing calls it yet)
 
@@ -83,42 +101,104 @@ in order:
    - `state: "decided"`;
    - `decided.step` is approve or send-back;
    - no `decided.teacher`;
-   - not yet applied;
-   - `decidedAt` is at or after the time the Owner switch was turned on.
-     So switching on never empties a backlog the teachers were already
-     working through (its sentences stay theirs).
+   - a real tip id;
+   - no `appliedAt`;
+   - `decidedAt` at or after **`liveSince`** (A1, 5; A2, N1) **and** within
+     the last `FRESH_MS` (15 minutes, three runs), a second, separate
+     limit, so even a `liveSince` left stale can never reach an old
+     backlog.
+
+   **What `liveSince` is.** It's the time the applier's runs started
+   finding every switch on: the mode is "decide", the Owner switch is
+   "on", the teachers haven't paused, and there's no limit. It's kept in
+   the database.
+   - A run that finds every switch on sets it, if it's missing.
+   - A run (or a check before a sentence) that finds any switch off clears
+     it, so nothing is applied that run.
+   - In "decide" the applier runs every tick, even while paused, so it can
+     clear it.
+   - It is also cleared by **every** tick whose mode isn't "decide"
+     (`index.ts`), and by the owner route on **any** change to the Owner
+     switch (A2 follow-up).
+
+   So only versions settled while every switch was on are applied. All of
+   these leave the versions settled before them to the teachers:
+   - turning the Owner switch on;
+   - the deploy moving to "decide";
+   - an unpause;
+   - clearing the limit.
+
+   (On a resume, the first run sets `liveSince` and applies nothing older.)
+   A test for each, including pause at 10:00, settled at 10:05, unpause at
+   10:10: not applied.
 3. **For each version:**
-   - re-reads the sentence;
-   - checks `mayAutoDecide`;
-   - checks that the words still hash to the version;
-   - checks that no undone decision exists for these words;
-   - then calls `saveDecision(..., "scribbles")`. That call already matches
-     only a waiting sentence with these exact words, so a teacher's click
-     or a kid's edit in between wins.
-   - It marks the version `appliedAt` (a new field), applied or not, with
-     why when not (`appliedBy: "scribbles" | "skipped:<why>"`). So a
-     version is looked at once, and the trail shows why.
+   - **Skips test and line-test kids before claiming** (a look at the
+     sentence's `GID` only), so a line test can't use up the hourly limit
+     (A2 follow-up, nit).
+   - **Claims it first.** One atomic write sets `appliedAt` and `appliedBy:
+     "scribbles"` where `appliedAt` doesn't exist. Only the run that wins
+     the claim goes on.
+   - **Re-reads the sentence**, with `redoCount` and `undoneHashes`.
+   - **Checks, in turn:**
+     - `mayAutoDecide`;
+     - that the words still hash to the version;
+     - that the hash isn't in `undoneHashes`;
+     - for a send-back, that `redoCount < MAX_SEND_BACKS`
+       (`sendBacks.ts`). A third send-back is a teacher's (A1, 4).
+   - **Reads the family's pause and the switches once more, right before
+     the write** (A1, 11).
+   - **Calls `saveDecision(..., "scribbles")`** with `only: { author,
+     GID }` from that read, as the teacher's route does
+     (`routes.ts:618`). So a kid's removal, a teacher's click or a kid's
+     edit in between makes the write match nothing (A1, 3).
+   - **Records why on a skip:** a skipped or unmatched version's
+     `appliedBy` becomes `skipped:<why>`.
+   - **Never applies a version twice:** `appliedAt` is never cleared. Not
+     by `enterLine` (its reset leaves it), not by undo, not by an edit.
+     So once claimed, a version is never applied again, even if the
+     `skipped` write fails.
+   - **One version's error doesn't stop the others:** it's logged as
+     `keepLine` does (the version id and the error's name only, never its
+     message) and stays claimed (A1, 10).
 4. **At most `DECIDE_PER_RUN` (50) a run.**
 5. **The hourly limit:** at most `DECIDE_PER_HOUR` (60) auto-decisions in
-   any hour, counted from `ReviewDecision {decidedBy: "scribbles",
-   decidedAt}`.
-   - Past it, the Owner switch's state becomes "stopped: hourly limit",
-     which only the owner clears (in the panel).
+   any hour.
+   - It's counted from the line's own claims (`appliedAt` in the last
+     hour, whatever `appliedBy` became), which the applier writes first.
+     It never counts from `ReviewDecision`, which can fail to be written
+     or be deleted (A1, 7). A claim that ends skipped still counts, so the
+     count errs high (A2, N3).
+   - Past it, the Owner switch becomes "limit" (only where it is "on": an
+     "off" the owner just chose stays "off"). Only the owner clears it, in
+     the panel.
    - It writes one log line with the field `scribblesDecideLimit: true`
      for the alert (step 4's how-to).
 6. **It logs counts only**, never words: `Scribbles decided: N approved,
    M sent back, K skipped (why)`.
 
-Tests cover each column of the table above, each guard, the
-teacher-in-between race, the limit and its log field, a failed switch
-read, and the backlog rule.
+Tests cover:
+- each row of the table above;
+- each guard;
+- the races (a teacher's click, a kid's edit, a removal, a family paused
+  between the check and the write);
+- two runs at once;
+- the send-back limit;
+- the hourly limit and its log field;
+- a failed switch read;
+- each case of the freshness rule.
+
+**What stays a teacher's (accepted, fails safe; A1, 12):** a version
+skipped once is never looked at again. So a sentence that was skipped
+(for example a paused family's, after the pause lifts), or a kid's
+resubmission of the exact words Scribbles sent back, waits for a teacher,
+as today.
 
 ### PR 3: the Owner switch "Scribbles decides" (screen)
 
 - **`ownerSettings`** gains:
   - `autoDecide: "off" | "on" | "limit"` (default "off");
   - `autoDecideChangedAt`;
-  - `autoDecideOnAt`.
+  - `liveSince` (written only by the applier: PR 2).
 - **Who can change it:**
   - Only the owner (the existing `owner` middleware). The owner can turn
     it on or off, or clear "limit" to "on".
@@ -134,6 +214,8 @@ read, and the backlog rule.
   - the time it was turned on.
 - Stopping needs no promote: the applier reads the setting before each
   sentence.
+- Turning it off, or the limit, clears `liveSince` (PR 2), so a resume
+  applies only versions settled after it.
 
 ### PR 4: the mode "decide" (inert while the Owner switch is off)
 
@@ -144,9 +226,13 @@ read, and the backlog rule.
     including one it doesn't know (Audit A2, 20).
   - A test covers "suggest", "decide" and an unknown mode.
 - In `index.ts`, in "decide":
-  - the watch and the line run (as in "suggest");
+  - the watch, the line and the hosted model (`askHosted`) run (as in
+    "suggest"); without the hosted model, writing ties would fall back to
+    a send-back (A1, 9);
   - the applier runs after `keepLine`;
   - the old reviewer does **not** run.
+- `scribbles-watch.yml`, which runs only in "suggest", also runs in
+  "decide".
 - The Teacher page's cards show the line's suggestions in "decide",
   whatever the stored source pick is (`reviewQueueFor`, `waitingCounts`,
   `worryingAmong`).
@@ -159,18 +245,31 @@ read, and the backlog rule.
   - In "suggest" the words stay as today.
   - The QA Wolf names ("Pause Scribbles", "Turn Scribbles back on") stay
     the same.
+- In "decide", the panel's "Notes on the cards" choice is hidden, since
+  the cards always come from the line (A1, 17).
 
 ### PR 5: teachers see Scribbles' decisions (screen)
 
 - `GET /Admin/decisions` sends `decidedBy` for each sentence.
 - Recent decisions shows "Scribbles decided" on each of Scribbles'
-  decisions, plus a filter button, "Only Scribbles' decisions", so a
-  teacher can check them and undo any.
+  decisions.
+- A button, "Only Scribbles' decisions", asks the server for them alone
+  (`GET /Admin/decisions?by=scribbles`), with its own 50 and "Show older".
+  It pages on `decidedAt` and `_id` together, so a tie at a page's edge
+  isn't skipped (A2, N5). So a teacher can reach every one of them, not
+  only those among the newest 50 of all decisions (A1, 8). A test with
+  more than 50.
 - Undo works on them as on a teacher's, and PR 1 makes it stick.
 - Its QA Wolf names stay ("Recent decisions", "Take out of gallery", "Undo
   send back").
-- Recent decisions leaves paused families out, as the queue does (Explore
-  found it doesn't today).
+
+## Order
+
+- PR 3's field is defined before PR 2 uses it: PR 2 reads it through a
+  small `readAutoDecide()` added in PR 2, with the schema field. PR 3
+  adds the route and the screen.
+- The owner's step 6.2 ("decide" on staging) waits for all five, so
+  teachers can tell Scribbles' decisions apart (A1, 15).
 
 ## Must not change
 
@@ -179,8 +278,10 @@ read, and the backlog rule.
 | With `REVIEWER_MODE` "off" or "suggest", nothing is ever applied | Applier test per mode; `index.ts` test | |
 | With the Owner switch off (the default), nothing is applied, even in "decide" | Applier test | |
 | Every step that tells a teacher waits for a teacher: `teacher` steps, and approve or send-back with a `teacher` field | An applier test per kind, using each `teacher` line in `decide.ts`; the class week's worry gate at 6.2 | |
-| An undone decision is never decided again by Scribbles | Tests: undo, then step and apply; undo, then re-entry | |
-| Paused families, the removed-kid stand-in, test accounts and line-test kids are never auto-decided | Tests | |
+| An undone decision is never decided again by Scribbles | Tests: undo, then a run; undo, then edit away and back; undo with the decision record missing | |
+| No third send-back by Scribbles | Test (`redoCount` at `MAX_SEND_BACKS`) | |
+| The shadow report counts only teachers' decisions | Test | |
+| Paused families, the removed-kid stand-in, test accounts and line-test kids are never auto-decided, even when it happens mid-run | Tests, with the races | |
 | A teacher's click or a kid's edit always wins over Scribbles | A race test (`saveDecision`'s match) | |
 | "suggest" works exactly as today: the line, the old reviewer, the cards, the pause words | The existing suite unchanged; client tests | |
 | The teachers' pause is on screen in every mode except "off" | Client test with suggest, decide and an unknown mode | |
@@ -212,13 +313,15 @@ Defaults (`.claude/playbook.md`), plus:
 | Job | Tool |
 |---|---|
 | Mockup | One design page with the three screens (Owner switch, Scribbles panel in decide, Recent decisions) |
-| Security | "scan changes", low, on PRs 1, 2 and 4 (`backend/controllers` and `backend/reviewer`, and `.github/scripts`); standing permission |
+| Security | "scan changes", low, on every PR here: each touches `backend/controllers` or `backend/reviewer` (A2, N4); standing permission |
 
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| A1 | plan audit | 8 important: undo's line reset changed "suggest"; the undo mark could silently fail; a removal mid-run let the stand-in be decided; no send-back limit; the backlog rule missed mode, unpause and limit; the shadow report would count Scribbles as a teacher; the limit counted records that can fail; Recent decisions' 50 hid older decisions. 8 nits: askHosted and the watch in decide; errors and logs; a pause mid-run; skipped versions wait for a teacher; a required decider argument and real tip ids; PR order; Recent decisions without paused families (not asked for); the source pick in decide. 1 older: `sentBackFor` counts suggested send-backs, not real ones | All 8 important and 7 nits taken in above. The paused-families filter on Recent decisions was dropped (nobody asked for it). The older one is listed for the owner: with the limit on real send-backs (A1, 4), a kid is never sent back a third time either way. |
+| A2 | fixes check | 16 of 17 fixed; 1 important (N1, the rest of A1 5: an unpause or a deploy change could still apply versions settled while a switch was off); 4 nits (the shadow report's fallback; the limit count's wording; scans on PRs 3 and 5; paging ties); A1 13 stays older | N1: `liveSince`, set and cleared by the applier's own runs. All 4 nits taken in. |
+| A2 follow-up | N1's fix checked | N2-N5 fixed; 1 important (`liveSince` could stay set while the mode was "suggest" or the Owner switch flipped between runs, and with `FRESH_MS` gone, an old backlog could be applied); 1 nit (line-test kids could use up the hourly limit) | Both taken in: `FRESH_MS` kept as a second limit; `liveSince` cleared by every non-"decide" tick, by any Owner-switch change, and by the applier, which runs while paused; test kids skipped before the claim. Past 2 rounds: the owner's call whether this needs another look |
 
 ## The owner's OKs
 
