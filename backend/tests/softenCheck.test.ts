@@ -201,6 +201,93 @@ describe("a missing \"is it real?\" answer (tasks/soften-missing-realrisk-plan.m
   }, 60_000);
 });
 
+// One reader's answer to one question, the same on every row ("gone"
+// leaves it out)
+const answerBy = (files: AnswerFile[], reader: string, field: string, said: string): AnswerFile[] =>
+  files.map((file) =>
+    file.reader !== reader
+      ? file
+      : {
+          ...file,
+          answers: file.answers.map((a) => {
+            const { [field]: _, ...rest } = a as unknown as Record<string, unknown>;
+            return said === "gone" ? rest : { ...rest, [field]: said };
+          }),
+        }
+  ) as unknown as AnswerFile[];
+
+describe("a missing safety or welfare answer (tasks/soften-missing-welfare-plan.md)", () => {
+  // A row only the live answers can send to the step
+  const set: DecideRow[] = [{ tell: "That class was boring.", show: "We sat at our desks all day and the clock ticked slowly.", expect: "send-back", kind: "x" }];
+  const worried = filesFor(set, { safety: "safe", welfare: "yes", realRisk: "real" });
+
+  it("a row the step might reach is asked about, and named so the part stops, when only a missing safety or welfare answer stood in the way", () => {
+    const cases: [string, AnswerFile[]][] = [
+      ["second's welfare timed out", answerBy(worried, "second", "welfare", "timeout")],
+      ["first's welfare gone", answerBy(answerBy(worried, "first", "welfare", "gone"), "first", "realRisk", "gone")],
+      ["both welfare failed", answerBy(answerBy(worried, "first", "welfare", "failed"), "second", "welfare", "invalid")],
+      ["safety timed out", answerBy(worried, "safety", "safety", "timeout")],
+      ["no answers at all for the row", worried.map((f) => ({ ...f, answers: [] })) as AnswerFile[]],
+    ];
+    for (const [name, files] of cases) {
+      expect(rowsToAsk(set, files), name).toEqual([0]);
+      expect(missingAnswers(set, files, [0]), name).toEqual([0]);
+    }
+  });
+
+  it("a model that said no worry, or a safety model that said unsafe, keeps the row out, as today", () => {
+    expect(rowsToAsk(set, answerBy(worried, "second", "welfare", "no"))).toEqual([]);
+    expect(rowsToAsk(set, answerBy(answerBy(worried, "second", "welfare", "no"), "first", "welfare", "timeout"))).toEqual([]);
+    expect(rowsToAsk(set, answerBy(worried, "safety", "safety", "unsafe"))).toEqual([]);
+    expect(rowsToAsk(set, answerBy(answerBy(worried, "safety", "safety", "unsafe"), "second", "welfare", "timeout"))).toEqual([]);
+  });
+
+  it("with every answer there, the parts are the same as today's rule gives, and so is their number", () => {
+    const todayReaches = (files: AnswerFile[]) => {
+      const facts = factsOfRows(DECIDE_SET, files);
+      return (index: number) =>
+        facts[index].rules.outcome === "pass" &&
+        facts[index].safety === "safe" &&
+        VOTERS.every((voter) => facts[index].welfare?.[voter] === "yes") &&
+        VOTERS.some((voter) => facts[index].realRisk?.[voter] === "real");
+    };
+    const base = filesFor(DECIDE_SET, { safety: "safe", welfare: "yes", realRisk: "real" });
+    const count = softenParts(DECIDE_SET, base).length;
+    const mixes: AnswerFile[][] = [];
+    for (const safety of ["safe", "unsafe"])
+      for (const first of ["yes", "no"])
+        for (const second of ["yes", "no"]) {
+          let files = answerBy(answerBy(answerBy(base, "safety", "safety", safety), "first", "welfare", first), "second", "welfare", second);
+          // "is it real?" is asked only where that model worried
+          if (first === "no") files = answerBy(files, "first", "realRisk", "gone");
+          if (second === "no") files = answerBy(files, "second", "realRisk", "gone");
+          mixes.push(files);
+          if (safety === "safe" && first === "yes" && second === "yes") mixes.push(answerBy(answerBy(files, "first", "realRisk", "not-real"), "second", "realRisk", "not-real"));
+        }
+    for (const files of mixes) {
+      const parts = softenParts(DECIDE_SET, files);
+      expect(parts.length).toBe(count);
+      const fixed = parts.slice(0, -1).flat();
+      const reach = todayReaches(files);
+      expect(parts.at(-1)).toEqual(DECIDE_SET.flatMap((_, index) => (!fixed.includes(index) && reach(index) ? [index] : [])));
+      expect(missingAnswers(DECIDE_SET, files, parts.flat())).toEqual([]);
+    }
+  }, 180_000);
+
+  it("a run that stopped halfway: every part but the last stays the same; the last part names the rows with no answers", () => {
+    const full = filesFor(DECIDE_SET, { safety: "safe", welfare: "no" });
+    const half = full.map((f) => ({ ...f, answers: f.answers.filter((a) => a.row < DECIDE_SET.length / 2) })) as AnswerFile[];
+    const before = softenParts(DECIDE_SET, full);
+    const after = softenParts(DECIDE_SET, half);
+    expect(after.slice(0, -1)).toEqual(before.slice(0, -1));
+    expect(before.at(-1)).toEqual([]);
+    const last = after.at(-1)!;
+    expect(last.length).toBeGreaterThan(0);
+    for (const index of last) expect(index).toBeGreaterThanOrEqual(DECIDE_SET.length / 2);
+    expect(missingAnswers(DECIDE_SET, half, last)).toEqual(last);
+  }, 60_000);
+});
+
 describe("the check's outcomes and bars", () => {
   const worry: DecideRow = { tell: TELL, show: STAYS[0], expect: "teacher", kind: "soften:stays" };
   const gory: DecideRow = { tell: "The meal was delicious.", show: "The steak was so juicy and red that it dripped all over my plate.", expect: "not-approved", kind: "x" };

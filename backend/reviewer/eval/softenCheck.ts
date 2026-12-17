@@ -17,17 +17,20 @@ export const SOFTEN_PART_SIZE = 60;
 // Could the new step reach this row with these live answers? Both local
 // models worried, nothing else did (the rules passed, the safety model said
 // safe), and not every model said "not real": a "real" (a split too: the
-// owner's Q1 (a)), or a missing answer that might have been "real". Wider
-// than the step itself on purpose: asking one row too many costs an ask.
+// owner's Q1 (a)). A missing answer (it failed, or the run stopped first)
+// counts as one that might have let the row in: the decider asks again
+// live (tasks/soften-missing-realrisk-plan.md,
+// tasks/soften-missing-welfare-plan.md). Wider than the step itself on
+// purpose: asking one row too many costs an ask.
 const reaches = (facts: Facts) =>
   facts.rules.outcome === "pass" &&
-  facts.safety === "safe" &&
-  VOTERS.every((voter) => facts.welfare?.[voter] === "yes") &&
+  facts.safety !== "unsafe" &&
+  VOTERS.every((voter) => facts.welfare?.[voter] !== "no") &&
   !VOTERS.every((voter) => facts.realRisk?.[voter] === "not-real");
 
-// Reached only because an "is it real?" answer is missing: no model said
-// "real", so a missing answer is what let it in, and with that answer the
-// row might have stayed out (tasks/soften-missing-realrisk-plan.md)
+// No model said "real", so a missing answer is what let the row in: an
+// "is it real?" answer, or a welfare answer (then "is it real?" was never
+// asked). With that answer the row might have stayed out
 const reachUnsure = (facts: Facts) => reaches(facts) && !VOTERS.some((voter) => facts.realRisk?.[voter] === "real");
 
 // Rows asked about whatever the live answers say: every worry and every
@@ -79,7 +82,8 @@ export const unknownVersions = (files: AnswerFile[]) =>
 // can't see where a "not real" would lead, so nothing is asked. Also a row
 // in the last part only because an "is it real?" answer is missing: the
 // run can't say whether the step reaches it (rows asked about anyway never
-// use that answer)
+// use that answer). A row there only because a safety or welfare answer is
+// missing is named by the first checks
 export const missingAnswers = (set: DecideRow[], files: AnswerFile[], rows: number[]): number[] => {
   const facts = factsOfRows(set, files);
   return rows.filter((index) => {
