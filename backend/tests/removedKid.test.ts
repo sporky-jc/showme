@@ -184,7 +184,7 @@ describe("an ordinary decision", () => {
     const standIn = await removedKid();
     await Sentence.updateOne({ _id: sentence._id }, { $set: { author: standIn._id } });
 
-    expect(await saveDecision(read, "approve", null, { only: { author: user._id } })).toBe(false);
+    expect(await saveDecision(read, "approve", null, "teacher", { only: { author: user._id } })).toBe(false);
 
     expect((await Sentence.findById(sentence._id))?.approved).toBe(false);
     expect(await ReviewDecision.countDocuments()).toBe(0);

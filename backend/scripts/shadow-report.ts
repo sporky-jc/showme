@@ -29,7 +29,7 @@ import mongoose, { type Types } from "mongoose";
 import Profile from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
-import { ReviewDecision } from "../models/reviewDecisions.js";
+import { ReviewDecision, TEACHERS_DECISIONS, decidedByATeacher } from "../models/reviewDecisions.js";
 import { TEST_SENTENCES } from "../config/testAccounts.js";
 import { DEMO_SENTENCES, SAMPLE_SENTENCES, SEED_DOMAIN } from "../utils/sampleData.js";
 import {
@@ -50,7 +50,7 @@ if (!databaseAccess) {
 }
 
 type StoredDecision = { sentence: Types.ObjectId; show: string; status: "approve" | "redo"; tip?: TipId | null; decidedAt: Date; undoneAt?: Date };
-type StoredSentence = { _id: Types.ObjectId; GID: string; show: string; approved?: boolean; toRedo?: boolean; tip?: TipId };
+type StoredSentence = { _id: Types.ObjectId; GID: string; show: string; approved?: boolean; toRedo?: boolean; tip?: TipId; decidedBy?: string };
 type StoredSuggestion = SavedSuggestion & { sentence: Types.ObjectId };
 
 const SUGGESTION_FIELDS = { sentence: 1, show: 1, verdict: 1, tip: 1, reasons: 1, decidedBy: 1, createdAt: 1 };
@@ -81,7 +81,8 @@ try {
   // them: a deleted sentence can't be checked, so it's left out too)
   // (with when each was taken back, if it was: compareDecisions leaves those
   // out, and counts them)
-  const recorded = await ReviewDecision.find({}, { sentence: 1, show: 1, status: 1, tip: 1, decidedAt: 1, undoneAt: 1 }).lean<
+  // (teachers' only: Scribbles' own decisions would agree with itself)
+  const recorded = await ReviewDecision.find(TEACHERS_DECISIONS, { sentence: 1, show: 1, status: 1, tip: 1, decidedAt: 1, undoneAt: 1 }).lean<
     StoredDecision[]
   >();
   // Older decisions are only worth reading for sentences Scribbles has a
@@ -91,7 +92,7 @@ try {
     (
       await Sentence.find(
         { _id: { $in: [...recorded.map((d) => d.sentence), ...suggested] } },
-        { GID: 1, show: 1, approved: 1, toRedo: 1, tip: 1 }
+        { GID: 1, show: 1, approved: 1, toRedo: 1, tip: 1, decidedBy: 1 }
       ).lean<StoredSentence[]>()
     ).map((s) => [String(s._id), s])
   );
@@ -114,7 +115,8 @@ try {
   for (const id of suggested.map(String)) {
     const s = sentences.get(id);
     // Still waiting, or already counted from its record
-    if (!s || !(s.approved || s.toRedo) || recordedWords.has(`${id} ${s.show}`)) continue;
+    // (and not decided by Scribbles: its record may simply have failed)
+    if (!s || !(s.approved || s.toRedo) || recordedWords.has(`${id} ${s.show}`) || !decidedByATeacher(s)) continue;
     if (leftOutSentence(s)) {
       leftOut++;
       continue;
