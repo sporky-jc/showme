@@ -74,7 +74,8 @@ Defaults.
   stricter, not Scribbles less strict. The owner asked for it in the chat
   on Dec 17 ("Fix welfare gap too").
 - Scan: standing permissions accept a low "scan changes" for
-  `backend/reviewer`.
+  `backend/reviewer`. Low "scan changes" against `origin/staging`
+  (commit `094e11a`, 3 files, 198 lines): 0 findings, verified.
 - Mockup: none (no screen changes).
 
 ## Not in this PR
