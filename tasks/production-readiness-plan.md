@@ -72,6 +72,11 @@ in production is the owner's.
 
 ### 5. The decide mode (T15, T16), off by default
 
+Built and merged under the standing permissions **only because "decide" is
+off by default and does nothing until switched on**. Every switch to
+"decide" (6.2, 6.3) makes Scribbles less strict (a plain approval no longer
+passes a teacher), so each is the owner's call. (A2, 21)
+
 - **The line decides.** In "decide", the old reviewer stays off; the line
   and the watch run (`index.ts:85, 127` run them only in "suggest" today);
   the Teacher page's cards show the line's suggestions; `reviewer-env.sh`
@@ -83,9 +88,12 @@ in production is the owner's.
   test for each such line in `decide.ts`. (Audit A, 1)
 - **Never for a paused family or a removed kid's stand-in sentence:** the
   same checks as the teacher route. (Audit A, 8)
-- **Undo sticks:** an undo records that the version was undone,
+- **Undo sticks:** an undo records that the version was undone where a
+  version coming back into line can't clear it (the decision record's
+  `undoneAt`, not the line's `decided`, which `enterLine` resets),
   `factsFor` passes `undone`, and the next step is a teacher card, never a
-  second auto-decision. (Audit A, 2)
+  second auto-decision. A test: undo, re-entry, then a step. (Audit A, 2;
+  A2, 18)
 - **Teachers can see and undo Scribbles' decisions:** `decidedBy:
   "scribbles"` on the sentence, in the same write as the decision; Recent
   decisions shows "Scribbles decided" with its own list for undo. (Audit
@@ -94,8 +102,8 @@ in production is the owner's.
   read before each auto-decision. It can only stop or lower "decide",
   never turn it on, so stopping doesn't need a promote. (Audit A, 6)
 - **The teachers' pause** stops auto-decisions in "decide"; "suggest"
-  works as today. The panel shows in every mode, including ones it
-  doesn't know yet; its words say what the pause stops. (Audit A, 7, 17)
+  works as today. The panel shows in every mode except "off",
+  including ones it doesn't know yet (A2, 20); its words say what the pause stops. (Audit A, 7, 17)
 - **An hourly limit:** past it, auto-decisions pause in their own state,
   which only the owner clears, and a log line the alert keys on. (Audit
   A, 10)
@@ -133,7 +141,7 @@ Each step: one short go/no-go note from Claude, with the numbers.
 | Every worry, and every step that tells a teacher, waits for a teacher, in every mode | A test per `decide.ts` teacher step; the class-week worry gate | |
 | An undone decision is never decided again by Scribbles | Test | |
 | Paused families and removed kids' sentences are never auto-decided | Tests | |
-| "suggest" changes nothing a kid or teacher sees | Tests; QA Wolf | |
+| "suggest" changes nothing a kid sees; teachers' decisions and the queue work as today | Tests; QA Wolf | |
 | The teachers' pause is always on screen | Client test with every mode | |
 | Production changes only by the owner (promote, the variable, the stop switch) | Policy; Q4 | |
 | Every other test passes | `npm test` in `backend` and `client` | |
@@ -142,6 +150,7 @@ Each step: one short go/no-go note from Claude, with the numbers.
 
 | Round | Audit | Findings | What was done |
 |---|---|---|---|
+| A2 | fixes check | All 17 fixed or the owner's (Q4); 0 important; 4 nits (where the undo mark lives; a must-not-change row that contradicted step 5's screens; the pause shown in "off"; why step 5 may merge without the owner) | All 4 taken in. After 2 rounds, the rest is the owner's call |
 | A1 | plan audit | 11 important (decide would have applied steps that tell a teacher, hiding worries; undo didn't stick; teachers couldn't see Scribbles' decisions; the proof compared the old reviewer, not the line; which reviewer decides, and the line only ran in suggest; switching off needed a promote; the pause vanished in a new mode; paused families and removed kids not skipped; no production worker; no production alarms or limit owner; removing the sense keys moved the tagger onto Scribbles' account), 6 nits (where the deploy check lives; step 1 lands only with a promote; the class week's held-out rows and a busy worker; who can set the variable; 6.1 can start earlier; the pause in suggest) | All taken into the steps above: only teacher-free steps applied; undo, skips, decidedBy and a list for undo; the shadow report reads the line; the line decides and runs in decide; a database stop switch; the pause in every mode; the owner's production worker and alerts; sense locked in code; the promote step; gates on untouched rows too; Q4; 6.1 moved earlier |
 
 ## The owner's OKs
