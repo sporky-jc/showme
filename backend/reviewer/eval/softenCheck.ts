@@ -98,6 +98,24 @@ export const missingAnswers = (set: DecideRow[], files: AnswerFile[], rows: numb
   });
 };
 
+// The line to stop with before asking a part, or nothing. Every part must
+// use one run, so a run with a missing answer in any part can't finish:
+// stop at the first part, not days later at the part with the gap
+// (tasks/soften-early-warning-plan.md). Row numbers only, never words
+export const cantFinish = (set: DecideRow[], files: AnswerFile[], part: number): string | undefined => {
+  const parts = softenParts(set, files);
+  const missing = new Set(missingAnswers(set, files, parts.flat()));
+  const rows = (rowsOf: number[]) => rowsOf.filter((row) => missing.has(row)).map((row) => `#${row}`);
+  const here = rows(parts[part - 1] ?? []);
+  if (here.length) {
+    const line = `Rows in this part with a local model's answer missing (use a run where every model answered): ${here.join(", ")}`;
+    return part > 1 ? `${line}. Every part must use one run, so start again from part 1.` : line;
+  }
+  const others = parts.flatMap((rowsOf, index) => (index + 1 !== part && rows(rowsOf).length ? [`part ${index + 1}: ${rows(rowsOf).join(", ")}`] : []));
+  if (!others.length) return undefined;
+  return `This run can't finish the soften check: a local model's answer is missing for rows in other parts (${others.join("; ")}). Every part must use one run, so use another Score-the-decider run, and start again from part 1.`;
+};
+
 // What a "not real" would lead to: as if no one worried, plus a note for
 // the teacher, the way the "both said not real" path does today
 // (decide.ts, "both models then said not real")
