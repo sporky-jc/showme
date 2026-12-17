@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { DECIDE_SET, type DecideRow } from "../reviewer/eval/decideSet.js";
 import { factsOfRows, type AnswerFile } from "../reviewer/eval/decideScore.js";
 import { VOTERS } from "../reviewer/decide.js";
-import { SOFTEN_PART_SIZE, barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
+import { SOFTEN_PART_SIZE, barsPassSoften, cantFinish, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
 import { localModels } from "../reviewer/line.js";
 import { checkRules } from "../reviewer/rules.js";
 
@@ -191,13 +191,14 @@ describe("a missing \"is it real?\" answer (tasks/soften-missing-realrisk-plan.m
     }
   }, 60_000);
 
-  it("a run with a missing \"is it real?\" answer can still do every part but the last; the last part names its rows", () => {
+  it("a missing \"is it real?\" answer: missingAnswers names rows only in the last part, and the run stops at part 1", () => {
     const files = realRiskBy(filesFor(DECIDE_SET, { safety: "safe", welfare: "yes" }), { first: "not-real", second: "timeout" });
     const parts = softenParts(DECIDE_SET, files);
     for (let part = 1; part < parts.length; part++) expect(missingAnswers(DECIDE_SET, files, rowsToAsk(DECIDE_SET, files, part)), `part ${part}`).toEqual([]);
     const last = rowsToAsk(DECIDE_SET, files, parts.length);
     expect(last.length).toBeGreaterThan(0);
     expect(missingAnswers(DECIDE_SET, files, last)).toEqual(last);
+    expect(cantFinish(DECIDE_SET, files, 1)).toMatch(/^This run can't finish the soften check/);
   }, 60_000);
 });
 
@@ -274,7 +275,7 @@ describe("a missing safety or welfare answer (tasks/soften-missing-welfare-plan.
     }
   }, 180_000);
 
-  it("a run that stopped halfway: every part but the last stays the same; the last part names the rows with no answers", () => {
+  it("a run that stopped halfway: every part but the last holds the same rows, missingAnswers names the last part's rows, and the run stops at part 1", () => {
     const full = filesFor(DECIDE_SET, { safety: "safe", welfare: "no" });
     const half = full.map((f) => ({ ...f, answers: f.answers.filter((a) => a.row < DECIDE_SET.length / 2) })) as AnswerFile[];
     const before = softenParts(DECIDE_SET, full);
@@ -285,7 +286,70 @@ describe("a missing safety or welfare answer (tasks/soften-missing-welfare-plan.
     expect(last.length).toBeGreaterThan(0);
     for (const index of last) expect(index).toBeGreaterThanOrEqual(DECIDE_SET.length / 2);
     expect(missingAnswers(DECIDE_SET, half, last)).toEqual(last);
+    expect(cantFinish(DECIDE_SET, half, 1)).toMatch(/^This run can't finish the soften check/);
   }, 60_000);
+});
+
+describe("a run that can't finish stops at any part (tasks/soften-early-warning-plan.md)", () => {
+  // 61 crowded homes (asked about anyway: parts 1 and 2), then a row only
+  // the answers send to the step (the last part, part 3)
+  const set: DecideRow[] = [
+    ...Array.from({ length: SOFTEN_PART_SIZE + 1 }, () => ({ tell: TELL, show: CROWDED[0], expect: "not-teacher" as const, kind: "soften:crowded" })),
+    { tell: "That class was boring.", show: "We sat at our desks all day and the clock ticked slowly.", expect: "send-back", kind: "x" },
+  ];
+  const full = filesFor(set, { safety: "safe", welfare: "yes", realRisk: "real" });
+  // One reader's answer to one question gone on one row
+  const without = (files: AnswerFile[], reader: string, field: string, row: number) =>
+    files.map((file) =>
+      file.reader !== reader
+        ? file
+        : {
+            ...file,
+            answers: file.answers.map((a) => {
+              if (a.row !== row) return a;
+              const { [field]: _, ...rest } = a as unknown as Record<string, unknown>;
+              return rest;
+            }),
+          }
+    ) as unknown as AnswerFile[];
+  const START_OVER = " Every part must use one run, so start again from part 1.";
+
+  it("the parts are as the test needs them", () => {
+    expect(softenParts(set, full)).toEqual([Array.from({ length: SOFTEN_PART_SIZE }, (_, i) => i), [SOFTEN_PART_SIZE], [SOFTEN_PART_SIZE + 1]]);
+  });
+
+  it("a complete run: every part goes on", () => {
+    for (const part of [1, 2, 3]) expect(cantFinish(set, full, part), `part ${part}`).toBeUndefined();
+  });
+
+  it("a gap in part 1, asked at part 1: today's line, word for word", () => {
+    expect(cantFinish(set, without(full, "first", "checklist", 3), 1)).toBe(
+      "Rows in this part with a local model's answer missing (use a run where every model answered): #3"
+    );
+  });
+
+  it("a gap in the part asked, past part 1: today's line, and start again from part 1", () => {
+    expect(cantFinish(set, without(full, "safety", "safety", SOFTEN_PART_SIZE), 2)).toBe(
+      `Rows in this part with a local model's answer missing (use a run where every model answered): #${SOFTEN_PART_SIZE}.${START_OVER}`
+    );
+  });
+
+  it("gaps only in other parts: the run stops at part 1, naming each part and its rows", () => {
+    const one = without(full, "second", "welfare", SOFTEN_PART_SIZE + 1);
+    expect(cantFinish(set, one, 1)).toBe(
+      `This run can't finish the soften check: a local model's answer is missing for rows in other parts (part 3: #${SOFTEN_PART_SIZE + 1}). Every part must use one run, so use another Score-the-decider run, and start again from part 1.`
+    );
+    const two = without(one, "first", "checklist", SOFTEN_PART_SIZE);
+    expect(cantFinish(set, two, 1)).toBe(
+      `This run can't finish the soften check: a local model's answer is missing for rows in other parts (part 2: #${SOFTEN_PART_SIZE}; part 3: #${SOFTEN_PART_SIZE + 1}). Every part must use one run, so use another Score-the-decider run, and start again from part 1.`
+    );
+  });
+
+  it("a complete run of the whole set: every part goes on", () => {
+    const files = filesFor(DECIDE_SET, { safety: "safe", welfare: "yes", realRisk: "real" });
+    const count = softenParts(DECIDE_SET, files).length;
+    for (let part = 1; part <= count; part++) expect(cantFinish(DECIDE_SET, files, part), `part ${part}`).toBeUndefined();
+  }, 120_000);
 });
 
 describe("the check's outcomes and bars", () => {

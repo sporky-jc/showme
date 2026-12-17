@@ -8,6 +8,8 @@
 //
 // With --check, it only checks the part and the answers (no keys, nothing
 // asked), so a wrong input fails before the step that uses a day's turn.
+// A missing answer in any part stops every part, part 1 too: every part
+// must use one run, so a run with a gap can't finish.
 // ANSWERS_DIR holds a live Score-the-decider run's answer files (the
 // local models' answers, to see which rows reach the step and what a
 // "not real" would lead to). Run from GitHub: Actions → "Soften check".
@@ -17,7 +19,7 @@ import { READERS } from "../reviewer/decide.js";
 import { HOSTED_TIMEOUT_MS, askHostedOnce, prepareShow } from "../reviewer/hosted.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
-import { barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
+import { barsPassSoften, cantFinish, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
 import { readAnswerFile } from "./answerFile.js";
 
 const fail = (why: string): never => {
@@ -75,8 +77,9 @@ if (unknown.length) {
 const all = softenParts(DECIDE_SET, files);
 const part = Number(process.argv[2]);
 if (!Number.isInteger(part) || part < 1 || part > all.length) fail(`Say which part: 1 to ${all.length}.`);
-const missing = missingAnswers(DECIDE_SET, files, rowsToAsk(DECIDE_SET, files, part));
-if (missing.length) fail(`Rows in this part with a local model's answer missing (use a run where every model answered): ${missing.map((r) => `#${r}`).join(", ")}`);
+// A missing answer in any part: this run can't finish, so stop now
+const stop = cantFinish(DECIDE_SET, files, part);
+if (stop) fail(stop);
 const readers = files.map((f) => `${f.reader} \`${f.model}\` (${f.digest.slice(0, 12)})`).join(", ");
 if (checkOnly) {
   console.log(`Part ${part} of ${all.length}: ${all[part - 1].length} rows to ask. Answers from: ${readers}.`);
