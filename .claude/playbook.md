@@ -94,6 +94,12 @@ listed, `using-agent-skills` maps jobs to skills.
 
 Show this table in the plan file for Normal and Big tasks only.
 
+## Standing permissions
+
+`CLAUDE.md`'s "Standing permissions" replace "the owner OKs the plan" and
+the owner's ask to merge, except for changes that make Scribbles less
+strict about a worry. The audits and checks don't change.
+
 ## 5. When the owner is away
 
 - Don't wait in a loop. Put the plan up (in the plan file, and a draft PR

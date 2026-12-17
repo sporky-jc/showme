@@ -31,6 +31,30 @@ A "show, don't tell" writing app for kids in grades 4–7. The client is in
   stops that size needs (plan, audits, the owner's OKs, checks).
 - At the start of a session, read `tasks/<branch>-plan.md` if there is one.
 
+## Standing permissions (the owner, Dec 17)
+
+The owner has little time to review, so Claude goes ahead on routine work
+and brings only safety calls. Everything else in this file still holds.
+
+- **Plans:** after Audit A has no open important finding, Claude may take
+  its own recommended answers and build, without waiting for an OK. Except
+  a plan that makes Scribbles **less** strict about a worry (a sentence
+  that could reach a teacher today might not): that needs the owner's OK.
+- **Scans:** Claude may run the low "scan changes" whenever the rules above
+  call for one; the owner accepts its time and tokens. Any other Claude
+  Security scan still needs the owner's own words.
+- **Merges into staging:** Claude may merge its own pull request when CI is
+  green, Audit C has no open important finding, any scan has no open
+  finding, and the plan's checks are done. Not a pull request that makes
+  Scribbles less strict about a worry: that waits for the owner.
+- **Never, without the owner:** promoting to production; changing either
+  REVIEWER_MODE or turning Scribbles on anywhere; adding `qa-wolf-now`;
+  deleting anything a person made; spending paid credits. QA Wolf's quiet
+  hours stand.
+- **Once a week, a short note** to the owner: what was merged, what was
+  dropped and why, and the safety calls waiting, each with a recommended
+  answer.
+
 ## House rules
 
 - Pull requests go into `staging`, one small change each. Don't promote to

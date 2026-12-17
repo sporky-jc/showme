@@ -20,9 +20,9 @@
 #                           the Owner settings on the Teacher page (turning
 #                           the sense tagger on and off); nobody when unset
 #   TAGGER_NEURONS_PER_DAY  set by each deploy workflow: the sense tagger's
-#                           daily Neuron budget on that backend (staging and
-#                           production share the sense account); 4,000 when
-#                           unset
+#                           daily Neuron budget on that backend (staging's;
+#                           production's is 0: sense stays off there); 4,000
+#                           when unset
 #   FEATURES                set by each deploy workflow: the features being
 #                           tried out that are on for that backend
 #                           (backend/config/features.ts), names with commas
