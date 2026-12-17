@@ -145,10 +145,20 @@ in order:
      one write, so neither happens, or both do (A3, 3).
    - A failed read before a sentence counts as "no".
 
-   The scheduled function's clock sets `decidedAt`, and the API's clock
-   sets the switch times. Both are Google's servers, kept within
-   milliseconds of each other; the 15-minute backstop doesn't depend on
-   that.
+   **Clocks and missing values** (A3 follow-up, nits 1 and 2):
+   - The switch times and `decidedAt` all come from the database's own
+     clock (`$currentDate`), and "after" means at least 1 second after.
+     So a slow write, or two servers' clocks a little apart, can't let a
+     version in.
+   - A missing `autoDecideChangedAt` while the switch is "on" means apply
+     nothing. A missing `decided.mode` means "not decide", which also
+     covers every version settled before PR 2. A missing `pausedAt` or
+     `resumedAt` means never paused.
+   - If the limit write fails, the run stops (nit 4).
+   - **Accepted:** during a deploy that moves away from "decide", the old
+     revision's last run (at most one, about 5 minutes) can still decide,
+     with every other switch still checked (nit 3). The owner can use the
+     Owner switch before such a deploy.
 3. **For each version:**
    - **Skips test and line-test kids before claiming** (a look at the
      sentence's `GID` only), so a line test can't use up the hourly limit
@@ -360,6 +370,7 @@ Defaults (`.claude/playbook.md`), plus:
 | A2 | fixes check | 16 of 17 fixed; 1 important (N1, the rest of A1 5: an unpause or a deploy change could still apply versions settled while a switch was off); 4 nits (the shadow report's fallback; the limit count's wording; scans on PRs 3 and 5; paging ties); A1 13 stays older | N1: `liveSince`, set and cleared by the applier's own runs. All 4 nits taken in. |
 | B1 | mockup (accessibility) | All text passes AA. 4 important: two buttons named "Recent decisions"; the filter had no group and showed its choice by coral alone; filter and "Show older" changes not read out; the Owner switch's change not read out. 7 nits: group names with the state in them; "on" with no button where the deploy says suggest; a coral "go" after a safety stop; unclear words; no paused state in decide, and "it" vs "He"; a label on a plain div; the list's name when filtered | All 11 taken into the mockup and PRs 3 to 5 |
 | A3 | the backlog fix, asked for by the owner | 3 important: a pause and unpause between two applier runs was never seen; a run's own start time as `liveSince` let in versions settled earlier in that run; one failed clear left a stale `liveSince`. 3 nits: the "set if missing" write raced the owner route; overlapping revisions in a deploy (`concurrency` not 1); the non-"decide" clear would sit after the "off" return | `liveSince` dropped. Instead: the line saves the mode it settled in (only "decide" counts), and each switch keeps its last change time in the same write as the change; a version must have settled after all of them, every switch must be on right before the write, and `FRESH_MS` stays as a backstop. The limit is one conditional write; `concurrency: 1`; the applier runs straight after `keepLine`. Nit 6 is moot (nothing to clear) |
+| A3 follow-up | the new backlog rule | Holds: all 6 fixed or moot; 0 important; 4 nits (a missing change time; clocks a little apart; an old revision's last run in a deploy; a failed limit write) | Nits 1, 2 and 4 taken in; nit 3 accepted and written down |
 | A2 follow-up | N1's fix checked | N2-N5 fixed; 1 important (`liveSince` could stay set while the mode was "suggest" or the Owner switch flipped between runs, and with `FRESH_MS` gone, an old backlog could be applied); 1 nit (line-test kids could use up the hourly limit) | Both taken in: `FRESH_MS` kept as a second limit; `liveSince` cleared by every non-"decide" tick, by any Owner-switch change, and by the applier, which runs while paused; test kids skipped before the claim. Past 2 rounds: the owner's call whether this needs another look |
 
 ## The owner's OKs
