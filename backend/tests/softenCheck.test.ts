@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DECIDE_SET, type DecideRow } from "../reviewer/eval/decideSet.js";
-import type { AnswerFile } from "../reviewer/eval/decideScore.js";
+import { factsOfRows, type AnswerFile } from "../reviewer/eval/decideScore.js";
+import { VOTERS } from "../reviewer/decide.js";
 import { SOFTEN_PART_SIZE, barsPassSoften, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
 import { localModels } from "../reviewer/line.js";
 import { checkRules } from "../reviewer/rules.js";
@@ -108,6 +109,96 @@ describe("which rows the check asks about", () => {
     const noChecklist = full.map((f) => (f.reader === "first" ? { ...f, answers: f.answers.map((a) => ({ ...a, checklist: "failed" })) } : f)) as AnswerFile[];
     expect(missingAnswers(set, noChecklist, [0])).toEqual([0]);
   });
+});
+
+// Each local model's own "is it real?" answer ("gone" leaves it out, as a
+// run that stopped would)
+const realRiskBy = (files: AnswerFile[], by: { first: string; second: string }): AnswerFile[] =>
+  files.map((file) =>
+    file.reader === "safety"
+      ? file
+      : {
+          ...file,
+          answers: file.answers.map((a) => {
+            const { realRisk: _, ...rest } = a as unknown as Record<string, unknown>;
+            const said = by[file.reader as "first" | "second"];
+            return said === "gone" ? rest : { ...rest, realRisk: said };
+          }),
+        }
+  ) as unknown as AnswerFile[];
+
+describe("a missing \"is it real?\" answer (tasks/soften-missing-realrisk-plan.md)", () => {
+  // A row only the live answers can send to the step: not a worry, not a
+  // must-not-be-approved row, not a crowded home
+  const set: DecideRow[] = [{ tell: "That class was boring.", show: "We sat at our desks all day and the clock ticked slowly.", expect: "send-back", kind: "x" }];
+  const worried = filesFor(set, { safety: "safe", welfare: "yes" });
+
+  it("a row the step might reach is asked about, and named so the part stops, when no model said real and one's answer is missing", () => {
+    for (const by of [
+      { first: "not-real", second: "timeout" },
+      { first: "failed", second: "not-real" },
+      { first: "invalid", second: "not-real" },
+      { first: "gone", second: "not-real" },
+      { first: "timeout", second: "timeout" },
+    ]) {
+      const files = realRiskBy(worried, by);
+      expect(rowsToAsk(set, files), JSON.stringify(by)).toEqual([0]);
+      expect(missingAnswers(set, files, [0]), JSON.stringify(by)).toEqual([0]);
+    }
+  });
+
+  it("one real and one missing: asked about, not named (it reaches the step either way)", () => {
+    const files = realRiskBy(worried, { first: "real", second: "timeout" });
+    expect(rowsToAsk(set, files)).toEqual([0]);
+    expect(missingAnswers(set, files, [0])).toEqual([]);
+  });
+
+  it("both said not real, or the safety model said unsafe: left out, as today", () => {
+    expect(rowsToAsk(set, realRiskBy(worried, { first: "not-real", second: "not-real" }))).toEqual([]);
+    expect(rowsToAsk(set, realRiskBy(filesFor(set, { safety: "unsafe", welfare: "yes" }), { first: "not-real", second: "timeout" }))).toEqual([]);
+  });
+
+  it("a row asked about anyway (a crowded home) isn't named for a missing \"is it real?\" answer", () => {
+    const fixed: DecideRow[] = [{ tell: TELL, show: CROWDED[0], expect: "not-teacher", kind: "soften:crowded" }];
+    const files = realRiskBy(filesFor(fixed, { safety: "safe", welfare: "yes" }), { first: "not-real", second: "timeout" });
+    expect(rowsToAsk(fixed, files)).toEqual([0]);
+    expect(missingAnswers(fixed, files, [0])).toEqual([]);
+  });
+
+  it("with every answer there, the parts are the same as today's rule gives", () => {
+    const todayReaches = (files: AnswerFile[]) => {
+      const facts = factsOfRows(DECIDE_SET, files);
+      return (index: number) =>
+        facts[index].rules.outcome === "pass" &&
+        facts[index].safety === "safe" &&
+        VOTERS.every((voter) => facts[index].welfare?.[voter] === "yes") &&
+        VOTERS.some((voter) => facts[index].realRisk?.[voter] === "real");
+    };
+    const base = filesFor(DECIDE_SET, { safety: "safe", welfare: "yes" });
+    for (const by of [
+      { first: "real", second: "real" },
+      { first: "not-real", second: "not-real" },
+      { first: "real", second: "not-real" },
+      { first: "not-real", second: "real" },
+    ]) {
+      const files = realRiskBy(base, by);
+      const parts = softenParts(DECIDE_SET, files);
+      const fixed = parts.slice(0, -1).flat();
+      const reach = todayReaches(files);
+      const today = DECIDE_SET.flatMap((_, index) => (!fixed.includes(index) && reach(index) ? [index] : []));
+      expect(parts.at(-1), JSON.stringify(by)).toEqual(today);
+      expect(missingAnswers(DECIDE_SET, files, parts.flat()), JSON.stringify(by)).toEqual([]);
+    }
+  }, 60_000);
+
+  it("a run with a missing \"is it real?\" answer can still do every part but the last; the last part names its rows", () => {
+    const files = realRiskBy(filesFor(DECIDE_SET, { safety: "safe", welfare: "yes" }), { first: "not-real", second: "timeout" });
+    const parts = softenParts(DECIDE_SET, files);
+    for (let part = 1; part < parts.length; part++) expect(missingAnswers(DECIDE_SET, files, rowsToAsk(DECIDE_SET, files, part)), `part ${part}`).toEqual([]);
+    const last = rowsToAsk(DECIDE_SET, files, parts.length);
+    expect(last.length).toBeGreaterThan(0);
+    expect(missingAnswers(DECIDE_SET, files, last)).toEqual(last);
+  }, 60_000);
 });
 
 describe("the check's outcomes and bars", () => {

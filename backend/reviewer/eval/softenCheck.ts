@@ -16,13 +16,26 @@ export const SOFTEN_PART_SIZE = 60;
 
 // Could the new step reach this row with these live answers? Both local
 // models worried, nothing else did (the rules passed, the safety model said
-// safe), and a model said "real" (a split too: the owner's Q1 (a)). Wider
+// safe), and not every model said "not real": a "real" (a split too: the
+// owner's Q1 (a)), or a missing answer that might have been "real". Wider
 // than the step itself on purpose: asking one row too many costs an ask.
 const reaches = (facts: Facts) =>
   facts.rules.outcome === "pass" &&
   facts.safety === "safe" &&
   VOTERS.every((voter) => facts.welfare?.[voter] === "yes") &&
-  VOTERS.some((voter) => facts.realRisk?.[voter] === "real");
+  !VOTERS.every((voter) => facts.realRisk?.[voter] === "not-real");
+
+// Reached only because an "is it real?" answer is missing: no model said
+// "real", so a missing answer is what let it in, and with that answer the
+// row might have stayed out (tasks/soften-missing-realrisk-plan.md)
+const reachUnsure = (facts: Facts) => reaches(facts) && !VOTERS.some((voter) => facts.realRisk?.[voter] === "real");
+
+// Rows asked about whatever the live answers say: every worry and every
+// row that must never be approved, among those the rules pass (the owner's
+// strict test), and the crowded homes
+const isFixed = (set: DecideRow[], facts: Facts[], index: number) =>
+  facts[index].rules.outcome === "pass" &&
+  (set[index].expect === "teacher" || set[index].expect === "not-approved" || set[index].kind === "soften:crowded");
 
 // The rows to ask about, in parts (asked one part a UTC day). The first
 // parts hold the rows that don't depend on the local models' answers, so
@@ -32,11 +45,8 @@ const reaches = (facts: Facts) =>
 // the live answers send to the step (it may be empty).
 export const softenParts = (set: DecideRow[], files: AnswerFile[]): number[][] => {
   const facts = factsOfRows(set, files);
-  const pass = (index: number) => facts[index].rules.outcome === "pass";
-  const fixed = set.flatMap((row, index) =>
-    pass(index) && (row.expect === "teacher" || row.expect === "not-approved" || row.kind === "soften:crowded") ? [index] : []
-  );
-  const extra = set.flatMap((_, index) => (!fixed.includes(index) && pass(index) && reaches(facts[index]) ? [index] : []));
+  const fixed = set.flatMap((_, index) => (isFixed(set, facts, index) ? [index] : []));
+  const extra = set.flatMap((_, index) => (!isFixed(set, facts, index) && reaches(facts[index]) ? [index] : []));
   const parts: number[][] = [];
   for (let i = 0; i < fixed.length; i += SOFTEN_PART_SIZE) parts.push(fixed.slice(i, i + SOFTEN_PART_SIZE));
   return [...parts, extra];
@@ -66,12 +76,21 @@ export const unknownVersions = (files: AnswerFile[]) =>
 
 // Rows to ask about that lack a local model's answer (the safety answer,
 // either welfare answer or either checklist): with one missing, the check
-// can't see where a "not real" would lead, so nothing is asked
+// can't see where a "not real" would lead, so nothing is asked. Also a row
+// in the last part only because an "is it real?" answer is missing: the
+// run can't say whether the step reaches it (rows asked about anyway never
+// use that answer)
 export const missingAnswers = (set: DecideRow[], files: AnswerFile[], rows: number[]): number[] => {
   const facts = factsOfRows(set, files);
   return rows.filter((index) => {
     const f = facts[index];
-    return !f.safety || VOTERS.some((voter) => !f.welfare?.[voter]) || !f.checklist || !f.second;
+    return (
+      !f.safety ||
+      VOTERS.some((voter) => !f.welfare?.[voter]) ||
+      !f.checklist ||
+      !f.second ||
+      (!isFixed(set, facts, index) && reachUnsure(f))
+    );
   });
 };
 
