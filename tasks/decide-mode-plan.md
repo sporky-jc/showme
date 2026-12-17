@@ -90,7 +90,10 @@ with the class week's made-up kids.
 
 ### PR 2: the applier (nothing calls it yet)
 
-`reviewer/apply.ts`, `applyLineDecisions({ now })`. On each run it does,
+`reviewer/apply.ts`, `applyLineDecisions({ now })`. PR 2 also adds the
+two records its rules read: `decided.mode`, saved by `stepLine`, and
+`resumedAt` on the teachers' pause (`models/reviewerSwitch.ts`, written
+with `paused: false`). Neither changes anything in "suggest". On each run it does,
 in order:
 
 1. **It stops when any switch says no.** It reads `REVIEWER_MODE`, the
@@ -103,34 +106,49 @@ in order:
    - no `decided.teacher`;
    - a real tip id;
    - no `appliedAt`;
-   - `decidedAt` at or after **`liveSince`** (A1, 5; A2, N1) **and** within
-     the last `FRESH_MS` (15 minutes, three runs), a second, separate
-     limit, so even a `liveSince` left stale can never reach an old
-     backlog.
+   - settled **while every switch was on**, by both rules below (A1, 5;
+     A2, N1; A3).
 
-   **What `liveSince` is.** It's the time the applier's runs started
-   finding every switch on: the mode is "decide", the Owner switch is
-   "on", the teachers haven't paused, and there's no limit. It's kept in
-   the database.
-   - A run that finds every switch on sets it, if it's missing.
-   - A run (or a check before a sentence) that finds any switch off clears
-     it, so nothing is applied that run.
-   - In "decide" the applier runs every tick, even while paused, so it can
-     clear it.
-   - It is also cleared by **every** tick whose mode isn't "decide"
-     (`index.ts`), and by the owner route on **any** change to the Owner
-     switch (A2 follow-up).
+   **Rule 1: the line records the mode it settled in.** `stepLine`
+   (`reviewer/line.ts`) saves `decided.mode`: the `REVIEWER_MODE` its own
+   run had. Only versions settled in "decide" are applied, so a version
+   settled in "suggest" never is, whatever happens later. The mode lives
+   in the deploy's settings, so the run that settles a version knows it
+   for certain. No database read is needed, and none can fail.
 
-   So only versions settled while every switch was on are applied. All of
-   these leave the versions settled before them to the teachers:
-   - turning the Owner switch on;
-   - the deploy moving to "decide";
-   - an unpause;
-   - clearing the limit.
+   **Rule 2: every switch keeps the time it last changed, written in the
+   same write as the change.** A version is applied only if it settled
+   **after** all of these:
+   - the Owner switch's `autoDecideChangedAt` (on, off, limit or clear);
+   - the teachers' pause's `pausedAt`, and a new `resumedAt` that the
+     unpause writes with `paused: false`.
 
-   (On a resume, the first run sets `liveSince` and applies nothing older.)
-   A test for each, including pause at 10:00, settled at 10:05, unpause at
-   10:10: not applied.
+   Each time comes with its own switch, in one write, so it can't be
+   missed or half-written. There is no stamp to clear later, and no run
+   has to see a change for it to count.
+
+   **Then, right before each write, every switch must be on now** (step
+   1), and the version must be at most `FRESH_MS` old (15 minutes, three
+   runs) as a last backstop.
+
+   Examples (all tested):
+   - Paused at 9:58, settled at 10:00:10, unpaused at 10:02: settled
+     before `resumedAt` → never applied (A3, 1).
+   - The owner turns the switch on at 10:00:15 inside a run that settled
+     X at 10:00:10: X is before `autoDecideChangedAt` → not applied
+     (A3, 2).
+   - The deploy goes decide → suggest → decide: what settled in "suggest"
+     has `mode: "suggest"` → never applied.
+   - The limit trips (switch to "limit", with its time, in one write),
+     and the owner clears it at 11:00: only versions after 11:00.
+   - A database blip while a switch changes: the change and its time are
+     one write, so neither happens, or both do (A3, 3).
+   - A failed read before a sentence counts as "no".
+
+   The scheduled function's clock sets `decidedAt`, and the API's clock
+   sets the switch times. Both are Google's servers, kept within
+   milliseconds of each other; the 15-minute backstop doesn't depend on
+   that.
 3. **For each version:**
    - **Skips test and line-test kids before claiming** (a look at the
      sentence's `GID` only), so a line test can't use up the hourly limit
@@ -198,7 +216,6 @@ as today.
 - **`ownerSettings`** gains:
   - `autoDecide: "off" | "on" | "limit"` (default "off");
   - `autoDecideChangedAt`;
-  - `liveSince` (written only by the applier: PR 2).
 - **Who can change it:**
   - Only the owner (the existing `owner` middleware). The owner can turn
     it on or off, or clear "limit" to "on".
@@ -219,8 +236,10 @@ as today.
   - Each change is read out through `onSaid`, as AI reading is.
 - Stopping needs no promote: the applier reads the setting before each
   sentence.
-- Turning it off, or the limit, clears `liveSince` (PR 2), so a resume
-  applies only versions settled after it.
+- Every change, by the owner or the limit, sets `autoDecideChangedAt` in
+  the same write. So a resume applies only versions settled after it
+  (PR 2, rule 2). The limit is one conditional write: `{autoDecide:
+  "on"}` → `{autoDecide: "limit", autoDecideChangedAt: now}` (A3, 4).
 
 ### PR 4: the mode "decide" (inert while the Owner switch is off)
 
@@ -234,8 +253,11 @@ as today.
   - the watch, the line and the hosted model (`askHosted`) run (as in
     "suggest"); without the hosted model, writing ties would fall back to
     a send-back (A1, 9);
-  - the applier runs after `keepLine`;
+  - the applier runs straight after `keepLine`, before `askHosted`;
   - the old reviewer does **not** run.
+- The `reviewer` function gets `concurrency: 1` too, beside
+  `maxInstances: 1` (A3, 5). Two runs at once can't double-apply anyway
+  (the claim), and rule 1 keeps an old revision's leftovers harmless.
 - `scribbles-watch.yml`, which runs only in "suggest", also runs in
   "decide".
 - The Teacher page's cards show the line's suggestions in "decide",
@@ -337,6 +359,7 @@ Defaults (`.claude/playbook.md`), plus:
 | A1 | plan audit | 8 important: undo's line reset changed "suggest"; the undo mark could silently fail; a removal mid-run let the stand-in be decided; no send-back limit; the backlog rule missed mode, unpause and limit; the shadow report would count Scribbles as a teacher; the limit counted records that can fail; Recent decisions' 50 hid older decisions. 8 nits: askHosted and the watch in decide; errors and logs; a pause mid-run; skipped versions wait for a teacher; a required decider argument and real tip ids; PR order; Recent decisions without paused families (not asked for); the source pick in decide. 1 older: `sentBackFor` counts suggested send-backs, not real ones | All 8 important and 7 nits taken in above. The paused-families filter on Recent decisions was dropped (nobody asked for it). The older one is listed for the owner: with the limit on real send-backs (A1, 4), a kid is never sent back a third time either way. |
 | A2 | fixes check | 16 of 17 fixed; 1 important (N1, the rest of A1 5: an unpause or a deploy change could still apply versions settled while a switch was off); 4 nits (the shadow report's fallback; the limit count's wording; scans on PRs 3 and 5; paging ties); A1 13 stays older | N1: `liveSince`, set and cleared by the applier's own runs. All 4 nits taken in. |
 | B1 | mockup (accessibility) | All text passes AA. 4 important: two buttons named "Recent decisions"; the filter had no group and showed its choice by coral alone; filter and "Show older" changes not read out; the Owner switch's change not read out. 7 nits: group names with the state in them; "on" with no button where the deploy says suggest; a coral "go" after a safety stop; unclear words; no paused state in decide, and "it" vs "He"; a label on a plain div; the list's name when filtered | All 11 taken into the mockup and PRs 3 to 5 |
+| A3 | the backlog fix, asked for by the owner | 3 important: a pause and unpause between two applier runs was never seen; a run's own start time as `liveSince` let in versions settled earlier in that run; one failed clear left a stale `liveSince`. 3 nits: the "set if missing" write raced the owner route; overlapping revisions in a deploy (`concurrency` not 1); the non-"decide" clear would sit after the "off" return | `liveSince` dropped. Instead: the line saves the mode it settled in (only "decide" counts), and each switch keeps its last change time in the same write as the change; a version must have settled after all of them, every switch must be on right before the write, and `FRESH_MS` stays as a backstop. The limit is one conditional write; `concurrency: 1`; the applier runs straight after `keepLine`. Nit 6 is moot (nothing to clear) |
 | A2 follow-up | N1's fix checked | N2-N5 fixed; 1 important (`liveSince` could stay set while the mode was "suggest" or the Owner switch flipped between runs, and with `FRESH_MS` gone, an old backlog could be applied); 1 nit (line-test kids could use up the hourly limit) | Both taken in: `FRESH_MS` kept as a second limit; `liveSince` cleared by every non-"decide" tick, by any Owner-switch change, and by the applier, which runs while paused; test kids skipped before the claim. Past 2 rounds: the owner's call whether this needs another look |
 
 ## The owner's OKs
