@@ -206,12 +206,17 @@ as today.
 - **What it can't do:** it can't make Scribbles decide where
   `REVIEWER_MODE` isn't "decide". The panel says so: "Scribbles decides
   only where the deploy says decide. Here it says: suggest."
-- **The panel:**
-  - a group "Scribbles decides" in Owner settings, with "Let Scribbles
-    decide" and "Stop Scribbles deciding";
-  - the limit's words when it tripped: "Stopped: more than 60 decisions in
-    an hour.";
-  - the time it was turned on.
+- **The panel** (the mockup, after Audit B):
+  - A group named "Scribbles decides" (the name doesn't change with the
+    state), with one button whose words change, so focus stays on it:
+    "Let Scribbles decide" (coral) and "Stop Scribbles deciding".
+  - When it's on: "since today at 9:41 AM" (the pause line's `when()`),
+    and "12 decisions in the last hour. He stops at 60."
+  - When it's stopped by the limit: "Let Scribbles decide again" (plain,
+    not coral), with a "Sure?" step like "Pause Scribbles?".
+  - Where the deploy says suggest: "Scribbles decides: waiting.", and the
+    stop button stays.
+  - Each change is read out through `onSaid`, as AI reading is.
 - Stopping needs no promote: the applier reads the setting before each
   sentence.
 - Turning it off, or the limit, clears `liveSince` (PR 2), so a resume
@@ -240,8 +245,10 @@ as today.
   - In "decide", pausing stops the applier. The line keeps reading, so the
     cards still have suggestions.
   - The panel's words in "decide" say so: "Scribbles: on, and deciding."
-    and "Pause Scribbles: it stops approving and sending back, and only
-    suggests."
+    with "Pausing stops him approving and sending back. He keeps reading,
+    and only suggests." Paused: "Scribbles: paused. He isn't approving or
+    sending back. Teachers make every choice." ("He", as the page already
+    says.)
   - In "suggest" the words stay as today.
   - The QA Wolf names ("Pause Scribbles", "Turn Scribbles back on") stay
     the same.
@@ -253,7 +260,15 @@ as today.
 - `GET /Admin/decisions` sends `decidedBy` for each sentence.
 - Recent decisions shows "Scribbles decided" on each of Scribbles'
   decisions.
-- A button, "Only Scribbles' decisions", asks the server for them alone
+- The "Recent decisions" opener stays as it is (a QA Wolf name). Inside
+  the open list, a group "Show" with "All decisions" and "Only Scribbles'
+  decisions" (`aria-pressed`, styled like At a glance's filter: the
+  chosen one filled with ink). The list is named "Scribbles' decisions"
+  while that filter is on. A filter change and "Show older" are read out
+  in the page's status line ("Showing Scribbles' decisions: 12.",
+  "Showing 50 more."), and focus stays on the button (Audit B, 1 to 3
+  and 11).
+- "Only Scribbles' decisions" asks the server for them alone
   (`GET /Admin/decisions?by=scribbles`), with its own 50 and "Show older".
   It pages on `decidedAt` and `_id` together, so a tie at a page's edge
   isn't skipped (A2, N5). So a teacher can reach every one of them, not
@@ -321,6 +336,7 @@ Defaults (`.claude/playbook.md`), plus:
 |---|---|---|---|
 | A1 | plan audit | 8 important: undo's line reset changed "suggest"; the undo mark could silently fail; a removal mid-run let the stand-in be decided; no send-back limit; the backlog rule missed mode, unpause and limit; the shadow report would count Scribbles as a teacher; the limit counted records that can fail; Recent decisions' 50 hid older decisions. 8 nits: askHosted and the watch in decide; errors and logs; a pause mid-run; skipped versions wait for a teacher; a required decider argument and real tip ids; PR order; Recent decisions without paused families (not asked for); the source pick in decide. 1 older: `sentBackFor` counts suggested send-backs, not real ones | All 8 important and 7 nits taken in above. The paused-families filter on Recent decisions was dropped (nobody asked for it). The older one is listed for the owner: with the limit on real send-backs (A1, 4), a kid is never sent back a third time either way. |
 | A2 | fixes check | 16 of 17 fixed; 1 important (N1, the rest of A1 5: an unpause or a deploy change could still apply versions settled while a switch was off); 4 nits (the shadow report's fallback; the limit count's wording; scans on PRs 3 and 5; paging ties); A1 13 stays older | N1: `liveSince`, set and cleared by the applier's own runs. All 4 nits taken in. |
+| B1 | mockup (accessibility) | All text passes AA. 4 important: two buttons named "Recent decisions"; the filter had no group and showed its choice by coral alone; filter and "Show older" changes not read out; the Owner switch's change not read out. 7 nits: group names with the state in them; "on" with no button where the deploy says suggest; a coral "go" after a safety stop; unclear words; no paused state in decide, and "it" vs "He"; a label on a plain div; the list's name when filtered | All 11 taken into the mockup and PRs 3 to 5 |
 | A2 follow-up | N1's fix checked | N2-N5 fixed; 1 important (`liveSince` could stay set while the mode was "suggest" or the Owner switch flipped between runs, and with `FRESH_MS` gone, an old backlog could be applied); 1 nit (line-test kids could use up the hourly limit) | Both taken in: `FRESH_MS` kept as a second limit; `liveSince` cleared by every non-"decide" tick, by any Owner-switch change, and by the applier, which runs while paused; test kids skipped before the claim. Past 2 rounds: the owner's call whether this needs another look |
 
 ## The owner's OKs
@@ -330,4 +346,6 @@ Defaults (`.claude/playbook.md`), plus:
   finding. Decide mode is off by default and changes nothing until the
   owner turns on both switches, so building it doesn't make Scribbles less
   strict. Turning it on (6.2, 6.3) is the owner's.
-- Mockup: <date, which one>
+- Mockup: one design (https://claude.ai/artifact/YMfLBNkjCwhkrK6rRcoc65),
+  revised after Audit B. Claude's pick under the standing permissions; the
+  owner can change it on the PRs that build the screens.
