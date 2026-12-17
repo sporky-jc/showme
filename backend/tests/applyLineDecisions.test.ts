@@ -365,3 +365,77 @@ describe("the line records the mode it settled in", () => {
     expect((await lineOf(line._id))?.decided).toMatchObject({ step: "teacher", mode });
   });
 });
+
+describe("Audit C on PR 2: what the first tests didn't prove", () => {
+  it("a line test's many versions never crowd out a real kid's", async () => {
+    await allOn(at(-60));
+    for (let i = 0; i < DECIDE_PER_RUN + 1; i++) {
+      const kid = await createUser({ id: `${LINE_TEST_ID_PREFIX}${i}`, email: `lt${i}@example.com` } as never);
+      await settled(APPROVE, { who: kid, decidedAt: at(1), show: `Line test sentence ${i} glowed.` });
+    }
+    const real = await settled(APPROVE, { decidedAt: at(5) });
+    await applyLineDecisions({ now: at(6) });
+    expect((await stored(real.sentence._id))?.approved).toBe(false);
+    // The first run set them aside without claiming; the next reaches the real kid
+    expect(await applyLineDecisions({ now: at(7) })).toMatchObject({ approved: 1 });
+    expect((await stored(real.sentence._id))?.approved).toBe(true);
+    expect(await ReviewLine.countDocuments({ appliedAt: { $exists: true } })).toBe(1);
+  });
+
+  it.each([
+    ["a teacher's send-back", (id: Types.ObjectId) => Sentence.collection.updateOne({ _id: id }, { $set: { toRedo: true } })],
+    ["a kid's edit", (id: Types.ObjectId) => Sentence.collection.updateOne({ _id: id }, { $set: { show: "New words from the kid." } })],
+  ])("%s between the read and the write wins (saveDecision's own filter)", async (_what, race) => {
+    await allOn();
+    const { sentence, line } = await settled(APPROVE);
+    await afterTheClaim(() => race(sentence._id));
+    expect(await applyLineDecisions({ now: at(6) })).toMatchObject({ approved: 0 });
+    expect((await stored(sentence._id))?.approved).toBe(false);
+    expect((await lineOf(line._id))?.appliedBy).toMatch(/^skipped:/);
+  });
+
+  it("a family paused between the claim and the write isn't decided", async () => {
+    await allOn();
+    const parent = await createUser({ id: "google-parent-ap2", email: "ap2@example.com", role: "grownUp" });
+    const family = await Class.create({ code: "APPLY235", owner: parent._id, main: true, kidCount: 1 });
+    const kid = await createUser({ id: "kid-0000000b-0000-0000-0000-00000000000b", firstName: "Calm Fox", lastName: undefined, email: undefined, role: "kid", classId: family._id } as never);
+    const { sentence } = await settled(APPROVE, { who: kid });
+    await afterTheClaim(() => Class.updateOne({ _id: family._id }, { $set: { paused: true } }));
+    await applyLineDecisions({ now: at(6) });
+    expect((await stored(sentence._id))?.approved).toBe(false);
+  });
+
+  it(`counts within the run: ${DECIDE_PER_HOUR - 1} already this hour, 3 waiting: 1 applied, then the limit`, async () => {
+    await allOn(at(-60));
+    const writer = await newWriter();
+    const s = await createSentence(writer, { title: "earlier" });
+    await ReviewLine.insertMany(
+      Array.from({ length: DECIDE_PER_HOUR - 1 }, (_, i) => ({ sentence: s._id, showHash: `h${i}`, state: "decided", appliedAt: at(-30), appliedBy: "scribbles" }))
+    );
+    for (let i = 0; i < 3; i++) await settled(APPROVE, { show: `Waiting sentence ${i} hummed.` });
+    expect(await applyLineDecisions({ now: at(6) })).toMatchObject({ approved: 1, stopped: "limit" });
+    expect((await readAutoDecide()).state).toBe("limit");
+  });
+
+  it("nothing waiting at the hour's count: the switch stays on", async () => {
+    await allOn(at(-60));
+    const writer = await newWriter();
+    const s = await createSentence(writer, { title: "earlier" });
+    await ReviewLine.insertMany(
+      Array.from({ length: DECIDE_PER_HOUR }, (_, i) => ({ sentence: s._id, showHash: `h${i}`, state: "decided", appliedAt: at(-30), appliedBy: "scribbles" }))
+    );
+    await applyLineDecisions({ now: at(6) });
+    expect((await readAutoDecide()).state).toBe("on");
+  });
+
+  it("the owner switching it off mid-run stops the run before the write", async () => {
+    await allOn();
+    const { sentence, line } = await settled(APPROVE);
+    const second = await settled(APPROVE, { show: "The rain drummed on the roof." });
+    await afterTheClaim(() => OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecide: "off", autoDecideChangedAt: at(6) } }));
+    expect(await applyLineDecisions({ now: at(6) })).toMatchObject({ approved: 0, stopped: "owner" });
+    expect((await stored(sentence._id))?.approved).toBe(false);
+    expect((await lineOf(line._id))?.appliedBy).toBe("skipped:switched-off");
+    expect((await stored(second.sentence._id))?.approved).toBe(false);
+  });
+});

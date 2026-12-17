@@ -102,15 +102,33 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
   let switches = await switchesNow(env);
   if (!switches.on) return done(switches.stop);
 
+  // Marks a version Scribbles will never decide without claiming it (a test
+  // kid, a sentence that's gone, a tip that isn't real), so it doesn't
+  // count towards the hour, and the next run doesn't pick it again: a line
+  // test's many versions can't fill every run's places
+  const setAside = async (version: Version, why: string) => {
+    result.skipped[why] = (result.skipped[why] ?? 0) + 1;
+    await ReviewLine.updateOne({ _id: version._id, appliedAt: { $exists: false } }, { $set: { appliedBy: `skipped:${why}` } });
+  };
+
   let usedThisHour = await ReviewLine.countDocuments({ appliedAt: { $gte: new Date(now.getTime() - HOUR) } });
+  // Checked right before each claim, so only a version that would go past it
+  // stops Scribbles. A failed write stops the run all the same (the error
+  // goes up, after the counts are logged).
   const atLimit = async () => {
     if (usedThisHour < DECIDE_PER_HOUR) return false;
-    // A failed write stops the run all the same (the error goes up)
-    await stopAutoDecideAtLimit(now);
-    logger.warn(`Scribbles stopped deciding: ${usedThisHour} decisions in the last hour (the most is ${DECIDE_PER_HOUR})`, { scribblesDecideLimit: true });
+    let changed;
+    try {
+      changed = await stopAutoDecideAtLimit(now);
+    } catch (error) {
+      done("limit");
+      throw error;
+    }
+    if (changed) {
+      logger.warn(`Scribbles stopped deciding: ${usedThisHour} decisions in the last hour (the most is ${DECIDE_PER_HOUR})`, { scribblesDecideLimit: true });
+    }
     return true;
   };
-  if (await atLimit()) return done("limit");
 
   const after = (since: Date) => new Date(Math.max(since.getTime() + MARGIN_MS, now.getTime() - FRESH_MS));
   const versions = await ReviewLine.find(
@@ -120,6 +138,7 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
       "decided.teacher": null,
       "decided.mode": "decide",
       appliedAt: { $exists: false },
+      appliedBy: { $exists: false },
       decidedAt: { $gte: after(switches.since) },
     },
     { sentence: 1, showHash: 1, decidedAt: 1, decided: 1 }
@@ -134,17 +153,34 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
     switches = await switchesNow(env);
     if (!switches.on) return done(switches.stop);
     if (version.decidedAt.getTime() < after(switches.since).getTime()) continue;
-    if (await atLimit()) return done("limit");
+    let sentence: Stored | null;
     try {
-      const { step, tip } = version.decided;
-      if (!tip || !TIPS.has(tip)) continue;
-
-      const sentence = await Sentence.findById(version.sentence)
+      const { tip } = version.decided;
+      if (!tip || !TIPS.has(tip)) {
+        await setAside(version, "tip");
+        continue;
+      }
+      sentence = await Sentence.findById(version.sentence)
         .select("GID author show createdAt approved toRedo +redoCount +undoneHashes")
         .lean<Stored>();
-      // Test accounts and the line test's students: skipped before the
+      // Test accounts and the line test's students: set aside before the
       // claim, so they never use up the hour
-      if (!sentence || isTestWriter(sentence.GID)) continue;
+      if (!sentence) {
+        await setAside(version, "gone");
+        continue;
+      }
+      if (isTestWriter(sentence.GID)) {
+        await setAside(version, "test");
+        continue;
+      }
+    } catch (error) {
+      logger.warn(`Scribbles couldn't read version ${String(version._id)} (${error instanceof Error ? error.name : typeof error})`, { scribblesApplyFailed: String(version._id) });
+      continue;
+    }
+    // Outside the try: a limit that can't be written stops the run
+    if (await atLimit()) return done("limit");
+    try {
+      const { step, tip } = version.decided as { step: string; tip: string };
 
       // The claim: only the run that wins it goes on, and it's never cleared
       const { modifiedCount } = await ReviewLine.updateOne(
