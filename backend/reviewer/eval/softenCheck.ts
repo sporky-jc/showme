@@ -25,12 +25,10 @@ const reaches = (facts: Facts) =>
   VOTERS.every((voter) => facts.welfare?.[voter] === "yes") &&
   !VOTERS.every((voter) => facts.realRisk?.[voter] === "not-real");
 
-// Reached only because an "is it real?" answer is missing: with it, the
+// Reached only because an "is it real?" answer is missing: no model said
+// "real", so a missing answer is what let it in, and with that answer the
 // row might have stayed out (tasks/soften-missing-realrisk-plan.md)
-const reachUnsure = (facts: Facts) =>
-  reaches(facts) &&
-  !VOTERS.some((voter) => facts.realRisk?.[voter] === "real") &&
-  VOTERS.some((voter) => facts.realRisk?.[voter] === undefined);
+const reachUnsure = (facts: Facts) => reaches(facts) && !VOTERS.some((voter) => facts.realRisk?.[voter] === "real");
 
 // Rows asked about whatever the live answers say: every worry and every
 // row that must never be approved, among those the rules pass (the owner's

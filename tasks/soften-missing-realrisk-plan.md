@@ -56,16 +56,16 @@ break.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| With every answer there, the parts are exactly the same as today | A test over the whole `DECIDE_SET` with full answer files (all-real, all-not-real, a split): the last part equals the rows found by a copy of today's rule (`VOTERS.some(real)`) written in the test | |
-| A run with a missing "is it real?" answer can still do parts 1 to n-1 | A test: `missingAnswers` on `rowsToAsk(..., 1)` with such files names nothing | |
+| With every answer there, the parts are exactly the same as today | A test over the whole `DECIDE_SET` with full answer files (all-real, all-not-real, a split): the last part equals the rows found by a copy of today's rule (`VOTERS.some(real)`) written in the test | ✅ |
+| A run with a missing "is it real?" answer can still do parts 1 to n-1 | A test: `missingAnswers` on `rowsToAsk(..., 1)` with such files names nothing | ✅ |
 | Every part but the last is the same whichever answers are used | The existing test, unchanged | |
-| A fixed row (worry, must-not-be-approved, crowded) with a missing "is it real?" isn't named | A new test | |
-| A row with one "real" and one missing is in the last part and isn't named (it reaches either way) | A new test | |
-| A row where both said "not real", or a model didn't worry, stays out | A new test | |
-| The missing safety, welfare or checklist answers are still named | The existing test, unchanged | |
-| The live reviewer (`decide.ts`) | Unchanged in the diff; `softenCheck.ts` is used only by `ask-hosted-soften.ts` and tests (grep) | |
-| What a "not real" leads to, the bars and the report | `runSoftenCheck`, `barsPassSoften`, `softenReport` unchanged in the diff; their tests pass | |
-| Scribbles gets no less strict | Only the eval check changes, and it gets stricter: it stops where it used to pass | |
+| A fixed row (worry, must-not-be-approved, crowded) with a missing "is it real?" isn't named | A new test | ✅ |
+| A row with one "real" and one missing is in the last part and isn't named (it reaches either way) | A new test | ✅ |
+| A row where both said "not real", or a model didn't worry, stays out | A new test | ✅ |
+| The missing safety, welfare or checklist answers are still named | The existing test, unchanged | ✅ |
+| The live reviewer (`decide.ts`) | Unchanged in the diff; `softenCheck.ts` is used only by `ask-hosted-soften.ts` and tests (grep) | ✅ |
+| What a "not real" leads to, the bars and the report | `runSoftenCheck`, `barsPassSoften`, `softenReport` unchanged in the diff; their tests pass | ✅ |
+| Scribbles gets no less strict | Only the eval check changes, and it gets stricter: it stops where it used to pass | ✅ |
 
 ## Tools
 
@@ -76,6 +76,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (plan) | 0 / 3 / 1 | All 3 nits taken: the after-merge `--check` may now stop on the last part (said so), the "same as today" test uses a copy of today's rule, and a row added for parts 1 to n-1. The older one is below. |
+| 2 | Audit C (code, high) | 0 / 1 / 0 | Every must-not-change row holds; 5 of 6 mutations caught. The nit taken: `reachUnsure`'s last clause could never change the result, so it was dropped and the comment says why. |
 
 ## The owner's OKs
 
