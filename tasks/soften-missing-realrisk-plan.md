@@ -84,7 +84,8 @@ Defaults.
   stricter, not Scribbles less strict, so no OK is needed. The owner
   asked for it in the chat on Dec 17 ("Fix soften realRisk gap").
 - Scan: standing permissions accept a low "scan changes" for
-  `backend/reviewer`.
+  `backend/reviewer`. Low "scan changes" against `origin/staging`
+  (commit `6e716dd`, 3 files, 228 lines): 0 findings, verified.
 - Mockup: none (no screen changes).
 
 ## Not in this PR
