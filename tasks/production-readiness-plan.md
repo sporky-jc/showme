@@ -157,3 +157,7 @@ Each step: one short go/no-go note from Claude, with the numbers.
 
 - Start: "we don't want sense to be on production, so plan with that in
   mind" (Dec 17).
+- Q1 (lock sense in code), Q2 (a second service on the same VM, kept
+  apart from class weeks), Q4 (the production mode behind the
+  environment's reviewer): "Yes recommended answers" (Dec 17). Q3 (the next
+  real class week) is still open; it's needed only at step 6.1.
