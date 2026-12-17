@@ -66,6 +66,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (plan) | 0 / 3 / 1 | Nits 1 and 2 taken: the comments for `reaches`, `reachUnsure` and `missingAnswers` updated; tests give each model its own answer, and cover a row with no answers at all and a run that stopped halfway. The row "the number of parts" added. Nit 3 (warn at part 1) and the older one are below. |
+| 2 | Audit C (code, high) | 0 / 1 / 0 | Every must-not-change row holds; 6 of 6 mutations caught. The nit taken: the `answerBy` test helper's comment no longer promises a per-row list. |
 
 ## The owner's OKs
 

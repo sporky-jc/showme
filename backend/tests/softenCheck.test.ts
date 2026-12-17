@@ -201,8 +201,8 @@ describe("a missing \"is it real?\" answer (tasks/soften-missing-realrisk-plan.m
   }, 60_000);
 });
 
-// One reader's answer to one question, on every row ("gone" leaves it out;
-// a list gives each row its own)
+// One reader's answer to one question, the same on every row ("gone"
+// leaves it out)
 const answerBy = (files: AnswerFile[], reader: string, field: string, said: string): AnswerFile[] =>
   files.map((file) =>
     file.reader !== reader
