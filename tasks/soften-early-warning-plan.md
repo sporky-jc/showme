@@ -91,5 +91,6 @@ Defaults.
   on Dec 17 ("Add early warning"); the plan makes it a stop, not only a
   warning, for the reason above.
 - Scan: standing permissions accept a low "scan changes" for
-  `backend/reviewer`.
+  `backend/reviewer`. Low "scan changes" against `origin/staging`
+  (commit `6c3a861`, 4 files, 193 lines): 0 findings, verified.
 - Mockup: none (no screen changes).
