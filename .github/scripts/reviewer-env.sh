@@ -15,7 +15,9 @@
 #                           big-helper asks (backend/reviewer/hosted.ts,
 #                           lineTestAccount); both or neither
 #   GROQ_API_KEY            secret, optional: only used with REVIEWER_USE_GROQ
-#   REVIEWER_MODE           variable: "off" (the default) or "suggest"
+#   REVIEWER_MODE           variable: "off" (the default), "suggest" or "decide"
+#                           (decide decides nothing until the owner also
+#                           turns on "Scribbles decides": tasks/decide-mode-plan.md)
 #   OWNER_EMAIL             secret: the email of the site's owner, who sees
 #                           the Owner settings on the Teacher page (turning
 #                           the sense tagger on and off); nobody when unset
@@ -68,10 +70,18 @@ set -euo pipefail
 line() { echo "$1=\"$2\""; }
 
 mode="${REVIEWER_MODE:-off}"
-if [[ "$mode" =~ ^(off|suggest)$ ]]; then
+# "decide" needs the review line's worker (WORKER_KEY) and the hosted model
+# (the Cloudflare keys): without the hosted model a writing tie would fall
+# back to a send-back that Scribbles applies by himself. Missing either, it
+# falls back to "suggest", with a warning.
+if [[ "$mode" == "decide" ]] && ! { [[ "${CLOUDFLARE_ACCOUNT_ID:-}" =~ ^[0-9a-f]{32}$ ]] && [[ "${CLOUDFLARE_AI_TOKEN:-}" =~ ^[A-Za-z0-9_-]{20,200}$ ]] && [[ "${WORKER_KEY:-}" =~ ^[A-Za-z0-9_-]{32,200}$ ]]; }; then
+  echo "::warning::REVIEWER_MODE decide needs WORKER_KEY and the Cloudflare keys; the reviewer only suggests" >&2
+  mode=suggest
+fi
+if [[ "$mode" =~ ^(off|suggest|decide)$ ]]; then
   line REVIEWER_MODE "$mode"
 else
-  echo "::warning::REVIEWER_MODE must be off or suggest; the reviewer stays off" >&2
+  echo "::warning::REVIEWER_MODE must be off, suggest or decide; the reviewer stays off" >&2
   line REVIEWER_MODE off
 fi
 

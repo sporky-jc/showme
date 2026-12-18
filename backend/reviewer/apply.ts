@@ -27,6 +27,7 @@ import { saveDecision } from "../models/sentenceWrites.js";
 import { TEST_SENTENCES } from "../config/testAccounts.js";
 import { LINE_TEST_STUDENT } from "../config/lineTestStudents.js";
 import { MAX_SEND_BACKS } from "./sendBacks.js";
+import { reviewerMode } from "./settings.js";
 import { TIP_IDS, type TipId } from "./tips.js";
 
 // At most this many decisions a run, and in any hour (counted from the
@@ -46,9 +47,7 @@ export type ApplyResult = { approved: number; sentBack: number; skipped: Record<
 
 // Whether every switch is on now, and since when (the latest change of any)
 const switchesNow = async (env: NodeJS.ProcessEnv): Promise<{ on: true; since: Date } | { on: false; stop: Stop }> => {
-  // (Read as set: "decide" joins REVIEWER_MODES with PR 4, and until then
-  // nothing runs the line in it)
-  if (env.REVIEWER_MODE !== "decide") return { on: false, stop: "mode" };
+  if (reviewerMode(env) !== "decide") return { on: false, stop: "mode" };
   let owner;
   try {
     owner = await readAutoDecide();

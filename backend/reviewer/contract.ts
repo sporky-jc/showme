@@ -15,9 +15,13 @@ export const MAX_CHARACTERS = 600;
 
 // Which reviewer runs, set by the deploy (REVIEWER_MODE, settings.ts). off:
 // nothing runs. suggest: suggestions are saved for the teacher, and nothing
-// changes for students (step 3 shows them on the Teacher page). Kept here,
-// like MAX_CHARACTERS, so the API contract can share it.
-export const REVIEWER_MODES = ["off", "suggest"] as const;
+// changes for students (step 3 shows them on the Teacher page). decide: the
+// review line runs, not the old reviewer, and Scribbles applies its plain
+// decisions, but only while the owner's "Scribbles decides" switch is on too
+// (reviewer/apply.ts, tasks/decide-mode-plan.md); with it off, decide works
+// as suggest does. Kept here, like MAX_CHARACTERS, so the API contract can
+// share it.
+export const REVIEWER_MODES = ["off", "suggest", "decide"] as const;
 export type ReviewerMode = (typeof REVIEWER_MODES)[number];
 
 // approve: ready for the gallery. redo: send back with a tip. unsure: leave

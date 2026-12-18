@@ -507,6 +507,9 @@ export const ReviewerStatus = z.object({
   mode: z.enum(REVIEWER_MODES),
   paused: z.boolean(),
   pausedAt: z.iso.datetime().optional(),
+  // In "decide": whether the owner's "Scribbles decides" switch is on, so
+  // the panel only says he's deciding when he is (reviewer/apply.ts)
+  deciding: z.boolean().optional(),
   // Which suggestions the cards show now, and the deploy's default
   suggestionsFrom: z.enum(SUGGESTION_SOURCES).optional(),
   suggestionsDefault: z.enum(SUGGESTION_SOURCES).optional(),

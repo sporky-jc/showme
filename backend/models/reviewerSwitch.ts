@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { SUGGESTION_SOURCES } from "../reviewer/contract.js";
+import { reviewerMode } from "../reviewer/settings.js";
 
 // The Teacher page's off switch for Scribbles, the scheduled reviewer
 // (reviewer/queue.ts): one document, read at the start of every run and
@@ -79,10 +80,13 @@ export const setReviewerPaused = async (paused: boolean) => {
 
 // Which suggestions the cards show now: the Teacher page's pick, or else
 // the deploy's default
+// (In "decide" the cards always show the line's: the old reviewer doesn't
+// run there, and the line is what decides)
 export const readSuggestionSource = async (env = process.env) => {
   const stored = await ReviewerSwitch.findById(SWITCH_ID, { suggestionsFrom: 1 }).lean<{ suggestionsFrom?: SuggestionSource }>();
   const fallback = defaultSuggestionSource(env);
-  return { now: stored?.suggestionsFrom ?? fallback, default: fallback };
+  const now: SuggestionSource = reviewerMode(env) === "decide" ? "line" : (stored?.suggestionsFrom ?? fallback);
+  return { now, default: fallback };
 };
 
 // A teacher picks the source on the Teacher page, or goes back to the

@@ -6,7 +6,7 @@ import { cloudflareReviewer, cloudflareSafety, cloudflareWelfare } from "./provi
 import { groqReviewer } from "./providers/groq.js";
 import { REVIEWER_MODES, type ReviewerMode } from "./contract.js";
 
-// The modes (off, suggest) are listed in contract.ts, so the API contract
+// The modes (off, suggest, decide) are listed in contract.ts, so the API contract
 // can send the mode to the Teacher page (GET /Admin/reviewer)
 export { REVIEWER_MODES, type ReviewerMode };
 
