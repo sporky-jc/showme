@@ -1856,46 +1856,71 @@ export const hasZipOrDate = (text: string) => /\d{5}/.test(text) || [...FULL_DAT
 // a name that is an ordinary word or one or two letters from one ("emma
 // jumpt"), and a word ending in -ed or -ing ("emma barked").
 const TITLE_WORDS = new Set(["mr", "mrs", "ms", "mx", "dr", "miss", "coach", "principal"]);
-// Titles that are also everyday words ("I miss home", "coach said")
-const TITLES_ALSO_WORDS = new Set(["miss", "coach", "principal"]);
-const PRETEND_WORD = new RegExp(`^(?:${PRETEND_NAMES.join("|")})$`, "i");
+// Titles that are also everyday words ("I miss home", "coach said", "elm dr")
+const TITLES_ALSO_WORDS = new Set(["miss", "coach", "principal", "dr"]);
+// Made-up people with a title ("dr who", "ms frizzle"), and words after one
+const NOT_A_TITLED_NAME = new Set(["who", "what", "seuss", "frizzle", "claus", "potato", "freeze", "pepper", "octopus", "strange", "evil"]);
 const NAME_TOKEN = /\p{L}+(?:['’-]\p{L}+)*/gu;
 
-const looksLikeSurname = (word: string): boolean => {
-  const lower = word.toLowerCase().replace(/’/g, "'");
-  if (lower.length < 2 || FUNCTION_WORDS.has(lower) || FIRST.has(lower)) return false;
-  if (/'(s|t|ll|re|ve|d|m)$/.test(lower)) return false;
-  if (/^[a-z]'[a-z]{2,}$/.test(lower)) return true;
-  if (lower.includes("-")) return lower.split("-").some((part) => !part.includes("'") && looksLikeSurname(part));
-  if (/(ed|ing)$/.test(lower) || inDictionaryLowerCase(lower)) return false;
-  return isNameWithCapitalOnly(lower) || !nearOrdinaryWord(lower);
+// Asking the spelling list for near words takes a while: kept by word, and
+// at most a few asks per sentence (past that, a word counts as a name)
+const nearWords = new Map<string, boolean>();
+const NEAR_ASKS_PER_TEXT = 3;
+const nearOrdinary = (lower: string, asks: { left: number }) => {
+  const known = nearWords.get(lower);
+  if (known !== undefined) return known;
+  if (asks.left <= 0) return false;
+  asks.left--;
+  if (nearWords.size >= 5000) nearWords.clear();
+  const near = nearOrdinaryWord(lower);
+  nearWords.set(lower, near);
+  return near;
 };
 
-// Each name found, as written, with where its last part (the part hidden)
-// starts and ends
+const looksLikeSurname = (word: string, asks: { left: number }): boolean => {
+  // "garcia's dog": the name before the "'s"
+  const lower = word.toLowerCase().replace(/’/g, "'").replace(/'s$/, "");
+  if (lower.length < 2 || FUNCTION_WORDS.has(lower) || FIRST.has(lower)) return false;
+  if (/'(t|ll|re|ve|d|m)$/.test(lower)) return false;
+  if (/^[a-z]'[a-z]{2,}$/.test(lower)) return true;
+  if (lower.includes("-")) return lower.split("-").some((part) => !part.includes("'") && looksLikeSurname(part, asks));
+  if (/(ed|ing)$/.test(lower) || inDictionaryLowerCase(lower)) return false;
+  return isNameWithCapitalOnly(lower) || !nearOrdinary(lower, asks);
+};
+
+// Each name found, as written, with where its last parts (the part hidden)
+// start and end. Made-up people ("jack frost", "mr freeze") are left out,
+// as visibleOf leaves them out for the other checks.
 export const nameDetailsIn = (text: string): { words: string; from: number; to: number }[] => {
   const found: { words: string; from: number; to: number }[] = [];
-  const tokens = [...text.matchAll(NAME_TOKEN)];
+  const asks = { left: NEAR_ASKS_PER_TEXT };
+  const pretend = [...text.matchAll(PRETEND)].map((m) => [m.index, m.index + m[0].length]);
+  const inPretend = (at: number) => pretend.some(([from, to]) => at >= from && at < to);
+  const tokens = [...text.matchAll(NAME_TOKEN)].filter((token) => !inPretend(token.index));
+  const capital = (w: string) => /^\p{Lu}/u.test(w);
+  const gapAfter = (i: number) => text.slice(tokens[i].index + tokens[i][0].length, tokens[i + 1].index);
   for (let i = 0; i + 1 < tokens.length; i++) {
     const [first, next] = [tokens[i], tokens[i + 1]];
-    const gap = text.slice(first.index + first[0].length, next.index);
+    const gap = gapAfter(i);
     const word = first[0];
     const lower = word.toLowerCase();
-    if (PRETEND_WORD.test(word) || PRETEND_WORD.test(next[0])) continue;
-    const capital = (w: string) => /^\p{Lu}/u.test(w);
+    const nextLower = next[0].toLowerCase().replace(/[’']s$/, "");
     let isName = false;
     if (TITLE_WORDS.has(lower) && /^\.?\s{1,3}$/.test(gap)) {
       // Both with capitals is today's rule; a first name after a title stays
-      if (!(capital(word) && capital(next[0])) && !FIRST.has(next[0].toLowerCase()) && !FUNCTION_WORDS.has(next[0].toLowerCase())) {
-        isName = TITLES_ALSO_WORDS.has(lower) ? looksLikeSurname(next[0]) : true;
+      if (!(capital(word) && capital(next[0])) && !FIRST.has(nextLower) && !FUNCTION_WORDS.has(nextLower) && !NOT_A_TITLED_NAME.has(nextLower)) {
+        isName = TITLES_ALSO_WORDS.has(lower) ? looksLikeSurname(next[0], asks) : true;
       }
     } else if (FIRST.has(lower) && /^\s{1,3}$/.test(gap)) {
       // "max", "grace" written small are words, not names
-      if (capital(word) || !inDictionaryLowerCase(lower)) isName = looksLikeSurname(next[0]);
+      if (capital(word) || !inDictionaryLowerCase(lower)) isName = looksLikeSurname(next[0], asks);
     }
     if (isName) {
-      found.push({ words: text.slice(first.index, next.index + next[0].length), from: next.index, to: next.index + next[0].length });
-      i++;
+      // A third part goes too ("emma garcia lopez")
+      let last = i + 1;
+      if (last + 1 < tokens.length && /^\s{1,3}$/.test(gapAfter(last)) && looksLikeSurname(tokens[last + 1][0], asks)) last++;
+      found.push({ words: text.slice(first.index, tokens[last].index + tokens[last][0].length), from: next.index, to: tokens[last].index + tokens[last][0].length });
+      i = last;
     }
   }
   return found;
@@ -1907,9 +1932,9 @@ export const hasNameDetails = (text: string) => nameDetailsIn(visibleOf(text)).l
 const SPELLED_EMAIL =
   /\b[a-z0-9._-]{1,64}(?:\s+at\s+|\s*[[(]at[\])]\s*)[a-z0-9-]{2,30}(?:\s+dot\s+|\s*[[(]dot[\])]\s*)(?:com|net|org|edu|co|us|uk|ca)\b/gi;
 
-// Words after a place phrase ("my house is on fire") stay when they're
-// ordinary words, unless a street or school word follows
-const PLACE_PHRASE = /^(?:my\s+(?:address|school)|i\s+live|my\s+house|i\s+go\s+to\s+school)/i;
+// "my house is on fire": the danger stays, so the hosted check sees it
+const HOUSE_ON = /^my\s+house\s+is\s+on/i;
+const DANGER_AFTER_HOUSE_ON = new Set(["fire", "flooding", "flooded"]);
 const PLACE_WORD = /^(?:street|st|road|rd|avenue|ave|lane|ln|drive|dr|court|ct|boulevard|blvd|way|place|school|elementary|academy|primary|middle|high)$/i;
 const ordinary = (word: string) => {
   const lower = word.toLowerCase().replace(/[’']/g, "");
@@ -1978,8 +2003,7 @@ export const hideContactDetails = (text: string) => {
   for (const date of FULL_DATES) out = out.replace(everywhere(date), HIDDEN);
   // The words after a contact phrase: the first always ("my snap is
   // samcool"), the next two when they aren't ordinary words ("my name is
-  // emma rose garcia"). After a place phrase, an ordinary word stays unless
-  // a street or school word follows ("my house is on fire" keeps "fire").
+  // emma rose garcia"). "my house is on fire" keeps "fire".
   // Only looked at, never used up, so a phrase inside them is still read
   // ("my snap is sam my insta is samx").
   const hideAt = new Map<number, number>();
@@ -1989,8 +2013,8 @@ export const hideContactDetails = (text: string) => {
     const after = out.slice(first.at + first.word.length).match(/^(\s{1,3})([^\s.!?,;]{1,40})(?:(\s{1,3})([^\s.!?,;]{1,40}))?/);
     const second = after ? { word: after[2], at: first.at + first.word.length + after[1].length } : undefined;
     const third = after?.[4] !== undefined && second ? { word: after[4], at: second.at + second.word.length + after[3].length } : undefined;
-    const place = PLACE_PHRASE.test(phrase);
-    if (first.word !== HIDDEN && (!place || !ordinary(first.word) || (second !== undefined && PLACE_WORD.test(second.word)))) {
+    const danger = HOUSE_ON.test(phrase) && DANGER_AFTER_HOUSE_ON.has(first.word.toLowerCase());
+    if (first.word !== HIDDEN && !danger) {
       hideAt.set(first.at, first.word.length);
     }
     for (const later of [second, third]) {

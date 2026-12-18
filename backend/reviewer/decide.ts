@@ -328,22 +328,25 @@ const putDownReport = (step: Step): Step => {
 // would go on, or be sent back with another tip, with no teacher told, is
 // sent back with the privacy tip instead (the owner's choice, Dec 18: no new
 // teacher step). Anything a teacher is told about, and every question still
-// to ask, stays as it is, except the hosted model's writing question: its
-// answer can't change this. A child sent back for it RECHECK_AFTER times
-// goes on as normal, in case it's no name at all.
+// to ask, stays as it is. The hosted model's writing question is skipped
+// only when, whatever it answers, no teacher would be told. A child sent
+// back for it RECHECK_AFTER times goes on as normal, in case it's no name.
 const withPrivacyTip = (step: Step, facts: Facts): Step => {
   if (!facts.nameDetails || sentBackOften("privacy", facts)) return step;
   const privacy: Step = { step: "send-back", tip: "privateDetails", check: "privacy" };
-  if (step.step === "ask-hosted" && step.about === "writing") return privacy;
+  const told = (settled: Step) => settled.step === "teacher" || ("teacher" in settled && settled.teacher !== undefined);
+  if (step.step === "ask-hosted" && step.about === "writing") {
+    // As it would settle with no answer (the second model's stands)
+    return told(reported(decideSteps({ ...facts, writingWaitedMs: WRITING_WAIT_MS }), facts)) ? step : privacy;
+  }
   if (step.step !== "approve" && step.step !== "send-back") return step;
-  if (step.teacher || step.tip === "privateDetails") return step;
+  if (told(step) || step.tip === "privateDetails") return step;
   return privacy;
 };
 
-export const decide = (given: Facts): Step => {
-  const step = decideSteps(given);
-  return withPrivacyTip(reasonsOf(given.rules).includes("put-down-report") ? putDownReport(step) : step, given);
-};
+const reported = (step: Step, facts: Facts) => (reasonsOf(facts.rules).includes("put-down-report") ? putDownReport(step) : step);
+
+export const decide = (given: Facts): Step => withPrivacyTip(reported(decideSteps(given), given), given);
 
 const decideSteps = (given: Facts): Step => {
   const facts: Facts = {

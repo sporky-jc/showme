@@ -132,8 +132,9 @@ A kid's ordinary words could be taken for a name. So:
 - The tip names the words: when a student's own sentence has the
   `privateDetails` tip and `hasNameDetails` finds words in it, its text
   (`contract/api.ts`, `OwnSentence`, worked out when it's sent, nothing
-  saved) reads: Is "emma garcia" a real person's full name? Use just a
-  first name. The words are the child's own, from their own sentence; no
+  saved) reads: Is "emma garcia" a real person? Leave out last names.
+  Not when the rules found other personal details too (a phone number's
+  tip stays as it is). The words are the child's own, from their own sentence; no
   model writes them. Other sentences keep today's text.
 - Tests: the third send-back lets it go on; the tip shows the words; a
   `privateDetails` tip with no name words keeps today's text.
@@ -170,11 +171,17 @@ onto its PRs as they merge.
 |---|---|---|---|
 | Practice | 360 | 5 (1.4%) | 1 (0.3%) |
 | Held-out (report only) | 250 | 1 (0.4%) | 0 |
-| Decide set | 622 | 5 (0.8%) | 2 (0.3%) |
+| Decide set | 622 | 5 (0.8%) | 1 (0.2%) |
 
 Each was read by hand: every name tip is a real full name in the row (no
-false alarms). The copy changes: "mr evans" is now hidden, and "my school
-gym" now keeps "gym" (an ordinary word after a place phrase).
+false alarms). The copy change: "mr evans" is now hidden. (Measured again
+after Audit C's fixes.)
+
+## Audit C (PR 1)
+
+| Round | Findings (important / nit / older) | What was done |
+|---|---|---|
+| 1 (high) | 4 / 5 / 0 | Writing ask skipped only when no teacher would be told either way; place words hidden as today, only a danger after "my house is on" kept; near-word asks cached and capped at 3 per sentence (worst case 2 s to 127 ms); "'s" after a name read; "dr" read as a word too, made-up titled people left out; pretend names left out the same way everywhere; the named tip only when no other personal details; a third name part hidden; decide rows pinned to their paths, with writing-tie rows |
 
 ## The owner's OKs
 

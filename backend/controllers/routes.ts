@@ -32,7 +32,7 @@ import { gallerySentences, newestFirst } from "../models/gallery.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
 import type { Reason, Verdict } from "../reviewer/contract.js";
 import { withinSendBacks } from "../reviewer/sendBacks.js";
-import { nameDetailsIn } from "../reviewer/rules.js";
+import { hasPersonalDetails, nameDetailsIn } from "../reviewer/rules.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
@@ -55,7 +55,9 @@ import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 // name can see why (the owner's choice, Dec 18). The words are the child's
 // own, from their own sentence; nothing is saved.
 const withNamedTip = (sentence: OwnSentence) => {
-  if (sentence.tip?.id !== "privateDetails") return sentence;
+  // (Not when the rules found other personal details: a phone number's
+  // tip stays as it is)
+  if (sentence.tip?.id !== "privateDetails" || hasPersonalDetails(sentence.show)) return sentence;
   const name = nameDetailsIn(sentence.show)[0];
   return name ? { ...sentence, tip: { id: sentence.tip.id, text: `Is "${name.words}" a real person? Leave out last names.` } } : sentence;
 };

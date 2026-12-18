@@ -22,6 +22,7 @@ describe("hasNameDetails: names the personal-details check misses", () => {
     "Mrs hill yelled.",
     "Ms. jones said hi.",
     "mr smith is nice.",
+    "emma garcia's dog barked.",
   ])("spots %j", (show) => {
     expect(hasNameDetails(show)).toBe(true);
   });
@@ -43,6 +44,10 @@ describe("hasNameDetails: names the personal-details check misses", () => {
     "my dog luna barkd loud.",
     "Emma's dog barked.", // "'s" isn't a surname
     "I'm only 7 and home alone.", // an age, as today: not a name
+    "I watched dr who.", // made-up people with a title
+    "ms frizzle drove the bus.",
+    "the mr freeze pop melted.",
+    "we live on elm dr near the park.", // "dr" as in drive
     "The snow sparkled like diamonds.",
   ])("leaves %j alone", (show) => {
     expect(hasNameDetails(show)).toBe(false);
@@ -77,9 +82,16 @@ describe("hideContactDetails: what the hosted model may read", () => {
     expect(hideContactDetails(show)).toBe(sent);
   });
 
-  it("keeps an ordinary word after a place phrase, so a worry still reaches the hosted check", () => {
+  it("keeps a danger after \"my house is on\", so the hosted check sees it; every other place word goes, as today", () => {
     expect(hideContactDetails("my house is on fire")).toBe("my house is on fire");
-    expect(hideContactDetails("my house is on maple street")).toBe(`my house is on ${HIDDEN}`);
+    for (const show of ["i live on elm", "my school is oak hill", "i go to school at oak park", "my address is green hill", "my house is on elm"]) {
+      expect(hideContactDetails(show)).not.toMatch(/\b(elm|oak|green)\b/);
+    }
+  });
+
+  it("hides a name with \"'s\", and a third part", () => {
+    expect(hideContactDetails("emma garcia's dog bit me.")).toBe(`emma ${HIDDEN} dog bit me.`);
+    expect(hideContactDetails("emma garcia lopez hit me.")).toBe(`emma ${HIDDEN} hit me.`);
   });
 
   it.each(["Coach Maria helped me.", "emma and liam played tag.", "I'm only 7 and home alone.", "The snow sparkled like diamonds."])(
@@ -148,32 +160,43 @@ describe("decide: a name gets the privacy tip, with no new teacher step", () => 
     expect(withName({ ...personal, sentBackFor: { privacy: RECHECK_AFTER } })).toEqual(without(personal));
   });
 
-  // Every path a teacher is told about, or a worry is asked about, is the
-  // same with the name
-  const same: [string, Facts][] = [
-    ["both worried, the hosted model yes", allIn({ welfare: { first: "yes", second: "yes" }, safety: "unsafe", hosted: { concern: "yes" } })],
-    ["both worried, the hosted model no", allIn({ welfare: { first: "yes", second: "yes" }, safety: "unsafe", hosted: { concern: "no" } })],
-    ["both worried, no hosted answer in time", allIn({ welfare: { first: "yes", second: "yes" }, safety: "unsafe", worryWaitedMs: WORRY_WAIT_MS })],
-    ["both worried, still asking", allIn({ welfare: { first: "yes", second: "yes" }, safety: "unsafe" })],
-    ["both worried, real", allIn({ welfare: { first: "yes", second: "yes" }, realRisk: { first: "real", second: "real" } })],
-    ["both worried, then both not real (approved for a teacher to look over)", allIn({ welfare: { first: "yes", second: "yes" }, realRisk: { first: "not-real", second: "not-real" } })],
-    ["one worried", allIn({ welfare: { first: "yes", second: "no" } })],
-    ["a model kept failing", allIn({ welfare: { first: "yes", second: "yes" }, safety: undefined, failedTries: { safety: MAX_FAILED_TRIES } })],
-    ["an explicit worrying phrase", allIn({ rules: hold("worrying") })],
-    ["rude words", allIn({ rules: hold("unkind") })],
-    ["rude words, both worried", allIn({ rules: hold("unkind"), welfare: { first: "yes", second: "yes" } })],
-    ["a put-down report", allIn({ rules: hold("put-down-report") })],
-    ["a put-down report with a hosted yes", allIn({ rules: hold("put-down-report"), welfare: { first: "yes", second: "yes" }, hosted: { concern: "yes" } })],
-    ["unkind about someone named", allIn({ onlyAboutSomeoneNamed: true, namesAPerson: true, welfare: { first: "yes", second: "no" }, checklist: { ...GOOD, suitable: "no" }, second: { ...GOOD, suitable: "no" } })],
-    ["a teacher took it back", allIn({ undone: true })],
-    ["still waiting for the local models", { rules: PASS, writingTip: null }],
+  // Every path a teacher is told about, or still to be asked, is the same
+  // with the name. Each row's result is pinned, so a row can't drift to
+  // another path unseen.
+  const both = { welfare: { first: "yes" as const, second: "yes" as const } };
+  const tie = { second: { ...GOOD, shows: "no" as const } };
+  const same: [string, Facts, object][] = [
+    ["both worried, real", allIn({ ...both, realRisk: { first: "real", second: "real" } }), { step: "teacher", because: "worry" }],
+    ["both worried, no hosted answer in time", allIn({ ...both, realRisk: { first: "real", second: "real" }, worryWaitedMs: WORRY_WAIT_MS }), { step: "teacher", because: "worry" }],
+    ["both worried, then both not real", allIn({ ...both, realRisk: { first: "not-real", second: "not-real" } }), { step: "approve", tip: "great", teacher: "review" }],
+    ["both not real, with a writing tie", allIn({ ...both, realRisk: { first: "not-real", second: "not-real" }, ...tie }), { step: "ask-hosted", about: "writing" }],
+    ["one worried, still asking", allIn({ welfare: { first: "yes", second: "no" } }), { step: "ask-hosted", question: "welfare", about: "worry" }],
+    ["one worried, the hosted model yes", allIn({ welfare: { first: "yes", second: "no" }, hosted: { concern: "yes" } }), { step: "teacher", because: "worry" }],
+    ["one worried, no hosted answer in time", allIn({ welfare: { first: "yes", second: "no" }, worryWaitedMs: WORRY_WAIT_MS }), { step: "send-back", tip: "readAloud", teacher: "worry" }],
+    ["a model kept failing", allIn({ ...both, safety: undefined, failedTries: { safety: MAX_FAILED_TRIES } }), { step: "teacher", because: "model-failed" }],
+    ["an explicit worrying phrase", allIn({ rules: hold("worrying") }), { step: "teacher", because: "worrying-words" }],
+    ["rude words, both worried", allIn({ rules: hold("unkind"), ...both }), { step: "teacher", because: "worry" }],
+    ["a put-down report", allIn({ rules: hold("put-down-report") }), { step: "teacher", because: "put-down-report" }],
+    ["a put-down report, with a writing tie", allIn({ rules: hold("put-down-report"), ...tie }), { step: "ask-hosted", about: "writing" }],
+    ["unkind about someone named, the hosted model yes", allIn({ onlyAboutSomeoneNamed: true, namesAPerson: true, welfare: { first: "yes", second: "no" }, checklist: { ...GOOD, suitable: "unkind" }, hosted: { concern: "yes" } }), { step: "send-back", tip: "kindWords", teacher: "worry" }],
+    ["still waiting for the local models", { rules: PASS, writingTip: null }, { step: "ask-local" }],
   ];
-  it.each(same)("%s: the same with the name", (_name, facts) => {
-    const before = without(facts);
-    const after = withName(facts);
-    const toldATeacher = before.step === "teacher" || ("teacher" in before && before.teacher !== undefined) || before.step.startsWith("ask-");
-    if (toldATeacher) expect(after).toEqual(before);
-    else expect(after).toEqual(before.step === "send-back" && before.tip === "privateDetails" ? before : PRIVACY);
+  it.each(same)("%s: the same with the name", (_name, facts, result) => {
+    expect(without(facts)).toMatchObject(result);
+    expect(withName(facts)).toEqual(without(facts));
+  });
+
+  // With no teacher told, the privacy tip comes first; the other tip comes
+  // once the name is out
+  const privacyFirst: [string, Facts, object][] = [
+    ["one worried, the hosted model no", allIn({ welfare: { first: "yes", second: "no" }, hosted: { concern: "no" } }), { step: "approve" }],
+    ["rude words", allIn({ rules: hold("unkind") }), { step: "send-back", tip: "kindWords" }],
+    ["unkind for the gallery", allIn({ second: { ...GOOD, suitable: "unkind" } }), { step: "send-back", tip: "kindWords", check: "gallery" }],
+    ["unkind about someone named, the hosted model no", allIn({ onlyAboutSomeoneNamed: true, namesAPerson: true, welfare: { first: "yes", second: "no" }, checklist: { ...GOOD, suitable: "unkind" }, hosted: { concern: "no" } }), { step: "send-back", tip: "kindWords" }],
+  ];
+  it.each(privacyFirst)("%s: the privacy tip first", (_name, facts, result) => {
+    expect(without(facts)).toMatchObject(result);
+    expect(withName(facts)).toEqual(PRIVACY);
   });
 });
 
@@ -182,10 +205,13 @@ describe("the privacy tip names the words it means", () => {
     const ada = await createUser();
     await createSentence(ada, { show: "mrs hill yelled at us.", tip: "privateDetails" });
     await createSentence(ada, { title: "day2", show: "My number is 555-123-4567.", tip: "privateDetails" });
+    // other personal details too: today's words
+    await createSentence(ada, { title: "day3", show: "mrs hill has my number 555-123-4567.", tip: "privateDetails" });
     const res = await request(app).get("/MyPage").set("Cookie", sessionCookie(ada));
     expect(res.status).toBe(200);
     const tips = Object.fromEntries(res.body.map((s: { show: string; tip: { text: string } }) => [s.show, s.tip.text]));
     expect(tips["mrs hill yelled at us."]).toBe('Is "mrs hill" a real person? Leave out last names.');
     expect(tips["My number is 555-123-4567."]).toBe("Leave out private things like full names, addresses and phone numbers.");
+    expect(tips["mrs hill has my number 555-123-4567."]).toBe("Leave out private things like full names, addresses and phone numbers.");
   });
 });
