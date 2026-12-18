@@ -487,9 +487,22 @@ export const DecisionsQuery = z
     before: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z_[0-9a-f]{24}$/, { error: "before must be a decision's date and id" })
+      // (a date that matches the shape but can't be, like month 13, or Feb 30)
+      .refine(
+        (value) => {
+          const date = value.slice(0, value.indexOf("_"));
+          const time = Date.parse(date);
+          return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 19) === date.slice(0, 19);
+        },
+        { error: "before must be a decision's date and id" }
+      )
       .optional(),
   })
-  .strict();
+  .strict()
+  // Paging is only offered for Scribbles' own list
+  .refine((query) => query.before === undefined || query.by === "scribbles", {
+    error: "before needs by=scribbles",
+  });
 export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisions });
 export const ReviewTips = z.array(ReviewTip);
 

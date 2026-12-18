@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { InternalAxiosRequestConfig } from "axios";
 import RecentDecisions from "./RecentDecisions";
 import { renderWithApp } from "../test/testUtils";
@@ -99,6 +99,92 @@ describe("Recent decisions, with Scribbles' own", () => {
     // the first of the new ones
     expect(screen.queryByRole("button", { name: "Show older" })).not.toBeInTheDocument();
     expect(within(within(list).getAllByRole("listitem")[50]).getByRole("button")).toHaveFocus();
+  });
+
+  it("says when he hasn't decided any yet", async () => {
+    renderList((config) => ({ status: 200, data: config.params?.by === "scribbles" ? [] : [row(2, "teacher")] }));
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Only Scribbles' decisions" }));
+    expect(await screen.findByText("Scribbles hasn't decided any yet.")).toBeInTheDocument();
+  });
+
+  it("links his tag to the undo button", async () => {
+    renderList(() => ({ status: 200, data: [row(1, "scribbles"), row(2, "teacher")] }));
+    const list = await open();
+    const [his, theirs] = within(list).getAllByRole("button");
+    expect(his).toHaveAccessibleDescription("Scribbles decided");
+    expect(theirs).not.toHaveAccessibleDescription("Scribbles decided");
+  });
+
+  it("an undo in his list takes that one out and keeps the older ones shown", async () => {
+    const page = Array.from({ length: 50 }, (_, i) => row(i, "scribbles"));
+    const { gets } = renderList((config) =>
+      config.method === "patch"
+        ? { status: 200, data: { queue: [], decisions: [] } }
+        : { status: 200, data: config.params?.before ? [row(50, "scribbles")] : page }
+    );
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Only Scribbles' decisions" }));
+    await screen.findByRole("list", { name: "Scribbles' decisions" });
+    fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
+    const list = screen.getByRole("list", { name: "Scribbles' decisions" });
+    await within(list).findByText("Sentence 50 sparkled.");
+    const asked = gets().length;
+    fireEvent.click(within(list).getAllByRole("button", { name: /Take out of gallery/ })[3]);
+    await waitFor(() => expect(within(list).queryByText("Sentence 3 sparkled.")).not.toBeInTheDocument());
+    expect(within(list).getAllByRole("listitem")).toHaveLength(50);
+    expect(within(list).getByText("Sentence 50 sparkled.")).toBeInTheDocument();
+    // (taken out where it was, not asked for again)
+    expect(gets()).toHaveLength(asked);
+  });
+
+  it("Show older with none older keeps the keyboard in the list", async () => {
+    const page = Array.from({ length: 50 }, (_, i) => row(i, "scribbles"));
+    const { onSaid } = renderList((config) => ({ status: 200, data: config.params?.before ? [] : page }));
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Only Scribbles' decisions" }));
+    const list = await screen.findByRole("list", { name: "Scribbles' decisions" });
+    const older = await screen.findByRole("button", { name: "Show older" });
+    older.focus();
+    fireEvent.click(older);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Show older" })).not.toBeInTheDocument());
+    expect(onSaid).toHaveBeenLastCalledWith("There are no older ones.");
+    expect(within(within(list).getAllByRole("listitem")[49]).getByRole("button")).toHaveFocus();
+  });
+
+  it("a failed Show older says so and can be pressed again", async () => {
+    const page = Array.from({ length: 50 }, (_, i) => row(i, "scribbles"));
+    let fail = true;
+    renderList((config) => (config.params?.before ? (fail ? 500 : { status: 200, data: [row(50, "scribbles")] }) : { status: 200, data: page }));
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Only Scribbles' decisions" }));
+    await screen.findByRole("list", { name: "Scribbles' decisions" });
+    fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
+    expect(await screen.findByText("We couldn't load the older ones. Press Show older to try again.")).toBeInTheDocument();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+    expect(await screen.findByText("Sentence 50 sparkled.")).toBeInTheDocument();
+    expect(screen.queryByText(/couldn't load the older ones/)).not.toBeInTheDocument();
+  });
+
+  it("while older ones load, the other buttons wait, so the list can't be mixed up", async () => {
+    const page = Array.from({ length: 50 }, (_, i) => row(i, "scribbles"));
+    let release: (outcome: Outcome) => void = () => {};
+    renderList((config) =>
+      config.params?.before ? new Promise<Outcome>((resolve) => (release = resolve)) : { status: 200, data: page }
+    );
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Only Scribbles' decisions" }));
+    const list = await screen.findByRole("list", { name: "Scribbles' decisions" });
+    const older = await screen.findByRole("button", { name: "Show older" });
+    fireEvent.click(older);
+    await screen.findByText("Loading older ones…");
+    expect(older).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "All decisions" })).toBeDisabled();
+    for (const button of within(list).getAllByRole("button")) expect(button).toBeDisabled();
+    release({ status: 200, data: [row(50, "scribbles")] });
+    expect(await within(list).findByText("Sentence 50 sparkled.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All decisions" })).toBeEnabled();
   });
 
   it("no Show older in the whole list", async () => {

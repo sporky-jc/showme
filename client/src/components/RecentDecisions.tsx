@@ -49,6 +49,12 @@ function RecentDecisions({
   const [only, setOnly] = useState(false);
   const [more, setMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  // Why Show older last failed, if it did (its own line, so the keyboard
+  // can stay on the button and press it again)
+  const [olderFailed, setOlderFailed] = useState(false);
+  // Bumped whenever the list is asked for afresh, so an older page that
+  // arrives after the view changed is dropped, not added to the new list
+  const asked = useRef(0);
   // Say what the list now shows, once it arrives after a press on Show
   const announce = useRef(false);
   // The first of the older ones, to take the keyboard when Show older goes
@@ -75,11 +81,15 @@ function RecentDecisions({
     list.current?.querySelector<HTMLButtonElement>(`[data-decision="${id}"]`)?.focus();
   });
 
+  // While older ones load, nothing else may change the list
+  const busy = saving !== null || loadingOlder;
+
   const fetchList = () => api.fetchRecentDecisions(only ? { by: "scribbles" } : undefined);
 
   useEffect(() => {
     if (!open) return;
     let current = true;
+    asked.current += 1;
     fetchList()
       .then(({ data }) => {
         if (!current) return;
@@ -87,12 +97,14 @@ function RecentDecisions({
         setDecisions(rows ?? "failed");
         setMore(only && rows !== null && rows.length >= PAGE);
         if (announce.current && rows) {
-          announce.current = false;
           onSaid(only ? `Showing Scribbles' decisions: ${rows.length}.` : `Showing all recent decisions: ${rows.length}.`);
         }
+        announce.current = false;
       })
       .catch(() => {
-        if (current) setDecisions("failed");
+        if (!current) return;
+        announce.current = false;
+        setDecisions("failed");
       });
     return () => {
       current = false;
@@ -103,9 +115,11 @@ function RecentDecisions({
   }, [open, refresh, only]);
 
   const pick = (scribblesOnly: boolean) => {
-    if (scribblesOnly === only) return;
+    if (scribblesOnly === only || busy) return;
+    asked.current += 1;
     announce.current = true;
     setFailed(false);
+    setOlderFailed(false);
     setDecisions(null);
     setMore(false);
     setOnly(scribblesOnly);
@@ -114,32 +128,39 @@ function RecentDecisions({
   // The next page of Scribbles' decisions, after the last one shown (its
   // date and id together, so none decided in the same moment is skipped)
   async function showOlder() {
-    if (loadingOlder || !Array.isArray(decisions) || decisions.length === 0) return;
+    if (busy || !Array.isArray(decisions) || decisions.length === 0) return;
     const last = decisions[decisions.length - 1];
     if (!last.decidedAt) return;
+    const ask = asked.current;
     setLoadingOlder(true);
+    setOlderFailed(false);
     try {
       const { data } = await api.fetchRecentDecisions({ by: "scribbles", before: `${last.decidedAt}_${last._id}` });
-      setDecisions([...decisions, ...data]);
+      if (ask !== asked.current) return;
+      if (!Array.isArray(data)) throw new Error("not a list");
+      setDecisions((prev) => (Array.isArray(prev) ? [...prev, ...data] : prev));
       setMore(data.length >= PAGE);
       onSaid(data.length === 0 ? "There are no older ones." : `Showing ${data.length} more.`);
-      if (data.length < PAGE && data.length > 0) firstOlder.current = data[0]._id;
+      // The keyboard goes to the first older one; with none, or when Show
+      // older stays, it stays where it can carry on
+      if (data.length > 0 && data.length < PAGE) firstOlder.current = data[0]._id;
+      else if (data.length === 0) firstOlder.current = last._id;
     } catch {
-      setFailed("failed");
+      if (ask === asked.current) setOlderFailed(true);
+    } finally {
+      setLoadingOlder(false);
     }
-    setLoadingOlder(false);
   }
 
   async function undo(sentence: SentenceWithAuthor) {
-    if (saving) return;
+    if (busy) return;
+    asked.current += 1;
     onSaving(sentence._id);
     setFailed(false);
+    setOlderFailed(false);
     const status = sentence.approved ? "approve" : "redo";
     try {
       const { data } = await api.undoDecision(status, sentence);
-      // (The undo answers with the whole list; with only his shown, ask
-      // for his again)
-      setDecisions(only ? (await fetchList()).data : data.decisions);
       onQueue(data.queue);
       onSaid(
         status === "approve"
@@ -149,6 +170,11 @@ function RecentDecisions({
       // Its button is gone: the keyboard goes back to the list's button,
       // once the buttons are turned back on (see below)
       focusToggle.current = true;
+      // (The undo answers with the whole list; with only his shown, take the
+      // undone one out where it is, so the older ones already shown stay)
+      setDecisions((prev) =>
+        only ? (Array.isArray(prev) ? prev.filter((s) => s._id !== sentence._id) : prev) : data.decisions
+      );
     } catch (error) {
       const response = (error as AxiosError<{ message?: string; paused?: boolean }>).response;
       const pausedLine =
@@ -158,7 +184,11 @@ function RecentDecisions({
       // The latest list, so the out-of-date entry doesn't stay to fail again
       if (stale) {
         try {
-          setDecisions((await fetchList()).data);
+          const { data } = await fetchList();
+          if (Array.isArray(data)) {
+            setDecisions(data);
+            setMore(only && data.length >= PAGE);
+          }
         } catch {
           // keep the list shown
         }
@@ -182,8 +212,10 @@ function RecentDecisions({
             setOnly(false);
             setMore(false);
           }
+          asked.current += 1;
           setOpen(!open);
           setFailed(false);
+          setOlderFailed(false);
         }}
       >
         Recent decisions
@@ -191,10 +223,10 @@ function RecentDecisions({
       {open && (
         <>
           <div className="paper-review__filters" role="group" aria-label="Show">
-            <button type="button" className="paper-review__filter" aria-pressed={!only} disabled={saving !== null} onClick={() => pick(false)}>
+            <button type="button" className="paper-review__filter" aria-pressed={!only} disabled={busy} onClick={() => pick(false)}>
               All decisions
             </button>
-            <button type="button" className="paper-review__filter" aria-pressed={only} disabled={saving !== null} onClick={() => pick(true)}>
+            <button type="button" className="paper-review__filter" aria-pressed={only} disabled={busy} onClick={() => pick(true)}>
               Only Scribbles&apos; decisions
             </button>
           </div>
@@ -221,6 +253,7 @@ function RecentDecisions({
               {decisions.map((sentence) => {
                 const name = nameOf(sentence);
                 const label = sentence.approved ? "Take out of gallery" : "Undo send back";
+                const byScribbles = sentence.decidedBy === "scribbles";
                 return (
                   <li className="paper-review__card" key={sentence._id}>
                     <div className="paper-review__who">
@@ -228,7 +261,11 @@ function RecentDecisions({
                       <span className="paper-review__waited">
                         {sentence.approved ? "In the gallery" : "Sent back"}
                       </span>
-                      {sentence.decidedBy === "scribbles" && <span className="paper-review__by-scribbles">Scribbles decided</span>}
+                      {byScribbles && (
+                        <span className="paper-review__by-scribbles" id={`by-scribbles-${sentence._id}`}>
+                          Scribbles decided
+                        </span>
+                      )}
                     </div>
                     <p className="paper-review__show">{sentence.show}</p>
                     <div className="paper-review__decide">
@@ -239,7 +276,8 @@ function RecentDecisions({
                         aria-label={
                           saving === sentence._id ? `Saving: ${name}'s sentence` : `${label}: ${name}'s sentence`
                         }
-                        disabled={saving !== null}
+                        aria-describedby={byScribbles ? `by-scribbles-${sentence._id}` : undefined}
+                        disabled={busy}
                         onClick={() => undo(sentence)}
                       >
                         {saving === sentence._id ? "Saving…" : label}
@@ -250,16 +288,27 @@ function RecentDecisions({
               })}
             </ol>
           )}
-          {only && more && Array.isArray(decisions) && (
-            <button
-              type="button"
-              className="paper-btn paper-review__cancel"
-              aria-disabled={loadingOlder || undefined}
-              disabled={saving !== null}
-              onClick={showOlder}
-            >
-              {loadingOlder ? "Loading…" : "Show older"}
-            </button>
+          {only && more && Array.isArray(decisions) && decisions.length > 0 && (
+            <>
+              <p className="paper-review__waited">Showing Scribbles&apos; newest ones first. Press Show older for more.</p>
+              {olderFailed && (
+                <p className="paper-review__failed" role="alert">
+                  We couldn&apos;t load the older ones. Press Show older to try again.
+                </p>
+              )}
+              <button
+                type="button"
+                className="paper-btn paper-review__cancel"
+                aria-disabled={loadingOlder || undefined}
+                disabled={saving !== null}
+                onClick={showOlder}
+              >
+                Show older
+              </button>
+              <p className="paper-review__waited" role="status">
+                {loadingOlder ? "Loading older ones…" : ""}
+              </p>
+            </>
           )}
         </>
       )}

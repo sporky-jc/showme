@@ -5,6 +5,7 @@ import { Sentence } from "../models/sentences.js";
 import { saveDecision } from "../models/sentenceWrites.js";
 import { RECENT_DECISIONS } from "../controllers/routes.js";
 import { TEST_ACCOUNT_PREFIX } from "../config/testAccounts.js";
+import { REMOVED_KID_ID } from "../models/removedKid.js";
 import { asReviewed, createAdmin, createSentence, createUser, sessionCookie } from "./helpers.js";
 
 // Decide mode, PR 5 (tasks/decide-mode-plan.md): teachers see which recent
@@ -75,7 +76,19 @@ describe("GET /Admin/decisions and who decided", () => {
     expect([...seen].sort()).toEqual(made.map((s) => String(s._id)).sort());
   });
 
-  it.each([["?by=teacher"], ["?by=everyone"], ["?before=yesterday"], ["?before=2026-12-18T10:00:00.000Z_nope"]])(
+  it.each([
+    ["?by=teacher"],
+    ["?by=everyone"],
+    ["?by=scribbles&by=scribbles"],
+    ["?by[$ne]=x"],
+    ["?before=yesterday"],
+    ["?by=scribbles&before=2026-12-18T10:00:00.000Z_nope"],
+    // (the right shape, but no such day)
+    [`?by=scribbles&before=${encodeURIComponent(`2026-13-45T10:00:00.000Z_${"a".repeat(24)}`)}`],
+    [`?by=scribbles&before=${encodeURIComponent(`2026-02-30T10:00:00.000Z_${"a".repeat(24)}`)}`],
+    // (paging is only for his list)
+    [`?before=${encodeURIComponent(`2026-12-18T10:00:00.000Z_${"a".repeat(24)}`)}`],
+  ])(
     "refuses %s",
     async (query) => {
       const admin = await createAdmin();
@@ -93,6 +106,18 @@ describe("GET /Admin/decisions and who decided", () => {
     expect(res.body.map((d: { _id: string }) => d._id)).toEqual([String(mine._id)]);
   });
 
+  it("a real admin sees no test kid's, nor the removed kids' stand-in, with the filter", async () => {
+    const admin = await createAdmin();
+    const real = (await createUser()) as never;
+    const testKid = (await createUser({ id: `${TEST_ACCOUNT_PREFIX}kid2`, email: "testkid2@example.com" })) as never;
+    const shown = await decided(real, "scribbles", new Date());
+    await decided(testKid, "scribbles", new Date());
+    const gone = await decided(real, "scribbles", new Date());
+    await Sentence.updateOne({ _id: gone._id }, { $set: { GID: REMOVED_KID_ID } });
+    const res = await decisions(admin, "?by=scribbles");
+    expect(res.body.map((d: { _id: string }) => d._id)).toEqual([String(shown._id)]);
+  });
+
   it("an undo still answers with the whole list", async () => {
     const admin = await createAdmin();
     const writer = (await createUser()) as never;
@@ -104,5 +129,7 @@ describe("GET /Admin/decisions and who decided", () => {
       .send({ status: "approve", sentence: asReviewed({ _id: s._id, createdAt: stored!.createdAt }) });
     expect(res.status).toBe(201);
     expect(Array.isArray(res.body.decisions)).toBe(true);
+    // (without the one just taken back)
+    expect(res.body.decisions.map((d: { _id: string }) => d._id)).not.toContain(String(s._id));
   });
 });
