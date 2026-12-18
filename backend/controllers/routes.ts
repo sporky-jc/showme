@@ -9,6 +9,8 @@ import {
   OwnSentence,
   OwnSentences,
   RecentDecisions,
+  DecisionsQuery,
+  type DecisionsQuery as DecisionsQueryType,
   REVIEW_STALE,
   ReviewBody,
   ReviewCounts,
@@ -657,22 +659,45 @@ export const RECENT_DECISIONS = 50;
 // decidedAt; the database puts those after every dated one, newest written
 // first among themselves. Never a sentence under the stand-in author
 // (models/removedKid.ts): it has no decision to take back.
-const recentDecisionsFor = (adminId: string | undefined) =>
-  Sentence.find(
+// With `by: "scribbles"`, only Scribbles' own decisions (decide mode,
+// tasks/decide-mode-plan.md, PR 5), newest first, with their own 50; with
+// `before` too, only those decided before it ("Show older"), paged on the
+// date and the id together, so two decided in the same moment at a page's
+// edge are both reached.
+const recentDecisionsFor = (adminId: string | undefined, { by, before }: DecisionsQueryType = {}) => {
+  const [beforeAt, beforeId] = before ? before.split("_") : [];
+  const earlier = before
+    ? {
+        $or: [
+          { decidedAt: { $lt: new Date(beforeAt) } },
+          { decidedAt: new Date(beforeAt), _id: { $lt: new Types.ObjectId(beforeId) } },
+        ],
+      }
+    : {};
+  return Sentence.find(
     {
-      $or: [{ approved: true }, { toRedo: true }],
-      GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, ...notFromRemovedKid.GID },
+      $and: [
+        { $or: [{ approved: true }, { toRedo: true }] },
+        { GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, ...notFromRemovedKid.GID } },
+        by === "scribbles" ? { decidedBy: "scribbles" } : {},
+        earlier,
+      ],
     },
     "-GID -likedBy"
   )
-    .sort({ decidedAt: -1, createdAt: -1 })
+    .sort(by === "scribbles" ? { decidedAt: -1, _id: -1 } : { decidedAt: -1, createdAt: -1 })
     .limit(RECENT_DECISIONS)
     .populate("author", "firstName lastName -_id");
+};
 
 // Route for the Teacher page's recent decisions
 export const getRecentDecisions = async (req: Request, res: Response) => {
   try {
-    answer(res, 200, RecentDecisions, await recentDecisionsFor(req.userId));
+    const query = DecisionsQuery.safeParse(req.query ?? {});
+    if (!query.success) {
+      return res.status(400).json({ message: firstProblem(query.error) });
+    }
+    answer(res, 200, RecentDecisions, await recentDecisionsFor(req.userId, query.data));
   } catch (error) {
     failed(res, error);
   }

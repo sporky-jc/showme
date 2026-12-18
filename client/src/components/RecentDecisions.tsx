@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { AxiosError } from "axios";
 import * as api from "../api";
-import type { QueueSentence, SentenceWithAuthor } from "../api/types";
+import type { QueueSentence, RecentDecision, SentenceWithAuthor } from "../api/types";
+
+// How many the server sends at a time (RECENT_DECISIONS on the server): a
+// full page of Scribbles' own means there may be older ones
+const PAGE = 50;
 
 // Some accounts have no last name. The teacher sees the whole name, as on
 // the queue's cards.
@@ -16,6 +20,10 @@ const nameOf = ({ author }: SentenceWithAuthor) =>
 // before for everyone who doesn't need it (and asks the server nothing
 // more), and it asks again each time it's opened, and after each decision
 // made above (`refresh` changes), so it never offers an out-of-date one.
+// Each decision Scribbles made by himself (decide mode,
+// tasks/decide-mode-plan.md) says "Scribbles decided", and "Only Scribbles'
+// decisions" lists his alone, with "Show older" to go back further, so a
+// teacher can check every one and take it back.
 function RecentDecisions({
   refresh,
   onQueue,
@@ -35,7 +43,17 @@ function RecentDecisions({
 }) {
   const [open, setOpen] = useState(false);
   // null while it's being asked for
-  const [decisions, setDecisions] = useState<SentenceWithAuthor[] | "failed" | null>(null);
+  const [decisions, setDecisions] = useState<RecentDecision[] | "failed" | null>(null);
+  // Only Scribbles' own decisions; whether there may be older ones of his;
+  // and whether those are being asked for
+  const [only, setOnly] = useState(false);
+  const [more, setMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  // Say what the list now shows, once it arrives after a press on Show
+  const announce = useRef(false);
+  // The first of the older ones, to take the keyboard when Show older goes
+  const firstOlder = useRef<string | null>(null);
+  const list = useRef<HTMLOListElement>(null);
   // Why the last undo didn't happen, if it didn't: it couldn't be saved, or
   // the sentence had changed or was already taken back ("stale")
   // or its writer's family is paused (the server's own line)
@@ -51,12 +69,27 @@ function RecentDecisions({
   });
 
   useEffect(() => {
+    if (!firstOlder.current) return;
+    const id = firstOlder.current;
+    firstOlder.current = null;
+    list.current?.querySelector<HTMLButtonElement>(`[data-decision="${id}"]`)?.focus();
+  });
+
+  const fetchList = () => api.fetchRecentDecisions(only ? { by: "scribbles" } : undefined);
+
+  useEffect(() => {
     if (!open) return;
     let current = true;
-    api
-      .fetchRecentDecisions()
+    fetchList()
       .then(({ data }) => {
-        if (current) setDecisions(Array.isArray(data) ? data : "failed");
+        if (!current) return;
+        const rows = Array.isArray(data) ? data : null;
+        setDecisions(rows ?? "failed");
+        setMore(only && rows !== null && rows.length >= PAGE);
+        if (announce.current && rows) {
+          announce.current = false;
+          onSaid(only ? `Showing Scribbles' decisions: ${rows.length}.` : `Showing all recent decisions: ${rows.length}.`);
+        }
       })
       .catch(() => {
         if (current) setDecisions("failed");
@@ -64,7 +97,38 @@ function RecentDecisions({
     return () => {
       current = false;
     };
-  }, [open, refresh]);
+    // (fetchList and onSaid change with every redraw; what's asked for
+    // depends only on these)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, refresh, only]);
+
+  const pick = (scribblesOnly: boolean) => {
+    if (scribblesOnly === only) return;
+    announce.current = true;
+    setFailed(false);
+    setDecisions(null);
+    setMore(false);
+    setOnly(scribblesOnly);
+  };
+
+  // The next page of Scribbles' decisions, after the last one shown (its
+  // date and id together, so none decided in the same moment is skipped)
+  async function showOlder() {
+    if (loadingOlder || !Array.isArray(decisions) || decisions.length === 0) return;
+    const last = decisions[decisions.length - 1];
+    if (!last.decidedAt) return;
+    setLoadingOlder(true);
+    try {
+      const { data } = await api.fetchRecentDecisions({ by: "scribbles", before: `${last.decidedAt}_${last._id}` });
+      setDecisions([...decisions, ...data]);
+      setMore(data.length >= PAGE);
+      onSaid(data.length === 0 ? "There are no older ones." : `Showing ${data.length} more.`);
+      if (data.length < PAGE && data.length > 0) firstOlder.current = data[0]._id;
+    } catch {
+      setFailed("failed");
+    }
+    setLoadingOlder(false);
+  }
 
   async function undo(sentence: SentenceWithAuthor) {
     if (saving) return;
@@ -73,7 +137,9 @@ function RecentDecisions({
     const status = sentence.approved ? "approve" : "redo";
     try {
       const { data } = await api.undoDecision(status, sentence);
-      setDecisions(data.decisions);
+      // (The undo answers with the whole list; with only his shown, ask
+      // for his again)
+      setDecisions(only ? (await fetchList()).data : data.decisions);
       onQueue(data.queue);
       onSaid(
         status === "approve"
@@ -92,7 +158,7 @@ function RecentDecisions({
       // The latest list, so the out-of-date entry doesn't stay to fail again
       if (stale) {
         try {
-          setDecisions((await api.fetchRecentDecisions()).data);
+          setDecisions((await fetchList()).data);
         } catch {
           // keep the list shown
         }
@@ -112,6 +178,10 @@ function RecentDecisions({
         onClick={() => {
           // Opening it shows "Loading" until the latest list arrives
           if (!open) setDecisions(null);
+          if (open) {
+            setOnly(false);
+            setMore(false);
+          }
           setOpen(!open);
           setFailed(false);
         }}
@@ -120,6 +190,14 @@ function RecentDecisions({
       </button>
       {open && (
         <>
+          <div className="paper-review__filters" role="group" aria-label="Show">
+            <button type="button" className="paper-review__filter" aria-pressed={!only} disabled={saving !== null} onClick={() => pick(false)}>
+              All decisions
+            </button>
+            <button type="button" className="paper-review__filter" aria-pressed={only} disabled={saving !== null} onClick={() => pick(true)}>
+              Only Scribbles&apos; decisions
+            </button>
+          </div>
           {failed && (
             <p className="paper-review__failed" role="alert">
               {typeof failed === "object"
@@ -137,9 +215,9 @@ function RecentDecisions({
               them again.
             </p>
           ) : decisions.length === 0 ? (
-            <p>No decisions yet.</p>
+            <p>{only ? "Scribbles hasn't decided any yet." : "No decisions yet."}</p>
           ) : (
-            <ol className="paper-review__decisions" aria-label="Recent decisions">
+            <ol ref={list} className="paper-review__decisions" aria-label={only ? "Scribbles' decisions" : "Recent decisions"}>
               {decisions.map((sentence) => {
                 const name = nameOf(sentence);
                 const label = sentence.approved ? "Take out of gallery" : "Undo send back";
@@ -150,11 +228,13 @@ function RecentDecisions({
                       <span className="paper-review__waited">
                         {sentence.approved ? "In the gallery" : "Sent back"}
                       </span>
+                      {sentence.decidedBy === "scribbles" && <span className="paper-review__by-scribbles">Scribbles decided</span>}
                     </div>
                     <p className="paper-review__show">{sentence.show}</p>
                     <div className="paper-review__decide">
                       <button
                         type="button"
+                        data-decision={sentence._id}
                         className="paper-btn paper-review__cancel"
                         aria-label={
                           saving === sentence._id ? `Saving: ${name}'s sentence` : `${label}: ${name}'s sentence`
@@ -169,6 +249,17 @@ function RecentDecisions({
                 );
               })}
             </ol>
+          )}
+          {only && more && Array.isArray(decisions) && (
+            <button
+              type="button"
+              className="paper-btn paper-review__cancel"
+              aria-disabled={loadingOlder || undefined}
+              disabled={saving !== null}
+              onClick={showOlder}
+            >
+              {loadingOlder ? "Loading…" : "Show older"}
+            </button>
           )}
         </>
       )}

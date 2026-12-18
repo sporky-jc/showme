@@ -468,7 +468,28 @@ export const ReviewQueue = z.array(QueueSentence);
 // recently, newest decision first, so one can be taken back (approved and
 // toRedo say which decision it was). PATCH /Admin/undo answers with the
 // queue and this list as they are after the undo.
-export const RecentDecisions = z.array(SentenceWithAuthor);
+// A recent decision on the Teacher page: also who made it (a teacher, or
+// Scribbles in decide mode: tasks/decide-mode-plan.md, PR 5; none on older
+// ones, a teacher's) and when, for "Show older". Teachers only: never in an
+// answer kids get.
+export const RecentDecision = SentenceWithAuthor.extend({
+  decidedBy: z.enum(["teacher", "scribbles"]).optional(),
+  decidedAt: z.string().optional(),
+});
+export const RecentDecisions = z.array(RecentDecision);
+
+// GET /Admin/decisions: only Scribbles' decisions (by=scribbles), and only
+// those decided before a point (before=<decidedAt>_<id>, the last one shown),
+// for "Show older". Both are optional; a value of another shape is refused.
+export const DecisionsQuery = z
+  .object({
+    by: z.literal("scribbles", { error: "by must be scribbles" }).optional(),
+    before: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z_[0-9a-f]{24}$/, { error: "before must be a decision's date and id" })
+      .optional(),
+  })
+  .strict();
 export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisions });
 export const ReviewTips = z.array(ReviewTip);
 
@@ -686,6 +707,8 @@ export type UnpauseBody = z.input<typeof UnpauseBody>;
 export type ReviewTip = z.infer<typeof ReviewTip>;
 export type Author = z.infer<typeof Author>;
 export type SentenceWithAuthor = z.infer<typeof SentenceWithAuthor>;
+export type RecentDecision = z.infer<typeof RecentDecision>;
+export type DecisionsQuery = z.infer<typeof DecisionsQuery>;
 export type GalleryAuthor = z.infer<typeof GalleryAuthor>;
 export type GallerySentence = z.infer<typeof GallerySentence>;
 export type SenseTag = z.infer<typeof SenseTag>;

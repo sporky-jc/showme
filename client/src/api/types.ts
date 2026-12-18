@@ -54,6 +54,8 @@ export type {
   Sentence,
   SentenceLikes,
   SentenceWithAuthor,
+  RecentDecision,
+  DecisionsQuery,
   Technique,
   TellSentence,
   UndoAnswer,

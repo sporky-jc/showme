@@ -3858,6 +3858,17 @@ summary,
   color: var(--paper-muted);
 }
 
+/* Recent decisions: one Scribbles made by himself (decide mode), in words */
+.paper-review__by-scribbles {
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 2px 10px;
+  border: 1px solid var(--paper-fyi-edge);
+  border-radius: 999px;
+  background: var(--paper-fyi-bg);
+  color: var(--paper-fyi-ink);
+}
+
 .paper-review__tell {
   margin: 10px 0 2px;
   font-weight: 800;
