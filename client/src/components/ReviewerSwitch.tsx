@@ -7,15 +7,11 @@ import { modelName } from "./modelName";
 
 // Only what the contract says (backend/contract/api.ts): anything else, such
 // as a server from before this switch answering with something it isn't,
-// hides the panel
+// hides the panel. A mode this page doesn't know yet still shows it, with
+// the plain words: the pause must always be on screen while he runs.
 const isStatus = (data: unknown): data is ReviewerStatus => {
   const status = data as Partial<ReviewerStatus> | null;
-  return (
-    typeof status === "object" &&
-    status !== null &&
-    (status.mode === "off" || status.mode === "suggest") &&
-    typeof status.paused === "boolean"
-  );
+  return typeof status === "object" && status !== null && typeof status.mode === "string" && typeof status.paused === "boolean";
 };
 
 const SOURCE = { old: "Old notes", line: "New review line" } as const;
@@ -25,8 +21,9 @@ const READER = { safety: "Safety check", first: "Helper", second: "Helper", host
 // Near the top of the Teacher page: whether Scribbles (the AI reviewer,
 // backend/reviewer/) is reading new sentences, and the big red button that
 // pauses him at once, with no deploy (backend/models/reviewerSwitch.ts).
-// The pause only stops the old notes (backend/reviewer/queue.ts): the new
-// review line keeps reading, and the words here say so.
+// In "suggest" the pause only stops the old notes (backend/reviewer/queue.ts):
+// the new review line keeps reading, and the words here say so. In "decide"
+// it stops Scribbles approving and sending back (backend/reviewer/apply.ts).
 // Pausing asks first; turning him back on doesn't. His notes already on the
 // cards stay as they are: they're only suggestions, and the teacher decides.
 // With "off" (set by the deploy, as on the real site until Scribbles has
@@ -70,6 +67,11 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
   }, []);
 
   if (!status || status.mode === "off") return null;
+  // In "decide" (tasks/decide-mode-plan.md) the pause stops Scribbles
+  // approving and sending back, and the cards always show the review line's
+  // notes. He's said to be deciding only while the owner's switch is on.
+  const decide = status.mode === "decide";
+  const deciding = decide && status.deciding === true;
 
   const change = async (paused: boolean) => save(() => api.setReviewerPaused(paused), paused, (data) => (data.paused ? "Scribbles is paused." : "Scribbles is back on."));
 
@@ -115,10 +117,20 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
       aria-label="Scribbles"
     >
       <p className="paper-review__switch-state">
-        {status.paused ? (
+        {status.paused && decide ? (
+          <>
+            <strong>Scribbles: paused.</strong> He isn&apos;t approving or sending back
+            {status.pausedAt ? ` (since ${when(status.pausedAt)})` : ""}. Teachers make every choice.
+          </>
+        ) : status.paused ? (
           <>
             <strong>Scribbles: paused.</strong> He isn&apos;t writing old notes for new sentences
             {status.pausedAt ? ` (since ${when(status.pausedAt)})` : ""}. The new review line still reads them.
+          </>
+        ) : deciding ? (
+          <>
+            <strong>Scribbles: on, and deciding.</strong> He approves and sends back the easy ones. You see the rest
+            here.
           </>
         ) : (
           <>
@@ -126,7 +138,10 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
           </>
         )}
       </p>
-      {status.suggestionsFrom && (
+      {deciding && !status.paused && (
+        <p className="paper-review__owner-count">Pausing stops him approving and sending back. He keeps reading, and only suggests.</p>
+      )}
+      {!decide && status.suggestionsFrom && (
         <div className="paper-review__source">
           <span id="notes-on-cards">Notes on the cards</span>
           <div className="paper-review__segmented" role="group" aria-labelledby="notes-on-cards">
@@ -183,11 +198,18 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
       )}
       {confirming ? (
         <div className="paper-review__switch-confirm" role="group" aria-label="Pause Scribbles?">
-          <p>
-            Pause Scribbles? He stops writing old notes for new sentences until you turn him back
-            on, for every teacher. The new review line keeps reading. His notes already on the cards
-            stay.
-          </p>
+          {decide ? (
+            <p>
+              Pause Scribbles? He stops approving and sending back until you turn him back on, for every teacher. He
+              keeps reading and suggesting.
+            </p>
+          ) : (
+            <p>
+              Pause Scribbles? He stops writing old notes for new sentences until you turn him back
+              on, for every teacher. The new review line keeps reading. His notes already on the cards
+              stay.
+            </p>
+          )}
           <div className="paper-review__decide">
             <button
               type="button"

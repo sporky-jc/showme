@@ -14,6 +14,7 @@ import { keepLine } from "./reviewer/line.js";
 import { askHosted, lineTestAccount } from "./reviewer/hosted.js";
 import { watchLine, watchLogEntry } from "./reviewer/watch.js";
 import { reviewerSetup } from "./reviewer/settings.js";
+import { applyLineDecisions } from "./reviewer/apply.js";
 import { isFullTick } from "./reviewer/tick.js";
 import { tagApprovedSentences } from "./tagger/queue.js";
 import { taggerSetup } from "./tagger/settings.js";
@@ -63,7 +64,9 @@ export const apiv2 = onRequest(
 // waiting for the teacher (reviewer/queue.ts). It does nothing unless
 // REVIEWER_MODE is "suggest" and a provider is set up, and nothing while a
 // teacher has paused it from the Teacher page; and nothing it does
-// changes what students or the gallery see. Google's Cloud Scheduler runs
+// changes what students or the gallery see. In "decide" the review line does
+// the work instead, and Scribbles applies its plain decisions only while the
+// owner's "Scribbles decides" switch is on too (reviewer/apply.ts). Google's Cloud Scheduler runs
 // it (free for up to 3 schedules per billing account).
 export const reviewer = onSchedule(
   {
@@ -71,8 +74,10 @@ export const reviewer = onSchedule(
     region: "us-central1",
     memory: "256MiB",
     timeoutSeconds: 300,
-    // One run at a time
+    // One run at a time (and one request per instance: decide mode applies
+    // decisions, tasks/decide-mode-plan.md)
     maxInstances: 1,
+    concurrency: 1,
     // A missed run is simply picked up by the next one
     retryCount: 0,
   },
@@ -82,7 +87,8 @@ export const reviewer = onSchedule(
     // run, which Google Cloud Monitoring alerts on
     // (docs/scribbles-watch-alerts.md). Before anything else, so a failure
     // later in this run can't stop it. Only where the review line runs.
-    if (full && reviewerSetup().mode === "suggest" && process.env.WORKER_KEY) {
+    const lineMode = (mode: string) => mode === "suggest" || mode === "decide";
+    if (full && lineMode(reviewerSetup().mode) && process.env.WORKER_KEY) {
       try {
         const { level, message, fields } = watchLogEntry(await watchLine());
         logger[level](message, fields);
@@ -123,15 +129,27 @@ export const reviewer = onSchedule(
     const setup = reviewerSetup();
     if (setup.mode === "off") return;
     // The review line for the worker on the VM (reviewer/line.ts): only once
-    // its key is set (WORKER_KEY), and only in "suggest" mode, so it changes
-    // nothing students, teachers or the gallery see. No AI, no network.
-    if (setup.mode === "suggest" && process.env.WORKER_KEY) {
+    // its key is set (WORKER_KEY), in "suggest" or "decide". No AI, no
+    // network.
+    if (lineMode(setup.mode) && process.env.WORKER_KEY) {
       const { entered, stepped, settled, failed = 0 } = await keepLine();
       if (failed > 0) {
         // Counts only, with a field a later alert can key on
         logger.warn(`Review line: ${entered} put in line, ${stepped} stepped, ${failed} couldn't be looked at, settled ${JSON.stringify(settled)}`, { reviewLineFailed: failed });
       } else if (entered > 0 || Object.keys(settled).length > 0) {
         logger.info(`Review line: ${entered} put in line, ${stepped} stepped, settled ${JSON.stringify(settled)}`);
+      }
+      // In "decide", Scribbles applies what the line settled straight after
+      // it moves, before the hosted model (reviewer/apply.ts). It checks every
+      // switch itself, the owner's and the teachers' pause included, and
+      // logs its own counts. A fault here never stops the rest of the run.
+      if (setup.mode === "decide") {
+        try {
+          await applyLineDecisions();
+        } catch (error) {
+          const kind = error instanceof Error ? error.name : typeof error;
+          logger.warn(`Scribbles couldn't apply decisions this run (${kind})`, { scribblesApplyStopped: kind });
+        }
       }
       // What the line needs from the hosted model, within its allowance
       // (reviewer/hosted.ts): contact details hidden, worries first
@@ -150,8 +168,8 @@ export const reviewer = onSchedule(
         }
       }
     }
-    // The old reviewer, every other run too
-    if (!full) return;
+    // The old reviewer, every other run too, and only in "suggest"
+    if (!full || setup.mode !== "suggest") return;
     // No new review starts after 240 seconds (RUN_DEADLINE_MS), well inside
     // the 300 above
     const { reviewed, stopped } = await reviewWaitingSentences(setup, {

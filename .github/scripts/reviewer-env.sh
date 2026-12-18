@@ -15,7 +15,9 @@
 #                           big-helper asks (backend/reviewer/hosted.ts,
 #                           lineTestAccount); both or neither
 #   GROQ_API_KEY            secret, optional: only used with REVIEWER_USE_GROQ
-#   REVIEWER_MODE           variable: "off" (the default) or "suggest"
+#   REVIEWER_MODE           variable: "off" (the default), "suggest" or "decide"
+#                           (decide decides nothing until the owner also
+#                           turns on "Scribbles decides": tasks/decide-mode-plan.md)
 #   OWNER_EMAIL             secret: the email of the site's owner, who sees
 #                           the Owner settings on the Teacher page (turning
 #                           the sense tagger on and off); nobody when unset
@@ -68,10 +70,10 @@ set -euo pipefail
 line() { echo "$1=\"$2\""; }
 
 mode="${REVIEWER_MODE:-off}"
-if [[ "$mode" =~ ^(off|suggest)$ ]]; then
+if [[ "$mode" =~ ^(off|suggest|decide)$ ]]; then
   line REVIEWER_MODE "$mode"
 else
-  echo "::warning::REVIEWER_MODE must be off or suggest; the reviewer stays off" >&2
+  echo "::warning::REVIEWER_MODE must be off, suggest or decide; the reviewer stays off" >&2
   line REVIEWER_MODE off
 fi
 

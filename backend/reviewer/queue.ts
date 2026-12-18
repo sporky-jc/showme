@@ -110,7 +110,8 @@ export const reviewWaitingSentences = async (
     now?: () => number;
   } = {}
 ): Promise<{ reviewed: number; stopped?: StoppedBecause }> => {
-  if (setup.mode === "off") return { reviewed: 0 };
+  // Only in "suggest": in "decide" the review line does the work
+  if (setup.mode !== "suggest") return { reviewed: 0 };
   // Not set up yet: review nothing, so every sentence is reviewed once it is
   // (without the welfare check, every one would be held as worrying)
   if (setup.providers.length === 0 || !setup.safety || !setup.welfare) {

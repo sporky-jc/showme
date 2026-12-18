@@ -3,6 +3,7 @@ import { ReviewerStatus, ReviewerSwitchBody } from "../contract/api.js";
 import { readReviewerSwitch, readSuggestionSource, setReviewerPaused, setSuggestionSource } from "../models/reviewerSwitch.js";
 import { modelsInUse } from "../reviewer/line.js";
 import { reviewerMode } from "../reviewer/settings.js";
+import { readAutoDecide } from "../models/ownerSettings.js";
 import { isTestAccount } from "../config/testAccounts.js";
 import { answer } from "../utils/answer.js";
 import { failed, firstProblem } from "../utils/errors.js";
@@ -14,8 +15,10 @@ import { failed, firstProblem } from "../utils/errors.js";
 // suggestions the cards show, and the models the review line uses now
 const statusNow = async () => {
   const source = await readSuggestionSource();
+  const mode = reviewerMode();
   return {
-    mode: reviewerMode(),
+    mode,
+    ...(mode === "decide" ? { deciding: (await readAutoDecide()).state === "on" } : {}),
     ...(await readReviewerSwitch()),
     suggestionsFrom: source.now,
     suggestionsDefault: source.default,

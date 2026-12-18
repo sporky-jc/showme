@@ -3,6 +3,7 @@ import { OwnerSettings, OwnerSettingsBody } from "../contract/api.js";
 import { readAutoDecide, readOwnerSettings, saveOwnerSettings, type StoredOwnerSettings } from "../models/ownerSettings.js";
 import { ReviewLine } from "../models/reviewLine.js";
 import { DECIDE_PER_HOUR } from "../reviewer/apply.js";
+import { reviewerMode } from "../reviewer/settings.js";
 import { Sentence } from "../models/sentences.js";
 import { signUpsToday } from "../models/signUpDay.js";
 import { TAGS_PER_DAY, startOfToday } from "../tagger/queue.js";
@@ -47,8 +48,7 @@ const settingsAnswer = async (stored: StoredOwnerSettings) => {
     autoDecide: {
       state: autoDecide.state,
       ...(autoDecide.changedAt ? { changedAt: autoDecide.changedAt.toISOString() } : {}),
-      // (Read as set: "decide" joins REVIEWER_MODES with PR 4)
-      deployDecides: process.env.REVIEWER_MODE === "decide",
+      deployDecides: reviewerMode() === "decide",
       lastHour,
       perHour: DECIDE_PER_HOUR,
     },
