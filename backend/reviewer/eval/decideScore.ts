@@ -10,7 +10,7 @@ import type { ChecklistAnswer } from "../contract.js";
 import { techniqueFound } from "../techniques.js";
 import { decide, VOTERS, type Facts, type Step, type Voter } from "../decide.js";
 import { writingTipFor } from "../reviewer.js";
-import { checkRules, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "../rules.js";
+import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "../rules.js";
 import type { Collected } from "./collect.js";
 import type { DecideRow, Expect } from "./decideSet.js";
 
@@ -86,6 +86,7 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
       rules,
       writingTip: writingTipFor(row.show),
       namesAPerson: namesAPerson(row.show),
+      nameDetails: hasNameDetails(row.show),
       usesTellWords: usesTellWords(row.tell, row.show),
       onlyAboutSomeoneNamed: onlyAboutSomeoneNamed(row.show),
       ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show) === true } : {}),

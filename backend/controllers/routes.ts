@@ -32,6 +32,7 @@ import { gallerySentences, newestFirst } from "../models/gallery.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
 import type { Reason, Verdict } from "../reviewer/contract.js";
 import { withinSendBacks } from "../reviewer/sendBacks.js";
+import { nameDetailsIn } from "../reviewer/rules.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
 import Profile from "../models/profile.js";
@@ -49,6 +50,16 @@ import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
 import { failed, firstProblem, messageOf } from "../utils/errors.js";
 import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 
+// The privacy tip, for a name Scribbles found (reviewer/decide.ts,
+// nameDetails), says which words it means, so a child who wrote no real
+// name can see why (the owner's choice, Dec 18). The words are the child's
+// own, from their own sentence; nothing is saved.
+const withNamedTip = (sentence: OwnSentence) => {
+  if (sentence.tip?.id !== "privateDetails") return sentence;
+  const name = nameDetailsIn(sentence.show)[0];
+  return name ? { ...sentence, tip: { id: sentence.tip.id, text: `Is "${name.words}" a real person? Leave out last names.` } } : sentence;
+};
+
 // Route for getting the Tell Sentences. The list lives in the code
 // (public/tellList.ts), so it's sent straight from memory with no database
 // round trips.
@@ -60,7 +71,7 @@ export const getUserSentences = async (req: Request, res: Response) => {
   try {
     const userSentences = await Sentence.find({ GID: req.userId });
 
-    answer(res, 200, OwnSentences, userSentences);
+    answer(res, 200, OwnSentences.transform((list) => list.map(withNamedTip)), userSentences);
   } catch (error) {
     failed(res, error);
   }
@@ -166,7 +177,7 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
     }
     user.ownSentences.push(newSentence._id);
     await user.save();
-    answer(res, 201, OwnSentence, newSentence);
+    answer(res, 201, OwnSentence.transform(withNamedTip), newSentence);
   } catch (error) {
     // 500, not 409: the page reads 409 as "already sent for this day"
     failed(res, error);
@@ -214,7 +225,7 @@ export const editUserSentence = async (req: Request, res: Response) => {
       return res.status(404).json({ message: "Sentence not found" });
     }
 
-    answer(res, 201, OwnSentence, updateSentence);
+    answer(res, 201, OwnSentence.transform(withNamedTip), updateSentence);
   } catch (error) {
     failed(res, error);
   }
@@ -247,7 +258,7 @@ export const setSentenceLook = async (req: Request, res: Response) => {
       return res.status(404).json({ message: "Sentence not found" });
     }
 
-    answer(res, 200, OwnSentence, updated);
+    answer(res, 200, OwnSentence.transform(withNamedTip), updated);
   } catch (error) {
     failed(res, error);
   }
