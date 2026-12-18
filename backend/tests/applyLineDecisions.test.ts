@@ -328,7 +328,8 @@ describe("the limits", () => {
     expect((await stored(sentence._id))?.approved).toBe(false);
     const owner = await readAutoDecide();
     expect(owner.state).toBe("limit");
-    expect(owner.changedAt?.getTime()).toBe(at(6).getTime());
+    // (stamped when it's written, not when the run started)
+    expect(Math.abs(owner.changedAt!.getTime() - Date.now())).toBeLessThan(60_000);
   });
 
   it("the limit never turns an owner's off into limit", async () => {

@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import * as api from "../api";
 import type { OwnerSettings as Settings, OwnerSettingsBody } from "../api/types";
 import { useFeature } from "../features";
+import { when } from "./when";
 
 // The two switches
-type Flag = Exclude<keyof OwnerSettingsBody, "signUpCeiling">;
+type Flag = Exclude<keyof OwnerSettingsBody, "signUpCeiling" | "autoDecide">;
 // Anything in the panel that can be saved: a switch, or the sign-up ceiling
 type Setting = keyof OwnerSettingsBody;
 
@@ -44,6 +45,31 @@ const signUpsOf = (settings: Settings) => {
     : null;
 };
 
+// "Scribbles decides" (tasks/decide-mode-plan.md), when the server sends it
+// (an older server doesn't; then the group is left out)
+const autoDecideOf = (settings: Settings) => {
+  const auto = (settings as Partial<Settings>).autoDecide;
+  return typeof auto === "object" &&
+    auto !== null &&
+    (auto.state === "off" || auto.state === "on" || auto.state === "limit") &&
+    typeof auto.deployDecides === "boolean" &&
+    typeof auto.lastHour === "number" &&
+    typeof auto.perHour === "number"
+    ? auto
+    : null;
+};
+
+// What the screen reader hears after "Scribbles decides" changes: the same
+// state the panel shows (on but waiting where the site isn't set up for it)
+const saidOfAuto = (auto: NonNullable<ReturnType<typeof autoDecideOf>>) =>
+  auto.state === "off"
+    ? "Scribbles decides: off."
+    : auto.state === "limit"
+      ? "Scribbles decides: stopped."
+      : auto.deployDecides
+        ? "Scribbles decides: on."
+        : "Scribbles decides: waiting. He starts deciding once this site is set up for it.";
+
 // What the screen reader hears after a change
 const SAID: Record<Flag, (on: boolean) => string> = {
   senseTagger: (on) => (on ? "AI reading is on. Kids don't see its highlights yet." : "AI reading is off."),
@@ -53,7 +79,10 @@ const SAID: Record<Flag, (on: boolean) => string> = {
 
 // The Owner settings, at the bottom of the Teacher page, for the site's owner
 // only: the server answers nobody else (backend/middlewares/owner.ts), so for
-// every other teacher nothing shows. Last comes the daily ceiling on new
+// every other teacher nothing shows. First comes "Scribbles decides"
+// (tasks/decide-mode-plan.md): whether Scribbles approves and sends back the
+// easy sentences himself, where the site is set up for it. Last comes the
+// daily ceiling on new
 // sign-ups with today's count (backend/models/signUpDay.ts): the owner types
 // a new number and saves; 0 closes sign-up. Before it, two feature flags
 // (backend/models/ownerSettings.ts), for the sense tagger (backend/tagger/,
@@ -80,6 +109,12 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
   const [answers, setAnswers] = useState(0);
   const ceilingBox = useRef<HTMLInputElement>(null);
   const ceilingForm = useRef<HTMLFormElement>(null);
+  // "Let Scribbles decide again?" after a stop at the hourly limit, and
+  // where the keyboard goes once it opens or closes
+  const [sure, setSure] = useState(false);
+  const autoButton = useRef<HTMLButtonElement>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef<"keep" | "button" | null>(null);
   // The row is about family sign-up, which can be off for the whole site
   const signUpOn = useFeature("classCodes");
   // Sense highlights can be off for the whole site (see features.ts), as
@@ -119,8 +154,16 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
     if (place && ceilingForm.current?.contains(place)) place.scrollIntoView?.({ block: "nearest" });
   }, [answers]);
 
+  useLayoutEffect(() => {
+    const target = focusNext.current;
+    if (!target) return;
+    focusNext.current = null;
+    (target === "keep" ? keepButton : autoButton).current?.focus();
+  });
+
   if (!settings) return null;
   const tagger = settings.senseTagger;
+  const auto = autoDecideOf(settings);
   const highlights = settings.showAiHighlights as Settings["showAiHighlights"] | undefined;
 
   const change = async (flag: Flag, on: boolean) => {
@@ -133,6 +176,33 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
       onSaid(SAID[flag](flag === "senseTagger" ? data.senseTagger.on : (data.showAiHighlights?.on ?? on)));
     } catch {
       setFailed(flag);
+    }
+    setSaving(null);
+  };
+
+  // Let Scribbles decide, or stop him. Its time is saved with it, so only
+  // what the review line settles after this is decided by him.
+  // The button stays where it is while saving (aria-disabled, and a second
+  // press does nothing), so the keyboard keeps its place; focus moves only
+  // when the "Sure?" step closes.
+  const changeAutoDecide = async (on: boolean) => {
+    if (saving !== null) return;
+    setSaving("autoDecide");
+    setFailed(null);
+    try {
+      const { data } = await api.changeOwnerSettings({ autoDecide: on ? "on" : "off" });
+      const auto = isSettings(data) ? autoDecideOf(data) : null;
+      if (!auto) throw new Error("Unexpected answer");
+      setSettings(data as Settings);
+      onSaid(saidOfAuto(auto));
+      if (sure) {
+        setSure(false);
+        focusNext.current = "button";
+      }
+    } catch {
+      // A "Sure?" that didn't save stays open, on its safe answer
+      setFailed("autoDecide");
+      if (sure) focusNext.current = "keep";
     }
     setSaving(null);
   };
@@ -182,6 +252,95 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
       <h2 id="owner-settings" className="paper-review__owner-title">
         Owner settings
       </h2>
+
+      {auto && (
+        <div className="paper-review__owner-flag" role="group" aria-label="Scribbles decides">
+          {auto.state === "off" ? (
+            <p className="paper-review__switch-state">
+              <strong>Scribbles decides: off.</strong> Scribbles only suggests. Teachers make every choice.
+            </p>
+          ) : auto.state === "limit" ? (
+            <p className="paper-review__switch-state">
+              <strong>Scribbles decides: stopped.</strong> He reached {auto.perHour} decisions in an hour, so he
+              stopped. Check Recent decisions before you let him decide again. He can start again once he has made
+              fewer than {auto.perHour} in the last hour ({auto.lastHour} now).
+            </p>
+          ) : auto.deployDecides ? (
+            <>
+              <p className="paper-review__switch-state">
+                <strong>Scribbles decides: on{auto.changedAt ? `, since ${when(auto.changedAt)}` : ""}.</strong> He
+                approves and sends back the easy ones. Worries always wait for a teacher.
+              </p>
+              <p className="paper-review__owner-count">
+                {auto.lastHour} decisions in the last hour. He stops at {auto.perHour}.
+              </p>
+            </>
+          ) : (
+            <p className="paper-review__switch-state">
+              <strong>Scribbles decides: waiting.</strong> This site isn&apos;t set up for Scribbles to decide yet, so he
+              only suggests here. He starts deciding once it is.
+            </p>
+          )}
+          {failedNote("autoDecide")}
+          {!sure && (
+            <button
+              ref={autoButton}
+              type="button"
+              className={auto.state === "off" ? "paper-btn paper-btn--action" : "paper-btn"}
+              aria-disabled={saving !== null || undefined}
+              onClick={() => {
+                if (saving !== null) return;
+                if (auto.state === "limit") {
+                  focusNext.current = "keep";
+                  setFailed(null);
+                  setSure(true);
+                } else {
+                  changeAutoDecide(auto.state === "off");
+                }
+              }}
+            >
+              {saving === "autoDecide"
+                ? "Saving…"
+                : auto.state === "off"
+                  ? "Let Scribbles decide"
+                  : auto.state === "limit"
+                    ? "Let Scribbles decide again"
+                    : "Stop Scribbles deciding"}
+            </button>
+          )}
+          {sure && (
+            <div className="paper-review__switch-confirm" role="group" aria-label="Let Scribbles decide again?">
+              <p>
+                Let Scribbles decide again? He starts with new sentences only. Sentences waiting now stay for a
+                teacher.
+              </p>
+              <div className="paper-review__decide">
+                <button
+                  type="button"
+                  className="paper-btn"
+                  aria-disabled={saving !== null || undefined}
+                  onClick={() => changeAutoDecide(true)}
+                >
+                  {saving === "autoDecide" ? "Saving…" : "Yes, let him decide"}
+                </button>
+                <button
+                  ref={keepButton}
+                  type="button"
+                  className="paper-btn"
+                  aria-disabled={saving !== null || undefined}
+                  onClick={() => {
+                    if (saving !== null) return;
+                    focusNext.current = "button";
+                    setSure(false);
+                  }}
+                >
+                  Keep him stopped
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="paper-review__owner-flag" role="group" aria-label="AI reading">
         <p className="paper-review__switch-state">

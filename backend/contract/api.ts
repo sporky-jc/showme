@@ -162,9 +162,13 @@ export const OwnerSettingsBody = z
       .min(0, { error: "signUpCeiling must be a whole number from 0 to 500" })
       .max(500, { error: "signUpCeiling must be a whole number from 0 to 500" })
       .optional(),
+    // "Scribbles decides" (tasks/decide-mode-plan.md): the owner turns it on
+    // or off. "on" also clears the limit. Only Scribbles sets "limit".
+    autoDecide: z.enum(["on", "off"], { error: "autoDecide must be on or off" }).optional(),
   })
   .refine(
-    (body) => body.senseTagger !== undefined || body.showAiHighlights !== undefined || body.signUpCeiling !== undefined,
+    (body) =>
+      body.senseTagger !== undefined || body.showAiHighlights !== undefined || body.signUpCeiling !== undefined || body.autoDecide !== undefined,
     { error: "Say which setting to change" }
   );
 
@@ -537,6 +541,17 @@ export const OwnerSettings = z.object({
   signUps: z.object({
     today: z.number().int().nonnegative(),
     ceiling: z.number().int().min(0).max(500),
+  }),
+  // "Scribbles decides" (reviewer/apply.ts): off, on, or stopped by its
+  // hourly limit; when it last changed; whether this deploy's REVIEWER_MODE
+  // is "decide" (without it, "on" decides nothing); and how many sentences
+  // Scribbles took up in the last hour, against the most (perHour)
+  autoDecide: z.object({
+    state: z.enum(["off", "on", "limit"]),
+    changedAt: z.iso.datetime().optional(),
+    deployDecides: z.boolean(),
+    lastHour: z.number().int().nonnegative(),
+    perHour: z.number().int().positive(),
   }),
 });
 

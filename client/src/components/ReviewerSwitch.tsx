@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AxiosError } from "axios";
 import * as api from "../api";
+import { when } from "./when";
 import type { ReviewerStatus } from "../api/types";
 import { modelName } from "./modelName";
 
@@ -17,12 +18,9 @@ const isStatus = (data: unknown): data is ReviewerStatus => {
   );
 };
 
-// When Scribbles was paused, in this teacher's own words for dates
 const SOURCE = { old: "Old notes", line: "New review line" } as const;
 const READER = { safety: "Safety check", first: "Helper", second: "Helper", hosted: "Big helper" } as const;
 
-const when = (pausedAt: string) =>
-  new Date(pausedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 // Near the top of the Teacher page: whether Scribbles (the AI reviewer,
 // backend/reviewer/) is reading new sentences, and the big red button that

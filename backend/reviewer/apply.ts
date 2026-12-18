@@ -119,7 +119,9 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
     if (usedThisHour < DECIDE_PER_HOUR) return false;
     let changed;
     try {
-      changed = await stopAutoDecideAtLimit(now);
+      // (Its time is when it's written, not when the run started: so it's
+      // never earlier than an "on" the owner pressed during the run)
+      changed = await stopAutoDecideAtLimit(new Date());
     } catch (error) {
       done("limit");
       throw error;
