@@ -84,7 +84,8 @@ describe("stepping a version", () => {
     expect((await ReviewLine.findById(_id).lean())?.decidedAt).toBeInstanceOf(Date);
     const settled = await lineOf(sentence);
     expect(settled.state).toBe("decided");
-    expect(settled.decided).toEqual({ step: "approve", tip: "great" });
+    // (with the mode the run had: REVIEWER_MODE is unset here)
+    expect(settled.decided).toEqual({ step: "approve", tip: "great", mode: "off" });
     expect(settled.needs).toEqual([]);
   });
 

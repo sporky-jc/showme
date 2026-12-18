@@ -30,9 +30,40 @@ const ownerSettingsSchema = new mongoose.Schema({
   // The most new grown-ups who may sign up in one Pacific day
   // (models/signUpDay.ts). Never set: SIGN_UP_CEILING. 0 closes sign-up.
   signUpCeiling: { type: Number },
+  // "Scribbles decides" (tasks/decide-mode-plan.md, PR 3 adds the panel):
+  // whether Scribbles applies its own plain decisions where the deploy's
+  // REVIEWER_MODE is "decide" (reviewer/apply.ts). "off" until the owner
+  // turns it on; "limit" when Scribbles stopped itself after too many
+  // decisions in an hour (only the owner clears it). Its time is written in
+  // the same write as every change, so only versions the line settled after
+  // it are applied.
+  autoDecide: { type: String, enum: ["off", "on", "limit"] },
+  autoDecideChangedAt: { type: Date },
 });
 
-const OwnerSettings = mongoose.model("OwnerSettings", ownerSettingsSchema);
+export const OwnerSettings = mongoose.model("OwnerSettings", ownerSettingsSchema);
+
+export type AutoDecide = { state: "off" | "on" | "limit"; changedAt?: Date };
+
+// The "Scribbles decides" switch as stored. Nothing stored, or anything but
+// "on" and "limit", is off. A read that fails throws: the caller counts that
+// as off (reviewer/apply.ts).
+export const readAutoDecide = async (): Promise<AutoDecide> => {
+  const stored = await OwnerSettings.findById(SETTINGS_ID, { autoDecide: 1, autoDecideChangedAt: 1 }).lean<{ autoDecide?: string; autoDecideChangedAt?: Date }>();
+  const state = stored?.autoDecide === "on" || stored?.autoDecide === "limit" ? stored.autoDecide : "off";
+  return { state, ...(stored?.autoDecideChangedAt ? { changedAt: stored.autoDecideChangedAt } : {}) };
+};
+
+// Scribbles stops itself (the hourly limit): "on" becomes "limit", with its
+// time, in one write. An "off" the owner chose stays off. Says whether it
+// changed anything.
+export const stopAutoDecideAtLimit = async (now: Date) => {
+  const { modifiedCount } = await OwnerSettings.updateOne(
+    { _id: SETTINGS_ID, autoDecide: "on" },
+    { $set: { autoDecide: "limit", autoDecideChangedAt: now } }
+  );
+  return modifiedCount === 1;
+};
 
 export const OWNER_FLAGS = ["senseTagger", "showAiHighlights"] as const;
 export type OwnerFlag = (typeof OWNER_FLAGS)[number];

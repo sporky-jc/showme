@@ -146,10 +146,12 @@ in order:
    - A failed read before a sentence counts as "no".
 
    **Clocks and missing values** (A3 follow-up, nits 1 and 2):
-   - The switch times and `decidedAt` all come from the database's own
-     clock (`$currentDate`), and "after" means at least 1 second after.
-     So a slow write, or two servers' clocks a little apart, can't let a
-     version in.
+   - "After" means at least 1 second after (`MARGIN_MS`), so a slow
+     write, or two servers' clocks a little apart, can't let a version in.
+     (Built with the app's clocks, not the database's `$currentDate`, so
+     tests can set the time. Audit C on PR 2 found it sound: `decidedAt`
+     is taken before the write that settles the version, and Google's
+     servers are kept well within that second.)
    - A missing `autoDecideChangedAt` while the switch is "on" means apply
      nothing. A missing `decided.mode` means "not decide", which also
      covers every version settled before PR 2. A missing `pausedAt` or
@@ -375,6 +377,7 @@ Defaults (`.claude/playbook.md`), plus:
 | A3 | the backlog fix, asked for by the owner | 3 important: a pause and unpause between two applier runs was never seen; a run's own start time as `liveSince` let in versions settled earlier in that run; one failed clear left a stale `liveSince`. 3 nits: the "set if missing" write raced the owner route; overlapping revisions in a deploy (`concurrency` not 1); the non-"decide" clear would sit after the "off" return | `liveSince` dropped. Instead: the line saves the mode it settled in (only "decide" counts), and each switch keeps its last change time in the same write as the change; a version must have settled after all of them, every switch must be on right before the write, and `FRESH_MS` stays as a backstop. The limit is one conditional write; `concurrency: 1`; the applier runs straight after `keepLine`. Nit 6 is moot (nothing to clear) |
 | A3 follow-up | the new backlog rule | Holds: all 6 fixed or moot; 0 important; 4 nits (a missing change time; clocks a little apart; an old revision's last run in a deploy; a failed limit write) | Nits 1, 2 and 4 taken in; nit 3 accepted and written down |
 | C1 | PR 1 code (high) | 0 important; 7 nits (a missing author passed the guard; the no-leak test missed /MyPage, the gallery and Recent decisions; the edit-away-and-back case wasn't run through the route; the shadow report's use of the filter wasn't tested; PR 2's read of a `select: false` field could fail open; `decidedBy` had a default; the deciders list written three times) | 6 taken in (nit 5 in PR 2's plan). Nit 6 dropped: removing the default broke 20 tests' fixtures, and `saveDecision`'s required argument already stops a forgotten decider in the app |
+| C2 | PR 2 code (high) | 1 important: versions set aside without a claim (test kids, a sentence gone, a tip not real) were picked again every run, so a line test's 50+ could crowd out every real kid. 5 nits: the limit tripped at the run's start even with nothing waiting, and a test kid could trip it; a failed limit write lost the run's counts; tests missing for a teacher's click, a kid's edit and a family pause between read and write, the count within a run, and a switch off mid-run; the plan still said database clocks; an existing assertion changed (the line's step now carries its mode) | All taken in: set-aside versions are marked without a claim and left out of the query (a test with 51 line-test kids and 1 real one, failing on the old code); the limit is checked only before a claim and logged only when it changed the switch; counts are logged before a failed limit write goes up; the 6 tests added; the plan's clocks paragraph fixed; the changed assertion named in the PR |
 | A2 follow-up | N1's fix checked | N2-N5 fixed; 1 important (`liveSince` could stay set while the mode was "suggest" or the Owner switch flipped between runs, and with `FRESH_MS` gone, an old backlog could be applied); 1 nit (line-test kids could use up the hourly limit) | Both taken in: `FRESH_MS` kept as a second limit; `liveSince` cleared by every non-"decide" tick, by any Owner-switch change, and by the applier, which runs while paused; test kids skipped before the claim. Past 2 rounds: the owner's call whether this needs another look |
 
 ## The owner's OKs
