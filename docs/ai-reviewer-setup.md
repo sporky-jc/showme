@@ -12,7 +12,7 @@ About 20 minutes, once. Everything here is free, and nothing asks for a credit c
 | **Google Cloud Scheduler** | Runs the reviewer every 10 minutes | 3 schedules free per billing account (we use 2: staging and production) | Not reached |
 | **Groq** (optional, off) | A second AI reviewer | About 1,000 requests a day | Only for classes where **every student is 13 or older**: Groq's terms don't allow data about children under 13 |
 
-**Privacy:** only the Tell sentence and the student's sentence are sent, never accounts or emails, and the sentence goes with contact details and full names hidden first. If our own check still finds one after hiding, nothing is sent. Sentences our checks find personal details or worrying words in are held and never sent at all; rude or hard-to-read ones go only to the welfare check, hidden the same way. Cloudflare does not keep what it's sent or train models on it.
+**Privacy:** only the Tell sentence and the student's sentence are sent, never accounts or emails, and the sentence goes with contact details and last names hidden first. If our own check still finds one after hiding, nothing is sent. Sentences our checks find personal details or worrying words in are held and never sent at all; rude or hard-to-read ones, and a child's report of a put-down, go only to the welfare check, hidden the same way. Cloudflare does not keep what it's sent or train models on it.
 
 > ⚠️ **One rule that keeps it free:** never upgrade the Cloudflare account to "Workers Paid" and never add a payment method there. On the free plan Cloudflare simply stops at the daily limit; on the paid plan it would bill for more.
 

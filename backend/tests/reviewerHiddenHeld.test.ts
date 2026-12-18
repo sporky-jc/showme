@@ -45,11 +45,41 @@ describe("the older reviewer when a detail is still there after hiding", () => {
 
   it("holds a rude sentence instead of sending it to a hosted welfare check", async () => {
     const w = welfare("cloudflare-welfare:llama");
-    const { suggestion } = await reviewSentence({ tell: COLD, show: "The snowman is so fat and stupid." }, [], {
+    const { suggestion } = await reviewSentence({ tell: COLD, show: "emma garcia is so fat and stupid, like a snowman." }, [], {
       safety: guard("guard"),
       welfare: w,
     });
-    expect(suggestion).toEqual(HELD);
+    expect(suggestion).toEqual({ ...HELD, reasons: ["no-safety-check", "unkind", "names-someone"] });
     expect(w.check).not.toHaveBeenCalled();
+  });
+
+  it("keeps a put-down report's reason for the teacher when it's held", async () => {
+    const w = welfare("cloudflare-welfare:llama");
+    const { suggestion } = await reviewSentence({ tell: COLD, show: "She told me I was stupid by the snowman." }, [], {
+      safety: guard("guard"),
+      welfare: w,
+    });
+    expect(suggestion).toEqual({ ...HELD, reasons: ["no-safety-check", "put-down-report"] });
+    expect(w.check).not.toHaveBeenCalled();
+  });
+
+  it("sends a kind-words redo back when only the providers are hosted", async () => {
+    const p = ai("cloudflare:llama");
+    const s = guard("local:guard");
+    const { suggestion } = await reviewSentence({ tell: COLD, show: "That snowman is stupid." }, [p], {
+      safety: s,
+      welfare: welfare("local-welfare:model"),
+    });
+    expect(suggestion).toMatchObject({ verdict: "redo", tip: "kindWords" });
+    expect(s.check).toHaveBeenCalled();
+    expect(p.review).not.toHaveBeenCalled();
+  });
+
+  it("still gives the teacher the spelling it found when it's held", async () => {
+    const { suggestion } = await reviewSentence({ tell: COLD, show: "We built a snowman and my fingres went numb." }, [ai("cloudflare:llama")], {
+      safety: guard("guard"),
+      welfare: welfare("welfare"),
+    });
+    expect(suggestion).toMatchObject({ verdict: "unsure", reasons: ["no-safety-check"], misspelled: expect.arrayContaining(["fingres"]) });
   });
 });

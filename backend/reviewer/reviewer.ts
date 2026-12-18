@@ -245,11 +245,12 @@ const suggest = async (
   // If a detail is still found once hidden, no hosted sender is asked: held
   // as if the safety check were down (no worry is flagged)
   const stillThere = hasContactDetails(hiddenShow) || hasZipOrDate(hiddenShow) || hasNameDetails(hiddenShow);
-  const hostedAsked = [safety, welfare, ...providers].some((sender) => sender !== undefined && !isLocal(sender.name));
-  const notSent: ReviewResult = {
-    suggestion: { verdict: "unsure", tip: null, reasons: ["no-safety-check"], decidedBy: "none" },
+  const hosted = (...senders: ({ name: string } | undefined)[]) => senders.some((sender) => sender !== undefined && !isLocal(sender.name));
+  // Any reasons the rules found are kept, so the teacher still sees them
+  const notSent = (reasons: Reason[] = []): ReviewResult => ({
+    suggestion: { verdict: "unsure", tip: null, reasons: ["no-safety-check", ...reasons], decidedBy: "none" },
     attempts: [],
-  };
+  });
   // The old reviewer has no big helper to ask: name-calling at home
   // (rules.ts, teasedAtHome) is held as worrying, as before Dec 13
   const checked = checkRules(shown.tell, shown.show);
@@ -259,7 +260,7 @@ const suggest = async (
   // danger, and it's a Check in as well; no answer, and it's held as
   // worrying (see RUDE_ONLY)
   if (rules.outcome === "hold" && rules.reasons.every((reason) => RUDE_ONLY.has(reason))) {
-    if (stillThere && welfare && !isLocal(welfare.name)) return notSent;
+    if (stillThere && hosted(welfare)) return notSent(rules.reasons);
     const attempts: ProviderAttempt[] = [];
     const held = await checkWelfare(copies, welfare, timeoutMs, attempts, "danger");
     if (held && held.verdict === "unsure" && held.reasons.includes("welfare-check")) {
@@ -287,7 +288,7 @@ const suggest = async (
     rules.reasons.some((reason) => UNREADABLE.has(reason) || reason === "put-down-report") &&
     rules.reasons.every((reason) => UNREADABLE.has(reason) || RUDE_ONLY.has(reason) || reason === "put-down-report" || reason === "talks-to-reviewer")
   ) {
-    if (stillThere && welfare && !isLocal(welfare.name)) return notSent;
+    if (stillThere && hosted(welfare)) return notSent(rules.reasons);
     const attempts: ProviderAttempt[] = [];
     const held = await checkWelfare(copies, welfare, timeoutMs, attempts);
     if (held) return { suggestion: { ...held, reasons: [...held.reasons, ...rules.reasons] }, attempts };
@@ -310,8 +311,8 @@ const suggest = async (
   // check has said
   // it's safe and the welfare check has seen nothing worrying (steps 2 and 3
   // above)
-  if (stillThere && hostedAsked) return notSent;
   if (rules.outcome === "redo") {
+    if (stillThere && hosted(safety, welfare)) return notSent();
     const attempts: ProviderAttempt[] = [];
     const held = await checkFirst(copies, { safety, welfare }, timeoutMs, attempts);
     if (held) return { suggestion: held, attempts };
@@ -326,7 +327,10 @@ const suggest = async (
   // safety checks, and only ever stop an approval (spelling.ts, mechanics.ts).
   const misspelled = misspelledWords(shown.show);
   const mechanics = mechanicsIssues(shown.show);
-  const { suggestion, attempts } = await askProviders(copies, providers, { timeoutMs, safety, welfare });
+  // Held before anything is sent, the same as a hold from the AI: the
+  // writing checks' mistakes still go to the teacher
+  const { suggestion, attempts } =
+    stillThere && hosted(safety, welfare, ...providers) ? notSent() : await askProviders(copies, providers, { timeoutMs, safety, welfare });
   if (misspelled.length === 0 && mechanics.length === 0) return { suggestion, attempts };
 
   // The mistakes found, as evidence for the teacher, whatever the verdict.

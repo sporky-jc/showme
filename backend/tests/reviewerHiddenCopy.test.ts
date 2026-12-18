@@ -32,13 +32,14 @@ describe("the older reviewer: what each sender is shown", () => {
     const welfare = welfareCheck("cloudflare-welfare:llama");
     const ai = provider("cloudflare:llama");
     const groq = provider("groq:llama");
-    groq.review.mockRejectedValue(new Error("not asked"));
+    ai.review.mockRejectedValue(new Error("down"));
 
     await reviewSentence({ tell: COLD, show: NAMED }, [ai, groq], { safety, welfare });
 
     expect(shownTo(safety.check)).toBe(HIDDEN_NAMED);
     expect(shownTo(welfare.check)).toBe(HIDDEN_NAMED);
     expect(shownTo(ai.review)).toBe(HIDDEN_NAMED);
+    expect(shownTo(groq.review)).toBe(HIDDEN_NAMED);
   });
 
   it("treats a sender as hosted unless its name says local", async () => {
@@ -63,6 +64,12 @@ describe("the older reviewer: what each sender is shown", () => {
     const welfare = welfareCheck("cloudflare-welfare:llama");
     await reviewSentence({ tell: COLD, show: "emma garcia is so fat and stupid." }, [], { safety: safetyCheck("guard"), welfare });
     expect(shownTo(welfare.check)).toBe(`emma ${HIDDEN} is so fat and stupid.`);
+  });
+
+  it("hides the name from the welfare check on a put-down report too", async () => {
+    const welfare = welfareCheck("cloudflare-welfare:llama");
+    await reviewSentence({ tell: COLD, show: "emma garcia told me I was stupid." }, [], { safety: safetyCheck("guard"), welfare });
+    expect(shownTo(welfare.check)).toBe(`emma ${HIDDEN} told me I was stupid.`);
   });
 
   it("sends a sentence with nothing to hide as it is, with the same verdict as before", async () => {
