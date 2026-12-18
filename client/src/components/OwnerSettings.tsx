@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import * as api from "../api";
 import type { OwnerSettings as Settings, OwnerSettingsBody } from "../api/types";
 import { useFeature } from "../features";
+import { when } from "./when";
 
 // The two switches
 type Flag = Exclude<keyof OwnerSettingsBody, "signUpCeiling" | "autoDecide">;
@@ -58,9 +59,16 @@ const autoDecideOf = (settings: Settings) => {
     : null;
 };
 
-// When it was last turned on, in the owner's own words for dates (as the
-// Scribbles panel says when he was paused)
-const when = (at: string) => new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+// What the screen reader hears after "Scribbles decides" changes: the same
+// state the panel shows (on but waiting where the site isn't set up for it)
+const saidOfAuto = (auto: NonNullable<ReturnType<typeof autoDecideOf>>) =>
+  auto.state === "off"
+    ? "Scribbles decides: off."
+    : auto.state === "limit"
+      ? "Scribbles decides: stopped."
+      : auto.deployDecides
+        ? "Scribbles decides: on."
+        : "Scribbles decides: waiting. He starts deciding once this site is set up for it.";
 
 // What the screen reader hears after a change
 const SAID: Record<Flag, (on: boolean) => string> = {
@@ -71,7 +79,10 @@ const SAID: Record<Flag, (on: boolean) => string> = {
 
 // The Owner settings, at the bottom of the Teacher page, for the site's owner
 // only: the server answers nobody else (backend/middlewares/owner.ts), so for
-// every other teacher nothing shows. Last comes the daily ceiling on new
+// every other teacher nothing shows. First comes "Scribbles decides"
+// (tasks/decide-mode-plan.md): whether Scribbles approves and sends back the
+// easy sentences himself, where the site is set up for it. Last comes the
+// daily ceiling on new
 // sign-ups with today's count (backend/models/signUpDay.ts): the owner types
 // a new number and saves; 0 closes sign-up. Before it, two feature flags
 // (backend/models/ownerSettings.ts), for the sense tagger (backend/tagger/,
@@ -102,8 +113,8 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
   // where the keyboard goes once it opens or closes
   const [sure, setSure] = useState(false);
   const autoButton = useRef<HTMLButtonElement>(null);
-  const sureButton = useRef<HTMLButtonElement>(null);
-  const focusNext = useRef<"sure" | "button" | null>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef<"keep" | "button" | null>(null);
   // The row is about family sign-up, which can be off for the whole site
   const signUpOn = useFeature("classCodes");
   // Sense highlights can be off for the whole site (see features.ts), as
@@ -147,7 +158,7 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
     const target = focusNext.current;
     if (!target) return;
     focusNext.current = null;
-    (target === "sure" ? sureButton : autoButton).current?.focus();
+    (target === "keep" ? keepButton : autoButton).current?.focus();
   });
 
   if (!settings) return null;
@@ -171,19 +182,28 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
 
   // Let Scribbles decide, or stop him. Its time is saved with it, so only
   // what the review line settles after this is decided by him.
+  // The button stays where it is while saving (aria-disabled, and a second
+  // press does nothing), so the keyboard keeps its place; focus moves only
+  // when the "Sure?" step closes.
   const changeAutoDecide = async (on: boolean) => {
+    if (saving !== null) return;
     setSaving("autoDecide");
     setFailed(null);
     try {
       const { data } = await api.changeOwnerSettings({ autoDecide: on ? "on" : "off" });
-      if (!isSettings(data) || !autoDecideOf(data)) throw new Error("Unexpected answer");
-      setSettings(data);
-      onSaid(autoDecideOf(data)!.state === "on" ? "Scribbles decides: on." : "Scribbles decides: off.");
+      const auto = isSettings(data) ? autoDecideOf(data) : null;
+      if (!auto) throw new Error("Unexpected answer");
+      setSettings(data as Settings);
+      onSaid(saidOfAuto(auto));
+      if (sure) {
+        setSure(false);
+        focusNext.current = "button";
+      }
     } catch {
+      // A "Sure?" that didn't save stays open, on its safe answer
       setFailed("autoDecide");
+      if (sure) focusNext.current = "keep";
     }
-    setSure(false);
-    focusNext.current = "button";
     setSaving(null);
   };
 
@@ -241,8 +261,9 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
             </p>
           ) : auto.state === "limit" ? (
             <p className="paper-review__switch-state">
-              <strong>Scribbles decides: stopped.</strong> He made more than {auto.perHour} decisions in an hour, so he
-              stopped. Check Recent decisions before you turn him back on.
+              <strong>Scribbles decides: stopped.</strong> He reached {auto.perHour} decisions in an hour, so he
+              stopped. Check Recent decisions before you let him decide again. He can start again once he has made
+              fewer than {auto.perHour} in the last hour ({auto.lastHour} now).
             </p>
           ) : auto.deployDecides ? (
             <>
@@ -256,8 +277,8 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
             </>
           ) : (
             <p className="paper-review__switch-state">
-              <strong>Scribbles decides: waiting.</strong> The deploy here doesn&apos;t say decide, so Scribbles only
-              suggests here. He starts deciding only once it does.
+              <strong>Scribbles decides: waiting.</strong> This site isn&apos;t set up for Scribbles to decide yet, so he
+              only suggests here. He starts deciding once it is.
             </p>
           )}
           {failedNote("autoDecide")}
@@ -266,10 +287,12 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
               ref={autoButton}
               type="button"
               className={auto.state === "off" ? "paper-btn paper-btn--action" : "paper-btn"}
-              disabled={saving !== null}
+              aria-disabled={saving !== null || undefined}
               onClick={() => {
+                if (saving !== null) return;
                 if (auto.state === "limit") {
-                  focusNext.current = "sure";
+                  focusNext.current = "keep";
+                  setFailed(null);
                   setSure(true);
                 } else {
                   changeAutoDecide(auto.state === "off");
@@ -293,19 +316,20 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
               </p>
               <div className="paper-review__decide">
                 <button
-                  ref={sureButton}
                   type="button"
                   className="paper-btn"
-                  disabled={saving !== null}
+                  aria-disabled={saving !== null || undefined}
                   onClick={() => changeAutoDecide(true)}
                 >
                   {saving === "autoDecide" ? "Saving…" : "Yes, let him decide"}
                 </button>
                 <button
+                  ref={keepButton}
                   type="button"
                   className="paper-btn"
-                  disabled={saving !== null}
+                  aria-disabled={saving !== null || undefined}
                   onClick={() => {
+                    if (saving !== null) return;
                     focusNext.current = "button";
                     setSure(false);
                   }}

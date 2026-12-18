@@ -58,6 +58,29 @@ describe("the Scribbles decides switch", () => {
     expect(new Date(res.body.autoDecide.changedAt).getTime()).toBeGreaterThan(new Date("2026-12-01T09:00:00Z").getTime());
   });
 
+  it("refuses to clear the limit while the last hour is still at it", async () => {
+    await OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecide: "limit", autoDecideChangedAt: new Date("2026-12-01T09:00:00Z") } }, { upsert: true });
+    const writer = await createUser();
+    const s = await createSentence(writer);
+    await ReviewLine.insertMany(
+      Array.from({ length: DECIDE_PER_HOUR }, (_, i) => ({ sentence: s._id, showHash: `h${i}`, state: "decided", appliedAt: new Date(), appliedBy: "scribbles" }))
+    );
+    const me = await owner();
+    const res = await changeFor(me, { autoDecide: "on" });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/fewer than 60/);
+    expect((await readAutoDecide()).state).toBe("limit");
+    // Turning it off is always allowed
+    expect((await changeFor(me, { autoDecide: "off" })).body.autoDecide.state).toBe("off");
+  });
+
+  it("turning it off when it's already off still saves the time", async () => {
+    const me = await owner();
+    const res = await changeFor(me, { autoDecide: "off" });
+    expect(res.body.autoDecide.state).toBe("off");
+    expect(res.body.autoDecide.changedAt).toBeDefined();
+  });
+
   it.each([["limit"], ["decide"], [true], [null]])("refuses %j: only on or off can be asked for", async (value) => {
     const res = await changeFor(await owner(), { autoDecide: value });
     expect(res.status).toBe(400);

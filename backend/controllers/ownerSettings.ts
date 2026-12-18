@@ -16,6 +16,9 @@ import { failed, firstProblem } from "../utils/errors.js";
 // today's count. A PATCH changes the settings it names. Who changed a setting, and
 // when, is in the request's log line, as for the reviewer switch.
 
+// Counted as the hourly limit counts (reviewer/apply.ts)
+const lastHourCount = (now: Date) => ReviewLine.countDocuments({ appliedAt: { $gte: new Date(now.getTime() - 60 * 60 * 1000) } });
+
 const settingsAnswer = async (stored: StoredOwnerSettings) => {
   const now = new Date();
   const [today, last, signUps, autoDecide, lastHour] = await Promise.all([
@@ -25,8 +28,7 @@ const settingsAnswer = async (stored: StoredOwnerSettings) => {
       .lean<{ taggedAt?: Date }>(),
     signUpsToday(now),
     readAutoDecide(),
-    // Counted as the hourly limit counts (reviewer/apply.ts)
-    ReviewLine.countDocuments({ appliedAt: { $gte: new Date(now.getTime() - 60 * 60 * 1000) } }),
+    lastHourCount(now),
   ]);
   return {
     senseTagger: {
@@ -66,6 +68,11 @@ export const updateOwnerSettings = async (req: Request, res: Response) => {
     const body = OwnerSettingsBody.safeParse(req.body ?? {});
     if (!body.success) {
       return res.status(400).json({ message: firstProblem(body.error) });
+    }
+    // Back on after a stop at the hourly limit only once the last hour is
+    // under it: otherwise Scribbles would stop again at his next sentence
+    if (body.data.autoDecide === "on" && (await readAutoDecide()).state === "limit" && (await lastHourCount(new Date())) >= DECIDE_PER_HOUR) {
+      return res.status(409).json({ message: `Scribbles can start again once he has made fewer than ${DECIDE_PER_HOUR} decisions in the last hour.` });
     }
     answer(res, 200, OwnerSettings, await settingsAnswer(await saveOwnerSettings(body.data)));
   } catch (error) {
