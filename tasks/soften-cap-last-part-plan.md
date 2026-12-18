@@ -110,4 +110,7 @@ Defaults.
   chat on Dec 18 ("Cap the last part").
 - Scan: standing permissions accept a low "scan changes" for
   `backend/reviewer` and `.github/workflows`.
+  Ran Dec 18 against `origin/staging` (6 files, 255 diff lines): 0
+  findings, verified (report `CLAUDE-SECURITY-20261218-004553`, not
+  committed).
 - Mockup: none (no screen changes).
