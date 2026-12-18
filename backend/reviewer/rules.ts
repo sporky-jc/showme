@@ -1859,18 +1859,19 @@ const TITLE_WORDS = new Set(["mr", "mrs", "ms", "mx", "dr", "miss", "coach", "pr
 // Titles that are also everyday words ("I miss home", "coach said", "elm dr")
 const TITLES_ALSO_WORDS = new Set(["miss", "coach", "principal", "dr"]);
 // Made-up people with a title ("dr who", "ms frizzle"), and words after one
-const NOT_A_TITLED_NAME = new Set(["who", "what", "seuss", "frizzle", "claus", "potato", "freeze", "pepper", "octopus", "strange", "evil"]);
+const NOT_A_TITLED_NAME = new Set(["who", "what", "seuss", "frizzle", "claus", "potato", "freeze"]);
 const NAME_TOKEN = /\p{L}+(?:['’-]\p{L}+)*/gu;
 
 // Asking the spelling list for near words takes a while: kept by word, and
-// at most a few asks per sentence (past that, a word counts as a name)
+// read for at most a few words per sentence (past that, a word counts as a
+// name, whatever was asked before, so a sentence always reads the same)
 const nearWords = new Map<string, boolean>();
 const NEAR_ASKS_PER_TEXT = 3;
 const nearOrdinary = (lower: string, asks: { left: number }) => {
-  const known = nearWords.get(lower);
-  if (known !== undefined) return known;
   if (asks.left <= 0) return false;
   asks.left--;
+  const known = nearWords.get(lower);
+  if (known !== undefined) return known;
   if (nearWords.size >= 5000) nearWords.clear();
   const near = nearOrdinaryWord(lower);
   nearWords.set(lower, near);
@@ -1916,9 +1917,9 @@ export const nameDetailsIn = (text: string): { words: string; from: number; to: 
       if (capital(word) || !inDictionaryLowerCase(lower)) isName = looksLikeSurname(next[0], asks);
     }
     if (isName) {
-      // A third part goes too ("emma garcia lopez")
+      // More parts go too ("emma garcia lopez")
       let last = i + 1;
-      if (last + 1 < tokens.length && /^\s{1,3}$/.test(gapAfter(last)) && looksLikeSurname(tokens[last + 1][0], asks)) last++;
+      while (last + 1 < tokens.length && /^\s{1,3}$/.test(gapAfter(last)) && looksLikeSurname(tokens[last + 1][0], asks)) last++;
       found.push({ words: text.slice(first.index, tokens[last].index + tokens[last][0].length), from: next.index, to: tokens[last].index + tokens[last][0].length });
       i = last;
     }
