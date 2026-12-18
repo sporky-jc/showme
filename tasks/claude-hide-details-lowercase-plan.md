@@ -188,5 +188,5 @@ after Audit C's fixes.)
 
 - Direction: Dec 18, in chat (privacy tip, automated, no review change)
 - Plan: Dec 18, "Plan OK use B"
-- Scans:
+- Scans: Dec 18, "Scan OK" (PR 1 scan: 0 findings, verified, 50 s)
 - Note to the Scribbles session: Dec 18, with the plan OK
