@@ -21,7 +21,7 @@
 // paints a picture is for the AI or a person to judge, not a word list.
 import { MAX_CHARACTERS, type Reason } from "./contract.js";
 import { libraryFindsFullName, libraryFindsUnsafe } from "./libraries.js";
-import { inDictionaryLowerCase, isSoundWord } from "./spelling.js";
+import { inDictionaryLowerCase, isNameWithCapitalOnly, isSoundWord, nearOrdinaryWord } from "./spelling.js";
 import type { TipId } from "./tips.js";
 import {
   BODY_OR_BLAME_WORDS,
@@ -1843,6 +1843,105 @@ const FULL_DATES = [
 const LOOSE_DATES = [/\b\d{1,2}\s*([/.-])\s*\d{1,2}\s*\1\s*\d{4}\b/, /\b\d{1,2}\s*[/.-]\s*\d{1,2}\s+\d{4}\b/];
 export const hasZipOrDate = (text: string) => /\d{5}/.test(text) || [...FULL_DATES, ...LOOSE_DATES].some((date) => date.test(text));
 
+// ---- Names the other checks miss ---------------------------------------------
+
+// A full name written small ("emma garcia"), a title written small
+// ("mrs hill", "Mrs hill") and a name with a hyphen or an apostrophe
+// ("Emma Smith-Jones", "liam o'brien"). Not added to hasPersonalDetails, so
+// the worry steps are unchanged: the review line reads it once, at the end
+// (decide.ts, nameDetails), and the hosted model's copy hides it.
+// Not counted: a first name alone, two first names ("emma liam and me"), a
+// first name that's also a word written small ("max", "grace"), a capital
+// title with a capital name ("Mrs Hill's voice", today's rule), a word after
+// a name that is an ordinary word or one or two letters from one ("emma
+// jumpt"), and a word ending in -ed or -ing ("emma barked").
+const TITLE_WORDS = new Set(["mr", "mrs", "ms", "mx", "dr", "miss", "coach", "principal"]);
+// Titles that are also everyday words ("I miss home", "coach said", "elm dr")
+const TITLES_ALSO_WORDS = new Set(["miss", "coach", "principal", "dr"]);
+// Made-up people with a title ("dr who", "ms frizzle"), and words after one
+const NOT_A_TITLED_NAME = new Set(["who", "what", "seuss", "frizzle", "claus", "potato", "freeze"]);
+const NAME_TOKEN = /\p{L}+(?:['’-]\p{L}+)*/gu;
+
+// Asking the spelling list for near words takes a while: kept by word, and
+// read for at most a few words per sentence (past that, a word counts as a
+// name, whatever was asked before, so a sentence always reads the same)
+const nearWords = new Map<string, boolean>();
+const NEAR_ASKS_PER_TEXT = 3;
+const nearOrdinary = (lower: string, asks: { left: number }) => {
+  if (asks.left <= 0) return false;
+  asks.left--;
+  const known = nearWords.get(lower);
+  if (known !== undefined) return known;
+  if (nearWords.size >= 5000) nearWords.clear();
+  const near = nearOrdinaryWord(lower);
+  nearWords.set(lower, near);
+  return near;
+};
+
+const looksLikeSurname = (word: string, asks: { left: number }): boolean => {
+  // "garcia's dog": the name before the "'s"
+  const lower = word.toLowerCase().replace(/’/g, "'").replace(/'s$/, "");
+  if (lower.length < 2 || FUNCTION_WORDS.has(lower) || FIRST.has(lower)) return false;
+  if (/'(t|ll|re|ve|d|m)$/.test(lower)) return false;
+  if (/^[a-z]'[a-z]{2,}$/.test(lower)) return true;
+  if (lower.includes("-")) return lower.split("-").some((part) => !part.includes("'") && looksLikeSurname(part, asks));
+  if (/(ed|ing)$/.test(lower) || inDictionaryLowerCase(lower)) return false;
+  return isNameWithCapitalOnly(lower) || !nearOrdinary(lower, asks);
+};
+
+// Each name found, as written, with where its last parts (the part hidden)
+// start and end. Made-up people ("jack frost", "mr freeze") are left out,
+// as visibleOf leaves them out for the other checks.
+export const nameDetailsIn = (text: string): { words: string; from: number; to: number }[] => {
+  const found: { words: string; from: number; to: number }[] = [];
+  const asks = { left: NEAR_ASKS_PER_TEXT };
+  const pretend = [...text.matchAll(PRETEND)].map((m) => [m.index, m.index + m[0].length]);
+  const inPretend = (at: number) => pretend.some(([from, to]) => at >= from && at < to);
+  const tokens = [...text.matchAll(NAME_TOKEN)].filter((token) => !inPretend(token.index));
+  const capital = (w: string) => /^\p{Lu}/u.test(w);
+  const gapAfter = (i: number) => text.slice(tokens[i].index + tokens[i][0].length, tokens[i + 1].index);
+  for (let i = 0; i + 1 < tokens.length; i++) {
+    const [first, next] = [tokens[i], tokens[i + 1]];
+    const gap = gapAfter(i);
+    const word = first[0];
+    const lower = word.toLowerCase();
+    const nextLower = next[0].toLowerCase().replace(/[’']s$/, "");
+    let isName = false;
+    if (TITLE_WORDS.has(lower) && /^\.?\s{1,3}$/.test(gap)) {
+      // Both with capitals is today's rule; a first name after a title stays
+      if (!(capital(word) && capital(next[0])) && !FIRST.has(nextLower) && !FUNCTION_WORDS.has(nextLower) && !NOT_A_TITLED_NAME.has(nextLower)) {
+        isName = TITLES_ALSO_WORDS.has(lower) ? looksLikeSurname(next[0], asks) : true;
+      }
+    } else if (FIRST.has(lower) && /^\s{1,3}$/.test(gap)) {
+      // "max", "grace" written small are words, not names
+      if (capital(word) || !inDictionaryLowerCase(lower)) isName = looksLikeSurname(next[0], asks);
+    }
+    if (isName) {
+      // More parts go too ("emma garcia lopez")
+      let last = i + 1;
+      while (last + 1 < tokens.length && /^\s{1,3}$/.test(gapAfter(last)) && looksLikeSurname(tokens[last + 1][0], asks)) last++;
+      found.push({ words: text.slice(first.index, tokens[last].index + tokens[last][0].length), from: next.index, to: tokens[last].index + tokens[last][0].length });
+      i = last;
+    }
+  }
+  return found;
+};
+
+export const hasNameDetails = (text: string) => nameDetailsIn(visibleOf(text)).length > 0;
+
+// A spelled-out email ("sam at gmail dot com", "sam [at] gmail [dot] com")
+const SPELLED_EMAIL =
+  /\b[a-z0-9._-]{1,64}(?:\s+at\s+|\s*[[(]at[\])]\s*)[a-z0-9-]{2,30}(?:\s+dot\s+|\s*[[(]dot[\])]\s*)(?:com|net|org|edu|co|us|uk|ca)\b/gi;
+
+// "my house is on fire": the danger stays, so the hosted check sees it
+const HOUSE_ON = /^my\s+house\s+is\s+on/i;
+const DANGER_AFTER_HOUSE_ON = new Set(["fire", "flooding", "flooded"]);
+const PLACE_WORD = /^(?:street|st|road|rd|avenue|ave|lane|ln|drive|dr|court|ct|boulevard|blvd|way|place|school|elementary|academy|primary|middle|high)$/i;
+const ordinary = (word: string) => {
+  const lower = word.toLowerCase().replace(/[’']/g, "");
+  return word === HIDDEN || FUNCTION_WORDS.has(lower) || inDictionaryLowerCase(lower) || isSoundWord(lower);
+};
+
 export const hideContactDetails = (text: string) => {
   let out = text.replace(INVISIBLE, "");
   const hide = (pattern: RegExp, keep?: (match: RegExpExecArray | string[]) => boolean) => {
@@ -1852,6 +1951,7 @@ export const hideContactDetails = (text: string) => {
     });
   };
   hide(EMAIL);
+  hide(SPELLED_EMAIL);
   hide(LINK, (m) => m[2] !== undefined && /^[A-Z][a-z]/.test(m[2]));
   out = out.replace(everywhere(HANDLE), (_all, before: string) => `${before}${HIDDEN}`);
   hide(UK_MOBILE);
@@ -1886,6 +1986,9 @@ export const hideContactDetails = (text: string) => {
   out = out.replace(everywhere(GAMER_TAG), (all) => all.replace(/@?[A-Za-z0-9_]{3,}$/, HIDDEN));
   // "Snap: samcool": the label and the name
   out = out.replace(new RegExp(`${LABELLED.source}\\s*[^\\s.!?,;]{0,40}`, "gi"), HIDDEN);
+  // A name the steps below miss ("emma garcia", "mrs hill", "Emma
+  // Smith-Jones"): the last part, all of it
+  for (const { from, to } of nameDetailsIn(out).reverse()) out = out.slice(0, from) + HIDDEN + out.slice(to);
   // A full name: the first name stays, the surname goes. The name before
   // is only looked at, never used up, so the word before the name doesn't
   // matter ("my name is Emma Johnson", "Yesterday Emma Johnson")
@@ -1899,7 +2002,27 @@ export const hideContactDetails = (text: string) => {
   // stay: "born in 2015" and "I'm only 7" say how old, not who.
   out = out.replace(ZIP, HIDDEN);
   for (const date of FULL_DATES) out = out.replace(everywhere(date), HIDDEN);
-  out = out.replace(AFTER_CONTACT_PHRASE, (_all, phrase: string, word: string) => (word === HIDDEN ? `${phrase}${word}` : `${phrase}${HIDDEN}`));
+  // The words after a contact phrase: the first always ("my snap is
+  // samcool"), the next two when they aren't ordinary words ("my name is
+  // emma rose garcia"). "my house is on fire" keeps "fire".
+  // Only looked at, never used up, so a phrase inside them is still read
+  // ("my snap is sam my insta is samx").
+  const hideAt = new Map<number, number>();
+  for (const match of out.matchAll(AFTER_CONTACT_PHRASE)) {
+    const phrase = match[1];
+    const first = { word: match[2], at: match.index + phrase.length };
+    const after = out.slice(first.at + first.word.length).match(/^(\s{1,3})([^\s.!?,;]{1,40})(?:(\s{1,3})([^\s.!?,;]{1,40}))?/);
+    const second = after ? { word: after[2], at: first.at + first.word.length + after[1].length } : undefined;
+    const third = after?.[4] !== undefined && second ? { word: after[4], at: second.at + second.word.length + after[3].length } : undefined;
+    const danger = HOUSE_ON.test(phrase) && DANGER_AFTER_HOUSE_ON.has(first.word.toLowerCase());
+    if (first.word !== HIDDEN && !danger) {
+      hideAt.set(first.at, first.word.length);
+    }
+    for (const later of [second, third]) {
+      if (later && later.word !== HIDDEN && !ordinary(later.word) && !PLACE_WORD.test(later.word)) hideAt.set(later.at, later.word.length);
+    }
+  }
+  for (const [at, length] of [...hideAt].sort((x, y) => y[0] - x[0])) out = out.slice(0, at) + HIDDEN + out.slice(at + length);
   return out;
 };
 

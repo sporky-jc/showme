@@ -26,7 +26,7 @@ import { factsFor } from "./line.js";
 import { CHECKLIST_SCHEMA, REAL_RISK_SCHEMA, WELFARE_SCHEMA } from "./prompt.js";
 import { CLOUDFLARE_WELFARE_MODEL, errorDetail, isModelGone, runUrl, statusOf } from "./providers/cloudflare.js";
 import { ProviderError, postJson } from "./providers/http.js";
-import { HIDDEN, hasContactDetails, hasZipOrDate, hideContactDetails } from "./rules.js";
+import { HIDDEN, hasContactDetails, hasNameDetails, hasZipOrDate, hideContactDetails } from "./rules.js";
 import { LINE_TEST_STUDENT, isLineTestStudent } from "../config/lineTestStudents.js";
 
 // The hosted model the line asks, and the name its answers are saved under
@@ -124,11 +124,13 @@ const rawOf = (body: unknown): string | undefined => {
   return typeof response === "string" ? response : JSON.stringify(response);
 };
 
-// What would be sent of a Show: contact details hidden first, and "held"
-// if our own check still finds one (then nothing is sent)
+// What would be sent of a Show: contact details and names hidden first,
+// and "held" if our own check still finds one (then nothing is sent). Ages
+// and phrases ("my name is [hidden]", "on discord") are sent: they're how
+// a worry is seen.
 export const prepareShow = (show: string): { show: string; marks: number } | "held" => {
   const hidden = hideContactDetails(show);
-  if (hasContactDetails(hidden) || hasZipOrDate(hidden)) return "held";
+  if (hasContactDetails(hidden) || hasZipOrDate(hidden) || hasNameDetails(hidden)) return "held";
   return { show: hidden, marks: hidden.split(HIDDEN).length - 1 };
 };
 

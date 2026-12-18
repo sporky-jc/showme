@@ -33,7 +33,7 @@ import { decide, hostedQuestionFor, welfareQuestion, type Facts, type Step } fro
 import { ChecklistAnswer } from "./contract.js";
 import { writingTipFor } from "./reviewer.js";
 import { reviewerMode } from "./settings.js";
-import { checkRules, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "./rules.js";
+import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "./rules.js";
 import { techniqueFound } from "./techniques.js";
 
 // Sentences waiting longer than this aren't put in line: a teacher has long
@@ -135,6 +135,7 @@ export const factsFor = async (
     writingTip: writingTipFor(sentence.show),
     ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show) === true } : {}),
     namesAPerson: namesAPerson(sentence.show),
+    nameDetails: hasNameDetails(sentence.show),
     usesTellWords: usesTellWords(sentence.tell, sentence.show),
     onlyAboutSomeoneNamed: onlyAboutSomeoneNamed(sentence.show),
     safety: answerOf(answers, "safety", "safety") as Facts["safety"],

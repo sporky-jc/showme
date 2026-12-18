@@ -95,8 +95,9 @@ export type ReviseCheck = (typeof REVISE_CHECKS)[number];
 export const CHECKS = [...REVISE_CHECKS, "grammar"] as const;
 export type Check = (typeof CHECKS)[number];
 // Checks counted for "no loop" (RECHECK_AFTER): the writing ones, and the
-// gallery question when only one model says no
-export type Counted = Check | "gallery";
+// gallery question when only one model says no, and the privacy tip for a
+// name (nameDetails)
+export type Counted = Check | "gallery" | "privacy";
 
 // The writing checks the second model can tie with the first on, before
 // an approval (the technique the Tell asks for is the code's and the
@@ -138,6 +139,10 @@ export interface Facts {
   // ... and is only about them: no "I", "me", "my", "we", "us" or "our"
   // (rules.ts, onlyAboutSomeoneNamed)
   onlyAboutSomeoneNamed?: boolean;
+  // The Show has a name the rules' personal-details check misses ("emma
+  // garcia", "mrs hill": rules.ts, hasNameDetails). Read only at the end
+  // (withPrivacyTip), so no worry step changes.
+  nameDetails?: boolean;
   // The Show uses two of the Tell's own key words (rules.ts, usesTellWords)
   usesTellWords?: boolean;
   // The narrower "is it real?" question, asked only when both local models
@@ -319,10 +324,29 @@ const putDownReport = (step: Step): Step => {
   return step.teacher ? step : { ...step, teacher: "review" };
 };
 
-export const decide = (given: Facts): Step => {
-  const step = decideSteps(given);
-  return reasonsOf(given.rules).includes("put-down-report") ? putDownReport(step) : step;
+// A name the personal-details check misses (nameDetails): a sentence that
+// would go on, or be sent back with another tip, with no teacher told, is
+// sent back with the privacy tip instead (the owner's choice, Dec 18: no new
+// teacher step). Anything a teacher is told about, and every question still
+// to ask, stays as it is. The hosted model's writing question is skipped
+// only when, whatever it answers, no teacher would be told. A child sent
+// back for it RECHECK_AFTER times goes on as normal, in case it's no name.
+const withPrivacyTip = (step: Step, facts: Facts): Step => {
+  if (!facts.nameDetails || sentBackOften("privacy", facts)) return step;
+  const privacy: Step = { step: "send-back", tip: "privateDetails", check: "privacy" };
+  const told = (settled: Step) => settled.step === "teacher" || ("teacher" in settled && settled.teacher !== undefined);
+  if (step.step === "ask-hosted" && step.about === "writing") {
+    // As it would settle with no answer (the second model's stands)
+    return told(reported(decideSteps({ ...facts, writingWaitedMs: WRITING_WAIT_MS }), facts)) ? step : privacy;
+  }
+  if (step.step !== "approve" && step.step !== "send-back") return step;
+  if (told(step) || step.tip === "privateDetails") return step;
+  return privacy;
 };
+
+const reported = (step: Step, facts: Facts) => (reasonsOf(facts.rules).includes("put-down-report") ? putDownReport(step) : step);
+
+export const decide = (given: Facts): Step => withPrivacyTip(reported(decideSteps(given), given), given);
 
 const decideSteps = (given: Facts): Step => {
   const facts: Facts = {
@@ -480,7 +504,7 @@ const decideSteps = (given: Facts): Step => {
       const realRisk = facts.realRisk ?? {};
       if (VOTERS.some((voter) => realRisk[voter] === undefined)) return { step: "ask-real-risk" };
       if (VOTERS.every((voter) => realRisk[voter] === "not-real")) {
-        const step = decide({ ...given, welfare: { first: "no", second: "no" }, realRisk: undefined });
+        const step = decideSteps({ ...given, welfare: { first: "no", second: "no" }, realRisk: undefined });
         if ((step.step === "approve" || step.step === "send-back") && !("teacher" in step && step.teacher)) {
           return { ...step, teacher: "review" };
         }

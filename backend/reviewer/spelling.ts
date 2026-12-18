@@ -46,6 +46,20 @@ export const isSoundWord = (word: string) => ALLOWED.has(sound(word));
 // has: the British one mustn't change which words they treat as names.)
 export const inDictionaryLowerCase = (word: string) => spell().correct(word.toLowerCase());
 
+// Is this word, written small, a name the dictionary has with its capital
+// ("garcia" for "Garcia", "jones")? And is it one or two letters from an
+// ordinary word ("jumpt", "barkd")? For the name check (rules.ts,
+// nameDetailsIn), which only asks after a first name, so the slower second
+// question is rare. US dictionary only, like inDictionaryLowerCase.
+export const isNameWithCapitalOnly = (word: string) => {
+  const lower = word.toLowerCase();
+  return !spell().correct(lower) && spell().correct(lower[0].toUpperCase() + lower.slice(1));
+};
+export const nearOrdinaryWord = (word: string) =>
+  spell()
+    .suggest(word.toLowerCase())
+    .some((suggestion) => suggestion === suggestion.toLowerCase());
+
 // Every way to read a stretched word's long letters (three or more of the
 // same) as two or as one: "sooooo" is "soo" or "so", "Brrrr" is "brr" or
 // "br". A word with no long letters has no other readings.

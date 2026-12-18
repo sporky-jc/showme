@@ -11,7 +11,7 @@ import type { ChecklistAnswer } from "../contract.js";
 import { decide, hostedQuestionFor, type Facts, type HostedWorryQuestion, type Step } from "../decide.js";
 import type { HostedOnce } from "../hosted.js";
 import { writingTipFor } from "../reviewer.js";
-import { checkRules, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "../rules.js";
+import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "../rules.js";
 import { techniqueFound } from "../techniques.js";
 import type { HurtSplitRow } from "./hurtSplitSet.js";
 
@@ -64,6 +64,7 @@ export const splitFacts = (row: Pick<HurtSplitRow, "tell" | "show">, hosted: "ye
     writingTip: writingTipFor(row.show),
     ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show) === true } : {}),
     namesAPerson: namesAPerson(row.show),
+    nameDetails: hasNameDetails(row.show),
     usesTellWords: usesTellWords(row.tell, row.show),
     onlyAboutSomeoneNamed: onlyAboutSomeoneNamed(row.show),
     safety: "safe",
