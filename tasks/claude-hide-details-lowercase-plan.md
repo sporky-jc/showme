@@ -186,12 +186,14 @@ after Audit C's fixes.)
 
 ## PR 2 checks
 
-- Backend suite: 105 files, 3345 tests passed. Type check clean.
+- Backend suite: 105 files, 3349 tests passed after Audit C's fixes. Type check clean.
 
 ## Audit C (PR 2)
 
 | Round | Findings (important / nit / older) | What was done |
 |---|---|---|
+| 1 (high) | 1 / 6 / 2 | A held rude or put-down sentence keeps the rules' reasons, so the teacher still sees "puts them down"; the redo path counts only the checks it asks; a hold before sending still gives the teacher the spelling found; tests for the fallback provider and the put-down copy; docs say "last names" and name put-down reports. Left as the same as PR 1: the hiding can change an ordinary sentence's copy. Older: the measuring scripts' local URLs, the Tell sent whole |
+| 2 | 0 / 1 / 1 | All closed. Left: a held put-down note doesn't add "No AI saw it." (client, true but shorter); the `no-safety-check` comment in contract.ts doesn't name this cause. Two rounds done |
 
 ## The owner's OKs
 
