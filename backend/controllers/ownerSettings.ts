@@ -1,6 +1,8 @@
 import type { Request, Response } from "express";
 import { OwnerSettings, OwnerSettingsBody } from "../contract/api.js";
-import { readOwnerSettings, saveOwnerSettings, type StoredOwnerSettings } from "../models/ownerSettings.js";
+import { readAutoDecide, readOwnerSettings, saveOwnerSettings, type StoredOwnerSettings } from "../models/ownerSettings.js";
+import { ReviewLine } from "../models/reviewLine.js";
+import { DECIDE_PER_HOUR } from "../reviewer/apply.js";
 import { Sentence } from "../models/sentences.js";
 import { signUpsToday } from "../models/signUpDay.js";
 import { TAGS_PER_DAY, startOfToday } from "../tagger/queue.js";
@@ -16,12 +18,15 @@ import { failed, firstProblem } from "../utils/errors.js";
 
 const settingsAnswer = async (stored: StoredOwnerSettings) => {
   const now = new Date();
-  const [today, last, signUps] = await Promise.all([
+  const [today, last, signUps, autoDecide, lastHour] = await Promise.all([
     Sentence.countDocuments({ taggedAt: { $gte: startOfToday(now) } }),
     Sentence.findOne({ taggedAt: { $exists: true } }, { taggedAt: 1 })
       .sort({ taggedAt: -1 })
       .lean<{ taggedAt?: Date }>(),
     signUpsToday(now),
+    readAutoDecide(),
+    // Counted as the hourly limit counts (reviewer/apply.ts)
+    ReviewLine.countDocuments({ appliedAt: { $gte: new Date(now.getTime() - 60 * 60 * 1000) } }),
   ]);
   return {
     senseTagger: {
@@ -37,6 +42,14 @@ const settingsAnswer = async (stored: StoredOwnerSettings) => {
       ...(stored.showAiHighlightsChangedAt ? { changedAt: stored.showAiHighlightsChangedAt.toISOString() } : {}),
     },
     signUps: { today: signUps, ceiling: stored.signUpCeiling },
+    autoDecide: {
+      state: autoDecide.state,
+      ...(autoDecide.changedAt ? { changedAt: autoDecide.changedAt.toISOString() } : {}),
+      // (Read as set: "decide" joins REVIEWER_MODES with PR 4)
+      deployDecides: process.env.REVIEWER_MODE === "decide",
+      lastHour,
+      perHour: DECIDE_PER_HOUR,
+    },
   };
 };
 

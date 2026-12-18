@@ -99,10 +99,18 @@ export const readOwnerSettings = async (): Promise<StoredOwnerSettings> => {
 
 // Turns the given flags on or off, noting when, sets the sign-up ceiling if
 // one is given, and leaves the others as they are
-export const saveOwnerSettings = async (changes: Partial<Record<OwnerFlag, boolean>> & { signUpCeiling?: number }) => {
+export const saveOwnerSettings = async (
+  changes: Partial<Record<OwnerFlag, boolean>> & { signUpCeiling?: number; autoDecide?: "on" | "off" }
+) => {
   const now = new Date();
-  const set: Record<string, boolean | Date | number> = {};
+  const set: Record<string, boolean | Date | number | string> = {};
   if (isCeiling(changes.signUpCeiling)) set.signUpCeiling = changes.signUpCeiling;
+  // "Scribbles decides", with its time in the same write: only versions the
+  // line settles after it are applied (reviewer/apply.ts)
+  if (changes.autoDecide === "on" || changes.autoDecide === "off") {
+    set.autoDecide = changes.autoDecide;
+    set.autoDecideChangedAt = now;
+  }
   for (const flag of OWNER_FLAGS) {
     const on = changes[flag];
     if (typeof on !== "boolean") continue;
