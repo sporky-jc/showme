@@ -100,6 +100,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Audit A (plan) | 1 / 3 / 0 | The important one fixed in the plan: two tests assumed a fixed part count; the count rule is now written down and those tests check it. All 3 nits taken: a check under way (said in the PR), the 30-day room, and two rows added to the list. |
+| 2 | Audit C (code, high) | 1 / 1 / 0 | 7 of 8 mutations caught. The important one fixed: the rewritten count test no longer pinned the fixed parts across answer mixes, so `isFixed` reading the answers wasn't caught; the test now expects the same fixed parts for every mix, and that mutation fails it. The nit taken: `tasks/soften-missing-welfare-plan.md` marks the size cap done. |
 
 ## The owner's OKs
 

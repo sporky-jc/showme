@@ -270,9 +270,12 @@ describe("a missing safety or welfare answer (tasks/soften-missing-welfare-plan.
           mixes.push(files);
           if (safety === "safe" && first === "yes" && second === "yes") mixes.push(answerBy(answerBy(files, "first", "realRisk", "not-real"), "second", "realRisk", "not-real"));
         }
+    const fixedOfBase = softenSplit(DECIDE_SET, base).fixed;
     for (const files of mixes) {
       const parts = softenParts(DECIDE_SET, files);
       const split = softenSplit(DECIDE_SET, files);
+      // The fixed parts never depend on the answers
+      expect(split.fixed).toEqual(fixedOfBase);
       // The fixed parts, then the rows the answers add in parts of 60 (one empty part if none)
       expect(parts.length).toBe(split.fixed.length + Math.max(1, Math.ceil(split.added.flat().length / SOFTEN_PART_SIZE)));
       const fixed = split.fixed.flat();

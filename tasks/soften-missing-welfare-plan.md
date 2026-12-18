@@ -86,7 +86,7 @@ Defaults.
   part's `--check` that this run can't finish, so has to start again from
   part 1 with another run. A later fix: `--check` on any part also warns
   about the last part's missing answers.
-- The last part has no size cap (older, from Audit A). Only the fixed rows
+- Done in `tasks/soften-cap-last-part-plan.md`: the last part has no size cap (older, from Audit A). Only the fixed rows
   are split into parts of 60. If a run's answers send many other rows to
   the step, the last part could need more than a day's 10,000 Neurons,
   stop with "out-of-neurons", and can't be split.
