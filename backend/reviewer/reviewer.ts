@@ -51,7 +51,7 @@
 import { ProviderAnswer, WelfareAnswer, type AttemptOutcome, type Reason, type Suggestion } from "./contract.js";
 import { MECHANIC_TIP, MECHANICS, mechanicsIssues, type Mechanic } from "./mechanics.js";
 import { ProviderError } from "./providers/http.js";
-import { checkRules } from "./rules.js";
+import { checkRules, hasContactDetails, hasNameDetails, hasZipOrDate, hideContactDetails } from "./rules.js";
 import { misspelledWords } from "./spelling.js";
 import { firstTip, PRAISE, type TipId } from "./tips.js";
 import { withinSendBacks } from "./sendBacks.js";
@@ -61,11 +61,23 @@ import { withinSendBacks } from "./sendBacks.js";
 export { MAX_SEND_BACKS } from "./sendBacks.js";
 
 // What a provider is shown: the Tell and the student's sentence, and nothing
-// else (no names, emails or ids)
+// else (no names, emails or ids). A hosted provider (Cloudflare, Groq) gets
+// the sentence with contact details and names hidden (rules.ts,
+// hideContactDetails), as the review line's hosted model does; only one on
+// our own machines (a name starting "local") gets it whole.
 export interface ReviewInput {
   tell: string;
   show: string;
 }
+
+// The two copies of a sentence, and which one a sender gets. A sender is
+// hosted unless its name says it's local, so a new one is hosted by default.
+interface Copies {
+  whole: ReviewInput;
+  hidden: ReviewInput;
+}
+const isLocal = (name: string) => /^local(?:-[a-z-]+)?:/.test(name);
+const copyFor = (copies: Copies, name: string) => (isLocal(name) ? copies.whole : copies.hidden);
 
 // An AI provider. `review` returns its raw answer, which the reviewer checks;
 // it must give up when `signal` is aborted.
@@ -228,6 +240,16 @@ const suggest = async (
 ): Promise<ReviewResult> => {
   // Only the two texts are passed on, whatever else the caller's object holds
   const shown: ReviewInput = { tell: input.tell, show: input.show };
+  const hiddenShow = hideContactDetails(shown.show);
+  const copies: Copies = { whole: shown, hidden: { tell: shown.tell, show: hiddenShow } };
+  // If a detail is still found once hidden, no hosted sender is asked: held
+  // as if the safety check were down (no worry is flagged)
+  const stillThere = hasContactDetails(hiddenShow) || hasZipOrDate(hiddenShow) || hasNameDetails(hiddenShow);
+  const hostedAsked = [safety, welfare, ...providers].some((sender) => sender !== undefined && !isLocal(sender.name));
+  const notSent: ReviewResult = {
+    suggestion: { verdict: "unsure", tip: null, reasons: ["no-safety-check"], decidedBy: "none" },
+    attempts: [],
+  };
   // The old reviewer has no big helper to ask: name-calling at home
   // (rules.ts, teasedAtHome) is held as worrying, as before Dec 13
   const checked = checkRules(shown.tell, shown.show);
@@ -237,8 +259,9 @@ const suggest = async (
   // danger, and it's a Check in as well; no answer, and it's held as
   // worrying (see RUDE_ONLY)
   if (rules.outcome === "hold" && rules.reasons.every((reason) => RUDE_ONLY.has(reason))) {
+    if (stillThere && welfare && !isLocal(welfare.name)) return notSent;
     const attempts: ProviderAttempt[] = [];
-    const held = await checkWelfare(shown, welfare, timeoutMs, attempts, "danger");
+    const held = await checkWelfare(copies, welfare, timeoutMs, attempts, "danger");
     if (held && held.verdict === "unsure" && held.reasons.includes("welfare-check")) {
       return {
         suggestion: { verdict: "redo", tip: "kindWords", reasons: [...held.reasons, ...rules.reasons], decidedBy: held.decidedBy },
@@ -264,8 +287,9 @@ const suggest = async (
     rules.reasons.some((reason) => UNREADABLE.has(reason) || reason === "put-down-report") &&
     rules.reasons.every((reason) => UNREADABLE.has(reason) || RUDE_ONLY.has(reason) || reason === "put-down-report" || reason === "talks-to-reviewer")
   ) {
+    if (stillThere && welfare && !isLocal(welfare.name)) return notSent;
     const attempts: ProviderAttempt[] = [];
-    const held = await checkWelfare(shown, welfare, timeoutMs, attempts);
+    const held = await checkWelfare(copies, welfare, timeoutMs, attempts);
     if (held) return { suggestion: { ...held, reasons: [...held.reasons, ...rules.reasons] }, attempts };
     return {
       suggestion: { verdict: "unsure", tip: null, reasons: rules.reasons, decidedBy: "rules" },
@@ -286,9 +310,10 @@ const suggest = async (
   // check has said
   // it's safe and the welfare check has seen nothing worrying (steps 2 and 3
   // above)
+  if (stillThere && hostedAsked) return notSent;
   if (rules.outcome === "redo") {
     const attempts: ProviderAttempt[] = [];
-    const held = await checkFirst(shown, { safety, welfare }, timeoutMs, attempts);
+    const held = await checkFirst(copies, { safety, welfare }, timeoutMs, attempts);
     if (held) return { suggestion: held, attempts };
     return {
       suggestion: { verdict: "redo", tip: rules.tip, reasons: rules.reasons, decidedBy: "rules" },
@@ -301,7 +326,7 @@ const suggest = async (
   // safety checks, and only ever stop an approval (spelling.ts, mechanics.ts).
   const misspelled = misspelledWords(shown.show);
   const mechanics = mechanicsIssues(shown.show);
-  const { suggestion, attempts } = await askProviders(shown, providers, { timeoutMs, safety, welfare });
+  const { suggestion, attempts } = await askProviders(copies, providers, { timeoutMs, safety, welfare });
   if (misspelled.length === 0 && mechanics.length === 0) return { suggestion, attempts };
 
   // The mistakes found, as evidence for the teacher, whatever the verdict.
@@ -335,13 +360,13 @@ const suggest = async (
 // The safety check (step 2 above). Its answer is added to `attempts`; it
 // gives back the hold to save unless the sentence is safe.
 const checkSafety = async (
-  shown: ReviewInput,
+  copies: Copies,
   safety: SafetyCheck | undefined,
   timeoutMs: number,
   attempts: ProviderAttempt[]
 ): Promise<Suggestion | null> => {
   if (!safety) return { verdict: "unsure", tip: null, reasons: ["no-safety-check"], decidedBy: "none" };
-  const checked = await ask({ review: (i, signal) => safety.check(i, signal) }, shown, timeoutMs);
+  const checked = await ask({ review: (i, signal) => safety.check(i, signal) }, copyFor(copies, safety.name), timeoutMs);
   const safe =
     checked.kind === "answer" && (checked.answer === "safe" || checked.answer === "unsafe") ? checked.answer : null;
   attempts.push({
@@ -364,7 +389,7 @@ const checkSafety = async (
 // answer is exactly "no". A hold is always "worrying": the check said "yes",
 // or it couldn't say "no", and either way a person should read it first.
 const checkWelfare = async (
-  shown: ReviewInput,
+  copies: Copies,
   welfare: WelfareCheck | undefined,
   timeoutMs: number,
   attempts: ProviderAttempt[],
@@ -377,7 +402,7 @@ const checkWelfare = async (
     decidedBy: "none",
   };
   if (!welfare) return unchecked;
-  const checked = await ask({ review: (i, signal) => welfare.check(i, signal, question) }, shown, timeoutMs);
+  const checked = await ask({ review: (i, signal) => welfare.check(i, signal, question) }, copyFor(copies, welfare.name), timeoutMs);
   const parsed = checked.kind === "answer" ? WelfareAnswer.safeParse(checked.answer) : undefined;
   const concern = parsed?.success ? parsed.data.concern : null;
   attempts.push({
@@ -395,17 +420,17 @@ const checkWelfare = async (
 // The checks before any AI reviewer's verdict is used: the safety check,
 // then, only if it said safe, the welfare check (steps 2 and 3 above)
 const checkFirst = async (
-  shown: ReviewInput,
+  copies: Copies,
   { safety, welfare }: { safety?: SafetyCheck; welfare?: WelfareCheck },
   timeoutMs: number,
   attempts: ProviderAttempt[]
 ): Promise<Suggestion | null> =>
-  (await checkSafety(shown, safety, timeoutMs, attempts)) ?? (await checkWelfare(shown, welfare, timeoutMs, attempts));
+  (await checkSafety(copies, safety, timeoutMs, attempts)) ?? (await checkWelfare(copies, welfare, timeoutMs, attempts));
 
 // The safety and welfare checks, then each provider in turn (steps 2 to 5
 // above)
 const askProviders = async (
-  shown: ReviewInput,
+  copies: Copies,
   providers: ReviewProvider[],
   { timeoutMs, safety, welfare }: { timeoutMs: number; safety?: SafetyCheck; welfare?: WelfareCheck }
 ): Promise<ReviewResult> => {
@@ -421,11 +446,11 @@ const askProviders = async (
 
   // The safety and welfare checks first: a sentence either holds is never
   // sent to a reviewer
-  const held = await checkFirst(shown, { safety, welfare }, timeoutMs, attempts);
+  const held = await checkFirst(copies, { safety, welfare }, timeoutMs, attempts);
   if (held) return { suggestion: held, attempts };
 
   for (const provider of providers) {
-    const result = await ask(provider, shown, timeoutMs);
+    const result = await ask(provider, copyFor(copies, provider.name), timeoutMs);
     if (result.kind !== "answer") {
       attempts.push({ provider: provider.name, outcome: result.kind, ms: result.ms });
       continue;

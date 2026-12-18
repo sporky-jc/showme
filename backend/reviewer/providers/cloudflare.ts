@@ -8,7 +8,8 @@
 // second, shorter call to the same 70B model, so count on roughly 90, about
 // 100 sentences a day (an estimate: measure it on the account). Cloudflare
 // doesn't train models on what it's sent or keep it
-// (developers.cloudflare.com/workers-ai/platform/data-usage/).
+// (developers.cloudflare.com/workers-ai/platform/data-usage/). It's sent the
+// sentence with contact details and names hidden (reviewer.ts, copyFor).
 //
 // Needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN (an API token with
 // only the "Workers AI" permission). See docs/ai-reviewer-setup.md.

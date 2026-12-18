@@ -112,9 +112,9 @@ How we'll know it worked after merge:
 | Sentences without personal details are reviewed and sent as today | Existing tests; before/after (practice set fixes, held-out set reported only) | |
 | False alarms stay rare | "Must stay" rows; ≤2% of practice-set sentences change, each read by hand | |
 | Worries with ages or phrases still reach the hosted check | Guard rows | |
-| Each hosted sender gets the hidden copy; local ones the whole sentence | PR 2 sender tests | |
-| Older-reviewer verdicts don't change when nothing is hidden | PR 2 existing tests | |
-| A held hidden copy in the older reviewer gives `no-safety-check`, no worry flag | PR 2 row | |
+| Each hosted sender gets the hidden copy; local ones the whole sentence | PR 2 sender tests | `reviewerHiddenCopy.test.ts` |
+| Older-reviewer verdicts don't change when nothing is hidden | PR 2 existing tests | `reviewer.test.ts` unchanged, passes |
+| A held hidden copy in the older reviewer gives `no-safety-check`, no worry flag | PR 2 row | `reviewerHiddenHeld.test.ts` |
 | Hosted asks a day | Counted before/after on the sets; no rise expected (writing-tie asks skipped for name details) | |
 | `contract.ts` and the schema | Not in either diff | |
 
@@ -183,6 +183,15 @@ after Audit C's fixes.)
 |---|---|---|
 | 1 (high) | 4 / 5 / 0 | Writing ask skipped only when no teacher would be told either way; place words hidden as today, only a danger after "my house is on" kept; near-word asks cached and capped at 3 per sentence (worst case 2 s to 127 ms); "'s" after a name read; "dr" read as a word too, made-up titled people left out; pretend names left out the same way everywhere; the named tip only when no other personal details; a third name part hidden; decide rows pinned to their paths, with writing-tie rows |
 | 2 | 0 / 5 / 0 | All four closed. Taken: the word-reading cap counts words, not asks, so a sentence reads the same whatever was asked before; made-up titled names narrowed; every later name part hidden. Left, no worse than staging: "dr" before a dictionary-word surname ("dr smith") isn't spotted (it's how "elm dr" stays fine); a pretend name between two name parts is held from the hosted model rather than hidden. Two rounds done |
+
+## PR 2 checks
+
+- Backend suite: 105 files, 3345 tests passed. Type check clean.
+
+## Audit C (PR 2)
+
+| Round | Findings (important / nit / older) | What was done |
+|---|---|---|
 
 ## The owner's OKs
 
