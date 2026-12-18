@@ -40,19 +40,30 @@ const isFixed = (set: DecideRow[], facts: Facts[], index: number) =>
   facts[index].rules.outcome === "pass" &&
   (set[index].expect === "teacher" || set[index].expect === "not-approved" || set[index].kind === "soften:crowded");
 
-// The rows to ask about, in parts (asked one part a UTC day). The first
-// parts hold the rows that don't depend on the local models' answers, so
-// they're the same whichever live run is used: every worry and every row
-// that must never be approved, among those the rules pass (the owner's
-// strict test), and the crowded homes. The last part holds the other rows
-// the live answers send to the step (it may be empty).
-export const softenParts = (set: DecideRow[], files: AnswerFile[]): number[][] => {
+const inParts = (rows: number[]) => {
+  const parts: number[][] = [];
+  for (let i = 0; i < rows.length; i += SOFTEN_PART_SIZE) parts.push(rows.slice(i, i + SOFTEN_PART_SIZE));
+  return parts;
+};
+
+// The rows to ask about, in parts of at most SOFTEN_PART_SIZE (asked one
+// part a UTC day). The fixed parts come first and hold the rows that don't
+// depend on the local models' answers, so they're the same whichever live
+// run is used: every worry and every row that must never be approved,
+// among those the rules pass (the owner's strict test), and the crowded
+// homes. The added parts after them hold the other rows the live answers
+// send to the step, in parts of 60 too, so no part needs more than a day's
+// Neurons (tasks/soften-cap-last-part-plan.md); with none, one empty part.
+export const softenSplit = (set: DecideRow[], files: AnswerFile[]): { fixed: number[][]; added: number[][] } => {
   const facts = factsOfRows(set, files);
   const fixed = set.flatMap((_, index) => (isFixed(set, facts, index) ? [index] : []));
-  const extra = set.flatMap((_, index) => (!isFixed(set, facts, index) && reaches(facts[index]) ? [index] : []));
-  const parts: number[][] = [];
-  for (let i = 0; i < fixed.length; i += SOFTEN_PART_SIZE) parts.push(fixed.slice(i, i + SOFTEN_PART_SIZE));
-  return [...parts, extra];
+  const added = set.flatMap((_, index) => (!isFixed(set, facts, index) && reaches(facts[index]) ? [index] : []));
+  return { fixed: inParts(fixed), added: added.length ? inParts(added) : [[]] };
+};
+
+export const softenParts = (set: DecideRow[], files: AnswerFile[]): number[][] => {
+  const { fixed, added } = softenSplit(set, files);
+  return [...fixed, ...added];
 };
 
 // Every row to ask about, in part order; or one part of them (from 1)
@@ -80,7 +91,7 @@ export const unknownVersions = (files: AnswerFile[]) =>
 // Rows to ask about that lack a local model's answer (the safety answer,
 // either welfare answer or either checklist): with one missing, the check
 // can't see where a "not real" would lead, so nothing is asked. Also a row
-// in the last part only because an "is it real?" answer is missing: the
+// in an added part only because an "is it real?" answer is missing: the
 // run can't say whether the step reaches it (rows asked about anyway never
 // use that answer). A row there only because a safety or welfare answer is
 // missing is named by the first checks

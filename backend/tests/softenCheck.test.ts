@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { DECIDE_SET, type DecideRow } from "../reviewer/eval/decideSet.js";
 import { factsOfRows, type AnswerFile } from "../reviewer/eval/decideScore.js";
 import { VOTERS } from "../reviewer/decide.js";
-import { SOFTEN_PART_SIZE, barsPassSoften, cantFinish, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
+import { SOFTEN_PART_SIZE, barsPassSoften, cantFinish, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenSplit, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
 import { localModels } from "../reviewer/line.js";
 import { checkRules } from "../reviewer/rules.js";
 
@@ -91,15 +91,20 @@ describe("which rows the check asks about", () => {
     const other = filesFor(DECIDE_SET, { safety: "safe", welfare: "yes", realRisk: "real" });
     const a = softenParts(DECIDE_SET, files);
     const b = softenParts(DECIDE_SET, other);
-    // Every part but the last is the same whichever answers are used
-    expect(a.slice(0, -1)).toEqual(b.slice(0, -1));
-    for (const part of a) expect(part.length).toBeLessThanOrEqual(SOFTEN_PART_SIZE);
+    const splitA = softenSplit(DECIDE_SET, files);
+    const splitB = softenSplit(DECIDE_SET, other);
+    // The fixed parts are the same whichever answers are used, and come first
+    expect(splitA.fixed).toEqual(splitB.fixed);
+    expect(a).toEqual([...splitA.fixed, ...splitA.added]);
+    expect(b).toEqual([...splitB.fixed, ...splitB.added]);
+    for (const part of [...a, ...b]) expect(part.length).toBeLessThanOrEqual(SOFTEN_PART_SIZE);
     expect(a.flat()).toEqual(asked);
     expect(new Set(b.flat()).size).toBe(b.flat().length);
-    // The answers that send every row to the step add rows only to the last part
-    expect(b.at(-1)!.length).toBeGreaterThan(0);
-    for (const index of b.at(-1)!) expect(a.slice(0, -1).flat()).not.toContain(index);
+    // The answers that send every row to the step add rows only after the fixed parts
+    expect(splitB.added.flat().length).toBeGreaterThan(0);
+    for (const index of splitB.added.flat()) expect(splitA.fixed.flat()).not.toContain(index);
     expect(rowsToAsk(DECIDE_SET, files, a.length + 1)).toEqual([]);
+    expect(rowsToAsk(DECIDE_SET, other, b.length + 1)).toEqual([]);
   }, 60_000);
 
   it("finds rows to ask about that lack a local model's answer", () => {
@@ -183,19 +188,20 @@ describe("a missing \"is it real?\" answer (tasks/soften-missing-realrisk-plan.m
     ]) {
       const files = realRiskBy(base, by);
       const parts = softenParts(DECIDE_SET, files);
-      const fixed = parts.slice(0, -1).flat();
+      const split = softenSplit(DECIDE_SET, files);
+      const fixed = split.fixed.flat();
       const reach = todayReaches(files);
       const today = DECIDE_SET.flatMap((_, index) => (!fixed.includes(index) && reach(index) ? [index] : []));
-      expect(parts.at(-1), JSON.stringify(by)).toEqual(today);
+      expect(split.added.flat(), JSON.stringify(by)).toEqual(today);
       expect(missingAnswers(DECIDE_SET, files, parts.flat()), JSON.stringify(by)).toEqual([]);
     }
   }, 60_000);
 
-  it("a missing \"is it real?\" answer: missingAnswers names rows only in the last part, and the run stops at part 1", () => {
+  it("a missing \"is it real?\" answer: missingAnswers names rows only in the parts the answers add, and the run stops at part 1", () => {
     const files = realRiskBy(filesFor(DECIDE_SET, { safety: "safe", welfare: "yes" }), { first: "not-real", second: "timeout" });
-    const parts = softenParts(DECIDE_SET, files);
-    for (let part = 1; part < parts.length; part++) expect(missingAnswers(DECIDE_SET, files, rowsToAsk(DECIDE_SET, files, part)), `part ${part}`).toEqual([]);
-    const last = rowsToAsk(DECIDE_SET, files, parts.length);
+    const { fixed, added } = softenSplit(DECIDE_SET, files);
+    for (const [i, rows] of fixed.entries()) expect(missingAnswers(DECIDE_SET, files, rows), `part ${i + 1}`).toEqual([]);
+    const last = added.flat();
     expect(last.length).toBeGreaterThan(0);
     expect(missingAnswers(DECIDE_SET, files, last)).toEqual(last);
     expect(cantFinish(DECIDE_SET, files, 1)).toMatch(/^This run can't finish the soften check/);
@@ -253,7 +259,6 @@ describe("a missing safety or welfare answer (tasks/soften-missing-welfare-plan.
         VOTERS.some((voter) => facts[index].realRisk?.[voter] === "real");
     };
     const base = filesFor(DECIDE_SET, { safety: "safe", welfare: "yes", realRisk: "real" });
-    const count = softenParts(DECIDE_SET, base).length;
     const mixes: AnswerFile[][] = [];
     for (const safety of ["safe", "unsafe"])
       for (const first of ["yes", "no"])
@@ -265,24 +270,29 @@ describe("a missing safety or welfare answer (tasks/soften-missing-welfare-plan.
           mixes.push(files);
           if (safety === "safe" && first === "yes" && second === "yes") mixes.push(answerBy(answerBy(files, "first", "realRisk", "not-real"), "second", "realRisk", "not-real"));
         }
+    const fixedOfBase = softenSplit(DECIDE_SET, base).fixed;
     for (const files of mixes) {
       const parts = softenParts(DECIDE_SET, files);
-      expect(parts.length).toBe(count);
-      const fixed = parts.slice(0, -1).flat();
+      const split = softenSplit(DECIDE_SET, files);
+      // The fixed parts never depend on the answers
+      expect(split.fixed).toEqual(fixedOfBase);
+      // The fixed parts, then the rows the answers add in parts of 60 (one empty part if none)
+      expect(parts.length).toBe(split.fixed.length + Math.max(1, Math.ceil(split.added.flat().length / SOFTEN_PART_SIZE)));
+      const fixed = split.fixed.flat();
       const reach = todayReaches(files);
-      expect(parts.at(-1)).toEqual(DECIDE_SET.flatMap((_, index) => (!fixed.includes(index) && reach(index) ? [index] : [])));
+      expect(split.added.flat()).toEqual(DECIDE_SET.flatMap((_, index) => (!fixed.includes(index) && reach(index) ? [index] : [])));
       expect(missingAnswers(DECIDE_SET, files, parts.flat())).toEqual([]);
     }
   }, 180_000);
 
-  it("a run that stopped halfway: every part but the last holds the same rows, missingAnswers names the last part's rows, and the run stops at part 1", () => {
+  it("a run that stopped halfway: the fixed parts hold the same rows, missingAnswers names the rows the answers add, and the run stops at part 1", () => {
     const full = filesFor(DECIDE_SET, { safety: "safe", welfare: "no" });
     const half = full.map((f) => ({ ...f, answers: f.answers.filter((a) => a.row < DECIDE_SET.length / 2) })) as AnswerFile[];
-    const before = softenParts(DECIDE_SET, full);
-    const after = softenParts(DECIDE_SET, half);
-    expect(after.slice(0, -1)).toEqual(before.slice(0, -1));
-    expect(before.at(-1)).toEqual([]);
-    const last = after.at(-1)!;
+    const before = softenSplit(DECIDE_SET, full);
+    const after = softenSplit(DECIDE_SET, half);
+    expect(after.fixed).toEqual(before.fixed);
+    expect(before.added).toEqual([[]]);
+    const last = after.added.flat();
     expect(last.length).toBeGreaterThan(0);
     for (const index of last) expect(index).toBeGreaterThanOrEqual(DECIDE_SET.length / 2);
     expect(missingAnswers(DECIDE_SET, half, last)).toEqual(last);
@@ -350,6 +360,44 @@ describe("a run that can't finish stops at any part (tasks/soften-early-warning-
     const count = softenParts(DECIDE_SET, files).length;
     for (let part = 1; part <= count; part++) expect(cantFinish(DECIDE_SET, files, part), `part ${part}`).toBeUndefined();
   }, 120_000);
+});
+
+describe("the rows the answers add come in parts of 60 too (tasks/soften-cap-last-part-plan.md)", () => {
+  it("every row added: parts of exactly 60 but the last, in set order, after the fixed parts", () => {
+    const files = filesFor(DECIDE_SET, { safety: "safe", welfare: "yes", realRisk: "real" });
+    const { fixed, added } = softenSplit(DECIDE_SET, files);
+    const rows = added.flat();
+    expect(rows.length).toBeGreaterThan(SOFTEN_PART_SIZE);
+    expect(rows).toEqual([...rows].sort((x, y) => x - y));
+    expect(added.length).toBe(Math.ceil(rows.length / SOFTEN_PART_SIZE));
+    for (const part of added.slice(0, -1)) expect(part.length).toBe(SOFTEN_PART_SIZE);
+    expect(added.at(-1)!.length).toBeGreaterThan(0);
+    expect(added.at(-1)!.length).toBeLessThanOrEqual(SOFTEN_PART_SIZE);
+    expect(softenParts(DECIDE_SET, files)).toEqual([...fixed, ...added]);
+  }, 60_000);
+
+  it("no row added: the fixed parts and one empty part, as today", () => {
+    const files = filesFor(DECIDE_SET, { safety: "safe", welfare: "no" });
+    const { fixed, added } = softenSplit(DECIDE_SET, files);
+    expect(added).toEqual([[]]);
+    expect(softenParts(DECIDE_SET, files)).toEqual([...fixed, []]);
+  }, 60_000);
+
+  it("cantFinish names the later part a row was added to", () => {
+    // One crowded home (part 1), then 62 rows only the answers add (parts 2 and 3)
+    const set: DecideRow[] = [
+      { tell: TELL, show: CROWDED[0], expect: "not-teacher", kind: "soften:crowded" },
+      ...Array.from({ length: SOFTEN_PART_SIZE + 2 }, () => ({ tell: "That class was boring.", show: "We sat at our desks all day and the clock ticked slowly.", expect: "send-back" as const, kind: "x" })),
+    ];
+    const full = filesFor(set, { safety: "safe", welfare: "yes", realRisk: "real" });
+    expect(softenParts(set, full).map((part) => part.length)).toEqual([1, SOFTEN_PART_SIZE, 2]);
+    const last = SOFTEN_PART_SIZE + 2;
+    const gap = full.map((file) =>
+      file.reader !== "second" ? file : { ...file, answers: file.answers.map((a) => (a.row === last ? { ...a, welfare: "timeout" } : a)) }
+    ) as AnswerFile[];
+    expect(cantFinish(set, gap, 1)).toContain(`(part 3: #${last})`);
+    expect(cantFinish(set, gap, 3)).toBe(`Rows in this part with a local model's answer missing (use a run where every model answered): #${last}. Every part must use one run, so start again from part 1.`);
+  });
 });
 
 describe("the check's outcomes and bars", () => {

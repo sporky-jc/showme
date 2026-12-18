@@ -20,8 +20,10 @@ run-name: Soften check (part ${{ inputs.part }}, answers from ${{ inputs.answers
 #   account every day until settled or cleared).
 # - "answers_from_run": a live Score-the-decider run of this set (the local
 #   models' answers), started by hand and finished, from its page's address.
-#   The first parts are the same whichever run is used; the last holds the
-#   rows that run's answers add. Use one run for every part all the same.
+#   The first parts are the same whichever run is used; the parts after
+#   them hold the rows that run's answers add, 60 a part, so how many
+#   parts there are depends on the run. Use one run for every part all
+#   the same.
 #   Not a Score-the-decider run that was itself started with an earlier
 #   run's number (it asked no model), and not one more than 30 days old:
 #   neither has answer files (checked here).
