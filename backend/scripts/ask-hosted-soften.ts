@@ -19,7 +19,7 @@ import { READERS } from "../reviewer/decide.js";
 import { HOSTED_TIMEOUT_MS, askHostedOnce, prepareShow } from "../reviewer/hosted.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
-import { barsPassSoften, cantFinish, runSoftenCheck, softenParts, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
+import { barsPassSoften, cantFinish, runSoftenCheck, softenParts, softenReport, softenSplit, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
 import { readAnswerFile } from "./answerFile.js";
 
 const fail = (why: string): never => {
@@ -90,7 +90,8 @@ const report = await runSoftenCheck(DECIDE_SET, files, part, async (question, te
   const prepared = prepareShow(show);
   return prepared === "held" ? "held" : askHostedOnce({ accountId: accountId!, token: token! }, question, tell, prepared.show, HOSTED_TIMEOUT_MS);
 });
-const text = `${softenReport(report)}\n\nThis was part ${part} of ${all.length} (the last part is the rows the live answers add). Answers from: ${readers}.`;
+const fixedParts = softenSplit(DECIDE_SET, files).fixed.length;
+const text = `${softenReport(report)}\n\nThis was part ${part} of ${all.length} (parts 1 to ${fixedParts} are the same for every run; the rest are the rows this run's answers add). Answers from: ${readers}.`;
 console.log(text);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
 if (!barsPassSoften(report)) process.exit(1);
