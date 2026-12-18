@@ -157,7 +157,7 @@ jobs:
         run: npm run build --prefix backend
 
       - name: Get the answers
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: answers-*
           merge-multiple: true
