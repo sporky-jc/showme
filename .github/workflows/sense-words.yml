@@ -126,7 +126,7 @@ jobs:
 
       - name: Upload them
         if: ${{ !inputs.dry_run && steps.ask.outputs.changed == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sense-words
           path: ${{ runner.temp }}/handover/
