@@ -99,9 +99,10 @@ const seed = async () => {
   if (process.argv.includes("--review")) {
     // Scribbles reviews just the waiting sample sentences, as the scheduled
     // reviewer would (reviewer/queue.ts). Needs REVIEWER_MODE=suggest and the
-    // Cloudflare keys; otherwise the scheduled reviewer does it later.
+    // Cloudflare keys; otherwise the scheduled reviewer does it later (in
+    // "decide", the review line does).
     const setup = reviewerSetup();
-    if (setup.mode === "off" || !setup.safety || setup.providers.length === 0) {
+    if (setup.mode !== "suggest" || !setup.safety || setup.providers.length === 0) {
       console.log("The reviewer isn't set up here, so Scribbles will review them on a later scheduled run.");
       return;
     }

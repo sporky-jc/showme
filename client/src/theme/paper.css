@@ -3570,6 +3570,12 @@ summary,
   color: var(--paper-muted);
 }
 
+/* The Scribbles panel's quiet note on what pausing stops (decide mode) */
+.paper-review__switch-note {
+  margin: 0;
+  color: var(--paper-muted);
+}
+
 /* One switch in the Owner settings, a line between each */
 .paper-review__owner-flag {
   display: flex;

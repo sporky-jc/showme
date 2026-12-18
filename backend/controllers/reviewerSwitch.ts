@@ -13,12 +13,22 @@ import { failed, firstProblem } from "../utils/errors.js";
 
 // Scribbles' mode as the deploy set it, whether he's paused, which
 // suggestions the cards show, and the models the review line uses now
+// Whether Scribbles is deciding by himself now: the owner's switch is on,
+// with its time (reviewer/apply.ts decides nothing without it), and the
+// review line's worker is set up (WORKER_KEY: without it the line doesn't
+// run). A read that fails says not, rather than hide the pause button.
+const decidingNow = () =>
+  readAutoDecide().then(
+    (auto) => auto.state === "on" && auto.changedAt !== undefined && Boolean(process.env.WORKER_KEY),
+    () => false
+  );
+
 const statusNow = async () => {
   const source = await readSuggestionSource();
   const mode = reviewerMode();
   return {
     mode,
-    ...(mode === "decide" ? { deciding: (await readAutoDecide()).state === "on" } : {}),
+    ...(mode === "decide" ? { deciding: await decidingNow() } : {}),
     ...(await readReviewerSwitch()),
     suggestionsFrom: source.now,
     suggestionsDefault: source.default,
@@ -49,6 +59,12 @@ export const updateReviewerSwitch = async (req: Request, res: Response) => {
     const body = ReviewerSwitchBody.safeParse(req.body ?? {});
     if (!body.success) {
       return res.status(400).json({ message: firstProblem(body.error) });
+    }
+    // In "decide" the cards always show the review line's notes: a pick made
+    // then would be saved, unused, and come back if the deploy went back to
+    // "suggest" (Audit C on decide mode PR 4)
+    if (body.data.suggestionsFrom !== undefined && reviewerMode() === "decide") {
+      return res.status(409).json({ message: "In decide mode the cards always show the review line's notes." });
     }
     if (body.data.paused !== undefined) await setReviewerPaused(body.data.paused);
     if (body.data.suggestionsFrom !== undefined) await setSuggestionSource(body.data.suggestionsFrom);

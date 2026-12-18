@@ -61,6 +61,12 @@ describe("the scheduled job in decide", () => {
     expect(calls).toEqual(["removals", "line", "apply"]);
   });
 
+  it("without the worker's key, neither the line nor Scribbles' decisions run", async () => {
+    vi.stubEnv("WORKER_KEY", "");
+    await runAt("2026-12-06T05:10:00Z");
+    expect(calls).toEqual(["removals"]);
+  });
+
   it("never applies anything in suggest", async () => {
     mode = "suggest";
     await runAt("2026-12-06T05:10:00Z");

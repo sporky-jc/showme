@@ -70,6 +70,14 @@ set -euo pipefail
 line() { echo "$1=\"$2\""; }
 
 mode="${REVIEWER_MODE:-off}"
+# "decide" needs the review line's worker (WORKER_KEY) and the hosted model
+# (the Cloudflare keys): without the hosted model a writing tie would fall
+# back to a send-back that Scribbles applies by himself. Missing either, it
+# falls back to "suggest", with a warning.
+if [[ "$mode" == "decide" ]] && ! { [[ "${CLOUDFLARE_ACCOUNT_ID:-}" =~ ^[0-9a-f]{32}$ ]] && [[ "${CLOUDFLARE_AI_TOKEN:-}" =~ ^[A-Za-z0-9_-]{20,200}$ ]] && [[ "${WORKER_KEY:-}" =~ ^[A-Za-z0-9_-]{32,200}$ ]]; }; then
+  echo "::warning::REVIEWER_MODE decide needs WORKER_KEY and the Cloudflare keys; the reviewer only suggests" >&2
+  mode=suggest
+fi
 if [[ "$mode" =~ ^(off|suggest|decide)$ ]]; then
   line REVIEWER_MODE "$mode"
 else

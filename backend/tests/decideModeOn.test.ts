@@ -17,8 +17,9 @@ import { createSentence, createUser } from "./helpers.js";
 afterEach(() => vi.unstubAllEnvs());
 
 const SCRIPT = fileURLToPath(new URL("../../.github/scripts/reviewer-env.sh", import.meta.url));
-const envScript = (mode: string) =>
-  spawnSync("bash", [SCRIPT], { env: { PATH: process.env.PATH ?? "", REVIEWER_MODE: mode }, encoding: "utf8" });
+const KEYS = { CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), CLOUDFLARE_AI_TOKEN: "t".repeat(40), WORKER_KEY: "w".repeat(40) };
+const envScript = (mode: string, keys: Record<string, string> = KEYS) =>
+  spawnSync("bash", [SCRIPT], { env: { PATH: process.env.PATH ?? "", REVIEWER_MODE: mode, ...keys }, encoding: "utf8" });
 
 describe("the decide mode", () => {
   it("is a mode the settings know", () => {
@@ -31,6 +32,17 @@ describe("the decide mode", () => {
     const { status, stdout } = envScript(mode);
     expect(status).toBe(0);
     expect(stdout).toMatch(new RegExp(`^REVIEWER_MODE="${mode}"$`, "m"));
+  });
+
+  it.each([
+    ["no worker key", { CLOUDFLARE_ACCOUNT_ID: KEYS.CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN: KEYS.CLOUDFLARE_AI_TOKEN }],
+    ["no Cloudflare keys", { WORKER_KEY: KEYS.WORKER_KEY }],
+    ["a Cloudflare id in the wrong shape", { ...KEYS, CLOUDFLARE_ACCOUNT_ID: "nope" }],
+  ])("the deploy script makes decide only suggest with %s, with a warning", (_what, keys) => {
+    const { status, stdout, stderr } = envScript("decide", keys);
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/^REVIEWER_MODE="suggest"$/m);
+    expect(stderr).toMatch(/decide needs WORKER_KEY and the Cloudflare keys/);
   });
 
   it("the deploy script still turns anything else off, with a warning", () => {
@@ -76,8 +88,50 @@ describe("the teachers' Scribbles panel in decide", () => {
     vi.stubEnv("REVIEWER_MODE", "suggest");
     expect((await status()).deciding).toBeUndefined();
     vi.stubEnv("REVIEWER_MODE", "decide");
+    vi.stubEnv("WORKER_KEY", "w".repeat(40));
     expect(await status()).toMatchObject({ mode: "decide", deciding: false, suggestionsFrom: "line" });
     await OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecide: "on", autoDecideChangedAt: new Date() } }, { upsert: true });
     expect((await status()).deciding).toBe(true);
+    // Not deciding: at the limit, with no time, or with no worker
+    await OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecide: "limit" } });
+    expect((await status()).deciding).toBe(false);
+    await OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecide: "on" }, $unset: { autoDecideChangedAt: "" } });
+    expect((await status()).deciding).toBe(false);
+    await OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecideChangedAt: new Date() } });
+    vi.stubEnv("WORKER_KEY", "");
+    expect((await status()).deciding).toBe(false);
+  });
+
+  it("a failed read of the owner's switch says not deciding, and the panel still loads", async () => {
+    const { default: request } = await import("supertest");
+    const { default: app } = await import("../app.js");
+    const { createAdmin, sessionCookie } = await import("./helpers.js");
+    const { OwnerSettings } = await import("../models/ownerSettings.js");
+    vi.stubEnv("REVIEWER_MODE", "decide");
+    const admin = await createAdmin();
+    const spy = vi.spyOn(OwnerSettings, "findById").mockImplementation(() => {
+      throw new Error("database away");
+    });
+    try {
+      const res = await request(app).get("/Admin/reviewer").set("Cookie", sessionCookie(admin));
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ mode: "decide", deciding: false });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("refuses a notes pick in decide, where the cards always show the line's", async () => {
+    const { default: request } = await import("supertest");
+    const { default: app } = await import("../app.js");
+    const { createAdmin, sessionCookie } = await import("./helpers.js");
+    vi.stubEnv("REVIEWER_MODE", "decide");
+    const admin = await createAdmin();
+    const res = await request(app).patch("/Admin/reviewer").set("Cookie", sessionCookie(admin)).send({ suggestionsFrom: "old" });
+    expect(res.status).toBe(409);
+    // (Nothing was saved: back in suggest, the deploy's default stands)
+    vi.stubEnv("REVIEWER_MODE", "suggest");
+    vi.stubEnv("SUGGESTIONS_FROM", "line");
+    expect((await readSuggestionSource()).now).toBe("line");
   });
 });

@@ -62,6 +62,18 @@ This catches the timer or the watch failing, which would otherwise be silent.
 6. **Notification channels:** your email. Name it
    `Scribbles: watch stopped`. **Create policy**.
 
+## In decide mode (tasks/decide-mode-plan.md)
+
+Two more log fields to set alerts on, the same way as above, once the deploy
+says `decide`:
+
+- `jsonPayload.scribblesDecideLimit=true`: Scribbles made 60 decisions in an
+  hour and stopped himself. The Owner settings show "Scribbles decides:
+  stopped". Check Recent decisions, then let him decide again.
+- `jsonPayload.scribblesApplyStopped` (any value): a run couldn't apply
+  Scribbles' decisions at all (for example the database was away). He
+  decides nothing until it works again; nothing reaches a kid wrongly.
+
 ## Check it works
 
 - The next 10-minute run should log `Scribbles watch: …`. In Logs Explorer,

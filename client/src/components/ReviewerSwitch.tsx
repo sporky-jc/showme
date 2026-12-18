@@ -72,8 +72,14 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
   // notes. He's said to be deciding only while the owner's switch is on.
   const decide = status.mode === "decide";
   const deciding = decide && status.deciding === true;
+  // The words about old notes and the choice of notes are only true in
+  // "suggest"; a mode this page doesn't know gets plain ones
+  const suggest = status.mode === "suggest";
 
-  const change = async (paused: boolean) => save(() => api.setReviewerPaused(paused), paused, (data) => (data.paused ? "Scribbles is paused." : "Scribbles is back on."));
+  const change = async (paused: boolean) =>
+    save(() => api.setReviewerPaused(paused), paused, (data) =>
+      data.paused ? "Scribbles is paused." : data.mode === "decide" && data.deciding ? "Scribbles is back on, and deciding." : "Scribbles is back on."
+    );
 
   // Which suggestions the cards show; the queue is asked for again, so the
   // cards show the new ones
@@ -122,15 +128,24 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
             <strong>Scribbles: paused.</strong> He isn&apos;t approving or sending back
             {status.pausedAt ? ` (since ${when(status.pausedAt)})` : ""}. Teachers make every choice.
           </>
-        ) : status.paused ? (
+        ) : status.paused && suggest ? (
           <>
             <strong>Scribbles: paused.</strong> He isn&apos;t writing old notes for new sentences
             {status.pausedAt ? ` (since ${when(status.pausedAt)})` : ""}. The new review line still reads them.
           </>
+        ) : status.paused ? (
+          <>
+            <strong>Scribbles: paused</strong>
+            {status.pausedAt ? ` (since ${when(status.pausedAt)})` : ""}.
+          </>
         ) : deciding ? (
           <>
-            <strong>Scribbles: on, and deciding.</strong> He approves and sends back the easy ones. You see the rest
-            here.
+            <strong>Scribbles: on, and deciding.</strong> He approves and sends back the easy ones. Worries and the
+            rest wait for you below.
+          </>
+        ) : decide ? (
+          <>
+            <strong>Scribbles: on.</strong> He only suggests. Teachers make every choice.
           </>
         ) : (
           <>
@@ -138,10 +153,10 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
           </>
         )}
       </p>
-      {deciding && !status.paused && (
-        <p className="paper-review__owner-count">Pausing stops him approving and sending back. He keeps reading, and only suggests.</p>
+      {deciding && !status.paused && !confirming && (
+        <p className="paper-review__switch-note">If you pause him, he stops approving and sending back. He still reads and suggests.</p>
       )}
-      {!decide && status.suggestionsFrom && (
+      {suggest && status.suggestionsFrom && (
         <div className="paper-review__source">
           <span id="notes-on-cards">Notes on the cards</span>
           <div className="paper-review__segmented" role="group" aria-labelledby="notes-on-cards">
@@ -198,11 +213,18 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
       )}
       {confirming ? (
         <div className="paper-review__switch-confirm" role="group" aria-label="Pause Scribbles?">
-          {decide ? (
+          {deciding ? (
             <p>
               Pause Scribbles? He stops approving and sending back until you turn him back on, for every teacher. He
-              keeps reading and suggesting.
+              keeps reading and suggesting. What he already decided stays.
             </p>
+          ) : decide ? (
+            <p>
+              Pause Scribbles? He isn&apos;t deciding now. While he&apos;s paused he won&apos;t start, for every
+              teacher.
+            </p>
+          ) : !suggest ? (
+            <p>Pause Scribbles? He stops until you turn him back on, for every teacher.</p>
           ) : (
             <p>
               Pause Scribbles? He stops writing old notes for new sentences until you turn him back
