@@ -24,7 +24,7 @@ const row = (i: number, decidedBy?: Row["decidedBy"]) => ({
   decidedAt: new Date(Date.parse("2026-12-18T10:00:00.000Z") - i * 1000).toISOString(),
 });
 
-const renderList = (respond: (config: InternalAxiosRequestConfig) => Outcome) => {
+const renderList = (respond: (config: InternalAxiosRequestConfig) => Outcome | Promise<Outcome>) => {
   const requests: InternalAxiosRequestConfig[] = [];
   const onSaid = vi.fn();
   renderWithApp(<RecentDecisions refresh={0} onQueue={() => {}} onSaid={onSaid} saving={null} onSaving={() => {}} />, {
