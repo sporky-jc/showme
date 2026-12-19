@@ -88,7 +88,8 @@ describe("GET /Admin/decisions", () => {
     expect(res.body[1]).toMatchObject({ approved: true, toRedo: false });
     // The teacher sees the whole name, and nothing else from the profile
     expect(res.body[0].author).toStrictEqual({ firstName: "Ada", lastName: "Lovelace" });
-    const fields = [...SENTENCE_FIELDS, "author"].sort();
+    // (and who decided, and when: decide mode, tasks/decide-mode-plan.md PR 5)
+    const fields = [...SENTENCE_FIELDS, "author", "decidedAt", "decidedBy"].sort();
     expect(res.body.map(fieldsOf)).toEqual([fields, fields]);
   });
 

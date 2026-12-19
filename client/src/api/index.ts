@@ -32,6 +32,8 @@ import type {
   ReviewTipId,
   SentenceLikes,
   SentenceWithAuthor,
+  RecentDecision,
+  DecisionsQuery,
   TapBody,
   Technique,
   TellSentence,
@@ -193,7 +195,9 @@ export const changeOwnerSettings = (changes: OwnerSettingsBody) => API.patch<Own
 // decisions back so it waits for review again. `status` is the decision
 // being taken back. The server answers with the queue and the recent
 // decisions as they are after it.
-export const fetchRecentDecisions = () => API.get<SentenceWithAuthor[]>("/Admin/decisions");
+// (Scribbles' own only, and older ones: decide mode, tasks/decide-mode-plan.md)
+export const fetchRecentDecisions = (params?: DecisionsQuery) =>
+  API.get<RecentDecision[]>("/Admin/decisions", params ? { params } : undefined);
 export const undoDecision = (status: ReviewDecision, sentence: SentenceWithAuthor) =>
   API.patch<UndoAnswer>("/Admin/undo", {
     status,

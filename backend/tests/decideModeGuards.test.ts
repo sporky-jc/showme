@@ -155,19 +155,23 @@ describe("the undo mark: Scribbles never decides the same words again", () => {
     await decide(admin, { status: "approve", sentence: asReviewed({ _id: s._id, createdAt: again!.createdAt }) });
     const stored = await Sentence.findById(s._id, { decidedBy: 1, undoneHashes: 1 }).lean();
     expect(stored).toMatchObject({ decidedBy: "teacher", undoneHashes: [hash] });
-    const answers = [
-      undone.body,
-      (await request(app).get("/Admin").set("Cookie", sessionCookie(admin))).body,
-      (await request(app).get("/Admin/decisions").set("Cookie", sessionCookie(admin))).body,
-      (await request(app).get("/MyPage").set("Cookie", sessionCookie({ id: s.GID }))).body,
-      (await request(app).get("/")).body,
-    ];
-    for (const body of answers) {
+    const decisions = (await request(app).get("/Admin/decisions").set("Cookie", sessionCookie(admin))).body;
+    // Kids' answers: neither
+    const kids = [(await request(app).get("/MyPage").set("Cookie", sessionCookie({ id: s.GID }))).body, (await request(app).get("/")).body];
+    for (const body of kids) {
       const text = JSON.stringify(body);
       expect(text).not.toContain(hash);
       expect(text).not.toContain("undoneHashes");
       expect(text).not.toContain("decidedBy");
     }
+    // Teachers' answers: never the marks; who decided only in Recent
+    // decisions (decide mode PR 5), so a teacher can find Scribbles' own
+    for (const body of [undone.body, (await request(app).get("/Admin").set("Cookie", sessionCookie(admin))).body, decisions]) {
+      const text = JSON.stringify(body);
+      expect(text).not.toContain(hash);
+      expect(text).not.toContain("undoneHashes");
+    }
+    expect(JSON.stringify((await request(app).get("/Admin").set("Cookie", sessionCookie(admin))).body)).not.toContain("decidedBy");
   });
 });
 
