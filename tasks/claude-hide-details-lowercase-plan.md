@@ -112,9 +112,9 @@ How we'll know it worked after merge:
 | Sentences without personal details are reviewed and sent as today | Existing tests; before/after (practice set fixes, held-out set reported only) | |
 | False alarms stay rare | "Must stay" rows; ≤2% of practice-set sentences change, each read by hand | |
 | Worries with ages or phrases still reach the hosted check | Guard rows | |
-| Each hosted sender gets the hidden copy; local ones the whole sentence | PR 2 sender tests | |
-| Older-reviewer verdicts don't change when nothing is hidden | PR 2 existing tests | |
-| A held hidden copy in the older reviewer gives `no-safety-check`, no worry flag | PR 2 row | |
+| Each hosted sender gets the hidden copy; local ones the whole sentence | PR 2 sender tests | `reviewerHiddenCopy.test.ts` |
+| Older-reviewer verdicts don't change when nothing is hidden | PR 2 existing tests | `reviewer.test.ts` unchanged, passes |
+| A held hidden copy in the older reviewer gives `no-safety-check`, no worry flag | PR 2 row | `reviewerHiddenHeld.test.ts` |
 | Hosted asks a day | Counted before/after on the sets; no rise expected (writing-tie asks skipped for name details) | |
 | `contract.ts` and the schema | Not in either diff | |
 
@@ -184,9 +184,21 @@ after Audit C's fixes.)
 | 1 (high) | 4 / 5 / 0 | Writing ask skipped only when no teacher would be told either way; place words hidden as today, only a danger after "my house is on" kept; near-word asks cached and capped at 3 per sentence (worst case 2 s to 127 ms); "'s" after a name read; "dr" read as a word too, made-up titled people left out; pretend names left out the same way everywhere; the named tip only when no other personal details; a third name part hidden; decide rows pinned to their paths, with writing-tie rows |
 | 2 | 0 / 5 / 0 | All four closed. Taken: the word-reading cap counts words, not asks, so a sentence reads the same whatever was asked before; made-up titled names narrowed; every later name part hidden. Left, no worse than staging: "dr" before a dictionary-word surname ("dr smith") isn't spotted (it's how "elm dr" stays fine); a pretend name between two name parts is held from the hosted model rather than hidden. Two rounds done |
 
+## PR 2 checks
+
+- Backend suite: 105 files, 3349 tests passed after Audit C's fixes. Type check clean.
+
+## Audit C (PR 2)
+
+| Round | Findings (important / nit / older) | What was done |
+|---|---|---|
+| 1 (high) | 1 / 6 / 2 | A held rude or put-down sentence keeps the rules' reasons, so the teacher still sees "puts them down"; the redo path counts only the checks it asks; a hold before sending still gives the teacher the spelling found; tests for the fallback provider and the put-down copy; docs say "last names" and name put-down reports. Left as the same as PR 1: the hiding can change an ordinary sentence's copy. Older: the measuring scripts' local URLs, the Tell sent whole |
+| 2 | 0 / 1 / 1 | All closed. Left: a held put-down note doesn't add "No AI saw it." (client, true but shorter); the `no-safety-check` comment in contract.ts doesn't name this cause. Two rounds done |
+
 ## The owner's OKs
 
 - Direction: Dec 18, in chat (privacy tip, automated, no review change)
 - Plan: Dec 18, "Plan OK use B"
 - Scans: Dec 18, "Scan OK" (PR 1 scan: 0 findings, verified, 50 s)
+- PR 2 scan: Dec 18, "Scan OK" (0 findings, verified, 20 s)
 - Note to the Scribbles session: Dec 18, with the plan OK
