@@ -186,6 +186,8 @@ two Owner-panel follow-ups don't overlap.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 2 | C (high) on PR 1, the fixes | 0 / 1 / 0 | All four fixed; one unused name, left (no lint in backend) |
+| 1 | C (high) on PR 1 | 1 / 3 / 0 | A capped line "Try again" kept its teacher note, so the card read as an FYI and a "your call" at once: the limit now drops the note; the comment on what's counted reworded; the "never sent" check covers the whole page; tests for a capped card with a note and a capped privacy send-back |
 | 2 | A on the fixes | 4 / 8 / 0 | The privacy send-back keeps "look"; only a teacher clears a mark, Scribbles only sets one; a full name gets the privacy tip before the "can't be sent" rule; `factsFor` learns failed hosted tries and whether the words can be sent; `mayAutoDecide` decides when a tie waits; the mark isn't named `look`, a worry is never overwritten, marks move to the stand-in, Seen is scoped like PATCH /Admin; worries asked before ties; the class week sets marks like the edit route. Two rounds done |
 | 1 | A on the first plan | 8 / 4 / 3 | "look" never counts as told or replaces a note; the note lives on the sentence so edits can't wipe it; PR 2 (the mark) before "look"; the mark set at the edit and checked in the write itself; the tie wait only when every switch is on, with the mode in `factsFor`, failed or held asks to a teacher at once, the revise tie left out, the watch quiet; the 3rd send-back limit on the page (older) fixed in PR 1; both helpers + personal details + hosted no gets "look" (older); the trick path put to the owner (older); PR 6 says what it doesn't test; new must-not-change rows |
 

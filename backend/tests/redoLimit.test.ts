@@ -3,6 +3,7 @@ import request from "supertest";
 import app from "../app.js";
 import { Sentence } from "../models/sentences.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
+import { ReviewLine, hashShow } from "../models/reviewLine.js";
 import { reviewWaitingSentences } from "../reviewer/queue.js";
 import {
   MAX_SEND_BACKS,
@@ -233,5 +234,63 @@ describe("a saved \"Try again\" on the Teacher page", () => {
     const cards = new Map((await queueFor(admin)).map((card) => [card._id, card.suggestion]));
     expect(cards.get(String(once._id))).toMatchObject({ verdict: "redo", tip: { id: "hear" }, reasons: ["ai"] });
     expect(cards.get(String(ready._id))).toMatchObject({ verdict: "approve", tip: { id: "great" }, reasons: ["ai"] });
+  });
+});
+
+// The same limit on the review line's suggestions (the Teacher page's
+// switch or the deploy set to "line"): a line's "Try again" for a sentence
+// already sent back twice is a card for a person
+describe("a line's \"Try again\" on the Teacher page", () => {
+  type Card = { _id: string; suggestion?: { verdict: string; tip: unknown; reasons: string[]; teacher?: string } };
+  const queueFor = async (admin: { id: string }) => {
+    const res = await request(app).get("/Admin").set("Cookie", sessionCookie(admin));
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toContain("redoCount");
+    return new Map((res.body as Card[]).map((card) => [card._id, card.suggestion]));
+  };
+  const SEND_BACK = { step: "send-back", tip: "showNotTell", check: "shows" };
+  const sentBackBy = async (
+    user: Awaited<ReturnType<typeof createUser>>,
+    title: string,
+    redoCount: number,
+    decided: Record<string, string> = SEND_BACK
+  ) => {
+    const sentence = await createSentence(user, { title, tell: COLD, show: GOOD, redoCount });
+    await ReviewLine.create({
+      sentence: sentence._id,
+      showHash: hashShow(GOOD),
+      state: "decided",
+      decided: { mode: "suggest", ...decided },
+      decidedAt: new Date(),
+    });
+    return String(sentence._id);
+  };
+
+  it(`is left to the teacher after ${MAX_SEND_BACKS} send-backs, and is still a "Try again" before`, async () => {
+    vi.stubEnv("SUGGESTIONS_FROM", "line");
+    const admin = await createAdmin();
+    const user = await createUser();
+    const once = await sentBackBy(user, "Day 1", MAX_SEND_BACKS - 1);
+    const twice = await sentBackBy(user, "Day 2", MAX_SEND_BACKS);
+
+    const cards = await queueFor(admin);
+    expect(cards.get(once)).toMatchObject({ verdict: "redo", reasons: ["ai"] });
+    expect(cards.get(twice)).toMatchObject({ verdict: "unsure", tip: null, reasons: ["ai", "redo-limit"] });
+  });
+
+  it("is the teacher's own call, with no note about a send-back, and the same for the privacy tip", async () => {
+    vi.stubEnv("SUGGESTIONS_FROM", "line");
+    const admin = await createAdmin();
+    const user = await createUser();
+    const noted = await sentBackBy(user, "Day 1", MAX_SEND_BACKS, { ...SEND_BACK, tip: "readAloud", teacher: "review" });
+    const named = await sentBackBy(user, "Day 2", MAX_SEND_BACKS, { step: "send-back", tip: "privateDetails", check: "privacy" });
+    const notYet = await sentBackBy(user, "Day 3", MAX_SEND_BACKS - 1, { ...SEND_BACK, teacher: "review" });
+
+    const cards = await queueFor(admin);
+    for (const id of [noted, named]) {
+      expect(cards.get(id)).toMatchObject({ verdict: "unsure", tip: null, reasons: ["ai", "redo-limit"] });
+      expect(cards.get(id)).not.toHaveProperty("teacher");
+    }
+    expect(cards.get(notYet)).toMatchObject({ verdict: "redo", teacher: "review" });
   });
 });

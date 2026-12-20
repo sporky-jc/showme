@@ -95,8 +95,8 @@ export type ReviseCheck = (typeof REVISE_CHECKS)[number];
 export const CHECKS = [...REVISE_CHECKS, "grammar"] as const;
 export type Check = (typeof CHECKS)[number];
 // Checks counted for "no loop" (RECHECK_AFTER): the writing ones, and the
-// gallery question when only one model says no, and the privacy tip for a
-// name (nameDetails)
+// gallery question when only one model says no. The privacy tip for a name
+// (nameDetails) is counted too, but never let go (withPrivacyTip)
 export type Counted = Check | "gallery" | "privacy";
 
 // The writing checks the second model can tie with the first on, before
@@ -329,10 +329,12 @@ const putDownReport = (step: Step): Step => {
 // sent back with the privacy tip instead (the owner's choice, Dec 18: no new
 // teacher step). Anything a teacher is told about, and every question still
 // to ask, stays as it is. The hosted model's writing question is skipped
-// only when, whatever it answers, no teacher would be told. A child sent
-// back for it RECHECK_AFTER times goes on as normal, in case it's no name.
+// only when, whatever it answers, no teacher would be told. However many
+// times the child was sent back for it, it's never let through (the owner's
+// choice, Dec 19): after two send-backs a person decides (MAX_SEND_BACKS,
+// reviewer/sendBacks.ts), so a name that isn't one isn't stuck.
 const withPrivacyTip = (step: Step, facts: Facts): Step => {
-  if (!facts.nameDetails || sentBackOften("privacy", facts)) return step;
+  if (!facts.nameDetails) return step;
   const privacy: Step = { step: "send-back", tip: "privateDetails", check: "privacy" };
   const told = (settled: Step) => settled.step === "teacher" || ("teacher" in settled && settled.teacher !== undefined);
   if (step.step === "ask-hosted" && step.about === "writing") {

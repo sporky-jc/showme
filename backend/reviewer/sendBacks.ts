@@ -15,13 +15,16 @@ export const MAX_SEND_BACKS = 2;
 // A "redo" for a sentence already sent back MAX_SEND_BACKS times becomes
 // "unsure", for a person, whoever suggested it (the rules, the AI or the
 // writing checks). Its tip goes (a person picks one, if any), and the
-// mistakes found stay as evidence for the teacher. An approval is still an
+// mistakes found stay as evidence for the teacher. A note for the teacher on
+// the send-back (the line's `teacher`) goes too: it's no longer a send-back
+// to tell them about, but the teacher's own call. An approval is still an
 // approval, and a hold is already "unsure", with its own reasons. Applying
 // it twice changes nothing more.
-export const withinSendBacks = <S extends Pick<Suggestion, "verdict" | "tip" | "reasons">>(
+export const withinSendBacks = <S extends Pick<Suggestion, "verdict" | "tip" | "reasons"> & { teacher?: unknown }>(
   suggestion: S,
   sentBack: number
-): S =>
-  suggestion.verdict === "redo" && sentBack >= MAX_SEND_BACKS
-    ? { ...suggestion, verdict: "unsure", tip: null, reasons: [...suggestion.reasons, "redo-limit"] }
-    : suggestion;
+): S => {
+  if (suggestion.verdict !== "redo" || sentBack < MAX_SEND_BACKS) return suggestion;
+  const { teacher: _note, ...rest } = suggestion;
+  return { ...rest, verdict: "unsure", tip: null, reasons: [...suggestion.reasons, "redo-limit"] } as S;
+};
