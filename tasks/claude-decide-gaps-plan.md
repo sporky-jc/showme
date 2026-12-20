@@ -302,6 +302,12 @@ turns it on, as today.
 - What it still doesn't test: the made-up set has two tries at most, and
   nothing undoes; the 2-send-back limit and undo stay covered by unit tests.
   Tests only; nothing a kid or teacher sees changes.
+- Built (Dec 20): each tick first notes what Scribbles decided (read from
+  the sentence: decided by Scribbles, on the words of the try the row is
+  on) as the row's decision with `by: "scribbles"`, and a send-back sets
+  the second try's time, as the look-over does. The look-over's own
+  decisions say `by: "teacher"`. The report and the tick's log line count
+  Scribbles' decisions; one is never "looked over before a suggestion".
 
 ## Must not change
 

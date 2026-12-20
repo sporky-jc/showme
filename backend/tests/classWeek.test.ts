@@ -4,6 +4,7 @@ import app from "../app.js";
 import Profile from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import { ReviewDecision } from "../models/reviewDecisions.js";
+import { saveDecision } from "../models/sentenceWrites.js";
 import { PRAISE } from "../reviewer/tips.js";
 import { HELD_OUT_SET } from "../reviewer/eval/heldOutSet.js";
 import { putLineTest } from "../reviewer/eval/lineTest.js";
@@ -159,6 +160,46 @@ describe("a day", () => {
       expect(sentence.tip).toBeUndefined();
       expect(new Date(sentence.createdAt).getTime()).toBe(when.getTime());
     }
+  });
+
+  it("a kid sent back by Scribbles tries again hours later too, and Scribbles' decisions are kept", async () => {
+    await startClassWeek(MONDAY, at(0, 0));
+    await tickClassWeek(at(0, 19, 30));
+    const byId = new Map(HELD_OUT_SET.map((r) => [r.id, r]));
+    const rows = await ClassWeekRow.find({ firstPutAt: { $exists: true } }).lean();
+    const row = rows.find((r) => byId.get(r.row)!.secondTry)!;
+    const stored = (await Sentence.findById(row.sentence).lean())!;
+    // Scribbles sends it back before the look-over (decide mode)
+    expect(await saveDecision({ _id: stored._id, createdAt: stored.createdAt, show: stored.show }, "redo", "showNotTell", "scribbles", { now: at(0, 19, 40) })).toBeTruthy();
+
+    const tick = await tickClassWeek(at(0, 19, 45));
+    expect(tick.scribbles).toBe(1);
+    const noted = (await ClassWeekRow.findById(row._id).lean())!;
+    expect(noted.firstDecided).toMatchObject({ status: "redo", tip: "showNotTell", by: "scribbles" });
+    expect(noted.firstDecided!.at!.getTime()).toBe(at(0, 19, 40).getTime());
+    expect(noted.secondDueAt!.getTime()).toBe(at(0, 19, 45).getTime() + secondTryDelayMs(row.row));
+    // Noted once
+    expect((await tickClassWeek(at(0, 19, 50))).scribbles).toBe(0);
+
+    // The look-over leaves it alone; the second try is written when due
+    await tickClassWeek(at(0, 20, 5));
+    expect((await ClassWeekRow.findById(row._id).lean())!.firstDecided).toMatchObject({ by: "scribbles" });
+    await tickClassWeek(noted.secondDueAt!);
+    const second = (await Sentence.findById(row.sentence).lean())!;
+    expect(second).toMatchObject({ show: byId.get(row.row)!.secondTry!.show, approved: false, toRedo: false });
+
+    // Scribbles approves the second try: kept too
+    expect(await saveDecision({ _id: second._id, createdAt: second.createdAt, show: second.show }, "approve", PRAISE, "scribbles", { now: noted.secondDueAt! })).toBeTruthy();
+    expect((await tickClassWeek(new Date(noted.secondDueAt!.getTime() + 60_000))).scribbles).toBe(1);
+    expect((await ClassWeekRow.findById(row._id).lean())!.secondDecided).toMatchObject({ status: "approve", by: "scribbles" });
+  });
+
+  it("the look-over's own decisions say they're the teacher's", async () => {
+    await startClassWeek(MONDAY, at(0, 0));
+    await tickClassWeek(at(0, 20, 5));
+    const decided = await ClassWeekRow.find({ "firstDecided.status": { $exists: true } }).lean();
+    expect(decided.length).toBeGreaterThan(0);
+    for (const row of decided) expect(row.firstDecided!.by).toBe("teacher");
   });
 
   it("catches up on missed ticks: a late tick writes everything due and runs every round it missed, in order", async () => {
