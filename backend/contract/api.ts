@@ -443,6 +443,10 @@ export const ScribblesSuggestion = z.object({
 // current words when there is one: GET and PATCH /Admin
 export const QueueSentence = SentenceWithAuthor.extend({
   suggestion: ScribblesSuggestion.optional(),
+  // What the sentence said before the kid changed it, when those words
+  // worried (a worry mark, reviewer/worryMark.ts): the first few, in
+  // order. Teachers only.
+  earlierShows: z.array(z.string()).optional(),
   // "Family QX7M": which family the writer is in, when they are a family's
   // kid. The same for every sentence from that family; says nothing else.
   familyTag: z.string().optional(),

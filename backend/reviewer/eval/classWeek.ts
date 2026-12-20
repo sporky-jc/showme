@@ -25,8 +25,9 @@ import Profile from "../../models/profile.js";
 import { dayKeyOf, Sentence } from "../../models/sentences.js";
 import { ReviewLine } from "../../models/reviewLine.js";
 import { ReviewDecision } from "../../models/reviewDecisions.js";
-import { newWordsUpdate, saveDecision, type Decision } from "../../models/sentenceWrites.js";
+import { saveDecision, type Decision } from "../../models/sentenceWrites.js";
 import { tellForTitle } from "../../public/tellList.js";
+import { editWords } from "../worryMark.js";
 import type { TipId } from "../tips.js";
 import { HELD_OUT_SET, type HeldOutRow, type HeldOutTry } from "./heldOutSet.js";
 
@@ -270,7 +271,8 @@ const writeFirst = async (row: RowDoc, now: Date) => {
 
 const writeSecond = async (row: RowDoc, now: Date) => {
   const held = rowById.get(row.row)!;
-  await Sentence.findOneAndUpdate({ GID: row.gid, title: row.title }, newWordsUpdate(held.secondTry!.show, tellForTitle(row.title), now));
+  // The same write as a kid's own page (PATCH /MyPage), worry mark and all
+  await editWords({ GID: row.gid, title: row.title }, held.secondTry!.show, tellForTitle(row.title), now);
   row.secondPutAt = now;
   await row.save();
 };

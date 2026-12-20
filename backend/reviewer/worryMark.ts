@@ -1,0 +1,103 @@
+// A worry that stays when a kid changes the words (tasks/claude-decide-gaps-plan.md,
+// PR 2). The Teacher page's Check in goes by the words a sentence holds now,
+// so a kid who changes worrying words would take the worry off the page
+// before a teacher saw it. So the edit itself looks at what's known about the
+// words it replaces and, if anything worried, marks the sentence with them
+// (teacherMark, models/sentences.ts).
+import type { Types } from "mongoose";
+import { Sentence } from "../models/sentences.js";
+import { ReviewSuggestion } from "../models/reviewSuggestions.js";
+import { newWordsUpdate } from "../models/sentenceWrites.js";
+import { lineSuggestionsFor } from "./lineSuggestions.js";
+import { checkRules } from "./rules.js";
+import type { Reason } from "./contract.js";
+
+// What a model said that counts as a worry (lineSuggestion.ts)
+const WORRYING_SAID = new Set(["unsafe", "worried", "real"]);
+
+type Old = { _id: Types.ObjectId; tell: string; show: string };
+
+// Whether anything worried about these words, by either reviewer: the word
+// check (sensitive words too) while the line hasn't settled them, a saved
+// worry for a teacher, or, while the line is still reading, any model's
+// worry. A worry the line settled as cleared (the big helper said it's OK)
+// doesn't count.
+export const worriedAbout = async (old: Old): Promise<boolean> => {
+  const fromLine = (await lineSuggestionsFor([old])).get(String(old._id));
+  if (fromLine) {
+    if (fromLine.reasons.includes("worrying") || fromLine.teacher === "worry") return true;
+    if (fromLine.waiting && fromLine.trail?.some((step) => WORRYING_SAID.has(step.said))) return true;
+  }
+  if (!fromLine || fromLine.waiting) {
+    const rules = checkRules(old.tell, old.show);
+    if (rules.outcome === "hold" && rules.reasons.includes("worrying")) return true;
+  }
+  return (await ReviewSuggestion.exists({ sentence: old._id, show: { $eq: old.show }, reasons: { $eq: "worrying" } })) !== null;
+};
+
+// How many earlier words a mark keeps: the first ones that worried
+const MAX_MARKED = 5;
+
+// A kid's new words for one of their sentences (PATCH /MyPage, and the class
+// week's second tries), in one write. When the words it replaces worried and
+// no teacher decided them, the write also adds them to the sentence's mark,
+// and matches those exact words, still undecided by a teacher, so it can't
+// mark other words changed in between: it reads again and tries once more.
+// After two tries it marks without matching the words: a mark too many is
+// safer than one lost. (An edit racing in from a second tab between the read
+// and a write with no mark isn't matched: a known gap, left.) Returns the sentence as saved, or null when there's
+// none.
+export const editWords = async (filter: { GID: string; title: string }, show: string, tell: string | undefined, now = new Date()) => {
+  const update = newWordsUpdate(show, tell, now);
+  for (let tries = 0; tries < 3; tries++) {
+    const old = await Sentence.findOne({ GID: { $eq: filter.GID }, title: { $eq: filter.title } })
+      .select("_id tell show decidedBy +teacherMark")
+      .lean<Old & { decidedBy?: string; teacherMark?: { words?: string[] } }>();
+    const mark =
+      old &&
+      old.show !== show &&
+      old.decidedBy !== "teacher" &&
+      !old.teacherMark?.words?.includes(old.show) &&
+      (await worriedAbout(old));
+    if (!mark) return Sentence.findOneAndUpdate(filter, update, { returnDocument: "after" as const });
+    const saved = await Sentence.findOneAndUpdate(
+      { ...filter, decidedBy: { $ne: "teacher" }, ...(tries < 2 ? { show: { $eq: old.show } } : {}) },
+      {
+        ...update,
+        $set: { ...update.$set, "teacherMark.kind": "worry" },
+        $min: { "teacherMark.at": now },
+        $push: { "teacherMark.words": { $each: [old.show], $slice: MAX_MARKED } },
+      },
+      { returnDocument: "after" as const }
+    );
+    if (saved) return saved;
+  }
+  // A teacher decided the words in between: they saw them
+  return Sentence.findOneAndUpdate(filter, update, { returnDocument: "after" as const });
+};
+
+// Which of these sentences carry a worry mark, with the words that worried:
+// for the Teacher page's queue and its Check in counts only (routes.ts)
+export const worryMarksFor = async (ids: (Types.ObjectId | string)[]) => {
+  if (ids.length === 0) return new Map<string, string[]>();
+  const marked = await Sentence.find({ _id: { $in: ids }, "teacherMark.kind": "worry" })
+    .select("_id +teacherMark")
+    .lean<{ _id: Types.ObjectId; teacherMark: { words?: string[] } }[]>();
+  return new Map(marked.map((s) => [String(s._id), s.teacherMark.words ?? []]));
+};
+
+// What Scribbles says about a marked sentence, whatever he thinks of its new
+// words: Check in, and why (the card shows the earlier words too). What each
+// check said about the new words stays, for the teacher.
+export const markedSuggestion = (about: object | undefined) => {
+  const kept = (about ?? {}) as { misspelled?: unknown; mechanics?: unknown; trail?: { why?: boolean }[] };
+  return {
+    verdict: "unsure" as const,
+    tip: null,
+    reasons: ["worrying", "words-changed"] satisfies Reason[],
+    // The new words' spelling marks stay; no step is why it's sent back now
+    ...(kept.misspelled ? { misspelled: kept.misspelled } : {}),
+    ...(kept.mechanics ? { mechanics: kept.mechanics } : {}),
+    ...(kept.trail ? { trail: kept.trail.map((step) => ({ ...step, why: false })) } : {}),
+  };
+};

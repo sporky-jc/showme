@@ -52,6 +52,13 @@ export const saveDecision = async (
   by: Decider,
   { only = {}, now = new Date(), onRecordError = (_error: unknown) => {} }: { only?: Record<string, unknown>; now?: Date; onRecordError?: (error: unknown) => void } = {}
 ) => {
+  // No tip goes with a tipless send-back; and a teacher's decision is the
+  // teacher seeing the sentence, so it clears the mark for them
+  // (teacherMark, models/sentences.ts). Scribbles' never does.
+  const cleared = {
+    ...(status === "redo" && !tip ? { tip: "" } : {}),
+    ...(by === "teacher" ? { teacherMark: "" } : {}),
+  };
   const { matchedCount } = await Sentence.collection.updateOne(
     {
       _id: new Types.ObjectId(String(stored._id)),
@@ -62,11 +69,14 @@ export const saveDecision = async (
       // The words read are the words decided on (recorded below)
       show: stored.show,
     },
-    status === "approve"
-      ? { $set: { approved: true, toRedo: false, tip: PRAISE, decidedAt: now, decidedBy: by } }
-      : tip
-        ? { $set: { approved: false, toRedo: true, tip, decidedAt: now, decidedBy: by }, $inc: { redoCount: 1 } }
-        : { $set: { approved: false, toRedo: true, decidedAt: now, decidedBy: by }, $unset: { tip: "" }, $inc: { redoCount: 1 } }
+    {
+      ...(status === "approve"
+        ? { $set: { approved: true, toRedo: false, tip: PRAISE, decidedAt: now, decidedBy: by } }
+        : tip
+          ? { $set: { approved: false, toRedo: true, tip, decidedAt: now, decidedBy: by }, $inc: { redoCount: 1 } }
+          : { $set: { approved: false, toRedo: true, decidedAt: now, decidedBy: by }, $inc: { redoCount: 1 } }),
+      ...(Object.keys(cleared).length > 0 ? { $unset: cleared } : {}),
+    }
   );
   if (matchedCount === 0) return false;
   // The decision has already been made, so a failure here is only reported

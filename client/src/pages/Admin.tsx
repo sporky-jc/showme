@@ -393,6 +393,18 @@ function Admin() {
                   <p className="paper-review__show">
                     {withMisspellings(sentence.show, sentence.suggestion?.misspelled)}
                   </p>
+                  {/* What it said before the kid changed it, when those words
+                      worried (a worry mark, backend/reviewer/worryMark.ts) */}
+                  {sentence.earlierShows?.length ? (
+                    <div className="paper-review__earlier">
+                      <p className="paper-review__earlier-label">{`Before ${sentence.author.firstName} changed it, it said:`}</p>
+                      {sentence.earlierShows.map((words, at) => (
+                        <blockquote key={`${at} ${words}`} className="paper-review__earlier-show">
+                          {words}
+                        </blockquote>
+                      ))}
+                    </div>
+                  ) : null}
                   {sentence.suggestion && (
                     <ScribblesNote suggestion={sentence.suggestion} firstName={sentence.author.firstName} />
                   )}

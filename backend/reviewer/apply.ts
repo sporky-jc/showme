@@ -80,6 +80,7 @@ type Stored = {
   approved?: boolean;
   toRedo?: boolean;
   redoCount?: number;
+  teacherMark?: { kind: string };
   undoneHashes?: string[];
 };
 
@@ -162,7 +163,7 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
         continue;
       }
       sentence = await Sentence.findById(version.sentence)
-        .select("GID author show createdAt approved toRedo +redoCount +undoneHashes")
+        .select("GID author show createdAt approved toRedo +redoCount +undoneHashes +teacherMark")
         .lean<Stored>();
       // Test accounts and the line test's students: set aside before the
       // claim, so they never use up the hour
@@ -199,6 +200,12 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
         await skip(version, "undone");
         continue;
       }
+      // Words that worried before the kid changed them: a teacher looks
+      // (reviewer/worryMark.ts)
+      if (sentence.teacherMark?.kind === "worry") {
+        await skip(version, "worry-mark");
+        continue;
+      }
       if (step === "send-back" && (sentence.redoCount ?? 0) >= MAX_SEND_BACKS) {
         await skip(version, "send-back-limit");
         continue;
@@ -216,7 +223,8 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
       }
 
       // One write that matches only a waiting sentence with these words, by
-      // this writer, whose words no teacher took back: so a teacher's click,
+      // this writer, whose words no teacher took back and with no worry
+      // mark (one set by an edit in between): so a teacher's click,
       // a kid's edit, a removal or an undo in between wins
       const saved = await saveDecision(
         { _id: sentence._id, createdAt: sentence.createdAt, show: sentence.show },
@@ -224,7 +232,7 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
         step === "approve" ? null : (tip as TipId),
         "scribbles",
         {
-          only: { author: sentence.author, GID: sentence.GID, undoneHashes: { $ne: version.showHash } },
+          only: { author: sentence.author, GID: sentence.GID, undoneHashes: { $ne: version.showHash }, "teacherMark.kind": { $ne: "worry" } },
           now,
           onRecordError: (error) => logger.warn(`Could not record Scribbles' decision (${error instanceof Error ? error.name : typeof error})`),
         }

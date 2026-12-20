@@ -118,6 +118,24 @@ const sentenceSchema = new mongoose.Schema({
   tagFailures: { type: Number, select: false },
   tagFailedShow: { type: String, select: false },
   reviewedAt: { type: Date, select: false },
+  // For a teacher (tasks/claude-decide-gaps-plan.md, PR 2): a worry was
+  // seen on earlier words of this sentence, and the kid has changed them
+  // since. The words that worried (the first few, in order) and when they
+  // were first changed. It keeps the sentence in the Teacher page's Check
+  // in, with those words, and Scribbles never decides it by himself
+  // (reviewer/apply.ts). Added to by each edit of worrying words
+  // (reviewer/worryMark.ts), and cleared only by a teacher's decision
+  // (models/sentenceWrites.ts). Never read by default (select: false), and
+  // only the Teacher page's queue sends the words: never the kid, the
+  // gallery or another kid.
+  teacherMark: {
+    type: new mongoose.Schema(
+      { kind: { type: String, enum: ["worry"], required: true }, words: { type: [String], default: undefined }, at: { type: Date, required: true } },
+      { _id: false }
+    ),
+    default: undefined,
+    select: false,
+  },
   // The words the safety check (or the welfare check) last gave an invalid
   // answer about: a second invalid answer for the same words is saved as a
   // hold, so one bad answer is tried again on a later run, but never

@@ -82,6 +82,20 @@ turns it on, as today.
 - Tests: an edit while a worry is settled, waiting for the hosted model, or
   caught by the word lists keeps the sentence in Check in with the earlier
   words; Scribbles doesn't decide it; the teacher's action clears it.
+- Built (Dec 20), with four changes from the plan:
+  - No mark when the line settles a worry: the edit reads the line's
+    settled worry itself, so it would add nothing.
+  - "Seen" moves to PR 4, where its button is. In PR 2 the teacher's
+    approve or send-back clears the mark.
+  - `mayAutoDecide` is unchanged: the applier skips a marked sentence
+    ("worry-mark"), and the mark is in `saveDecision`'s filter too.
+  - The mark keeps a list: each edit of words that worried adds them (the
+    first five, in order), and the card shows each one as a quote under the
+    new words (option A). The note's reason is a new `words-changed`,
+    always with `worrying`.
+- For later: an undo of a teacher's decision doesn't bring the mark back
+  (they saw the card); PR 5's `factsFor` should treat a marked sentence as
+  one Scribbles can't decide.
 
 ### PR 3: "have a look" for a worry the hosted model cleared (backend)
 
@@ -114,6 +128,13 @@ turns it on, as today.
   sentences, with why ("One of my helpers was worried, and the big helper
   said it's OK.") and a "Seen" button; it counts in the glance row. The
   look is picked from a mockup (Audit B).
+- From Audit B, for the build (PR 2 and PR 4): after "Seen" removes a
+  card, focus moves to the next card's Seen button, or else to the list's
+  heading (as `focusNext` does in Admin.tsx); each clear is said through the
+  page's one hidden status ("Seen Leo's sentence. 1 left to look at.");
+  "Seen" uses the plain button look, not Approve's; the note keeps
+  `role="note"` and the hidden "Scribbles:"; the earlier words are never
+  cleared unseen (no option hides them behind a button that Approve skips).
 
 ### PR 5: a writing tie waits for the hosted model when Scribbles decides
 
@@ -186,6 +207,10 @@ two Owner-panel follow-ups don't overlap.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 2 | C (high) on PR 2, the fixes | 0 / 4 / 1 | All seven fixes right. The third try keeps the "no teacher decision" guard; a test that settled sensitive words get no mark; quote keys by place. Left: a second tab's edit racing a write with no mark (noted in the code). Older, the owner's call: the old reviewer's saved worry still marks words the line cleared (on the safe side; comment says so). Two rounds done |
+| 1 | C (high) on PR 2 | 2 / 11 / 2 | Sensitive words count while the line hasn't settled; the mark keeps every set of worrying words (up to five), each shown as a quote; the marked write also needs no teacher decision, and after three tries marks anyway; the card keeps the new words' spelling marks; a tipped send-back test and a test of the save's own guard; the clear is easier to read. Left: undo doesn't bring the mark back, the applier skips after its claim, the removal test's count, a "Now it says" label. Older: sensitive words alone aren't in Check in until a model reads them |
+| 2 | B on the fixes | 0 / 5 / 0 | All important fixed or moved to the build; picks A and A. Build nits kept: the glance item a link with a focus target, `aria-describedby` on Scribbles decided, no second "All looked at." status. Two rounds done |
+| 1 | B on the mockups (PR 2, PR 4) | 6 / 9 / 2 | Mockups: a fixed "What it said before" label, the count in every glance row, "Seen all" only with the list open, "Seen" plain, clearer words in C, ink focus ring, token colors. Build notes added under PR 4: focus after Seen, a said status for each clear. Older: Recent decisions has no heading of its own; the queue shows Check in words in the open (left as is) |
 | 2 | C (high) on PR 1, the fixes | 0 / 1 / 0 | All four fixed; one unused name, left (no lint in backend) |
 | 1 | C (high) on PR 1 | 1 / 3 / 0 | A capped line "Try again" kept its teacher note, so the card read as an FYI and a "your call" at once: the limit now drops the note; the comment on what's counted reworded; the "never sent" check covers the whole page; tests for a capped card with a note and a capped privacy send-back |
 | 2 | A on the fixes | 4 / 8 / 0 | The privacy send-back keeps "look"; only a teacher clears a mark, Scribbles only sets one; a full name gets the privacy tip before the "can't be sent" rule; `factsFor` learns failed hosted tries and whether the words can be sent; `mayAutoDecide` decides when a tie waits; the mark isn't named `look`, a worry is never overwritten, marks move to the stand-in, Seen is scoped like PATCH /Admin; worries asked before ties; the class week sets marks like the edit route. Two rounds done |
@@ -197,5 +222,5 @@ two Owner-panel follow-ups don't overlap.
   look; 3: wait for the hosted model; edited-away worry: keep for the
   teacher)
 - Plan: Dec 20, in chat ("Plan OK keep trick")
-- Mockup:
-- Scans:
+- Mockup: Dec 20, in chat ("Mockup OK use A and A"): PR 2 option A, earlier words on the card; PR 4 option A, its own list
+- Scans: PR 2: Dec 20, in chat ("Scan OK"); "scan changes" at low, 0 findings.
