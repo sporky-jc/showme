@@ -39,6 +39,8 @@ export interface TryResult {
   beforeSuggestion: boolean;
   // Who decided it, when someone has: the look-over or Scribbles (decide mode)
   decidedBy?: "teacher" | "scribbles";
+  // What they decided ("approve" or "redo"), as kept on the row
+  decision?: string;
   // Where its time went, once settled (minutes): see timingOf
   timing: Timing | null;
 }
@@ -127,7 +129,7 @@ export const classWeekResults = async (until = new Date()): Promise<TryResult[]>
         settled,
         // (Scribbles decides from its own suggestion, never before it)
         beforeSuggestion: teacher?.by !== "scribbles" && Boolean(teacher?.at && (!decidedAt || teacher.at < decidedAt)),
-        ...(teacher?.status ? { decidedBy: teacher.by === "scribbles" ? ("scribbles" as const) : ("teacher" as const) } : {}),
+        ...(teacher?.status ? { decidedBy: teacher.by === "scribbles" ? ("scribbles" as const) : ("teacher" as const), decision: teacher.status } : {}),
         timing,
       });
     }
@@ -226,8 +228,8 @@ export const classWeekReport = async (now = new Date()) => {
     waiting: results.filter((r) => r.right === null),
     beforeSuggestion: results.filter((r) => r.beforeSuggestion).length,
     byScribbles: {
-      approved: results.filter((r) => r.decidedBy === "scribbles" && r.settled?.step === "approve").length,
-      sentBack: results.filter((r) => r.decidedBy === "scribbles" && r.settled?.step === "send-back").length,
+      approved: results.filter((r) => r.decidedBy === "scribbles" && r.decision === "approve").length,
+      sentBack: results.filter((r) => r.decidedBy === "scribbles" && r.decision === "redo").length,
     },
     disagreements: settled.filter((r) => !r.right),
     wrongApprovals,

@@ -325,11 +325,14 @@ const noteScribbles = async (now: Date) => {
     const stored = await Sentence.findById(row.sentence, { show: 1, approved: 1, toRedo: 1, tip: 1, decidedAt: 1, decidedBy: 1 }).lean();
     if (!stored || stored.decidedBy !== "scribbles" || !(stored.approved || stored.toRedo)) continue;
     if (stored.show !== (onSecond ? held.secondTry!.show : held.show)) continue;
-    const record = { status: stored.approved ? "approve" : "redo", tip: stored.tip ?? undefined, at: stored.decidedAt ?? now, by: "scribbles" };
+    // (An approval's tip is the praise: left out, as the look-over's is)
+    const decidedAt = stored.decidedAt ?? now;
+    const record = { status: stored.approved ? "approve" : "redo", tip: stored.toRedo ? (stored.tip ?? undefined) : undefined, at: decidedAt, by: "scribbles" };
     if (onSecond) row.secondDecided = record;
     else {
       row.firstDecided = record;
-      if (stored.toRedo && held.secondTry) row.secondDueAt = new Date(now.getTime() + secondTryDelayMs(row.row));
+      // 2 to 20 hours after the kid was sent back, as for the look-over
+      if (stored.toRedo && held.secondTry) row.secondDueAt = new Date(decidedAt.getTime() + secondTryDelayMs(row.row));
     }
     await row.save();
     noted++;

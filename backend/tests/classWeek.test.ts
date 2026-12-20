@@ -177,7 +177,8 @@ describe("a day", () => {
     const noted = (await ClassWeekRow.findById(row._id).lean())!;
     expect(noted.firstDecided).toMatchObject({ status: "redo", tip: "showNotTell", by: "scribbles" });
     expect(noted.firstDecided!.at!.getTime()).toBe(at(0, 19, 40).getTime());
-    expect(noted.secondDueAt!.getTime()).toBe(at(0, 19, 45).getTime() + secondTryDelayMs(row.row));
+    // 2 to 20 hours after Scribbles sent it back, not after it was noted
+    expect(noted.secondDueAt!.getTime()).toBe(at(0, 19, 40).getTime() + secondTryDelayMs(row.row));
     // Noted once
     expect((await tickClassWeek(at(0, 19, 50))).scribbles).toBe(0);
 
@@ -191,7 +192,23 @@ describe("a day", () => {
     // Scribbles approves the second try: kept too
     expect(await saveDecision({ _id: second._id, createdAt: second.createdAt, show: second.show }, "approve", PRAISE, "scribbles", { now: noted.secondDueAt! })).toBeTruthy();
     expect((await tickClassWeek(new Date(noted.secondDueAt!.getTime() + 60_000))).scribbles).toBe(1);
-    expect((await ClassWeekRow.findById(row._id).lean())!.secondDecided).toMatchObject({ status: "approve", by: "scribbles" });
+    const approved = (await ClassWeekRow.findById(row._id).lean())!.secondDecided!;
+    expect(approved).toMatchObject({ status: "approve", by: "scribbles" });
+    expect(approved.tip).toBeFalsy();
+  });
+
+  it("a teacher's own decision outside the look-over, or a worry seen, is never noted as Scribbles'", async () => {
+    await startClassWeek(MONDAY, at(0, 0));
+    await tickClassWeek(at(0, 19, 30));
+    const rows = await ClassWeekRow.find({ firstPutAt: { $exists: true } }).lean();
+    const [taught, seen] = rows;
+    const one = (await Sentence.findById(taught.sentence).lean())!;
+    await saveDecision({ _id: one._id, createdAt: one.createdAt, show: one.show }, "redo", "showNotTell", "teacher", { now: at(0, 19, 40) });
+    await ClassWeekRow.updateOne({ _id: seen._id }, { $set: { teacherSawAt: at(0, 19, 40) } });
+    const two = (await Sentence.findById(seen.sentence).lean())!;
+    await saveDecision({ _id: two._id, createdAt: two.createdAt, show: two.show }, "approve", PRAISE, "scribbles", { now: at(0, 19, 40) });
+    expect((await tickClassWeek(at(0, 19, 45))).scribbles).toBe(0);
+    expect((await ClassWeekRow.findById(taught._id).lean())!.firstDecided?.status).toBeFalsy();
   });
 
   it("the look-over's own decisions say they're the teacher's", async () => {
