@@ -1,0 +1,201 @@
+# Plan: close the gaps before Scribbles decides alone
+
+## Size
+
+Big, because it changes `backend/reviewer` (the decider and the applier),
+`backend/controllers` and `backend/models`, kids' safety (worries), student
+data (a new mark on a sentence) and the Teacher page.
+
+## Goal
+
+Before decide mode is tried on staging, close the places where a sentence
+could be decided with nobody seeing what a teacher should see. Each choice
+below is the owner's (Dec 19, in chat), from the third system review.
+
+How we'll know it worked after merge: a decide-mode class week on staging
+(the owner's switches on) where test kids also rewrite after Scribbles sends
+them back. In it: no full name approved, every cleared worry shows up for
+the teacher afterward, no writing tie settled without the hosted model's
+answer, and an edited-away worry still in Check in.
+
+## One idea: the "for a teacher" mark
+
+PRs 2 to 4 share one mark, kept on the sentence itself so a kid's edit
+can't wipe it (a note on the line's version or on Recent decisions goes
+away when the words change):
+
+- `worry`: a worry was seen on some version of this sentence. It shows in
+  Check in, with the words it was seen on, and Scribbles never decides the
+  sentence while it's set.
+- `look`: Scribbles decided it, but a helper had worried and the hosted
+  model cleared it. It shows in a "Have a look" list. It doesn't stop
+  Scribbles.
+
+The mark clears only when a teacher acts on the sentence (approve, send
+back, or "Seen", one route for both kinds, scoped like PATCH /Admin: the
+test admin sees only test sentences, paused families are left out).
+Scribbles' own writes never clear it; the applier only ever sets one. A
+`worry` is never overwritten by a later one or by a `look`: each worry's
+words are kept. The earlier words are stored with the mark, never sent to
+any page but the Teacher page (`select: false`; the Teacher queue asks for
+it by name), and cleared with the mark. When a kid is removed, a marked
+sentence moves to the stand-in with its mark, like a worrying sentence
+today. The field isn't called `look`: a sentence already has a `look` (its
+gallery frame).
+
+## What changes
+
+Six pull requests, in this order. Decide mode stays off unless the owner
+turns it on, as today.
+
+### PR 1: a full name is always sent back
+
+- `backend/reviewer/decide.ts` (`withPrivacyTip`): a sentence with a full
+  name gets the privacy tip every time; the "stop after 3 tries" goes (the
+  owner's choice: "just send back with a tip, no need to flag teacher").
+  Its "no answer" check (the 6-hour value) is tested again with it.
+- Older, fixed here because PR 1 leans on it: with the line's suggestions
+  on, the Teacher page skips the 2-send-back limit (`routes.ts`
+  `reviewQueueFor`), so a third send-back shows as a plain "Try again"
+  card. It becomes a card for a person, as with the older reviewer's
+  suggestions.
+- Tests: a name kept through any number of tries is never approved; the
+  third send-back is a card for a person, on the page and in the applier.
+
+### PR 2: the mark, and a worry that stays when the words change
+
+- `backend/models/sentences.ts`: the mark (kind, words, when), hidden from
+  every page by default.
+- Set at the edit (`editUserSentence`), from what's known about the old
+  words: the rules' worry words, a helper's or the hosted model's worry on
+  the line's version (settled or not), or a saved suggestion's "worrying".
+  Also set when the line settles a worry, so it's there before any edit.
+  The class-week script edits through the same code, so it sets the mark
+  the same way.
+- `controllers/routes.ts`: Check in (`worryingAmong`) includes marked
+  sentences and shows the earlier words; the nav badge, `removeKid.ts` and
+  the family pause counts include them. One "Seen" route clears the mark.
+- `backend/reviewer/apply.ts`: "no `worry` mark" goes into the guarded
+  write itself (`saveDecision`'s filter), so a mark set at the same moment
+  can't slip past; `mayAutoDecide` refuses too.
+- Approve and send back clear the mark; deleting the kid deletes it.
+- Tests: an edit while a worry is settled, waiting for the hosted model, or
+  caught by the word lists keeps the sentence in Check in with the earlier
+  words; Scribbles doesn't decide it; the teacher's action clears it.
+
+### PR 3: "have a look" for a worry the hosted model cleared (backend)
+
+- `backend/reviewer/decide.ts`: a new note, `teacher: "look"`, added only
+  when the step has no note, on every path where a helper worried and the
+  hosted model then said no:
+  - one local helper (or only the safety model) worried;
+  - both helpers worried about a sentence with personal details (older:
+    today a plain send-back with no note).
+- "look" never weakens anything: `withPrivacyTip` and the put-down rule
+  don't count it as "told", so a full name or a put-down report still gets
+  the privacy tip or waits for a teacher, as today. When the privacy tip
+  replaces a step that had "look", the privacy send-back keeps "look", so
+  the teacher still hears about the cleared worry.
+- `backend/reviewer/apply.ts`: a version whose only note is "look" may be
+  applied (its query takes `"decided.teacher"` null or "look"), and the applier sets the sentence's `look` mark as it writes.
+  "worry" and "review" still wait for a person.
+- Suggest mode: `lineSuggestion.ts` passes "look" on, shown as an FYI card.
+  Also `contract.ts` and the decide score's `outcomeOf`.
+- The "trick" path, where only the safety model worried and the rules
+  found a trick, stays as it is: sent back with no note (the owner's
+  choice, Dec 9, Dec 13 and again Dec 20).
+- Tests: "look" only on those paths, never over another note; a full name
+  or a put-down report with a cleared worry is never applied; the applier
+  applies "look" and sets the mark.
+
+### PR 4: "have a look" on the Teacher page
+
+- A "Have a look" list (or a filter on Recent decisions) of marked
+  sentences, with why ("One of my helpers was worried, and the big helper
+  said it's OK.") and a "Seen" button; it counts in the glance row. The
+  look is picked from a mockup (Audit B).
+
+### PR 5: a writing tie waits for the hosted model when Scribbles decides
+
+- Only when Scribbles may really decide the sentence: the deploy says
+  decide, the Owner switch is on, and `mayAutoDecide` says yes (no pause,
+  no paused family, not the removed-kid stand-in, not a test or line-test
+  kid). This goes into `factsFor`, so the hosted step (`hosted.ts`), which
+  asks the decider again before each ask, keeps asking.
+- `factsFor` also gets what it doesn't know today: the hosted model's
+  failed tries on the line, and whether the words can be sent at all
+  (`prepareShow`).
+- A writing tie never settles on the second model's answer alone. The kid
+  sees it as still waiting. It's asked again the next day if a limit
+  stopped it, or when Cloudflare is back.
+- It goes to a teacher at once when it can't be asked (the hosted tries
+  failed, or nothing can be sent because a detail is still found), and
+  after 2 days with no answer. A full name comes first: a sentence that
+  can't be sent because of a full name gets the privacy tip (PR 1), not a
+  teacher. `withPrivacyTip`'s own writing check uses the same wait.
+- `hosted.ts`: worries are picked before ties, so ties waiting up to 2
+  days never crowd out a new worry (today it takes the 200 oldest lines
+  first).
+- The revise tie stays as it is (it's sent back either way; only the tip
+  differs). Suggest mode keeps today's 6 hours.
+- `watch.ts`: a writing tie waiting for the hosted model doesn't count as
+  a "long wait", so the owner isn't emailed for 2 days.
+- Tests: no tie settles without the hosted answer before 2 days in decide
+  mode; failed tries and held copies go to a teacher at once; a switch off
+  means today's 6 hours; the watch ignores waiting ties.
+
+### PR 6: the class-week test rewrites after Scribbles sends one back
+
+- `backend/reviewer/eval/classWeek.ts`: a test kid's second try is written
+  when its first was sent back by anyone, Scribbles or the teacher round.
+  `classWeekReport.ts` counts Scribbles' decisions too.
+- What it still doesn't test: the made-up set has two tries at most, and
+  nothing undoes; the 2-send-back limit and undo stay covered by unit tests.
+  Tests only; nothing a kid or teacher sees changes.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Decide mode stays off unless both switches are on | existing `applyLineDecisions` and switch tests | |
+| Every worry path that reaches a teacher today still does (both helpers, a hosted worry, worry words, put-down reports) | existing `decide` and line tests; decide set: 0 worries let go | |
+| Score the decider: no new wrong approvals; changes only on rows these paths touch, each read by hand | score before and after | |
+| Nothing with a "worry" or "review" note, or a `worry` mark, is applied by Scribbles | applier tests | |
+| "look" never applies a full name or a put-down report | decider and applier tests | |
+| The third send-back is a person's call, on the page and in the applier | page and applier tests | |
+| What leaves our systems is unchanged; the earlier words never leave the server except to the Teacher page | hosted and reviewer tests; route tests for every page that returns sentences | |
+| The watch: no new alert from waiting ties; the other alerts unchanged | watch tests | |
+| The line test's report and the shadow report read the same | their tests | |
+| Kid pages: no change, except a tie waiting longer when Scribbles decides | client tests; a look at My sentences | |
+| QA Wolf names ("Approve", "Send back", "Recent decisions", "Check in", headings) | grep; QA Wolf on each PR | |
+| House rules on the Teacher page: real buttons, 44px, tokens, reduced motion, plain words | client tests; accessibility auditor | |
+
+## Tools
+
+| Job | Tool |
+|---|---|
+| Teacher page looks (Check in's earlier words, PR 2; "Have a look", PR 4) | one design page, 2 or 3 options each, Audit B |
+| Security scan | "scan changes" at low on PRs 1 to 5, with the owner's words; PR 6 is the test script only |
+
+## Other work
+
+The decide-mode session has nothing in flight in these files (Dec 19); its
+two Owner-panel follow-ups don't overlap.
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 2 | C (high) on PR 1, the fixes | 0 / 1 / 0 | All four fixed; one unused name, left (no lint in backend) |
+| 1 | C (high) on PR 1 | 1 / 3 / 0 | A capped line "Try again" kept its teacher note, so the card read as an FYI and a "your call" at once: the limit now drops the note; the comment on what's counted reworded; the "never sent" check covers the whole page; tests for a capped card with a note and a capped privacy send-back |
+| 2 | A on the fixes | 4 / 8 / 0 | The privacy send-back keeps "look"; only a teacher clears a mark, Scribbles only sets one; a full name gets the privacy tip before the "can't be sent" rule; `factsFor` learns failed hosted tries and whether the words can be sent; `mayAutoDecide` decides when a tie waits; the mark isn't named `look`, a worry is never overwritten, marks move to the stand-in, Seen is scoped like PATCH /Admin; worries asked before ties; the class week sets marks like the edit route. Two rounds done |
+| 1 | A on the first plan | 8 / 4 / 3 | "look" never counts as told or replaces a note; the note lives on the sentence so edits can't wipe it; PR 2 (the mark) before "look"; the mark set at the edit and checked in the write itself; the tie wait only when every switch is on, with the mode in `factsFor`, failed or held asks to a teacher at once, the revise tie left out, the watch quiet; the 3rd send-back limit on the page (older) fixed in PR 1; both helpers + personal details + hosted no gets "look" (older); the trick path put to the owner (older); PR 6 says what it doesn't test; new must-not-change rows |
+
+## The owner's OKs
+
+- Choices: Dec 19, in chat (1: always send back; 2: approve and have a
+  look; 3: wait for the hosted model; edited-away worry: keep for the
+  teacher)
+- Plan: Dec 20, in chat ("Plan OK keep trick")
+- Mockup:
+- Scans:

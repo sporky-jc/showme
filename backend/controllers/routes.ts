@@ -398,6 +398,18 @@ const familyTagsFor = async <T extends { _id: unknown }>(queue: T[], adminId: st
   );
 };
 
+// How many times each of these sentences was sent back (redoCount,
+// models/sentences.ts): read only for a waiting "Try again", and only used
+// here, never sent
+const sentBackCounts = async (ids: (Types.ObjectId | string)[]) =>
+  new Map(
+    ids.length === 0
+      ? []
+      : (
+          await Sentence.find({ _id: { $in: ids } }, { redoCount: 1 }).lean<{ _id: Types.ObjectId; redoCount?: number }[]>()
+        ).map((s) => [String(s._id), s.redoCount ?? 0])
+  );
+
 // The review queue for this admin, each sentence with Scribbles' suggestion
 // for its current words (saved by the scheduled reviewer, reviewer/queue.ts),
 // when there is one. A suggestion for words the student has since changed
@@ -409,11 +421,16 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
   // or the deploy's default says so (models/reviewerSwitch.ts)
   if ((await readSuggestionSource()).now === "line") {
     const fromLine = await lineSuggestionsFor(queue);
-    return queue.map((sentence) => ({
-      ...sentence.toObject(),
-      suggestion: fromLine.get(String(sentence._id)),
-      ...tags.get(String(sentence._id)),
-    }));
+    // A line's "Try again" after two send-backs is for a person too
+    const sentBack = await sentBackCounts([...fromLine].filter(([, s]) => s.verdict === "redo").map(([id]) => id));
+    return queue.map((sentence) => {
+      const suggestion = fromLine.get(String(sentence._id));
+      return {
+        ...sentence.toObject(),
+        suggestion: suggestion && withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0),
+        ...tags.get(String(sentence._id)),
+      };
+    });
   }
   const suggestions = await ReviewSuggestion.find(
     { sentence: { $in: queue.map((sentence) => sentence._id) } },
@@ -428,16 +445,7 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
   // teacher to decide (withinSendBacks, reviewer/sendBacks.ts). Each
   // sentence's count is read only if a "Try again" is waiting, and only
   // used here: it's never sent (redoCount, models/sentences.ts).
-  const redos = suggestions.filter((s) => s.verdict === "redo").map((s) => s.sentence);
-  const sentBack = new Map(
-    redos.length === 0
-      ? []
-      : (
-          await Sentence.find({ _id: { $in: redos } }, { redoCount: 1 }).lean<
-            { _id: Types.ObjectId; redoCount?: number }[]
-          >()
-        ).map((s) => [String(s._id), s.redoCount ?? 0])
-  );
+  const sentBack = await sentBackCounts(suggestions.filter((s) => s.verdict === "redo").map((s) => s.sentence));
   return queue.map((sentence) => {
     const suggestion = forWords.get(`${String(sentence._id)} ${sentence.show}`);
     return {

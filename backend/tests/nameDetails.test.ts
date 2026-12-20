@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import app from "../app.js";
-import { decide, RECHECK_AFTER, WORRY_WAIT_MS, MAX_FAILED_TRIES, type Facts } from "../reviewer/decide.js";
+import { decide, RECHECK_AFTER, WORRY_WAIT_MS, WRITING_WAIT_MS, MAX_FAILED_TRIES, type Facts } from "../reviewer/decide.js";
 import type { ChecklistAnswer } from "../reviewer/contract.js";
 import { checkRules, HIDDEN, hasContactDetails, hasNameDetails, hasPersonalDetails, hideContactDetails, type RuleOutcome } from "../reviewer/rules.js";
 import { prepareShow } from "../reviewer/hosted.js";
@@ -149,9 +149,19 @@ describe("decide: a name gets the privacy tip, with no new teacher step", () => 
     expect(withName(tie)).toEqual(PRIVACY);
   });
 
-  it("goes on as normal after RECHECK_AFTER privacy send-backs, in case it's no name", () => {
-    expect(withName(allIn({ sentBackFor: { privacy: RECHECK_AFTER - 1 } }))).toEqual(PRIVACY);
-    expect(withName(allIn({ sentBackFor: { privacy: RECHECK_AFTER } }))).toEqual(without(allIn()));
+  // The owner's choice, Dec 19: a name kept through any number of tries is
+  // sent back with the tip every time, never approved. Past two send-backs
+  // the sentence goes to a person (MAX_SEND_BACKS, reviewer/sendBacks.ts).
+  it("is never approved, however many times it was sent back for it", () => {
+    for (const privacy of [RECHECK_AFTER - 1, RECHECK_AFTER, RECHECK_AFTER + 5]) {
+      expect(withName(allIn({ sentBackFor: { privacy } }))).toEqual(PRIVACY);
+    }
+  });
+
+  it("still skips the hosted writing question, however many times it was sent back for it", () => {
+    const tie = allIn({ second: { ...GOOD, shows: "no" }, sentBackFor: { privacy: RECHECK_AFTER + 1 } });
+    expect(withName(tie)).toEqual(PRIVACY);
+    expect(withName({ ...tie, writingWaitedMs: WRITING_WAIT_MS })).toEqual(PRIVACY);
   });
 
   it("leaves the rules' own privacy send-back as it is: those aren't let go", () => {
