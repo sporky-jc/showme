@@ -234,4 +234,4 @@ two Owner-panel follow-ups don't overlap.
 - Plan: Dec 20, in chat ("Plan OK keep trick")
 - Mockup: Dec 20, in chat ("Mockup OK use A and A"): PR 2 option A, earlier words on the card; PR 4 option A, its own list
 - Scans: PR 2: Dec 20, in chat ("Scan OK"); "scan changes" at low, 0 findings.
-  PR 3: Dec 20, in chat ("Scan OK"); "scan changes" at low.
+  PR 3: Dec 20, in chat ("Scan OK"); "scan changes" at low, 0 findings.
