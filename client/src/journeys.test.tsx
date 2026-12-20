@@ -132,6 +132,7 @@ describe("an admin opening the review page", () => {
       state: { user: admin },
       respond: (config) => {
         if (config.url === "/Login") return { status: 200, data: admin };
+        if (config.url === "/Admin/looks") return { status: 200, data: [] };
         if (config.url === "/Admin") return { status: 200, data: [mia, leo] };
         return { status: 200, data: tells };
       },
@@ -153,6 +154,7 @@ describe("an admin opening the review page", () => {
       state: { user: admin },
       respond: (config) => {
         if (config.url === "/Login") return { status: 200, data: admin };
+        if (config.url === "/Admin/looks") return { status: 200, data: [] };
         if (config.method === "get" && config.url === "/Admin") return { status: 200, data: [mia, leo] };
         // Approving Mia's comes back with two newer sentences on top
         if (config.method === "patch") return { status: 201, data: [ana, sam, leo] };

@@ -143,6 +143,24 @@ turns it on, as today.
   "Seen" uses the plain button look, not Approve's; the note keeps
   `role="note"` and the hidden "Scribbles:"; the earlier words are never
   cleared unseen (no option hides them behind a button that Approve skips).
+- Built (Dec 20): `GET /Admin/looks` lists the decided sentences with a
+  "look" mark, newest first, scoped like Recent decisions (a test admin sees
+  only test kids; a paused family's are left out); `PATCH /Admin/seen`
+  clears one mark and answers the new list. Changes from the plan and the
+  mockup:
+  - Seen clears only a "look" mark. A worry mark is cleared by the decision
+    in Check in, never by Seen.
+  - The note says "A helper was worried about it." so it stays true when
+    two helpers worried. When the kid has changed the words since, the card
+    shows what worried under "Before ... changed it, it said:" (as in Check
+    in), and the note says "about what it said before".
+  - The list isn't shown while there's nothing to look at. "Have a look N"
+    is a link under the glance row (not in its group of filters), shown
+    whenever N > 0, also when nothing waits.
+  - Its own rate limit (60 a minute), since the page asks after each
+    decision; Recent decisions keeps its 30.
+  - Taking a decision back reuses `PATCH /Admin/undo`; the mark stays until
+    a teacher decides the sentence in the queue.
 
 ### PR 5: a writing tie waits for the hosted model when Scribbles decides
 
@@ -215,6 +233,8 @@ two Owner-panel follow-ups don't overlap.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 2 | C (high) and accessibility on PR 4, the fixes | 1 / 3 / 0 and 0 / 2 / 0 | All fixes right. Taken: the list read lean documents, so an early sentence with no stored date broke it for everyone (a test showed the 500): whole documents now, with a test; the contract's two comments merged; a test that an undo in Recent decisions asks this list again. Left: when the new words worried too, the note names only the earlier ones (both are shown); a failed refresh can keep a card that left (Seen then says so and reloads); the link isn't turned off while saving (it only moves focus). Two rounds done |
+| 1 | C (high) and accessibility on PR 4 | 3 / 5 / 1 and 2 / 7 / 1 | Taken: after a kid's edit the card shows what worried; its own rate limit; the list asks again after an undo in Recent decisions or a pause; "Saving…" only on the button pressed (and none here for a save from Recent decisions); after a change that didn't save, the keyboard stays on that button; a later failed ask keeps the list; no link count when it can't load; the link moved out of the filter group and shows with nothing waiting; the note's title in the FYI ink; the comment moved; tests for the stand-in, a taken-back sentence, a real teacher clearing a test account's mark. Left: the count stops at 50 (the next ones come as these are seen); the sticker read inside each note (as every note does); "next" by place, as the queue does. Older: a pressed button is disabled while saving (page-wide) |
 | 2 | C (high) on PR 3, the fixes | 0 / 2 / 0 | All seven fixes right. Taken: the safety model counts toward "My helpers were worried". Left: on the last of three tries an edit can repeat one set of words in the mark (rare, harmless). Two rounds done |
 | 1 | C (high) on PR 3 | 1 / 8 / 0 | The class-week report counted "look" as a teacher told: now it's a worry let go, with tests. The decision write itself never marks over a worry; an edit racing a look mark re-reads; the mark's comment covers "look"; "My helpers were worried" when two did; tests for a second look, a teacher clearing a look, and the privacy tip over a writing tie |
 | 2 | C (high) on PR 2, the fixes | 0 / 4 / 1 | All seven fixes right. The third try keeps the "no teacher decision" guard; a test that settled sensitive words get no mark; quote keys by place. Left: a second tab's edit racing a write with no mark (noted in the code). Older, the owner's call: the old reviewer's saved worry still marks words the line cleared (on the safe side; comment says so). Two rounds done |

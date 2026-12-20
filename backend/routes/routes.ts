@@ -17,6 +17,8 @@ import {
   getReviewCounts,
   getRecentDecisions,
   undoDecision,
+  getLooks,
+  markSeen,
   fetchApprovedSentences,
   logoutUser,
 } from "../controllers/routes.js";
@@ -57,6 +59,7 @@ import admin from "../middlewares/admin.js";
 import {
   classesRateLimit,
   decisionsRateLimit,
+  looksRateLimit,
   likesRateLimit,
   logoutRateLimit,
   lookRateLimit,
@@ -141,6 +144,10 @@ router.patch("/Admin", signedInRateLimit, auth, admin, updatePendingApprovalSent
 // per user like the tips (see middlewares/rateLimit.ts).
 router.get("/Admin/decisions", decisionsRateLimit, auth, admin, getRecentDecisions);
 router.patch("/Admin/undo", decisionsRateLimit, auth, admin, undoDecision);
+// "Have a look" (controllers/routes.ts): the sentences Scribbles decided
+// after the big helper cleared a worry, and a teacher's "Seen" on one
+router.get("/Admin/looks", looksRateLimit, auth, admin, getLooks);
+router.patch("/Admin/seen", looksRateLimit, auth, admin, markSeen);
 // The tips a teacher can send back with "Try again", limited per user (see
 // middlewares/rateLimit.ts)
 router.get("/Admin/tips", reviewTipsRateLimit, auth, admin, getReviewTips);

@@ -25,6 +25,7 @@ import type {
   PauseAnswer,
   PauseBody,
   PausedFamily,
+  SeenBody,
   UnpauseBody,
   ReviewerStatus,
   ReviewerSwitchBody,
@@ -33,6 +34,7 @@ import type {
   SentenceLikes,
   SentenceWithAuthor,
   RecentDecision,
+  ToLookAt,
   DecisionsQuery,
   TapBody,
   Technique,
@@ -205,6 +207,13 @@ export const undoDecision = (status: ReviewDecision, sentence: SentenceWithAutho
     // the words the page showed (see UndoBody)
     sentence: { _id: sentence._id, createdAt: sentence.createdAt },
   } satisfies UndoBody);
+
+// "Have a look" (components/HaveALook.tsx): the sentences Scribbles decided
+// after the big helper cleared a helper's worry, and a teacher's "Seen" on
+// one, which answers the list as it is after it
+export const fetchLooks = () => API.get<ToLookAt[]>("/Admin/looks");
+export const markSeen = (sentence: SentenceWithAuthor) =>
+  API.patch<ToLookAt[]>("/Admin/seen", { sentence: { _id: sentence._id, createdAt: sentence.createdAt } } satisfies SeenBody);
 
 // Pause a family (components/PausedFamilies.tsx, pages/Admin.tsx): the
 // paused families this teacher may unpause; pausing the family of a waiting

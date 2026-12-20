@@ -509,6 +509,26 @@ export const DecisionsQuery = z
     error: "before needs by=scribbles",
   });
 export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisions });
+
+// GET /Admin/looks: the sentences Scribbles decided after the big helper
+// cleared a helper's worry ("Have a look", tasks/claude-decide-gaps-plan.md,
+// PR 4), newest decision first. PATCH /Admin/seen clears one sentence's
+// mark, for the decision on the words the page showed (its id and date, as
+// for an undo), and answers with the list as it is after it. Each is a
+// recent decision, with the words that worried a helper when the kid has
+// changed them since (shown under "Before ... changed it", as in the queue).
+export const ToLookAt = RecentDecision.extend({ earlierShows: z.array(z.string()).optional() });
+export const Looks = z.array(ToLookAt);
+export const SEEN_STALE = "This sentence changed or someone already looked at it. Here is the latest list.";
+export const SeenBody = z.object({
+  sentence: z.object(
+    {
+      _id: sentenceId,
+      createdAt: z.iso.datetime({ error: "The sentence's date is missing" }),
+    },
+    { error: INVALID_ID }
+  ),
+});
 export const ReviewTips = z.array(ReviewTip);
 
 // Pause a family (task 17). POST /Admin/family/pause takes one of the
@@ -731,6 +751,8 @@ export type GalleryAuthor = z.infer<typeof GalleryAuthor>;
 export type GallerySentence = z.infer<typeof GallerySentence>;
 export type SenseTag = z.infer<typeof SenseTag>;
 export type UndoBody = z.infer<typeof UndoBody>;
+export type SeenBody = z.infer<typeof SeenBody>;
+export type ToLookAt = z.infer<typeof ToLookAt>;
 export type UndoAnswer = z.infer<typeof UndoAnswer>;
 export type ReviewCounts = z.infer<typeof ReviewCounts>;
 export type ReviewerSwitchBody = z.infer<typeof ReviewerSwitchBody>;

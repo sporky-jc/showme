@@ -4164,6 +4164,43 @@ summary,
   transform: rotate(-3deg);
 }
 
+/* "Have a look" (HaveALook.tsx): Scribbles decided it, after a worry was cleared */
+.paper-scribbles-note--look {
+  margin: 6px 0 16px;
+  background: var(--paper-fyi-bg);
+  color: var(--paper-fyi-ink);
+}
+
+.paper-scribbles-note--look .paper-scribbles-note__sticker {
+  background: var(--paper-fyi-ink);
+}
+
+.paper-review__looks {
+  margin-top: 24px;
+}
+
+.paper-review__looks h2:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 3px;
+}
+
+/* The Teacher page's "Have a look N" link down to that list (Admin.tsx) */
+.paper-review__look-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  font-weight: 800;
+}
+
+.paper-review__look-link:focus-visible {
+  outline: 3px solid var(--paper-brand);
+  outline-offset: 2px;
+}
+
+.paper-scribbles-note--look .paper-scribbles-note__title {
+  color: var(--paper-fyi-ink);
+}
+
 .paper-scribbles-note--again .paper-scribbles-note__sticker {
   background: var(--paper-turn-ink);
   transform: rotate(2deg);

@@ -40,6 +40,7 @@ describe("theme colors", () => {
     ["retry-ink", "retry-bg"],
     ["retry-ink", "white"], // a Teacher page card's "Before ... changed it" label
     ["fyi-ink", "fyi-bg"],
+    ["white", "fyi-ink"], // the "Have a look" sticker on a Teacher page note
   ])("%s text on %s is easy to read", (text, background) => {
     expect(contrast(token(text), token(background))).toBeGreaterThanOrEqual(4.5);
   });

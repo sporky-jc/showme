@@ -49,6 +49,7 @@ const renderAdmin = ({
   paused,
   pause,
   unpause,
+  looks = [],
 }: {
   user?: UserState;
   sessionChecked?: boolean;
@@ -66,6 +67,8 @@ const renderAdmin = ({
   paused?: PausedFamily[];
   pause?: () => Outcome | Promise<Outcome>;
   unpause?: () => Outcome | Promise<Outcome>;
+  // GET /Admin/looks, "Have a look" (components/HaveALook.tsx)
+  looks?: unknown[];
 } = {}) => {
   const requests: InternalAxiosRequestConfig[] = [];
   const view = renderWithApp(
@@ -80,6 +83,7 @@ const renderAdmin = ({
         if (config.url === "/Login") return login;
         if (config.url === "/Admin/tips") return { status: 200, data: tips };
         if (config.url === "/Admin/decisions") return decisions ? decisions() : { status: 200, data: [] };
+        if (config.url === "/Admin/looks") return { status: 200, data: looks };
         if (config.url === "/Admin/undo") return undo ? undo() : 500;
         if (config.url === "/Admin/reviewer") return reviewer;
         if (config.url === "/Admin/family/paused") return paused ? { status: 200, data: paused } : 404;
@@ -657,11 +661,16 @@ describe("Admin: recent decisions", () => {
     });
     expect(await screen.findByText("All caught up!")).toBeInTheDocument();
     await openDecisions();
+    const looksAsked = requests.filter((r) => r.url === "/Admin/looks").length;
+    const decisionsAsked = requests.filter((r) => r.url === "/Admin/decisions").length;
 
     fireEvent.click(screen.getByRole("button", { name: "Take out of gallery: Mia Torres's sentence" }));
 
     // Back in the queue, to be decided again
     expect(await screen.findByRole("button", { name: "Approve: Mia Torres's sentence" })).toBeInTheDocument();
+    // "Have a look" asks again (it may have been there), Recent decisions doesn't
+    await waitFor(() => expect(requests.filter((r) => r.url === "/Admin/looks")).toHaveLength(looksAsked + 1));
+    expect(requests.filter((r) => r.url === "/Admin/decisions")).toHaveLength(decisionsAsked);
     expect(store.getState().approvalsentences).toEqual([waiting[0]]);
     expect(screen.queryByRole("button", { name: /Take out of gallery/ })).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -1039,5 +1048,25 @@ describe("Admin: Scribbles' switch", () => {
     await waitFor(() => expect(requests.some((r) => r.url === "/Admin/reviewer")).toBe(true));
     expect(screen.queryByRole("region", { name: "Scribbles" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Scribbles: /)).not.toBeInTheDocument();
+  });
+});
+
+describe("Admin: Have a look", () => {
+  const look = { ...waiting[0], approved: true, decidedBy: "scribbles", decidedAt: "2026-12-18T10:00:00.000Z" };
+
+  it("links down to the list, also with nothing waiting, and the link takes the keyboard there", async () => {
+    renderAdmin({ queue: [], looks: [look] });
+    expect(await screen.findByText("All caught up!")).toBeInTheDocument();
+    const link = await screen.findByRole("link", { name: "Have a look 1" });
+    expect(link).toHaveAttribute("href", "#have-a-look");
+    fireEvent.click(link);
+    expect(screen.getByRole("heading", { level: 2, name: "Have a look" })).toHaveFocus();
+  });
+
+  it("has no link and no list with nothing to look at", async () => {
+    renderAdmin();
+    await screen.findAllByRole("button", { name: /^Approve/ });
+    expect(screen.queryByRole("link", { name: /Have a look/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Have a look" })).not.toBeInTheDocument();
   });
 });
