@@ -190,6 +190,100 @@ turns it on, as today.
 - Tests: no tie settles without the hosted answer before 2 days in decide
   mode; failed tries and held copies go to a teacher at once; a switch off
   means today's 6 hours; the watch ignores waiting ties.
+- Detail (Dec 20, from the code on staging at 3f6f73c, after Audit A):
+  - One new fact, `decidable`, set in `factsFor` (`line.ts`) only when
+    every switch is on:
+    - the deploy's mode is decide;
+    - the Owner switch is on and the Teacher page isn't paused;
+    - `mayAutoDecide` says yes for the writer;
+    - the sentence has no `worry` mark;
+    - the Show has no full name (`nameDetails`). A full name gets the
+      privacy tip anyway, so it keeps today's path exactly: the privacy
+      tip, `putDownReport` and "have a look" all as today.
+  - How it's read:
+    - The switches are read once per run and passed in (`keepLine`,
+      `askHosted`): the applier's `switchesNow`, shared, where a switch
+      that can't be read counts as off.
+    - `factsFor` reads the writer, the family and the `+teacherMark`
+      itself, by the sentence's id, so both callers get the same answer.
+      A failed read there throws as today's reads do: `keepLine` skips
+      that version for the run, and in `askOn` it ends the run's asks, as
+      a database failure does today.
+    - In "off" or "suggest" nothing is read.
+  - The guard that makes a wrong read harmless: a writing tie settled
+    without the hosted model's answer is saved as a suggestion
+    (`decided.mode` "suggest"), whatever the deploy's mode. The applier
+    only applies "decide", so Scribbles never applies such a tie, even
+    when a switch read failed or the Owner turned it on during the run. A
+    teacher decides it, with the second model's answer as the suggestion.
+  - Two more facts, read only when `decidable` is set:
+    - `hostedFailed`: the line's failed hosted tries reached `HOSTED_TRIES`.
+      Worry asks count too; a version with a worry ask and a tie is rare,
+      and it goes to a teacher, the safe side.
+    - `held`: the words can't be sent. `prepareShow` and `HOSTED_TRIES`
+      move to a small module of their own, so `line.ts` and `hosted.ts`
+      don't import each other.
+  - `decide.ts`, the writing tie (step 7), when `decidable` is set:
+    - no hosted answer and under 2 days (`WRITING_DECIDE_WAIT_MS`): keep
+      asking the hosted model;
+    - no hosted answer, and the tries failed, the words are held, or 2 days
+      have passed: a teacher, with a new reason, `writing-not-checked`;
+    - a hosted answer: as today.
+  - Without `decidable`, it's today's 6 hours (`WRITING_WAIT_MS`), then the
+    second model's answer stands. `withPrivacyTip`'s own "how would it
+    settle?" check also turns `decidable` off, so it is today's rule.
+  - When `decidable` turns off mid-wait (the hourly limit, a pause, the
+    Owner switch), a tie past 6 hours settles at once on the second model's
+    answer. That is never applied by Scribbles (its time is before the
+    switch), and a teacher decides it as a suggestion. Said in the PR.
+  - The revise tie (`REVISE_TIE_WAIT_MS`) and every worry path stay as
+    they are.
+  - The Teacher page: `because` is a free string, so no contract change.
+    A `writing-not-checked` card is today's plain card for a person
+    (verdict "unsure", reason "ai"): no new words, no screen change, and no
+    QA Wolf name changes. The applier only applies approve and send-back.
+  - `hosted.ts`:
+    - `waitingLines` reads worries and ties in two queries, each with its
+      own 200, worries first. Ties waiting 2 days can't push a new worry
+      out of the 200.
+    - The "writing share used up" check moves before `factsFor`, so a
+      spent share costs no reads.
+    - The day's share kept for worries and the per-kid and per-run limits
+      stay as they are.
+    - A tie a limit stopped is asked on a later run.
+    - A held tie in decide mode goes to a teacher, so the log's "held"
+      count drops (said in the PR).
+  - `watch.ts`: a writing tie counts for the long-wait alert only 6 hours
+    and 15 minutes after `writingTieAt` (when the tie was found), not 2
+    hours after it entered the line as today.
+    - In suggest mode it's settled by then, so no more false alarms
+      (older).
+    - In decide mode a tie still waiting then hasn't been answered: the
+      hosted model is down, the key was refused, no keys are set, or a
+      limit (the day's writing share, one kid's share) held it back. The
+      owner is told, as today, just later. With a busy class the limits
+      alone can do it; that's the signal to raise `HOSTED_PER_DAY`.
+    - The worker-quiet alert is unchanged.
+  - The kid sees "still waiting" while it waits (as today), with no new
+    words.
+  - Tests first:
+    - decide: in decide mode a tie waits past 6 hours and up to 2 days,
+      then goes to a teacher;
+    - failed tries or held words go to a teacher at once;
+    - a full name keeps today's path: the privacy tip, a put-down report
+      still reaches a teacher, "have a look" kept;
+    - with `decidable` off: today's 6 hours;
+    - a hosted answer settles it as today.
+    - `factsFor`: each switch off, a paused family, the stand-in, a test
+      kid, a worry mark and a full name each mean not decidable; off and
+      suggest read nothing; a failed read throws.
+    - `hosted.ts`: a tie at 7 hours in decide mode is still asked; 200 old
+      ties never hide a new worry.
+    - Watch: a tie raises no alert before 6 hours, then does; other waits
+      as today.
+    - Applier: a `writing-not-checked` step is never applied.
+  - Size: Big (backend/reviewer). No screen change, so no mockup. A "scan
+    changes" at low needs the owner's own words.
 
 ### PR 6: the class-week test rewrites after Scribbles sends one back
 
@@ -214,6 +308,9 @@ turns it on, as today.
 | The watch: no new alert from waiting ties; the other alerts unchanged | watch tests | |
 | The line test's report and the shadow report read the same | their tests | |
 | Kid pages: no change, except a tie waiting longer when Scribbles decides | client tests; a look at My sentences | |
+| PR 5: suggest and off modes still settle a writing tie at 6 hours | decide tests with `decidable` off | |
+| PR 5: the decide score, soften check, hurt split and line test read the same; the class week the same in suggest mode (a decide-mode week changes by design) | decide score and soften check before and after; their tests | |
+| PR 5: a held sentence is never sent; the hosted limits are unchanged | hosted tests | |
 | QA Wolf names ("Approve", "Send back", "Recent decisions", "Check in", headings) | grep; QA Wolf on each PR | |
 | House rules on the Teacher page: real buttons, 44px, tokens, reduced motion, plain words | client tests; accessibility auditor | |
 
@@ -233,6 +330,8 @@ two Owner-panel follow-ups don't overlap.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 2 | A on the PR 5 fixes | 1 / 6 / 0 | Fixed 1, 2, 4, 6, 9, 11. Still open was 3: the shared switch read counts a failure as off, and a switch turned on mid-run could let a tie settled on the second model's answer be applied. Now such a tie is saved as a suggestion, never applied by Scribbles, whatever the read said. Taken: the full-name reason reworded; the watch counts a tie from when it was found, 6 hours and 15 minutes; a thrown read is said as it is. Left, said in the PR: decide mode reads the writer per version; no keys means ties wait for the alert. Two rounds done |
+| 1 | A on the PR 5 detail | 6 / 6 / 1 | A full name is never decidable (today's path: privacy tip, put-down report, "have a look"); the settle check turns it off too; a failed read throws, never "no"; `factsFor` reads the writer and mark itself; switches read once per run; a tie counts for the long-wait alert after 6 hours, so a hosted outage still tells the owner; the class-week row fixed; no contract change; `prepareShow` moved out; the spent-share check before `factsFor`. Left, said in the PR: a switch turned off settles old ties at once (never applied); worry asks count toward failed tries; the log's held count drops |
 | 2 | C (high) and accessibility on PR 4, the fixes | 1 / 3 / 0 and 0 / 2 / 0 | All fixes right. Taken: the list read lean documents, so an early sentence with no stored date broke it for everyone (a test showed the 500): whole documents now, with a test; the contract's two comments merged; a test that an undo in Recent decisions asks this list again. Left: when the new words worried too, the note names only the earlier ones (both are shown); a failed refresh can keep a card that left (Seen then says so and reloads); the link isn't turned off while saving (it only moves focus). Two rounds done |
 | 1 | C (high) and accessibility on PR 4 | 3 / 5 / 1 and 2 / 7 / 1 | Taken: after a kid's edit the card shows what worried; its own rate limit; the list asks again after an undo in Recent decisions or a pause; "Saving…" only on the button pressed (and none here for a save from Recent decisions); after a change that didn't save, the keyboard stays on that button; a later failed ask keeps the list; no link count when it can't load; the link moved out of the filter group and shows with nothing waiting; the note's title in the FYI ink; the comment moved; tests for the stand-in, a taken-back sentence, a real teacher clearing a test account's mark. Left: the count stops at 50 (the next ones come as these are seen); the sticker read inside each note (as every note does); "next" by place, as the queue does. Older: a pressed button is disabled while saving (page-wide) |
 | 2 | C (high) on PR 3, the fixes | 0 / 2 / 0 | All seven fixes right. Taken: the safety model counts toward "My helpers were worried". Left: on the last of three tries an edit can repeat one set of words in the mark (rare, harmless). Two rounds done |
