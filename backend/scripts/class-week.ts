@@ -46,7 +46,7 @@ const run = async () => {
       const done = await tickClassWeek();
       console.log(
         done.running
-          ? `Wrote ${done.firsts} new sentences and ${done.seconds} second tries; ${done.rounds} look-overs decided ${done.decided}.`
+          ? `Wrote ${done.firsts} new sentences and ${done.seconds} second tries; noted ${done.scribbles} decided by Scribbles; ${done.rounds} look-overs decided ${done.decided}.`
           : "No week of kids at home is running."
       );
       break;

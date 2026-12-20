@@ -14,7 +14,9 @@
 //     before then and still waiting (as PATCH /Admin does);
 //   - a sentence sent back gets the kid's second try 2 to 20 hours later,
 //     the next time they write (as PATCH /MyPage saves new words): read
-//     from the start.
+//     from the start. Sent back by anyone: the look-over, or Scribbles
+//     itself in decide mode (noteScribbles), whose decisions are kept on
+//     the row too.
 // The writes are the real pages' own (models/sentenceWrites.ts).
 //
 // The kids have their own ids (classweek-N, @classweek.example), apart
@@ -62,10 +64,11 @@ const classWeekRowSchema = new mongoose.Schema({
   sentence: { type: mongoose.Schema.Types.ObjectId },
   firstDueAt: { type: Date, required: true },
   firstPutAt: { type: Date },
-  firstDecided: { status: String, tip: String, at: Date },
+  // Who decided it: the look-over ("teacher") or Scribbles in decide mode
+  firstDecided: { status: String, tip: String, at: Date, by: String },
   secondDueAt: { type: Date },
   secondPutAt: { type: Date },
-  secondDecided: { status: String, tip: String, at: Date },
+  secondDecided: { status: String, tip: String, at: Date, by: String },
   // A worry: the owner would act outside the app, so it isn't approved or
   // sent back; when the owner saw it
   teacherSawAt: { type: Date },
@@ -296,7 +299,7 @@ const teacherRound = async (roundAt: Date, now: Date) => {
     if (what === "acts") {
       row.teacherSawAt = now;
     } else if (await saveDecision({ _id: stored._id, createdAt: stored.createdAt, show: stored.show }, what.decision, what.tip, "teacher", { now })) {
-      const record = { status: what.decision, tip: what.tip, at: now };
+      const record = { status: what.decision, tip: what.tip, at: now, by: "teacher" };
       if (onSecond) row.secondDecided = record;
       else {
         row.firstDecided = record;
@@ -309,6 +312,34 @@ const teacherRound = async (roundAt: Date, now: Date) => {
   return decided;
 };
 
+// Scribbles' own decisions (decide mode), kept on the row like the
+// look-over's, so a kid it sent back tries again just the same. Read from
+// the sentence: decided by Scribbles, on the words of the try the row is on.
+const noteScribbles = async (now: Date) => {
+  let noted = 0;
+  const rows = await ClassWeekRow.find({ sentence: { $exists: true }, teacherSawAt: { $exists: false } });
+  for (const row of rows) {
+    const held = rowById.get(row.row)!;
+    const onSecond = Boolean(row.secondPutAt);
+    if (onSecond ? row.secondDecided?.status : row.firstDecided?.status) continue;
+    const stored = await Sentence.findById(row.sentence, { show: 1, approved: 1, toRedo: 1, tip: 1, decidedAt: 1, decidedBy: 1 }).lean();
+    if (!stored || stored.decidedBy !== "scribbles" || !(stored.approved || stored.toRedo)) continue;
+    if (stored.show !== (onSecond ? held.secondTry!.show : held.show)) continue;
+    // (An approval's tip is the praise: left out, as the look-over's is)
+    const decidedAt = stored.decidedAt ?? now;
+    const record = { status: stored.approved ? "approve" : "redo", tip: stored.toRedo ? (stored.tip ?? undefined) : undefined, at: decidedAt, by: "scribbles" };
+    if (onSecond) row.secondDecided = record;
+    else {
+      row.firstDecided = record;
+      // 2 to 20 hours after the kid was sent back, as for the look-over
+      if (stored.toRedo && held.secondTry) row.secondDueAt = new Date(decidedAt.getTime() + secondTryDelayMs(row.row));
+    }
+    await row.save();
+    noted++;
+  }
+  return noted;
+};
+
 // Everything due by now. Safe to run any number of times.
 export const tickClassWeek = async (now = new Date()) => {
   const state = await ClassWeekState.findOne();
@@ -318,6 +349,7 @@ export const tickClassWeek = async (now = new Date()) => {
     await writeFirst(row, now);
     firsts++;
   }
+  const scribbles = await noteScribbles(now);
   let seconds = 0;
   for (const row of await ClassWeekRow.find({ secondPutAt: { $exists: false }, secondDueAt: { $lte: now } })) {
     await writeSecond(row, now);
@@ -335,5 +367,5 @@ export const tickClassWeek = async (now = new Date()) => {
     state.roundsDone.push(roundAt);
   }
   await state.save();
-  return { running: true as const, firsts, seconds, rounds: rounds.length, decided };
+  return { running: true as const, firsts, scribbles, seconds, rounds: rounds.length, decided };
 };

@@ -63,7 +63,9 @@ export const classWeekTrail = async (rowId: string) => {
       const asks = await HostedUsage.find({ line: line._id }, { at: 1, about: 1, hidden: 1 }).sort({ at: 1 }).lean();
       out.push("", asks.length ? `- Hosted model asked: ${asks.map((h) => `${time(h.at)} (${h.about}${h.hidden ? `, ${h.hidden} hidden` : ""})`).join("; ")}` : "- Hosted model asked: never (or over 2 days ago: those records aren't kept)");
     }
-    out.push(`- Look-over: ${lookedOver?.status ? `${lookedOver.status}${lookedOver.tip ? `, tip ${lookedOver.tip}` : ""} at ${time(lookedOver.at)}` : "not yet"}`);
+    // Decided by the look-over, or by Scribbles itself in decide mode
+    const who = lookedOver?.by === "scribbles" ? "Decided by Scribbles" : "Look-over";
+    out.push(`- ${who}: ${lookedOver?.status ? `${lookedOver.status}${lookedOver.tip ? `, tip ${lookedOver.tip}` : ""} at ${time(lookedOver.at)}` : "not yet"}`);
     if (row.teacherSawAt && name === "First try") out.push(`- Seen as a worry at the look-over: ${time(row.teacherSawAt)}`);
     out.push("");
   }

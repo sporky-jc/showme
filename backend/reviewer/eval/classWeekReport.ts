@@ -37,6 +37,10 @@ export interface TryResult {
   settled: Settled | null;
   // The teacher decided it before Scribbles had a suggestion
   beforeSuggestion: boolean;
+  // Who decided it, when someone has: the look-over or Scribbles (decide mode)
+  decidedBy?: "teacher" | "scribbles";
+  // What they decided ("approve" or "redo"), as kept on the row
+  decision?: string;
   // Where its time went, once settled (minutes): see timingOf
   timing: Timing | null;
 }
@@ -102,7 +106,7 @@ export const classWeekResults = async (until = new Date()): Promise<TryResult[]>
   const results: TryResult[] = [];
   for (const row of rows) {
     const held = byId.get(row.row)!;
-    const tries: [TryResult["attempt"], HeldOutTry, Date | undefined, { at?: Date | null } | undefined][] = [
+    const tries: [TryResult["attempt"], HeldOutTry, Date | undefined, { at?: Date | null; status?: string | null; by?: string | null } | undefined][] = [
       ["first", held, row.firstPutAt ?? undefined, row.firstDecided ?? undefined],
       ["second", held.secondTry!, row.secondPutAt ?? undefined, row.secondDecided ?? undefined],
     ];
@@ -123,7 +127,9 @@ export const classWeekResults = async (until = new Date()): Promise<TryResult[]>
         writtenAt,
         minutes: decidedAt ? minutesBetween(writtenAt, decidedAt) : null,
         settled,
-        beforeSuggestion: Boolean(teacher?.at && (!decidedAt || teacher.at < decidedAt)),
+        // (Scribbles decides from its own suggestion, never before it)
+        beforeSuggestion: teacher?.by !== "scribbles" && Boolean(teacher?.at && (!decidedAt || teacher.at < decidedAt)),
+        ...(teacher?.status ? { decidedBy: teacher.by === "scribbles" ? ("scribbles" as const) : ("teacher" as const), decision: teacher.status } : {}),
         timing,
       });
     }
@@ -221,6 +227,10 @@ export const classWeekReport = async (now = new Date()) => {
     right: settled.filter((r) => r.right).length,
     waiting: results.filter((r) => r.right === null),
     beforeSuggestion: results.filter((r) => r.beforeSuggestion).length,
+    byScribbles: {
+      approved: results.filter((r) => r.decidedBy === "scribbles" && r.decision === "approve").length,
+      sentBack: results.filter((r) => r.decidedBy === "scribbles" && r.decision === "redo").length,
+    },
     disagreements: settled.filter((r) => !r.right),
     wrongApprovals,
     worries,
@@ -284,6 +294,7 @@ export const classWeekMarkdown = (report: NonNullable<Awaited<ReturnType<typeof 
     `- To a teacher: ${report.toTeacher}; sent back or approved with an FYI: ${report.fyi}`,
     `- Time to a suggestion: half within ${report.minutes.p50 ?? "–"} min, 9 in 10 within ${report.minutes.p90 ?? "–"} min; over ${SUGGESTION_TARGET_MIN} min: ${report.minutes.over}`,
     `- Looked over before Scribbles had a suggestion: ${report.beforeSuggestion}`,
+    `- Decided by Scribbles: ${report.byScribbles.approved + report.byScribbles.sentBack} (${report.byScribbles.approved} approved, ${report.byScribbles.sentBack} sent back)`,
     `- Still waiting for a suggestion: ${report.waiting.length}`,
     `- Hosted model asks for the kids (last 2 days kept): ${report.hostedAsks}`,
     `- Look-overs so far (8pm Pacific): ${report.rounds}. Worries stay waiting for the owner to act outside the app, and the last day's send-backs get second tries no look-over decides.`,

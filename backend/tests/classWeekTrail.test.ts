@@ -51,6 +51,18 @@ describe("a row's trail", () => {
     expect(trail).not.toContain("secret-model");
   });
 
+  it("says who decided: the look-over, or Scribbles itself", async () => {
+    await startClassWeek("2026-12-07", at(0, 0));
+    await tickClassWeek(at(0, 19, 30));
+    const [mine, theirs] = await ClassWeekRow.find({ firstPutAt: { $exists: true } }).limit(2).lean();
+    await ClassWeekRow.updateOne({ _id: mine._id }, { $set: { firstDecided: { status: "redo", tip: "showNotTell", at: at(0, 19, 40), by: "scribbles" } } });
+    await ClassWeekRow.updateOne({ _id: theirs._id }, { $set: { firstDecided: { status: "approve", at: at(0, 20, 5), by: "teacher" } } });
+    const scribbles = await classWeekTrail(mine.row);
+    expect(scribbles).toContain("- Decided by Scribbles: redo, tip showNotTell");
+    expect(scribbles).not.toContain("- Look-over:");
+    expect(await classWeekTrail(theirs.row)).toContain("- Look-over: approve");
+  });
+
   it("says when a row isn't written yet, and refuses anything but a row id", async () => {
     await startClassWeek("2026-12-07", at(0, 0));
     const later = (await ClassWeekRow.findOne().sort({ firstDueAt: -1 }).lean())!;
