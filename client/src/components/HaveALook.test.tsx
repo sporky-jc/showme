@@ -174,4 +174,11 @@ describe("Have a look, after the audits", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't load the sentences to look at.");
     expect(onCount).toHaveBeenLastCalledWith(0);
   });
+
+  it("shows nothing, and no alert, when the server doesn't have the list yet", async () => {
+    const { onCount } = renderLooks(() => 404);
+    await waitFor(() => expect(onCount).toHaveBeenCalledWith(0));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Have a look" })).not.toBeInTheDocument();
+  });
 });

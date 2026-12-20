@@ -87,12 +87,15 @@ function HaveALook({
         if (Array.isArray(data)) show(data);
         else throw new Error("not a list");
       })
-      .catch(() => {
+      .catch((error) => {
         if (!current) return;
         // The first time: say so (and no link to it). Later: keep the list.
         if (arrived.current) return;
-        setLooks("failed");
         onCount(0);
+        // A server without this list yet (a preview, or the moment before
+        // a new server is live): nothing to show, and nothing wrong to say
+        if ((error as AxiosError).response?.status === 404) setLooks([]);
+        else setLooks("failed");
       });
     return () => {
       current = false;
