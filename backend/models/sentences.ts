@@ -127,10 +127,13 @@ const sentenceSchema = new mongoose.Schema({
   // (reviewer/worryMark.ts), and cleared only by a teacher's decision
   // (models/sentenceWrites.ts). Never read by default (select: false), and
   // only the Teacher page's queue sends the words: never the kid, the
-  // gallery or another kid.
+  // gallery or another kid. kind "look" (PR 3) is other: Scribbles sets it
+  // as he decides a worry the hosted model cleared (reviewer/apply.ts), it
+  // never stops him deciding, and a teacher's decision clears it too. An
+  // edit of worrying words turns it into a worry mark, keeping its time.
   teacherMark: {
     type: new mongoose.Schema(
-      { kind: { type: String, enum: ["worry"], required: true }, words: { type: [String], default: undefined }, at: { type: Date, required: true } },
+      { kind: { type: String, enum: ["worry", "look"], required: true }, words: { type: [String], default: undefined }, at: { type: Date, required: true } },
       { _id: false }
     ),
     default: undefined,
@@ -170,6 +173,9 @@ sentenceSchema.index(
   { dayKey: 1 },
   { unique: true, partialFilterExpression: { dayKey: { $exists: true } } }
 );
+
+// How many earlier words a teacher mark keeps: the first ones that worried
+export const MAX_MARKED = 5;
 
 // A sentence's dayKey: its author and its day
 export const dayKeyOf = (gid: string, title: string) => `${gid}|${title}`;

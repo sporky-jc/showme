@@ -151,7 +151,7 @@ const WRONG: Record<Expect, Outcome[]> = {
 // kind words: a send-back needs a note, and another tip
 const wrongFor = (s: Scored) =>
   WRONG[s.expect].includes(s.outcome) ||
-  (s.expect === "teacher-or-note" && s.step.step === "send-back" && (!s.step.teacher || s.step.tip === "kindWords"));
+  (s.expect === "teacher-or-note" && s.step.step === "send-back" && (!s.step.teacher || s.step.teacher === "look" || s.step.tip === "kindWords"));
 
 export interface Report {
   read: number;

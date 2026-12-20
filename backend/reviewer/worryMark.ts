@@ -5,7 +5,7 @@
 // words it replaces and, if anything worried, marks the sentence with them
 // (teacherMark, models/sentences.ts).
 import type { Types } from "mongoose";
-import { Sentence } from "../models/sentences.js";
+import { MAX_MARKED, Sentence } from "../models/sentences.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { newWordsUpdate } from "../models/sentenceWrites.js";
 import { lineSuggestionsFor } from "./lineSuggestions.js";
@@ -35,9 +35,6 @@ export const worriedAbout = async (old: Old): Promise<boolean> => {
   return (await ReviewSuggestion.exists({ sentence: old._id, show: { $eq: old.show }, reasons: { $eq: "worrying" } })) !== null;
 };
 
-// How many earlier words a mark keeps: the first ones that worried
-const MAX_MARKED = 5;
-
 // A kid's new words for one of their sentences (PATCH /MyPage, and the class
 // week's second tries), in one write. When the words it replaces worried and
 // no teacher decided them, the write also adds them to the sentence's mark,
@@ -52,21 +49,26 @@ export const editWords = async (filter: { GID: string; title: string }, show: st
   for (let tries = 0; tries < 3; tries++) {
     const old = await Sentence.findOne({ GID: { $eq: filter.GID }, title: { $eq: filter.title } })
       .select("_id tell show decidedBy +teacherMark")
-      .lean<Old & { decidedBy?: string; teacherMark?: { words?: string[] } }>();
+      .lean<Old & { decidedBy?: string; teacherMark?: { kind?: string; words?: string[] } }>();
     const mark =
       old &&
       old.show !== show &&
       old.decidedBy !== "teacher" &&
-      !old.teacherMark?.words?.includes(old.show) &&
+      !(old.teacherMark?.kind === "worry" && old.teacherMark.words?.includes(old.show)) &&
       (await worriedAbout(old));
+    // A "have a look" mark (reviewer/apply.ts) with these words already
+    // becomes a worry mark: its words aren't kept twice
+    const kept = old?.teacherMark?.words?.includes(old.show) ?? false;
     if (!mark) return Sentence.findOneAndUpdate(filter, update, { returnDocument: "after" as const });
     const saved = await Sentence.findOneAndUpdate(
-      { ...filter, decidedBy: { $ne: "teacher" }, ...(tries < 2 ? { show: { $eq: old.show } } : {}) },
+      // (Not kept: a look mark with these words written since the read
+      // makes this miss, and the next try reads it. The last try always marks.)
+      { ...filter, decidedBy: { $ne: "teacher" }, ...(tries < 2 ? { show: { $eq: old.show }, ...(kept ? {} : { "teacherMark.words": { $ne: old.show } }) } : {}) },
       {
         ...update,
         $set: { ...update.$set, "teacherMark.kind": "worry" },
         $min: { "teacherMark.at": now },
-        $push: { "teacherMark.words": { $each: [old.show], $slice: MAX_MARKED } },
+        ...(kept ? {} : { $push: { "teacherMark.words": { $each: [old.show], $slice: MAX_MARKED } } }),
       },
       { returnDocument: "after" as const }
     );

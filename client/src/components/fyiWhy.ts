@@ -27,6 +27,12 @@ export const fyiWhy = (suggestion: ScribblesSuggestion) => {
   // Sent back by the word check (a copy of the Tell, a trick, an unkind
   // word), with a note only because a model kept failing on it
   const rulesSentBack = suggestion.trail?.some((step) => step.check === "words" && step.said === "sent-back") ?? false;
+  // A worry the big helper cleared: Scribbles still decides, and the
+  // teacher may want to have a look (backend/reviewer/decide.ts)
+  if (suggestion.teacher === "look") {
+    const safetyWorried = suggestion.trail?.some((step) => step.check === "safety" && step.said === "unsafe") ?? false;
+    return helpersWorried + (safetyWorried ? 1 : 0) >= 2 ? "My helpers were worried, and the big helper said it's OK." : "One of my helpers was worried, and the big helper said it's OK.";
+  }
   if (suggestion.teacher === "worry") {
     if (tip === "privateDetails") {
       return worried ? "It shares something private, like an address, and a helper was worried about it." : "It shares something private, like an address.";

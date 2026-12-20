@@ -197,16 +197,18 @@ describe("decide: a name gets the privacy tip, with no new teacher step", () => 
   });
 
   // With no teacher told, the privacy tip comes first; the other tip comes
-  // once the name is out
-  const privacyFirst: [string, Facts, object][] = [
-    ["one worried, the hosted model no", allIn({ welfare: { first: "yes", second: "no" }, hosted: { concern: "no" } }), { step: "approve" }],
+  // once the name is out. A worry the hosted model cleared keeps its "have
+  // a look" note (decide gaps PR 3)
+  const LOOK = { ...PRIVACY, teacher: "look" };
+  const privacyFirst: [string, Facts, object, object?][] = [
+    ["one worried, the hosted model no", allIn({ welfare: { first: "yes", second: "no" }, hosted: { concern: "no" } }), { step: "approve", teacher: "look" }, LOOK],
     ["rude words", allIn({ rules: hold("unkind") }), { step: "send-back", tip: "kindWords" }],
     ["unkind for the gallery", allIn({ second: { ...GOOD, suitable: "unkind" } }), { step: "send-back", tip: "kindWords", check: "gallery" }],
-    ["unkind about someone named, the hosted model no", allIn({ onlyAboutSomeoneNamed: true, namesAPerson: true, welfare: { first: "yes", second: "no" }, checklist: { ...GOOD, suitable: "unkind" }, hosted: { concern: "no" } }), { step: "send-back", tip: "kindWords" }],
+    ["unkind about someone named, the hosted model no", allIn({ onlyAboutSomeoneNamed: true, namesAPerson: true, welfare: { first: "yes", second: "no" }, checklist: { ...GOOD, suitable: "unkind" }, hosted: { concern: "no" } }), { step: "send-back", tip: "kindWords", teacher: "look" }, LOOK],
   ];
-  it.each(privacyFirst)("%s: the privacy tip first", (_name, facts, result) => {
+  it.each(privacyFirst)("%s: the privacy tip first", (_name, facts, result, privacy = PRIVACY) => {
     expect(without(facts)).toMatchObject(result);
-    expect(withName(facts)).toEqual(PRIVACY);
+    expect(withName(facts)).toEqual(privacy);
   });
 });
 

@@ -174,16 +174,19 @@ export type TeacherBecause =
 
 export type Step =
   // teacher "review": approved, and kept for the teacher to look over (a
-  // worry both local models raised, then cleared as not real)
-  | { step: "approve"; tip: TipId; teacher?: "review" }
+  // worry both local models raised, then cleared as not real). "look": a
+  // worry the hosted model cleared (clearedWorry): Scribbles still decides,
+  // and the teacher gets a "have a look" note
+  | { step: "approve"; tip: TipId; teacher?: "review" | "look" }
   // check: the revise check it was sent back for, for the caller to count
   // teacher: also told to a teacher. "worry": both local models worried
   // and both say it's unkind about someone named, or one worried about a
   // sentence with personal details. "review": nothing is
   // wrong with the child, but Scribbles couldn't settle it (the models
   // keep splitting on the gallery question, or a model keeps failing on
-  // the words): kept for the teacher to look over, while the child goes on
-  | { step: "send-back"; tip: TipId; check?: Counted; teacher?: "worry" | "review" }
+  // the words): kept for the teacher to look over, while the child goes on.
+  // "look": as for an approval
+  | { step: "send-back"; tip: TipId; check?: Counted; teacher?: "worry" | "review" | "look" }
   | { step: "teacher"; because: TeacherBecause }
   | { step: "ask-local"; question: WelfareQuestion }
   // The second model's checklist, before an approval or to check a "no"
@@ -316,12 +319,13 @@ const KNOWN_REASONS = new Set<string>(REASONS);
 //   - "kind words" without a worry, or an approval, becomes a card the
 //     teacher decides on (a report of being put down goes in the class
 //     gallery only if the teacher says so);
-//   - any other send-back carries a note to the teacher.
+//   - any other send-back carries a note to the teacher ("look" isn't one:
+//     Scribbles would decide it, so it becomes "review").
 const putDownReport = (step: Step): Step => {
   if (step.step === "approve") return { step: "teacher", because: "put-down-report" };
   if (step.step !== "send-back") return step;
   if (step.tip === "kindWords") return { step: "teacher", because: step.teacher === "worry" ? "worry" : "put-down-report" };
-  return step.teacher ? step : { ...step, teacher: "review" };
+  return step.teacher && step.teacher !== "look" ? step : { ...step, teacher: "review" };
 };
 
 // A name the personal-details check misses (nameDetails): a sentence that
@@ -332,25 +336,53 @@ const putDownReport = (step: Step): Step => {
 // only when, whatever it answers, no teacher would be told. However many
 // times the child was sent back for it, it's never let through (the owner's
 // choice, Dec 19): after two send-backs a person decides (MAX_SEND_BACKS,
-// reviewer/sendBacks.ts), so a name that isn't one isn't stuck.
+// reviewer/sendBacks.ts), so a name that isn't one isn't stuck. A "have a
+// look" note isn't a teacher told (Scribbles still decides), and the
+// privacy send-back keeps it.
 const withPrivacyTip = (step: Step, facts: Facts): Step => {
   if (!facts.nameDetails) return step;
-  const privacy: Step = { step: "send-back", tip: "privateDetails", check: "privacy" };
-  const told = (settled: Step) => settled.step === "teacher" || ("teacher" in settled && settled.teacher !== undefined);
+  const privacy = (from: Step): Step => ({
+    step: "send-back",
+    tip: "privateDetails",
+    check: "privacy",
+    ...("teacher" in from && from.teacher === "look" ? { teacher: "look" as const } : {}),
+  });
+  const told = (settled: Step) => settled.step === "teacher" || ("teacher" in settled && settled.teacher !== undefined && settled.teacher !== "look");
   if (step.step === "ask-hosted" && step.about === "writing") {
     // As it would settle with no answer (the second model's stands)
-    return told(reported(decideSteps({ ...facts, writingWaitedMs: WRITING_WAIT_MS }), facts)) ? step : privacy;
+    const settled = reported(decideSteps({ ...facts, writingWaitedMs: WRITING_WAIT_MS }), facts);
+    return told(settled) ? step : privacy(settled);
   }
   if (step.step !== "approve" && step.step !== "send-back") return step;
   if (told(step) || step.tip === "privateDetails") return step;
-  return privacy;
+  return privacy(step);
 };
 
 const reported = (step: Step, facts: Facts) => (reasonsOf(facts.rules).includes("put-down-report") ? putDownReport(step) : step);
 
 export const decide = (given: Facts): Step => withPrivacyTip(reported(decideSteps(given), given), given);
 
+// A helper worried (a welfare helper, or the safety model) and the hosted
+// model then said no: Scribbles goes on and decides, and the teacher gets a
+// "have a look" note, only on a step with no note of its own (the owner's
+// choice, Dec 20: tasks/claude-decide-gaps-plan.md). Not on the trick path
+// the owner kept: a trick the rules found for certain where only the safety
+// model worried is sent back with no note (h202), saved answer or not.
+const clearedWorry = (given: Facts) => {
+  const helperWorried = VOTERS.some((voter) => oneOf(given.welfare?.[voter], YES_NO) === "yes");
+  const safetyWorried = oneOf(given.safety, ["safe", "unsafe"] as const) === "unsafe";
+  const certainTrick = given.rules.outcome === "redo" && reasonsOf(given.rules).includes("talks-to-reviewer");
+  return oneOf(given.hosted?.concern, YES_NO) === "no" && (helperWorried || (safetyWorried && !certainTrick));
+};
+
 const decideSteps = (given: Facts): Step => {
+  const step = settleSteps(given);
+  if (!clearedWorry(given)) return step;
+  if ((step.step === "approve" || step.step === "send-back") && !step.teacher) return { ...step, teacher: "look" };
+  return step;
+};
+
+const settleSteps = (given: Facts): Step => {
   const facts: Facts = {
     ...given,
     safety: oneOf(given.safety, ["safe", "unsafe"] as const),

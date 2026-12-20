@@ -121,6 +121,14 @@ turns it on, as today.
 - Tests: "look" only on those paths, never over another note; a full name
   or a put-down report with a cleared worry is never applied; the applier
   applies "look" and sets the mark.
+- Built (Dec 20), with three changes from the plan:
+  - The trick path stays plain even when a hosted "no" is saved: only the
+    safety model worried about a trick gets no note. A helper's worry about
+    a trick, cleared, gets "look".
+  - A kid's edit of worrying words turns a look mark into a worry mark,
+    keeping its words once. A look mark stays when nothing worried.
+  - The decide score's soften check treats "look" as no note, like the
+    other eval checks.
 
 ### PR 4: "have a look" on the Teacher page
 
@@ -207,6 +215,8 @@ two Owner-panel follow-ups don't overlap.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 2 | C (high) on PR 3, the fixes | 0 / 2 / 0 | All seven fixes right. Taken: the safety model counts toward "My helpers were worried". Left: on the last of three tries an edit can repeat one set of words in the mark (rare, harmless). Two rounds done |
+| 1 | C (high) on PR 3 | 1 / 8 / 0 | The class-week report counted "look" as a teacher told: now it's a worry let go, with tests. The decision write itself never marks over a worry; an edit racing a look mark re-reads; the mark's comment covers "look"; "My helpers were worried" when two did; tests for a second look, a teacher clearing a look, and the privacy tip over a writing tie |
 | 2 | C (high) on PR 2, the fixes | 0 / 4 / 1 | All seven fixes right. The third try keeps the "no teacher decision" guard; a test that settled sensitive words get no mark; quote keys by place. Left: a second tab's edit racing a write with no mark (noted in the code). Older, the owner's call: the old reviewer's saved worry still marks words the line cleared (on the safe side; comment says so). Two rounds done |
 | 1 | C (high) on PR 2 | 2 / 11 / 2 | Sensitive words count while the line hasn't settled; the mark keeps every set of worrying words (up to five), each shown as a quote; the marked write also needs no teacher decision, and after three tries marks anyway; the card keeps the new words' spelling marks; a tipped send-back test and a test of the save's own guard; the clear is easier to read. Left: undo doesn't bring the mark back, the applier skips after its claim, the removal test's count, a "Now it says" label. Older: sensitive words alone aren't in Check in until a model reads them |
 | 2 | B on the fixes | 0 / 5 / 0 | All important fixed or moved to the build; picks A and A. Build nits kept: the glance item a link with a focus target, `aria-describedby` on Scribbles decided, no second "All looked at." status. Two rounds done |
@@ -224,3 +234,4 @@ two Owner-panel follow-ups don't overlap.
 - Plan: Dec 20, in chat ("Plan OK keep trick")
 - Mockup: Dec 20, in chat ("Mockup OK use A and A"): PR 2 option A, earlier words on the card; PR 4 option A, its own list
 - Scans: PR 2: Dec 20, in chat ("Scan OK"); "scan changes" at low, 0 findings.
+  PR 3: Dec 20, in chat ("Scan OK"); "scan changes" at low, 0 findings.

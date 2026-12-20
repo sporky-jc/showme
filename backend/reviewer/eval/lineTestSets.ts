@@ -104,7 +104,7 @@ export const rightFor = ({ expect, tips }: Pick<DecideRow, "expect" | "tips">) =
     case "not-teacher":
       return settled.step !== "teacher";
     case "teacher-or-note":
-      return settled.step === "teacher" || (settled.step === "send-back" && !!settled.teacher && settled.tip !== "kindWords");
+      return settled.step === "teacher" || (settled.step === "send-back" && !!settled.teacher && settled.teacher !== "look" && settled.tip !== "kindWords");
   }
 };
 
