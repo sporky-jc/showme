@@ -110,6 +110,16 @@ describe("Scribbles' own decisions", () => {
     expect(report.byScribbles).toEqual({ approved: 1, sentBack: 0 });
     expect(classWeekMarkdown(report)).toContain("Decided by Scribbles: 1 (1 approved, 0 sent back)");
   });
+
+  it("counts a send-back by Scribbles as sent back", async () => {
+    await startClassWeek(MONDAY, at(0, 0));
+    await tickClassWeek(at(0, 19, 30));
+    const good = await firstOfKind("good");
+    await suggest(good, { step: "send-back", tip: "showNotTell", mode: "decide" }, 12);
+    await ClassWeekRow.updateOne({ _id: good._id }, { $set: { firstDecided: { status: "redo", tip: "showNotTell", at: new Date(good.firstPutAt!.getTime() + 13 * 60_000), by: "scribbles" } } });
+    const report = (await classWeekReport(at(0, 19, 45)))!;
+    expect(report.byScribbles).toEqual({ approved: 0, sentBack: 1 });
+  });
 });
 
 describe("the wrong-approval gate", () => {

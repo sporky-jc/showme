@@ -345,6 +345,7 @@ two Owner-panel follow-ups don't overlap.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 2 | C (high) on PR 6's fixes | 0 / 2 / 0 | All five fixes correct. Taken: the worry-seen test checks its decision was saved; a test that Scribbles' send-back counts as sent back |
 | 1 | C (high) on PR 6 | 1 / 3 / 2 | The trail called Scribbles' decisions the look-over's: it now says "Decided by Scribbles", with a test, and an approval keeps no tip. Taken: Scribbles' counts read the row's own decision; the second try is 2 to 20 hours after Scribbles' send-back, not after it was noted; a test that a teacher's own decision or a worry seen is never noted as Scribbles'. Left: no test from a real line through to the report's count. Older: a look-over decision saved without its row record, and an undo, leave the row as it was |
 | 2 | C (high) on PR 5, the fixes | 0 / 1 / 0 | All three fixed. Taken: a test that the run stops with "allowance" when only a tie waits. Two rounds done |
 | 1 | C (high) on PR 5 | 1 / 2 / 0 | A put-down report (or any tie whose 6-hour answer already tells a teacher) waited 2 days: now the tie waits only when today's answer would tell no teacher, so those go as today, at 6 hours, with a test. The day's allowance stops the run before a tie is skipped, so "stopped: allowance" is logged as before. Tests added: a full name through the line, words that can't be sent through the line, off and suggest read no switch |

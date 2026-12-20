@@ -206,7 +206,7 @@ describe("a day", () => {
     await saveDecision({ _id: one._id, createdAt: one.createdAt, show: one.show }, "redo", "showNotTell", "teacher", { now: at(0, 19, 40) });
     await ClassWeekRow.updateOne({ _id: seen._id }, { $set: { teacherSawAt: at(0, 19, 40) } });
     const two = (await Sentence.findById(seen.sentence).lean())!;
-    await saveDecision({ _id: two._id, createdAt: two.createdAt, show: two.show }, "approve", PRAISE, "scribbles", { now: at(0, 19, 40) });
+    expect(await saveDecision({ _id: two._id, createdAt: two.createdAt, show: two.show }, "approve", PRAISE, "scribbles", { now: at(0, 19, 40) })).toBeTruthy();
     expect((await tickClassWeek(at(0, 19, 45))).scribbles).toBe(0);
     expect((await ClassWeekRow.findById(taught._id).lean())!.firstDecided?.status).toBeFalsy();
   });
