@@ -21,6 +21,9 @@ import {
   UNDO_STALE,
   UndoAnswer,
   UndoBody,
+  Looks,
+  SEEN_STALE,
+  SeenBody,
   UNKNOWN_DAY,
   User,
 } from "../contract/api.js";
@@ -718,6 +721,93 @@ export const getRecentDecisions = async (req: Request, res: Response) => {
       return res.status(400).json({ message: firstProblem(query.error) });
     }
     answer(res, 200, RecentDecisions, await recentDecisionsFor(req.userId, query.data));
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// "Have a look" (tasks/claude-decide-gaps-plan.md, PR 4): the sentences
+// Scribbles decided after the big helper cleared a helper's worry (a "look"
+// mark, set by reviewer/apply.ts), newest decision first, each with its
+// author's whole name. The same rules as the recent decisions and the
+// queue: the test admin sees only test accounts' sentences, a real teacher
+// everyone's but theirs; never the stand-in's; never a paused family's.
+// The mark's words are sent only when the kid has changed the sentence
+// since (earlierShows), so the teacher reads what worried, never just the
+// new words; the mark itself is never sent.
+const looksFor = async (adminId: string | undefined) => {
+  const paused = await pausedWriters();
+  const rows = await Sentence.find(
+    {
+      $and: [
+        { "teacherMark.kind": "look" },
+        { $or: [{ approved: true }, { toRedo: true }] },
+        { GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, ...notFromRemovedKid.GID } },
+        paused.length > 0 ? { author: { $nin: paused } } : {},
+      ],
+    },
+    "-GID -likedBy +teacherMark"
+  )
+    .sort({ decidedAt: -1, _id: -1 })
+    .limit(RECENT_DECISIONS)
+    .populate("author", "firstName lastName -_id");
+  // (whole documents, not lean ones, so an early sentence with no stored
+  // date gets one, as everywhere else it's read)
+  return rows.map((doc) => {
+    const { teacherMark, ...row } = doc.toObject() as { show: string; teacherMark?: { words?: string[] } } & Record<string, unknown>;
+    const earlierShows = [...new Set(teacherMark?.words ?? [])].filter((words) => words !== row.show);
+    return earlierShows.length > 0 ? { ...row, earlierShows } : row;
+  });
+};
+
+export const getLooks = async (req: Request, res: Response) => {
+  try {
+    answer(res, 200, Looks, await looksFor(req.userId));
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// "Seen": a teacher has looked at one of those sentences, so its look mark
+// goes. Only a look mark (a worry mark is cleared by the teacher's decision
+// in Check in), only on the words the page showed (the same date), only for
+// a sentence this admin may decide (as PATCH /Admin), and never a paused
+// family's. The decision itself stays as it is.
+export const markSeen = async (req: Request, res: Response) => {
+  try {
+    const body = SeenBody.safeParse(req.body ?? {});
+    if (!body.success) {
+      return res.status(400).json({ message: firstProblem(body.error) });
+    }
+    const id = new Types.ObjectId(body.data.sentence._id);
+    const testOnly = isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {};
+    const stored = await Sentence.findOne({ _id: { $eq: id }, ...testOnly }, { createdAt: 1, author: 1, GID: 1 }).lean<{
+      createdAt?: Date | string;
+      author?: Types.ObjectId;
+      GID?: string;
+    }>();
+    if (!stored || stored.GID === REMOVED_KID_ID) {
+      return res.status(404).json({ message: "Sentence not found" });
+    }
+    const sameDate =
+      stored.createdAt === undefined || new Date(stored.createdAt).getTime() === new Date(body.data.sentence.createdAt).getTime();
+    if (!sameDate || (await writerIsPaused(stored.author))) {
+      return res.status(409).json({ message: SEEN_STALE });
+    }
+    const { matchedCount } = await Sentence.collection.updateOne(
+      {
+        _id: { $eq: id },
+        ...testOnly,
+        "teacherMark.kind": "look",
+        $or: [{ approved: true }, { toRedo: true }],
+        createdAt: stored.createdAt ?? { $exists: false },
+      },
+      { $unset: { teacherMark: "" } }
+    );
+    if (matchedCount === 0) {
+      return res.status(409).json({ message: SEEN_STALE });
+    }
+    answer(res, 201, Looks, await looksFor(req.userId));
   } catch (error) {
     failed(res, error);
   }

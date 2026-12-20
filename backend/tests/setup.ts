@@ -5,6 +5,7 @@ import { logger } from "firebase-functions/logger";
 import {
   classesRateLimitStore,
   decisionsRateLimitStore,
+  looksRateLimitStore,
   likesRateLimitStore,
   logoutRateLimitStore,
   lookRateLimitStore,
@@ -49,6 +50,7 @@ afterEach(async () => {
   await sentenceWritesPerDayStore.resetAll();
   await reviewTipsRateLimitStore.resetAll();
   await decisionsRateLimitStore.resetAll();
+  await looksRateLimitStore.resetAll();
   await reviewCountRateLimitStore.resetAll();
   await reviewerSwitchRateLimitStore.resetAll();
   await testLoginRateLimitStore.resetAll();

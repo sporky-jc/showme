@@ -208,6 +208,26 @@ export const decisionsRateLimit = rateLimit({
   validate: { xForwardedForHeader: false, forwardedHeader: false },
 });
 
+// How many times one signed-in user may load "Have a look" or press its
+// "Seen" (GET /Admin/looks, PATCH /Admin/seen) in a minute. The Teacher page
+// asks for the list after each decision, so a teacher deciding quickly sends
+// a few a minute. Kept apart from Recent decisions' limit, so deciding fast
+// never blocks an undo. Counted per user, like the tips above.
+export const LOOK_REQUESTS_PER_MINUTE = 60;
+export const looksRateLimitStore = new MemoryStore();
+
+export const looksRateLimit = rateLimit({
+  store: looksRateLimitStore,
+  windowMs: 60 * 1000,
+  limit: LOOK_REQUESTS_PER_MINUTE,
+  keyGenerator: perUser,
+  ...notCountedWhenRefused,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Too many requests. Wait a minute, then try again." },
+  validate: { xForwardedForHeader: false, forwardedHeader: false },
+});
+
 // How many times one signed-in user may ask how many sentences wait for
 // them (GET /Admin/count, the badge on the Teacher link) in a minute. The
 // site asks when a page loads, every few minutes while the tab is showing,

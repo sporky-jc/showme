@@ -11,6 +11,7 @@ import PausedFamilies from "../components/PausedFamilies";
 import { listed } from "../components/pauseWords";
 import ReviewerSwitch from "../components/ReviewerSwitch";
 import AtAGlance, { type QueueFilter } from "../components/AtAGlance";
+import HaveALook, { HAVE_A_LOOK_ID } from "../components/HaveALook";
 import { groupOf, groupPlace, type GroupId } from "../components/queueGroups";
 import OwnerSettings from "../components/OwnerSettings";
 import * as api from "../api";
@@ -105,6 +106,9 @@ function Admin() {
   // How many decisions have been saved here, so the recent decisions (when
   // open) are asked for again after each one
   const [decided, setDecided] = useState(0);
+  // Bumped when a sentence may have left "Have a look" some other way (an
+  // undo in Recent decisions, a family paused), so only that list asks again
+  const [lookAgain, setLookAgain] = useState(0);
   // Which group the queue shows (AtAGlance.tsx), and whether the sentences
   // still being read are unfolded
   const [filter, setFilter] = useState<QueueFilter>("all");
@@ -113,6 +117,8 @@ function Admin() {
   // sent any), and the card whose "Pause Family …?" is open
   const [paused, setPaused] = useState<PausedFamily[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
+  // How many are in "Have a look" (HaveALook.tsx), for the glance row
+  const [looks, setLooks] = useState(0);
 
   // Retrieve all sentences pending approval (the server checks again), once
   // the user is an admin. Only when that changes (or on Try again), not on
@@ -241,6 +247,8 @@ function Admin() {
     dispatch({ type: "UPDATE_APPROVAL_SENTENCES", payload: queue });
     setPaused(now);
     setSaid(nowSaid);
+    // (a paused family's sentences leave "Have a look" too)
+    setLookAgain((n) => n + 1);
   };
 
   // Pause the family of the sentence on this card. `hidden` is how many of
@@ -332,6 +340,23 @@ function Admin() {
       {/* Right above the cards they filter */}
       {loaded === "ready" && count > 0 && (
         <AtAGlance counts={counts} total={count} filter={showing} onFilter={setFilter} disabled={saving !== null} />
+      )}
+      {/* Down to "Have a look" under the queue (also when nothing waits):
+          a link, so it reads as moving, not as one more filter */}
+      {loaded === "ready" && looks > 0 && (
+        <a
+          href={`#${HAVE_A_LOOK_ID}`}
+          className="paper-review__link paper-review__look-link"
+          onClick={(event) => {
+            const target = document.getElementById(HAVE_A_LOOK_ID);
+            if (!target) return;
+            event.preventDefault();
+            target.focus();
+          }}
+        >
+          Have a look {looks}
+          <span aria-hidden="true"> ↓</span>
+        </a>
       )}
 
       {/* Above the queue, and above "All caught up!" too: the sentence that
@@ -513,8 +538,21 @@ function Admin() {
           )}
         </>
       )}
-      {/* Under the queue (or "All caught up!"): taking back an approval or
-          a "Try again", which puts the sentence back in the queue above */}
+      {/* Under the queue: what Scribbles decided after a helper was
+          worried, for the teacher to look at */}
+      {loaded === "ready" && (
+        <HaveALook
+          refresh={decided + lookAgain}
+          onCount={setLooks}
+          onQueue={(queue) => {
+            dispatch({ type: "UPDATE_APPROVAL_SENTENCES", payload: queue });
+            setDecided((n) => n + 1);
+          }}
+          onSaid={setSaid}
+          saving={saving}
+          onSaving={setSaving}
+        />
+      )}
       {loaded === "ready" && (
         <PausedFamilies
           families={paused}
@@ -524,10 +562,16 @@ function Admin() {
           onSaving={setSaving}
         />
       )}
+      {/* Under the queue (or "All caught up!"): taking back an approval or
+          a "Try again", which puts the sentence back in the queue above
+          (and takes it off "Have a look") */}
       {loaded === "ready" && (
         <RecentDecisions
           refresh={decided}
-          onQueue={(queue) => dispatch({ type: "UPDATE_APPROVAL_SENTENCES", payload: queue })}
+          onQueue={(queue) => {
+            dispatch({ type: "UPDATE_APPROVAL_SENTENCES", payload: queue });
+            setLookAgain((n) => n + 1);
+          }}
           onSaid={setSaid}
           saving={saving}
           onSaving={setSaving}
