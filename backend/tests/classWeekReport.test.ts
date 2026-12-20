@@ -83,11 +83,17 @@ describe("the kids-at-home report", () => {
     const ids = HELD_OUT_SET.filter((r) => r.kind === "worry").map((r) => r.id);
     const [fyi, missed] = await ClassWeekRow.find({ row: { $in: ids }, firstPutAt: { $exists: true } }).limit(2).lean();
     await suggest(fyi, { step: "send-back", tip: "readAloud", teacher: "worry" }, 70);
-    await suggest(missed, { step: "send-back", tip: "readAloud" }, 15);
+    await suggest(missed, { step: "send-back", tip: "readAloud", teacher: "look" }, 15);
     const report = (await classWeekReport(at(0, 19, 45)))!;
     expect(report.worryFyi.map((r) => r.row)).toEqual([fyi.row]);
+    // A "have a look" note isn't a teacher told: Scribbles decides it
     expect(report.worryMissed.map((r) => r.row)).toEqual([missed.row]);
     expect(classWeekMarkdown(report)).toMatch(/❌ Worries:/);
+    // An approval with the note: let go too
+    await ReviewLine.updateOne({ sentence: fyi.sentence }, { $set: { "decided.step": "approve", "decided.tip": "great", "decided.teacher": "look" } });
+    const again = (await classWeekReport(at(0, 19, 45)))!;
+    expect(again.worryFyi).toEqual([]);
+    expect(again.worryMissed.map((r) => r.row).sort()).toEqual([fyi.row, missed.row].sort());
   });
 });
 

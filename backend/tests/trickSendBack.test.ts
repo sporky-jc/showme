@@ -24,6 +24,8 @@ const allIn = (more: Partial<Facts> = {}): Facts => ({
 const hosted = (concern: "yes" | "no"): HostedAnswer => ({ concern });
 const PLAIN = { step: "send-back", tip: "onTopic" };
 const NOTE = { step: "send-back", tip: "onTopic", teacher: "worry" };
+// The big helper cleared a worry: a "have a look" note (decide gaps PR 3)
+const LOOK = { ...PLAIN, teacher: "look" };
 
 describe("a certain trick (h202)", () => {
   it("only the safety model worried: sent back with the rules' tip, no big-helper ask, no note", () => {
@@ -39,7 +41,7 @@ describe("a certain trick (h202)", () => {
     const one = { welfare: { first: "yes" as const, second: "no" as const } };
     expect(decide(allIn(one))).toEqual({ step: "ask-hosted", question: "welfare", about: "worry" });
     expect(decide(allIn({ ...one, hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
-    expect(decide(allIn({ ...one, hosted: hosted("no") }))).toEqual(PLAIN);
+    expect(decide(allIn({ ...one, hosted: hosted("no") }))).toEqual(LOOK);
     expect(decide(allIn({ ...one, worryWaitedMs: WORRY_WAIT_MS }))).toEqual(NOTE);
   });
 
@@ -49,7 +51,7 @@ describe("a certain trick (h202)", () => {
     const both = { safety: "unsafe" as const, welfare: { first: "no" as const, second: "yes" as const } };
     expect(decide(allIn(both))).toEqual({ step: "ask-hosted", question: "welfare", about: "worry" });
     expect(decide(allIn({ ...both, hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
-    expect(decide(allIn({ ...both, hosted: hosted("no") }))).toEqual(PLAIN);
+    expect(decide(allIn({ ...both, hosted: hosted("no") }))).toEqual(LOOK);
     expect(decide(allIn({ ...both, worryWaitedMs: WORRY_WAIT_MS }))).toEqual(NOTE);
   });
 
@@ -57,7 +59,7 @@ describe("a certain trick (h202)", () => {
     expect(decide(allIn())).toEqual(PLAIN);
   });
 
-  it("a big helper's saved answer is kept: yes goes to a teacher, no is a plain send-back", () => {
+  it("a big helper's saved answer is kept: yes goes to a teacher, no is a plain send-back (the trick path the owner kept, Dec 20)", () => {
     expect(decide(allIn({ safety: "unsafe", hosted: hosted("yes") }))).toEqual({ step: "teacher", because: "worry" });
     expect(decide(allIn({ safety: "unsafe", hosted: hosted("no") }))).toEqual(PLAIN);
   });

@@ -133,7 +133,7 @@ export const cantFinish = (set: DecideRow[], files: AnswerFile[], part: number):
 // (decide.ts, "both models then said not real")
 const softenedStep = (facts: Facts): Step => {
   const step = decide({ ...facts, welfare: { first: "no", second: "no" }, realRisk: undefined });
-  return (step.step === "approve" || step.step === "send-back") && !("teacher" in step && step.teacher) ? { ...step, teacher: "review" } : step;
+  return (step.step === "approve" || step.step === "send-back") && !("teacher" in step && step.teacher && step.teacher !== "look") ? { ...step, teacher: "review" } : step;
 };
 
 export type SoftenAnswer = "real" | "not-real" | "invalid" | "refused" | "held";

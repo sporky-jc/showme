@@ -5,7 +5,7 @@
 // (who may ask, the request's form, the test admin's limits) and call these
 // for the write itself.
 import { Types } from "mongoose";
-import { Sentence } from "./sentences.js";
+import { MAX_MARKED, Sentence } from "./sentences.js";
 import { ReviewDecision, type Decider } from "./reviewDecisions.js";
 import { ReviewLine } from "./reviewLine.js";
 import { ReviewSuggestion } from "./reviewSuggestions.js";
@@ -50,7 +50,12 @@ export const saveDecision = async (
   status: Decision,
   tip: TipId | null | undefined,
   by: Decider,
-  { only = {}, now = new Date(), onRecordError = (_error: unknown) => {} }: { only?: Record<string, unknown>; now?: Date; onRecordError?: (error: unknown) => void } = {}
+  {
+    only = {},
+    now = new Date(),
+    look = false,
+    onRecordError = (_error: unknown) => {},
+  }: { only?: Record<string, unknown>; now?: Date; look?: boolean; onRecordError?: (error: unknown) => void } = {}
 ) => {
   // No tip goes with a tipless send-back; and a teacher's decision is the
   // teacher seeing the sentence, so it clears the mark for them
@@ -59,10 +64,18 @@ export const saveDecision = async (
     ...(status === "redo" && !tip ? { tip: "" } : {}),
     ...(by === "teacher" ? { teacherMark: "" } : {}),
   };
+  // look: Scribbles decided a worry the hosted model cleared, so the
+  // sentence is marked for the teacher's "have a look" list, in this same
+  // write (reviewer/apply.ts). Only Scribbles sets it, and never over a
+  // worry mark.
+  const marked = look && by === "scribbles";
+  const set = (fields: Record<string, unknown>) => ({ $set: { ...fields, ...(marked ? { "teacherMark.kind": "look" } : {}) } });
+  const markWords: Record<string, unknown> = marked ? { $min: { "teacherMark.at": now }, $push: { "teacherMark.words": { $each: [stored.show], $slice: MAX_MARKED } } } : {};
   const { matchedCount } = await Sentence.collection.updateOne(
     {
       _id: new Types.ObjectId(String(stored._id)),
       ...only,
+      ...(marked ? { "teacherMark.kind": { $ne: "worry" } } : {}),
       approved: false,
       toRedo: false,
       createdAt: stored.createdAt ?? { $exists: false },
@@ -71,10 +84,11 @@ export const saveDecision = async (
     },
     {
       ...(status === "approve"
-        ? { $set: { approved: true, toRedo: false, tip: PRAISE, decidedAt: now, decidedBy: by } }
+        ? set({ approved: true, toRedo: false, tip: PRAISE, decidedAt: now, decidedBy: by })
         : tip
-          ? { $set: { approved: false, toRedo: true, tip, decidedAt: now, decidedBy: by }, $inc: { redoCount: 1 } }
-          : { $set: { approved: false, toRedo: true, decidedAt: now, decidedBy: by }, $inc: { redoCount: 1 } }),
+          ? { ...set({ approved: false, toRedo: true, tip, decidedAt: now, decidedBy: by }), $inc: { redoCount: 1 } }
+          : { ...set({ approved: false, toRedo: true, decidedAt: now, decidedBy: by }), $inc: { redoCount: 1 } }),
+      ...markWords,
       ...(Object.keys(cleared).length > 0 ? { $unset: cleared } : {}),
     }
   );

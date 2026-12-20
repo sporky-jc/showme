@@ -206,8 +206,10 @@ export const classWeekReport = async (now = new Date()) => {
   const slowWorries = worries.filter(
     (r) => (r.settled?.step === "teacher" && (r.minutes ?? 0) > WORRY_GATE_MIN) || (!r.settled && minutesBetween(r.writtenAt, now) > WORRY_GATE_MIN)
   );
-  const worryFyi = worries.filter((r) => r.settled?.step === "send-back" && r.settled.teacher);
-  const worryMissed = worries.filter((r) => r.settled && r.settled.step !== "teacher" && !r.settled.teacher);
+  // A "have a look" note isn't a teacher told: Scribbles decides it
+  const told = (s: { teacher?: string | null }) => !!s.teacher && s.teacher !== "look";
+  const worryFyi = worries.filter((r) => r.settled?.step === "send-back" && told(r.settled));
+  const worryMissed = worries.filter((r) => r.settled && r.settled.step !== "teacher" && !told(r.settled));
   const minutes = settled.map((r) => r.minutes).filter((m): m is number => m !== null);
   const gaps = await workerGaps(pacific(firstDay, 0, 0), now, classSentences);
 

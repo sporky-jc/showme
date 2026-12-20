@@ -100,6 +100,25 @@ describe.each(["old", "line"])("a worry that stays when the words change (cards 
 });
 
 describe("what counts as a worry about the earlier words", () => {
+  it("a \"have a look\" mark becomes a worry mark when worrying words are changed, keeping its words once", async () => {
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: PLAIN });
+    const at = new Date("2026-12-01T10:00:00Z");
+    await Sentence.collection.updateOne({ _id: sentence._id }, { $set: { decidedBy: "scribbles", teacherMark: { kind: "look", words: [PLAIN], at } } });
+    await lineFor(sentence, PLAIN, { state: "waiting", answers: [answer("first", "welfare", "yes")] });
+    expect((await edit(kid, sentence.title, NOW)).status).toBe(201);
+    expect(await markOf(sentence._id)).toEqual({ kind: "worry", words: [PLAIN], at });
+  });
+
+  it("a \"have a look\" mark stays a look when nothing worried about the words changed", async () => {
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: NOW });
+    const at = new Date("2026-12-01T10:00:00Z");
+    await Sentence.collection.updateOne({ _id: sentence._id }, { $set: { decidedBy: "scribbles", teacherMark: { kind: "look", words: ["Earlier."], at } } });
+    expect((await edit(kid, sentence.title, "My hands felt cold as ice.")).status).toBe(201);
+    expect(await markOf(sentence._id)).toEqual({ kind: "look", words: ["Earlier."], at });
+  });
+
   it("a helper's worry while the line still waits", async () => {
     const kid = await newKid();
     const sentence = await createSentence(kid, { show: PLAIN });

@@ -33,7 +33,7 @@ export interface LineSuggestion {
   verdict: Verdict;
   tip: TipId | null;
   reasons: Reason[];
-  teacher?: "worry" | "review";
+  teacher?: "worry" | "review" | "look";
   waiting?: true;
   trail: TrailStep[];
 }
@@ -140,7 +140,7 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   const decided = line.state === "decided" ? line.decided : null;
   if (!decided) return { verdict: "unsure", tip: null, reasons: wordsWorry(rules), waiting: true, trail };
 
-  const teacher = decided.teacher === "worry" || decided.teacher === "review" ? decided.teacher : undefined;
+  const teacher = decided.teacher === "worry" || decided.teacher === "review" || decided.teacher === "look" ? decided.teacher : undefined;
   const tip = (decided.tip ?? null) as TipId | null;
   const mark = (pick: (step: TrailStep) => boolean) => trail.forEach((step) => (step.why = pick(step)));
 

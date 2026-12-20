@@ -3,7 +3,10 @@
 // teacher's click would be. A plain approve goes to the gallery, and a
 // plain send-back goes back to the kid with its tip. Everything that tells a
 // teacher (a "teacher" step, or an approve or send-back with a `teacher`
-// field) waits for a teacher, exactly as today.
+// field) waits for a teacher, exactly as today. One note is Scribbles' to
+// apply: "look", a worry the hosted model cleared (reviewer/decide.ts), and
+// the sentence is marked for the teacher's "have a look" list as it's
+// written (teacherMark, models/sentences.ts).
 //
 // Only versions settled while every switch was on are applied, by two rules:
 //   1. the line saved the mode it settled in (`decided.mode`): only
@@ -70,7 +73,7 @@ const switchesNow = async (env: NodeJS.ProcessEnv): Promise<{ on: true; since: D
 const TIPS = new Set<string>(TIP_IDS);
 const isTestWriter = (GID: string | undefined) => !GID || TEST_SENTENCES.test(GID) || LINE_TEST_STUDENT.test(GID);
 
-type Version = { _id: Types.ObjectId; sentence: Types.ObjectId; showHash: string; decidedAt: Date; decided: { step: string; tip?: string } };
+type Version = { _id: Types.ObjectId; sentence: Types.ObjectId; showHash: string; decidedAt: Date; decided: { step: string; tip?: string; teacher?: string | null } };
 type Stored = {
   _id: Types.ObjectId;
   GID?: string;
@@ -137,7 +140,8 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
     {
       state: "decided",
       "decided.step": { $in: ["approve", "send-back"] },
-      "decided.teacher": null,
+      // No note, or only "have a look" (a worry the hosted model cleared)
+      "decided.teacher": { $in: [null, "look"] },
       "decided.mode": "decide",
       appliedAt: { $exists: false },
       appliedBy: { $exists: false },
@@ -182,7 +186,7 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
     // Outside the try: a limit that can't be written stops the run
     if (await atLimit()) return done("limit");
     try {
-      const { step, tip } = version.decided as { step: string; tip: string };
+      const { step, tip, teacher } = version.decided as { step: string; tip: string; teacher?: string | null };
 
       // The claim: only the run that wins it goes on, and it's never cleared
       const { modifiedCount } = await ReviewLine.updateOne(
@@ -234,6 +238,8 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
         {
           only: { author: sentence.author, GID: sentence.GID, undoneHashes: { $ne: version.showHash }, "teacherMark.kind": { $ne: "worry" } },
           now,
+          // Marked for the teacher's "have a look" list in the same write
+          look: teacher === "look",
           onRecordError: (error) => logger.warn(`Could not record Scribbles' decision (${error instanceof Error ? error.name : typeof error})`),
         }
       );

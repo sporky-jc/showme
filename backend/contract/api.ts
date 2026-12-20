@@ -419,8 +419,9 @@ export const ScribblesSuggestion = z.object({
   mechanics: z.array(z.object({ kind: z.enum(MECHANICS), text: z.string() })).optional(),
   // From the review line only (reviewer/lineSuggestion.ts): it would send
   // the sentence back or approve it and still tell the teacher ("worry" or
-  // "review"); it's still being read; and what each check said
-  teacher: z.enum(["worry", "review"]).optional(),
+  // "review", or "look": a worry the hosted model cleared, which Scribbles
+  // would still decide); it's still being read; and what each check said
+  teacher: z.enum(["worry", "review", "look"]).optional(),
   waiting: z.boolean().optional(),
   trail: z
     .array(
