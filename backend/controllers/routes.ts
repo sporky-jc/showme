@@ -28,12 +28,13 @@ import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { readSuggestionSource } from "../models/reviewerSwitch.js";
 import { lineSuggestionsFor } from "../reviewer/lineSuggestions.js";
 import { ReviewDecision } from "../models/reviewDecisions.js";
-import { forgetReviewOf, newWordsUpdate, saveDecision } from "../models/sentenceWrites.js";
+import { forgetReviewOf, saveDecision } from "../models/sentenceWrites.js";
 import { logger } from "firebase-functions/logger";
 import { gallerySentences, newestFirst } from "../models/gallery.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
 import type { Reason, Verdict } from "../reviewer/contract.js";
 import { withinSendBacks } from "../reviewer/sendBacks.js";
+import { editWords, markedSuggestion, worryMarksFor } from "../reviewer/worryMark.js";
 import { hasPersonalDetails, nameDetailsIn } from "../reviewer/rules.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
@@ -218,12 +219,9 @@ export const editUserSentence = async (req: Request, res: Response) => {
     // Replace it in one write: reading it, changing it and saving it would
     // leave a gap in which a reviewer's approval could land and then stay on
     // the new words (Mongoose saves only the fields it sees change). What it
-    // sets: models/sentenceWrites.ts.
-    const updateSentence = await Sentence.findOneAndUpdate(
-      { GID: req.userId, title: title },
-      newWordsUpdate(show, tell),
-      { new: true }
-    );
+    // sets: models/sentenceWrites.ts; and words that worried are kept for
+    // the teacher (reviewer/worryMark.ts).
+    const updateSentence = await editWords({ GID: String(req.userId), title }, show, tell);
 
     if (!updateSentence) {
       return res.status(404).json({ message: "Sentence not found" });
@@ -423,12 +421,14 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
     const fromLine = await lineSuggestionsFor(queue);
     // A line's "Try again" after two send-backs is for a person too
     const sentBack = await sentBackCounts([...fromLine].filter(([, s]) => s.verdict === "redo").map(([id]) => id));
+    const marks = await worryMarksFor(queue.map((sentence) => sentence._id));
     return queue.map((sentence) => {
       const suggestion = fromLine.get(String(sentence._id));
       return {
         ...sentence.toObject(),
         suggestion: suggestion && withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0),
         ...tags.get(String(sentence._id)),
+        ...marked(marks.get(String(sentence._id)), suggestion),
       };
     });
   }
@@ -446,15 +446,23 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
   // sentence's count is read only if a "Try again" is waiting, and only
   // used here: it's never sent (redoCount, models/sentences.ts).
   const sentBack = await sentBackCounts(suggestions.filter((s) => s.verdict === "redo").map((s) => s.sentence));
+  const marks = await worryMarksFor(queue.map((sentence) => sentence._id));
   return queue.map((sentence) => {
     const suggestion = forWords.get(`${String(sentence._id)} ${sentence.show}`);
     return {
       ...sentence.toObject(),
       suggestion: suggestion && withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0),
       ...tags.get(String(sentence._id)),
+      ...marked(marks.get(String(sentence._id)), suggestion),
     };
   });
 };
+
+// A sentence whose earlier words worried (a worry mark): its card shows
+// those words, and Scribbles' note is Check in, whatever he made of the new
+// ones (reviewer/worryMark.ts)
+const marked = (earlierShows: string[] | undefined, suggestion: object | undefined) =>
+  !earlierShows?.length ? {} : { earlierShows, suggestion: markedSuggestion(suggestion) };
 
 // A suggestion as the Teacher page reads it (the fields it's sent)
 type SavedSuggestion = { sentence: Types.ObjectId; show: string; verdict: Verdict; tip: TipId | null; reasons: Reason[] };
@@ -487,9 +495,13 @@ type Waiting = { _id: Types.ObjectId; tell: string; show: string };
 // (Removing a kid asks both: controllers/removeKid.ts.)
 export const worryingAmong = async (queue: Waiting[], fromLine: boolean) => {
   if (queue.length === 0) return new Set<string>();
+  // A sentence whose earlier words worried counts too, whatever its new
+  // words are (reviewer/worryMark.ts)
+  const marks = await worryMarksFor(queue.map((s) => s._id));
+  const withMarks = (ids: string[]) => new Set([...marks.keys(), ...ids]);
   if (fromLine) {
     const suggestions = await lineSuggestionsFor(queue);
-    return new Set([...suggestions].filter(([, s]) => s.reasons.includes("worrying")).map(([id]) => id));
+    return withMarks([...suggestions].filter(([, s]) => s.reasons.includes("worrying")).map(([id]) => id));
   }
   const worrying = await ReviewSuggestion.find(
     { sentence: { $in: queue.map((s) => s._id) }, reasons: { $eq: "worrying" } },
@@ -497,7 +509,7 @@ export const worryingAmong = async (queue: Waiting[], fromLine: boolean) => {
   ).lean<{ sentence: Types.ObjectId; show: string }[]>();
   // A suggestion about words the student has since changed doesn't count
   const current = new Set(queue.map((s) => `${String(s._id)} ${s.show}`));
-  return new Set(worrying.filter((s) => current.has(`${String(s.sentence)} ${s.show}`)).map((s) => String(s.sentence)));
+  return withMarks(worrying.filter((s) => current.has(`${String(s.sentence)} ${s.show}`)).map((s) => String(s.sentence)));
 };
 
 // Route for the badge on the Teacher link (admins only)

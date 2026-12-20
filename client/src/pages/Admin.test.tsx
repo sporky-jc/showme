@@ -454,6 +454,36 @@ describe("Scribbles' notes", () => {
     expect(screen.getByRole("group", { name: "Scribbles' notes" })).toHaveTextContent(/All 4.*Needs you now 1.*Your call 1.*Routine 2/);
   });
 
+  // The kid changed words that worried (a worry mark): the card shows what
+  // it said before, under the words it says now, and the note says why
+  it("shows the earlier words of a sentence whose earlier words worried", async () => {
+    const changed = {
+      ...worrying,
+      show: "She danced like a noodle.",
+      earlierShows: ["Nobody at home talks to me anymore.", "My dad hits me when he is angry."],
+      suggestion: { ...worrying.suggestion!, reasons: ["worrying" as const, "words-changed" as const] },
+    };
+    renderAdmin({ queue: [ready, changed] });
+    await screen.findByText("Ava K");
+
+    expect(names()).toEqual(["Ava K", "Leo K"]);
+    const earlier = screen.getByText("Before Ava changed it, it said:");
+    // Each one a quote, in order
+    const quotes = [...earlier.parentElement!.querySelectorAll("blockquote")].map((quote) => quote.textContent);
+    expect(quotes).toEqual(["Nobody at home talks to me anymore.", "My dad hits me when he is angry."]);
+    // Under the words it says now
+    const now = screen.getByText("She danced like a noodle.");
+    expect(now.compareDocumentPosition(earlier) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const [note] = screen.getAllByRole("note");
+    expect(note).toHaveTextContent("Ava may need help.");
+    expect(note).toHaveTextContent(
+      "Ava changed this sentence, but what it said before sounds worrying. Please read both and check in with Ava."
+    );
+    expect(note).toHaveTextContent("Check in");
+    // Only on that card
+    expect(screen.getAllByText(/changed it, it said:/)).toHaveLength(1);
+  });
+
   // The safety or welfare check read it (an AI), so the note says so, and it
   // still comes first as a check-in
   it.each([

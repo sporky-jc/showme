@@ -53,8 +53,11 @@ export function NoteBody({ suggestion, firstName }: { suggestion: ScribblesSugge
   switch (kind) {
     case "check-in":
       title = `${firstName} may need help.`;
+      // The kid changed words that worried (a worry mark): the card shows both.
       // Held by the welfare check, an AI read it; held by the rules, none did
-      said = checkInFor
+      said = suggestion.reasons.includes("words-changed")
+        ? `${firstName} changed this sentence, but what it said before sounds worrying. Please read both and check in with ${firstName}.`
+        : checkInFor
         ? `${CHECK_IN[checkInFor]} so I held it just for you. Please read it and check in with ${firstName}.`
         : `This sounds worrying, so I held it just for you. Please read it and check in with ${firstName}. No AI saw it.`;
       break;

@@ -73,6 +73,9 @@ export const REASONS = [
   // twice (MAX_SEND_BACKS, sendBacks.ts): a third "Try again" is more likely
   // to make a child give up than to help, so a person decides instead
   "redo-limit",
+  // The kid changed words that worried (a worry mark, reviewer/worryMark.ts):
+  // always with "worrying", and the card shows both
+  "words-changed",
 ] as const;
 export type Reason = (typeof REASONS)[number];
 

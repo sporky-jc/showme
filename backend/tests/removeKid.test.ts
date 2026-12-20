@@ -442,8 +442,10 @@ describe("a removal that runs twice, or stops and runs again", () => {
     const find = Sentence.find.bind(Sentence);
     let calls = 0;
     vi.spyOn(Sentence, "find").mockImplementation(((...args: Parameters<typeof find>) => {
-      calls++;
-      // (Two reads in each sweep of the kid's sentences: the second sweep starts at the third)
+      // (Two reads in each sweep of the kid's sentences: the second sweep
+      // starts at the third. The worry-mark reads, reviewer/worryMark.ts,
+      // don't count.)
+      if (!(args[0] && "teacherMark.kind" in args[0])) calls++;
       if (calls === 3) throw new Error("stop");
       return find(...args);
     }) as typeof find);

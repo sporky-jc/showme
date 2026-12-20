@@ -3887,6 +3887,35 @@ summary,
   white-space: pre-wrap;
 }
 
+/* What a sentence said before the kid changed it, when those words worried */
+.paper-review__earlier {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px dashed var(--paper-retry-edge);
+  background: var(--paper-white);
+}
+
+.paper-review__earlier-show + .paper-review__earlier-show {
+  margin-top: 8px;
+}
+
+.paper-review__earlier-label {
+  margin: 0 0 4px;
+  font-weight: 800;
+  color: var(--paper-retry-ink);
+}
+
+.paper-review__earlier-show {
+  margin: 0;
+  padding: 0;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .paper-review__decide {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
