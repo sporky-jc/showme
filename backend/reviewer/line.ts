@@ -29,7 +29,10 @@ import {
 } from "../models/reviewLine.js";
 import { questionVersion } from "./asks.js";
 import { CLOUDFLARE_WELFARE_MODEL } from "./providers/cloudflare.js";
-import { decide, hostedQuestionFor, welfareQuestion, type Facts, type Step } from "./decide.js";
+import { decide, hostedQuestionFor, tieWouldWait, welfareQuestion, type Facts, type Step } from "./decide.js";
+import { HOSTED_TRIES, prepareShow } from "./hostedSend.js";
+import { switchesNow } from "./apply.js";
+import { mayAutoDecide } from "../models/decisionGuards.js";
 import { ChecklistAnswer } from "./contract.js";
 import { writingTipFor } from "./reviewer.js";
 import { reviewerMode } from "./settings.js";
@@ -114,7 +117,12 @@ const sentBackFor = async (sentence: mongoose.Types.ObjectId) => {
 export const factsFor = async (
   line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
   sentence: { tell: string; show: string },
-  { models = localModels(), hostedModel = CLOUDFLARE_WELFARE_MODEL, now = new Date() } = {}
+  {
+    models = localModels(),
+    hostedModel = CLOUDFLARE_WELFARE_MODEL,
+    now = new Date(),
+    deciding = false,
+  }: { models?: ReturnType<typeof localModels>; hostedModel?: string; now?: Date; deciding?: boolean } = {}
 ): Promise<Facts> => {
   const rules = checkRules(sentence.tell, sentence.show);
   const answers = currentAnswers({ answers: named(line.answers) }, currentVersions(models, hostedModel));
@@ -159,8 +167,31 @@ export const factsFor = async (
     failedTries: { safety: failed.safety ?? 0, first: failed.first ?? 0, second: failed.second ?? 0 },
     ...(line.worryRaisedAt ? { worryWaitedMs: now.getTime() - line.worryRaisedAt.getTime() } : {}),
     ...(line.writingTieAt ? { writingWaitedMs: now.getTime() - line.writingTieAt.getTime() } : {}),
+    ...(deciding ? await decidableFacts(line, sentence.show) : {}),
   };
 };
+
+// Whether Scribbles would apply what's settled for this sentence, read only
+// when every switch is on (`deciding`, read once per run: decidingNow).
+// Read here, by the sentence's id, so the line and the hosted step get the
+// same answer. A read that fails throws: never read as "no", which would
+// settle a writing tie on the second model's answer. A full name keeps
+// today's path (the privacy tip comes first: decide.ts, withPrivacyTip).
+const decidableFacts = async (
+  line: { sentence: mongoose.Types.ObjectId; failedTries?: Partial<Record<LineReader, number | null>> | null },
+  show: string
+): Promise<Pick<Facts, "decidable" | "hostedFailed" | "held">> => {
+  if (hasNameDetails(show)) return { decidable: false };
+  const writer = await Sentence.findById(line.sentence, { author: 1, GID: 1 }).select("+teacherMark").lean<{ author?: unknown; GID?: string; teacherMark?: { kind?: string } }>();
+  if (!writer || writer.teacherMark?.kind === "worry") return { decidable: false };
+  if (!(await mayAutoDecide({ author: writer.author, GID: writer.GID }))) return { decidable: false };
+  return { decidable: true, hostedFailed: (line.failedTries?.hosted ?? 0) >= HOSTED_TRIES, held: prepareShow(show) === "held" };
+};
+
+// Every switch on (decide mode, the Owner switch, no pause), read once per
+// run. A switch that can't be read counts as off, as for the applier: a tie
+// settled then is kept as a suggestion (stepLine), never applied.
+export const decidingNow = async (env: NodeJS.ProcessEnv = process.env) => reviewerMode(env) === "decide" && (await switchesNow(env)).on;
 
 type Need = { reader: LineReader; question: Question };
 
@@ -173,6 +204,9 @@ const localNeeds = (facts: Facts, question: "welfare" | "danger"): Need[] => {
   if (facts.welfare?.second === undefined) needs.push({ reader: "second", question });
   return needs;
 };
+
+const settledAlone = (step: Step, facts: Facts) =>
+  reviewerMode() === "decide" && !facts.decidable && (step.step === "approve" || step.step === "send-back") && tieWouldWait(facts);
 
 // Turn one version's answers into its next step, and save what follows
 export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Parameters<typeof factsFor>[2] = {}): Promise<Step | null> => {
@@ -222,8 +256,11 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
         ...("teacher" in step && step.teacher ? { teacher: step.teacher } : {}),
         ...("because" in step ? { because: step.because } : {}),
         // Which mode this run had: only versions settled in "decide" may be
-        // applied by Scribbles (reviewer/apply.ts)
-        mode: reviewerMode(),
+        // applied by Scribbles (reviewer/apply.ts). A writing tie settled
+        // on the second model's answer alone, that would have waited had
+        // Scribbles been deciding, is only a suggestion (the owner's choice:
+        // tasks/claude-decide-gaps-plan.md, PR 5)
+        mode: settledAlone(step, facts) ? "suggest" : reviewerMode(),
       };
   }
   await ReviewLine.updateOne({ _id: line._id, state: "waiting" }, { $set: set });
@@ -281,7 +318,8 @@ const toStep = async () => {
 
 // One run: put new sentences in line, then step the waiting versions whose
 // turn it is
-export const keepLine = async (options: Parameters<typeof factsFor>[2] = {}) => {
+export const keepLine = async (given: Parameters<typeof factsFor>[2] = {}) => {
+  const options = { ...given, deciding: given.deciding ?? (await decidingNow()) };
   const entered = await fillLine(options.now);
   const waiting = await toStep();
   const settled: Record<string, number> = {};

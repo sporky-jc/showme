@@ -22,11 +22,11 @@ import { ReviewLine, hashShow, recordFailure, saveAnswer, type Question } from "
 import { hostedAskedSince, kidHash, noteHostedAsk } from "../models/hostedUsage.js";
 import { askFor, questionVersion, readAnswer } from "./asks.js";
 import { decide } from "./decide.js";
-import { factsFor } from "./line.js";
+import { decidingNow, factsFor } from "./line.js";
 import { CHECKLIST_SCHEMA, REAL_RISK_SCHEMA, WELFARE_SCHEMA } from "./prompt.js";
 import { CLOUDFLARE_WELFARE_MODEL, errorDetail, isModelGone, runUrl, statusOf } from "./providers/cloudflare.js";
 import { ProviderError, postJson } from "./providers/http.js";
-import { HIDDEN, hasContactDetails, hasNameDetails, hasZipOrDate, hideContactDetails } from "./rules.js";
+import { HOSTED_TRIES, prepareShow } from "./hostedSend.js";
 import { LINE_TEST_STUDENT, isLineTestStudent } from "../config/lineTestStudents.js";
 
 // The hosted model the line asks, and the name its answers are saved under
@@ -48,10 +48,10 @@ export const hostedLimits = (env: Record<string, string | undefined> = process.e
   const perDay = setting(env.HOSTED_PER_DAY, 1000, HOSTED_PER_DAY);
   return { perDay, keptForWorries: Math.round((perDay * KEPT_FOR_WORRIES) / HOSTED_PER_DAY), perKid: setting(env.HOSTED_PER_KID, 100, HOSTED_PER_KID) };
 };
-// At most this many questions a run, and failed tries on one version
-// before it's left to wait out its time (a worry then reaches a teacher)
+// At most this many questions a run (HOSTED_TRIES and prepareShow are in
+// hostedSend.ts, which the line reads too)
 export const HOSTED_PER_RUN = 10;
-export const HOSTED_TRIES = 2;
+export { HOSTED_TRIES, prepareShow };
 export const HOSTED_TIMEOUT_MS = 20_000;
 
 export type HostedStop = "allowance" | "out-of-neurons" | "credentials" | "model-gone" | "unavailable";
@@ -124,15 +124,6 @@ const rawOf = (body: unknown): string | undefined => {
   return typeof response === "string" ? response : JSON.stringify(response);
 };
 
-// What would be sent of a Show: contact details and names hidden first,
-// and "held" if our own check still finds one (then nothing is sent). Ages
-// and phrases ("my name is [hidden]", "on discord") are sent: they're how
-// a worry is seen.
-export const prepareShow = (show: string): { show: string; marks: number } | "held" => {
-  const hidden = hideContactDetails(show);
-  if (hasContactDetails(hidden) || hasZipOrDate(hidden) || hasNameDetails(hidden)) return "held";
-  return { show: hidden, marks: hidden.split(HIDDEN).length - 1 };
-};
 
 // One live ask of the hosted model, about a Show already prepared: its
 // answer; "invalid" (a reply not in the question's form) or "refused"
@@ -170,13 +161,23 @@ export const askHostedOnce = async (settings: HostedSettings, question: Question
 const askOn = async (
   waiting: WaitingLine[],
   settings: HostedSettings,
-  { now, timeoutMs, limits, perRun, test, deadline }: { now: Date; timeoutMs: number; limits: Limits; perRun: number; test: boolean; deadline?: number }
+  {
+    now,
+    timeoutMs,
+    limits,
+    perRun,
+    test,
+    deadline,
+    deciding,
+  }: { now: Date; timeoutMs: number; limits: Limits; perRun: number; test: boolean; deadline?: number; deciding: boolean }
 ): Promise<Asked<TestStop>> => {
   const done: Asked<TestStop> = { asked: 0, saved: 0, held: 0, hidden: 0 };
   const stop = (stopped: TestStop) => ({ ...done, stopped });
   let used = await hostedAskedSince(now, undefined, test);
   for (const line of waiting) {
     if (done.asked >= perRun) break;
+    // A writing tie when the day's share for them is used: nothing to read
+    if (isTie(line) && used >= limits.perDay - limits.keptForWorries) continue;
     const sentence = await Sentence.findById(line.sentence, { tell: 1, show: 1, GID: 1, approved: 1, toRedo: 1 }).lean();
     if ((line.failedTries?.hosted ?? 0) >= HOSTED_TRIES) continue;
     if (!sentence || sentence.approved || sentence.toRedo || hashShow(sentence.show) !== line.showHash) continue;
@@ -184,7 +185,7 @@ const askOn = async (
     // other sentence on the main one only (the lines are read apart too)
     if (isLineTestStudent(sentence.GID) !== test) continue;
     // What the decider wants now (an answer may have come in since)
-    const step = decide(await factsFor(line as Parameters<typeof factsFor>[0], sentence, { hostedModel: HOSTED_MODEL, now }));
+    const step = decide(await factsFor(line as Parameters<typeof factsFor>[0], sentence, { hostedModel: HOSTED_MODEL, now, deciding }));
     if (step.step !== "ask-hosted") continue;
     const about = step.about;
     const question: Question = about === "worry" ? step.question : "checklist";
@@ -237,17 +238,20 @@ type WaitingLine = Awaited<ReturnType<typeof waitingLines>>[number];
 // account's view (or the other way round)
 const waitingLines = async (test: boolean) => {
   const testSentences = (await Sentence.find({ GID: LINE_TEST_STUDENT }, { _id: 1 }).lean()).map((s) => s._id);
-  const waiting = await ReviewLine.find(
-    { state: "waiting", "needs.reader": "hosted", sentence: test ? { $in: testSentences } : { $nin: testSentences } },
-    { sentence: 1, showHash: 1, needs: 1, answers: 1, failedTries: 1, worryRaisedAt: 1, writingTieAt: 1, createdAt: 1 }
-  )
-    .sort({ createdAt: 1 })
-    .limit(200)
-    .lean();
-  // Worries first, oldest first
-  const isWorry = (line: (typeof waiting)[number]) => line.needs.some((n) => n.reader === "hosted" && n.question !== "checklist");
-  return [...waiting.filter(isWorry), ...waiting.filter((line) => !isWorry(line))];
+  // Worries first, then writing ties, each oldest first and read with its
+  // own limit: ties waiting up to 2 days (decide.ts) never push a newer
+  // worry out of view
+  const read = (question: object) =>
+    ReviewLine.find(
+      { state: "waiting", needs: { $elemMatch: { reader: "hosted", question } }, sentence: test ? { $in: testSentences } : { $nin: testSentences } },
+      { sentence: 1, showHash: 1, needs: 1, answers: 1, failedTries: 1, worryRaisedAt: 1, writingTieAt: 1, createdAt: 1 }
+    )
+      .sort({ createdAt: 1 })
+      .limit(200)
+      .lean();
+  return [...(await read({ $ne: "checklist" })), ...(await read({ $eq: "checklist" }))];
 };
+const isTie = (line: WaitingLine) => line.needs.some((n) => n.reader === "hosted" && n.question === "checklist");
 
 // The main account's asks first, as before; then, when the line test's own
 // account is given, its asks (at most HOSTED_TEST_PER_RUN, and only while
@@ -260,12 +264,15 @@ export const askHosted = async (
     timeoutMs = HOSTED_TIMEOUT_MS,
     limits = hostedLimits(),
     test,
-  }: { now?: Date; timeoutMs?: number; limits?: Limits; test?: { settings: HostedSettings; limits?: Limits; startedAt?: number } } = {}
+    deciding,
+  }: { now?: Date; timeoutMs?: number; limits?: Limits; test?: { settings: HostedSettings; limits?: Limits; startedAt?: number }; deciding?: boolean } = {}
 ): Promise<Asked<HostedStop> & { test?: Asked<TestStop> }> => {
-  const main = (await askOn(await waitingLines(false), settings, { now, timeoutMs, limits, perRun: HOSTED_PER_RUN, test: false })) as Asked<HostedStop>;
+  // Every switch on, read once for the run (line.ts, decidingNow)
+  const decidingRun = deciding ?? (await decidingNow());
+  const main = (await askOn(await waitingLines(false), settings, { now, timeoutMs, limits, perRun: HOSTED_PER_RUN, test: false, deciding: decidingRun })) as Asked<HostedStop>;
   if (!test) return main;
   // Each test ask starts only while the run has used less than half its time
   const deadline = (test.startedAt ?? Date.now()) + HOSTED_TEST_TIME_MS;
-  const onTest = await askOn(await waitingLines(true), test.settings, { now, timeoutMs, limits: test.limits ?? hostedTestLimits(), perRun: HOSTED_TEST_PER_RUN, test: true, deadline });
+  const onTest = await askOn(await waitingLines(true), test.settings, { now, timeoutMs, limits: test.limits ?? hostedTestLimits(), perRun: HOSTED_TEST_PER_RUN, test: true, deadline, deciding: decidingRun });
   return { ...main, test: onTest };
 };

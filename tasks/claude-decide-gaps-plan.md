@@ -284,6 +284,15 @@ turns it on, as today.
     - Applier: a `writing-not-checked` step is never applied.
   - Size: Big (backend/reviewer). No screen change, so no mockup. A "scan
     changes" at low needs the owner's own words.
+- Built (Dec 20), with one change from the plan: the "kept as a
+  suggestion" guard asks the decider itself (`tieWouldWait`): a step
+  settled while Scribbles isn't deciding, that would still be waiting or
+  going to a teacher had it been deciding, is saved with mode "suggest".
+  The revise tie and every other path settle the same either way, so only
+  the writing tie is caught. The decide score and the soften check call
+  `decide` with their own facts and never set `decidable`, so they read the
+  same by construction; their tests pass (the answer files can't be
+  downloaded here).
 
 ### PR 6: the class-week test rewrites after Scribbles sends one back
 
@@ -352,5 +361,6 @@ two Owner-panel follow-ups don't overlap.
   teacher)
 - Plan: Dec 20, in chat ("Plan OK keep trick")
 - Mockup: Dec 20, in chat ("Mockup OK use A and A"): PR 2 option A, earlier words on the card; PR 4 option A, its own list
+- PR 5 detail: Dec 20, in chat ("Plan OK scan OK")
 - Scans: PR 2: Dec 20, in chat ("Scan OK"); "scan changes" at low, 0 findings.
   PR 3: Dec 20, in chat ("Scan OK"); "scan changes" at low, 0 findings.
