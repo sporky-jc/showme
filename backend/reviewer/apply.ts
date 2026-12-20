@@ -49,7 +49,7 @@ type Stop = "mode" | "owner" | "paused" | "limit";
 export type ApplyResult = { approved: number; sentBack: number; skipped: Record<string, number>; stopped?: Stop };
 
 // Whether every switch is on now, and since when (the latest change of any)
-const switchesNow = async (env: NodeJS.ProcessEnv): Promise<{ on: true; since: Date } | { on: false; stop: Stop }> => {
+export const switchesNow = async (env: NodeJS.ProcessEnv): Promise<{ on: true; since: Date } | { on: false; stop: Stop }> => {
   if (reviewerMode(env) !== "decide") return { on: false, stop: "mode" };
   let owner;
   try {

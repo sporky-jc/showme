@@ -302,6 +302,15 @@ describe("asking the hosted model", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("stops with 'allowance' when the day is used and only a writing tie waits", async () => {
+    await inLine("Clothes carpeted the floor like a soft, lumpy rug.", { secondChecklist: { ...CHECKLIST_OK, shows: "no" } });
+    const now = new Date();
+    await HostedUsage.insertMany(Array.from({ length: HOSTED_PER_DAY }, () => ({ at: now, about: "worry", kid: "someone" })));
+    const fetchMock = answering({ success: true, result: { response: JSON.stringify(CHECKLIST_OK) } });
+    expect(await askHosted(SETTINGS, { now })).toEqual({ asked: 0, saved: 0, held: 0, hidden: 0, stopped: "allowance" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("limits what one child can use", async () => {
     const { gid } = await inLine("Clothes carpeted the floor like a soft, lumpy rug.", { firstWelfare: "yes" }, "google-busy-kid");
     const now = new Date();

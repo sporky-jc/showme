@@ -23,6 +23,12 @@ import { READERS } from "./decide.js";
 
 export const WORKER_QUIET_MIN = 30;
 export const LONG_WAIT_MIN = 120;
+// A writing tie waits for the hosted model by design (6 hours, or 2 days
+// when Scribbles decides: decide.ts), so it counts only once it has waited
+// this long since it was found, a little past the 6 hours. Still waiting
+// then, with Scribbles deciding, means the hosted model isn't answering
+// (down, a refused key, no keys) or a limit held it back.
+export const TIE_WAIT_MIN = 6 * 60 + 15;
 
 export type WatchProblem = "worker-quiet" | "long-wait";
 
@@ -53,7 +59,16 @@ export const watchLine = async (now = new Date()): Promise<WatchReport> => {
   const [waiting, waitingForWorker, oldest] = await Promise.all([
     ReviewLine.countDocuments(needsAnswer),
     ReviewLine.countDocuments({ ...needsAnswer, "needs.reader": { $in: READERS } }),
-    ReviewLine.findOne({ ...needsAnswer, sentence: { $nin: testSentences } }, { createdAt: 1 }).sort({ createdAt: 1 }).lean(),
+    ReviewLine.findOne(
+      {
+        ...needsAnswer,
+        sentence: { $nin: testSentences },
+        $nor: [{ needs: { $elemMatch: { reader: "hosted", question: "checklist" } }, writingTieAt: { $gt: new Date(now.getTime() - TIE_WAIT_MIN * 60_000) } }],
+      },
+      { createdAt: 1 }
+    )
+      .sort({ createdAt: 1 })
+      .lean(),
   ]);
 
   // The worker was last seen when it last answered, or took a claim (a

@@ -83,6 +83,11 @@ export const WORRY_WAIT_MS = 60 * 60 * 1000;
 // How long a writing tie may wait for it before the second model's "no"
 // stands: nothing is urgent about the writing
 export const WRITING_WAIT_MS = 6 * 60 * 60 * 1000;
+// When Scribbles really decides the sentence (Facts.decidable), a writing
+// tie never settles on the second model's answer alone: it waits this long
+// for the hosted model, then a teacher decides (the owner's choice, Dec 19:
+// tasks/claude-decide-gaps-plan.md, PR 5)
+export const WRITING_DECIDE_WAIT_MS = 2 * 24 * 60 * 60 * 1000;
 
 // After this many send-backs for the same check, the two models must agree
 // that it fails before the child is sent back for it again
@@ -156,6 +161,16 @@ export interface Facts {
   // disagree on the writing before an approval, and how long it's waited
   hostedChecklist?: ChecklistAnswer;
   writingWaitedMs?: number;
+  // Scribbles would apply what's settled here: decide mode, every switch
+  // on, a writer it may decide for, no worry mark and no full name
+  // (line.ts, factsFor). Only then does a writing tie wait for the hosted
+  // model past WRITING_WAIT_MS. Never set by the scores and checks, which
+  // read today's rule.
+  decidable?: boolean;
+  // Read only when decidable: the hosted model's tries on these words
+  // failed (HOSTED_TRIES), or the words can't be sent to it at all
+  hostedFailed?: boolean;
+  held?: boolean;
   // Failed tries per local reader on these words
   failedTries?: Partial<Record<Reader, number>>;
   // How long ago the local readers were found to disagree about a worry
@@ -170,6 +185,7 @@ export type TeacherBecause =
   | "model-failed" // a local model failed on these words again and again, after a worry was confirmed
   | "unknown-reason" // the rules held it for a reason this decider doesn't know
   | "put-down-report" // a child says someone puts them down: no worry, so the teacher decides (putDownReport)
+  | "writing-not-checked" // a writing tie Scribbles would decide, that the hosted model couldn't answer (can't be asked, or 2 days)
   | "undone"; // a teacher took Scribbles' decision back
 
 export type Step =
@@ -339,6 +355,10 @@ const putDownReport = (step: Step): Step => {
 // reviewer/sendBacks.ts), so a name that isn't one isn't stuck. A "have a
 // look" note isn't a teacher told (Scribbles still decides), and the
 // privacy send-back keeps it.
+// A teacher is told of this step: a card for them, or a note other than
+// "have a look" (Scribbles still decides that one)
+const told = (settled: Step) => settled.step === "teacher" || ("teacher" in settled && settled.teacher !== undefined && settled.teacher !== "look");
+
 const withPrivacyTip = (step: Step, facts: Facts): Step => {
   if (!facts.nameDetails) return step;
   const privacy = (from: Step): Step => ({
@@ -347,10 +367,9 @@ const withPrivacyTip = (step: Step, facts: Facts): Step => {
     check: "privacy",
     ...("teacher" in from && from.teacher === "look" ? { teacher: "look" as const } : {}),
   });
-  const told = (settled: Step) => settled.step === "teacher" || ("teacher" in settled && settled.teacher !== undefined && settled.teacher !== "look");
   if (step.step === "ask-hosted" && step.about === "writing") {
     // As it would settle with no answer (the second model's stands)
-    const settled = reported(decideSteps({ ...facts, writingWaitedMs: WRITING_WAIT_MS }), facts);
+    const settled = reported(decideSteps({ ...facts, writingWaitedMs: WRITING_WAIT_MS, decidable: false }), facts);
     return told(settled) ? step : privacy(settled);
   }
   if (step.step !== "approve" && step.step !== "send-back") return step;
@@ -360,7 +379,26 @@ const withPrivacyTip = (step: Step, facts: Facts): Step => {
 
 const reported = (step: Step, facts: Facts) => (reasonsOf(facts.rules).includes("put-down-report") ? putDownReport(step) : step);
 
-export const decide = (given: Facts): Step => withPrivacyTip(reported(decideSteps(given), given), given);
+const settle = (given: Facts): Step => withPrivacyTip(reported(decideSteps(given), given), given);
+
+// A writing tie waits for the hosted model past 6 hours only when it
+// would change something: when today's rule already tells a teacher (a
+// put-down report's card or note, a "review" note), Scribbles wouldn't
+// apply it anyway, so it goes as today, never later.
+export const decide = (given: Facts): Step => {
+  const today = settle({ ...given, decidable: false });
+  return given.decidable && !told(today) ? settle(given) : today;
+};
+
+// Whether a step settled without Scribbles deciding is a writing tie that
+// would still be waiting, or going to a teacher, had Scribbles been
+// deciding: then it was settled on the second model's answer alone, and is
+// kept as a suggestion, never applied (line.ts). The revise tie and every
+// other path settle the same either way.
+export const tieWouldWait = (facts: Facts): boolean => {
+  const deciding = decide({ ...facts, decidable: true, hostedFailed: false, held: false });
+  return (deciding.step === "ask-hosted" && deciding.about === "writing") || (deciding.step === "teacher" && deciding.because === "writing-not-checked");
+};
 
 // A helper worried (a welfare helper, or the safety model) and the hosted
 // model then said no: Scribbles goes on and decides, and the teacher gets a
@@ -678,9 +716,17 @@ const settleSteps = (given: Facts): Step => {
   const tied = grammarTie || topicTie || TIE_CHECKS.some((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
   if (tied) {
     const { hostedChecklist } = facts;
-    if (!hostedChecklist && (facts.writingWaitedMs ?? 0) < WRITING_WAIT_MS) return { step: "ask-hosted", about: "writing" };
+    const waited = facts.writingWaitedMs ?? 0;
+    if (!hostedChecklist && facts.decidable) {
+      // Scribbles would apply it: only the hosted model's answer settles it,
+      // and a teacher decides when it can't be had
+      if (facts.hostedFailed || facts.held || waited >= WRITING_DECIDE_WAIT_MS) return { step: "teacher", because: "writing-not-checked" };
+      return { step: "ask-hosted", about: "writing" };
+    }
+    if (!hostedChecklist && waited < WRITING_WAIT_MS) return { step: "ask-hosted", about: "writing" };
     // The hosted model's answer on the writing checks (topic, shows,
-    // grammar). No answer in 6 hours: the second model's answer stands. Its
+    // grammar). No answer in 6 hours, when Scribbles isn't deciding: the
+    // second model's answer stands, kept as a suggestion (tieWouldWait). Its
     // "no" is never read as fine; on a grammar or topic tie, where the
     // first model alone said no, its "yes" stands (the owner's choice, as
     // for #339 and h103).
