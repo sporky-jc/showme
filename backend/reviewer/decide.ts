@@ -355,6 +355,10 @@ const putDownReport = (step: Step): Step => {
 // reviewer/sendBacks.ts), so a name that isn't one isn't stuck. A "have a
 // look" note isn't a teacher told (Scribbles still decides), and the
 // privacy send-back keeps it.
+// A teacher is told of this step: a card for them, or a note other than
+// "have a look" (Scribbles still decides that one)
+const told = (settled: Step) => settled.step === "teacher" || ("teacher" in settled && settled.teacher !== undefined && settled.teacher !== "look");
+
 const withPrivacyTip = (step: Step, facts: Facts): Step => {
   if (!facts.nameDetails) return step;
   const privacy = (from: Step): Step => ({
@@ -363,7 +367,6 @@ const withPrivacyTip = (step: Step, facts: Facts): Step => {
     check: "privacy",
     ...("teacher" in from && from.teacher === "look" ? { teacher: "look" as const } : {}),
   });
-  const told = (settled: Step) => settled.step === "teacher" || ("teacher" in settled && settled.teacher !== undefined && settled.teacher !== "look");
   if (step.step === "ask-hosted" && step.about === "writing") {
     // As it would settle with no answer (the second model's stands)
     const settled = reported(decideSteps({ ...facts, writingWaitedMs: WRITING_WAIT_MS, decidable: false }), facts);
@@ -376,7 +379,16 @@ const withPrivacyTip = (step: Step, facts: Facts): Step => {
 
 const reported = (step: Step, facts: Facts) => (reasonsOf(facts.rules).includes("put-down-report") ? putDownReport(step) : step);
 
-export const decide = (given: Facts): Step => withPrivacyTip(reported(decideSteps(given), given), given);
+const settle = (given: Facts): Step => withPrivacyTip(reported(decideSteps(given), given), given);
+
+// A writing tie waits for the hosted model past 6 hours only when it
+// would change something: when today's rule already tells a teacher (a
+// put-down report's card or note, a "review" note), Scribbles wouldn't
+// apply it anyway, so it goes as today, never later.
+export const decide = (given: Facts): Step => {
+  const today = settle({ ...given, decidable: false });
+  return given.decidable && !told(today) ? settle(given) : today;
+};
 
 // Whether a step settled without Scribbles deciding is a writing tie that
 // would still be waiting, or going to a teacher, had Scribbles been

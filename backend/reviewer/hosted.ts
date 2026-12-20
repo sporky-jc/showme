@@ -176,7 +176,9 @@ const askOn = async (
   let used = await hostedAskedSince(now, undefined, test);
   for (const line of waiting) {
     if (done.asked >= perRun) break;
-    // A writing tie when the day's share for them is used: nothing to read
+    // The day's allowance used: stop, as below. A writing tie when the
+    // day's share for ties is used: skipped, with nothing read
+    if (used >= limits.perDay) return stop("allowance");
     if (isTie(line) && used >= limits.perDay - limits.keptForWorries) continue;
     const sentence = await Sentence.findById(line.sentence, { tell: 1, show: 1, GID: 1, approved: 1, toRedo: 1 }).lean();
     if ((line.failedTries?.hosted ?? 0) >= HOSTED_TRIES) continue;

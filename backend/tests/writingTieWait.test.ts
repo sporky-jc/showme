@@ -10,7 +10,7 @@ import * as guards from "../models/decisionGuards.js";
 import { questionVersion } from "../reviewer/asks.js";
 import { decide, WRITING_DECIDE_WAIT_MS, WRITING_WAIT_MS, REVISE_TIE_WAIT_MS, type Facts } from "../reviewer/decide.js";
 import { HOSTED_TRIES, askHosted } from "../reviewer/hosted.js";
-import { factsFor, fillLine, keepLine, stepLine } from "../reviewer/line.js";
+import { decidingNow, factsFor, fillLine, keepLine, stepLine } from "../reviewer/line.js";
 import { applyLineDecisions } from "../reviewer/apply.js";
 import { watchLine } from "../reviewer/watch.js";
 import { REMOVED_KID_ID } from "../models/removedKid.js";
@@ -82,6 +82,15 @@ describe("the decider: a writing tie when Scribbles decides", () => {
     expect(decide(tie({ writingWaitedMs: WRITING_WAIT_MS }))).toMatchObject({ step: "send-back", check: "shows" });
     // hostedFailed and held mean nothing without decidable
     expect(decide(tie({ held: true, hostedFailed: true }))).toEqual(ASK);
+  });
+
+  it("a put-down report goes to a teacher as today, at 6 hours: it would never be applied", () => {
+    const putDown = { rules: { outcome: "hold", reasons: ["put-down-report"] } } as Partial<Facts>;
+    const today = decide(tie({ ...putDown, writingWaitedMs: WRITING_WAIT_MS }));
+    expect(today).toMatchObject({ step: "send-back", teacher: "review" });
+    expect(decide(tie({ ...putDown, decidable: true, writingWaitedMs: WRITING_WAIT_MS }))).toEqual(today);
+    // Before 6 hours it still asks, as today
+    expect(decide(tie({ ...putDown, decidable: true }))).toEqual(ASK);
   });
 
   it("leaves the revise tie as it is", () => {
@@ -218,6 +227,31 @@ describe("the line: a writing tie in decide mode", () => {
     const { lineId } = await inLine(SHOW);
     await keepLine({ now: at(WRITING_WAIT_MS + 1000) });
     expect((await lineOf(lineId)).decided).toMatchObject({ step: "send-back", mode: "suggest" });
+  });
+
+  it("a full name keeps today's path: the privacy tip, applied as before", async () => {
+    await allOn();
+    const { lineId } = await inLine("Emma Johnson's clothes carpeted the floor like a rug.");
+    await keepLine({ now: at(1000) });
+    expect((await lineOf(lineId)).decided).toMatchObject({ step: "send-back", tip: "privateDetails", mode: "decide" });
+  });
+
+  it("words that can't be sent go to a teacher at once", async () => {
+    await allOn();
+    // A date written with spaces: the hiding misses it, the check after it doesn't
+    const { lineId } = await inLine("Clothes carpeted the floor on 3 / 3 / 2015 like a rug.");
+    await keepLine({ now: at(1000) });
+    expect((await lineOf(lineId)).decided).toMatchObject({ step: "teacher", because: "writing-not-checked" });
+  });
+
+  it("off and suggest read no switch", async () => {
+    const spy = vi.spyOn(OwnerSettings, "findById");
+    vi.stubEnv("REVIEWER_MODE", "suggest");
+    expect(await decidingNow()).toBe(false);
+    vi.stubEnv("REVIEWER_MODE", "off");
+    expect(await decidingNow()).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it("suggest mode: today's 6 hours, saved as before", async () => {
