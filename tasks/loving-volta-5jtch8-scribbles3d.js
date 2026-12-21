@@ -8,6 +8,7 @@
 //   data-turn  degrees to turn him (still frames)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { DUR, buildFx, applyActs, setStickers } from './actions.js';
 
 const INK = 0x20304a;
 const R = 0.5; // hexagon corner radius
@@ -116,7 +117,7 @@ class Scribbles3D {
     this.scene.add(key, rim, rim2, new THREE.HemisphereLight(0xffffff, 0xcfe9dc, 0.6));
 
     this.t0 = performance.now();
-    this.state = { mood: '', look: '', prop: '', poke: null, pokeAt: -10, blinkAt: 2, gx: 0, gy: 0, tx: 0, ty: 0 };
+    this.state = { mood: '', look: '', prop: '', poke: null, pokeAt: -10, blinkAt: 2, gx: 0, gy: 0, tx: 0, ty: 0, acts: [], act: null, st: '', key: null, stickers: '' };
     this.build('toy');
     this.onPointer = (e) => {
       const r = this.canvas.getBoundingClientRect();
@@ -291,8 +292,12 @@ class Scribbles3D {
     root.add(sh);
     root.position.y = 0;
 
+    this.A = A;
+    this.height = 0.85 + this.topY;
+    buildFx(this);
     this.state.mood = '';
     this.state.prop = '';
+    this.state.stickers = null;
   }
 
   setArms(mood, prop) {
@@ -382,12 +387,35 @@ class Scribbles3D {
       this.drop.visible = mood === 'worried';
       s.moodAt = this.now();
     }
+    const t = this.now();
     if (d.poke !== undefined && d.poke !== s.poke) {
-      if (s.poke !== null && d.poke !== '0') s.pokeAt = this.now();
+      if (s.poke !== null && d.poke !== '0') {
+        const hf = s.acts.find((a) => a.name === 'highfive' && !a.slap);
+        if (hf) { hf.slap = t; hf.dur = t - hf.t0 + 0.7; } else s.pokeAt = t;
+      }
       s.poke = d.poke;
     }
+    if ((d.act || '') !== s.act) {
+      const name = (d.act || '').split(':')[0];
+      if (s.act !== null && DUR[name]) this.startAct(name, t);
+      s.act = d.act || '';
+    }
+    const st = d.state || '';
+    if (st !== s.st) {
+      if (s.st === 'sleep' && st !== 'sleep') this.startAct('wake', t);
+      s.st = st;
+    }
+    if ((d.key || '') !== s.key) { if (s.key !== null) s.keyAt = t; s.key = d.key || ''; }
+    if ((d.stickers || '') !== s.stickers) { setStickers(this, (d.stickers || '').split(',').filter(Boolean), s.stickers === null ? -10 : t); s.stickers = d.stickers || ''; }
     this.still = d.still === '1' || reduceMotion();
     if (this.still) this.draw(0, true);
+  }
+
+  startAct(name, t) {
+    const s = this.state;
+    s.acts = s.acts.filter((a) => { if (a.face) this.setFace(s.mood); return false; });
+    s.pokeAt = -10;
+    s.acts.push({ name, t0: t, dur: DUR[name] });
   }
 
   now() { return (performance.now() - this.t0) / 1000; }
@@ -441,25 +469,35 @@ class Scribbles3D {
       tilt = s.mood === 'thinking' ? 0.12 : 0;
       s.gx = s.gy = 0;
     }
+    const P = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false };
+    if (!still) applyActs(this, t, P);
+    else { this.fx.stickers.children.forEach((m) => m.scale.setScalar(1)); if (s.st === 'sleep') { P.eyesShut = true; P.rz += 0.16; } }
+    if (P.noSway) sway = 0;
     const turn = (Number(this.canvas.dataset.turn) || 0) * Math.PI / 180;
-    this.rig.rotation.y = sway + spin + turn + s.gx * 0.35;
-    this.rig.rotation.z = -tilt;
-    this.rig.position.y = hop;
+    this.rig.rotation.set(P.rx, sway + spin + turn + s.gx * 0.35 + P.ry, -tilt + P.rz);
+    this.rig.position.set(P.px, hop + P.py, P.pz);
+    hop += P.py;
+    sq += P.sq;
     this.rig.scale.set(1 + sq * 0.6, 1 - sq, 1 + sq * 0.6);
     this.shadow.scale.setScalar(1 - Math.min(hop, 1) * 0.45);
     this.shadow.material.opacity = 1 - Math.min(hop, 1) * 0.6;
-    const look = s.mood === 'thinking' ? [0.4, 0.5] : s.mood === 'worried' ? [-0.2, -0.1] : [s.gx, -s.gy];
+    const look = P.look || (s.mood === 'thinking' ? [0.4, 0.5] : s.mood === 'worried' ? [-0.2, -0.1] : [s.gx, -s.gy]);
     this.eyes.forEach(({ eye, pupil }) => {
       pupil.position.x = look[0] * 0.04;
       pupil.position.y = look[1] * 0.04;
       const blink = !still && t >= s.blinkAt && t < s.blinkAt + 0.14;
-      eye.scale.y = blink ? 0.12 : 1;
+      eye.scale.set(P.eyeS, (blink || P.eyesShut ? 0.12 : 1) * P.eyeS, 1);
     });
     if (!still && this.dots.visible) this.dots.children.forEach((d, i) => { d.position.y = [2.72, 2.93, 3.16][i] + Math.sin(t * 3 + i) * 0.04; });
     if (!still && this.drop.visible) this.drop.position.y = 1.62 - ((t * 0.35) % 1) * 0.12;
-    if (this.arms[0].group && s.mood === 'happy' && !still) {
-      this.arms.forEach((a, i) => { a.group.rotation.z = Math.sin(t * 8 + i) * 0.18 * a.side; });
-    } else this.arms.forEach((a) => { a.group.rotation.z = 0; });
+    const wave = s.mood === 'happy' && !still && !s.acts.length;
+    this.arms.forEach((a, i) => {
+      a.group.rotation.z = (wave ? Math.sin(t * 8 + i) * 0.18 * a.side : 0) + P.aZ[i];
+      a.group.rotation.x = 0;
+      a.group.rotation.y = a.side * P.aX[i]; // negative aX brings the hand forward
+    });
+    this.shadow.position.x = P.px;
+    this.shadow.position.z = P.pz;
     this.renderer.render(this.scene, this.camera);
   }
 

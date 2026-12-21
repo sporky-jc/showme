@@ -34,9 +34,32 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   - Everywhere else, pictures rendered from the same model (PNG or WebP, at
     2x), made by a script, not by hand.
   - If WebGL fails, or under reduced motion, he is the picture.
-- Waiting on: the owner's pick of a look. Then Audit B again on the 3D
-  mockup (canvas in a button, WebGL fallback, pointer-following eyes), then
-  Audit A on the full build plan.
+- Dec 21: the owner picked look A, Glossy toy, and asked for many more
+  moves that get kids to write more and better. Round 3 is on the canvas:
+  a working Write playground, a move list, and the in-app board.
+  Prototype: `tasks/loving-volta-5jtch8-scribbles3d.js` and
+  `tasks/loving-volta-5jtch8-scribbles3d-actions.js`.
+- Moves, each tied to a writing habit: sniff, listen, look closer, yum and
+  shiver for each sense word (and a sticker on him for each new sense);
+  shrug with a "?" for a telling word; a light bulb and a question after a
+  long pause; he scribbles with his own tip for Ask Scribbles; dance as the
+  sentence grows; a high five at 12 words; he flips and erases when you
+  delete; sharpen on a long press; a paper plane on Send; confetti when it's
+  in the gallery; a nap until you come back, then a stretch; he leans in and
+  nods while you type.
+- Rules: only a nod while typing; bigger moves between words; one move at a
+  time, at most one every 3 seconds; he cheers effort, never a yes or no;
+  stickers are private, no scores; reduced motion gives a still picture and
+  the words still change; no moves on teacher pages.
+- **Safety call for the owner (recommended answer first):** sense-word
+  reactions run in the browser before Scribbles' review, so a playful
+  reaction could land on a sentence that later worries the reviewer (for
+  example "the knife was sharp" makes him shiver). Recommend: react only to
+  a short list of harmless sense words, never to words on the reviewer's
+  worry lists, and never play confetti before the real approval. This makes
+  him no less strict: the review is unchanged.
+- Waiting on: Audit B on the 3D mockup and the moves, then Audit A on the
+  full build plan.
 
 ## What changes (once an option is picked)
 
@@ -97,4 +120,5 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 
 - Plan: waiting
 - Mockup: round 1 (CSS) turned down, Dec 21: "still look cheap". Round 2
-  (three.js) waiting: look A, B or C.
+  (three.js): look A, Glossy toy, picked Dec 21 in the chat. Round 3
+  (moves): waiting.
