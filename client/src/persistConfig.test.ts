@@ -135,6 +135,16 @@ describe("what the browser remembers between visits", () => {
       await persistor.flush();
       expect(JSON.parse(saved().user)).not.toHaveProperty("lastName");
 
+      store.dispatch({ type: "FIND_USER", payload: { ...mia, lastName: "   " } } as unknown as AppAction);
+      await persistor.flush();
+      expect(JSON.parse(saved().user)).not.toHaveProperty("lastName");
+
+      // An old copy (before the server sent no last name as none) may hold null
+      store.dispatch({ type: "FIND_USER", payload: { ...mia, lastName: null } } as unknown as AppAction);
+      await persistor.flush();
+      expect(JSON.parse(saved().user)).toMatchObject({ id: "g-7", firstName: "Mia" });
+      expect(JSON.parse(saved().user)).not.toHaveProperty("lastName");
+
       store.dispatch({ type: "LOGOUT" } as unknown as AppAction);
       await persistor.flush();
       expect(JSON.parse(saved().user)).toEqual({});

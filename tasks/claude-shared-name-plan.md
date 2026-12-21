@@ -68,13 +68,13 @@ Left as they are:
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A signed-in person still sees their full name in the account menu | test: after the session check, the menu has first and last name; QA Wolf "Teacher uses the redesigned navigation and account menu". (Offline, when the check gets no answer, the menu shows "Mia T" for that visit: accepted.) | |
-| First paint and the early-start script still tell a student from a visitor | earlyStart tests pass; the saved copy still has `id` and `role` | |
-| Teachers still reach the Teacher page after a reload | Admin waits for the session check today; Admin tests pass | |
-| Nothing else saved changes (Tell list, gallery) | persistConfig test | |
-| Frame's preview still shows "Mia T." on first paint | it reads the first letter of `lastName`, which is saved; a Frame test with a slim user | |
-| First paint shows the same top bar initials as today | the first-paint test (slim copy, before the check) | |
-| Wording and house rules | only the Privacy line changes; the wording test passes | |
+| A signed-in person still sees their full name in the account menu | test: after the session check, the menu has first and last name; QA Wolf "Teacher uses the redesigned navigation and account menu". (Offline, when the check gets no answer, the menu shows "Mia T" for that visit: accepted.) | NavbarComp tests pass; QA Wolf on the PR |
+| First paint and the early-start script still tell a student from a visitor | earlyStart tests pass; the saved copy still has `id` and `role` | yes, earlyStart tests pass |
+| Teachers still reach the Teacher page after a reload | Admin waits for the session check today; Admin tests pass | yes |
+| Nothing else saved changes (Tell list, gallery) | persistConfig test | yes |
+| Frame's preview still shows "Mia T." on first paint | it reads the first letter of `lastName`, which is saved; a Frame test with a slim user | yes, new Frame test |
+| First paint shows the same top bar initials as today | the first-paint test (slim copy, before the check) | yes, new NavbarComp test |
+| Wording and house rules | only the Privacy line changes; the wording test passes | yes; client suite 70 files, 1112 tests |
 
 ## Tools
 
@@ -98,6 +98,8 @@ Left as they are:
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | security-auditor | 0 / 2 / 3 | Same two nits as Audit C (null last name: fixed; add the Google account id to the Privacy line: not taken, the owner OK'd that wording). Older: a live sign-in cookie gives the whole user back; Google's own prompt; HTTP cache copies from before the no-store rule. An old full copy lasts until the app next runs on that computer |
+| 1 | C (high) | 0 / 4 / 2 | Taken: an old copy with `lastName: null` no longer throws; tests for a blank and a null last name. Not taken: the Google account id in the Privacy line (the owner OK'd the wording); the date (still Dec 20 PT). Older: kids have no Log out, so "until Log out" is loose; the 1-hour sign-in cookie |
 | 2 | A (fixes) | 1 / 3 / 0 | Finding 2 and the persist question fixed. Still open: the Privacy line read as if every kid's real name is kept; now scoped to Google students, in the page's own words. Taken: the Privacy date; the offline short name accepted and said; `lastName` cut like `initialOf` |
 | 1 | A | 2 / 4 / 1 | Taken: the Privacy line changes; the last name's first letter is saved, so Frame's "Mia T." and the top bar's initials stay the same on first paint (fixes the Frame row and the initials nit); keeping the first name is said as a choice; no version bump or migration (the transform alone clears old copies); a first-paint row and test. Older (later): the sign-in cookie still works for up to an hour after the tab closes |
 

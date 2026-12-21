@@ -39,7 +39,8 @@ const initialOf = (name: string) => Array.from(name.trim())[0];
 const slimUser = createTransform<UserState, UserState>(
   (user) => {
     const { email: _email, lastName, ...kept } = user;
-    const initial = lastName === undefined ? undefined : initialOf(lastName);
+    // A copy saved by an older version may hold null
+    const initial = typeof lastName === "string" ? initialOf(lastName) : undefined;
     return initial === undefined ? kept : { ...kept, lastName: initial };
   },
   (user) => user,
