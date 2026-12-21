@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import Cards from "../components/Cards";
-import Scribbles from "../components/Scribbles";
+import Scribbles from "../scribbles";
 import SenseFinder from "../components/SenseFinder";
 import { useFeature } from "../features";
 import { DisplayCollectionSentences } from "../config";

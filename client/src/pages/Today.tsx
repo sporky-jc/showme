@@ -1,7 +1,7 @@
 import React, { type CSSProperties } from "react";
 import { Link } from "react-router";
 import { useSelector } from "react-redux";
-import Scribbles from "../components/Scribbles";
+import Scribbles from "../scribbles";
 import { JoinedLine, JoinedStamp } from "../components/GalleryJoined";
 import { useNewApprovals } from "../components/useNewApprovals";
 import PageLoading from "../components/PageLoading";

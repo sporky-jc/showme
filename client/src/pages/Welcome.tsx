@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import Scribbles from "../components/Scribbles";
+import Scribbles from "../scribbles";
 import WelcomeFilm from "../components/WelcomeFilm";
 import { useOpenLogin } from "../components/loginPopup";
 import { phonePhotoMedia } from "../config";

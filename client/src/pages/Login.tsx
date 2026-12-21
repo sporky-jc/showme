@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { useDispatch } from "react-redux";
 import { fetchUser } from "../actions/user";
 import { useLocation, useNavigate } from "react-router";
-import Scribbles from "../components/Scribbles";
+import Scribbles from "../scribbles";
 import { fetchDeviceKids, findFamily, kidSignIn, loginUser, numberSignIn, rememberDevice, tapKid } from "../api";
 import type { DeviceKids, FamilyKid, KidLoginRefused } from "../api/types";
 import { useFeature, useSignUpCheckKey } from "../features";

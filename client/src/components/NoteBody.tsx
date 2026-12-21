@@ -1,6 +1,6 @@
 import React from "react";
-import Scribbles from "./Scribbles";
-import type { ScribblesMood, ScribblesProp } from "./Scribbles";
+import Scribbles from "../scribbles";
+import type { ScribblesMood, ScribblesProp } from "../scribbles";
 import type { ScribblesSuggestion } from "../api/types";
 import { CHECK_IN, HELD, noteKind } from "./noteKind";
 import type { NoteKind } from "./noteKind";

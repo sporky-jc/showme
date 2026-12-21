@@ -1,0 +1,203 @@
+/* ---- Scribbles the pencil (Scribbles.tsx) ---- */
+
+/* He is a picture of the 3D model (public/scribbles/). One simple motion per
+   mood plays when he appears (5 s at most, then he holds still). Each starts
+   and ends at his still pose, so nothing snaps. Moves use
+   percentages of his own size, so he moves the same at any size. His feet
+   are near the bottom middle. */
+.scribbles {
+  display: inline-block;
+  position: relative;
+  width: var(--scribbles-size, 96px);
+  line-height: 0;
+  forced-color-adjust: none;
+}
+
+.scribbles__body {
+  display: block;
+  transform-origin: 50% 94%;
+  animation: scribbles-bob 3s ease-in-out 1;
+}
+
+.scribbles__body img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scribbles--happy .scribbles__body {
+  animation: scribbles-hop 1.1s ease-in-out 3;
+}
+
+.scribbles--thinking .scribbles__body {
+  animation: scribbles-ponder 2.6s ease-in-out 1;
+}
+
+/* One wobble: a worry is shown, not shaken at the reader */
+.scribbles--worried .scribbles__body {
+  animation: scribbles-wobble 1.8s ease-in-out 1;
+}
+
+@keyframes scribbles-bob {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-2.2%) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-4.5%);
+  }
+  75% {
+    transform: translateY(-2.2%) rotate(3deg);
+  }
+}
+
+/* Squash, jump, stretch, land */
+@keyframes scribbles-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  15% {
+    transform: translateY(0) scale(1.1, 0.9);
+  }
+  45% {
+    transform: translateY(-14%) scale(0.94, 1.08) rotate(-4deg);
+  }
+  70% {
+    transform: translateY(0) scale(1.08, 0.92);
+  }
+  85% {
+    transform: translateY(-2.3%) scale(1, 1);
+  }
+}
+
+@keyframes scribbles-ponder {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-7deg);
+  }
+  75% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes scribbles-wobble {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-2.4%) rotate(-2deg);
+  }
+  40% {
+    transform: translateX(2.4%) rotate(2deg);
+  }
+  60% {
+    transform: translateX(-1.4%);
+  }
+  80% {
+    transform: translateX(1.4%);
+  }
+}
+
+/* His reactions (the reaction prop): each plays once, after something the
+   student did, and he goes back to his mood. "catch": he nods, he got it.
+   "cheer": one big jump, and three sparks by his head. They come after the
+   moods so they win over them while they play. */
+.scribbles--catch .scribbles__body {
+  animation: scribbles-gotit 0.6s ease-out both;
+}
+
+.scribbles--cheer .scribbles__body {
+  animation: scribbles-cheer 1.15s cubic-bezier(0.3, 0.9, 0.4, 1) both;
+}
+
+.scribbles__sparks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.scribbles__spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: scribbles-spark 0.8s 0.3s ease-out both;
+}
+
+.scribbles__spark:nth-child(2) {
+  animation-delay: 0.38s;
+}
+
+.scribbles__spark:nth-child(3) {
+  animation-delay: 0.46s;
+}
+
+@keyframes scribbles-gotit {
+  0%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: translateY(1.4%) scale(1.06, 0.94);
+  }
+  70% {
+    transform: translateY(-2.8%) rotate(-4deg);
+  }
+}
+
+@keyframes scribbles-cheer {
+  0%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: translateY(1.9%) scale(1.14, 0.86);
+  }
+  45% {
+    transform: translateY(-21%) scale(0.94, 1.08) rotate(-12deg);
+  }
+  62% {
+    transform: translateY(-18.5%) rotate(10deg);
+  }
+  80% {
+    transform: translateY(0) scale(1.1, 0.9);
+  }
+}
+
+@keyframes scribbles-spark {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9) translateY(-10px);
+  }
+}
+
+/* Less motion: he just stands there, in his mood */
+/* Named inside .scribbles so this wins over the moods' and reactions' own
+   rules (such as .scribbles--happy .scribbles__body). */
+@media (prefers-reduced-motion: reduce) {
+  .scribbles .scribbles__body {
+    animation: none;
+  }
+
+  .scribbles__sparks {
+    display: none;
+  }
+}

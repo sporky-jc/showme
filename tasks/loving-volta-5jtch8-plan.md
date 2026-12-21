@@ -143,8 +143,10 @@ redesign changes that folder and not the pages.
 2. **The folder and picture Scribbles.** Move `Scribbles.tsx` into
    `client/src/scribbles/` behind `index.ts`, point every page's import
    there, and add the lint rule. It shows the still, with the same
-   props, `role="img"`, the name, and `scribbles--<mood>`, `data-mood` and
-   `data-held` on the root, so page tests keep their selectors. Catch and
+   props, `role="img"`, the name, and `scribbles--<mood>` and `data-mood`
+   on the root, with `data-held` on the picture inside it, so page tests keep
+   their selectors. The page's CSS can still set his width (`size` is only
+   the default). Catch and
    cheer stay as CSS on the still's wrapper (same classes, same
    animationend handling), stopped under reduced motion. Every rewritten
    test line is listed in the PR, plus a test that the image matches the
@@ -250,6 +252,8 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
 | A2 | A: the fixes | 2 important (the reviewer's normalizer can't be imported without a diff in `backend/reviewer`; the "Must not change" table still named the old checks for the poke, moods, motion and calm rows) / 3 nits (live view needs the catch/cheer classes; Welcome and Write not named as live; "What changes" wording) / 0 older | Both fixed: client copy only, proved by the samples test; the 4 rows now name the new checks. All 3 nits taken. |
 | C1 | C: step 1 (stills) | 1 important (the @2x pictures were drawn at 1.5x and stretched) / 7 nits (the test only checked the header; the script needs a global Playwright; the type-check exclude; 400 KB ships before use; for step 3: canvases never disposed and the loop never stops asking for frames; no picture when WebGL can't start; a still drawn mid-move keeps that move's face and effects) / 0 older | Fixed: stills draw at full pixel ratio, and the script stops if the canvas draws fewer pixels than the picture. Nits taken: the test checks each picture's size; the header says how to run it. The three step 3 nits go into step 3's checks. |
 | C2 | C: the fix | 0 important (fixed) / 2 nits (check the height too; a live still from reduced motion or a late `data-still` stays at 1.5x) | Height check added. The second nit goes into step 3. |
+| B5 | B: step 2 (picture Scribbles) | 2 important (the reduced-motion rule in scribbles.css lost to the mood rules and only worked thanks to an old paper.css rule; idle moved for 9 s, SC 2.2.2) / 2 nits (moods snapped back at the end; `forced-color-adjust` missing) / 2 older (spark colors are hex, not tokens; sparks flash once, well under the limit) | Both fixed: `.scribbles .scribbles__body` in scribbles.css and the old lines gone from paper.css; idle and thinking play once (a test checks every mood settles within 5 s). Both nits taken. Older: left as they were. |
+| C3 | C: step 2 (picture Scribbles) | 2 important (pages that set his width in CSS got the picture at `size` instead; the same reduced-motion rule as B5) / 3 nits (lint rule misses `vi.mock` and `import()` strings; `data-held` sits on the picture, not the root; old paper.css comments) / 2 older (reactions never end under reduced motion, harmless; the last sparks are cut a little short) | Both fixed: `size` is a CSS default (`--scribbles-size`) and the picture fills the width the page gives him. Plan now says `data-held` is on the picture. Old comments removed. The lint gap matters in step 3 (lazy `ScribblesLive`): check it there. Older: left as they were. |
 
 ## The owner's OKs
 

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import Cards from "../components/Cards";
 import PageLoading from "../components/PageLoading";
-import Scribbles from "../components/Scribbles";
+import Scribbles from "../scribbles";
 import SignInPrompt from "../components/SignInPrompt";
 import { useStudentData } from "../components/useStudentData";
 import { pickFrame, type SaveResult } from "../actions/usersentences";

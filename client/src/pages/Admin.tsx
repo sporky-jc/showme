@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useSelector, useDispatch, useStore } from "react-redux";
-import Scribbles from "../components/Scribbles";
+import Scribbles from "../scribbles";
 import ScribblesNote from "../components/ScribblesNote";
 import { noteKind } from "../components/noteKind";
 import type { NoteKind } from "../components/noteKind";
