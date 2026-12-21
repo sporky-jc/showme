@@ -199,6 +199,67 @@ redesign changes that folder and not the pages.
 Each step: tests first, `ponytail` at lite, a look at the page, Audit C
 (code-review, high). No step changes `backend/`, so no security scan.
 
+## Step 4 in detail (Dec 21, Claude's recommended answers)
+
+Two pull requests, one small change each:
+
+- **4a: the poke on the live pages** (Welcome, Today, Write).
+- **4b: the poke on the still pages** (Refresher, Gallery, My page, About,
+  Frame), the same way, after 4a merges.
+
+**The component.**
+- `Scribbles` gets `onPoke?: () => void` and `hintId?: string`.
+- With `onPoke`, his root is a `<button type="button">` with the same
+  classes and `data-mood`. Its name is "Scribbles the pencil", and
+  `aria-describedby` points at a visible "Press him for a tip." on the page
+  (`hintId`).
+- A button can't be hidden or be an image, so `decorative` doesn't apply.
+  His role changes from img to button wherever he can be poked. That is the
+  one QA Wolf name change, and the PR says so. The name stays "Scribbles
+  the pencil", and no name contains "Ask Scribbles".
+- The button is at least 44 px each way (he is 96–120 px wide). It shows a
+  visible focus ring, which is `double` under forced colors.
+
+**What a poke does.**
+- **Calm, for now.** A poke plays the existing "catch" nod, on the picture
+  and on the live view (the CSS on his wrapper), and changes the words.
+  There is no jump, spin or sparkles: the playful poke waits for step 5's
+  calm rule (and the owner's open call on the spin). This is stricter than
+  the plan, never looser.
+- **Rapid presses.** A press while the nod is playing doesn't restart it,
+  but the words still move on.
+- **Reduced motion.** No nod, and the words still change.
+
+**Where the words go** (one live region each, already on the page or added
+once):
+- **Welcome:** his bubble becomes `aria-live="polite"` and cycles 3 short
+  lines. The first is today's "Tap Show and watch the words come alive!".
+- **Today:** a "say" bubble beside him, polite, empty until the first poke.
+  It cycles the questions of the least-used sense (`SENSE_TIPS`) with the
+  senseCoach feature, else a short list of general show tips.
+- **Write:** the coach bubble stays the only voice. A poke never replaces a
+  note about the sentence. It adds one tip line under the coach's words in
+  the same bubble: the next question of the least-used sense not yet in the
+  sentence (senseCoach), else the next general tip. Typing removes the
+  line, as an asked sense tip is removed today.
+  - The poke is inside the send form. A test presses it and checks nothing
+    is sent or saved.
+  - If the coach is already showing a sense tip ("Need an idea?"), the poke
+    moves to that sense's next question instead of adding a line.
+- Every tip is a fixed, harmless string. Nothing from the student's text
+  is echoed.
+- `wording.test.ts` covers the new strings.
+
+**Tests first:**
+- Component: button vs span, the name and description, the nod replays
+  per press but not mid-nod, no nod under reduced motion.
+- Welcome: the bubble cycles.
+- Today: the bubble appears and cycles.
+- Write: the tip line is added and never replaces a note, typing clears
+  it, a sense tip advances, nothing is sent.
+- Page tests that used `getByRole("img", {name: "Scribbles the pencil"})`
+  on these pages move to the button. Each rewritten line is listed in the PR.
+
 ## What changes (once an option is picked)
 
 - `client/src/components/Scribbles.tsx`: the picture by default; the live
