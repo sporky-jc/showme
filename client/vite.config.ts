@@ -93,15 +93,19 @@ const homePhoto = [
 // plain import ever pulled it in, every page would wait for it, and the
 // preload list above would fetch it first: stop the build instead.
 const threeOnlyOnDemand = (chunks: Rolldown.OutputChunk[]) => {
+  const byName = new Map(chunks.map((c) => [c.fileName, c]));
   const isThree = (c: Rolldown.OutputChunk) =>
     c.moduleIds.some((id) => id.replaceAll("\\", "/").includes("/node_modules/three/"));
-  const threeFiles = new Set(chunks.filter(isThree).map((c) => c.fileName));
-  for (const c of chunks) {
-    const pulled = c.imports.filter((f) => threeFiles.has(f));
-    if ((c.isEntry && threeFiles.has(c.fileName)) || pulled.length) {
-      throw new Error(`${c.fileName} loads three.js straight away; import it with import() instead`);
-    }
-  }
+  // What loads straight away: the main file, and each page's file (preloaded
+  // above), with everything they import without import()
+  const seen = new Set<string>();
+  const walk = (c: Rolldown.OutputChunk) => {
+    if (seen.has(c.fileName)) return;
+    seen.add(c.fileName);
+    if (isThree(c)) throw new Error(`${c.fileName} loads three.js straight away; import it with import() instead`);
+    c.imports.forEach((f) => byName.has(f) && walk(byName.get(f)!));
+  };
+  chunks.filter((c) => c.isEntry || c.facadeModuleId?.replaceAll("\\", "/").includes("/src/pages/")).forEach(walk);
 };
 
 const preloadCurrentPage = (): Plugin => ({

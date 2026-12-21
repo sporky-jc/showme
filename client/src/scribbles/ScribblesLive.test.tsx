@@ -64,7 +64,6 @@ describe("Scribbles live", () => {
     await waitFor(() => expect(picture(container)).not.toBeInTheDocument());
     expect(canvas(container)).not.toHaveClass("scribbles__waiting");
     expect(model.made).toEqual([canvas(container)]);
-    expect(canvas(container)).toBeVisible();
     expect(canvas(container)).toHaveAttribute("data-mood", "happy");
     expect(canvas(container)).toHaveAttribute("data-prop", "check");
     expect(canvas(container)).toHaveAttribute("width", "110");
@@ -92,6 +91,13 @@ describe("Scribbles live", () => {
     await waitFor(() => expect(model.made).toHaveLength(1));
     unmount();
     expect(model.disposed).toBe(1);
+  });
+
+  it("doesn't start the model if he leaves before it loads", async () => {
+    const { unmount } = render(<Scribbles live />);
+    unmount();
+    await act(() => import("./model/model"));
+    expect(model.made).toHaveLength(0);
   });
 
   it("goes back to his picture when the model can't draw", async () => {

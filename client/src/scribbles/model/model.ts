@@ -139,6 +139,9 @@ export class Scribbles3D {
   dead = false;
   still = false;
   live = 1;
+  // How long after waking the last moving frame was drawn: under 6.5, he
+  // stopped mid-move (hidden tab, scrolled away) and must finish it
+  drawn = 99;
   armT?: number;
   lastHop?: number;
   root!: THREE.Group;
@@ -164,52 +167,59 @@ export class Scribbles3D {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.scene = new THREE.Scene();
-    const pm = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
-    this.camera.position.set(0, 2.5, 9.2);
-    this.camera.lookAt(0, 2.0, 0);
+    // If anything after this fails, let go of the WebGL context and the
+    // listeners before the page falls back to the picture
+    try {
+      this.renderer.toneMapping = THREE.NeutralToneMapping;
+      this.renderer.toneMappingExposure = 1.0;
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.scene = new THREE.Scene();
+      const pm = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+      this.camera.position.set(0, 2.5, 9.2);
+      this.camera.lookAt(0, 2.0, 0);
 
-    const key = new THREE.DirectionalLight(0xfff1dd, 2.3); key.position.set(3, 5, 4);
-    const rim = new THREE.DirectionalLight(0xbfe6ff, 2.4); rim.position.set(-3.5, 3, -4);
-    const rim2 = new THREE.DirectionalLight(0xffd6e0, 1.2); rim2.position.set(4, 1, -3);
-    this.scene.add(key, rim, rim2, new THREE.HemisphereLight(0xffffff, 0xcfe9dc, 0.6));
+      const key = new THREE.DirectionalLight(0xfff1dd, 2.3); key.position.set(3, 5, 4);
+      const rim = new THREE.DirectionalLight(0xbfe6ff, 2.4); rim.position.set(-3.5, 3, -4);
+      const rim2 = new THREE.DirectionalLight(0xffd6e0, 1.2); rim2.position.set(4, 1, -3);
+      this.scene.add(key, rim, rim2, new THREE.HemisphereLight(0xffffff, 0xcfe9dc, 0.6));
 
-    this.t0 = performance.now();
-    this.state = { mood: '', look: '', prop: '', poke: null, pokeAt: -10, blinkAt: 2, gx: 0, gy: 0, tx: 0, ty: 0, acts: [], act: null, st: '', key: null, stickers: '' };
-    this.build('toy');
-    this.onPointer = (e: PointerEvent) => {
-      if (this.canvas.dataset.follow === '0') return;
-      const r = this.canvas.getBoundingClientRect();
-      this.state.tx = THREE.MathUtils.clamp((e.clientX - (r.left + r.width / 2)) / 400, -1, 1);
-      this.state.ty = THREE.MathUtils.clamp((e.clientY - (r.top + r.height * 0.35)) / 400, -1, 1);
-    };
-    window.addEventListener('pointermove', this.onPointer);
-    this.loop = this.loop.bind(this);
-    this.still = this.isStill();
-    this.ro = new ResizeObserver(() => this.resize());
-    this.ro.observe(canvas);
-    this.resize();
-    this.sync();
-    this.mo = new MutationObserver(() => this.sync());
-    this.mo.observe(canvas, { attributes: true });
-    // Reduced motion can be turned on while the page is open.
-    this.mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    this.onMq = () => { this.state.wakeAt = this.now(); this.sync(); };
-    if (this.mq && this.mq.addEventListener) this.mq.addEventListener('change', this.onMq);
-    // If the GPU drops the canvas, stop and tell the page to show the picture.
-    this.onLost = (e: Event) => { e.preventDefault(); this.fail(); };
-    canvas.addEventListener('webglcontextlost', this.onLost);
-    // No drawing while he is off screen or the tab is hidden
-    this.io = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; this.wake(); });
-    this.io.observe(canvas);
-    this.onVis = () => this.wake();
-    document.addEventListener('visibilitychange', this.onVis);
-    this.wake();
+      this.t0 = performance.now();
+      this.state = { mood: '', look: '', prop: '', poke: null, pokeAt: -10, blinkAt: 2, gx: 0, gy: 0, tx: 0, ty: 0, acts: [], act: null, st: '', key: null, stickers: '' };
+      this.build('toy');
+      this.onPointer = (e: PointerEvent) => {
+        if (this.canvas.dataset.follow === '0') return;
+        const r = this.canvas.getBoundingClientRect();
+        this.state.tx = THREE.MathUtils.clamp((e.clientX - (r.left + r.width / 2)) / 400, -1, 1);
+        this.state.ty = THREE.MathUtils.clamp((e.clientY - (r.top + r.height * 0.35)) / 400, -1, 1);
+      };
+      window.addEventListener('pointermove', this.onPointer);
+      this.loop = this.loop.bind(this);
+      this.still = this.isStill();
+      this.ro = new ResizeObserver(() => this.resize());
+      this.ro.observe(canvas);
+      this.resize();
+      this.sync();
+      this.mo = new MutationObserver(() => this.sync());
+      this.mo.observe(canvas, { attributes: true });
+      // Reduced motion can be turned on while the page is open.
+      this.mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      this.onMq = () => { this.state.wakeAt = this.now(); this.sync(); };
+      if (this.mq && this.mq.addEventListener) this.mq.addEventListener('change', this.onMq);
+      // If the GPU drops the canvas, stop and tell the page to show the picture.
+      this.onLost = (e: Event) => { e.preventDefault(); this.fail(); };
+      canvas.addEventListener('webglcontextlost', this.onLost);
+      // No drawing while he is off screen or the tab is hidden
+      this.io = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; this.wake(); });
+      this.io.observe(canvas);
+      this.onVis = () => this.wake();
+      document.addEventListener('visibilitychange', this.onVis);
+      this.wake();
+    } catch (e) {
+      this.dispose();
+      throw e;
+    }
   }
 
   isStill() { return this.canvas.dataset.still === '1' || reduceMotion(); }
@@ -230,6 +240,8 @@ export class Scribbles3D {
   wake() {
     if (this.running || this.dead || this.still || !this.onScreen || document.hidden) return;
     this.running = true;
+    const t = this.now(), s = this.state;
+    if (t - (s.wakeAt ?? 0) > 6.5 && this.drawn < 6.5) s.wakeAt = t - this.drawn;
     requestAnimationFrame(this.loop);
   }
 
@@ -685,11 +697,14 @@ export class Scribbles3D {
     const t = this.now();
     // Settled, still, hidden or gone: keep the last frame and stop asking for
     // frames until something happens (wake)
-    if (this.dead || this.still || !this.onScreen || document.hidden || t - (this.state.wakeAt ?? 0) > 6.5) {
+    const settled = t - (this.state.wakeAt ?? 0) > 6.5;
+    if (this.dead || this.still || !this.onScreen || document.hidden || settled) {
+      if (settled) this.drawn = 99;
       this.running = false;
       return;
     }
     this.paint(t, false);
+    this.drawn = t - (this.state.wakeAt ?? 0);
     requestAnimationFrame(this.loop);
   }
 
@@ -700,10 +715,10 @@ export class Scribbles3D {
     if (this.mq && this.mq.removeEventListener) this.mq.removeEventListener('change', this.onMq);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     document.removeEventListener('visibilitychange', this.onVis);
-    this.ro.disconnect();
-    this.mo.disconnect();
-    this.io.disconnect();
-    this.scene.traverse((o) => {
+    this.ro?.disconnect();
+    this.mo?.disconnect();
+    this.io?.disconnect();
+    this.scene?.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       m.geometry.dispose();
