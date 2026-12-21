@@ -3,3 +3,4 @@
 // without touching the pages.
 export { default } from "./Scribbles";
 export type { ScribblesMood, ScribblesProp, ScribblesReaction } from "./Scribbles";
+export { SHOW_TIPS, WELCOME_LINES } from "./tips";

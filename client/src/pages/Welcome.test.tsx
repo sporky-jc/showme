@@ -341,11 +341,30 @@ describe("Welcome", () => {
     expect(document.querySelectorAll(".paper-welcome__photo picture")).toHaveLength(1);
   });
 
-  it("hides Scribbles from screen readers: his speech bubble says it", () => {
+  it("on a phone, keeps Scribbles a picture hidden from screen readers: his bubble has no room there", () => {
     render(<Welcome />);
 
+    expect(screen.queryByRole("button", { name: "Scribbles the pencil" })).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "Scribbles the pencil" })).not.toBeInTheDocument();
-    expect(screen.getByText("Tap Show and watch the words come alive!")).toBeInTheDocument();
+    expect(screen.queryByText("Press him for a tip.")).not.toBeInTheDocument();
+  });
+
+  it("lets visitors press Scribbles for a tip: his bubble says the next line, politely", () => {
+    // A wide screen, where his bubble shows
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width: 992px") }));
+    render(<Welcome />);
+
+    const scribbles = screen.getByRole("button", { name: "Scribbles the pencil" });
+    expect(scribbles).toHaveAccessibleDescription("Press him for a tip.");
+    const bubble = screen.getByText("Tap Show and watch the words come alive!");
+    expect(bubble).toHaveAttribute("aria-live", "polite");
+
+    fireEvent.click(scribbles);
+    expect(bubble).toHaveTextContent("Telling says it. Showing helps you see it.");
+    fireEvent.click(scribbles);
+    expect(bubble).toHaveTextContent("Pick another example below and try again!");
+    fireEvent.click(scribbles);
+    expect(bubble).toHaveTextContent("Tap Show and watch the words come alive!");
   });
 
   it("paints the Show in with a brush, each time, and says the sentence once to screen readers", () => {

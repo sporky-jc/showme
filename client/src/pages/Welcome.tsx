@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import Scribbles from "../scribbles";
+import Scribbles, { WELCOME_LINES } from "../scribbles";
 import WelcomeFilm from "../components/WelcomeFilm";
 import { useOpenLogin } from "../components/loginPopup";
 import { phonePhotoMedia } from "../config";
@@ -15,6 +15,20 @@ const AFTER_A_PICK_MS = 8000;
 
 const wantsLessMotion = () =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+// Where Scribbles' bubble shows (paper.css): only there can he be pressed
+// for a tip, since on a smaller screen his words have no room
+const BUBBLE_SHOWS = "(min-width: 992px)";
+function useBubbleShows() {
+  const [shows, setShows] = useState(() => window.matchMedia?.(BUBBLE_SHOWS).matches ?? false);
+  useEffect(() => {
+    const query = window.matchMedia?.(BUBBLE_SHOWS);
+    const update = () => setShows(query!.matches);
+    query?.addEventListener?.("change", update);
+    return () => query?.removeEventListener?.("change", update);
+  }, []);
+  return shows;
+}
 
 // The Show sentence comes in a few words at a time, after the brush has
 // passed. Screen readers get it whole.
@@ -67,6 +81,9 @@ function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: 
   const [paused, setPaused] = useState(false);
   const [resting, setResting] = useState(false);
   const [picked, setPicked] = useState(false);
+  // Which of his lines Scribbles is saying: each press moves on to the next
+  const [line, setLine] = useState(0);
+  const pokeable = useBubbleShows();
   const playing = !paused && !resting;
   // The other examples' photos wait for the first one, the main thing on
   // this screen, instead of sharing the connection with it
@@ -260,8 +277,22 @@ function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: 
           <div className="paper-welcome__scribbles">
             {/* He hops only when the visitor picks Show, not on every turn of
                 the slideshow, so he settles and stays still */}
-            <Scribbles mood={showing && picked ? "happy" : "idle"} size={96} decorative live />
-            <p className="paper-bubble">Tap Show and watch the words come alive!</p>
+            <Scribbles
+              mood={showing && picked ? "happy" : "idle"}
+              size={96}
+              decorative
+              live
+              onPoke={pokeable ? () => setLine((now) => (now + 1) % WELCOME_LINES.length) : undefined}
+              hintId="welcome-poke"
+            />
+            <div className="paper-bubble paper-welcome__say">
+              <p aria-live="polite">{WELCOME_LINES[line]}</p>
+              {pokeable && (
+                <p className="paper-poke-hint" id="welcome-poke">
+                  Press him for a tip.
+                </p>
+              )}
+            </div>
           </div>
         </div>
 

@@ -9,7 +9,8 @@
 // react once to something the student just did (see ScribblesReaction).
 // Where a page asks for it (`live`), he is the 3D model itself, moving on a
 // canvas (ScribblesLive.tsx), unless the device asks for less motion or
-// can't draw him: then he is the picture.
+// can't draw him: then he is the picture. Where a page lets kids press him
+// for a tip (`onPoke`), he is a real button that nods once per press.
 import { useEffect, useState, type CSSProperties } from "react";
 import ScribblesLive from "./ScribblesLive";
 import "./scribbles.css";
@@ -40,6 +41,9 @@ const REACTION_CLASS = {
 // The live view moves by itself, so the picture's CSS moods are off for it,
 // and for the picture that takes over if it fails (he has already moved)
 const LIVE_CLASS = " scribbles--live";
+
+// A button you can press (written out in full, as above)
+const POKE_CLASS = " scribbles--poke";
 
 // The animation of each reaction: when it ends, the reaction is over
 const REACTION_END = ["scribbles-gotit", "scribbles-cheer"];
@@ -73,6 +77,8 @@ function Scribbles({
   decorative = false,
   reaction,
   live = false,
+  onPoke,
+  hintId,
 }: {
   mood?: ScribblesMood;
   prop?: ScribblesProp;
@@ -87,6 +93,12 @@ function Scribbles({
   // Be the live 3D model where the device allows it (pages where students
   // spend time with him: at most two on a page)
   live?: boolean;
+  // Make him a button: each press calls this (the page changes the words)
+  // and plays his "catch" nod, unless a nod or cheer is still playing or
+  // the device asks for less motion
+  onPoke?: () => void;
+  // The id of the words on the page that say what pressing him does
+  hintId?: string;
 }) {
   const [playing, setPlaying] = useState(reaction);
   const motionAllowed = useMotionAllowed();
@@ -106,17 +118,30 @@ function Scribbles({
       data-held={prop === "none" ? undefined : prop}
     />
   );
+  const Root = onPoke ? "button" : "span";
+  const role = onPoke
+    ? { type: "button" as const, "aria-label": "Scribbles the pencil", "aria-describedby": hintId }
+    : { "aria-hidden": decorative || undefined, ...label };
+  const poke = () => {
+    if (!playing && motionAllowed) setPlaying("catch");
+    onPoke?.();
+  };
   return (
-    <span
-      className={MOOD_CLASS[mood] + (showLive || (live && failed) ? LIVE_CLASS : "") + (playing ? REACTION_CLASS[playing] : "")}
+    <Root
+      className={
+        MOOD_CLASS[mood] +
+        (showLive || (live && failed) ? LIVE_CLASS : "") +
+        (onPoke ? POKE_CLASS : "") +
+        (playing ? REACTION_CLASS[playing] : "")
+      }
       data-mood={mood}
       // His size, unless the page's own CSS sets a width for him
       style={{ "--scribbles-size": `${size}px` } as CSSProperties}
       onAnimationEnd={(event) => {
         if (REACTION_END.includes(event.animationName)) setPlaying(undefined);
       }}
-      aria-hidden={decorative || undefined}
-      {...label}
+      onClick={onPoke && poke}
+      {...role}
     >
       <span className="scribbles__body">
         {showLive ? (
@@ -132,7 +157,7 @@ function Scribbles({
           <path className="scribbles__spark" d="M184 84 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z" fill="#ff9fb0" />
         </svg>
       )}
-    </span>
+    </Root>
   );
 }
 

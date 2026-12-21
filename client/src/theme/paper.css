@@ -871,6 +871,21 @@ summary,
   box-shadow: 4px 5px 0 var(--paper-edge);
 }
 
+/* "Press him for a tip.": the small line by a Scribbles you can press */
+.paper-poke-hint {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* The tip a press adds, under what he was already saying */
+.paper-bubble__tip {
+  display: block;
+  margin-top: 6px;
+  font-weight: 700;
+}
+
 .paper-bubble::before {
   content: "";
   position: absolute;
@@ -1264,6 +1279,19 @@ summary,
   display: none;
 }
 
+/* He can be pressed (on a wide screen), though the rest of the box can't */
+.paper-welcome__scribbles .scribbles--poke {
+  pointer-events: auto;
+}
+
+.paper-welcome__say p {
+  margin: 0;
+}
+
+.paper-welcome__say .paper-poke-hint {
+  margin-top: 4px;
+}
+
 /* More examples: dots on a phone, photo buttons on wider screens */
 .paper-welcome__picker {
   display: flex;
@@ -1617,11 +1645,42 @@ summary,
   right: -10px;
   top: 84px;
   pointer-events: none;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .paper-today__scribbles .scribbles {
   width: 76px;
   height: auto;
+}
+
+/* He can be pressed for a tip. The tip and "Press him for a tip." sit in
+   a bubble to his left, over the photo, which is only scenery */
+.paper-today__scribbles .scribbles--poke {
+  pointer-events: auto;
+}
+
+.paper-today__talk {
+  max-width: 200px;
+  padding: 8px 12px;
+}
+
+.paper-today__say {
+  margin: 0 0 4px;
+}
+
+/* Kept on the page so the first tip is read out, but not shown till then */
+.paper-today__say:empty {
+  display: none;
+}
+
+/* The bubble's point is on its right, at him */
+.paper-today__talk::before {
+  left: auto;
+  right: -8px;
+  top: 30px;
 }
 
 .paper-today__card--finished + .paper-today__scribbles {
@@ -1783,10 +1842,12 @@ summary,
     border-radius: 170px 170px 26px 26px;
   }
 
+  /* Clear of the row under the card: he can be pressed, and must not
+     cover its buttons */
   .paper-today__scribbles {
     right: -6px;
     top: auto;
-    bottom: -64px;
+    bottom: -16px;
   }
 
   .paper-today__scribbles .scribbles {
@@ -2824,11 +2885,18 @@ summary,
   height: auto;
 }
 
-.paper-write__talk .paper-bubble {
+.paper-write__say {
   flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.paper-write__talk .paper-bubble {
   min-height: 3.6em;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
 }
 
 /* After sending: Scribbles is checking */

@@ -1,7 +1,7 @@
-import React, { type CSSProperties } from "react";
+import React, { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { useSelector } from "react-redux";
-import Scribbles from "../scribbles";
+import Scribbles, { SHOW_TIPS } from "../scribbles";
 import { JoinedLine, JoinedStamp } from "../components/GalleryJoined";
 import { useNewApprovals } from "../components/useNewApprovals";
 import PageLoading from "../components/PageLoading";
@@ -27,6 +27,8 @@ function Today() {
   // say so: a guess would show the wrong day, or "all done".
   // Scribbles' sense tip is part of the senseCoach feature (see features.ts)
   const senseCoach = useFeature("senseCoach");
+  // How many times Scribbles has been pressed for a tip (see below)
+  const [pokes, setPokes] = useState(0);
   const { loaded, retry } = useStudentData();
   // Sentences approved since the student last looked: celebrated once
   const fresh = useNewApprovals(user.id, userSentences, loaded === "ready");
@@ -68,6 +70,12 @@ function Today() {
   const tipName = SENSE_NAMES[tipSense];
   const tips = SENSE_TIPS[tipSense];
   const tip = tips[(next ?? 0) % tips.length];
+  // What Scribbles says when pressed: with the sense coach, more of the
+  // same sense's questions, starting after the one on the card; else
+  // general show tips. Nothing until the first press.
+  const pokeTips = senseCoach ? tips : SHOW_TIPS;
+  const pokeStart = senseCoach ? ((next ?? 0) % tips.length) + 1 : 0;
+  const said = pokes > 0 ? pokeTips[(pokeStart + pokes - 1) % pokeTips.length] : "";
   // Something is waiting for review: Scribbles is "checking" it
   const checking = userSentences.some((sentence) => !sentence.approved && !sentence.toRedo);
   // Newest first, each with the Tell stored with it
@@ -153,7 +161,21 @@ function Today() {
             reaction={fresh.size > 0 ? "cheer" : undefined}
             size={120}
             live
+            onPoke={today ? () => setPokes((now) => now + 1) : undefined}
+            hintId="today-poke"
           />
+          {/* Beside him: the tip once he's pressed, over "Press him for a
+              tip." Only while there's a Tell to write */}
+          {today && (
+            <div className="paper-bubble paper-today__talk">
+              <p className="paper-today__say" aria-live="polite">
+                {said}
+              </p>
+              <p className="paper-poke-hint" id="today-poke">
+                Press him for a tip.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

@@ -349,7 +349,7 @@ describe("Today", () => {
     expect(
       screen.getByText("Come back later! Once Scribbles approves it, it will appear in the Show ME gallery.")
     ).toBeInTheDocument();
-    const scribbles = screen.getByRole("img", { name: "Scribbles the pencil" });
+    const scribbles = screen.getByRole("button", { name: "Scribbles the pencil" });
     expect(scribbles).toHaveClass("scribbles--thinking");
     expect(scribbles.querySelector('[data-held="note"]')).not.toBeNull();
   });
@@ -359,7 +359,7 @@ describe("Today", () => {
     await screen.findByText("“Tell 3”");
 
     expect(screen.queryByText(/Come back later/)).not.toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Scribbles the pencil" })).toHaveClass("scribbles--idle");
+    expect(screen.getByRole("button", { name: "Scribbles the pencil" })).toHaveClass("scribbles--idle");
   });
 
   it("has no sense tip when the sense coach is off", async () => {
@@ -427,12 +427,38 @@ describe("Today", () => {
 
     await screen.findByText("You showed every sentence!");
     expect(document.querySelector(".paper-today__tip")).toBeNull();
+    // No Tell left to tip about: he can't be pressed, and says nothing
+    expect(screen.getByRole("img", { name: "Scribbles the pencil" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Scribbles the pencil" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Press him for a tip.")).not.toBeInTheDocument();
+  });
+
+  it("lets the student press Scribbles for a tip, said politely beside him", async () => {
+    renderToday();
+    const scribbles = await screen.findByRole("button", { name: "Scribbles the pencil" });
+    expect(scribbles).toHaveAccessibleDescription("Press him for a tip.");
+    const say = document.querySelector(".paper-today__say")!;
+    expect(say).toHaveAttribute("aria-live", "polite");
+    expect(say).toBeEmptyDOMElement();
+
+    // The card asks See's second question today, so he goes on from there
+    fireEvent.click(scribbles);
+    expect(say).toHaveTextContent("What is moving, and how does it move?");
+    fireEvent.click(scribbles);
+    expect(say).toHaveTextContent("What would a camera catch? Colors, shapes, tiny details!");
+  });
+
+  it("gives general show tips when pressed, with the sense coach off", async () => {
+    renderToday({ coach: false });
+    const scribbles = await screen.findByRole("button", { name: "Scribbles the pencil" });
+    fireEvent.click(scribbles);
+    expect(document.querySelector(".paper-today__say")).toHaveTextContent("Pick one thing and zoom in on it.");
   });
 
   it("brings Scribbles along", async () => {
     renderToday();
 
-    expect(await screen.findByRole("img", { name: "Scribbles the pencil" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Scribbles the pencil" })).toBeInTheDocument();
   });
 
   describe("a sentence new to the gallery", () => {
