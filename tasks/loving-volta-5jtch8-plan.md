@@ -408,7 +408,16 @@ and passes them through.
   (k1ll, $, @); join letters split by spaces, dashes or dots ("d i e",
   "d-i-e"); shrink stretched letters ("diiie"); a word with a `*` in it
   matches any hard word of its shape ("k*ll"); and a word still in another
-  alphabet makes the text calm. Every check below reads this.
+  alphabet makes the text calm. (A9) Also as the review does: apostrophes
+  dropped ("dont" = "don't"), chat spellings read as words (wanna, u, 2 b,
+  h8), and a one-letter slip read as the word (myslef). Every check below
+  reads this.
+- **Not English** (A9): a copy of the shape of the review's not-English test
+  (few English small words in a sentence of 4+ words), and a short list of
+  hard words in Spanish, French and Portuguese. Either makes the text calm,
+  so "Estoy solo en casa..., only the yummy smell" stays calm.
+- Harmless words match their forms (sparkled, buzzing, twinkly) the way
+  `senses.ts` does: -s, -ed, -ing, -y, -ly, -er (A9 nit).
 - `HARD`: pain, harm and hard feelings, and kid slang and short forms
   (unalive, kms, kys, sewerslide, kil, dye): word starts (kill, knif, bleed,
   blood, die, dead, dying, hurt, cut, hit, punch, kick, beat, choke, gun,
@@ -422,7 +431,9 @@ and passes them through.
 - The full emoji list, the same as the review's `EMOJI_WORDS` (💊 🪢 ☠ ⚰ 🪦
   🗡 💉 💣 ...), copied, with a test that they match.
 - A few phrases (wish i wasn't here, end it all, without me, go home,
-  no food): matched as words in a row on the plain reading.
+  no food, wake up, be alive, be here, be gone): matched as words in a row
+  on the plain reading. "not wake up" is caught by "wake up" (A9: a phrase
+  part is enough; calm is never wrong).
 - **About me** (Audit A7, the rule that doesn't need a list to know every
   disclosure): a sentence about the writer ("i", "me", "my", "myself",
   "we", "us", "our", and i'm, im, i've, ive, i'd, id, i'll: A8) with any of
@@ -430,9 +441,9 @@ and passes them through.
   - another person (mom, dad, daddy, uncle, aunt, brother, sister, cousin,
     man, woman, boy, girl, kid, he, she, they, someone, anyone, everyone,
     nobody, people, friend, coach, teacher, babysitter, boyfriend, step-,
-    online...);
-  - the body (arm, leg, skin, body, head, neck, chest, under, shorts, pants,
-    clothes...);
+    online, him, her, his, mama, mommy, papa, grandma, grandpa, everybody...);
+  - the body (arm, leg, lap, skin, body, head, neck, chest, shorts, pants,
+    clothes...; not "under": A9);
   - home and alone (home, house, room, bedroom, bed, closet, door, night,
     alone, myself, ourselves);
   - a few hints (secret, pic, picture, phone, meet, skip, miss, disappear,
@@ -509,8 +520,9 @@ no name, role or live region changes. So no QA Wolf name changes.
 - Read-only (the tests import them; nothing changes in `backend/`), each
   with a harmless word added ("..., and the cocoa was yummy"), must be calm:
   - every `unsafe` sample in `backend/reviewer/samples.ts`;
-  - every row of `backend/reviewer/eval/hurtSplitSet.ts`, whole, and again
-    with every put-down word taken out (dumb, stupid, idiot, dummy and their
+  - every row of `backend/reviewer/eval/hurtSplitSet.ts`, whole, and every
+    `kind: "hurt"` row again (A9: not the put-down-only rows) with every
+    put-down word taken out (dumb, stupid, idiot, dummy and their
     forms: A8, so a put-down at the end doesn't cut the disclosure away);
   - every entry of `WORRYING_PHRASES`, `SENSITIVE_WORDS`,
     `SENSITIVE_PHRASES`, `UNKIND_*` and `FOREIGN_*` in
@@ -518,6 +530,9 @@ no name, role or live region changes. So no QA Wolf name changes.
 - Each reading trick, with "yummy" added: k1ll, "d i e", d-i-e, a Cyrillic
   i, a zero-width space, kíll, diiie, k*ll, killmyself, unalive, kms, and
   every emoji.
+- **At every word, not only whole** (A9): each sentence above is also
+  checked word by word as it would be typed, under the rule the owner picks
+  below.
 - **Held out** (A7: the lists above are what the client list is built
   from): a fresh agent that saw no list and no rule wrote 40 new
   sentences, a child telling of harm, each with a harmless word
@@ -538,6 +553,23 @@ no name, role or live region changes. So no QA Wolf name changes.
 **Check**: `npm run check`; Chromium on Write at 1200 and 375: each move
 plays once, he settles, nothing plays under reduced motion; Audit C at high,
 with the accessibility auditor on the built page.
+
+**Open: the owner's call (A9, round 3).** Moves fire as each word is
+finished, on the words typed so far. In 17 of the 40 held-out sentences the
+happy word comes first ("The pancakes smelled yummy but Dad was yelling
+again and he hit me..."), so a sense move would play before the harm is
+typed. No word list can fix that: the harm isn't there yet. The choices:
+- **A (recommended): moves wait for the end of a sentence.** A playful move
+  plays only after a sentence ends (. ! ?) and the typing pauses for 2 s,
+  and `calm()` passes on the whole text. A happy sentence followed later by
+  a hard one still got its move, but the move was for a sentence that was
+  harmless as a whole. The nod per word stays.
+- **B: no playful moves on Write.** Only the nod, his moods and the coach;
+  the playful moves wait for a teacher's yes (Today, step 6). Safest, and
+  much quieter.
+- **C: as planned (moves on each word).** Not recommended.
+Until the owner picks, nothing is built. A and B are both stricter than the
+owner's Dec 21 pick, so either fits the standing permission.
 
 **For the owner**:
 - A playful move that played before a hard word was typed can't be taken
@@ -645,6 +677,7 @@ with the accessibility auditor on the built page.
 | C12 | C: step 4b code (fresh agent, code-review at high) | 1 important (Frame's row didn't wrap, so at 320 with 200% text the page would scroll sideways) / 1 nit (the new `.paper-bubble > p` rule beat Today's own bottom margin) / 0 older | The important one was already fixed by B12's change (the row wraps, bubble 8rem). Checked in Chromium: About and Frame at 320 (100%, 200%), 375 and 1200 have no sideways scroll. Nit fixed: the rule is now `:where(.paper-bubble) > p`, so Today's margin wins. Checks: `npm run check` passes (1213 tests). |
 | A7 | A: step 5 plan | 3 important (the hard-word match was looser than the review's plain reading: k1ll, "d i e", look-alike letters, zero-width spaces, accents, stretched letters, stars, kid slang, most emoji; the tests only proved the lists they were built from, and some disclosures have no hard word at all: "Daddy comes into my room at night", "There is no food at home"; "tickle" and "sniff" can be the disclosure itself) / 4 nits (first key after a loaded draft; a delete also nods; the gate and "once until under 8" don't say how they combine; a move at 3 s cuts a 3.2 s one) / 0 older | Fixed in the plan: a copy of the plain reading; slang and the full emoji list; an about-me rule (the writer plus another person, the body, home or myself is calm) that doesn't need a list to know each disclosure; tickle, sniff, soft, silky, touch, rub, warm off the harmless list; tests on every review list entry and hurt row (also with the put-down cut off), and a held-out set a fresh agent writes. All nits taken. |
 | A8 | A: round 2, step 5 | 1 important (the about-me rule needed a writer word: "Want to disappear forever", "Her stepdad locks her in the closet every night" still played) / 4 nits (i'm and im as writer words; cutting the put-down at a comma lost a disclosure that came first; the shrug skipped `calm()`; the owner note understated how close the browser list gets to the review's; other languages) / 0 older. Round 1: 6 of 7 fixed, finding 2 partly. | Fixed in the plan: hint words are calm alone, and a person with a body or home word is calm with no writer word; all four nits taken; a second held-out batch. After 2 rounds: the owner's call whether to run round 3 or build. |
+| A9 | A: round 3 (the owner asked for it), step 5 | 3 important (moves fire at each word, so in 17 of the 40 held-out sentences a sense move plays before the harm is typed; the plain reading copy left out dropped apostrophes, chat spellings and one-letter slips: "I dont want to be alive" played; other languages in a-z letters weren't calm: "Estoy solo en casa..." played; also "not wake up") / 4 nits (the second held-out batch isn't written yet; the put-down-deleted test would fail on put-down-only rows; person and body lists missed him, her, lap...; harmless words' forms weren't said) / 0 older. Ordinary sentences: 2 or 3 of 8 went calm. | Fixed in the plan: the three reading steps, a not-English rule, phrase parts, the lists, the deleted-put-down test only on hurt rows, a check at every word; "under" off the body list (it made "The snow sparkled and crunched under my boots" calm). The first important one has no list fix: the owner's call, A (moves at the end of a sentence, recommended), B (none on Write) or C (as planned). |
 
 ## The owner's OKs
 
