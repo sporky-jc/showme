@@ -301,19 +301,28 @@ nod, and the same rules (one pressable Scribbles per page, a visible
 "Press him for a tip.", one polite live region for his words, fixed lines
 only, nothing a student wrote said back).
 
-**Where he can be pressed, and where his words go:**
-- **Gallery (top):** his bubble becomes `aria-live="polite"`. It starts
-  with today's line ("Look what everyone made!", or "I taped yours up,
-  {first name}!" when the kid's own sentence is up), then each press moves
-  through `GALLERY_LINES`. The visitor invite's Scribbles further down
-  stays decorative.
-- **About ("How it works"):** his bubble becomes polite. It starts with
-  today's line (which depends on the senseCoach feature), then cycles
+**Where he can be pressed, and where his words go** (after Audit A):
+- **The same shape on all three pages.** His bubble is a `<div>`. It
+  holds the page's own first line as plain text (not live), then one
+  polite tip line (`aria-live="polite"`), empty until the first press and
+  taking no room while empty, then the visible "Press him for a tip."
+  Only the tip line speaks, so a first line that changes by itself is
+  never read out. A tip stays put if the first line changes.
+- **Gallery (top):** first line as today ("Look what everyone made!", or
+  "I taped yours up, {first name}!"). Presses cycle `GALLERY_LINES`.
+  Pressable only when the gallery has loaded and has sentences
+  (`!loading && sentences.length > 0`); otherwise he stays decorative and
+  there is no hint. The visitor invite's Scribbles stays decorative.
+- **About ("How it works"):** the first line becomes "This is how it
+  works!" for everyone. Today's lines ("Stuck? Tap a sense…" points at
+  sense buttons this page doesn't have; "Write your sentence…" has nothing
+  to write on) were already off (Audit A, older). Presses cycle
   `ABOUT_LINES`.
-- **Frame:** he has no bubble there today. A small bubble is added beside
-  him, empty until the first press (as on Today), polite, cycling
-  `FRAME_LINES`. On Frame he is an image named "Scribbles the pencil"
-  today, so his role changes from img to button (the QA Wolf name change).
+- **Frame:** a bubble is added with no first line: the tip line and the
+  hint. Scribbles and his bubble move after the heading block, so Tab and
+  a screen reader reach "Pick a frame" first. Checked at 320 and 375. He
+  is an image named "Scribbles the pencil" on Frame today, so there he
+  goes from img to button.
 
 **Where he stays as he is (decided, with why):**
 - **My page:** one Scribbles per sentence that has a teacher's tip. That
@@ -330,22 +339,40 @@ only, nothing a student wrote said back).
 - Gallery: "Every one of these started as a plain Tell.", "Read one
   slowly. Can you see it?", "Find one with a sound in it."
 - About: "A Tell says it. A Show helps you see it.", "Tiny details make
-  big pictures.", "Use your senses: see, hear, touch, smell, taste."
-- Frame: "Pick a color that goes with your picture.", "Bright frames
-  pop. Soft frames are calm.", "You can pick a new frame later." (True:
-  Frame shows the saved frame and lets the kid choose another.)
+  big pictures.", "Name one thing you can see or hear."
+- Frame: "Pick a color that goes with your picture.", "Try each one and
+  see which you like.", "You can pick a new frame later." (True: Frame
+  shows the saved frame and lets the kid choose another. All four frames
+  are bright, so no line calls one soft.)
 
 **Tests first:**
-- Gallery, About, Frame: the button's name and description, the bubble is
-  polite and cycles (and wraps), the first line is unchanged.
-- Frame: pressing him never saves a frame (no request is sent).
-- The tests that find him as an image on Frame move to the button; each
+- Gallery, About, Frame: the button's name and description; the tip line
+  is polite, empty at first, cycles and wraps; the first line is not in
+  the live region.
+- Gallery: no button and no hint while loading or with no sentences; a
+  tip stays when "I taped yours up" appears.
+- Frame: pressing him never saves a frame (no request is sent); Scribbles
+  comes after the h1.
+- Rewritten: `Collection.test.tsx` (about line 249, "his speech bubble
+  says it": he becomes a button) and `About.test.tsx` (the lines that look
+  for the old first lines). `Frame.test.tsx` never looks for him. Each
   rewritten line is listed in the PR.
 - `tips.test.ts`: the new lines are short and stay off the body and
   feelings.
 
-**Also in this PR:** round 3's 18px gap on Today's phone layout (already
-committed on the branch).
+**QA Wolf:** on Gallery and About he becomes a new button named
+"Scribbles the pencil" (he was hidden); on Frame he goes from img to
+button. About's first line changes. All listed in the PR.
+
+**Look at:** the Gallery bubble's growth on a press at 576px and wider
+(add a min-height if it shoves the Order toggle about too much).
+
+**For the owner (older):** on an empty gallery, the first line "Look what
+everyone made!" is already off.
+
+**Also in this PR:** a carried-over audit fix: 4a round 3's 18px gap on
+Today's phone layout (committed on the branch; it couldn't be pushed to
+#544 in QA Wolf's quiet hours). The PR says so.
 
 ## What changes (once an option is picked)
 
@@ -430,6 +457,7 @@ committed on the branch).
 | C9 | C: step 4a, high | 2 important (the same two as B10) / 3 nits (a sense button left Write's general tip under its question; QA Wolf: Write and wide Welcome also gain the button and "Press him for a tip."; Welcome's resize listener needs `addEventListener` on matchMedia, missing before Safari 14, which fails safe) / 0 older | Both important were already fixed for B10. A sense button now clears the tip (tested). The names go in the PR. Old Safari accepted. |
 | B11/C10 | B and C: round 2, step 4a fixes (one fresh agent) | 1 important (with phone text one step bigger, 125%, the longest Today tip still covered "Your next Tell": the photo has a fixed height) / 2 nits (Write's test didn't check that a new sense question shows; at the photo's top the bubble's corner stood off the arch) / 0 older | Fixed: on a phone, Scribbles and his bubble now sit in the page's flow under the card (a new `.paper-today__hero` box holds the card and him; on a wide screen he's placed against it as before). Checked in Chromium at 320 (100%, 150%), 375 (100%, 125%), 700, 800 and 1200, and the "All done" card: covers nothing, no sideways scroll. `bigText.test.ts`'s rule for his old phone spot was rewritten for the new one. The test nit is fixed; the corner nit is gone with the move. Not audited again: after 2 rounds it's the owner's call. |
 | C11 | C: round 3 (the owner asked for it), step 4a's phone fix | 0 important / 2 nits (on a phone the bubble's top touched the card's tilted coral backing; each press resizes the bubble and moves My sentences, harmless) / 0 older | Wide screens are pixel-identical to before the fix; phones at 320–767 and 100–150% text cover nothing; reading and tab order match what's seen. First nit fixed (18px gap). Second left as is. Noted in the PR: on a phone he's no longer on the first screen. |
+| A5 | A: step 4b plan (self-check form: the agent couldn't start a second reviewer) | 2 important (Gallery's first line changes by itself, so a polite bubble would speak with no press; two lines false for some: no frame is "soft", and gallery lines on an empty gallery) / 6 nits (the test list; Frame's reading order and hint; the Gallery bubble's growth; QA Wolf names on all three pages; About's senses line; the carried-over 18px gap) / 2 older (About's first line points at sense buttons that aren't there; "Look what everyone made!" on an empty gallery) | Fixed in the plan: only a separate tip line is live; Gallery is pressable only with sentences; the Frame line is replaced. All nits taken. About's first line is fixed in 4b; the empty-gallery line goes to the owner. |
 
 ## The owner's OKs
 
