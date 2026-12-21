@@ -294,6 +294,59 @@ once):
 - On Welcome and Write he is decorative (no role) today, so there he is a
   new button. On Today he goes from image to button.
 
+## Step 4b in detail (Dec 21, Claude's recommended answers)
+
+4a (#544) is merged. 4b uses the same `onPoke` and `hintId`, the same calm
+nod, and the same rules (one pressable Scribbles per page, a visible
+"Press him for a tip.", one polite live region for his words, fixed lines
+only, nothing a student wrote said back).
+
+**Where he can be pressed, and where his words go:**
+- **Gallery (top):** his bubble becomes `aria-live="polite"`. It starts
+  with today's line ("Look what everyone made!", or "I taped yours up,
+  {first name}!" when the kid's own sentence is up), then each press moves
+  through `GALLERY_LINES`. The visitor invite's Scribbles further down
+  stays decorative.
+- **About ("How it works"):** his bubble becomes polite. It starts with
+  today's line (which depends on the senseCoach feature), then cycles
+  `ABOUT_LINES`.
+- **Frame:** he has no bubble there today. A small bubble is added beside
+  him, empty until the first press (as on Today), polite, cycling
+  `FRAME_LINES`. On Frame he is an image named "Scribbles the pencil"
+  today, so his role changes from img to button (the QA Wolf name change).
+
+**Where he stays as he is (decided, with why):**
+- **My page:** one Scribbles per sentence that has a teacher's tip. That
+  would be many buttons with the same name, and his words there are the
+  teacher's decision, which a press must never replace. Not pressable.
+- **Refresher:** a short lesson with a quiz in a dialog. A tip there would
+  compete with the right/wrong status that already speaks, or give an
+  answer away, and on a phone he hides while a film plays. Not pressable.
+- Sign-in pages, AreYou, the teacher's pages (Admin, NoteBody) and the
+  gallery invite: out of scope, unchanged.
+
+**The lines** (`client/src/scribbles/tips.ts`, checked by
+`wording.test.ts`; none about the body or feelings):
+- Gallery: "Every one of these started as a plain Tell.", "Read one
+  slowly. Can you see it?", "Find one with a sound in it."
+- About: "A Tell says it. A Show helps you see it.", "Tiny details make
+  big pictures.", "Use your senses: see, hear, touch, smell, taste."
+- Frame: "Pick a color that goes with your picture.", "Bright frames
+  pop. Soft frames are calm.", "You can pick a new frame later." (True:
+  Frame shows the saved frame and lets the kid choose another.)
+
+**Tests first:**
+- Gallery, About, Frame: the button's name and description, the bubble is
+  polite and cycles (and wraps), the first line is unchanged.
+- Frame: pressing him never saves a frame (no request is sent).
+- The tests that find him as an image on Frame move to the button; each
+  rewritten line is listed in the PR.
+- `tips.test.ts`: the new lines are short and stay off the body and
+  feelings.
+
+**Also in this PR:** round 3's 18px gap on Today's phone layout (already
+committed on the branch).
+
 ## What changes (once an option is picked)
 
 - `client/src/components/Scribbles.tsx`: the picture by default; the live
