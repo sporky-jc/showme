@@ -51,8 +51,8 @@ for (const scale of [1, 2]) {
       }, [mood, prop]);
       await page.waitForTimeout(150);
       // The canvas must draw every pixel of the picture, not stretch a smaller one
-      const drawn = await page.evaluate(() => document.querySelector("canvas").width);
-      if (drawn !== WIDTH * scale) throw new Error(`canvas drew ${drawn}px wide, not ${WIDTH * scale}px`);
+      const [w, h] = await page.evaluate(() => [document.querySelector("canvas").width, document.querySelector("canvas").height]);
+      if (w !== WIDTH * scale || h !== HEIGHT * scale) throw new Error(`canvas drew ${w}x${h}, not ${WIDTH * scale}x${HEIGHT * scale}`);
       const png = await page.locator("canvas").screenshot({ omitBackground: true });
       // Turn the PNG into WebP in the page, so no image tool is needed
       const webp = await page.evaluate(async (b64) => {
