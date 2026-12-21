@@ -521,7 +521,9 @@ export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisi
 // for an undo), and answers with the list as it is after it. Each is a
 // recent decision, with the words that worried a helper when the kid has
 // changed them since (shown under "Before ... changed it", as in the queue).
-export const ToLookAt = RecentDecision.extend({ earlierShows: z.array(z.string()).optional() });
+// worriedNow: a helper also worried about the words shown now (only with
+// earlierShows; tasks/claude-look-note-plan.md)
+export const ToLookAt = RecentDecision.extend({ earlierShows: z.array(z.string()).optional(), worriedNow: z.boolean().optional() });
 export const Looks = z.array(ToLookAt);
 export const SEEN_STALE = "This sentence changed or someone already looked at it. Here is the latest list.";
 export const SeenBody = z.object({
