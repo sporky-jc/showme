@@ -119,6 +119,7 @@ describe("Scribbles' motion", () => {
 
   it("fills the width his page gives him", () => {
     expect(css).toMatch(/\.scribbles \{[^}]*width: var\(--scribbles-size/);
+    expect(css).toMatch(/\.scribbles \{[^}]*flex: none;/);
     expect(css).toMatch(/\.scribbles__body img \{[^}]*width: 100%;[^}]*height: auto;/);
   });
 

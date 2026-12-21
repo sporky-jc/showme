@@ -4535,9 +4535,8 @@ summary,
     height: 80px;
   }
 
-  .paper-signin__scribbles > * {
-    transform: scale(0.69);
-    transform-origin: top left;
+  .paper-signin__scribbles .scribbles {
+    width: 62px;
   }
 
   .paper-signin h2 {

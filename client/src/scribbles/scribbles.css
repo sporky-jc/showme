@@ -8,6 +8,7 @@
 .scribbles {
   display: inline-block;
   position: relative;
+  flex: none; /* a flex row never squeezes him */
   width: var(--scribbles-size, 96px);
   line-height: 0;
   forced-color-adjust: none;
