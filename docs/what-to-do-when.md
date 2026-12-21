@@ -15,6 +15,11 @@ Before real kids, also read `tasks/claude-before-real-kids-plan.md`.
    for your approval. Approve it.
 5. When it's done, try production by hand: sign in, write a sentence,
    approve it as a teacher, see it in the Gallery.
+6. Open `/api/health` on the production site: it should say
+   `{"database":"ok"}`.
+7. If production's worker is set up on the VM, update it (three commands,
+   `worker/README.md`, "Production's worker"). Until then it waits and
+   reads nothing.
 
 More: the comments at the top of `.github/workflows/promote-production.yml`.
 
@@ -27,7 +32,8 @@ More: the comments at the top of `.github/workflows/promote-production.yml`.
    it too.
 3. If QA Wolf never tested that commit, tick **skip-qawolf-check**
    (emergency only).
-4. Approve it, then try production by hand as above.
+4. Approve it, then try production by hand as above, and update
+   production's worker the same way.
 
 The database is not rolled back. If the promote changed data, restore the
 snapshot you took first (see "Backups").
@@ -53,16 +59,21 @@ What you'll see: the "review line stuck" alert, or sentences waiting longer
 than usual. Teachers can still decide every sentence by hand.
 
 1. On the VM: `systemctl status scribbles-worker` and
-   `journalctl -u scribbles-worker -n 50`.
+   `journalctl -u scribbles-worker -n 50`. For production's worker, use
+   `scribbles-worker-production` in both.
 2. The error names are explained in `worker/README.md` ("Check on it").
-3. Restart it: `sudo systemctl restart scribbles-worker`.
+   Production's worker also says `version-mismatch` when it hasn't been
+   updated after a promote: update it as in the README.
+3. Restart it: `sudo systemctl restart scribbles-worker` (or
+   `scribbles-worker-production`).
 4. If the VM itself is down, start it again from its cloud console.
    Sentences the worker was reading are handed out again after 15 minutes.
 
 ## …the database is down
 
-What you'll see: the site shows errors or can't load sentences; the server
-logs show database connection errors.
+What you'll see: the "database down" or uptime alarm
+(`docs/production-alarms.md`), the site shows errors or can't load
+sentences, and `/api/health` on the site says `{"database":"down"}`.
 
 1. Open the database's own console (MongoDB Atlas) and look at its status
    and alerts.
@@ -71,6 +82,8 @@ logs show database connection errors.
 3. If the database was changed or lost data, restore a backup (below).
 4. Tell teachers the site is down for now. Kids' saved sentences are in the
    database, so they come back with it.
+5. When it's back, `/api/health` says `{"database":"ok"}` again (it can
+   take up to 10 seconds to notice).
 
 ## Backups
 
@@ -95,6 +108,7 @@ and once a term after that.
 | Promote and roll back | GitHub → Actions → Promote to production |
 | Production's settings | GitHub → Settings → Environments → production; Secrets and variables |
 | Scribbles' switches | Teacher page (Pause), Owner settings (Stop deciding) |
-| The worker | The VM; `worker/README.md` |
-| Alerts | Google Cloud Monitoring; `docs/scribbles-watch-alerts.md` (staging today) |
+| The workers | The VM: `scribbles-worker` (staging), `scribbles-worker-production`; `worker/README.md` |
+| Is the database answering? | `/api/health` on the site |
+| Alerts | Google Cloud Monitoring; `docs/production-alarms.md`, `docs/scribbles-watch-alerts.md` |
 | The database | MongoDB Atlas |
