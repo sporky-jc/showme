@@ -234,7 +234,9 @@ Two pull requests, one small change each:
   He is never remounted with a new `key`, which on a live page would start
   a new WebGL context on every press.
 - **Reduced motion.** No nod, and no reaction is set, so nothing waits for
-  an animation that never ends. The words still change.
+  an animation that never ends. The words still change. (Today's mount
+  "cheer" never ends under reduced motion either; harmless, since a poke
+  sets nothing there.)
 
 **Where the words go** (one live region each, already on the page or added
 once):
@@ -258,6 +260,16 @@ once):
     is sent or saved.
   - The sent screen (live, with its "catch") has no bubble, so he isn't
     pokeable there.
+- The strings, in `client/src/scribbles/tips.ts`:
+  - Welcome: "Tap Show and watch the words come alive!", "Telling says
+    it. Showing helps you see it.", "Pick another example below and try
+    again!"
+  - General show tips: "Pick one thing and zoom in on it.", "Where are
+    you? Name one thing you can see there.", "What color or shape is it?",
+    "Add a sound. What can you hear?", "Swap a plain word like “went” for
+    a stronger one."
+  - A test keeps body and feelings words (feel, body, skin, hurt, pain,
+    heart, cry, tears, sad, scared and the like) out of the general tips.
 - Every tip is a fixed, harmless string. Nothing from the student's text
   is echoed. The general show tips are about seeing, hearing, places and
   strong verbs, never the body or feelings.
@@ -274,7 +286,7 @@ once):
 - Welcome: the bubble cycles.
 - Today: the bubble appears and cycles.
 - Write: the tip line is added and never replaces a note, typing clears
-  it, a sense tip advances, nothing is sent.
+  it, the sense buttons' own tip is left alone, nothing is sent.
 - Tests that find him as an image on these pages move to the button:
   `Today.test.tsx` (352, 362, 435), `Welcome.test.tsx` (344–348), and
   where they test poking, `Scribbles.test.tsx` and `ScribblesLive.test.tsx`.
@@ -360,6 +372,7 @@ once):
 | B9 | B: round 2, step 3 fixes | 0 important / 0 nits / 0 older | Measured in Chromium: 4.3–4.4 s of motion at load and after a send, about 5.0 s in all when he finishes a move after a hidden tab or a scroll, none under reduced motion, a still picture after a fallback. |
 | C8 | C: round 3 (the owner asked for it), step 3 | 1 important (a hidden tab holds back the frame already asked for, so `wake()` saw him still running and never resumed: a mood change made while the tab was hidden never showed) / 2 nits (the comment said a change plays from its start, but a poke or short act made while away is over; a change made while he is already still, which no page can do today) / 0 older | Fixed: the resume step moved from `wake()` into the loop, only after a gap of more than 1 s, so a move that simply reaches its end still settles. Comment corrected. Checked in Chromium with a simulated hidden tab (frames held back, as browsers do): old code 0 frames and the old face; new code the new face, 5.0 s of motion, then still. |
 | A3 | A: step 4 in detail | 2 important (a poke on Write would ask a sense question about the body or feelings on a painful sentence before step 5's hard-word check; replaying the nod with a new `key` remounts the live view, a new WebGL context per press, and under reduced motion a reaction never ends and blocks later nods) / 7 nits (stale `role="img"` lines; not one role change, as Welcome and Write are decorative now; the sent screen; which sense on Write; Today's first poke repeating the card's tip; forced colors on the button; 4b thin) / 2 older (`coachFor` shows an asked sense tip before the Tell-word note; Write has other live regions) | Both fixed in the plan: Write's poke gives only general show tips; the nod replays inside the component, not under reduced motion, not over a cheer. Nits taken (Write's sense question dropped, so "which sense" is moot). Older: for the owner; the poke doesn't touch the sense tip, so it doesn't make the first one worse. |
+| A4 | A: round 2, step 4 | 1 important (the tests-first line still said a poke advances a sense tip on Write, which would bring the body and feelings questions back) / 2 nits (the general tips weren't listed, and nothing tested their topic; Today's mount cheer never ends under reduced motion, harmless) / 0 older | Fixed: the test line now says the sense buttons' own tip is left alone. The strings are listed in the plan, and a test keeps body and feelings words out of the general tips. The reduced-motion note is added. |
 
 ## The owner's OKs
 
