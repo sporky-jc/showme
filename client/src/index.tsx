@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { flushSync } from "react-dom";
 import App from "../src/components/App";
 // Bootstrap's reset only (Reboot: box sizes, margins, fonts), which every
 // page is laid out on; the rest of Bootstrap isn't used any more
@@ -11,6 +12,8 @@ import { configureStore } from "@reduxjs/toolkit";
 import reducers from "./reducers";
 import { setupInterceptors } from "./api/interceptors";
 import { forgetOwnSentencesOnSignOut } from "./api";
+import { askOnReturn } from "./gate";
+import { fetchUser } from "./actions/user";
 import { PersistGate } from "redux-persist/integration/react";
 import {
   persistStore,
@@ -47,6 +50,8 @@ const store = configureStore({
 setupInterceptors(store);
 // A student's own sentences index.html asked for go when they sign out
 forgetOwnSentencesOnSignOut(store);
+// "Are you ...?" again when a kept page comes back (gate.ts)
+askOnReturn(store, () => void store.dispatch(fetchUser()), flushSync);
 
 // Pages are downloaded on demand (see NavbarComp). After a new deploy, a tab
 // that was opened earlier may ask for an old page file that no longer exists.

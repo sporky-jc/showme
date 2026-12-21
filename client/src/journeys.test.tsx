@@ -187,6 +187,9 @@ describe("pages that need a login", () => {
       },
     });
 
+    // A student this tab didn't just sign in is asked who they are first
+    await userEvent.click(await screen.findByRole("button", { name: "I'm Test" }));
+
     await waitFor(() => expect(where()).toBe("/"));
     expect(screen.queryByText("Needs your eyes")).not.toBeInTheDocument();
   });
@@ -230,6 +233,8 @@ describe("a student writing a sentence", () => {
         return { status: 200, data: tells };
       },
     });
+    // A student this tab didn't just sign in is asked who they are first
+    await user.click(await screen.findByRole("button", { name: "I'm Test" }));
     // Nothing to write in until the list is here: no box, no button
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 

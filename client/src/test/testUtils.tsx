@@ -28,7 +28,13 @@ export const renderWithApp = (
     route = "/",
   }: { state?: Partial<RootState>; respond?: Respond; route?: string } = {}
 ) => {
-  const store = configureStore({ reducer: reducers, preloadedState: state });
+  // A student the test starts signed in as has already said "I'm ..."
+  // (gate.ts), unless the test's session says who was let in
+  const user = state.user ?? {};
+  const session = state.session && "letIn" in state.session
+    ? state.session
+    : { checked: false, featuresAnswered: false, ...state.session, letIn: user.id };
+  const store = configureStore({ reducer: reducers, preloadedState: { ...state, session } });
   API.defaults.adapter = fakeNetwork(respond);
   // A wrapper (rather than wrapping `ui` directly) stays in place when a test
   // calls rerender() with new props.
