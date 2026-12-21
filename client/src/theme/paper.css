@@ -4302,6 +4302,7 @@ summary,
 
 .paper-about__scribbles {
   display: flex;
+  flex-wrap: wrap; /* big text on a small phone: the bubble goes under him */
   align-items: center;
   gap: 14px;
 }
@@ -4693,12 +4694,19 @@ summary,
 /* Scribbles and his bubble, after the heading */
 .paper-frame__talk {
   display: flex;
+  flex-wrap: wrap; /* big text on a small phone: the bubble goes under him */
   align-items: center;
   gap: 14px;
 }
 
 .paper-frame__talk .scribbles {
   flex: none;
+}
+
+/* Beside him while it has room (8rem grows with the text size) */
+.paper-frame__talk .paper-bubble,
+.paper-about__scribbles .paper-bubble {
+  flex: 1 1 8rem;
 }
 
 .paper-frame__top h1 {
