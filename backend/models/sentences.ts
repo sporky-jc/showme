@@ -125,13 +125,28 @@ const sentenceSchema = new mongoose.Schema({
   // in, with those words, and Scribbles never decides it by himself
   // (reviewer/apply.ts). Added to by each edit of worrying words
   // (reviewer/worryMark.ts), and cleared only by a teacher's decision
-  // (models/sentenceWrites.ts). Never read by default (select: false), and
+  // (models/sentenceWrites.ts), which keeps it in seenMark below. Never read by default (select: false), and
   // only the Teacher page's queue sends the words: never the kid, the
   // gallery or another kid. kind "look" (PR 3) is other: Scribbles sets it
   // as he decides a worry the hosted model cleared (reviewer/apply.ts), it
   // never stops him deciding, and a teacher's decision clears it too. An
   // edit of worrying words turns it into a worry mark, keeping its time.
   teacherMark: {
+    type: new mongoose.Schema(
+      { kind: { type: String, enum: ["worry", "look"], required: true }, words: { type: [String], default: undefined }, at: { type: Date, required: true } },
+      { _id: false }
+    ),
+    default: undefined,
+    select: false,
+  },
+  // A teacher's decision keeps the mark it cleared here
+  // (tasks/claude-undo-worry-and-race-plan.md), so taking the decision back
+  // (routes.ts, undoDecision) puts it back as it was. Only a sentence a
+  // teacher decided holds one: the decision moves teacherMark here, Undo
+  // moves it back, and new words drop it (models/sentenceWrites.ts). It is
+  // never read as a mark, and never sent anywhere. (A teacher's decision
+  // can't come while a mark is here, so Undo never moves it onto one.)
+  seenMark: {
     type: new mongoose.Schema(
       { kind: { type: String, enum: ["worry", "look"], required: true }, words: { type: [String], default: undefined }, at: { type: Date, required: true } },
       { _id: false }

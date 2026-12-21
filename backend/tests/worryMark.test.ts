@@ -231,3 +231,149 @@ describe("Scribbles and a sentence with a worry mark", () => {
     expect(await Sentence.findById(sentence._id).lean()).toMatchObject({ approved: false });
   });
 });
+
+// tasks/claude-undo-worry-and-race-plan.md: taking a teacher's decision
+// back puts the mark back, as it was, and a second tab's save can't slip
+// worrying words past the mark.
+const CALM = "The wind howled like a wolf.";
+const decide = (admin: { id: string }, status: "approve" | "redo", sentence: { _id: unknown; createdAt: Date }) =>
+  request(app).patch("/Admin").set("Cookie", sessionCookie(admin)).send({ status, sentence: asReviewed(sentence) });
+const takeBack = (admin: { id: string }, status: "approve" | "redo", sentence: { _id: unknown; createdAt: Date }) =>
+  request(app).patch("/Admin/undo").set("Cookie", sessionCookie(admin)).send({ status, sentence: asReviewed(sentence) });
+const waitingNow = (id: unknown) => Sentence.findById(id).orFail();
+
+describe("taking a decision back keeps the worry mark", () => {
+  it.each(["approve", "redo"] as const)("after %s, the sentence waits in Check in again, with the earlier words", async (status) => {
+    const admin = await createAdmin();
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: WORRYING });
+    expect((await edit(kid, sentence.title, NOW)).status).toBe(201);
+    const before = await markOf(sentence._id);
+    expect((await decide(admin, status, await waitingNow(sentence._id))).status).toBe(201);
+    expect(await markOf(sentence._id)).toBeUndefined();
+    expect(await countsFor(admin)).toEqual({ checkIn: 0, waiting: 0 });
+
+    expect((await takeBack(admin, status, await waitingNow(sentence._id))).status).toBe(201);
+    expect(await markOf(sentence._id)).toEqual(before);
+    const card = (await queueFor(admin)).get(String(sentence._id))!;
+    expect(card).toMatchObject({ show: NOW, earlierShows: [WORRYING] });
+    expect(card.suggestion).toMatchObject({ verdict: "unsure", reasons: ["worrying", "words-changed"] });
+    expect(await countsFor(admin)).toEqual({ checkIn: 1, waiting: 1 });
+  });
+
+  it("a decision on a sentence with no mark, taken back, has none", async () => {
+    const admin = await createAdmin();
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: NOW });
+    expect((await decide(admin, "approve", sentence)).status).toBe(201);
+    expect((await takeBack(admin, "approve", await waitingNow(sentence._id))).status).toBe(201);
+    expect(await markOf(sentence._id)).toBeUndefined();
+  });
+
+  it("an older decision's mark never comes back on later words", async () => {
+    const admin = await createAdmin();
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: WORRYING });
+    expect((await edit(kid, sentence.title, NOW)).status).toBe(201);
+    expect((await decide(admin, "approve", await waitingNow(sentence._id))).status).toBe(201);
+    // New words: the teacher saw the ones before, so no mark
+    expect((await edit(kid, sentence.title, CALM)).status).toBe(201);
+    expect((await decide(admin, "approve", await waitingNow(sentence._id))).status).toBe(201);
+    expect((await takeBack(admin, "approve", await waitingNow(sentence._id))).status).toBe(201);
+    expect(await markOf(sentence._id)).toBeUndefined();
+  });
+
+  it("a \"have a look\" mark comes back too, and isn't in the look list while it waits", async () => {
+    const admin = await createAdmin();
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: CALM });
+    expect(await saveDecision(sentence, "approve", null, "scribbles", { look: true })).toBe(true);
+    const look = await markOf(sentence._id);
+    expect(look).toMatchObject({ kind: "look", words: [CALM] });
+    expect((await takeBack(admin, "approve", await waitingNow(sentence._id))).status).toBe(201);
+    expect((await decide(admin, "redo", await waitingNow(sentence._id))).status).toBe(201);
+    expect(await markOf(sentence._id)).toBeUndefined();
+    expect((await takeBack(admin, "redo", await waitingNow(sentence._id))).status).toBe(201);
+    expect(await markOf(sentence._id)).toEqual(look);
+    const looks = await request(app).get("/Admin/looks").set("Cookie", sessionCookie(admin));
+    expect(looks.status).toBe(200);
+    expect(JSON.stringify(looks.body)).not.toContain(String(sentence._id));
+  });
+
+  it("the earlier words a decision keeps are never sent anywhere, and never count as a mark", async () => {
+    const admin = await createAdmin();
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: WORRYING });
+    expect((await edit(kid, sentence.title, NOW)).status).toBe(201);
+    expect((await decide(admin, "approve", await waitingNow(sentence._id))).status).toBe(201);
+    const kept = await Sentence.findById(sentence._id).select("+seenMark").lean<{ seenMark?: unknown }>().orFail();
+    expect(kept.seenMark).toMatchObject({ kind: "worry", words: [WORRYING] });
+
+    const reads = [
+      await request(app).get("/MyPage").set("Cookie", sessionCookie(kid)),
+      await request(app).get("/Collections"),
+      await request(app).get("/Admin/decisions").set("Cookie", sessionCookie(admin)),
+      await request(app).get("/Admin/looks").set("Cookie", sessionCookie(admin)),
+      await request(app).get("/Admin").set("Cookie", sessionCookie(admin)),
+    ];
+    for (const res of reads) {
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(res.body)).not.toContain("Nobody would miss me");
+      expect(JSON.stringify(res.body)).not.toContain("seenMark");
+    }
+    expect(JSON.stringify(reads[1].body)).toContain(NOW);
+    expect(await countsFor(admin)).toEqual({ checkIn: 0, waiting: 0 });
+  });
+});
+
+describe("a second tab's save", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  // Runs `between` once, just before the save's first write
+  const raceWith = (between: () => Promise<unknown>) => {
+    const real = Sentence.findOneAndUpdate.bind(Sentence);
+    let raced = false;
+    return vi.spyOn(Sentence, "findOneAndUpdate").mockImplementation(((...args: Parameters<typeof Sentence.findOneAndUpdate>) => {
+      if (raced) return real(...args);
+      raced = true;
+      return between().then(() => real(...args));
+    }) as unknown as typeof Sentence.findOneAndUpdate);
+  };
+
+  it("can't overwrite worrying words written after the read without marking them", async () => {
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: CALM });
+    raceWith(() => Sentence.collection.updateOne({ _id: sentence._id }, { $set: { show: HITS } }));
+    expect((await edit(kid, sentence.title, NOW)).status).toBe(201);
+    expect(await Sentence.findById(sentence._id).lean()).toMatchObject({ show: NOW });
+    expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [HITS] });
+  });
+
+  it("reads again when a decision is taken back after the read", async () => {
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: CALM });
+    await Sentence.collection.updateOne({ _id: sentence._id }, { $set: { toRedo: true, decidedBy: "teacher", decidedAt: new Date() } });
+    const spy = raceWith(() =>
+      Sentence.collection.updateOne({ _id: sentence._id }, { $set: { toRedo: false }, $unset: { decidedBy: "", decidedAt: "" } })
+    );
+    expect((await edit(kid, sentence.title, NOW)).status).toBe(201);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(await Sentence.findById(sentence._id).lean()).toMatchObject({ show: NOW });
+  });
+
+  it("with no race, writes once, with no mark", async () => {
+    const kid = await newKid();
+    const sentence = await createSentence(kid, { show: CALM });
+    const spy = vi.spyOn(Sentence, "findOneAndUpdate");
+    expect((await edit(kid, sentence.title, NOW)).status).toBe(201);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(await markOf(sentence._id)).toBeUndefined();
+  });
+
+  it("for a sentence that isn't there, answers 404", async () => {
+    const kid = await newKid();
+    const spy = vi.spyOn(Sentence, "findOneAndUpdate");
+    expect((await edit(kid, "No such day", NOW)).status).toBe(404);
+    expect(spy.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+});
