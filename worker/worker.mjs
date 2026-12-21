@@ -33,6 +33,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import * as realSign from "./sign.mjs";
 
 export const READERS = ["safety", "first", "second"];
 export const BATCH = 10;
@@ -48,6 +49,9 @@ export const LOAD_TIMEOUT_MS = 15 * 60_000;
 export const BACKEND_TIMEOUT_MS = 30_000;
 export const IDLE_MS = 30_000;
 export const MAX_BACKOFF_MS = 10 * 60_000;
+// How long production's worker keeps its "reading" sign up after a pass, so
+// staging's worker doesn't slip in between its batches
+export const SIGN_LINGER_MS = 2 * 60_000;
 // Failures in a row that stop a reader for this pass
 export const FAILS_IN_A_ROW = 2;
 // The test question that tells "the model is down" from "this sentence
@@ -88,11 +92,34 @@ export const readStartCommit = (gitDir) => {
 // most 10 minutes
 export const backoff = (failures) => Math.min(MAX_BACKOFF_MS, IDLE_MS * 2 ** Math.max(0, failures - 1));
 
+// A model's fingerprint as Ollama gives it, without any "sha256:" in front
+const bare = (digest) => String(digest ?? "").replace(/^sha256:/, "");
+
 // expectVersion: left out, the worker reads whatever the backend runs
 // (staging). Set (production), it's the commit the worker started from, or
 // null when that's unknown, and the worker reads nothing unless the
 // backend runs that same commit.
-export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}, expectVersion, fetch = globalThis.fetch, log = () => {} }) => {
+//
+// turn: "first" (production) puts up the "production is reading" sign
+// while it reads; "second" (staging, the default) steps aside while that
+// sign is up (sign.mjs). pins (production): each reader's model
+// fingerprint; a model that doesn't match is never read with.
+export const createWorker = ({
+  backend,
+  key,
+  name,
+  ollama,
+  models,
+  timeouts = {},
+  expectVersion,
+  turn = "second",
+  pins,
+  sign = realSign,
+  signName = realSign.SIGN_NAME,
+  lingerMs = SIGN_LINGER_MS,
+  fetch = globalThis.fetch,
+  log = () => {},
+}) => {
   // How long to wait for one answer, and for a model to load (settings, so
   // a test can use a slow fake model and a short wait)
   const questionMs = timeouts.question ?? MODEL_TIMEOUT_MS;
@@ -127,6 +154,77 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
     } catch {
       return null;
     }
+  };
+
+  // A model's full fingerprint from Ollama's list, or null
+  const tagDigest = async (model) => {
+    try {
+      const res = await fetch(`${ollama.replace(/\/+$/, "")}/api/tags`, { signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
+      if (!res.ok) return null;
+      const { models: found = [] } = await res.json();
+      const entry = found.find((m) => m.name === model || m.model === model);
+      return entry ? bare(entry.digest) : null;
+    } catch {
+      return null;
+    }
+  };
+  // Is a model with this fingerprint the one loaded now? Matched by
+  // fingerprint, not name: production's copy shares its files with the
+  // shared name, so Ollama may list it under staging's name.
+  const loadedHas = async (digest) => {
+    try {
+      const res = await fetch(`${ollama.replace(/\/+$/, "")}/api/ps`, { signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
+      if (!res.ok) return false;
+      const { models: loaded = [] } = await res.json();
+      return loaded.some((m) => bare(m.digest) === digest);
+    } catch {
+      return false;
+    }
+  };
+  const short = (digest) => (digest ? digest.slice(0, 12) : "none");
+  // Each reader's "model-changed" is logged once until it reads again
+  const changedSaid = new Set();
+  const changed = (reader, found) => {
+    if (!changedSaid.has(reader)) log({ event: "model-changed", reader, pinned: short(pins[reader]), found: short(found) });
+    changedSaid.add(reader);
+  };
+
+  // Staging's worker: is production reading? Logged once each time
+  let asideSaid = false;
+  const stepAside = async () => {
+    if (turn !== "second") return false;
+    const up = await sign.isUp(signName);
+    if (up && !asideSaid) log({ event: "stepped-aside" });
+    asideSaid = up;
+    return up;
+  };
+  // Production's worker: the sign, up from its first load in a pass to the
+  // end of the pass and a little after
+  let held = null;
+  let lingering = null;
+  let takenSaid = false;
+  const showSign = async () => {
+    if (turn !== "first") return;
+    if (lingering) {
+      clearTimeout(lingering);
+      lingering = null;
+    }
+    if (held) return;
+    held = await sign.putUp(signName);
+    if (held) {
+      takenSaid = false;
+      log({ event: "reading-sign-up" });
+    } else if (!takenSaid) {
+      // Something else holds the name: read anyway (it only pauses staging)
+      log({ event: "reading-sign-taken" });
+      takenSaid = true;
+    }
+  };
+  const takeDown = () => {
+    if (lingering) clearTimeout(lingering);
+    lingering = null;
+    held?.down();
+    held = null;
   };
 
   // Loads the model into memory before its first question (Ollama loads a
@@ -186,13 +284,23 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
       log({ event: "model-missing", reader });
       return 0;
     }
+    // Production: a model that isn't the pinned one claims nothing
+    const pin = pins?.[reader];
+    if (pin) {
+      const found = await tagDigest(model);
+      if (found !== pin) {
+        changed(reader, found);
+        return 0;
+      }
+      changedSaid.delete(reader);
+    }
     let loaded = false;
     let done = 0;
     let inARow = 0;
     let stoppedEarly = false;
     // Sentences the model failed on, not counted yet: counted once the
     // model answers something after them, thrown away if it doesn't
-    let held = new Map();
+    let failing = new Map();
     const post = async (line, answers, failed) => {
       const failures = failed ? [{ line, reader }] : [];
       const { results = [] } = await backendCall("/worker/answers", { answers, failures });
@@ -200,24 +308,33 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
     };
     // The model answered after these failures: they were the sentences'
     const countHeld = async () => {
-      for (const line of held.keys()) await post(line, [], true);
-      held = new Map();
+      for (const line of failing.keys()) await post(line, [], true);
+      failing = new Map();
     };
-    // The end of a run with failures held: one test question decides
+    // The end of a run with failures failing: one test question decides
     // A time-out is only counted after a real answer: a short test
     // question can't tell a slow model (all questions time out) from a
     // sentence that's slow on its own.
     const settleHeld = async () => {
-      if (held.size === 0) return;
-      for (const [line, why] of held) if (why === "timeout") held.delete(line);
-      if (held.size > 0) {
+      if (failing.size === 0) return;
+      for (const [line, why] of failing) if (why === "timeout") failing.delete(line);
+      // Production reading, or the model changed: decide nothing now
+      if (await stepAside()) {
+        failing = new Map();
+        return;
+      }
+      if (pin && (await tagDigest(model)) !== pin) {
+        failing = new Map();
+        return;
+      }
+      if (failing.size > 0) {
         // Any reply from the model counts, even one with no text (a thinking
         // model can spend its few words thinking): it's up and answering
         const { failed } = await ask(model, CANARY);
         if (!failed || failed === "bad") return countHeld();
       }
       log({ event: "model-not-answering", reader });
-      held = new Map();
+      failing = new Map();
     };
     // Stopped early: free the claims this reader didn't get to, so they
     // don't wait out their 15 minutes (one reader runs at a time)
@@ -230,10 +347,17 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
       // promote mid-pass stops it claiming (answers it already has are
       // still posted: the backend checks each one's question version)
       if (!(await sameVersion())) break;
+      // Staging: production is reading, so claim nothing
+      if (await stepAside()) break;
       const { work = [] } = await backendCall("/worker/work", { reader, worker: name, limit: BATCH });
       if (work.length === 0) break;
       // Loaded once there's work for it, before its first question
       if (!loaded) {
+        if (await stepAside()) {
+          await freeRest();
+          return done;
+        }
+        await showSign();
         loaded = await load(model);
         if (!loaded) {
           log({ event: "model-not-loading", reader });
@@ -244,17 +368,48 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
         if (shouldStop()) break reading;
         const answers = [];
         let failed = null;
+        let stop = null;
+        let found = null;
         for (const { question, version: questionVersion, request } of item.asks) {
+          // Staging: production started reading. Production: the model changed
+          if (await stepAside()) {
+            stop = "aside";
+            break;
+          }
+          if (pin && (found = await tagDigest(model)) !== pin) {
+            stop = "changed";
+            break;
+          }
           const reply = await ask(model, request);
           if (reply.raw === undefined) {
             failed = reply.failed;
             break;
           }
+          // Production: the answer came from the pinned model, loaded
+          if (pin && !(await loadedHas(pin))) {
+            found = null;
+            stop = "changed";
+            break;
+          }
           answers.push({ line: item.line, showHash: item.showHash, reader, question, model: version, questionVersion, raw: reply.raw });
+        }
+        if (stop === "aside") {
+          // Keep what it has; count no failure; give the rest back
+          if (answers.length > 0) await post(item.line, answers, false);
+          failing = new Map();
+          await freeRest();
+          return done;
+        }
+        if (stop === "changed") {
+          // Nothing from this sentence is posted, nor any failure held
+          changed(reader, found);
+          failing = new Map();
+          await freeRest();
+          return done;
         }
         if (!failed) {
           // A whole sentence answered: the failures before it were real
-          held.delete(item.line);
+          failing.delete(item.line);
           await countHeld();
           await post(item.line, answers, false);
           inARow = 0;
@@ -269,7 +424,7 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
           await freeRest();
           return done;
         }
-        held.set(item.line, failed);
+        failing.set(item.line, failed);
         if (++inARow >= FAILS_IN_A_ROW) {
           stoppedEarly = true;
           break reading;
@@ -325,9 +480,20 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
   const runOnce = async (shouldStop = () => false) => {
     if (!(await sameVersion())) return 0;
     let done = 0;
-    for (const reader of READERS) {
-      if (shouldStop()) break;
-      done += await runReader(reader, shouldStop);
+    try {
+      for (const reader of READERS) {
+        if (shouldStop()) break;
+        done += await runReader(reader, shouldStop);
+      }
+    } catch (error) {
+      // Production: an error or an outage never leaves the sign up
+      takeDown();
+      throw error;
+    }
+    // Production: the sign stays up a little, then comes down
+    if (held && !lingering) {
+      lingering = setTimeout(takeDown, lingerMs);
+      lingering.unref?.();
     }
     return done;
   };
@@ -336,7 +502,7 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
   // the 15 minutes; how many it freed
   const release = async () => (await backendCall("/worker/release", { worker: name })).released;
 
-  return { runOnce, runReader, modelVersion, release };
+  return { runOnce, runReader, modelVersion, release, takeDown };
 };
 
 // Runs until stopped: a pass, then a short rest when there was nothing to

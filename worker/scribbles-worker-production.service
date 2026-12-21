@@ -31,5 +31,9 @@ PrivateTmp=yes
 ReadOnlyPaths=/opt/showme-production /etc/scribbles-worker-production
 InaccessiblePaths=-/etc/scribbles-worker -/opt/showme
 
+# The two workers take turns over a sign only this machine can see (an
+# abstract socket, sign.mjs): don't add PrivateNetwork=, and if
+# RestrictAddressFamilies= is ever added, keep AF_UNIX in it.
+
 [Install]
 WantedBy=multi-user.target

@@ -144,14 +144,14 @@ pin (`model-changed`).
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A worker alone, with the default, works exactly as today | The old tests pass unchanged | |
-| Once staging sees the sign, it asks the models nothing new | Tests with both on real abstract sockets | |
-| Production never reads, claims or posts with a model whose fingerprint differs from its pin | Tests: before work, before a question, after a sentence | |
-| Production never holds sentences while waiting for anything new | Tests: no wait; the sign is taken down in `finally` | |
-| Never logs a child's words; new lines are fixed words and short ids | Tests check the lines' fields | |
-| Nothing new listens on the network; the key goes only to the backend's work routes | Diff: abstract unix names only, nothing read from them | |
-| The version check from item 8 still holds | Its tests pass unchanged | |
-| No backend, workflow or secret change; nothing turned on | `git diff --stat` | |
+| A worker alone, with the default, works exactly as today | The old tests pass unchanged | Yes: 40/40 kept, 64/64 in all |
+| Once staging sees the sign, it asks the models nothing new | Tests with both on real abstract sockets | Yes |
+| Production never reads, claims or posts with a model whose fingerprint differs from its pin | Tests: before work, before a question, after a sentence | Yes |
+| Production never holds sentences while waiting for anything new | Tests: no wait; the sign is taken down in `finally` | Yes |
+| Never logs a child's words; new lines are fixed words and short ids | Tests check the lines' fields | Yes |
+| Nothing new listens on the network; the key goes only to the backend's work routes | Diff: abstract unix names only, nothing read from them | Yes |
+| The version check from item 8 still holds | Its tests pass unchanged | Yes |
+| No backend, workflow or secret change; nothing turned on | `git diff --stat` | Yes |
 
 ## Tools
 
@@ -169,6 +169,11 @@ pin (`model-changed`).
 - The watch alarm's text names only staging's worker log
   (`backend/reviewer/watch.ts`).
 
+## Build notes
+
+- The code was written just before its tests in this change; each new test was then checked to fail on the old code (12 fail there) and pass on the new.
+- A start-up test (`worker/test/main.test.mjs`) covers the settings the worker refuses.
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
@@ -178,4 +183,4 @@ pin (`model-changed`).
 
 ## The owner's OKs
 
-- Plan:
+- Plan: "Plan OK, build it with the sign and pinned copies", Dec 21 PT (Q1 A, Q2 A).
