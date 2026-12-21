@@ -1,11 +1,11 @@
 // Renders still pictures of 3D Scribbles into public/scribbles/, one per
 // mood and prop, at 1x and 2x. Run it by hand from client/ when the model
-// changes, then commit the pictures:
+// changes, then commit the pictures. It needs Playwright and its Chromium
+// (WebGL runs in software), so it is not part of the build or CI. With them
+// installed globally (`npm i -g playwright && npx playwright install
+// chromium`), run:
 //
-//   node scripts/scribbles-stills.mjs
-//
-// It needs Playwright and its Chromium installed where Node can require them
-// (WebGL runs in software), so it is not part of the build or CI.
+//   NODE_PATH=$(npm root -g) node scripts/scribbles-stills.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,6 +50,9 @@ for (const scale of [1, 2]) {
         c.dataset.prop = p;
       }, [mood, prop]);
       await page.waitForTimeout(150);
+      // The canvas must draw every pixel of the picture, not stretch a smaller one
+      const drawn = await page.evaluate(() => document.querySelector("canvas").width);
+      if (drawn !== WIDTH * scale) throw new Error(`canvas drew ${drawn}px wide, not ${WIDTH * scale}px`);
       const png = await page.locator("canvas").screenshot({ omitBackground: true });
       // Turn the PNG into WebP in the page, so no image tool is needed
       const webp = await page.evaluate(async (b64) => {

@@ -132,7 +132,11 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
    falls back to the still under reduced motion (also when it changes),
    when WebGL fails, on `webglcontextlost` or a render error. Pixel ratio
    at most 1.5, no `preserveDrawingBuffer`, stops drawing when settled,
-   off screen or the tab is hidden. A build check that `three` is in no
+   off screen or the tab is hidden. From Audit C on step 1: dispose a
+   canvas that leaves the page (WebGL context, listeners, loop); stop
+   asking for frames when still or settled; fall back to the still when
+   WebGL can't start at all; a still drawn mid-move clears the move's
+   face and effects. A build check that `three` is in no
    static import (the preload plugin in `vite.config.ts` would ship it on
    every page).
 4. **Poke and tips.** A real `<button type="button">` on Welcome, Today
@@ -215,6 +219,7 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
 | 4 | B: the fixes | 0 important (all 7 fixed) / 3 nits (the mockup's shrug still talks on Write; "Need an idea?" must stay the app's panel toggle; a not-yet chip lost its hidden state) / 0 older | All 3 nits taken into the rules above. Still the owner's: the full spin on a poke, the erase flip, the amount of confetti. |
 | A1 | A: the build plan | 9 important (the hard-word list misses most worrying samples, plain reading, stems and emoji; step 4 never applied the calm rule, and the gallery yes comes from a teacher, on Today; sticker storage undefined; a poke button inside Write's form would send; catch and cheer lost on still pages, and two page lists disagree; the "must not change" tests would be rewritten with the code; tape prop missing; reduced-motion check can't see 3D; no fallback on context loss) / 10 nits / 2 older (the coach already turns happy at 8 words whatever the sentence says; Today and My page already cheer any new approval) | All 9 fixed in the safety rules and build steps above. Nits taken: pixel ratio, no preserveDrawingBuffer, stop when settled or hidden, static-import check, split steps, script by hand. The 2 older ones are for the owner. |
 | A2 | A: the fixes | 2 important (the reviewer's normalizer can't be imported without a diff in `backend/reviewer`; the "Must not change" table still named the old checks for the poke, moods, motion and calm rows) / 3 nits (live view needs the catch/cheer classes; Welcome and Write not named as live; "What changes" wording) / 0 older | Both fixed: client copy only, proved by the samples test; the 4 rows now name the new checks. All 3 nits taken. |
+| C1 | C: step 1 (stills) | 1 important (the @2x pictures were drawn at 1.5x and stretched) / 7 nits (the test only checked the header; the script needs a global Playwright; the type-check exclude; 400 KB ships before use; for step 3: canvases never disposed and the loop never stops asking for frames; no picture when WebGL can't start; a still drawn mid-move keeps that move's face and effects) / 0 older | Fixed: stills draw at full pixel ratio, and the script stops if the canvas draws fewer pixels than the picture. Nits taken: the test checks each picture's size; the header says how to run it. The three step 3 nits go into step 3's checks. |
 
 ## The owner's OKs
 

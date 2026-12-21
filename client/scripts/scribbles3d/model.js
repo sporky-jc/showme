@@ -105,7 +105,6 @@ class Scribbles3D {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -496,6 +495,10 @@ class Scribbles3D {
 
   resize() {
     const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 400;
+    // A moving view is capped at 1.5x to stay light; a still picture is drawn
+    // at the screen's full sharpness
+    const dpr = window.devicePixelRatio || 1;
+    this.renderer.setPixelRatio(this.canvas.dataset.still === '1' ? dpr : Math.min(dpr, 1.5));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();

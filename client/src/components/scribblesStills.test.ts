@@ -16,9 +16,16 @@ describe("Scribbles pictures", () => {
         it(`has ${name}`, () => {
           const file = resolve(DIR, name);
           expect(existsSync(file)).toBe(true);
-          const head = readFileSync(file).subarray(0, 12).toString("latin1");
+          const bytes = readFileSync(file);
+          const head = bytes.subarray(0, 16).toString("latin1");
           expect(head.slice(0, 4)).toBe("RIFF");
           expect(head.slice(8, 12)).toBe("WEBP");
+          // A see-through WebP starts with a VP8X block, which holds the size
+          expect(head.slice(12, 16)).toBe("VP8X");
+          const width = bytes.readUIntLE(24, 3) + 1;
+          const height = bytes.readUIntLE(27, 3) + 1;
+          const k = scale === "2x" ? 2 : 1;
+          expect([width, height]).toEqual([210 * k, 273 * k]);
         });
       }
     }
