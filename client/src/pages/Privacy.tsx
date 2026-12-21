@@ -5,8 +5,9 @@ type Part = { id: string; title: string; body: React.ReactNode };
 
 // The Privacy page's words. Every line has to be true of the code on the day
 // it ships: a change to what is kept, logged, sent to another company or left
-// on a device changes this file too (tasks/family-20-privacy-plan.md ties
-// each line to the code it is true of).
+// on a device changes this file too. It promises only that Scribbles reads
+// every sentence, never that a person reads or decides
+// (tasks/claude-privacy-scribbles-plan.md).
 const PARTS: Part[] = [
   {
     id: "kid",
@@ -54,7 +55,9 @@ const PARTS: Part[] = [
     title: "What kids write",
     body: (
       <ul>
-        <li>A person at Show ME reads every sentence before it can show in the Gallery.</li>
+        <li>
+          Scribbles reads every sentence before it can show in the Gallery. Scribbles is our name for whoever reads: a person at Show ME, computer models, or both.
+        </li>
         <li>
           A sentence that is approved shows in the Gallery with your kid&apos;s picked name. Anyone can open the
           Gallery. What the Gallery sends to a browser also holds the time the sentence was written or last changed.
@@ -65,7 +68,7 @@ const PARTS: Part[] = [
         </li>
         <li>
           Kids type their own words, so a kid could type a real name or a school. A computer check may point out full
-          names, addresses and phone numbers to the person who reads. No check catches everything.
+          names, addresses and phone numbers to Scribbles. No check catches everything.
         </li>
         <li>
           My kids doesn&apos;t show you your kid&apos;s sentences yet. With their secret words you can sign in as them
@@ -80,8 +83,8 @@ const PARTS: Part[] = [
     body: (
       <ul>
         <li>
-          The people who read sentences for Show ME see waiting sentences and ones just decided, with the picked name
-          and a short family tag.
+          A few people who help run Show ME can see waiting sentences and ones just decided, with the picked name and
+          a short family tag.
         </li>
         <li>
           The person who runs Show ME also sees the picked names of the kids in a family, and can pause a family.
@@ -100,13 +103,13 @@ const PARTS: Part[] = [
     body: (
       <>
         <p>
-          Computer models may help the person who reads the sentences. They get the sentence your kid typed and the
-          sentence it answers. We don&apos;t tell them who wrote it. If your kid types a name in a sentence, the model
-          sees it. A person always decides what goes in the Gallery.
+          Computer models may help Scribbles read, or may be Scribbles, and may decide what goes in the Gallery. They
+          get the sentence your kid typed and the sentence it answers. We don&apos;t tell them who wrote it. If your kid
+          types a name in a sentence, the model sees it.
         </p>
         <p>
           For sentences already in the Gallery, computer models may also pick out the sense words that light up there.
-          No person checks those picks.
+          Those picks are not checked.
         </p>
       </>
     ),
@@ -184,8 +187,8 @@ const PARTS: Part[] = [
           holds nothing else.
         </li>
         <li>
-          One thing is kept: a sentence held because it worried us, that a person hasn&apos;t decided on yet. It stays
-          with no name on it until they decide, then it is deleted.
+          One thing is kept: a waiting sentence our checks held back. It stays with no name on it until it is decided,
+          then it is deleted.
         </li>
         <li>The server&apos;s logs still hold account ids until they run out.</li>
         <li>Short pieces and single words already saved on GitHub also stay.</li>
@@ -200,14 +203,14 @@ const PARTS: Part[] = [
       <p>
         Some students signed in with Google before families could sign up. For them we keep the first name, last name,
         email and account id that Google gives us. The Gallery shows their first name and the first letter of their
-        last name. The people who read sentences see the whole name.
+        last name. A few people who help run Show ME can see the whole name.
       </p>
     ),
   },
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 20, 2026.</p>,
+    body: <p>This page was last changed on December 21, 2026.</p>,
   },
 ];
 
@@ -238,7 +241,9 @@ const Privacy = () => {
         <h2 id="privacy-short">The short of it</h2>
         <ul>
           <li>We never ask for your kid&apos;s real name, email, grade or age.</li>
-          <li>A person reads every sentence before it can show in the Gallery.</li>
+          <li>
+            Scribbles reads every sentence before it can show in the Gallery. Scribbles is our name for whoever reads: a person at Show ME, computer models, or both.
+          </li>
           <li>An approved sentence shows in the Gallery with a picked name. Anyone can open the Gallery.</li>
           <li>Show ME has no ads, and uses no tracking tools of its own.</li>
           <li>You can remove a kid or delete your account on My kids.</li>

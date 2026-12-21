@@ -70,8 +70,9 @@ describe("About", () => {
       "Join the gallery",
     ]);
     expect(screen.getByRole("heading", { name: "Scribbles reads every one." })).toBeInTheDocument();
-    // Honest about who reads them today
-    expect(screen.getByText("Right now, a Show ME teacher reads every sentence as Scribbles.")).toBeInTheDocument();
+    // Promises only that Scribbles reads, never who Scribbles is
+    // (tasks/claude-privacy-scribbles-plan.md)
+    expect(screen.queryByText(/Show ME teacher/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See the gallery" })).toHaveAttribute("href", "/Gallery");
   });
 

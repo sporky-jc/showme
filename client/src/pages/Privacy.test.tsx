@@ -57,12 +57,27 @@ describe("Privacy", () => {
     expect(container.querySelectorAll("img, picture, video, iframe, script, a")).toHaveLength(0);
   });
 
+  // Only Scribbles reading every sentence is promised: never that a person
+  // reads or decides, or that a worry gets a person's review
+  // (tasks/claude-privacy-scribbles-plan.md)
+  it("promises only that Scribbles reads every sentence", () => {
+    const { container } = renderPrivacy();
+    const words = container.textContent!;
+    expect(words).toContain(
+      "Scribbles reads every sentence before it can show in the Gallery. Scribbles is our name for whoever reads: a person at Show ME, computer models, or both."
+    );
+    expect(words).toContain("may decide what goes in the Gallery");
+    for (const promise of ["A person reads", "A person at Show ME reads", "A person always decides", "the person who reads", "worried us", "No person checks"]) {
+      expect(words).not.toContain(promise);
+    }
+  });
+
   // The lines task 18 promised this page would say (tasks/family-sign-up-plan.md)
   it("says what removing and deleting do", () => {
     const { container } = renderPrivacy();
     const words = container.textContent!;
     expect(words).toContain("Nothing changes for 7 days");
-    expect(words).toContain("a sentence held because it worried us");
+    expect(words).toContain("a waiting sentence our checks held back");
     expect(words).toContain("with no name on it");
     expect(words).toContain("For 30 days after that we keep a scrambled copy of your Google account id");
     expect(words).toContain("The server's logs still hold account ids until they run out.");

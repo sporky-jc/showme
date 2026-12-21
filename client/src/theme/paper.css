@@ -4670,13 +4670,6 @@ summary,
   color: var(--paper-muted);
 }
 
-.paper-about__honest {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--paper-muted);
-}
-
 .paper-about__closing {
   display: flex;
   flex-direction: column;
