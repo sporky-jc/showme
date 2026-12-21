@@ -6,6 +6,8 @@ import PageErrorBoundary from "./PageErrorBoundary";
 import { useFeature } from "../features";
 import { isParent } from "../grownUp";
 import PageLoading from "./PageLoading";
+import AreYou from "./AreYou";
+import { forgetLetIn, isStudent, letIn } from "../gate";
 import { CoversProvider, useCoversCount } from "./sayLoading";
 import Footer from "./Footer";
 import { useDispatch, useSelector } from "react-redux";
@@ -324,6 +326,16 @@ function NavbarComp() {
   // the app has checked who is signed in: as the site opens with an old
   // session, nothing was lost on this page.
   const checked = useSelector((state: RootState) => state.session.checked);
+  // A student this page hasn't let in yet (gate.ts): until they say who they
+  // are, "Are you ...?" takes the page's place, and the top bar has only
+  // the logo. Before the app has checked who is signed in, "Loading...".
+  const letInId = useSelector((state: RootState) => state.session.letIn);
+  const gated = isStudent(user) && letInId !== user.id;
+  const asking = gated && checked;
+  // With the question up, a reload must ask again
+  useEffect(() => {
+    if (asking) forgetLetIn();
+  }, [asking]);
   const [endedSoon, setEndedSoon] = useState(false);
   const [ended, setEnded] = useState(false);
   if (signedIn !== wasSignedIn) {
@@ -631,8 +643,8 @@ function NavbarComp() {
               <Logo size={24} />
             </Link>
             {/* On a wide screen the main links are here, where they're seen */}
-            {!phone && mainLinks}
-            {signedIn ? (
+            {!phone && !gated && mainLinks}
+            {gated ? null : signedIn ? (
               <AccountMenu
                 // A grown-up who signed up has no name here: only their email is kept
                 firstName={parent ? "Grown-up" : user.firstName}
@@ -661,7 +673,7 @@ function NavbarComp() {
               </button>
             )}
           </header>
-          {logOutFailed && signedIn && (
+          {logOutFailed && signedIn && !gated && (
             <p className="paper-nav__failed" role="alert" id="logout-failed">
               {isKid
                 ? "That didn't work. Check your internet, then try again."
@@ -675,6 +687,22 @@ function NavbarComp() {
             inert={loading}
             onBlur={(event) => event.target === event.currentTarget && event.currentTarget.removeAttribute("tabindex")}
           >
+            {asking ? (
+              <AreYou
+                firstName={user.firstName}
+                failed={logOutFailed}
+                onYes={() => {
+                  letIn(user.id!);
+                  dispatch({ type: "LET_IN", payload: user.id! });
+                  // The pressed button is gone: the keyboard goes to the page
+                  mainRef.current?.setAttribute("tabindex", "-1");
+                  mainRef.current?.focus();
+                }}
+                onNo={someoneElse}
+              />
+            ) : gated ? (
+              <PageLoading />
+            ) : (
             <PageErrorBoundary resetKey={location.pathname}>
               <Suspense fallback={<PageLoading />}>
                 {/* Lets pages open the sign-in pop-up (see loginPopup.ts) */}
@@ -715,10 +743,11 @@ function NavbarComp() {
                 </OpenLoginContext.Provider>
               </Suspense>
             </PageErrorBoundary>
+            )}
           </main>
           {/* On a phone they're a bar at the screen's foot: drawn after the
               page, so Tab and screen readers reach them last, as they're seen */}
-          {phone && mainLinks}
+          {phone && !gated && mainLinks}
           {/* Conditionally render the LoginModal */}
           {showLoginModal && (
             <PageErrorBoundary>

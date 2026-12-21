@@ -6879,3 +6879,56 @@ html.paper-film-open {
   cursor: default;
   transform: none;
 }
+
+/* ---- "Are you Mia?" (components/AreYou.tsx) ----
+   The sign-in pop-up's card, drawn in the page in place of a student's work
+   until they say who they are. */
+
+.paper-areyou {
+  margin: 0 auto;
+}
+
+.paper-areyou .paper-signin__card {
+  animation: none; /* already there: it doesn't slide up on a phone */
+}
+
+.paper-areyou h1 {
+  margin: 0;
+  font-size: 2.1rem;
+  line-height: 1.05;
+  overflow-wrap: anywhere; /* a long name, on a narrow screen with big text */
+}
+
+.paper-areyou__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+/* Both answers alike: white, with an outline */
+.paper-areyou__choices .paper-btn {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere; /* a long name, with big text */
+  box-shadow:
+    0 0 0 2px var(--paper-control-edge),
+    0 5px 0 var(--paper-edge);
+}
+
+.paper-signin .paper-areyou__failed:not(:empty) {
+  background: var(--paper-retry-bg);
+  color: var(--paper-retry-ink);
+  border: 2px solid var(--paper-retry-edge);
+  border-radius: 12px;
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 600;
+}
+
+/* A page the browser keeps as it's left (the back/forward cache) is hidden
+   first, so it never comes back showing a student's work (gate.ts) */
+html[data-gate] #root {
+  visibility: hidden;
+}

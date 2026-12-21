@@ -62,6 +62,7 @@ export type {
   TellSentence,
   UndoAnswer,
   User,
+  UserInfo,
 } from "../../../backend/contract/api";
 
 // What an admin decides about a sentence in the review queue (PATCH /Admin)
