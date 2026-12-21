@@ -66,7 +66,12 @@ describe("Scribbles decides", () => {
     const { onSaid, patches } = renderPanel({ state: "on", changedAt: "2026-12-18T17:41:00.000Z", ...BASE });
     const box = await group();
     expect(within(box).getByText(/Scribbles decides: on, since/)).toBeInTheDocument();
-    expect(within(box).getByText(/Worries always wait for a teacher\./)).toBeInTheDocument();
+    expect(
+      within(box).getByText(
+        /A worry waits for a teacher, unless the big helper says it's OK\. Then Scribbles may decide it, and it shows in "Have a look\." A trick to fool him may just be sent back\./,
+      ),
+    ).toBeInTheDocument();
+    expect(within(box).queryByText(/Worries always wait/)).not.toBeInTheDocument();
     expect(within(box).getByText("12 decisions in the last hour. He stops at 60.")).toBeInTheDocument();
     const stop = within(box).getByRole("button", { name: "Stop Scribbles deciding" });
     expect(stop).not.toHaveClass("paper-btn--action");

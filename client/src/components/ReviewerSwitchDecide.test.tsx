@@ -34,7 +34,11 @@ describe("the Scribbles panel in decide", () => {
     renderPanel(DECIDING);
     const panel = await screen.findByRole("region", { name: "Scribbles" });
     expect(within(panel).getByText("Scribbles: on, and deciding.")).toBeInTheDocument();
-    expect(within(panel).getByText(/He approves and sends back the easy ones\. Worries and the rest wait for you below\./)).toBeInTheDocument();
+    expect(
+      within(panel).getByText(
+        /He approves and sends back the easy ones\. Worries and the rest wait for you below\. If the big helper says a worry is OK, Scribbles may decide it, and it shows in "Have a look\." A trick to fool him may just be sent back\./,
+      ),
+    ).toBeInTheDocument();
     expect(within(panel).getByText("If you pause him, he stops approving and sending back. He still reads and suggests.")).toBeInTheDocument();
     expect(within(panel).queryByText("Notes on the cards")).not.toBeInTheDocument();
     expect(within(panel).getByRole("button", { name: "Pause Scribbles" })).toBeInTheDocument();

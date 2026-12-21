@@ -267,9 +267,13 @@ function OwnerSettings({ onSaid }: { onSaid: (said: string) => void }) {
             </p>
           ) : auto.deployDecides ? (
             <>
+              {/* True to backend/reviewer/decide.ts: a worry the big helper cleared gets a "look" mark;
+                  a certain trick only the safety model worried about (h202) is sent back with no note. Keep these words in step. */}
               <p className="paper-review__switch-state">
                 <strong>Scribbles decides: on{auto.changedAt ? `, since ${when(auto.changedAt)}` : ""}.</strong> He
-                approves and sends back the easy ones. Worries always wait for a teacher.
+                approves and sends back the easy ones. A worry waits for a teacher, unless the big helper says
+                it&apos;s OK. Then Scribbles may decide it, and it shows in &quot;Have a look.&quot; A trick to fool him may just be
+                sent back.
               </p>
               <p className="paper-review__owner-count">
                 {auto.lastHour} decisions in the last hour. He stops at {auto.perHour}.
