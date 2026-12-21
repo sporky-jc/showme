@@ -136,10 +136,6 @@ const About = () => {
             <li>A great one goes straight in. One that needs a little more comes back with Try again, so you can make it even better.</li>
             <li>Change a sentence that's already up, and Scribbles reads it again first.</li>
           </ul>
-          {/* True today; change it when the AI teacher takes over as Scribbles */}
-          <p className="paper-about__honest">
-            Right now, a Show ME teacher reads every sentence as Scribbles.
-          </p>
         </div>
       </section>
 
