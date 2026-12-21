@@ -19,12 +19,14 @@ Nice=19
 CPUWeight=10
 IOSchedulingClass=idle
 
-# It needs nothing else on the machine
+# It needs nothing else on the machine, and can't see production's
+# worker (the "-" lets it start when that isn't set up)
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 ReadOnlyPaths=/opt/showme/worker /etc/scribbles-worker
+InaccessiblePaths=-/etc/scribbles-worker-production -/opt/showme-production
 
 [Install]
 WantedBy=multi-user.target

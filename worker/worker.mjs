@@ -31,6 +31,9 @@
 //   again later;
 // - the backend away: the worker waits longer after each failure.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 export const READERS = ["safety", "first", "second"];
 export const BATCH = 10;
 // How long one question may take. On the 2-core VM, a model's first
@@ -53,11 +56,43 @@ export const CANARY = { temperature: 0, max_tokens: 16, messages: [{ role: "user
 
 export class BackendError extends Error {}
 
+const COMMIT = /^[0-9a-f]{40}$/;
+
+// The commit a checkout is on, read from its .git folder (no git command,
+// so no "dubious ownership" for the worker's own user): HEAD holds the id,
+// or names a branch whose id is in its own file or in packed-refs. Null
+// when it can't tell. Read once at start: that's the code Node loaded.
+export const readStartCommit = (gitDir) => {
+  try {
+    const head = readFileSync(join(gitDir, "HEAD"), "utf8").trim();
+    if (COMMIT.test(head)) return head;
+    const ref = /^ref: (refs\/heads\/[A-Za-z0-9._\/-]+)$/.exec(head)?.[1];
+    if (!ref || ref.includes("..")) return null;
+    try {
+      const own = readFileSync(join(gitDir, ref), "utf8").trim();
+      if (COMMIT.test(own)) return own;
+    } catch {
+      // Not in its own file: look in packed-refs
+    }
+    for (const line of readFileSync(join(gitDir, "packed-refs"), "utf8").split("\n")) {
+      const [id, name] = line.trim().split(" ");
+      if (name === ref && COMMIT.test(id)) return id;
+    }
+  } catch {
+    // No .git, or it can't be read
+  }
+  return null;
+};
+
 // How long to wait after this many failures in a row: 30 s, doubling, at
 // most 10 minutes
 export const backoff = (failures) => Math.min(MAX_BACKOFF_MS, IDLE_MS * 2 ** Math.max(0, failures - 1));
 
-export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}, fetch = globalThis.fetch, log = () => {} }) => {
+// expectVersion: left out, the worker reads whatever the backend runs
+// (staging). Set (production), it's the commit the worker started from, or
+// null when that's unknown, and the worker reads nothing unless the
+// backend runs that same commit.
+export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}, expectVersion, fetch = globalThis.fetch, log = () => {} }) => {
   // How long to wait for one answer, and for a model to load (settings, so
   // a test can use a slow fake model and a short wait)
   const questionMs = timeouts.question ?? MODEL_TIMEOUT_MS;
@@ -69,6 +104,8 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
         body: JSON.stringify(body),
+        // The key goes only where it was sent, never on to another address
+        redirect: "error",
         signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
       });
     } catch (error) {
@@ -189,6 +226,10 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
       if (released > 0) log({ event: "released", reader, claims: released });
     };
     reading: while (!shouldStop()) {
+      // Production's worker: the version again before each batch, so a
+      // promote mid-pass stops it claiming (answers it already has are
+      // still posted: the backend checks each one's question version)
+      if (!(await sameVersion())) break;
       const { work = [] } = await backendCall("/worker/work", { reader, worker: name, limit: BATCH });
       if (work.length === 0) break;
       // Loaded once there's work for it, before its first question
@@ -242,8 +283,47 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
     return done;
   };
 
-  // One pass over every reader; how many sentences got answers
+  // The backend's version, as a short label for the log: a short id,
+  // "local", or "none" when it gave none we can read (never its raw text)
+  const backendVersion = async () => {
+    try {
+      // No key: /version is public, and the key goes only to the work routes
+      const res = await fetch(`${backend.replace(/\/+$/, "")}/version`, { method: "GET", headers: {}, redirect: "error", signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
+      if (!res.ok) return null;
+      const { version } = await res.json();
+      return typeof version === "string" ? version : null;
+    } catch {
+      return null;
+    }
+  };
+  const label = (version) => (version === null ? "none" : COMMIT.test(version) ? version.slice(0, 7) : version === "local" ? "local" : "other");
+  // What the log last said about the version, so it says each change once
+  let said = null;
+  const say = (entry) => {
+    const text = JSON.stringify(entry);
+    if (text !== said) log(entry);
+    said = text;
+  };
+  const sameVersion = async () => {
+    if (expectVersion === undefined) return true;
+    if (!expectVersion) {
+      say({ event: "version-unknown" });
+      return false;
+    }
+    const version = await backendVersion();
+    if (version === expectVersion) {
+      say({ event: "version-match", version: expectVersion.slice(0, 7) });
+      return true;
+    }
+    say({ event: "version-mismatch", worker: expectVersion.slice(0, 7), backend: label(version) });
+    return false;
+  };
+
+  // One pass over every reader; how many sentences got answers. Nothing is
+  // claimed when the version doesn't match (checked first, so a stale
+  // worker doesn't ask Ollama for anything, and again before each batch)
   const runOnce = async (shouldStop = () => false) => {
+    if (!(await sameVersion())) return 0;
     let done = 0;
     for (const reader of READERS) {
       if (shouldStop()) break;

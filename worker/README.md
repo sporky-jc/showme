@@ -103,6 +103,9 @@ longer after each one, up to 10 minutes, and carries on by itself.
 sudo git -C /opt/showme pull && sudo systemctl restart scribbles-worker
 ```
 
+If you copy `scribbles-worker.service` again after an update, run
+`sudo systemctl daemon-reload` and restart it.
+
 ## Stop it, or take it all off
 
 ```sh
@@ -112,6 +115,91 @@ sudo rm -rf /etc/scribbles-worker /opt/showme
 sudo userdel scribbles
 sudo docker rm -f ollama && sudo docker volume rm ollama   # the models too
 ```
+
+## Production's worker
+
+A second service on the same VM reads for production. It has its own user,
+its own code and its own key, and it reads only while production's backend
+runs the same commit as its code. After a promote it waits (`version-mismatch`
+in its log) until it's updated, then carries on.
+
+Until Scribbles is turned on in production, it has nothing to read. Only one
+worker uses the models at a time once both have work: that comes in a later
+change, before Scribbles is turned on in production.
+
+**Before you start it:** if production ever had Scribbles on ("suggest" or
+"decide") with a worker key, sentences from then may still be waiting. Ask
+Claude to check first, and leave this service off until then.
+
+**1. Its own user and code** (`main` is always what production runs)
+
+```sh
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin scribbles-production
+sudo git clone --depth 1 --branch main --filter=blob:none --sparse https://github.com/sporky-jc/showme /opt/showme-production
+sudo git -C /opt/showme-production sparse-checkout set worker
+```
+
+**2. Its key and settings.** The key is the value of the GitHub secret
+`PRODUCTION_WORKER_KEY`. GitHub can't show a secret again: if you didn't
+keep it, make a new key (for example `openssl rand -hex 32`), save it in
+GitHub as `PRODUCTION_WORKER_KEY` and here. Production gets a new key at its
+next promote; until then the worker's calls are refused (`backend-error`).
+
+```sh
+sudo install -d -m 0750 -o root -g scribbles-production /etc/scribbles-worker-production
+read -rs -p "Production worker key: " KEY && printf '%s\n' "$KEY" | sudo install -m 0440 -o root -g scribbles-production /dev/stdin /etc/scribbles-worker-production/key && unset KEY
+sudo install -m 0600 -o root -g root /dev/stdin /etc/scribbles-worker-production/env <<'SETTINGS'
+BACKEND_URL=https://us-central1-showme-backend-789.cloudfunctions.net/apiv2
+WORKER_KEY_FILE=/etc/scribbles-worker-production/key
+WORKER_NAME=vm-production
+MATCH_BACKEND_VERSION=yes
+SETTINGS
+```
+
+Root owns them, so the worker can read its key but can't change its own
+settings; systemd reads the settings as root.
+
+With `MATCH_BACKEND_VERSION=yes` the worker won't start unless
+`BACKEND_URL` is production's (`showme-backend-789`): right after a promote
+staging runs the same commit, so the version check alone can't tell them
+apart.
+
+**3. Both services, kept apart.** Staging's service gets a line that hides
+production's key and code from it, so copy it again too.
+
+```sh
+sudo git -C /opt/showme pull
+sudo cp /opt/showme/worker/scribbles-worker.service /opt/showme-production/worker/scribbles-worker-production.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl restart scribbles-worker && systemctl is-active scribbles-worker
+sudo systemctl enable --now scribbles-worker-production
+systemctl show -p InaccessiblePaths scribbles-worker scribbles-worker-production
+sleep 10 && sudo journalctl -u scribbles-worker-production -n 20   # "started", then "version-match"
+```
+
+`is-active` should say `active`. The `InaccessiblePaths` lines should name
+production's two folders for `scribbles-worker`, and staging's two
+(`/etc/scribbles-worker`, `/opt/showme`) for `scribbles-worker-production`.
+
+**After every promote or rollback** (a rollback rewrites `main`, so this
+fetches it fresh rather than `git pull`):
+
+```sh
+sudo git -C /opt/showme-production fetch --depth 1 origin main
+sudo git -C /opt/showme-production reset --hard FETCH_HEAD
+sudo systemctl restart scribbles-worker-production
+```
+
+Its log: `sudo journalctl -u scribbles-worker-production -n 50`.
+`version-match` means it reads. `version-mismatch` means production runs
+another commit (update it as above, or production's backend is away:
+`backend` shows `none`). `version-unknown` means it can't read its own
+commit: clone it again as in step 1. A rollback to a version from before
+this check reads with no check: update it right away.
+
+To take it off: `sudo systemctl disable --now scribbles-worker-production`,
+then remove its unit, `/etc/scribbles-worker-production`,
+`/opt/showme-production` and the `scribbles-production` user.
 
 ## Settings
 
@@ -124,6 +212,7 @@ sudo docker rm -f ollama && sudo docker volume rm ollama   # the models too
 | `SAFETY_MODEL`, `FIRST_MODEL`, `SECOND_MODEL` | The models | `llama-guard3:8b`, `gemma4:e4b`, `qwen3.5:9b` |
 | `QUESTION_TIMEOUT_MINUTES` | How long to wait for one answer | `5` |
 | `LOAD_TIMEOUT_MINUTES` | How long to wait for a model to load | `15` |
+| `MATCH_BACKEND_VERSION` | `yes`: read only while the backend runs this code's commit (production) | `no` |
 
 ## Tests
 
