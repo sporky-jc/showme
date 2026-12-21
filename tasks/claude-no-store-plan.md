@@ -34,7 +34,8 @@ Netlify's forwarding.
   each visit. Only bytes: the server builds the list either way, and the
   Gallery shows its saved copy first.
 - `backend/tests/noStore.test.ts`: a signed-in answer, a signed-out answer,
-  the sign-in answer (keeps its `Set-Cookie`), the 413 and a 404 each carry
+  the sign-in answer (keeps its `Set-Cookie`), the 413, the 400 for broken
+  JSON and a 404 each carry
   `Cache-Control: no-store`.
 
 Left as they are:
@@ -47,11 +48,11 @@ Left as they are:
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every route answers as before (same status and body) | the full backend suite passes | |
-| Signing in still sets the login cookie | the existing sign-in tests pass; the new test checks the sign-in answer keeps its `Set-Cookie` | |
-| The 413 "too large" answer still comes first | the existing size test passes | |
-| Netlify's cache rules for built files, photos and films | `client/netlify.toml` not in the diff | |
-| The new step comes after `express.static` (the order of steps) | the new test fetches the one file in `backend/public` and sees no `no-store` | |
+| Every route answers as before (same status and body) | the full backend suite passes | ✅ 3,450 pass |
+| Signing in still sets the login cookie | the existing sign-in tests pass; the new test checks the sign-in answer keeps its `Set-Cookie` | ✅ |
+| The 413 "too large" answer still comes first | the existing size test passes | ✅ |
+| Netlify's cache rules for built files, photos and films | `client/netlify.toml` not in the diff | ✅ |
+| The new step comes after `express.static` (the order of steps) | the new test fetches the one file in `backend/public` and sees no `no-store` | ✅ |
 | QA Wolf flows | no screen or name changes; the 3 flows on the PR | |
 
 ## Tools
@@ -75,6 +76,8 @@ Left as they are:
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | C (high) | 0 / 3 / 0 | Taken: the Done column filled in; the plan's test list names the 400. Left: no 429 or 500 test (the same step covers them) |
+| 1 | security-auditor | 0 / 1 / 2 | `no-store` alone is the right value; every answer covered. Left: the ETag (harmless). Older (later): Back after log out can show the last page; the browser's saved state keeps the last name |
 | 1 | A | 0 / 5 / 2 | Taken: the step right after `express.static`, so 413, 400 and 404 answers are covered, with tests; the `security-auditor` agent and the tools table; the `public` file test says it checks the order; the Gallery's 304 cost said; a signed-in answer in the after-merge check. Older (later): the last kid's name stays in the browser's saved state; the backend serves one source file |
 
 ## The owner's OKs
