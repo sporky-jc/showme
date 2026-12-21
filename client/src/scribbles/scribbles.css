@@ -191,8 +191,9 @@
 }
 
 /* Less motion: he just stands there, in his mood */
-/* Named inside .scribbles so this wins over the moods' and reactions' own
-   rules (such as .scribbles--happy .scribbles__body). */
+/* Keep this block last: it has the same weight as the moods' and reactions'
+   own rules (such as .scribbles--happy .scribbles__body) and wins by coming
+   after them. */
 @media (prefers-reduced-motion: reduce) {
   .scribbles .scribbles__body {
     animation: none;

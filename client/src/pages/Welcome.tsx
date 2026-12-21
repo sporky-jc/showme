@@ -258,7 +258,9 @@ function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: 
             </div>
           </div>
           <div className="paper-welcome__scribbles">
-            <Scribbles mood={showing ? "happy" : "idle"} size={96} decorative />
+            {/* He hops only when the visitor picks Show, not on every turn of
+                the slideshow, so he settles and stays still */}
+            <Scribbles mood={showing && picked ? "happy" : "idle"} size={96} decorative />
             <p className="paper-bubble">Tap Show and watch the words come alive!</p>
           </div>
         </div>
