@@ -330,6 +330,10 @@ export const User = z.object({
   seenRefreshers: z.array(z.enum(TECHNIQUES)).optional(),
 });
 export const LoginAnswer = z.object({ user: User });
+// GET /Login only: the user, and how many whole seconds ago this login
+// started (by the server's clock). A student's page asks "Are you ...?"
+// unless the login is brand new (client/src/gate.ts).
+export const UserInfo = User.extend({ loginAge: z.number().int().min(0).optional() });
 
 // A student's sentence: GET /MyPage lists them, and POST and PATCH /MyPage
 // send back the one saved
@@ -734,6 +738,7 @@ export type FeaturesAnswer = z.infer<typeof FeaturesAnswer>;
 export type Technique = (typeof TECHNIQUES)[number];
 export type User = z.infer<typeof User>;
 export type LoginAnswer = z.infer<typeof LoginAnswer>;
+export type UserInfo = z.infer<typeof UserInfo>;
 export type Sentence = z.infer<typeof Sentence>;
 export type OwnSentence = z.infer<typeof OwnSentence>;
 export type ScribblesSuggestion = z.infer<typeof ScribblesSuggestion>;
