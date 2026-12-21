@@ -20,7 +20,7 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   https://claude.ai/artifact/SQNStXScJZ7Mc7XD12gAjU
   - A, Soft clay: today's SVG with light and shade. Squash and stretch on a poke.
   - B, Real turn (recommended): a six-sided pencil in CSS 3D that sways and
-    spins. Arrow keys turn him.
+    spins.
   - C, Pop-up layers: flat layers that slide apart with the mouse.
 - No option adds a library. WebGL (three.js / react-three-fiber) was ruled
   out: a big download, weak on school Chromebooks, and a page can hold only
@@ -35,10 +35,10 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   `pokeable`.
 - `client/src/theme/paper.css`: new keyframes, all stopped under
   `prefers-reduced-motion: reduce`.
-- Pages that let kids poke him (Welcome, Login, Today, Write, Refresher,
+- Pages that let kids poke him (Welcome, Today, Write, Refresher,
   Gallery, My page, About, Frame): wrap him in a real `<button>`. The tip
   goes in text that is already on the page, or in a polite live region.
-- Teacher cards and Admin: no poke. He stands still and is hidden from
+- Sign in, Teacher cards and Admin: no poke. He stands still and is hidden from
   screen readers on teacher cards (the note says it all). Check the card's
   layout: he is 103px tall at 64px wide (today he is 66px).
 - Rules from Audit B: every poke puts new words in a live region that is
