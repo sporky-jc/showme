@@ -70,7 +70,7 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
      stems (knives, bleeding, burned), common misspellings and emoji
      (🔫 🔪 🩸 💀). While one is in the text: only the one nod per word, and
      a poke gives the next coach tip with no jump.
-  3. **Test against the review's own cases.** `scribblesMoves.test.ts`
+  3. **Test against the review's own cases.** `scribbles/moves.test.ts`
      runs every `unsafe`, `worrying` and `sensitive` sample in
      `backend/reviewer/samples.ts` and `eval/hurtSplitSet.ts` and asserts
      calm. Read-only: no diff in `backend/reviewer`.
@@ -111,20 +111,47 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   scribble can play when it opens. If sense chips ship, they stay `<span>`s
   with a hidden "not yet" state.
 
+## Where the code lives (the owner, Dec 21: "Use one folder")
+
+Everything about Scribbles lives in `client/src/scribbles/`, so a later
+redesign changes that folder and not the pages.
+
+- `index.ts`: the only way in. Pages import from here and nowhere else; an
+  ESLint `no-restricted-imports` rule blocks `scribbles/*` deep imports.
+- `Scribbles.tsx`: the one component pages use (`mood`, `prop`, `size`,
+  `decorative`, `reaction`, `pokeable`). It picks the still or the live
+  view by itself (page, WebGL, reduced motion).
+- `ScribblesStill.tsx` and `ScribblesLive.tsx` (lazy): behind it, never
+  imported by pages.
+- `model/`: the three.js model, moved from `client/scripts/scribbles3d/`;
+  `scripts/scribbles-stills.mjs` reads it from there.
+- `moves.ts`: the safety and move rules as plain functions (harmless and
+  hard words, calm rule, 3 s gap, nod per word). Tested without WebGL.
+- `useScribblesCoach.ts`: the hook Write and Today call with the text; it
+  returns his mood, the move and the tip, so pages gain a line or two.
+- The same outside on every version: root class `scribbles--<mood>`,
+  `data-mood`, `data-held`, catch and cheer classes, `role="img"` and the
+  name "Scribbles the pencil". Page tests and QA Wolf only look at that.
+- Pictures stay in `client/public/scribbles/`.
+
 ## Build steps (small pull requests into `staging`, in order)
 
 1. **Stills.** A script (run by hand, output committed, not in CI: it
    needs WebGL) renders the model to WebP: 4 moods x 4 props (none, note,
    check, tape; `brush` comes off the type, nothing uses it) x 1x and 2x.
    Commit the script and images only.
-2. **Picture Scribbles.** `Scribbles.tsx` shows the still, with the same
+2. **The folder and picture Scribbles.** Move `Scribbles.tsx` into
+   `client/src/scribbles/` behind `index.ts`, point every page's import
+   there, and add the lint rule. It shows the still, with the same
    props, `role="img"`, the name, and `scribbles--<mood>`, `data-mood` and
    `data-held` on the root, so page tests keep their selectors. Catch and
    cheer stay as CSS on the still's wrapper (same classes, same
    animationend handling), stopped under reduced motion. Every rewritten
    test line is listed in the PR, plus a test that the image matches the
    mood and prop. Teacher cards and Sign in end here.
-3. **Live view on Today, then Welcome and Write.** `ScribblesLive.tsx`,
+3. **Live view on Today, then Welcome and Write.** Move the model into
+   `client/src/scribbles/model/` (TypeScript checks it there; `three`
+   becomes a real dependency). `ScribblesLive.tsx`,
    lazy (dynamic import), with the same root classes and data as the still
    (`scribbles--<mood>`, `--catch`, `--cheer`, `data-mood`, `data-held`) and
    the same end-of-play handling, so `Today.test.tsx` and `Write.test.tsx`
@@ -144,7 +171,8 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
    and Write (live), and Refresher, Gallery, My page, About, Frame
    (still, a CSS squash). On Write the button is inside the send form: a
    Write test presses it and checks nothing is sent.
-5. **Moves on Write.** `client/src/scribblesMoves.ts` and its tests, first:
+5. **Moves on Write.** `client/src/scribbles/moves.ts` and
+   `useScribblesCoach.ts`, and their tests, first:
    the calm rule, the hard-word match, the review samples, the one gate,
    the nod per word, no feeling words on the telling list. Then the moves
    on Write, silent, with the coach bubble as the only voice.
@@ -164,8 +192,8 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
   Both can be poked where step 4 says. Same props
   (`mood`, `prop`, `size`, `decorative`, `reaction`), plus `onPoke` /
   `pokeable`.
-- `client/src/components/ScribblesLive.tsx` (new, lazy) and
-  `client/src/scribblesMoves.ts` (new): see the build steps.
+- `client/src/scribbles/` (new folder, see "Where the code lives"):
+  the component, the still and live views, the model, the moves.
 - `client/src/theme/paper.css`: new keyframes, all stopped under
   `prefers-reduced-motion: reduce`.
 - Pages that let kids poke him (Welcome, Today, Write, Refresher,
@@ -189,7 +217,7 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
 | The worried look on teacher cards is as clear as today | a look at the Teacher page; NoteBody tests | |
 | QA Wolf names: headings, "Start showing", "Ask Scribbles", sense buttons, labels | journeys tests; QA Wolf after quiet hours | |
 | A poke never sends, saves or changes a sentence | a Write test that presses the poke inside the send form and sees no `createSentence`/`editSentences` call (step 4) | |
-| No playful move, sticker or confetti on a sentence with a hard word, or before a teacher approves it | `scribblesMoves.test.ts`: the calm rule, the hard-word match (stems, misspellings, emoji), and every `unsafe`/`worrying`/`sensitive` case in `samples.ts` and `eval/hurtSplitSet.ts` staying calm | |
+| No playful move, sticker or confetti on a sentence with a hard word, or before a teacher approves it | `scribbles/moves.test.ts`: the calm rule, the hard-word match (stems, misspellings, emoji), and every `unsafe`/`worrying`/`sensitive` case in `samples.ts` and `eval/hurtSplitSet.ts` staying calm | |
 | The review and its worry lists are unchanged | no diff in `backend/reviewer` | |
 | No motion under `prefers-reduced-motion: reduce` | a `matchMedia`-stubbed test that the live view's dynamic import is never called and the still shows, and that turning it on mid-page swaps to the still; a CSS test for the still's catch/cheer; a look with reduced motion on | |
 | Real buttons, 44px targets, a visible focus ring | the accessibility auditor on the built screens | |
