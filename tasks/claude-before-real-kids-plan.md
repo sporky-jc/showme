@@ -48,19 +48,20 @@ snapshot (a saved copy of the database) taken first.
 | 6 | A health check that really asks the database, for an uptime check (a robot that visits the site every few minutes) to call | Claude | Normal, or Big if it needs a rate limit in `middlewares` | — |
 | 7 | Production alarms: Scribbles stuck or stopped, server errors, database down, the uptime check, a teacher note that fails to send | Claude writes the how-to; owner sets them up | Tiny + owner | 6 |
 | 8 | A production worker that runs the same version as production, as a second service on the same machine | Claude builds; owner sets up the machine | Big | — |
+| 8b | Before Scribbles is on in production: the two workers take turns with the models, production first, and production's safety reading trusts only the models it expects (pinned, or its own Ollama). Split from 8 by its audits | Claude | Big | 8 |
 | 9 | Teachers hear about a waiting worry without opening the page (Q2) | Claude builds; owner makes the mail account and adds its secret | Big, a screen changes | Q2 |
 | 10 | The "suggest" report compares teachers with the new reviewer's choices, and leaves out test kids (readiness plan, step 3) | Claude | Big | — |
 | 11 | Owner-only screens say what is true: a worry waits for a teacher, except one the hosted check cleared, which Scribbles may decide with a "have a look" note | Claude | Normal | — |
 | 12 | The owner checks production's settings by name: the owner's email is set (or the stop switch can't be reached), the worker key is set, the reviewer mode is "off" or "suggest" and sits behind the production approval (OK'd Dec 17), and no helper whose terms forbid kids under 13 is turned on | Owner | — | 8 |
 | 13 | Promote staging to production, outside class hours, with a snapshot first, then a by-hand try (sign in, write, approve, Gallery) | Owner | — | 1–12 |
-| 14 | A first real class week in production with Scribbles on "suggest" only (readiness plan, step 6.1) | Owner turns it on | — | 13 |
+| 14 | A first real class week in production with Scribbles on "suggest" only (readiness plan, step 6.1) | Owner turns it on | — | 13, 8b |
 | 15 | Only after 14's numbers: the owner decides about "decide" | Owner | — | 14 |
 
-Claude builds 4, 11, 6, 7 (the how-to), 3, 8, 10 and 9, one pull request
+Claude builds 4, 11, 6, 7 (the how-to), 3, 8, 8b, 10 and 9, one pull request
 each, in about that order (small and safe first; 3 waits for 1 and 2, 9
 for Q2). The alarm for a failed teacher note is added with 9. None of them turns Scribbles on anywhere, changes either
 REVIEWER_MODE, or makes Scribbles less strict about a worry. Pull requests
-that touch a workflow's secrets (8, 9), the reviewer (10) or
+that touch a workflow's secrets (9), the reviewer (10) or
 `backend/middlewares` (6, if it adds a rate limit) get the low "scan
 changes".
 
