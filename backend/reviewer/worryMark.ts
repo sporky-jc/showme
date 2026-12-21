@@ -41,9 +41,11 @@ export const worriedAbout = async (old: Old): Promise<boolean> => {
 // and matches those exact words, still undecided by a teacher, so it can't
 // mark other words changed in between: it reads again and tries once more.
 // After two tries it marks without matching the words: a mark too many is
-// safer than one lost. (An edit racing in from a second tab between the read
-// and a write with no mark isn't matched: a known gap, left.) Returns the sentence as saved, or null when there's
-// none.
+// safer than one lost. A write with no mark matches the words and the
+// decider it read too, so worrying words from a second tab (or an undo) in
+// between are read, not overwritten unmarked. Its last try writes without
+// matching, so a save is never lost: only three races in a row get past.
+// Returns the sentence as saved, or null when there's none.
 export const editWords = async (filter: { GID: string; title: string }, show: string, tell: string | undefined, now = new Date()) => {
   const update = newWordsUpdate(show, tell, now);
   for (let tries = 0; tries < 3; tries++) {
@@ -59,7 +61,18 @@ export const editWords = async (filter: { GID: string; title: string }, show: st
     // A "have a look" mark (reviewer/apply.ts) with these words already
     // becomes a worry mark: its words aren't kept twice
     const kept = old?.teacherMark?.words?.includes(old.show) ?? false;
-    if (!mark) return Sentence.findOneAndUpdate(filter, update, { returnDocument: "after" as const });
+    if (!mark) {
+      if (!old || tries === 2) return Sentence.findOneAndUpdate(filter, update, { returnDocument: "after" as const });
+      // (no decider read matches none: decidedBy null)
+      const unchanged: Record<string, unknown> = { ...filter, show: { $eq: old.show }, decidedBy: old.decidedBy === undefined ? null : { $eq: old.decidedBy } };
+      const saved = await Sentence.findOneAndUpdate(
+        unchanged,
+        update,
+        { returnDocument: "after" as const }
+      );
+      if (saved) return saved;
+      continue;
+    }
     const saved = await Sentence.findOneAndUpdate(
       // (Not kept: a look mark with these words written since the read
       // makes this miss, and the next try reads it. The last try always marks.)
