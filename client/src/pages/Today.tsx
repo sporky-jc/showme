@@ -95,63 +95,66 @@ function Today() {
         )}
       </div>
 
-      <div className="paper-stack">
-        {today ? (
-          <div className="paper-stack__card paper-today__card">
-            <div className="paper-today__tell">
-              <h2 className="paper-status paper-status--retry">Your next Tell</h2>
-              <p className="paper-today__sentence">“{withoutAsk(today.tell)}”</p>
-              {ask && <span className="paper-status paper-status--turn">{ask}</span>}
-              <p className="paper-today__hint">{hintFor(today.technique)}</p>
-              <Link to="/Write" className="paper-btn paper-btn--action paper-today__start">
-                Start showing
-                <svg
-                  width="26"
-                  height="26"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.6}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
-                >
-                  <path d="M4 20l1.2-4.6L16.5 4.1a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" />
-                  <path d="M14.5 6l3.5 3.5" />
-                </svg>
-              </Link>
-              {/* After the button, so the button stays on a phone's first screen */}
-              {senseCoach && (
-                <p
-                  className="paper-today__tip"
-                  style={{ "--tip-color": `var(--paper-sense-${tipSense})` } as CSSProperties}
-                >
-                  <strong className="paper-today__tip-try">
-                    {used[tipSense] === 0
-                      ? `Try ${tipName} today!`
-                      : `You use ${tipName} the least. Try it today!`}
-                  </strong>{" "}
-                  {tip}
-                </p>
-              )}
+      {/* The card, and Scribbles: beside it on a wide screen, under it on a phone */}
+      <div className={today ? "paper-today__hero" : "paper-today__hero paper-today__hero--done"}>
+        <div className="paper-stack">
+          {today ? (
+            <div className="paper-stack__card paper-today__card">
+              <div className="paper-today__tell">
+                <h2 className="paper-status paper-status--retry">Your next Tell</h2>
+                <p className="paper-today__sentence">“{withoutAsk(today.tell)}”</p>
+                {ask && <span className="paper-status paper-status--turn">{ask}</span>}
+                <p className="paper-today__hint">{hintFor(today.technique)}</p>
+                <Link to="/Write" className="paper-btn paper-btn--action paper-today__start">
+                  Start showing
+                  <svg
+                    width="26"
+                    height="26"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M4 20l1.2-4.6L16.5 4.1a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" />
+                    <path d="M14.5 6l3.5 3.5" />
+                  </svg>
+                </Link>
+                {/* After the button, so the button stays on a phone's first screen */}
+                {senseCoach && (
+                  <p
+                    className="paper-today__tip"
+                    style={{ "--tip-color": `var(--paper-sense-${tipSense})` } as CSSProperties}
+                  >
+                    <strong className="paper-today__tip-try">
+                      {used[tipSense] === 0
+                        ? `Try ${tipName} today!`
+                        : `You use ${tipName} the least. Try it today!`}
+                    </strong>{" "}
+                    {tip}
+                  </p>
+                )}
+              </div>
+              {/* Scenery for the sentence beside it, which says it all. The
+                  biggest thing on the page, so it is fetched first. */}
+              <img className="paper-today__photo" src={today.image} alt="" fetchPriority="high" />
             </div>
-            {/* Scenery for the sentence beside it, which says it all. The
-                biggest thing on the page, so it is fetched first. */}
-            <img className="paper-today__photo" src={today.image} alt="" fetchPriority="high" />
-          </div>
-        ) : (
-          // Every Tell sentence there is has been written for
-          <div className="paper-stack__card paper-today__card paper-today__card--finished">
-            <div className="paper-today__tell">
-              <h2 className="paper-status paper-status--done">All done</h2>
-              <p className="paper-today__sentence">You showed every sentence!</p>
-              <p className="paper-today__hint">Nice work!</p>
-              <Link to="/Gallery" className="paper-btn paper-btn--action paper-today__start">
-                See the gallery
-              </Link>
+          ) : (
+            // Every Tell sentence there is has been written for
+            <div className="paper-stack__card paper-today__card paper-today__card--finished">
+              <div className="paper-today__tell">
+                <h2 className="paper-status paper-status--done">All done</h2>
+                <p className="paper-today__sentence">You showed every sentence!</p>
+                <p className="paper-today__hint">Nice work!</p>
+                <Link to="/Gallery" className="paper-btn paper-btn--action paper-today__start">
+                  See the gallery
+                </Link>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
         <div className="paper-today__scribbles">
           {/* A sentence new to the gallery: he holds up his check and
               cheers, once */}

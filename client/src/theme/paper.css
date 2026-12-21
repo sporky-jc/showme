@@ -1640,16 +1640,20 @@ summary,
   background: var(--paper-sky);
 }
 
-/* On a phone he stands at the top of the photo, so his bubble, growing
-   down, stays over the photo and clear of the Tell */
+/* The card and Scribbles: he is placed against this box on a wide screen */
+.paper-today__hero {
+  position: relative;
+}
+
+/* On a phone he stands under the card, his bubble beside him, in the
+   page's flow: however big the text, they push things down, never cover
+   them */
 .paper-today__scribbles {
-  position: absolute;
-  right: -10px;
-  top: 20px;
+  margin-top: 10px;
   pointer-events: none;
   display: flex;
   flex-direction: row-reverse;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
 }
 
@@ -1659,7 +1663,8 @@ summary,
 }
 
 /* He can be pressed for a tip. The tip and "Press him for a tip." sit in
-   a bubble to his left, over the photo, which is only scenery */
+   a bubble to his left (on a wide screen, over the photo, which is only
+   scenery) */
 .paper-today__scribbles .scribbles--poke {
   pointer-events: auto;
 }
@@ -1683,19 +1688,6 @@ summary,
 .paper-today__talk::before {
   left: auto;
   right: -8px;
-  top: 30px;
-}
-
-.paper-today__card--finished + .paper-today__scribbles {
-  top: auto;
-  bottom: -40px;
-}
-
-/* On a phone My sentences comes right under the card: he stays clear of it */
-@media (max-width: 575.98px) {
-  .paper-today__card--finished + .paper-today__scribbles {
-    bottom: -18px;
-  }
 }
 
 /* Home's box: the tilted "Your next Tell" card's shadow can't widen the page */
@@ -1848,9 +1840,19 @@ summary,
   /* Clear of the row under the card: he can be pressed, and must not
      cover its buttons */
   .paper-today__scribbles {
+    position: absolute;
     right: -6px;
-    top: auto;
     bottom: -16px;
+    margin-top: 0;
+    align-items: flex-start;
+  }
+
+  .paper-today__hero--done .paper-today__scribbles {
+    bottom: -40px;
+  }
+
+  .paper-today__talk::before {
+    top: 30px;
   }
 
   .paper-today__scribbles .scribbles {

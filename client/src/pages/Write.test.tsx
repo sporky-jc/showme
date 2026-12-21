@@ -423,6 +423,7 @@ describe("Write", () => {
 
     // Pressing a sense button again asks its next question, without the tip
     await user.click(screen.getByRole("button", { name: "Smell" }));
+    expect(bubble().textContent).not.toBe(question);
     expect(bubble()).not.toHaveTextContent("Pick one thing and zoom in on it.");
   });
 

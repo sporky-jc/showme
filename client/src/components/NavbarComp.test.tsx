@@ -1678,7 +1678,8 @@ describe("a kid's account menu", () => {
     await waitFor(() => expect(store.getState().user).toEqual({}));
     // Only this device's own route: no log-out that could reach another device
     expect(sent).toEqual(["post /auth/device/forget"]);
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+    // Home comes just after the sign-out (leave() navigates once it's done)
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
     expect(window.localStorage.getItem("showme.draft:kid-1:day3")).toBeNull();
     expect(window.sessionStorage.getItem("showme.draft:kid-1:s1")).toBeNull();
     expect(window.localStorage.getItem("showme.draft:kid-2:day3")).toBe("A sister's words");
