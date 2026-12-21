@@ -127,7 +127,8 @@ describe("Scribbles' motion", () => {
     const block = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(block).not.toBe(css);
     // Last in the file, so it wins over the moods' rules of the same weight
-    expect(block).not.toMatch(/\}\s*\}[\s\S]*\.scribbles--/);
+    const after = block.slice(block.indexOf("\n}") + 2);
+    expect(after.trim()).toBe("");
     // Named inside .scribbles, so it beats .scribbles--happy .scribbles__body
     expect(block).toMatch(/\.scribbles \.scribbles__body \{\s*animation: none;/);
     expect(block).toMatch(/\.scribbles__sparks[\s\S]*display: none/);

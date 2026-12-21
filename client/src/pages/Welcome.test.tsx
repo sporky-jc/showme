@@ -146,6 +146,22 @@ describe("Welcome", () => {
     expect(sentence()).toBe(cold.tell);
   });
 
+  // His move would start again on every turn and never settle (SC 2.2.2)
+  it("keeps Scribbles still while it turns by itself; he hops when the visitor picks Show", () => {
+    vi.useFakeTimers();
+    lessMotion(false);
+    render(<Welcome />);
+    const mood = () => document.querySelector(".paper-welcome__scribbles .scribbles")?.getAttribute("data-mood");
+
+    expect(mood()).toBe("idle");
+    turn();
+    expect(sentence()).toBe(cold.show);
+    expect(mood()).toBe("idle");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(mood()).toBe("happy");
+  });
+
   it("gives the visitor longer to read what they picked, then carries on", () => {
     vi.useFakeTimers();
     lessMotion(false);
