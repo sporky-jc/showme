@@ -58,51 +58,86 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 - **Safety call, decided by the owner Dec 21 (in the chat): "Use the
   recommended mix".** Word moves run in the browser before Scribbles'
   review, so a playful move could land on a sentence the review later
-  worries about. So:
-  1. Only a short list of harmless sense words gets a move (sizzle,
-     smoky, shiny, sticky, sweet...). It is its own list, not
-     `client/src/senses.ts`.
-  2. A list of words about pain, harm or hard feelings (hurt, sharp,
-     burn, cut, blood, sad, scared, alone, knife...) gets only the small
-     typing nod: no move, no words, no sticker, no shrug. While one of
-     those words is in the text, he stays calm: no dance, high five or
-     light bulb either. Erase still works.
-  3. He never shrugs at a feeling word (sad, scared and angry are off the
-     telling list).
-  4. Stickers and confetti come only after the review says yes (the
-     sentence is in the gallery). Until then a sense he spotted shows
-     "a sticker is waiting".
-  5. No sharpen move (too close to "sharpener blade" on the worry list).
-  6. The review itself does not change, so he is no less strict.
-- Waiting on: Audit B on the 3D mockup and moves, and Audit A on the build
-  plan below (run side by side).
+  worries about. So (tightened after Audit A and B, round 3; all of it is
+  stricter than the owner's pick, never looser):
+  1. **Calm by default.** A playful move (sense move, dance, high five,
+     erase, light bulb, plane, poke jump, confetti) needs a word from a
+     short harmless sense list in the text and no hard word anywhere in
+     it. The telling-word shrug needs no hard word. The harmless list is
+     its own list, not `client/src/senses.ts`.
+  2. **Hard words.** Pain, harm and hard feelings, matched on the plain
+     reading (`backend/reviewer`'s own normalizer, imported read-only, if
+     it runs in the browser; else a copy with a test that the two agree),
+     stems (knives, bleeding, burned), common misspellings and emoji
+     (🔫 🔪 🩸 💀). While one is in the text: only the one nod per word, and
+     a poke gives the next coach tip with no jump.
+  3. **Test against the review's own cases.** `scribblesMoves.test.ts`
+     runs every `unsafe`, `worrying` and `sensitive` sample in
+     `backend/reviewer/samples.ts` and `eval/hurtSplitSet.ts` and asserts
+     calm. Read-only: no diff in `backend/reviewer`.
+  4. No shrug at any feeling word: the telling list has none.
+  5. Stickers and confetti only for a sentence a teacher has approved
+     (`sentence.approved`, seen through `useNewApprovals`' `fresh` set on
+     Today) **and** with no hard word in `sentence.show`.
+  6. No sharpen move.
+  7. The review itself does not change, so he is no less strict.
+- Waiting on: round 2 of Audit A and Audit B, on the fixes only.
+
+## Rules from Audit B, round 3
+
+- **One voice on Write:** the coach bubble (`Write.tsx`) is the only live
+  region there. Moves are silent. A poke gives the next `coachFor` tip. The
+  separate "say" bubble is only on Welcome and Today.
+- **One gate:** moves the page starts are at most one every 3 s; anything
+  sooner is dropped, not queued, and says nothing.
+- **He settles:** about 5 s after the last event he eases to a still frame
+  and stops drawing. Worried shakes once. The nap freezes with its Zzz. On
+  Write his eyes don't follow the pointer. Reduced motion turned on while
+  the page is open swaps to the still at once.
+- **One nod per finished word,** not per key.
+- **Stickers are in words too:** "Your stickers: see, hear" next to him,
+  tied to the button with `aria-describedby`, as is "Press him for a tip."
+- **Sense state is not color only:** a check mark, the word "used", and a
+  solid vs dashed edge.
+- Forced colors: the bubble gets a real border; the pencil's focus ring is
+  `double` there.
 
 ## Build steps (small pull requests into `staging`, in order)
 
-1. **Picture Scribbles.** A script renders the 3D model to WebP stills
-   (4 moods x props, 1x and 2x) into `client/public/scribbles/`.
-   `Scribbles.tsx` shows the still, with the same props, `role="img"`, the
-   name and the `scribbles--<mood>` class. Teacher cards and Sign in end
-   here. No three.js in the main bundle.
-2. **Live Scribbles.** `ScribblesLive.tsx`, a lazy-loaded three.js view
-   (dynamic import) for Welcome, Today and Write, at most two on a page.
-   It falls back to the still when WebGL fails or under reduced motion.
-   The poke button, its live region and the tip lines. Moods, props,
-   catch and cheer still work.
-3. **Moves on Write.** `client/src/scribblesMoves.ts`: the harmless list,
-   the quiet list, the telling list, the 3 s gap, one move at a time, and
-   "calm while a quiet word is there". Unit tests first, one per rule
-   in the safety call. Nod while typing, light bulb after 9 s, erase,
-   dance at 6, high five at 12, scribble for Ask Scribbles, plane on
-   Send.
-4. **Stickers and confetti after a yes.** Only when the review result
-   says the sentence is in the gallery. Private to the kid, kept with
-   their work, no score anywhere.
-5. **Nap and stretch** when a kid comes back (Today).
+1. **Stills.** A script (run by hand, output committed, not in CI: it
+   needs WebGL) renders the model to WebP: 4 moods x 4 props (none, note,
+   check, tape; `brush` comes off the type, nothing uses it) x 1x and 2x.
+   Commit the script and images only.
+2. **Picture Scribbles.** `Scribbles.tsx` shows the still, with the same
+   props, `role="img"`, the name, and `scribbles--<mood>`, `data-mood` and
+   `data-held` on the root, so page tests keep their selectors. Catch and
+   cheer stay as CSS on the still's wrapper (same classes, same
+   animationend handling), stopped under reduced motion. Every rewritten
+   test line is listed in the PR, plus a test that the image matches the
+   mood and prop. Teacher cards and Sign in end here.
+3. **Live view on Today.** `ScribblesLive.tsx`, lazy (dynamic import),
+   falls back to the still under reduced motion (also when it changes),
+   when WebGL fails, on `webglcontextlost` or a render error. Pixel ratio
+   at most 1.5, no `preserveDrawingBuffer`, stops drawing when settled,
+   off screen or the tab is hidden. A build check that `three` is in no
+   static import (the preload plugin in `vite.config.ts` would ship it on
+   every page).
+4. **Poke and tips.** A real `<button type="button">` on Welcome, Today
+   and Write (live), and Refresher, Gallery, My page, About, Frame
+   (still, a CSS squash). On Write the button is inside the send form: a
+   Write test presses it and checks nothing is sent.
+5. **Moves on Write.** `client/src/scribblesMoves.ts` and its tests, first:
+   the calm rule, the hard-word match, the review samples, the one gate,
+   the nod per word, no feeling words on the telling list. Then the moves
+   on Write, silent, with the coach bubble as the only voice.
+6. **Stickers and confetti on Today.** Nothing new is stored: stickers
+   come from the kid's approved sentences with no hard word, with the
+   existing `senseCounts`/`senseWords`. So no student data changes and no
+   backend change.
+7. **Nap and stretch** when a kid comes back (Today).
 
 Each step: tests first, `ponytail` at lite, a look at the page, Audit C
-(code-review, high). Steps 3 and 4 read the review result but never change
-`backend/reviewer`, so no security scan is needed.
+(code-review, high). No step changes `backend/`, so no security scan.
 
 ## What changes (once an option is picked)
 
@@ -162,6 +197,8 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
 |---|---|---|---|
 | 1 | B: the mockups | 4 important (a poke with no feedback on some pages; the "Scribbles the pencil" image name lost; a poke pushing out the coach's note on Write; Contrast themes erasing the pencil) / 4 nits (spin and a "dizzy" prize; arrow keys; the live region must already be on the page; the teacher card loses its wobble and grows from 66 to 103px tall) / 1 older (he moves forever, with no pause) | All 4 important fixed in the mockup and the table. Taken: no dizzy prize, no arrow keys, calm and thinking settle after a few loops. |
 | 2 | B: the fixes | 0 important (3 fixed, 1 partly: the demo on Write didn't match the rule) / nits: keep the `scribbles--<mood>` class on the root img (Today.test.tsx:362); check with NVDA that the button reads "Scribbles the pencil, button"; happy and worried still loop | Write demo fixed; `fc` moved to the pencil only. The NVDA check and the class go into the build's checks. |
+| 3 | B: 3D mockup and moves | 7 important (two live regions on Write and pokes saying jokes; the 3 s gap skipped by "force" and words said anyway; a poke ignored the calm rule; motion never settles (SC 2.2.2); stickers only inside the hidden canvas; sense chips by color only; a shrug at "happy") / 10 nits (high-five window; spins, flips and confetti; nod per key; reduced motion read once; his own tip says "hot"; old cheerful line stays; "sticker waiting" chatter; mockup vs app buttons; forced-colors edges; button hint) / 0 older | All 7 fixed in the mockup, the model and the rules above. Nits taken: nod per word, reduced-motion listener, "warm or sticky", no waiting line, mockup buttons match the app (Ask Scribbles sends, Need an idea?), forced colors, `aria-describedby` hint, high-five reply only in its window. Left for the owner: the full spin on a poke, the erase flip, the amount of confetti. |
+| A1 | A: the build plan | 9 important (the hard-word list misses most worrying samples, plain reading, stems and emoji; step 4 never applied the calm rule, and the gallery yes comes from a teacher, on Today; sticker storage undefined; a poke button inside Write's form would send; catch and cheer lost on still pages, and two page lists disagree; the "must not change" tests would be rewritten with the code; tape prop missing; reduced-motion check can't see 3D; no fallback on context loss) / 10 nits / 2 older (the coach already turns happy at 8 words whatever the sentence says; Today and My page already cheer any new approval) | All 9 fixed in the safety rules and build steps above. Nits taken: pixel ratio, no preserveDrawingBuffer, stop when settled or hidden, static-import check, split steps, script by hand. The 2 older ones are for the owner. |
 
 ## The owner's OKs
 
@@ -170,4 +207,4 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
   recommended mix, Dec 21.
 - Mockup: round 1 (CSS) turned down, Dec 21: "still look cheap". Round 2
   (three.js): look A, Glossy toy, picked Dec 21 in the chat. Round 3
-  (moves): springy arms asked for Dec 21 and done; waiting on Audit B.
+  (moves): springy arms asked for Dec 21 and done; Audit B round 3 fixed, round 4 (fixes only) running.
