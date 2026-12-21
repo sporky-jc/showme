@@ -1,0 +1,181 @@
+# Plan: production's worker goes first with the models, and reads only pinned models
+
+Item 8b of `tasks/claude-before-real-kids-plan.md`. It must be in place
+(merged, promoted, and set up on the VM) before Scribbles is turned on in
+production. It turns nothing on.
+
+## Size
+
+Big. The worker reads kids' sentences, and the pinned models are part of
+the safety reading. No backend, workflow or secret change.
+
+## Goal
+
+On the one VM, production's worker goes first with the models: while it is
+reading, staging's worker steps aside after the question it is on. And
+production's worker only uses its own copies of the models, with fixed
+fingerprints, so nothing done through staging's side can change the model
+production's safety reading uses.
+
+How we'll know it worked: on the VM, with both running, production's log
+shows `reading-sign-up` when it has work, staging's shows `stepped-aside`,
+and production never reads with a model whose fingerprint differs from its
+pin (`model-changed`).
+
+## Why it's needed
+
+- The VM has room for one model at a time (Ollama loads one; loading takes
+  about 2 minutes). Two workers asking for different models would swap them
+  back and forth, so both would crawl, and production's sentences would wait.
+- Staging's code merges under the standing permissions, and both workers
+  talk to the same Ollama, which has no login. Anything there can replace a
+  model by name (security check S1 on #543).
+
+## What changes
+
+1. **A "production is reading" sign (worker code).** After Audit A1 this
+   replaces the turn-and-wait design: production never waits and never
+   holds sentences while waiting.
+   - The sign is a Linux "abstract socket": a name only this machine can
+     see. The kernel takes it down the moment its holder stops or dies, so
+     a crash or a reboot can't leave it stuck, and there's no file to share
+     between the two users. Nothing is read from it or sent over it; it
+     isn't a network port. Every connection to it is closed at once.
+   - **Production** (`MODEL_TURN=first`) puts the sign up when it has
+     claimed sentences, before loading a model, and goes straight ahead.
+     Ollama answers one request at a time, so production's load waits at
+     most for staging's current question, well inside the 15 minutes a load
+     may take. It keeps the sign up to the end of the pass and 2 minutes
+     more, so staging doesn't slip in between batches; a new pass in those 2
+     minutes keeps the same sign (and stops its timer) rather than putting
+     up a second. It always takes the sign down in a `finally`, so an error
+     or a backend outage can't leave it up. If it can't put the sign up (something else holds the name), it
+     logs `reading-sign-taken` and reads anyway.
+   - **Staging** (`MODEL_TURN=second`, the default) looks for the sign
+     before it asks for work, before it loads a model, and before each
+     question (its end-of-run test question too). It looks only by connecting: "nobody there" means go on.
+     Anything else (the sign is up, or any other error) means step aside:
+     it posts the answers it already has, frees the claims it hasn't
+     finished, counts no failure, and logs `stepped-aside` once. It tries
+     again next pass.
+   - Staging's worker needs only a `git pull` and a restart: `second` is the
+     default.
+2. **Production's own pinned models.**
+   - Production reads its own copies of the models
+     (`ollama cp <model> showme-prod-<reader>`). A re-pull of the shared
+     names (say, trying an update on staging) doesn't touch them, and
+     their files stay kept.
+   - Settings `SAFETY_MODEL_DIGEST`, `FIRST_MODEL_DIGEST`,
+     `SECOND_MODEL_DIGEST`: each copy's full fingerprint (64 hex), from
+     Ollama's `/api/tags`. With `MATCH_BACKEND_VERSION=yes` the worker
+     won't start without all three and `MODEL_TURN=first`.
+   - Checked before asking for work (so a changed model claims nothing),
+     before each question, and after each question against the models
+     Ollama actually has loaded (`/api/ps`). The loaded check passes when
+     any loaded model has the pinned fingerprint, whatever its name: a copy
+     shares its files with the shared name, so Ollama may list it under
+     staging's name (Audit A2). A different fingerprint: that
+     reader stops, nothing from that sentence is posted (neither its
+     answers nor its held failures), its claims are freed, and the log says
+     `model-changed` (reader and short fingerprints only).
+3. **The units and README.**
+   - A comment in both units: don't add `PrivateNetwork=`, and if
+     `RestrictAddressFamilies=` is ever added it must keep `AF_UNIX`.
+     Comments only, so the units needn't be copied again.
+   - README: `MODEL_TURN`, the copies and their fingerprints (read in full
+     from `/api/tags`; `ollama list` shows only 12 characters), the new log
+     words, and the order: first add the new settings to production's env
+     file, then update staging's worker, then production's. Staging's
+     question and load waits must stay at or under production's load wait
+     (the defaults do), so production's load never gives up behind them. How to update a
+     model on purpose: pull, try it on staging, `ollama cp` to production's
+     name, re-pin, restart.
+4. **Tests first** (`worker/test/worker.test.mjs`, real abstract sockets
+   with random names per test; CI runs on Ubuntu; off Linux these tests are
+   skipped):
+   - production puts the sign up only once it has claimed work, and always
+     takes it down, also after a backend error mid-pass;
+   - staging steps aside before work, before a load and before a question
+     when the sign is up: posts what it has, frees the rest, counts no
+     failure;
+   - staging steps aside on any error other than "nobody there";
+   - a client left connected to the sign doesn't stop production taking
+     it down;
+   - a changed fingerprint before work, before a question, or after a
+     question: nothing claimed or posted (answers and held failures),
+     claims freed, one short log line;
+   - the loaded model listed under staging's name with the pinned
+     fingerprint passes;
+   - a new pass inside the 2 minutes keeps the same sign;
+   - production won't start without the three fingerprints (64 hex) and
+     `MODEL_TURN=first`;
+   - one worker alone, with the default: the old tests pass unchanged (the
+     sign check is passed in, and the old tests use "nobody there", so
+     they pass off Linux too).
+
+## Questions (Claude's recommendation first)
+
+- **Q1. How production goes first.** (A) A "production is reading" sign;
+  staging steps aside before each question. (B) Set hours: staging's worker
+  pauses in school hours. **A**: production's sentences can come any time,
+  and A wastes no hours.
+- **Q2. Guarding production's models.** (A) Production's own copies with
+  pinned fingerprints. (B) A second Ollama just for production. **A**: the
+  VM has room for one loaded model, and two Ollamas would each keep one
+  loaded, so B runs out of memory.
+
+## Known limits
+
+- Something else on the VM holding the sign's name only pauses staging's
+  worker; production still reads. So does production stuck failing to load
+  a model: staging waits until production's pass ends.
+- While production reads for over 30 minutes, staging's "worker quiet"
+  alarm may email the owner. That's expected.
+- Staging's worker set to `first` (by its settings or its code) takes
+  production's priority away. Production still reads, just slower. Its
+  settings are root's; its code is reviewed before merging.
+- The fingerprint checks narrow, not close, the gap: a model swapped and
+  swapped back inside one question wouldn't show. Closing it fully needs
+  the backend to check each answer's model too (a later, bigger change).
+- An old staging worker (before this change) doesn't step aside. Then it's
+  today's behavior: they share the models. The README's order covers it.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| A worker alone, with the default, works exactly as today | The old tests pass unchanged | |
+| Once staging sees the sign, it asks the models nothing new | Tests with both on real abstract sockets | |
+| Production never reads, claims or posts with a model whose fingerprint differs from its pin | Tests: before work, before a question, after a sentence | |
+| Production never holds sentences while waiting for anything new | Tests: no wait; the sign is taken down in `finally` | |
+| Never logs a child's words; new lines are fixed words and short ids | Tests check the lines' fields | |
+| Nothing new listens on the network; the key goes only to the backend's work routes | Diff: abstract unix names only, nothing read from them | |
+| The version check from item 8 still holds | Its tests pass unchanged | |
+| No backend, workflow or secret change; nothing turned on | `git diff --stat` | |
+
+## Tools
+
+| Job | Tool |
+|---|---|
+| Audits A and C (high) | Fresh agents |
+| Security | The `security-auditor` agent (Big, student data). No "scan changes": `worker/` isn't a path CLAUDE.md lists |
+
+## Later, not here
+
+- Units copied only after reading their `git diff`, or from `main` (Audit
+  A1, older O1).
+- Staging's key files owned by root, as production's are (Audit C2 on #543).
+- More systemd hardening for both units, tried on the VM first.
+- The watch alarm's text names only staging's worker log
+  (`backend/reviewer/watch.ts`).
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| A2 | Same agent | 1 / 6 / 0 | I1–I6 fixed or moot. R2-1: the loaded-model check matches the fingerprint, not the name (a copy may show under staging's name), with a test. Nits taken: the must-not-change wording (1); staging's waits under production's load wait (2); one sign across passes, and a stuck load in Known limits (3); staging's alarm in Known limits (4); `/api/ps` after each question (5); the sign check passed in for old tests, and the canary looks too (6). |
+| A1 | Fresh agent | 6 / 7 / 1 | Took its smaller design (nit 1): one "production is reading" sign, no turn or waiting, which ends I1 (claims held while waiting hid the alarm) and I2 (production starved after giving up). I3: the sign comes down in `finally`. I4: look by connecting only, close every connection, never wait on closing. I5: any error means step aside. I6: production's own model copies, full 64-hex fingerprints from `/api/tags`, update steps. Nits taken: production keeps the sign 2 minutes past a pass, and staging looks before a load (2); the check covers partial answers and held failures (3); the order on the VM (4); random test names, skipped off Linux (5); Known limits (6); check before each question and against `/api/ps` (7). Older O1 noted for later. |
+
+## The owner's OKs
+
+- Plan:
