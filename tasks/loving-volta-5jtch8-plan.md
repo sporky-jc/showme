@@ -16,21 +16,32 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 
 ## Status (Dec 21)
 
-- Mockups are on a design canvas, ready for the owner to pick:
+- Round 1 mockups (flat CSS and SVG) looked cheap to the owner. Round 2 is a
+  real 3D model in three.js, on the same canvas:
   https://claude.ai/artifact/SQNStXScJZ7Mc7XD12gAjU
-  - A, Soft clay: today's SVG with light and shade. Squash and stretch on a poke.
-  - B, Real turn (recommended): a six-sided pencil in CSS 3D that sways and
-    spins.
-  - C, Pop-up layers: flat layers that slide apart with the mouse.
-- No option adds a library. WebGL (three.js / react-three-fiber) was ruled
-  out: a big download, weak on school Chromebooks, and a page can hold only
-  a few WebGL views at once, while some pages show Scribbles more than once.
-- Audit B: done, 2 rounds, no important finding open.
-- Waiting on: the owner's pick. Then Audit A on the full build plan.
+  - Three looks of one model: A, Glossy toy (recommended); B, Classic wood;
+    C, Soft plush.
+  - Prototype source: `tasks/loving-volta-5jtch8-scribbles3d.js` (one file,
+    built with esbuild; three.js r170).
+- What the prototype does: a beveled six-sided body with clear-coat paint,
+  a ridged metal band, a rubber eraser, a wood-grain cone, glossy eyes that
+  follow the pointer and blink, noodle arms posed per mood, props (note,
+  check), thought dots, a sweat drop, a soft floor shadow. A poke is a
+  squash, a jump with one spin, sparkles and a squash on landing.
+- Cost: about 140 KB gzipped (three.js plus the model). So in the app:
+  - Live 3D only where kids poke him (Welcome, Today, Write), loaded after
+    the page with a dynamic import. At most two live views on a page.
+  - Everywhere else, pictures rendered from the same model (PNG or WebP, at
+    2x), made by a script, not by hand.
+  - If WebGL fails, or under reduced motion, he is the picture.
+- Waiting on: the owner's pick of a look. Then Audit B again on the 3D
+  mockup (canvas in a button, WebGL fallback, pointer-following eyes), then
+  Audit A on the full build plan.
 
 ## What changes (once an option is picked)
 
-- `client/src/components/Scribbles.tsx`: the new drawing. Same props
+- `client/src/components/Scribbles.tsx`: the picture by default; the live
+  3D view (a lazy-loaded three.js component) where he can be poked. Same props
   (`mood`, `prop`, `size`, `decorative`, `reaction`), plus `onPoke` /
   `pokeable`.
 - `client/src/theme/paper.css`: new keyframes, all stopped under
@@ -85,4 +96,5 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 ## The owner's OKs
 
 - Plan: waiting
-- Mockup: waiting (A, B or C)
+- Mockup: round 1 (CSS) turned down, Dec 21: "still look cheap". Round 2
+  (three.js) waiting: look A, B or C.
