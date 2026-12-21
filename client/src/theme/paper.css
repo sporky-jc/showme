@@ -891,7 +891,7 @@ summary,
   margin-top: 0;
 }
 
-.paper-bubble > p {
+:where(.paper-bubble) > p {
   margin-bottom: 0;
 }
 
