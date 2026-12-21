@@ -140,8 +140,10 @@ function ReviewerSwitch({ onSaid, onSourceChanged }: { onSaid: (said: string) =>
           </>
         ) : deciding ? (
           <>
+            {/* Says the same as Owner settings' "Scribbles decides: on" line (true to backend/reviewer/decide.ts); keep the two in step */}
             <strong>Scribbles: on, and deciding.</strong> He approves and sends back the easy ones. Worries and the
-            rest wait for you below.
+            rest wait for you below. If the big helper says a worry is OK, Scribbles may decide it, and it shows in
+            &quot;Have a look.&quot; A trick to fool him may just be sent back.
           </>
         ) : decide ? (
           <>
