@@ -107,6 +107,24 @@
   }
 }
 
+/* The live 3D view moves by itself; only the reactions below play on it */
+.scribbles--live .scribbles__body {
+  animation: none;
+}
+
+.scribbles__body canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 210 / 273;
+}
+
+.scribbles__body .scribbles__waiting {
+  position: absolute;
+  inset: 0 auto auto 0;
+  visibility: hidden;
+}
+
 /* His reactions (the reaction prop): each plays once, after something the
    student did, and he goes back to his mood. "catch": he nods, he got it.
    "cheer": one big jump, and three sparks by his head. They come after the

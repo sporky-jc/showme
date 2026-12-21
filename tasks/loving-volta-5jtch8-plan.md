@@ -87,6 +87,18 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   dev dependency for now (step 3 moves it). Nothing in the app uses them
   yet.
 
+- Dec 21: step 2 (picture Scribbles) merged as PR #535. The owner said
+  "Start step 3". Step 3 built: the model is TypeScript in
+  `client/src/scribbles/model/`, `ScribblesLive.tsx` loads it with
+  `import()` and shows his picture until it's ready (the canvas waits
+  unseen at its real size behind it). `live` on Today, Welcome and Write
+  (coach and sent screen, never both at once). `three` is a real
+  dependency, in its own file (140 KB zipped) that only a live page loads;
+  the build stops if a plain import ever pulls it in. Looked at in
+  Chromium: Today, Welcome, Write and the sent screen at 1200 and 375
+  wide; he stops drawing once settled (0 frames); reduced motion and a
+  lost GPU context both give the picture.
+
 ## Rules from Audit B, round 3
 
 - **One voice on Write:** the coach bubble (`Write.tsx`) is the only live
@@ -258,6 +270,11 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
 | B6 | B: the fixes | 1 important (Welcome changed his mood on every slide turn, so his move restarted every 3.5 s with no end, SC 2.2.2) / 1 nit (the reduced-motion comment gave the wrong reason it wins) / 1 older (the Welcome slideshow's Pause shows only under reduced motion) | Fixed: on Welcome he hops only when the visitor picks Show; checked in the browser (one bob at load, then still for 12 s). Comment fixed, and a test keeps that block last. Older: left for the owner. |
 | C5 | C: round 3, the last fixes | 0 important / 3 nits (the "block stays last" test had gaps; the pages' own `flex: none` lines are now extra; no Welcome test for the new mood rule) / 1 older (AreYou's h1 doesn't sit beside him on a phone; only h2 is placed) | Test now checks nothing follows the block; Welcome test added. The extra `flex: none` lines stay (harmless). Older: left. |
 | B7 | B: round 3, the last fixes | 0 important / 0 nits / 0 older | Welcome: one bob at load, a hop only on a pick, still otherwise; reduced motion still; sign-in card fits at 320–767px. |
+| C6 | C: step 3 (live view) | 1 important (scrolled away or tab hidden mid-hop, he stayed frozen mid-move when he came back after he'd have settled) / 4 nits (a model failing partway through starting kept its WebGL context and listeners; the build check could fail a good build where `three` is split out of the lazy model file; test gaps: leaving before the model loads, a `toBeVisible` jsdom can't check, the model's own fallback event; `resize` paints before the loop starts) / 0 older | Fixed: he picks up the move he was stopped in and settles. The start cleans up after itself; the build check walks only what the main file and pages load straight away. Tests added for leaving early and the fallback event; the empty check removed. The resize nit is how it is meant to work. |
+| B8 | B: step 3 (live view) | 1 important (thinking dots and worried drop kept moving full size until 6.5 s, SC 2.2.2) / 1 nit (after a fallback the picture played its CSS mood again) / 0 older | Fixed: dots and drop fade with him, the fade runs 3.4–4.6 s and he stops drawing at 5 s (measured: 4.4 s of drawing after a send). After a fallback the picture stays still. |
+| C7 | C: round 2, step 3 fixes | 1 important (a mood change while he was off screen for over 5 s was never drawn: he came back with the old face; older, but the same case as C6) / 5 nits (going still mid-move then live again resumed the old move; a resumed hop snaps to rest, fine; `scene` could be unset in `dispose`; no test of the failed-start cleanup; after a fallback a new mood doesn't move the picture, fine) / 1 older (the PMREM generator was never let go) | Fixed: a change he hasn't shown plays from its start when he comes back (checked in Chromium: 141 frames, the happy face, then 0). Going still clears the move to finish; `dispose` guards `scene`; the PMREM generator is let go. The failed-start cleanup needs WebGL, so it has no jsdom test. |
+| B9 | B: round 2, step 3 fixes | 0 important / 0 nits / 0 older | Measured in Chromium: 4.3–4.4 s of motion at load and after a send, about 5.0 s in all when he finishes a move after a hidden tab or a scroll, none under reduced motion, a still picture after a fallback. |
+| C8 | C: round 3 (the owner asked for it), step 3 | 1 important (a hidden tab holds back the frame already asked for, so `wake()` saw him still running and never resumed: a mood change made while the tab was hidden never showed) / 2 nits (the comment said a change plays from its start, but a poke or short act made while away is over; a change made while he is already still, which no page can do today) / 0 older | Fixed: the resume step moved from `wake()` into the loop, only after a gap of more than 1 s, so a move that simply reaches its end still settles. Comment corrected. Checked in Chromium with a simulated hidden tab (frames held back, as browsers do): old code 0 frames and the old face; new code the new face, 5.0 s of motion, then still. |
 
 ## The owner's OKs
 

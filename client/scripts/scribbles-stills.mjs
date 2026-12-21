@@ -28,7 +28,7 @@ const result = await build({
   build: {
     write: false,
     minify: true,
-    lib: { entry: resolve(here, "scribbles3d/model.js"), formats: ["iife"], name: "Scribbles3DModel" },
+    lib: { entry: resolve(here, "../src/scribbles/model/model.ts"), formats: ["iife"], name: "Scribbles3DModel" },
   },
 });
 const code = result[0].output[0].code;
@@ -42,6 +42,7 @@ for (const scale of [1, 2]) {
     `<html><body style="margin:0;background:transparent"><canvas data-s3d data-still="1" data-mood="idle" data-prop="none" style="display:block;width:${WIDTH}px;height:${HEIGHT}px"></canvas></body></html>`,
   );
   await page.addScriptTag({ content: code });
+  await page.evaluate(() => new window.Scribbles3DModel.Scribbles3D(document.querySelector("canvas")));
   for (const mood of MOODS) {
     for (const prop of PROPS) {
       await page.evaluate(([m, p]) => {

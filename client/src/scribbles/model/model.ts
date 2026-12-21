@@ -1,5 +1,5 @@
-// Scribbles in real 3D (three.js). Mounts itself on every
-// <canvas data-s3d> and follows its data- attributes:
+// Scribbles in real 3D (three.js). `new Scribbles3D(canvas)` draws him on a
+// canvas and follows its data- attributes (dispose() when it leaves the page):
 //   data-mood  idle | happy | thinking | worried
 //   data-look  toy | wood | clay
 //   data-prop  none | note | check | tape
@@ -8,15 +8,26 @@
 //   data-turn  degrees to turn him (still frames)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { DUR, buildFx, applyActs, setStickers } from './actions.js';
+import { DUR, buildFx, applyActs, hideFx, setStickers, type Act, type Fx, type Pose } from './actions';
 
 const INK = 0x20304a;
+// After each change he moves, then eases to a stop from FADE_AT seconds
+// (over 1.2 s, dots and drop too) and stops drawing at SETTLED: all within
+// 5 s, so no motion runs longer than WCAG 2.2.2 allows
+const FADE_AT = 3.4;
+const SETTLED = 5;
 const R = 0.5; // hexagon corner radius
 const A = R * Math.sqrt(3) / 2; // across-flats half width
 const H = 1.9; // painted body height
 const FZ = A + 0.03; // front face, with the bevel
 
-const LOOKS = {
+type Look = {
+  paint: THREE.MeshPhysicalMaterialParameters & { color: number };
+  metal: THREE.MeshPhysicalMaterialParameters;
+  rubber: THREE.MeshPhysicalMaterialParameters;
+  wood: number; env: number; grain?: boolean; plush?: boolean;
+};
+const LOOKS: Record<string, Look> = {
   toy: {
     paint: { color: 0xffb800, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 },
     metal: { color: 0xd5dde6, metalness: 1, roughness: 0.22 },
@@ -39,10 +50,10 @@ const LOOKS = {
 
 const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function radialTexture(inner, outer) {
+function radialTexture(inner: string, outer: string) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, inner);
   gr.addColorStop(1, outer);
@@ -53,10 +64,10 @@ function radialTexture(inner, outer) {
   return t;
 }
 
-function grainTexture(base, strong) {
+function grainTexture(base: number, strong: boolean) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   g.fillStyle = '#' + base.toString(16).padStart(6, '0');
   g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < (strong ? 70 : 30); i++) {
@@ -74,7 +85,7 @@ function grainTexture(base, strong) {
   return t;
 }
 
-function hexShape(r, rc) {
+function hexShape(r: number, rc: number) {
   const s = new THREE.Shape();
   const pts = [];
   for (let i = 0; i < 6; i++) pts.push(new THREE.Vector2(Math.cos((i * Math.PI) / 3) * r, Math.sin((i * Math.PI) / 3) * r));
@@ -91,65 +102,158 @@ function hexShape(r, rc) {
 // Arm rig: shoulder -> upper arm -> elbow -> forearm -> hand.
 // Each pose is [left, right], each {a: out/up, f: forward, e: elbow bend}.
 const L1 = 0.29, L2 = 0.26, AR = 0.062;
-const IDLE = { a: 0.55, f: 0.2, e: 0.45 };
-const ARMS = {
+type ArmPose = { a: number; f: number; e: number };
+const IDLE: ArmPose = { a: 0.55, f: 0.2, e: 0.45 };
+const ARMS: Record<string, ArmPose[]> = {
   idle: [IDLE, IDLE],
   happy: [{ a: 2.25, f: 0.15, e: 0.55 }, { a: 2.25, f: 0.15, e: 0.55 }],
   thinking: [{ a: -0.35, f: 1.05, e: 1.75 }, IDLE],
   worried: [{ a: -0.2, f: 0.75, e: 1.05 }, { a: -0.2, f: 0.75, e: 1.05 }],
-  hold: { a: 0.15, f: 0.95, e: 1.15 },
 };
+const HOLD: ArmPose = { a: 0.15, f: 0.95, e: 1.15 };
 const SPRING_K = 170, SPRING_C = 2 * 0.6 * Math.sqrt(SPRING_K);
 
-class Scribbles3D {
-  constructor(canvas) {
+type Joint = { v: number; s: number };
+type Arm = {
+  side: number; group: THREE.Group; mesh: null; shoulder?: THREE.Group; elbow?: THREE.Group;
+  handMesh?: THREE.Mesh; j: Record<string, Joint> | null; pose?: ArmPose; end?: boolean;
+};
+type State = {
+  mood: string; look: string; prop: string; poke: string | null; pokeAt: number; blinkAt: number;
+  gx: number; gy: number; tx: number; ty: number; acts: Act[]; act: string | null; st: string;
+  key: string | null; keyAt?: number; stickers: string | null; moodAt?: number; wakeAt?: number;
+};
+
+export class Scribbles3D {
+  canvas: HTMLCanvasElement;
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  t0: number;
+  state: State;
+  onPointer: (e: PointerEvent) => void;
+  ro: ResizeObserver;
+  mo: MutationObserver;
+  mq: MediaQueryList | null;
+  onMq: () => void;
+  onLost: (e: Event) => void;
+  io: IntersectionObserver;
+  onVis: () => void;
+  onScreen = true;
+  running = false;
+  dead = false;
+  still = false;
+  live = 1;
+  // How long after waking the last moving frame was drawn. Under SETTLED,
+  // he stopped mid-move (hidden tab, scrolled away) and finishes it when he
+  // comes back; 0 is a change he hasn't shown yet: his new mood plays from
+  // its start (a poke or other short act made while he was away is over)
+  drawn = 99;
+  armT?: number;
+  lastHop?: number;
+  root!: THREE.Group;
+  rig!: THREE.Group;
+  body!: THREE.Group;
+  topY = 0;
+  face!: THREE.Group;
+  eyes!: { eye: THREE.Group; pupil: THREE.Group }[];
+  brows!: THREE.Group;
+  mouth!: THREE.Group;
+  inkMat!: THREE.MeshPhysicalMaterial;
+  arms!: Arm[];
+  hand!: THREE.MeshPhysicalMaterial;
+  dots!: THREE.Group;
+  drop!: THREE.Group;
+  held!: THREE.Group;
+  sparks!: THREE.Group;
+  shadow!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  A = A;
+  height = 0;
+  fx!: Fx;
+
+  constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.scene = new THREE.Scene();
-    const pm = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
-    this.camera.position.set(0, 2.5, 9.2);
-    this.camera.lookAt(0, 2.0, 0);
+    // If anything after this fails, let go of the WebGL context and the
+    // listeners before the page falls back to the picture
+    try {
+      this.renderer.toneMapping = THREE.NeutralToneMapping;
+      this.renderer.toneMappingExposure = 1.0;
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.scene = new THREE.Scene();
+      const pm = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      pm.dispose();
+      this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+      this.camera.position.set(0, 2.5, 9.2);
+      this.camera.lookAt(0, 2.0, 0);
 
-    const key = new THREE.DirectionalLight(0xfff1dd, 2.3); key.position.set(3, 5, 4);
-    const rim = new THREE.DirectionalLight(0xbfe6ff, 2.4); rim.position.set(-3.5, 3, -4);
-    const rim2 = new THREE.DirectionalLight(0xffd6e0, 1.2); rim2.position.set(4, 1, -3);
-    this.scene.add(key, rim, rim2, new THREE.HemisphereLight(0xffffff, 0xcfe9dc, 0.6));
+      const key = new THREE.DirectionalLight(0xfff1dd, 2.3); key.position.set(3, 5, 4);
+      const rim = new THREE.DirectionalLight(0xbfe6ff, 2.4); rim.position.set(-3.5, 3, -4);
+      const rim2 = new THREE.DirectionalLight(0xffd6e0, 1.2); rim2.position.set(4, 1, -3);
+      this.scene.add(key, rim, rim2, new THREE.HemisphereLight(0xffffff, 0xcfe9dc, 0.6));
 
-    this.t0 = performance.now();
-    this.state = { mood: '', look: '', prop: '', poke: null, pokeAt: -10, blinkAt: 2, gx: 0, gy: 0, tx: 0, ty: 0, acts: [], act: null, st: '', key: null, stickers: '' };
-    this.build('toy');
-    this.onPointer = (e) => {
-      if (this.canvas.dataset.follow === '0') return;
-      const r = this.canvas.getBoundingClientRect();
-      this.state.tx = THREE.MathUtils.clamp((e.clientX - (r.left + r.width / 2)) / 400, -1, 1);
-      this.state.ty = THREE.MathUtils.clamp((e.clientY - (r.top + r.height * 0.35)) / 400, -1, 1);
-    };
-    window.addEventListener('pointermove', this.onPointer);
-    this.ro = new ResizeObserver(() => this.resize());
-    this.ro.observe(canvas);
-    this.resize();
-    this.sync();
-    this.mo = new MutationObserver(() => this.sync());
-    this.mo.observe(canvas, { attributes: true });
-    // Reduced motion can be turned on while the page is open.
-    this.mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    this.onMq = () => { this.state.wakeAt = this.now(); this.sync(); };
-    if (this.mq && this.mq.addEventListener) this.mq.addEventListener('change', this.onMq);
-    // If the GPU drops the canvas, stop and tell the page to show the picture.
-    this.onLost = (e) => { e.preventDefault(); this.dead = true; canvas.dispatchEvent(new CustomEvent('scribbles-fallback', { bubbles: true })); };
-    canvas.addEventListener('webglcontextlost', this.onLost);
-    this.loop = this.loop.bind(this);
+      this.t0 = performance.now();
+      this.state = { mood: '', look: '', prop: '', poke: null, pokeAt: -10, blinkAt: 2, gx: 0, gy: 0, tx: 0, ty: 0, acts: [], act: null, st: '', key: null, stickers: '' };
+      this.build('toy');
+      this.onPointer = (e: PointerEvent) => {
+        if (this.canvas.dataset.follow === '0') return;
+        const r = this.canvas.getBoundingClientRect();
+        this.state.tx = THREE.MathUtils.clamp((e.clientX - (r.left + r.width / 2)) / 400, -1, 1);
+        this.state.ty = THREE.MathUtils.clamp((e.clientY - (r.top + r.height * 0.35)) / 400, -1, 1);
+      };
+      window.addEventListener('pointermove', this.onPointer);
+      this.loop = this.loop.bind(this);
+      this.still = this.isStill();
+      this.ro = new ResizeObserver(() => this.resize());
+      this.ro.observe(canvas);
+      this.resize();
+      this.sync();
+      this.mo = new MutationObserver(() => this.sync());
+      this.mo.observe(canvas, { attributes: true });
+      // Reduced motion can be turned on while the page is open.
+      this.mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      this.onMq = () => { this.state.wakeAt = this.now(); this.sync(); };
+      if (this.mq && this.mq.addEventListener) this.mq.addEventListener('change', this.onMq);
+      // If the GPU drops the canvas, stop and tell the page to show the picture.
+      this.onLost = (e: Event) => { e.preventDefault(); this.fail(); };
+      canvas.addEventListener('webglcontextlost', this.onLost);
+      // No drawing while he is off screen or the tab is hidden
+      this.io = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; this.wake(); });
+      this.io.observe(canvas);
+      this.onVis = () => this.wake();
+      document.addEventListener('visibilitychange', this.onVis);
+      this.wake();
+    } catch (e) {
+      this.dispose();
+      throw e;
+    }
+  }
+
+  isStill() { return this.canvas.dataset.still === '1' || reduceMotion(); }
+
+  // Something went wrong: stop, and tell the page to show his picture instead
+  fail() {
+    if (this.dead) return;
+    this.dead = true;
+    this.canvas.dispatchEvent(new CustomEvent('scribbles-fallback', { bubbles: true }));
+  }
+
+  // Draw one frame; a drawing error shows the picture instead
+  paint(t: number, still: boolean) {
+    try { this.draw(t, still); } catch { this.fail(); }
+  }
+
+  // Start asking for frames, if he may move and isn't already
+  wake() {
+    if (this.running || this.dead || this.still || !this.onScreen || document.hidden) return;
+    this.running = true;
     requestAnimationFrame(this.loop);
   }
 
-  mat(opts) { return new THREE.MeshPhysicalMaterial(opts); }
+  mat(opts: THREE.MeshPhysicalMaterialParameters) { return new THREE.MeshPhysicalMaterial(opts); }
 
-  build(lookName) {
+  build(lookName: string) {
     const L = LOOKS[lookName] || LOOKS.toy;
     if (this.root) this.scene.remove(this.root);
     const root = (this.root = new THREE.Group());
@@ -181,7 +285,7 @@ class Scribbles3D {
     });
 
     // Metal band with ridges
-    const prof = [];
+    const prof: THREE.Vector2[] = [];
     const fy0 = H + 0.02, fh = 0.34;
     prof.push(new THREE.Vector2(0.001, fy0));
     for (let i = 0; i <= 24; i++) {
@@ -260,14 +364,14 @@ class Scribbles3D {
       const g2 = new THREE.Group();
       g2.position.set(side * (R + 0.02), 0.98, 0);
       body.add(g2);
-      return { side, group: g2, mesh: null };
+      return { side, group: g2, mesh: null, j: null };
     });
     this.hand = this.mat({ color: INK, roughness: clayish ? 0.9 : 0.4, clearcoat: clayish ? 0 : 0.6 });
 
     // Thought dots, sweat drop, held thing, sparks
     this.dots = new THREE.Group();
     const violet = this.mat({ color: 0x7a5cff, roughness: 0.2, clearcoat: 1 });
-    [[0.5, 2.72, 0.06], [0.7, 2.93, 0.075], [0.94, 3.16, 0.09]].forEach(([x, y, r]) => {
+    ([[0.5, 2.72, 0.06], [0.7, 2.93, 0.075], [0.94, 3.16, 0.09]] as const).forEach(([x, y, r]) => {
       const d = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), violet);
       d.position.set(x, y, 0.2);
       this.dots.add(d);
@@ -289,7 +393,8 @@ class Scribbles3D {
       const s = new THREE.Shape();
       for (let k = 0; k < 10; k++) {
         const rad = k % 2 ? 0.05 : 0.12, a = (k / 10) * Math.PI * 2;
-        k ? s.lineTo(Math.sin(a) * rad, Math.cos(a) * rad) : s.moveTo(0, rad);
+        if (k) s.lineTo(Math.sin(a) * rad, Math.cos(a) * rad);
+        else s.moveTo(0, rad);
       }
       const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: c, transparent: true }));
       m.userData.dir = new THREE.Vector3(Math.cos(i * 1.7 + 0.4), 0.6 + (i % 2) * 0.4, 0.4).normalize();
@@ -312,11 +417,11 @@ class Scribbles3D {
     this.state.stickers = null;
   }
 
-  setArms(mood, prop) {
+  setArms(mood: string, prop: string) {
     const poses = ARMS[mood] || ARMS.idle;
     this.arms.forEach((a, i) => {
       if (!a.shoulder) {
-        const cap = (len) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(AR, len, 8, 14), this.hand); m.position.y = -len / 2; return m; };
+        const cap = (len: number) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(AR, len, 8, 14), this.hand); m.position.y = -len / 2; return m; };
         a.shoulder = new THREE.Group();
         a.shoulder.add(cap(L1));
         a.elbow = new THREE.Group();
@@ -330,21 +435,21 @@ class Scribbles3D {
         a.j = null; // spring state, set on the first frame
       }
       let pose = poses[i];
-      if (a.side === 1 && prop !== 'none' && mood !== 'happy') pose = ARMS.hold;
+      if (a.side === 1 && prop !== 'none' && mood !== 'happy') pose = HOLD;
       a.pose = pose;
       a.end = true;
     });
   }
 
   // Move the arms toward their targets with a soft spring, so they swing and settle.
-  driveArms(t, P, still, wave, hopV, live = 1) {
+  driveArms(t: number, P: Pose, still: boolean, wave: boolean, hopV: number, live = 1) {
     const dt = Math.min(Math.max(t - (this.armT ?? t), 0), 1 / 30);
     this.armT = t;
     this.arms.forEach((a, i) => {
-      if (!a.shoulder) return;
+      if (!a.shoulder || !a.elbow || !a.pose) return;
       const { side, pose } = a;
       const lift = Math.min(Math.abs(P.aZ[i]) / 2.2, 1);
-      const tgt = {
+      const tgt: Record<string, number> = {
         z: side * pose.a + P.aZ[i],
         y: side * P.aX[i],
         x: -pose.f,
@@ -361,31 +466,32 @@ class Scribbles3D {
           tgt.e += Math.sin(w + 1.1) * 0.35 * live;
         }
       }
-      if (!a.j || still) {
-        a.j = {};
-        for (const k in tgt) a.j[k] = { v: tgt[k], s: 0 };
+      let joints = a.j;
+      if (!joints || still) {
+        joints = a.j = {};
+        for (const k in tgt) joints[k] = { v: tgt[k], s: 0 };
       } else {
         for (const k in tgt) {
-          const j = a.j[k];
+          const j = joints[k];
           j.s += ((tgt[k] - j.v) * SPRING_K - j.s * SPRING_C) * dt;
           j.v += j.s * dt;
         }
       }
-      a.shoulder.rotation.set(a.j.x.v, a.j.y.v, a.j.z.v);
-      a.elbow.rotation.x = -a.j.e.v;
+      a.shoulder.rotation.set(joints.x.v, joints.y.v, joints.z.v);
+      a.elbow.rotation.x = -joints.e.v;
     });
     // The held note or check stays in the right hand.
     const r = this.arms[1];
     if (this.held.children.length && r.handMesh) {
       this.rig.updateMatrixWorld(true);
       const v = r.handMesh.getWorldPosition(new THREE.Vector3());
-      this.held.parent.worldToLocal(v);
+      this.held.parent!.worldToLocal(v);
       this.held.position.copy(v);
     }
   }
 
-  setFace(mood) {
-    const tube = (pts, r = 0.02) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z || 0))), 20, r, 8), this.inkMat);
+  setFace(mood: string) {
+    const tube = (pts: number[][], r = 0.02) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z || 0))), 20, r, 8), this.inkMat);
     this.mouth.clear();
     this.brows.clear();
     if (mood === 'happy') {
@@ -413,7 +519,7 @@ class Scribbles3D {
     }
   }
 
-  setHeld(prop) {
+  setHeld(prop: string) {
     this.held.clear();
     const hand = this.arms[1].end;
     if (!hand || prop === 'none') return;
@@ -456,6 +562,7 @@ class Scribbles3D {
       this.drop.visible = mood === 'worried';
       s.moodAt = this.now();
       s.wakeAt = s.moodAt;
+      this.drawn = 0;
     }
     const t = this.now();
     const was = [s.poke, s.act, s.st, s.key, s.stickers].join('|');
@@ -479,12 +586,19 @@ class Scribbles3D {
     }
     if ((d.key || '') !== s.key) { if (s.key !== null) s.keyAt = t; s.key = d.key || ''; }
     if ((d.stickers || '') !== s.stickers) { setStickers(this, (d.stickers || '').split(',').filter(Boolean), s.stickers === null ? -10 : t); s.stickers = d.stickers || ''; }
-    if ([s.poke, s.act, s.st, s.key, s.stickers].join('|') !== was) s.wakeAt = t;
-    this.still = d.still === '1' || reduceMotion();
-    if (this.still) this.draw(0, true);
+    if ([s.poke, s.act, s.st, s.key, s.stickers].join('|') !== was) { s.wakeAt = t; this.drawn = 0; }
+    const still = this.isStill();
+    if (still !== this.still) {
+      this.still = still;
+      // A still shows him at rest: nothing to finish when he moves again
+      if (still) this.drawn = 99;
+      // A still is drawn at full sharpness, a moving view at 1.5x at most
+      this.resize();
+    } else if (still) this.paint(0, true);
+    this.wake();
   }
 
-  startAct(name, t) {
+  startAct(name: string, t: number) {
     const s = this.state;
     s.acts = s.acts.filter((a) => { if (a.face) this.setFace(s.mood); return false; });
     s.pokeAt = -10;
@@ -498,21 +612,22 @@ class Scribbles3D {
     // A moving view is capped at 1.5x to stay light; a still picture is drawn
     // at the screen's full sharpness
     const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(this.canvas.dataset.still === '1' ? dpr : Math.min(dpr, 1.5));
+    this.renderer.setPixelRatio(this.still ? dpr : Math.min(dpr, 1.5));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    if (this.still) this.draw(0, true);
+    if (this.still) this.paint(0, true);
+    else if (!this.running) this.paint(this.now(), false);
   }
 
-  draw(t, still) {
+  draw(t: number, still: boolean) {
     const s = this.state;
-    const ease = (x) => 1 - Math.pow(1 - x, 3);
+    const ease = (x: number) => 1 - Math.pow(1 - x, 3);
     let sway = 0, hop = 0, tilt = 0, sq = 0, spin = 0;
     if (!still) {
       // He moves for a few seconds after something happens, then settles and stops.
       if (s.acts.length || t - s.pokeAt < 1.1) s.wakeAt = t;
-      const live = (this.live = Math.min(1, Math.max(0, 1 - (t - (s.wakeAt ?? 0) - 4) / 1.2)));
+      const live = (this.live = Math.min(1, Math.max(0, 1 - (t - (s.wakeAt ?? 0) - FADE_AT) / 1.2)));
       const since = t - (s.moodAt || 0);
       const settle = Math.max(0.25, 1 - Math.max(0, since - 10) / 6);
       if (s.mood === 'idle') { sway = Math.sin(t * 1.4) * 0.38 * settle * live; hop = Math.max(0, Math.sin(t * 2.8)) * 0.03 * live; }
@@ -537,7 +652,7 @@ class Scribbles3D {
           this.sparks.children.forEach((m, i) => {
             m.position.copy(m.userData.dir).multiplyScalar(0.6 + k * 1.1).add(new THREE.Vector3(0, 2.1, 0.2));
             m.rotation.z = k * 3 + i;
-            m.material.opacity = 1 - k;
+            (m as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 1 - k;
           });
         }
       } else this.sparks.visible = false;
@@ -547,11 +662,17 @@ class Scribbles3D {
       if (t > s.blinkAt + 0.14) s.blinkAt = live > 0.5 ? t + 2.5 + Math.random() * 3 : 1e9;
       if (live > 0.5 && s.blinkAt === 1e9) s.blinkAt = t + 1;
     } else {
+      // A still drawn in the middle of a move shows none of it
+      s.acts.forEach((a) => { if (a.face) this.setFace(s.mood); });
+      s.acts = [];
+      s.pokeAt = -10;
+      this.sparks.visible = false;
+      hideFx(this);
       sway = s.mood === 'thinking' ? -0.25 : -0.32;
       tilt = s.mood === 'thinking' ? 0.12 : 0;
       s.gx = s.gy = 0;
     }
-    const P = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false };
+    const P: Pose = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false };
     if (!still) applyActs(this, t, P);
     else { this.fx.stickers.children.forEach((m) => m.scale.setScalar(1)); if (s.st === 'sleep') { P.eyesShut = true; P.rz += 0.16; } }
     if (P.noSway) sway = 0;
@@ -570,8 +691,8 @@ class Scribbles3D {
       const blink = !still && t >= s.blinkAt && t < s.blinkAt + 0.14;
       eye.scale.set(P.eyeS, (blink || P.eyesShut ? 0.12 : 1) * P.eyeS, 1);
     });
-    if (!still && this.dots.visible) this.dots.children.forEach((d, i) => { d.position.y = [2.72, 2.93, 3.16][i] + Math.sin(t * 3 + i) * 0.04; });
-    if (!still && this.drop.visible) this.drop.position.y = 1.62 - ((t * 0.35) % 1) * 0.12;
+    if (!still && this.dots.visible) this.dots.children.forEach((d, i) => { d.position.y = [2.72, 2.93, 3.16][i] + Math.sin(t * 3 + i) * 0.04 * this.live; });
+    if (!still && this.drop.visible) this.drop.position.y = 1.62 - ((t * 0.35) % 1) * 0.12 * this.live;
     const wave = s.mood === 'happy' && !still && !s.acts.length;
     const hopV = still ? 0 : (hop - (this.lastHop ?? hop)) / Math.max(t - (this.armT ?? t), 1 / 120);
     this.lastHop = hop;
@@ -582,35 +703,50 @@ class Scribbles3D {
   }
 
   loop() {
-    if (this.dead) return;
-    requestAnimationFrame(this.loop);
-    if (this.still) return;
     const t = this.now();
-    // Settled: keep the last frame and stop drawing until something happens.
-    if (t - (this.state.wakeAt ?? 0) > 6.5) return;
-    this.draw(t, false);
+    const s = this.state;
+    // Back after a gap with a move unfinished, or a change he hasn't shown
+    // (hidden tab, scrolled away): carry on from where he was. Here, not in
+    // wake(): a hidden tab holds back a frame already asked for, so when he
+    // comes back this frame runs and wake() isn't needed. A gap, so a move
+    // that simply reaches its end still settles.
+    const gap = t - (s.wakeAt ?? 0) - this.drawn;
+    if (t - (s.wakeAt ?? 0) > SETTLED && this.drawn < SETTLED && gap > 1) s.wakeAt = t - this.drawn;
+    // Settled, still, hidden or gone: keep the last frame and stop asking for
+    // frames until something happens (wake)
+    const settled = t - (s.wakeAt ?? 0) > SETTLED;
+    if (this.dead || this.still || !this.onScreen || document.hidden || settled) {
+      if (settled) this.drawn = 99;
+      this.running = false;
+      return;
+    }
+    this.paint(t, false);
+    this.drawn = t - (this.state.wakeAt ?? 0);
+    requestAnimationFrame(this.loop);
   }
 
+  // He left the page: let go of everything, the WebGL context included
   dispose() {
     this.dead = true;
     window.removeEventListener('pointermove', this.onPointer);
     if (this.mq && this.mq.removeEventListener) this.mq.removeEventListener('change', this.onMq);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
-    this.ro.disconnect();
-    this.mo.disconnect();
+    document.removeEventListener('visibilitychange', this.onVis);
+    this.ro?.disconnect();
+    this.mo?.disconnect();
+    this.io?.disconnect();
+    this.scene?.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      for (const mat of [m.material].flat()) {
+        const map = (mat as THREE.MeshBasicMaterial).map;
+        if (map) map.dispose();
+        mat.dispose();
+      }
+    });
+    this.scene?.environment?.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }
-
-function mountAll() {
-  document.querySelectorAll('canvas[data-s3d]').forEach((c) => {
-    if (!c.__s3d) c.__s3d = new Scribbles3D(c);
-  });
-}
-const go = () => {
-  mountAll();
-  new MutationObserver(mountAll).observe(document.body, { childList: true, subtree: true });
-};
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
-else go();
-window.Scribbles3D = { mountAll };

@@ -88,6 +88,26 @@ const homePhoto = [
   preloadPhoto(firstPhoto.picture, `not all and ${phonePhotoMedia}`),
 ];
 
+// Scribbles' 3D model (three.js) is big, so it loads only once a page shows
+// him live (src/scribbles/ScribblesLive.tsx imports it with import()). If a
+// plain import ever pulled it in, every page would wait for it, and the
+// preload list above would fetch it first: stop the build instead.
+const threeOnlyOnDemand = (chunks: Rolldown.OutputChunk[]) => {
+  const byName = new Map(chunks.map((c) => [c.fileName, c]));
+  const isThree = (c: Rolldown.OutputChunk) =>
+    c.moduleIds.some((id) => id.replaceAll("\\", "/").includes("/node_modules/three/"));
+  // What loads straight away: the main file, and each page's file (preloaded
+  // above), with everything they import without import()
+  const seen = new Set<string>();
+  const walk = (c: Rolldown.OutputChunk) => {
+    if (seen.has(c.fileName)) return;
+    seen.add(c.fileName);
+    if (isThree(c)) throw new Error(`${c.fileName} loads three.js straight away; import it with import() instead`);
+    c.imports.forEach((f) => byName.has(f) && walk(byName.get(f)!));
+  };
+  chunks.filter((c) => c.isEntry || c.facadeModuleId?.replaceAll("\\", "/").includes("/src/pages/")).forEach(walk);
+};
+
 const preloadCurrentPage = (): Plugin => ({
   name: "preload-current-page",
   transformIndexHtml: {
@@ -100,6 +120,7 @@ const preloadCurrentPage = (): Plugin => ({
       // Files index.html already loads (the main file and its imports)
       const entry = chunks.find((c) => c.isEntry);
       if (!entry) throw new Error("No main file found in the build");
+      threeOnlyOnDemand(chunks);
       const alreadyLoaded = new Set([entry.fileName, ...entry.imports]);
       // A page's file plus the shared files it imports (e.g. Write needs Scribbles)
       const filesFor = (page: string) => {
@@ -179,6 +200,9 @@ export default defineConfig(({ command }) => ({
   build: {
     // Netlify publishes the build/ folder (Create React App's default)
     outDir: "build",
+    // Scribbles' 3D model (about 550 KB, 140 KB zipped) is the one bigger
+    // file, and it loads only when a page shows him live (threeOnlyOnDemand)
+    chunkSizeWarningLimit: 600,
   },
 
   test: {

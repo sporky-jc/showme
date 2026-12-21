@@ -225,6 +225,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
             mood={sent.sentence.approved ? "happy" : "thinking"}
             prop={sent.sentence.approved ? "check" : "note"}
             size={150}
+            live
             decorative
             // Just sent: he catches it. Not for one sent before (again).
             reaction={waiting && !sent.again ? "catch" : undefined}
@@ -663,6 +664,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 mood={coach.mood}
                 prop={coach.prop}
                 size={110}
+                live
                 decorative
               />
               <p className="paper-bubble" aria-live="polite">

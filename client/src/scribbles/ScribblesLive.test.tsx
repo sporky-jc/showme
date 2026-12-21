@@ -1,0 +1,154 @@
+// Scribbles live: the 3D model where a page asks for it and the device can
+// draw it, his picture everywhere else. jsdom can't draw 3D, so the model is
+// a stand-in here that records what happens to it.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import Scribbles from "./index";
+
+const model = vi.hoisted(() => ({
+  made: [] as HTMLCanvasElement[],
+  disposed: 0,
+  throws: false,
+}));
+vi.mock("./model/model", () => ({
+  Scribbles3D: class {
+    constructor(canvas: HTMLCanvasElement) {
+      if (model.throws) throw new Error("no WebGL");
+      model.made.push(canvas);
+    }
+    dispose() {
+      model.disposed++;
+    }
+  },
+}));
+
+// The device's motion setting, which can change while he is on the page
+let lessMotion = false;
+const listeners = new Set<() => void>();
+const setLessMotion = (on: boolean) =>
+  act(() => {
+    lessMotion = on;
+    listeners.forEach((l) => l());
+  });
+
+beforeEach(() => {
+  model.made = [];
+  model.disposed = 0;
+  model.throws = false;
+  lessMotion = false;
+  listeners.clear();
+  vi.stubGlobal("WebGL2RenderingContext", class {});
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    media,
+    get matches() {
+      return lessMotion;
+    },
+    addEventListener: (_: string, l: () => void) => listeners.add(l),
+    removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+  }));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const root = (container: HTMLElement) => container.querySelector(".scribbles")!;
+const picture = (container: HTMLElement) => container.querySelector("img");
+const canvas = (container: HTMLElement) => container.querySelector("canvas");
+
+describe("Scribbles live", () => {
+  it("shows his picture until the model is ready, then the model", async () => {
+    const { container } = render(<Scribbles live mood="happy" prop="check" size={110} />);
+    expect(picture(container)).toBeInTheDocument();
+    // Meanwhile his canvas waits unseen, at its real size, for the model
+    expect(canvas(container)).toHaveClass("scribbles__waiting");
+    await waitFor(() => expect(picture(container)).not.toBeInTheDocument());
+    expect(canvas(container)).not.toHaveClass("scribbles__waiting");
+    expect(model.made).toEqual([canvas(container)]);
+    expect(canvas(container)).toHaveAttribute("data-mood", "happy");
+    expect(canvas(container)).toHaveAttribute("data-prop", "check");
+    expect(canvas(container)).toHaveAttribute("width", "110");
+  });
+
+  it("is still the same Scribbles to screen readers and pages", async () => {
+    const { container } = render(<Scribbles live mood="thinking" />);
+    await waitFor(() => expect(model.made).toHaveLength(1));
+    expect(screen.getByRole("img", { name: "Scribbles the pencil" })).toBe(root(container));
+    expect(root(container)).toHaveClass("scribbles", "scribbles--thinking", "scribbles--live");
+    expect(root(container)).toHaveAttribute("data-mood", "thinking");
+  });
+
+  it("tells the model when his mood changes, without starting it again", async () => {
+    const { container, rerender } = render(<Scribbles live mood="idle" />);
+    await waitFor(() => expect(model.made).toHaveLength(1));
+    rerender(<Scribbles live mood="worried" />);
+    expect(canvas(container)).toHaveAttribute("data-mood", "worried");
+    expect(model.made).toHaveLength(1);
+    expect(model.disposed).toBe(0);
+  });
+
+  it("lets the model go when he leaves the page", async () => {
+    const { unmount } = render(<Scribbles live />);
+    await waitFor(() => expect(model.made).toHaveLength(1));
+    unmount();
+    expect(model.disposed).toBe(1);
+  });
+
+  it("doesn't start the model if he leaves before it loads", async () => {
+    const { unmount } = render(<Scribbles live />);
+    unmount();
+    await act(() => import("./model/model"));
+    expect(model.made).toHaveLength(0);
+  });
+
+  it("goes back to his picture when the model can't draw", async () => {
+    const { container } = render(<Scribbles live />);
+    await waitFor(() => expect(model.made).toHaveLength(1));
+    act(() => {
+      canvas(container)!.dispatchEvent(new Event("scribbles-fallback", { bubbles: true }));
+    });
+    expect(picture(container)).toBeInTheDocument();
+    expect(canvas(container)).not.toBeInTheDocument();
+    // He has already moved, so the picture doesn't start its own moves
+    expect(root(container)).toHaveClass("scribbles--live");
+    expect(model.disposed).toBe(1);
+  });
+
+  it("shows his picture when the model won't start", async () => {
+    model.throws = true;
+    const { container } = render(<Scribbles live />);
+    await waitFor(() => expect(canvas(container)).not.toBeInTheDocument());
+    expect(picture(container)).toBeInTheDocument();
+  });
+
+  it("is his still picture for a device that asks for less motion", () => {
+    lessMotion = true;
+    const { container } = render(<Scribbles live />);
+    expect(canvas(container)).not.toBeInTheDocument();
+    expect(root(container)).not.toHaveClass("scribbles--live");
+    expect(model.made).toHaveLength(0);
+  });
+
+  it("stops moving as soon as less motion is turned on", async () => {
+    const { container } = render(<Scribbles live />);
+    await waitFor(() => expect(model.made).toHaveLength(1));
+    setLessMotion(true);
+    expect(picture(container)).toBeInTheDocument();
+    expect(model.disposed).toBe(1);
+  });
+
+  it("is his picture where the browser can't draw 3D or say how much motion is wanted", () => {
+    vi.stubGlobal("WebGL2RenderingContext", undefined);
+    const { container, unmount } = render(<Scribbles live />);
+    expect(canvas(container)).not.toBeInTheDocument();
+    unmount();
+    vi.stubGlobal("WebGL2RenderingContext", class {});
+    vi.stubGlobal("matchMedia", undefined);
+    expect(canvas(render(<Scribbles live />).container)).not.toBeInTheDocument();
+  });
+
+  it("is his picture on pages that don't ask for him live", () => {
+    const { container } = render(<Scribbles />);
+    expect(canvas(container)).not.toBeInTheDocument();
+    expect(model.made).toHaveLength(0);
+  });
+});
