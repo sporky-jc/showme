@@ -332,7 +332,42 @@ describe("auth middleware (via GET /Login)", () => {
       isAdmin: false,
       role: "googleStudent",
       seenRefreshers: [],
+      loginAge: expect.any(Number),
     });
+  });
+
+  // A student's page asks "Are you ...?" unless the login is brand new. The
+  // age comes by the server's clock, so a wrong clock on the laptop can't
+  // make an old login look new.
+  it("says how many seconds ago the login started", async () => {
+    const user = await createUser();
+    const now = Math.floor(Date.now() / 1000);
+    const signedAgo = (seconds: number) =>
+      `session=${jwt.sign(
+        { id: user.id, v: 0, iat: now - seconds },
+        jwtSecret(),
+        { expiresIn: "1h" }
+      )}`;
+
+    const fresh = await request(app).get("/Login").set("Cookie", signedAgo(0));
+    const old = await request(app).get("/Login").set("Cookie", signedAgo(600));
+
+    expect(fresh.body.loginAge).toBeGreaterThanOrEqual(0);
+    expect(fresh.body.loginAge).toBeLessThan(5);
+    expect(old.body.loginAge).toBeGreaterThanOrEqual(600);
+    expect(old.body.loginAge).toBeLessThan(605);
+  });
+
+  it("sends no login age for a token signed in the future (a clock that was off)", async () => {
+    const user = await createUser();
+    const future = jwt.sign({ id: user.id, v: 0, iat: Math.floor(Date.now() / 1000) + 300 }, jwtSecret(), {
+      expiresIn: "1h",
+    });
+
+    const res = await request(app).get("/Login").set("Cookie", `session=${future}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).not.toHaveProperty("loginAge");
   });
 
   it("accepts a valid session cookie", async () => {

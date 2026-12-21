@@ -11,9 +11,11 @@ export interface Session {
   v?: number;
   // A kid's "Forget me" count when the session started; none in older tokens
   f?: number;
+  // When the token was signed (seconds since 1970), set by jsonwebtoken
+  iat?: number;
 }
 
-// The contents ({ id, v, f }) of the login token in the session cookie, if it's
+// The contents ({ id, v, f, iat }) of the login token in the session cookie, if it's
 // present, correctly signed and not expired; otherwise null.
 export const readSession = (req: Request): Session | null => {
   const token = req.cookies?.[SESSION_COOKIE];
@@ -24,7 +26,12 @@ export const readSession = (req: Request): Session | null => {
     if (typeof payload !== "object" || typeof payload.id !== "string") {
       return null;
     }
-    return { id: payload.id, v: payload.v, f: typeof payload.f === "number" ? payload.f : undefined };
+    return {
+      id: payload.id,
+      v: payload.v,
+      f: typeof payload.f === "number" ? payload.f : undefined,
+      iat: typeof payload.iat === "number" ? payload.iat : undefined,
+    };
   } catch (error) {
     return null;
   }
@@ -51,6 +58,7 @@ const auth = async (req: Request, res: Response, next: NextFunction) => {
     }
 
     req.userId = session.id; // the Google id from our custom JWT
+    req.loginIat = session.iat; // when this login started
     next();
   } catch (error) {
     failed(res, error);
