@@ -73,6 +73,8 @@ import {
   workerRateLimit,
 } from "../middlewares/rateLimit.js";
 
+import { health } from "./health.js";
+
 const router = express.Router();
 
 router.get("/", getTellSentences); // Fetch Tell sentences on the home route
@@ -83,6 +85,9 @@ router.get("/", getTellSentences); // Fetch Tell sentences on the home route
 router.get("/version", (req, res) => {
   res.json({ version: process.env.APP_VERSION || "local" });
 });
+
+// Whether this server's database answers, for an uptime check (routes/health.ts)
+router.get("/health", health);
 
 // Which features being tried out are on here (config/features.ts). Anyone
 // may ask: the website needs it before sign-in, and it holds no secrets.
