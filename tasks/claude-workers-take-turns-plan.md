@@ -134,9 +134,16 @@ pin (`model-changed`).
 - Staging's worker set to `first` (by its settings or its code) takes
   production's priority away. Production still reads, just slower. Its
   settings are root's; its code is reviewed before merging.
-- The fingerprint checks narrow, not close, the gap: a model swapped and
-  swapped back inside one question wouldn't show. Closing it fully needs
-  the backend to check each answer's model too (a later, bigger change).
+- **The pins stop lasting changes, not a timed one** (security check S-I1).
+  Ollama has no login, so code running as staging's user can change any
+  model, production's copies too. Production checks the fingerprint before
+  and after each question, and the loaded model after it, so any change that
+  lasts is caught: nothing from that sentence is posted. But a swap made
+  just at the moment Ollama looks the name up, and undone at once, can slip
+  through one question. It can be tried again and again, and the loaded
+  model check can't see a swap that keeps the same weights (a new template
+  or system prompt). Closing it needs staging's user kept away from
+  Ollama's model-changing calls (the owner's call; see "Open for the owner").
 - An old staging worker (before this change) doesn't step aside. Then it's
   today's behavior: they share the models. The README's order covers it.
 
@@ -146,7 +153,7 @@ pin (`model-changed`).
 |---|---|---|
 | A worker alone, with the default, works exactly as today | The old tests pass unchanged | Yes: 40/40 kept, 64/64 in all |
 | Once staging sees the sign, it asks the models nothing new | Tests with both on real abstract sockets | Yes |
-| Production never reads, claims or posts with a model whose fingerprint differs from its pin | Tests: before work, before a question, after a sentence | Yes |
+| Production never claims or posts after a check sees a fingerprint that differs from its pin (a timed swap: Known limits) | Tests: before work, before a question, after a question | Yes |
 | Production never holds sentences while waiting for anything new | Tests: no wait; the sign is taken down in `finally` | Yes |
 | Never logs a child's words; new lines are fixed words and short ids | Tests check the lines' fields | Yes |
 | Nothing new listens on the network; the key goes only to the backend's work routes | Diff: abstract unix names only, nothing read from them | Yes |
@@ -159,6 +166,15 @@ pin (`model-changed`).
 |---|---|
 | Audits A and C (high) | Fresh agents |
 | Security | The `security-auditor` agent (Big, student data). No "scan changes": `worker/` isn't a path CLAUDE.md lists |
+
+## Open for the owner
+
+- **Keep staging's user away from Ollama's model-changing calls** (security
+  S-I1, S-O1)? A firewall rule by user, so only root and production's user
+  reach Ollama directly, with staging going through a small local gate
+  that allows only reading and asking, never copying, pulling, creating or
+  deleting models. It also stops staging taking Ollama's port while Ollama
+  restarts. Before Scribbles is turned on in production.
 
 ## Later, not here
 
@@ -178,6 +194,7 @@ pin (`model-changed`).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| Security | security-auditor | 2 / 4 / 1 | I1 (a timed swap slips past the pins): the fingerprint is now checked again after each answer; Known limits corrected; the full fix (keeping staging away from Ollama's model calls) is open for the owner. I2 (pins copied from names staging can change): each model is pulled again right before it's copied, and the README shows the copy's settings for a look. Nits: no shared temp file, and only 64-hex fingerprints are written (1); `sudoedit` (2); the sign's reach worded right (3); the must-not-change row reworded (4). O1 (Ollama's port can be taken while it restarts): with the owner's question. |
 | A2 | Same agent | 1 / 6 / 0 | I1–I6 fixed or moot. R2-1: the loaded-model check matches the fingerprint, not the name (a copy may show under staging's name), with a test. Nits taken: the must-not-change wording (1); staging's waits under production's load wait (2); one sign across passes, and a stuck load in Known limits (3); staging's alarm in Known limits (4); `/api/ps` after each question (5); the sign check passed in for old tests, and the canary looks too (6). |
 | A1 | Fresh agent | 6 / 7 / 1 | Took its smaller design (nit 1): one "production is reading" sign, no turn or waiting, which ends I1 (claims held while waiting hid the alarm) and I2 (production starved after giving up). I3: the sign comes down in `finally`. I4: look by connecting only, close every connection, never wait on closing. I5: any error means step aside. I6: production's own model copies, full 64-hex fingerprints from `/api/tags`, update steps. Nits taken: production keeps the sign 2 minutes past a pass, and staging looks before a load (2); the check covers partial answers and held failures (3); the order on the VM (4); random test names, skipped off Linux (5); Known limits (6); check before each question and against `/api/ps` (7). Older O1 noted for later. |
 

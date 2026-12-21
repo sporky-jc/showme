@@ -1,6 +1,8 @@
 // The "production is reading" sign (tasks/claude-workers-take-turns-plan.md).
-// A Linux abstract socket: a name only this machine can see, with no file
-// behind it. The kernel takes it down the moment its holder stops or dies,
+// A Linux abstract socket: a name only programs in this machine's own
+// network space can see (not containers), with no file behind it. Any of
+// them can look at it or take the name first: that only delays staging's
+// worker, never production's. The kernel takes it down the moment its holder stops or dies,
 // so nothing can leave it stuck. Nothing is read from it or sent over it:
 // every connection is closed at once. It isn't a network port.
 import net from "node:net";

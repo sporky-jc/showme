@@ -126,7 +126,8 @@ in its log) until it's updated, then carries on.
 Until Scribbles is turned on in production, it has nothing to read.
 
 **Production goes first.** While production's worker reads, it puts up a
-"production is reading" sign that only this machine can see (`MODEL_TURN=first`).
+"production is reading" sign that only programs on this machine (not in
+containers) can see (`MODEL_TURN=first`).
 Staging's worker (`MODEL_TURN=second`, the default) looks for it before each
 question and steps aside: it keeps the answers it has, gives its sentences
 back, and tries again later. So the two never swap models back and forth.
@@ -153,20 +154,26 @@ sudo git -C /opt/showme-production sparse-checkout set worker
 the copies and prints the settings that name and pin them. Run it again
 whenever you update production's models on purpose (below).
 
+Each model is pulled again first, so the copy is the registry's model, not
+whatever is under the shared name now (staging's side can change that).
+
 ```sh
+MODELS=$(umask 077; mktemp)
 for pair in "llama-guard3:8b safety" "gemma4:e4b first" "qwen3.5:9b second"; do
-  set -- $pair; sudo docker exec ollama ollama cp "$1" "showme-prod-$2"
+  set -- $pair
+  sudo docker exec ollama ollama pull "$1" && sudo docker exec ollama ollama cp "$1" "showme-prod-$2"
 done
 node -e 'fetch("http://127.0.0.1:11434/api/tags").then((r) => r.json()).then(({ models }) => {
   for (const reader of ["safety", "first", "second"]) {
     const name = `showme-prod-${reader}:latest`;
-    const found = models.find((m) => m.name === name);
+    const digest = String(models.find((m) => m.name === name)?.digest ?? "").replace(/^sha256:/, "");
     const setting = reader.toUpperCase();
     console.log(`${setting}_MODEL=${name}`);
-    console.log(`${setting}_MODEL_DIGEST=${found ? found.digest.replace(/^sha256:/, "") : "missing"}`);
+    console.log(`${setting}_MODEL_DIGEST=${/^[0-9a-f]{64}$/.test(digest) ? digest : "missing"}`);
   }
-})' > /tmp/production-models
-cat /tmp/production-models   # each _DIGEST is 64 letters and digits, never "missing"
+})' > "$MODELS"
+cat "$MODELS"   # six lines; each _DIGEST is 64 letters and digits, never "missing"
+sudo docker exec ollama ollama show --modelfile showme-prod-safety | head -20   # the stock model, nothing added
 ```
 
 `ollama list` shows only the first 12 characters of a fingerprint; the
@@ -181,7 +188,7 @@ next promote; until then the worker's calls are refused (`backend-error`).
 ```sh
 sudo install -d -m 0750 -o root -g scribbles-production /etc/scribbles-worker-production
 read -rs -p "Production worker key: " KEY && printf '%s\n' "$KEY" | sudo install -m 0440 -o root -g scribbles-production /dev/stdin /etc/scribbles-worker-production/key && unset KEY
-{ cat <<'SETTINGS'; cat /tmp/production-models; } | sudo install -m 0600 -o root -g root /dev/stdin /etc/scribbles-worker-production/env && rm /tmp/production-models
+{ cat <<'SETTINGS'; cat "$MODELS"; } | sudo install -m 0600 -o root -g root /dev/stdin /etc/scribbles-worker-production/env && rm "$MODELS"
 BACKEND_URL=https://us-central1-showme-backend-789.cloudfunctions.net/apiv2
 WORKER_KEY_FILE=/etc/scribbles-worker-production/key
 WORKER_NAME=vm-production
@@ -249,7 +256,8 @@ email you: that's expected.
 **Updating production's models on purpose:** pull the new model under the
 shared name, try it on staging first, then run step 2 again, replace the
 six `_MODEL` lines in `/etc/scribbles-worker-production/env` with the new
-ones (`sudo nano` or `sudoedit`), and restart production's worker.
+ones (`sudoedit /etc/scribbles-worker-production/env`), and restart
+production's worker.
 
 **If production's worker was set up before it took turns:** first make the
 copies (step 2) and add the six lines and `MODEL_TURN=first` to its

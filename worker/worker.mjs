@@ -385,9 +385,9 @@ export const createWorker = ({
             failed = reply.failed;
             break;
           }
-          // Production: the answer came from the pinned model, loaded
-          if (pin && !(await loadedHas(pin))) {
-            found = null;
+          // Production: the answer came from the pinned model, loaded, and
+          // the name still points at it
+          if (pin && (!(await loadedHas(pin)) || (found = await tagDigest(model)) !== pin)) {
             stop = "changed";
             break;
           }
