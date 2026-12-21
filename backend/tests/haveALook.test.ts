@@ -223,6 +223,18 @@ describe("GET /Admin/looks, worried about the words now", () => {
     expect(row.worriedNow).toBe(now);
   });
 
+  it("is in Seen's answer too, for the cards left", async () => {
+    const teacher = await createAdmin();
+    const kid = await createUser();
+    const left = await createSentence(kid, { show: "B.", approved: true, title: "left" });
+    const done = await createSentence(kid, { show: "C.", approved: true, title: "done" });
+    await mark(left._id, "look", ["A.", "B."]);
+    await mark(done._id);
+    const res = await seen(teacher, { sentence: asReviewed(done) });
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual([expect.objectContaining({ show: "B.", earlierShows: ["A."], worriedNow: true })]);
+  });
+
   it("is never sent to the kid or the gallery", async () => {
     const kid = await createUser();
     const sentence = await createSentence(kid, { show: "B.", approved: true });

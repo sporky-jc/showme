@@ -83,6 +83,7 @@ auditor on the card as part of Audit C (wording only).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | C (high) | 0 / 3 / 2 | Taken: a test that Seen's answer keeps the flag; the looksFor comment names it; the pull request names the note's third line. Left: the privacy test's `worriedNow` check is a guard for later (its words check is the real one). Older: both already in Known, left. Low scan: 0 findings. |
 | 1 | A | 0 / 2 / 1 | Taken: tests for going back to earlier words and for repeated words; the cap of 5 named under Known, left. Older: words that differ only in spaces, named under Known, left. The signal and wording were traced true in every case; no mockup needed. |
 
 ## The owner's OKs

@@ -741,7 +741,8 @@ export const getRecentDecisions = async (req: Request, res: Response) => {
 // everyone's but theirs; never the stand-in's; never a paused family's.
 // The mark's words are sent only when the kid has changed the sentence
 // since (earlierShows), so the teacher reads what worried, never just the
-// new words; the mark itself is never sent.
+// new words, with worriedNow (a yes or no, never words) when the words
+// shown now worried too; the mark itself is never sent.
 const looksFor = async (adminId: string | undefined) => {
   const paused = await pausedWriters();
   const rows = await Sentence.find(
