@@ -51,15 +51,58 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   time, at most one every 3 seconds; he cheers effort, never a yes or no;
   stickers are private, no scores; reduced motion gives a still picture and
   the words still change; no moves on teacher pages.
-- **Safety call for the owner (recommended answer first):** sense-word
-  reactions run in the browser before Scribbles' review, so a playful
-  reaction could land on a sentence that later worries the reviewer (for
-  example "the knife was sharp" makes him shiver). Recommend: react only to
-  a short list of harmless sense words, never to words on the reviewer's
-  worry lists, and never play confetti before the real approval. This makes
-  him no less strict: the review is unchanged.
-- Waiting on: Audit B on the 3D mockup and the moves, then Audit A on the
-  full build plan.
+- Dec 21: the owner said the arms looked locked at one angle. Fixed: each
+  arm has an elbow now, and the joints move on soft springs, so the arms
+  swing, trail a hop and ease from mood to mood. Under reduced motion they
+  go straight to the pose.
+- **Safety call, decided by the owner Dec 21 (in the chat): "Use the
+  recommended mix".** Word moves run in the browser before Scribbles'
+  review, so a playful move could land on a sentence the review later
+  worries about. So:
+  1. Only a short list of harmless sense words gets a move (sizzle,
+     smoky, shiny, sticky, sweet...). It is its own list, not
+     `client/src/senses.ts`.
+  2. A list of words about pain, harm or hard feelings (hurt, sharp,
+     burn, cut, blood, sad, scared, alone, knife...) gets only the small
+     typing nod: no move, no words, no sticker, no shrug. While one of
+     those words is in the text, he stays calm: no dance, high five or
+     light bulb either. Erase still works.
+  3. He never shrugs at a feeling word (sad, scared and angry are off the
+     telling list).
+  4. Stickers and confetti come only after the review says yes (the
+     sentence is in the gallery). Until then a sense he spotted shows
+     "a sticker is waiting".
+  5. No sharpen move (too close to "sharpener blade" on the worry list).
+  6. The review itself does not change, so he is no less strict.
+- Waiting on: Audit B on the 3D mockup and moves, and Audit A on the build
+  plan below (run side by side).
+
+## Build steps (small pull requests into `staging`, in order)
+
+1. **Picture Scribbles.** A script renders the 3D model to WebP stills
+   (4 moods x props, 1x and 2x) into `client/public/scribbles/`.
+   `Scribbles.tsx` shows the still, with the same props, `role="img"`, the
+   name and the `scribbles--<mood>` class. Teacher cards and Sign in end
+   here. No three.js in the main bundle.
+2. **Live Scribbles.** `ScribblesLive.tsx`, a lazy-loaded three.js view
+   (dynamic import) for Welcome, Today and Write, at most two on a page.
+   It falls back to the still when WebGL fails or under reduced motion.
+   The poke button, its live region and the tip lines. Moods, props,
+   catch and cheer still work.
+3. **Moves on Write.** `client/src/scribblesMoves.ts`: the harmless list,
+   the quiet list, the telling list, the 3 s gap, one move at a time, and
+   "calm while a quiet word is there". Unit tests first, one per rule
+   in the safety call. Nod while typing, light bulb after 9 s, erase,
+   dance at 6, high five at 12, scribble for Ask Scribbles, plane on
+   Send.
+4. **Stickers and confetti after a yes.** Only when the review result
+   says the sentence is in the gallery. Private to the kid, kept with
+   their work, no score anywhere.
+5. **Nap and stretch** when a kid comes back (Today).
+
+Each step: tests first, `ponytail` at lite, a look at the page, Audit C
+(code-review, high). Steps 3 and 4 read the review result but never change
+`backend/reviewer`, so no security scan is needed.
 
 ## What changes (once an option is picked)
 
@@ -67,6 +110,8 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   3D view (a lazy-loaded three.js component) where he can be poked. Same props
   (`mood`, `prop`, `size`, `decorative`, `reaction`), plus `onPoke` /
   `pokeable`.
+- `client/src/components/ScribblesLive.tsx` (new, lazy) and
+  `client/src/scribblesMoves.ts` (new): see the build steps.
 - `client/src/theme/paper.css`: new keyframes, all stopped under
   `prefers-reduced-motion: reduce`.
 - Pages that let kids poke him (Welcome, Today, Write, Refresher,
@@ -90,6 +135,8 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 | The worried look on teacher cards is as clear as today | a look at the Teacher page; NoteBody tests | |
 | QA Wolf names: headings, "Start showing", "Ask Scribbles", sense buttons, labels | journeys tests; QA Wolf after quiet hours | |
 | A poke never sends, saves or changes a sentence | unit test on each poke handler | |
+| No playful move, sticker or confetti on a sentence with a quiet word, or before the review says yes | unit tests in `scribblesMoves.test.ts`, one per safety rule | |
+| The review and its worry lists are unchanged | no diff in `backend/reviewer` | |
 | No motion under `prefers-reduced-motion: reduce` | a CSS test like the existing ones, plus a look with reduced motion on | |
 | Real buttons, 44px targets, a visible focus ring | the accessibility auditor on the built screens | |
 | Plain words, American spelling in the tips | `wording.test.ts` | |
@@ -118,7 +165,9 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 
 ## The owner's OKs
 
-- Plan: waiting
+- Plan: standing permission once Audit A has no open important finding
+  (it makes Scribbles no less strict). Safety call: the owner picked the
+  recommended mix, Dec 21.
 - Mockup: round 1 (CSS) turned down, Dec 21: "still look cheap". Round 2
   (three.js): look A, Glossy toy, picked Dec 21 in the chat. Round 3
-  (moves): waiting.
+  (moves): springy arms asked for Dec 21 and done; waiting on Audit B.
