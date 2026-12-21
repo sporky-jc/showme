@@ -146,7 +146,8 @@ export class Scribbles3D {
   live = 1;
   // How long after waking the last moving frame was drawn. Under SETTLED,
   // he stopped mid-move (hidden tab, scrolled away) and finishes it when he
-  // comes back; 0 is a change he hasn't shown yet, played from its start
+  // comes back; 0 is a change he hasn't shown yet: his new mood plays from
+  // its start (a poke or other short act made while he was away is over)
   drawn = 99;
   armT?: number;
   lastHop?: number;
@@ -247,8 +248,6 @@ export class Scribbles3D {
   wake() {
     if (this.running || this.dead || this.still || !this.onScreen || document.hidden) return;
     this.running = true;
-    const t = this.now(), s = this.state;
-    if (t - (s.wakeAt ?? 0) > SETTLED && this.drawn < SETTLED) s.wakeAt = t - this.drawn;
     requestAnimationFrame(this.loop);
   }
 
@@ -705,9 +704,17 @@ export class Scribbles3D {
 
   loop() {
     const t = this.now();
+    const s = this.state;
+    // Back after a gap with a move unfinished, or a change he hasn't shown
+    // (hidden tab, scrolled away): carry on from where he was. Here, not in
+    // wake(): a hidden tab holds back a frame already asked for, so when he
+    // comes back this frame runs and wake() isn't needed. A gap, so a move
+    // that simply reaches its end still settles.
+    const gap = t - (s.wakeAt ?? 0) - this.drawn;
+    if (t - (s.wakeAt ?? 0) > SETTLED && this.drawn < SETTLED && gap > 1) s.wakeAt = t - this.drawn;
     // Settled, still, hidden or gone: keep the last frame and stop asking for
     // frames until something happens (wake)
-    const settled = t - (this.state.wakeAt ?? 0) > SETTLED;
+    const settled = t - (s.wakeAt ?? 0) > SETTLED;
     if (this.dead || this.still || !this.onScreen || document.hidden || settled) {
       if (settled) this.drawn = 99;
       this.running = false;
