@@ -203,3 +203,34 @@ describe("PATCH /Admin/seen", () => {
     }
   });
 });
+
+// tasks/claude-look-note-plan.md: the card says when a helper also worried
+// about the words shown now (they're in the look mark too)
+describe("GET /Admin/looks, worried about the words now", () => {
+  it.each([
+    ["the words now and earlier ones", ["A.", "B."], "B.", ["A."], true],
+    ["only earlier words", ["A."], "B.", ["A."], undefined],
+    ["only the words now", ["B."], "B.", undefined, undefined],
+    ["the kid went back to earlier words", ["A.", "B."], "A.", ["B."], true],
+    ["the same words twice", ["A.", "B.", "B."], "B.", ["A."], true],
+  ] as const)("%s", async (_, words, show, earlier, now) => {
+    const teacher = await createAdmin();
+    const kid = await createUser();
+    const sentence = await createSentence(kid, { show, approved: true });
+    await mark(sentence._id, "look", [...words]);
+    const [row] = (await looks(teacher)).body;
+    expect(row.earlierShows).toEqual(earlier);
+    expect(row.worriedNow).toBe(now);
+  });
+
+  it("is never sent to the kid or the gallery", async () => {
+    const kid = await createUser();
+    const sentence = await createSentence(kid, { show: "B.", approved: true });
+    await mark(sentence._id, "look", ["A.", "B."]);
+    for (const res of [await request(app).get("/MyPage").set("Cookie", sessionCookie(kid)), await request(app).get("/Collections")]) {
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(res.body)).not.toContain("worriedNow");
+      expect(JSON.stringify(res.body)).not.toContain("A.");
+    }
+  });
+});

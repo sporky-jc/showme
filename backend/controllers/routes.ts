@@ -762,8 +762,13 @@ const looksFor = async (adminId: string | undefined) => {
   // date gets one, as everywhere else it's read)
   return rows.map((doc) => {
     const { teacherMark, ...row } = doc.toObject() as { show: string; teacherMark?: { words?: string[] } } & Record<string, unknown>;
-    const earlierShows = [...new Set(teacherMark?.words ?? [])].filter((words) => words !== row.show);
-    return earlierShows.length > 0 ? { ...row, earlierShows } : row;
+    const words = teacherMark?.words ?? [];
+    const earlierShows = [...new Set(words)].filter((said) => said !== row.show);
+    // ... and whether the words shown now worried too (decided with a
+    // look as well), so the card doesn't read as if only the old words did
+    // (tasks/claude-look-note-plan.md)
+    if (earlierShows.length === 0) return row;
+    return words.includes(row.show) ? { ...row, earlierShows, worriedNow: true } : { ...row, earlierShows };
   });
 };
 

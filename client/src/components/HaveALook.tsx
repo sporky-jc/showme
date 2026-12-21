@@ -234,7 +234,11 @@ function HaveALook({
                   <span className="paper-scribbles-note__sticker">Have a look</span>
                   <p className="paper-scribbles-note__title">
                     <span className="visually-hidden">Scribbles: </span>
-                    {earlier.length > 0 ? "A helper was worried about what it said before." : "A helper was worried about it."}
+                    {earlier.length === 0
+                      ? "A helper was worried about it."
+                      : sentence.worriedNow
+                        ? "A helper was worried about it, and about what it said before."
+                        : "A helper was worried about what it said before."}
                   </p>
                   <p className="paper-scribbles-note__said">The big helper read it and said it&apos;s OK, so I decided it.</p>
                 </div>
