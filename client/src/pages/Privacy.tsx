@@ -158,7 +158,10 @@ const PARTS: Part[] = [
           &quot;Sign out on every device&quot; on My kids ends it at once.
         </li>
         <li>Words your kid typed and hasn&apos;t sent yet.</li>
-        <li>Who is signed in (for a student who signs in with Google, their name and email), until Log out.</li>
+        <li>
+          Who is signed in, until Log out. For a student who signs in with Google, that&apos;s their first name and the
+          first letter of their last name.
+        </li>
         <li>A copy of the Gallery, so it opens fast, and a list of which approved sentences were already cheered for.</li>
         <li>If someone answers the birth-year question as a kid, a mark that lasts one day.</li>
         <li>&quot;Sign in with Google&quot; may set Google&apos;s own cookies.</li>
@@ -204,7 +207,7 @@ const PARTS: Part[] = [
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 10, 2026.</p>,
+    body: <p>This page was last changed on December 20, 2026.</p>,
   },
 ];
 

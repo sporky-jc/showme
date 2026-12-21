@@ -498,6 +498,15 @@ describe("the account button", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
+  // What the browser keeps between visits is only the last name's first
+  // letter (persistConfig.ts): before the server answers, the button looks
+  // the same
+  it("shows the same initials from what the browser kept, before the server answers", () => {
+    renderNav("/", { ...maya, lastName: "R" });
+
+    expect(screen.getByRole("button", { name: "Account: Maya R" })).toHaveTextContent("MR");
+  });
+
   it("shows one initial for someone without a last name", () => {
     renderNav("/", { id: "g-zoe", firstName: "Zoe" });
 

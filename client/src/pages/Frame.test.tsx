@@ -97,6 +97,15 @@ describe("Pick a frame", () => {
     expect(within(await colors()).getByRole("radio", { name: "Ocean" })).toBeChecked();
   });
 
+  // The browser keeps only the last name's first letter between visits
+  // (persistConfig.ts): the card reads the same from that
+  it("shows the same name on the card from what the browser kept", async () => {
+    renderFrame({ user: { ...ada, lastName: "L" } });
+    await colors();
+
+    expect(within(preview()).getByText("Ada L.")).toBeInTheDocument();
+  });
+
   it("shows the card as the gallery will, in the frame being tried", async () => {
     const user = userEvent.setup();
     renderFrame();
