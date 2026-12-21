@@ -144,8 +144,9 @@ export class Scribbles3D {
   dead = false;
   still = false;
   live = 1;
-  // How long after waking the last moving frame was drawn: under SETTLED, he
-  // stopped mid-move (hidden tab, scrolled away) and must finish it
+  // How long after waking the last moving frame was drawn. Under SETTLED,
+  // he stopped mid-move (hidden tab, scrolled away) and finishes it when he
+  // comes back; 0 is a change he hasn't shown yet, played from its start
   drawn = 99;
   armT?: number;
   lastHop?: number;
@@ -181,6 +182,7 @@ export class Scribbles3D {
       this.scene = new THREE.Scene();
       const pm = new THREE.PMREMGenerator(this.renderer);
       this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      pm.dispose();
       this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
       this.camera.position.set(0, 2.5, 9.2);
       this.camera.lookAt(0, 2.0, 0);
@@ -561,6 +563,7 @@ export class Scribbles3D {
       this.drop.visible = mood === 'worried';
       s.moodAt = this.now();
       s.wakeAt = s.moodAt;
+      this.drawn = 0;
     }
     const t = this.now();
     const was = [s.poke, s.act, s.st, s.key, s.stickers].join('|');
@@ -584,10 +587,12 @@ export class Scribbles3D {
     }
     if ((d.key || '') !== s.key) { if (s.key !== null) s.keyAt = t; s.key = d.key || ''; }
     if ((d.stickers || '') !== s.stickers) { setStickers(this, (d.stickers || '').split(',').filter(Boolean), s.stickers === null ? -10 : t); s.stickers = d.stickers || ''; }
-    if ([s.poke, s.act, s.st, s.key, s.stickers].join('|') !== was) s.wakeAt = t;
+    if ([s.poke, s.act, s.st, s.key, s.stickers].join('|') !== was) { s.wakeAt = t; this.drawn = 0; }
     const still = this.isStill();
     if (still !== this.still) {
       this.still = still;
+      // A still shows him at rest: nothing to finish when he moves again
+      if (still) this.drawn = 99;
       // A still is drawn at full sharpness, a moving view at 1.5x at most
       this.resize();
     } else if (still) this.paint(0, true);
@@ -733,7 +738,7 @@ export class Scribbles3D {
         mat.dispose();
       }
     });
-    this.scene.environment?.dispose();
+    this.scene?.environment?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
