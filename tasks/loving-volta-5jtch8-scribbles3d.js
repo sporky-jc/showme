@@ -104,8 +104,8 @@ const SPRING_K = 170, SPRING_C = 2 * 0.6 * Math.sqrt(SPRING_K);
 class Scribbles3D {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -125,6 +125,7 @@ class Scribbles3D {
     this.state = { mood: '', look: '', prop: '', poke: null, pokeAt: -10, blinkAt: 2, gx: 0, gy: 0, tx: 0, ty: 0, acts: [], act: null, st: '', key: null, stickers: '' };
     this.build('toy');
     this.onPointer = (e) => {
+      if (this.canvas.dataset.follow === '0') return;
       const r = this.canvas.getBoundingClientRect();
       this.state.tx = THREE.MathUtils.clamp((e.clientX - (r.left + r.width / 2)) / 400, -1, 1);
       this.state.ty = THREE.MathUtils.clamp((e.clientY - (r.top + r.height * 0.35)) / 400, -1, 1);
@@ -136,6 +137,13 @@ class Scribbles3D {
     this.sync();
     this.mo = new MutationObserver(() => this.sync());
     this.mo.observe(canvas, { attributes: true });
+    // Reduced motion can be turned on while the page is open.
+    this.mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    this.onMq = () => { this.state.wakeAt = this.now(); this.sync(); };
+    if (this.mq && this.mq.addEventListener) this.mq.addEventListener('change', this.onMq);
+    // If the GPU drops the canvas, stop and tell the page to show the picture.
+    this.onLost = (e) => { e.preventDefault(); this.dead = true; canvas.dispatchEvent(new CustomEvent('scribbles-fallback', { bubbles: true })); };
+    canvas.addEventListener('webglcontextlost', this.onLost);
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
   }
@@ -330,7 +338,7 @@ class Scribbles3D {
   }
 
   // Move the arms toward their targets with a soft spring, so they swing and settle.
-  driveArms(t, P, still, wave, hopV) {
+  driveArms(t, P, still, wave, hopV, live = 1) {
     const dt = Math.min(Math.max(t - (this.armT ?? t), 0), 1 / 30);
     this.armT = t;
     this.arms.forEach((a, i) => {
@@ -345,13 +353,13 @@ class Scribbles3D {
       };
       if (!still) {
         const ph = t * 1.7 + i * 1.3;
-        tgt.z += side * Math.sin(ph) * 0.05;
-        tgt.e += Math.sin(ph + 0.8) * 0.07;
+        tgt.z += side * Math.sin(ph) * 0.05 * live;
+        tgt.e += Math.sin(ph + 0.8) * 0.07 * live;
         tgt.z -= side * Math.max(-0.45, Math.min(0.45, hopV * 0.14)); // arms trail a hop
         if (wave) {
           const w = t * 6.5 + i * Math.PI;
-          tgt.z += side * Math.sin(w) * 0.22;
-          tgt.e += Math.sin(w + 1.1) * 0.35;
+          tgt.z += side * Math.sin(w) * 0.22 * live;
+          tgt.e += Math.sin(w + 1.1) * 0.35 * live;
         }
       }
       if (!a.j || still) {
@@ -443,8 +451,11 @@ class Scribbles3D {
       this.dots.visible = mood === 'thinking';
       this.drop.visible = mood === 'worried';
       s.moodAt = this.now();
+      s.wakeAt = s.moodAt;
     }
     const t = this.now();
+    const was = [s.poke, s.act, s.st, s.key, s.stickers].join('|');
+    if (d.follow === '0') { s.tx = 0; s.ty = 0; }
     if (d.poke !== undefined && d.poke !== s.poke) {
       if (s.poke !== null && d.poke !== '0') {
         const hf = s.acts.find((a) => a.name === 'highfive' && !a.slap);
@@ -464,6 +475,7 @@ class Scribbles3D {
     }
     if ((d.key || '') !== s.key) { if (s.key !== null) s.keyAt = t; s.key = d.key || ''; }
     if ((d.stickers || '') !== s.stickers) { setStickers(this, (d.stickers || '').split(',').filter(Boolean), s.stickers === null ? -10 : t); s.stickers = d.stickers || ''; }
+    if ([s.poke, s.act, s.st, s.key, s.stickers].join('|') !== was) s.wakeAt = t;
     this.still = d.still === '1' || reduceMotion();
     if (this.still) this.draw(0, true);
   }
@@ -490,17 +502,21 @@ class Scribbles3D {
     const ease = (x) => 1 - Math.pow(1 - x, 3);
     let sway = 0, hop = 0, tilt = 0, sq = 0, spin = 0;
     if (!still) {
+      // He moves for a few seconds after something happens, then settles and stops.
+      if (s.acts.length || t - s.pokeAt < 1.1) s.wakeAt = t;
+      const live = (this.live = Math.min(1, Math.max(0, 1 - (t - (s.wakeAt ?? 0) - 4) / 1.2)));
       const since = t - (s.moodAt || 0);
       const settle = Math.max(0.25, 1 - Math.max(0, since - 10) / 6);
-      if (s.mood === 'idle') { sway = Math.sin(t * 1.4) * 0.38 * settle; hop = Math.max(0, Math.sin(t * 2.8)) * 0.03; }
+      if (s.mood === 'idle') { sway = Math.sin(t * 1.4) * 0.38 * settle * live; hop = Math.max(0, Math.sin(t * 2.8)) * 0.03 * live; }
       if (s.mood === 'happy') {
         const ph = (t * 1.6) % 1;
-        hop = Math.sin(ph * Math.PI) * 0.35;
-        sq = ph < 0.08 ? 0.12 * (1 - ph / 0.08) : ph > 0.92 ? 0.12 * ((ph - 0.92) / 0.08) : -0.04 * Math.sin(ph * Math.PI);
-        sway = Math.sin(t * 1.2) * 0.2;
+        hop = Math.sin(ph * Math.PI) * 0.35 * live;
+        sq = (ph < 0.08 ? 0.12 * (1 - ph / 0.08) : ph > 0.92 ? 0.12 * ((ph - 0.92) / 0.08) : -0.04 * Math.sin(ph * Math.PI)) * live;
+        sway = Math.sin(t * 1.2) * 0.2 * live;
       }
-      if (s.mood === 'thinking') { tilt = 0.12 + Math.sin(t * 0.9) * 0.03 * settle; sway = -0.25 + Math.sin(t * 0.7) * 0.15 * settle; }
-      if (s.mood === 'worried') { tilt = Math.sin(t * 9) * 0.035; sway = Math.sin(t * 1.3) * 0.08; }
+      if (s.mood === 'thinking') { tilt = 0.12 + Math.sin(t * 0.9) * 0.03 * settle * live; sway = -0.25 + Math.sin(t * 0.7) * 0.15 * settle * live; }
+      // Worried: one short shake, then he holds still.
+      if (s.mood === 'worried') { const shake = Math.max(0, 1 - since / 1.5) * live; tilt = Math.sin(t * 9) * 0.035 * shake; sway = Math.sin(t * 1.3) * 0.08 * live; }
       // Poke: squash, a jump with one full turn, and a squash on landing
       const p = t - s.pokeAt;
       if (p >= 0 && p < 1.1) {
@@ -520,7 +536,8 @@ class Scribbles3D {
       // Look at the pointer
       s.gx += (s.tx - s.gx) * 0.08;
       s.gy += (s.ty - s.gy) * 0.08;
-      if (t > s.blinkAt + 0.14) s.blinkAt = t + 2.5 + Math.random() * 3;
+      if (t > s.blinkAt + 0.14) s.blinkAt = live > 0.5 ? t + 2.5 + Math.random() * 3 : 1e9;
+      if (live > 0.5 && s.blinkAt === 1e9) s.blinkAt = t + 1;
     } else {
       sway = s.mood === 'thinking' ? -0.25 : -0.32;
       tilt = s.mood === 'thinking' ? 0.12 : 0;
@@ -550,7 +567,7 @@ class Scribbles3D {
     const wave = s.mood === 'happy' && !still && !s.acts.length;
     const hopV = still ? 0 : (hop - (this.lastHop ?? hop)) / Math.max(t - (this.armT ?? t), 1 / 120);
     this.lastHop = hop;
-    this.driveArms(t, P, still, wave, hopV);
+    this.driveArms(t, P, still, wave, hopV, still ? 0 : this.live);
     this.shadow.position.x = P.px;
     this.shadow.position.z = P.pz;
     this.renderer.render(this.scene, this.camera);
@@ -560,12 +577,17 @@ class Scribbles3D {
     if (this.dead) return;
     requestAnimationFrame(this.loop);
     if (this.still) return;
-    this.draw(this.now(), false);
+    const t = this.now();
+    // Settled: keep the last frame and stop drawing until something happens.
+    if (t - (this.state.wakeAt ?? 0) > 6.5) return;
+    this.draw(t, false);
   }
 
   dispose() {
     this.dead = true;
     window.removeEventListener('pointermove', this.onPointer);
+    if (this.mq && this.mq.removeEventListener) this.mq.removeEventListener('change', this.onMq);
+    this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.ro.disconnect();
     this.mo.disconnect();
     this.renderer.dispose();

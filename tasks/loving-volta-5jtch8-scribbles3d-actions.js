@@ -213,7 +213,7 @@ export function applyActs(self, t, P) {
   // Stickers pop on when earned
   f.stickers.children.forEach((m) => { const k = (t - m.userData.popAt) / 0.6; m.scale.setScalar(k >= 1 || k < 0 ? 1 : elastic(k)); });
   if (s.st === 'sleep') {
-    P.eyesShut = true; P.rz += 0.16; P.sq += Math.sin(t * 1.6) * 0.025; P.noSway = true; P.look = [0, -0.5];
+    P.eyesShut = true; P.rz += 0.16; P.sq += Math.sin(t * 1.6) * 0.025 * (self.live ?? 1); P.noSway = true; P.look = [0, -0.5];
     f.zzz.visible = true;
     f.zzz.children.forEach((z, i) => {
       const k = ((t * 0.35 + i / 3) % 1);
