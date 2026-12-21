@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router";
-import Scribbles from "../scribbles";
+import Scribbles, { ABOUT_LINES } from "../scribbles";
 import PrivacyLink from "../components/PrivacyLink";
 import { useOpenLogin } from "../components/loginPopup";
 import { useFeature } from "../features";
@@ -23,6 +23,8 @@ const About = () => {
   // Sense tips are a feature that can be off (see features.ts). Where it is
   // off, this page doesn't promise them.
   const senseCoach = useFeature("senseCoach");
+  // Which of his lines a press has added under his first one (-1: none yet)
+  const [tip, setTip] = useState(-1);
 
   // Join Us: a signed-in student goes straight to their sentences; anyone else
   // gets the sign-in pop-up first (signing in then opens Today, their home)
@@ -79,12 +81,23 @@ const About = () => {
             How it works
           </h2>
           <div className="paper-about__scribbles">
-            <Scribbles mood="happy" prop="note" size={88} decorative />
-            <p className="paper-bubble">
-              {senseCoach
-                ? "Stuck? Tap a sense and I'll give you a tip!"
-                : "Write your sentence. I'll try to picture it!"}
-            </p>
+            <Scribbles
+              mood="happy"
+              prop="note"
+              size={88}
+              decorative
+              onPoke={() => setTip((now) => (now + 1) % ABOUT_LINES.length)}
+              hintId="about-poke"
+            />
+            <div className="paper-bubble">
+              <p>This is how it works!</p>
+              <p className="paper-bubble__tip" aria-live="polite">
+                {tip < 0 ? "" : ABOUT_LINES[tip]}
+              </p>
+              <p className="paper-poke-hint" id="about-poke">
+                Press him for a tip.
+              </p>
+            </div>
           </div>
         </div>
         <ol className="paper-about__steps">

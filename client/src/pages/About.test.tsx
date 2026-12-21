@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import About from "./About";
@@ -82,7 +82,7 @@ describe("About", () => {
     expect(screen.queryByRole("list", { name: "The five senses" })).not.toBeInTheDocument();
     expect(screen.queryByText(/tip for every sense/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tap a sense/)).not.toBeInTheDocument();
-    expect(screen.getByText("Write your sentence. I'll try to picture it!")).toBeInTheDocument();
+    expect(screen.getByText("This is how it works!")).toBeInTheDocument();
   });
 
   it("tells about sense tips where the senseCoach feature is on", () => {
@@ -90,7 +90,30 @@ describe("About", () => {
 
     expect(screen.getByRole("list", { name: "The five senses" })).toBeInTheDocument();
     expect(screen.getByText(/Scribbles has a tip for every sense/)).toBeInTheDocument();
-    expect(screen.getByText("Stuck? Tap a sense and I'll give you a tip!")).toBeInTheDocument();
+    // His first line is the same either way: this page has no sense buttons to tap
+    expect(screen.queryByText(/Tap a sense/)).not.toBeInTheDocument();
+    expect(screen.getByText("This is how it works!")).toBeInTheDocument();
+  });
+
+  it("lets anyone press Scribbles for a tip: only the tip is said, politely", () => {
+    renderAbout({});
+    const scribbles = screen.getByRole("button", { name: "Scribbles the pencil" });
+    expect(scribbles).toHaveAccessibleDescription("Press him for a tip.");
+    const tip = document.querySelector(".paper-about__scribbles .paper-bubble__tip")!;
+    expect(tip).toHaveAttribute("aria-live", "polite");
+    expect(tip).toBeEmptyDOMElement();
+    // His first line isn't in the live region
+    expect(screen.getByText("This is how it works!")).not.toHaveAttribute("aria-live");
+
+    fireEvent.click(scribbles);
+    expect(tip).toHaveTextContent("A Tell says it. A Show helps you see it.");
+    fireEvent.click(scribbles);
+    expect(tip).toHaveTextContent("Tiny details make big pictures.");
+    fireEvent.click(scribbles);
+    expect(tip).toHaveTextContent("Name one thing you can see or hear.");
+    fireEvent.click(scribbles);
+    expect(tip).toHaveTextContent("A Tell says it. A Show helps you see it.");
+    expect(screen.getByText("This is how it works!")).toBeInTheDocument();
   });
 
   it("has no pretend review desk", () => {

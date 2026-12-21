@@ -188,6 +188,9 @@ describe("Collection", () => {
     answer({ status: 200, data: fromServer(3) });
     await waitFor(() => expect(shownOrder()).toHaveLength(3));
     expect(main).toHaveFocus();
+    // Scribbles, in the gallery's title, then its first control
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Scribbles the pencil" })).toHaveFocus();
     await user.tab();
     expect(order("Shuffle")).toHaveFocus();
   });
@@ -245,8 +248,30 @@ describe("Collection", () => {
     await waitFor(() => expect(shownOrder()).toHaveLength(6));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Show ME gallery");
     expect(screen.getByText("Look what everyone made!")).toBeInTheDocument();
-    // His speech bubble says it, so he is hidden from screen readers
+    // His speech bubble says it, so he's no picture to screen readers: he's a button for a tip
     expect(screen.queryByRole("img", { name: "Scribbles the pencil" })).not.toBeInTheDocument();
+  });
+
+  it("lets anyone press Scribbles for a tip once there are sentences: only the tip is said", async () => {
+    const user = userEvent.setup();
+    renderCollection();
+    await waitFor(() => expect(shownOrder()).toHaveLength(6));
+
+    const scribbles = screen.getByRole("button", { name: "Scribbles the pencil" });
+    expect(scribbles).toHaveAccessibleDescription("Press him for a tip.");
+    const tip = document.querySelector(".paper-gallery__title .paper-bubble__tip")!;
+    expect(tip).toHaveAttribute("aria-live", "polite");
+    expect(tip).toBeEmptyDOMElement();
+    // His first line changes by itself, so it isn't in the live region
+    expect(screen.getByText("Look what everyone made!")).not.toHaveAttribute("aria-live");
+
+    await user.click(scribbles);
+    expect(tip).toHaveTextContent("Every sentence here started as a plain Tell.");
+    await user.click(scribbles);
+    expect(tip).toHaveTextContent("Showing helps a reader see it too.");
+    await user.click(scribbles);
+    await user.click(scribbles);
+    expect(tip).toHaveTextContent("Every sentence here started as a plain Tell.");
   });
 
   const wallShows = () =>
@@ -376,6 +401,20 @@ describe("Collection", () => {
     await screen.findByText(/No sentences have been approved yet/);
 
     expect(screen.queryByRole("group", { name: "Find a sense" })).not.toBeInTheDocument();
+  });
+
+  it("can't be pressed for a tip while it loads or without sentences: his lines would be about nothing", async () => {
+    let answer: (o: Outcome) => void = () => {};
+    const { unmount } = renderCollection({ server: () => new Promise<Outcome>((done) => (answer = done)) });
+    expect(screen.queryByRole("button", { name: "Scribbles the pencil", hidden: true })).not.toBeInTheDocument();
+    expect(screen.queryByText("Press him for a tip.")).not.toBeInTheDocument();
+    answer({ status: 200, data: fromServer(0) });
+    unmount();
+
+    renderCollection({ server: [] });
+    await screen.findByText(/No sentences have been approved yet/);
+    expect(screen.queryByRole("button", { name: "Scribbles the pencil" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Press him for a tip.")).not.toBeInTheDocument();
   });
 
   // The end of the wall: Show more, then Scribbles' invite for visitors

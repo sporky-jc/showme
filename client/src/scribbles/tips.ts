@@ -19,3 +19,24 @@ export const SHOW_TIPS = [
   "Add a sound. What can you hear?",
   "Swap a plain word like “went” for a stronger one.",
 ] as const;
+
+// Gallery, About and Frame: what a press adds under his first line (step
+// 4b). True for everyone who sees them, even when a sense filter finds
+// nothing in the gallery, and all four frames are bright.
+export const GALLERY_LINES = [
+  "Every sentence here started as a plain Tell.",
+  "Showing helps a reader see it too.",
+  "Strong words make a picture pop.",
+] as const;
+
+export const ABOUT_LINES = [
+  "A Tell says it. A Show helps you see it.",
+  "Tiny details make big pictures.",
+  "Name one thing you can see or hear.",
+] as const;
+
+export const FRAME_LINES = [
+  "Pick a color that goes with your picture.",
+  "Try each one and see which you like.",
+  "You can pick a new frame later.",
+] as const;

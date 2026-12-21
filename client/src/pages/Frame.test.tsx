@@ -91,6 +91,32 @@ describe("Pick a frame", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Pick a frame" })).toBeInTheDocument();
   });
 
+  it("lets the student press Scribbles for a tip, after the heading, and a press saves nothing", async () => {
+    const user = userEvent.setup();
+    const { picks } = renderFrame();
+    await colors();
+
+    const heading = screen.getByRole("heading", { level: 1, name: "Pick a frame" });
+    const scribbles = screen.getByRole("button", { name: "Scribbles the pencil" });
+    expect(scribbles).toHaveAccessibleDescription("Press him for a tip.");
+    // Tab and a screen reader reach the heading first
+    expect(heading.compareDocumentPosition(scribbles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tip = document.querySelector(".paper-frame__talk .paper-bubble__tip")!;
+    expect(tip).toHaveAttribute("aria-live", "polite");
+    expect(tip).toBeEmptyDOMElement();
+
+    await user.click(scribbles);
+    expect(tip).toHaveTextContent("Pick a color that goes with your picture.");
+    await user.click(scribbles);
+    expect(tip).toHaveTextContent("Try each one and see which you like.");
+    await user.click(scribbles);
+    expect(tip).toHaveTextContent("You can pick a new frame later.");
+    await user.click(scribbles);
+    expect(tip).toHaveTextContent("Pick a color that goes with your picture.");
+    expect(picks()).toHaveLength(0);
+    expect(screen.getByRole("heading", { level: 1, name: "Pick a frame" })).toBeInTheDocument();
+  });
+
   it("starts on the frame the sentence already has", async () => {
     renderFrame({ mine: [{ ...approved, look: { frame: "teal" } }] });
 
