@@ -13,6 +13,14 @@ app.use(requestLog);
 
 app.use(express.static("public"));
 
+// Browsers keep no copy of any answer from here on (errors too), so a kid's
+// sentences or name can't be read back out of a shared computer's cache.
+// Kept here, not in middlewares/ (tasks/claude-no-store-plan.md).
+app.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
 // A sentence is a few hundred bytes; 1mb leaves plenty of room while stopping
 // anyone from tying up the server with huge requests.
 const MAX_BODY_BYTES = 1024 * 1024;
