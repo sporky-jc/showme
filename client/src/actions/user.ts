@@ -2,12 +2,28 @@ import type { AxiosError } from "axios";
 import * as api from "../api";
 import type { Technique } from "../api/types";
 import type { AppThunk } from "../reducers/types";
+import { letIn, reloadedBy, YOUNG_LOGIN } from "../gate";
 
-// Retrieve user info
-export const fetchUser = (): AppThunk => async (dispatch) => {
+// Retrieve user info. After a sign-in in this tab (`signedInHere`), or as the
+// page starts, a login the server says is brand new was just made by the
+// person at the screen: the page lets them in without asking "Are you ...?"
+// (gate.ts). Never from a check in the background (after a save, or when a
+// kept page comes back): another tab may have just signed someone in. How old it is goes no further: never into the
+// store, so never saved. An answer to a request sent before the page asked
+// again (back from the back/forward cache) is ignored.
+export const fetchUser =
+  (signedInHere = false): AppThunk =>
+  async (dispatch, getState) => {
+  const round = getState().session.round;
   try {
     const { data } = await api.fetchUser();
-    dispatch({ type: "FIND_USER", payload: data });
+    if (getState().session.round !== round) return;
+    const { loginAge, ...user } = data;
+    dispatch({ type: "FIND_USER", payload: user });
+    if (signedInHere && typeof loginAge === "number" && loginAge >= 0 && loginAge < YOUNG_LOGIN) {
+      letIn(user.id);
+      dispatch({ type: "LET_IN", payload: user.id });
+    }
   } catch (error) {
     // 401 just means "nobody is logged in", which is normal for visitors
     const { response, message } = error as AxiosError;
@@ -24,9 +40,13 @@ export const fetchUser = (): AppThunk => async (dispatch) => {
 //   - no answer (offline): leave things as they are
 // Whatever the answer, mark the check done: pages that depend on who is logged
 // in (Admin) wait for it instead of judging by what was remembered.
-export const checkSession = (): AppThunk => async (dispatch) => {
+// A reload of a page this student was let in on, a moment ago, shows their
+// page while the check runs (gate.ts); any other student's page waits for it.
+export const checkSession = (): AppThunk => async (dispatch, getState) => {
+  const { id } = getState().user;
+  if (id && reloadedBy(id)) dispatch({ type: "LET_IN", payload: id });
   try {
-    await dispatch(fetchUser());
+    await dispatch(fetchUser(true));
   } finally {
     dispatch({ type: "SESSION_CHECKED" });
   }

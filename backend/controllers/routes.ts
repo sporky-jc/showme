@@ -26,6 +26,7 @@ import {
   SeenBody,
   UNKNOWN_DAY,
   User,
+  UserInfo,
 } from "../contract/api.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { readSuggestionSource } from "../models/reviewerSwitch.js";
@@ -338,7 +339,13 @@ export const getUserInfo = async (req: Request, res: Response) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    answer(res, 200, User, forSelf(user));
+    // How old this login is, by the server's clock, so a student's page
+    // knows whether they only just signed in (the browser's clock may be off)
+    // (none for a token signed "in the future", by a clock that was off:
+    // then the page asks)
+    const age = req.loginIat === undefined ? -1 : Math.floor(Date.now() / 1000) - req.loginIat;
+    const loginAge = age >= 0 ? age : undefined;
+    answer(res, 200, UserInfo, { ...forSelf(user), loginAge });
   } catch (error) {
     failed(res, error);
   }

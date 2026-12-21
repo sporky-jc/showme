@@ -20,6 +20,8 @@ export type AppAction =
   | { type: "FIND_USER"; payload: User }
   | { type: "SESSION_CHECKED" }
   | { type: "FEATURES_ANSWERED" }
+  | { type: "LET_IN"; payload: string }
+  | { type: "ASK_AGAIN" }
   | { type: "SAW_REFRESHER"; payload: Technique }
   | { type: "LOGOUT" }
   | { type: "FETCH_ALL"; payload: OwnSentence[] }

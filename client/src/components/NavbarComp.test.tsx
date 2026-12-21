@@ -99,7 +99,8 @@ const renderNav = (route: string, user: object = {}, logOut: () => Outcome | Pro
       route,
       state: { user },
       respond: (config) => {
-        if (config.url === "/Login") return Object.keys(user).length ? { status: 200, data: user } : 401;
+        // (a login made in the test is brand new, as the server says)
+        if (config.url === "/Login") return Object.keys(user).length ? { status: 200, data: { ...user, loginAge: 0 } } : 401;
         if (config.url === "/Logout") return logOut();
         return { status: 200, data: [] };
       },
@@ -616,6 +617,7 @@ describe("the account button", () => {
       // Signed in again before "You're logged out." was said
       act(() => {
         store.dispatch({ type: "FIND_USER", payload: maya });
+        store.dispatch({ type: "LET_IN", payload: maya.id }); // a sign-in here: brand new
       });
       await act(() => vi.advanceTimersByTimeAsync(1_000));
       expect(status()).toHaveTextContent(/^$/);
@@ -670,6 +672,7 @@ describe("the account button", () => {
     });
     act(() => {
       store.dispatch({ type: "FIND_USER", payload: { ...maya, id: "g-sam", firstName: "Sam" } });
+      store.dispatch({ type: "LET_IN", payload: "g-sam" }); // a sign-in here: brand new
     });
     expect(screen.getByRole("button", { name: "Account: Sam Rivera" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -1008,7 +1011,7 @@ describe("the keyboard, after signing in through the pop-up", () => {
         route,
         state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: true } },
         respond: (config) => {
-          if (config.url === "/Login") return signedIn ? { status: 200, data: otter } : 401;
+          if (config.url === "/Login") return signedIn ? { status: 200, data: { ...otter, loginAge: 0 } } : 401;
           if (config.url === "/auth/device")
             return { status: 200, data: { kids: [{ id: otter.id, name: otter.firstName, private: false }] } };
           // One sentence, so the Gallery shows Scribbles' invite

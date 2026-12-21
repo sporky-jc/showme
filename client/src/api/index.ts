@@ -42,6 +42,7 @@ import type {
   UndoAnswer,
   UndoBody,
   User,
+  UserInfo,
 } from "./types";
 
 // Every request goes to /api on this same site. A proxy forwards it to the
@@ -102,7 +103,8 @@ export const numberSignIn = (number: string, code?: string) =>
   );
 
 // retrieve the signed-in user's info
-export const fetchUser = () => API.get<User>("/Login");
+// (with how old the login is: see gate.ts)
+export const fetchUser = () => API.get<UserInfo>("/Login");
 
 // retrieve/create/update user sentences on mypage
 export const fetchUserSentences = () => API.get<OwnSentence[]>("/MyPage");

@@ -1198,7 +1198,7 @@ function Login({
     try {
       const { data } = await loginUser(token, signUp, check);
       // Fetching the user also proves the cookie works end to end.
-      await dispatch(fetchUser());
+      await dispatch(fetchUser(true));
       onHide?.();
       setLoading(false);
       // A grown-up who signed up for their kids lands on My kids
@@ -1214,7 +1214,7 @@ function Login({
   const kidWaiting = useRef(false);
   const kidIn = async () => {
     kidWaiting.current = false;
-    await dispatch(fetchUser());
+    await dispatch(fetchUser(true));
     onHide?.();
     if (!onMyPage) navigate("/");
   };
