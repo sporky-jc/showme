@@ -349,9 +349,9 @@ describe("a second tab's save", () => {
     expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [HITS] });
   });
 
-  it("reads again when a decision is taken back after the read", async () => {
+  it("reads again when a decision is taken back after the read, and marks the words", async () => {
     const kid = await newKid();
-    const sentence = await createSentence(kid, { show: CALM });
+    const sentence = await createSentence(kid, { show: WORRYING });
     await Sentence.collection.updateOne({ _id: sentence._id }, { $set: { toRedo: true, decidedBy: "teacher", decidedAt: new Date() } });
     const spy = raceWith(() =>
       Sentence.collection.updateOne({ _id: sentence._id }, { $set: { toRedo: false }, $unset: { decidedBy: "", decidedAt: "" } })
@@ -359,6 +359,7 @@ describe("a second tab's save", () => {
     expect((await edit(kid, sentence.title, NOW)).status).toBe(201);
     expect(spy).toHaveBeenCalledTimes(2);
     expect(await Sentence.findById(sentence._id).lean()).toMatchObject({ show: NOW });
+    expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [WORRYING] });
   });
 
   it("with no race, writes once, with no mark", async () => {

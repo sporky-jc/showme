@@ -125,8 +125,9 @@ const sentenceSchema = new mongoose.Schema({
   // in, with those words, and Scribbles never decides it by himself
   // (reviewer/apply.ts). Added to by each edit of worrying words
   // (reviewer/worryMark.ts), and cleared only by a teacher's decision
-  // (models/sentenceWrites.ts), which keeps it in seenMark below. Never read by default (select: false), and
-  // only the Teacher page's queue sends the words: never the kid, the
+  // (models/sentenceWrites.ts), which keeps it in seenMark below. Never
+  // read by default (select: false), and only the Teacher page's queue
+  // sends the words: never the kid, the
   // gallery or another kid. kind "look" (PR 3) is other: Scribbles sets it
   // as he decides a worry the hosted model cleared (reviewer/apply.ts), it
   // never stops him deciding, and a teacher's decision clears it too. An

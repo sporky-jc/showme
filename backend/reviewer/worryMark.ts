@@ -43,8 +43,9 @@ export const worriedAbout = async (old: Old): Promise<boolean> => {
 // After two tries it marks without matching the words: a mark too many is
 // safer than one lost. A write with no mark matches the words and the
 // decider it read too, so worrying words from a second tab (or an undo) in
-// between are read, not overwritten unmarked. Returns the sentence as saved,
-// or null when there's none.
+// between are read, not overwritten unmarked. Its last try writes without
+// matching, so a save is never lost: only three races in a row get past.
+// Returns the sentence as saved, or null when there's none.
 export const editWords = async (filter: { GID: string; title: string }, show: string, tell: string | undefined, now = new Date()) => {
   const update = newWordsUpdate(show, tell, now);
   for (let tries = 0; tries < 3; tries++) {

@@ -88,7 +88,7 @@ QA Wolf name changes.
 
 ## New tests (written first, seen failing)
 
-- `undo.test.ts`:
+- `worryMark.test.ts` (Undo cases too):
   - approve a marked sentence, take it back: it waits with the same mark
     (kind and words), and the queue shows it in Check in with those words;
   - the same for a send-back;
@@ -127,6 +127,8 @@ defaults
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | C (high) | 0 / 4 / 1 | Taken: the plan names the test file; the Undo-race test now uses worrying words and checks the mark; a long comment line wrapped. Left: "doesn't stop a later decision" is checked by reading the code (a decided sentence can't be decided again; line.ts reads only teacherMark). Older: a restored look mark's words can show as earlier words on a waiting card, harmless today (same words, filtered out). |
+| 1 | Security | 0 / 3 / 0 | Taken: the comment now says the last try still writes without a match. Left: a guard on Undo against a live mark (nothing can make one today; both audits checked); keeping the seen words longer, already in "Known, left", named in the pull request for the owner. |
 | 2 | A, the fixes | 0 / 2 / 0 | All seven fixed; no fix breaks the list. Taken: `decidedBy` matched as `$eq: old.decidedBy ?? null`; the comment says Undo's rename never lands on a mark already there. Ready to build. |
 | 1 | A (the plan) | 1 / 5 / 1 | Important: no test that the earlier words kept in `seenMark` never leak; added (kid's page, gallery, Recent decisions, look list) plus a row that `seenMark` is never read as a mark. Taken: look marks come back on Undo (said, tested); the safety rule written in `sentences.ts`; the no-mark write also matches `decidedBy`; the race test uses a spy on the write, not a stub; a gone sentence stays 404 and a miss continues the loop. Older: decisions from before this have no `seenMark` (in the PR). |
 
