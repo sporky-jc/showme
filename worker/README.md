@@ -146,33 +146,40 @@ GitHub as `PRODUCTION_WORKER_KEY` and here. Production gets a new key at its
 next promote; until then the worker's calls are refused (`backend-error`).
 
 ```sh
-sudo mkdir -p /etc/scribbles-worker-production
-read -rs -p "Production worker key: " KEY && echo "$KEY" | sudo tee /etc/scribbles-worker-production/key >/dev/null && unset KEY
-sudo tee /etc/scribbles-worker-production/env >/dev/null <<'SETTINGS'
+sudo install -d -m 0750 -o root -g scribbles-production /etc/scribbles-worker-production
+read -rs -p "Production worker key: " KEY && printf '%s\n' "$KEY" | sudo install -m 0440 -o root -g scribbles-production /dev/stdin /etc/scribbles-worker-production/key && unset KEY
+sudo install -m 0600 -o root -g root /dev/stdin /etc/scribbles-worker-production/env <<'SETTINGS'
 BACKEND_URL=https://us-central1-showme-backend-789.cloudfunctions.net/apiv2
 WORKER_KEY_FILE=/etc/scribbles-worker-production/key
 WORKER_NAME=vm-production
 MATCH_BACKEND_VERSION=yes
 SETTINGS
-sudo chown -R scribbles-production:scribbles-production /etc/scribbles-worker-production
-sudo chmod 0700 /etc/scribbles-worker-production && sudo chmod 0400 /etc/scribbles-worker-production/key /etc/scribbles-worker-production/env
 ```
 
-Check `BACKEND_URL` is production's (`showme-backend-789`), not staging's
-(`showme-staging`): right after a promote both run the same commit, so a
-mix-up wouldn't show.
+Root owns them, so the worker can read its key but can't change its own
+settings; systemd reads the settings as root.
+
+With `MATCH_BACKEND_VERSION=yes` the worker won't start unless
+`BACKEND_URL` is production's (`showme-backend-789`): right after a promote
+staging runs the same commit, so the version check alone can't tell them
+apart.
 
 **3. Both services, kept apart.** Staging's service gets a line that hides
 production's key and code from it, so copy it again too.
 
 ```sh
+sudo git -C /opt/showme pull
 sudo cp /opt/showme/worker/scribbles-worker.service /opt/showme-production/worker/scribbles-worker-production.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl restart scribbles-worker && systemctl is-active scribbles-worker
 sudo systemctl enable --now scribbles-worker-production
-journalctl -u scribbles-worker-production -n 20   # "started", then "version-match"
 systemctl show -p InaccessiblePaths scribbles-worker scribbles-worker-production
+sleep 10 && sudo journalctl -u scribbles-worker-production -n 20   # "started", then "version-match"
 ```
+
+`is-active` should say `active`. The `InaccessiblePaths` lines should name
+production's two folders for `scribbles-worker`, and staging's two
+(`/etc/scribbles-worker`, `/opt/showme`) for `scribbles-worker-production`.
 
 **After every promote or rollback** (a rollback rewrites `main`, so this
 fetches it fresh rather than `git pull`):
@@ -183,7 +190,7 @@ sudo git -C /opt/showme-production reset --hard FETCH_HEAD
 sudo systemctl restart scribbles-worker-production
 ```
 
-Its log: `journalctl -u scribbles-worker-production -n 50`.
+Its log: `sudo journalctl -u scribbles-worker-production -n 50`.
 `version-match` means it reads. `version-mismatch` means production runs
 another commit (update it as above, or production's backend is away:
 `backend` shows `none`). `version-unknown` means it can't read its own

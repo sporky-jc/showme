@@ -433,16 +433,34 @@ describe("matching production's version", () => {
     assert.deepEqual(logs.filter((l) => l.event?.startsWith("version")), [{ event: "version-unknown" }]);
   });
 
-  it("asks before each pass, without its key, and stops reading after a promote until it's updated", async () => {
+  it("asks before each batch, without its key, and stops reading after a promote until it's updated", async () => {
     const logs = [];
     let backend = SHA;
     const f = fake({ work: { first: [[item("L1")], [], [item("L2")]] }, version: () => ({ version: backend }) });
     const w = worker(f, logs, undefined, SHA);
     assert.equal(await w.runOnce(), 1);
+    // Every ask for work came right after a version check
+    assert.ok(f.calls.versionAsks.length >= f.calls.workAsks.length);
+    for (let i = 0; i < f.calls.workAsks.length; i++) assert.ok(f.calls.versionAsks.some((v) => v.before === i));
     backend = OTHER; // promoted; this worker still runs the old code
+    const asked = f.calls.workAsks.length;
     assert.equal(await w.runOnce(), 0);
-    assert.equal(f.calls.versionAsks.length, 2);
+    assert.equal(f.calls.workAsks.length, asked);
     assert.ok(f.calls.versionAsks.every((v) => v.method === "GET" && !("authorization" in v.headers)));
+    assert.deepEqual(logs.filter((l) => l.event?.startsWith("version")).map((l) => l.event), ["version-match", "version-mismatch"]);
+  });
+
+  it("a promote mid-pass: it claims no further batch, for this reader or the next", async () => {
+    const logs = [];
+    const f = fake({
+      work: { safety: [[item("L1")], [item("L2")]], first: [[item("L3")]] },
+      // Production moves on once the first batch has been handed out
+      version: () => ({ version: f.calls.workAsks.length === 0 ? SHA : OTHER }),
+    });
+    const done = await worker(f, logs, undefined, SHA).runOnce();
+    assert.equal(done, 1);
+    assert.equal(f.calls.workAsks.length, 1);
+    assert.deepEqual(f.calls.posted.map((p) => p.answers[0]?.line), ["L1"]);
     assert.deepEqual(logs.filter((l) => l.event?.startsWith("version")).map((l) => l.event), ["version-match", "version-mismatch"]);
   });
 

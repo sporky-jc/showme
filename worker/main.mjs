@@ -20,7 +20,10 @@ if (!/^[A-Za-z0-9_-]{32,200}$/.test(key)) {
   process.exit(1);
 }
 const backend = need("BACKEND_URL");
-if (!/^https:\/\//.test(backend) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/.test(backend)) {
+// https, or plain http only to this machine itself (for trying it out)
+const backendUrl = URL.canParse(backend) ? new URL(backend) : null;
+const local = backendUrl?.protocol === "http:" && ["localhost", "127.0.0.1"].includes(backendUrl.hostname);
+if (!backendUrl || (backendUrl.protocol !== "https:" && !local)) {
   console.error("BACKEND_URL must start with https:// (the key must never travel unencrypted).");
   process.exit(1);
 }
@@ -43,6 +46,14 @@ const timeouts = { question: minutes("QUESTION_TIMEOUT_MINUTES"), load: minutes(
 const match = env.MATCH_BACKEND_VERSION || "no";
 if (match !== "yes" && match !== "no") {
   console.error("MATCH_BACKEND_VERSION must be yes or no.");
+  process.exit(1);
+}
+// Production's key goes only to production's backend: staging runs the
+// same commit right after a promote, so the version check can't tell them
+// apart
+const PRODUCTION_HOST = "us-central1-showme-backend-789.cloudfunctions.net";
+if (match === "yes" && backendUrl.hostname !== PRODUCTION_HOST) {
+  console.error(`With MATCH_BACKEND_VERSION=yes, BACKEND_URL must be production's (${PRODUCTION_HOST}).`);
   process.exit(1);
 }
 const expectVersion = match === "yes" ? readStartCommit(fileURLToPath(new URL("../.git", import.meta.url))) : undefined;

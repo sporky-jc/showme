@@ -104,6 +104,8 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
         body: JSON.stringify(body),
+        // The key goes only where it was sent, never on to another address
+        redirect: "error",
         signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
       });
     } catch (error) {
@@ -224,6 +226,10 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
       if (released > 0) log({ event: "released", reader, claims: released });
     };
     reading: while (!shouldStop()) {
+      // Production's worker: the version again before each batch, so a
+      // promote mid-pass stops it claiming (answers it already has are
+      // still posted: the backend checks each one's question version)
+      if (!(await sameVersion())) break;
       const { work = [] } = await backendCall("/worker/work", { reader, worker: name, limit: BATCH });
       if (work.length === 0) break;
       // Loaded once there's work for it, before its first question
@@ -282,7 +288,7 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
   const backendVersion = async () => {
     try {
       // No key: /version is public, and the key goes only to the work routes
-      const res = await fetch(`${backend.replace(/\/+$/, "")}/version`, { method: "GET", headers: {}, signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
+      const res = await fetch(`${backend.replace(/\/+$/, "")}/version`, { method: "GET", headers: {}, redirect: "error", signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
       if (!res.ok) return null;
       const { version } = await res.json();
       return typeof version === "string" ? version : null;
@@ -314,9 +320,8 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
   };
 
   // One pass over every reader; how many sentences got answers. Nothing is
-  // claimed when the version doesn't match
+  // claimed when the version doesn't match (checked before each batch)
   const runOnce = async (shouldStop = () => false) => {
-    if (!(await sameVersion())) return 0;
     let done = 0;
     for (const reader of READERS) {
       if (shouldStop()) break;
