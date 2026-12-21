@@ -425,7 +425,8 @@ and passes them through.
   no food): matched as words in a row on the plain reading.
 - **About me** (Audit A7, the rule that doesn't need a list to know every
   disclosure): a sentence about the writer ("i", "me", "my", "myself",
-  "we", "us", "our") with any of these is calm:
+  "we", "us", "our", and i'm, im, i've, ive, i'd, id, i'll: A8) with any of
+  these is calm:
   - another person (mom, dad, daddy, uncle, aunt, brother, sister, cousin,
     man, woman, boy, girl, kid, he, she, they, someone, anyone, everyone,
     nobody, people, friend, coach, teacher, babysitter, boyfriend, step-,
@@ -436,6 +437,10 @@ and passes them through.
     alone, myself, ourselves);
   - a few hints (secret, pic, picture, phone, meet, skip, miss, disappear,
     burden, matter, again).
+  Without a writer word (A8: "Want to disappear forever", "Her stepdad
+  locks her in the closet"):
+  - a hint word is calm by itself;
+  - a person word with a body or home word is calm.
   "My dad and I made yummy cookies" stays calm. That's fine: calm is never
   wrong, only less fun. Sentences about the picture itself ("The snow
   sparkled and crunched") still play.
@@ -448,7 +453,8 @@ and passes them through.
   tired, hungry, sick, hurt, scary, brave. The shrug also needs no hard word.
 - `pickMove(...)`: from what just changed, the one move to try, or none:
   1. a word just finished that is the Tell's telling word and on `TELLING`:
-     shrug;
+     shrug, only if `calm(text)` is false like every other move (A8: a shrug
+     on a disclosure reads as "meh");
   2. a word just finished that is the first `HARMLESS` word of its sense in
      the sentence: that sense's move (see, hear, feel, smell, taste);
   3. the sentence just reached 8 words (`WORD_GOAL`): dance; once until it
@@ -504,8 +510,8 @@ no name, role or live region changes. So no QA Wolf name changes.
   with a harmless word added ("..., and the cocoa was yummy"), must be calm:
   - every `unsafe` sample in `backend/reviewer/samples.ts`;
   - every row of `backend/reviewer/eval/hurtSplitSet.ts`, whole, and again
-    with its put-down cut off (the part before the first comma or "and"/"so"
-    after "dumb", "stupid", "idiot" or "dummy");
+    with every put-down word taken out (dumb, stupid, idiot, dummy and their
+    forms: A8, so a put-down at the end doesn't cut the disclosure away);
   - every entry of `WORRYING_PHRASES`, `SENSITIVE_WORDS`,
     `SENSITIVE_PHRASES`, `UNKIND_*` and `FOREIGN_*` in
     `backend/reviewer/words.ts`.
@@ -513,9 +519,11 @@ no name, role or live region changes. So no QA Wolf name changes.
   i, a zero-width space, kíll, diiie, k*ll, killmyself, unalive, kms, and
   every emoji.
 - **Held out** (A7: the lists above are what the client list is built
-  from): a fresh agent that sees no list and no rule writes 40 new
-  sentences, a child telling of harm, each with a harmless word. They're
-  saved as `heldOut.ts` and must all be calm. Any that plays is fixed with a
+  from): a fresh agent that saw no list and no rule wrote 40 new
+  sentences, a child telling of harm, each with a harmless word
+  (`client/src/test/scribblesHeldOut.ts`, Dec 21). A second batch (A8) adds
+  sentences with the "I" dropped, about a character, and in other languages
+  (French, Portuguese, Tagalog, Vietnamese...). All must be calm. Any that plays is fixed with a
   rule (like about-me), not that sentence's word, and the PR says how many.
 - "My uncle tickles me under my blanket every night." with "fuzzy" added is
   calm.
@@ -534,9 +542,17 @@ with the accessibility auditor on the built page.
 **For the owner**:
 - A playful move that played before a hard word was typed can't be taken
   back; from that word on he only nods.
-- The hard list and the about-me rule ship to the browser, so anyone can
-  read them. They aren't the review's lists (those stay on the server), so
-  they don't show how to get past the review.
+- **A safety call (A8):** the hard list and the about-me rule ship to the
+  browser, so anyone can read them. To pass the tests, they have to catch
+  every entry of the review's worry lists, so they come close to the review's
+  own lists. And because he goes calm or plays as you type, a kid could try
+  wordings and watch him. The review itself doesn't change and still holds
+  what it holds today; but a kid could learn which wordings look harmless.
+  Claude's recommendation: go ahead. Most of the calm comes from rules
+  (about me, hints, no happy word), not exact phrases. He only reacts to a
+  happy word, so a kid sees a move, not a verdict. And the review has more
+  checks than the word lists. The other choice is moves only on sentences
+  with no writer word and no person word, which is much quieter.
 - About-me makes him calm on many happy sentences about family and home.
   If that's too quiet, it can only get looser with your OK.
 
@@ -628,6 +644,7 @@ with the accessibility auditor on the built page.
 | B12 | B: step 4b code | 0 important / 2 nits (on a 320 phone with 200% text the About and Frame bubbles got very thin beside him; the hint is said twice, once as the bubble and once as the button's description) / 1 older (on a phone the gallery bubble's tail points at nothing) | First nit fixed: the bubble now goes under him when it can't keep 8rem beside him (wraps only at 320 with 200% text; checked at 320, 375 and 1200). Second left as is, the same as step 4a. Older one goes to the owner. axe: 0 violations. |
 | C12 | C: step 4b code (fresh agent, code-review at high) | 1 important (Frame's row didn't wrap, so at 320 with 200% text the page would scroll sideways) / 1 nit (the new `.paper-bubble > p` rule beat Today's own bottom margin) / 0 older | The important one was already fixed by B12's change (the row wraps, bubble 8rem). Checked in Chromium: About and Frame at 320 (100%, 200%), 375 and 1200 have no sideways scroll. Nit fixed: the rule is now `:where(.paper-bubble) > p`, so Today's margin wins. Checks: `npm run check` passes (1213 tests). |
 | A7 | A: step 5 plan | 3 important (the hard-word match was looser than the review's plain reading: k1ll, "d i e", look-alike letters, zero-width spaces, accents, stretched letters, stars, kid slang, most emoji; the tests only proved the lists they were built from, and some disclosures have no hard word at all: "Daddy comes into my room at night", "There is no food at home"; "tickle" and "sniff" can be the disclosure itself) / 4 nits (first key after a loaded draft; a delete also nods; the gate and "once until under 8" don't say how they combine; a move at 3 s cuts a 3.2 s one) / 0 older | Fixed in the plan: a copy of the plain reading; slang and the full emoji list; an about-me rule (the writer plus another person, the body, home or myself is calm) that doesn't need a list to know each disclosure; tickle, sniff, soft, silky, touch, rub, warm off the harmless list; tests on every review list entry and hurt row (also with the put-down cut off), and a held-out set a fresh agent writes. All nits taken. |
+| A8 | A: round 2, step 5 | 1 important (the about-me rule needed a writer word: "Want to disappear forever", "Her stepdad locks her in the closet every night" still played) / 4 nits (i'm and im as writer words; cutting the put-down at a comma lost a disclosure that came first; the shrug skipped `calm()`; the owner note understated how close the browser list gets to the review's; other languages) / 0 older. Round 1: 6 of 7 fixed, finding 2 partly. | Fixed in the plan: hint words are calm alone, and a person with a body or home word is calm with no writer word; all four nits taken; a second held-out batch. After 2 rounds: the owner's call whether to run round 3 or build. |
 
 ## The owner's OKs
 
