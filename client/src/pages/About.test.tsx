@@ -72,7 +72,7 @@ describe("About", () => {
     expect(screen.getByRole("heading", { name: "Scribbles reads every one." })).toBeInTheDocument();
     // Promises only that Scribbles reads, never who Scribbles is
     // (tasks/claude-privacy-scribbles-plan.md)
-    expect(screen.queryByText(/Show ME teacher/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Show ME teacher|A person reads|A person always decides/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See the gallery" })).toHaveAttribute("href", "/Gallery");
   });
 

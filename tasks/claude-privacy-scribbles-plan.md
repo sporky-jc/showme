@@ -73,12 +73,12 @@ owner, and promise nothing to families.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every heading and button name on Privacy and About (QA Wolf finds them) | the Privacy heading test, unchanged; diff review | |
-| Every other line of the Privacy page | the snapshot diff shows only the lines above | |
-| Each new line is true today (staging and production): who reads, who sees, what's kept on delete | Audit A reads the code (reviewer modes, Teacher page access, removeKid's stand-in) | |
-| Plain words, American spelling | `client/src/wording.test.ts` | |
-| No promise that a worry is seen by a person, anywhere a family reads | a grep of client pages and film captions for "person", "teacher", "worr" | |
-| Privacy print rule and layout | no CSS change | |
+| Every heading and button name on Privacy and About (QA Wolf finds them) | the Privacy heading test, unchanged; diff review | Yes: no heading, button or label line changed (Audit C) |
+| Every other line of the Privacy page | the snapshot diff shows only the lines above | Yes: snapshot compared line by line (Audit C) |
+| Each new line is true today (staging and production): who reads, who sees, what's kept on delete | Audit A reads the code (reviewer modes, Teacher page access, removeKid's stand-in) | Yes: Audit A rounds 1 and 2 |
+| Plain words, American spelling | `client/src/wording.test.ts` | Yes: passes |
+| No promise that a worry is seen by a person, anywhere a family reads | a grep of client pages and film captions for "person", "teacher", "worr" | Yes: only Teacher-page screens match (Audit C) |
+| Privacy print rule and layout | no CSS change but removing About's unused `.paper-about__honest` class | Yes: a look at both pages at 320px and 1280px, no sideways scroll |
 
 ## Tests
 
@@ -102,9 +102,10 @@ owner, and promise nothing to families.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | C (medium) | 0 / 3 / 1 | Taken: the owner's OK recorded; the must-not-change rows ticked, and the CSS row says the dead class went; About's test also checks it never says a person reads or decides. Older: the owner-only "worries wait for a teacher" lines, under Known, left. |
 | 2 | A (fixes) | 0 / 3 / 0 | All round 1 fixes hold and are true in code. Taken: the decide sentence moved up beside "or may be Scribbles"; "No person checks those picks." becomes "Those picks are not checked." Left: "a few people who help run Show ME" next to "One person runs Show ME" reads a little oddly but is true. |
 | 1 | A | 1 / 5 / 2 | Important: "held for a closer look" still hinted at a worry review; now "a waiting sentence our checks held back". Nits taken: Scribbles is named on the Privacy page; "Computer helpers" reads plainly; "a few people who help run Show ME" in place of the Teacher page, which parents never see; the tests that change are listed. Older: the owner-only "worries wait for a teacher" lines, now under Known, left; a stale file name in Privacy.tsx's comment, fixed in this change. All lines checked true in code (admin access, removeKid's stand-in, decide mode). |
 
 ## The owner's OKs
 
-- Plan and exact words: (waiting)
+- Plan and exact words: the owner, Dec 20 (Pacific), "Words OK build it", in this session.
