@@ -382,6 +382,51 @@ describe("Write", () => {
     expect(screen.getByRole("button", { name: "Smell" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("pressing Scribbles adds a general tip under his note, never in its place, and sends nothing", async () => {
+    const user = userEvent.setup();
+    const mine = shows(2);
+    mine[0].tell = "The dog was happy.";
+    const { saves } = renderWrite({ route: "/Write/s1", mine });
+    const input = await box();
+    await user.clear(input);
+    await user.type(input, "He was so happy");
+    expect(bubble()).toHaveTextContent("“happy” is the Tell word. Can you show it instead?");
+
+    const scribbles = screen.getByRole("button", { name: "Scribbles the pencil" });
+    expect(scribbles).toHaveAttribute("type", "button");
+    expect(scribbles).toHaveAccessibleDescription("Press him for a tip.");
+    await user.click(scribbles);
+    // The note stays; the tip is one more line in the same bubble
+    expect(bubble()).toHaveTextContent("“happy” is the Tell word. Can you show it instead?");
+    expect(bubble()).toHaveTextContent("Pick one thing and zoom in on it.");
+    await user.click(scribbles);
+    expect(bubble()).not.toHaveTextContent("Pick one thing and zoom in on it.");
+    expect(bubble()).toHaveTextContent("Where are you? Name one thing you can see there.");
+    // Pressing him never sends or saves the sentence
+    expect(saves()).toHaveLength(0);
+
+    // Typing again takes the tip away
+    await user.type(input, "!");
+    expect(bubble()).not.toHaveTextContent("Where are you?");
+  });
+
+  it("leaves a sense button's question alone when Scribbles is pressed", async () => {
+    const user = userEvent.setup();
+    renderWrite();
+    await box();
+    await openIdeas();
+    await user.click(screen.getByRole("button", { name: "Smell" }));
+    const question = bubble().textContent!;
+    await user.click(screen.getByRole("button", { name: "Scribbles the pencil" }));
+    expect(bubble()).toHaveTextContent(question);
+    expect(bubble()).toHaveTextContent("Pick one thing and zoom in on it.");
+
+    // Pressing a sense button again asks its next question, without the tip
+    await user.click(screen.getByRole("button", { name: "Smell" }));
+    expect(bubble().textContent).not.toBe(question);
+    expect(bubble()).not.toHaveTextContent("Pick one thing and zoom in on it.");
+  });
+
   it("shows the day's photo clear from the start: small by the Tell, and in its frame", async () => {
     const user = userEvent.setup();
     renderWrite();

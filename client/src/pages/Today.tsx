@@ -1,7 +1,7 @@
-import React, { type CSSProperties } from "react";
+import React, { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { useSelector } from "react-redux";
-import Scribbles from "../scribbles";
+import Scribbles, { SHOW_TIPS } from "../scribbles";
 import { JoinedLine, JoinedStamp } from "../components/GalleryJoined";
 import { useNewApprovals } from "../components/useNewApprovals";
 import PageLoading from "../components/PageLoading";
@@ -27,6 +27,8 @@ function Today() {
   // say so: a guess would show the wrong day, or "all done".
   // Scribbles' sense tip is part of the senseCoach feature (see features.ts)
   const senseCoach = useFeature("senseCoach");
+  // How many times Scribbles has been pressed for a tip (see below)
+  const [pokes, setPokes] = useState(0);
   const { loaded, retry } = useStudentData();
   // Sentences approved since the student last looked: celebrated once
   const fresh = useNewApprovals(user.id, userSentences, loaded === "ready");
@@ -68,6 +70,12 @@ function Today() {
   const tipName = SENSE_NAMES[tipSense];
   const tips = SENSE_TIPS[tipSense];
   const tip = tips[(next ?? 0) % tips.length];
+  // What Scribbles says when pressed: with the sense coach, more of the
+  // same sense's questions, starting after the one on the card; else
+  // general show tips. Nothing until the first press.
+  const pokeTips = senseCoach ? tips : SHOW_TIPS;
+  const pokeStart = senseCoach ? ((next ?? 0) % tips.length) + 1 : 0;
+  const said = pokes > 0 ? pokeTips[(pokeStart + pokes - 1) % pokeTips.length] : "";
   // Something is waiting for review: Scribbles is "checking" it
   const checking = userSentences.some((sentence) => !sentence.approved && !sentence.toRedo);
   // Newest first, each with the Tell stored with it
@@ -87,63 +95,66 @@ function Today() {
         )}
       </div>
 
-      <div className="paper-stack">
-        {today ? (
-          <div className="paper-stack__card paper-today__card">
-            <div className="paper-today__tell">
-              <h2 className="paper-status paper-status--retry">Your next Tell</h2>
-              <p className="paper-today__sentence">“{withoutAsk(today.tell)}”</p>
-              {ask && <span className="paper-status paper-status--turn">{ask}</span>}
-              <p className="paper-today__hint">{hintFor(today.technique)}</p>
-              <Link to="/Write" className="paper-btn paper-btn--action paper-today__start">
-                Start showing
-                <svg
-                  width="26"
-                  height="26"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.6}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
-                >
-                  <path d="M4 20l1.2-4.6L16.5 4.1a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" />
-                  <path d="M14.5 6l3.5 3.5" />
-                </svg>
-              </Link>
-              {/* After the button, so the button stays on a phone's first screen */}
-              {senseCoach && (
-                <p
-                  className="paper-today__tip"
-                  style={{ "--tip-color": `var(--paper-sense-${tipSense})` } as CSSProperties}
-                >
-                  <strong className="paper-today__tip-try">
-                    {used[tipSense] === 0
-                      ? `Try ${tipName} today!`
-                      : `You use ${tipName} the least. Try it today!`}
-                  </strong>{" "}
-                  {tip}
-                </p>
-              )}
+      {/* The card, and Scribbles: beside it on a wide screen, under it on a phone */}
+      <div className={today ? "paper-today__hero" : "paper-today__hero paper-today__hero--done"}>
+        <div className="paper-stack">
+          {today ? (
+            <div className="paper-stack__card paper-today__card">
+              <div className="paper-today__tell">
+                <h2 className="paper-status paper-status--retry">Your next Tell</h2>
+                <p className="paper-today__sentence">“{withoutAsk(today.tell)}”</p>
+                {ask && <span className="paper-status paper-status--turn">{ask}</span>}
+                <p className="paper-today__hint">{hintFor(today.technique)}</p>
+                <Link to="/Write" className="paper-btn paper-btn--action paper-today__start">
+                  Start showing
+                  <svg
+                    width="26"
+                    height="26"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M4 20l1.2-4.6L16.5 4.1a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" />
+                    <path d="M14.5 6l3.5 3.5" />
+                  </svg>
+                </Link>
+                {/* After the button, so the button stays on a phone's first screen */}
+                {senseCoach && (
+                  <p
+                    className="paper-today__tip"
+                    style={{ "--tip-color": `var(--paper-sense-${tipSense})` } as CSSProperties}
+                  >
+                    <strong className="paper-today__tip-try">
+                      {used[tipSense] === 0
+                        ? `Try ${tipName} today!`
+                        : `You use ${tipName} the least. Try it today!`}
+                    </strong>{" "}
+                    {tip}
+                  </p>
+                )}
+              </div>
+              {/* Scenery for the sentence beside it, which says it all. The
+                  biggest thing on the page, so it is fetched first. */}
+              <img className="paper-today__photo" src={today.image} alt="" fetchPriority="high" />
             </div>
-            {/* Scenery for the sentence beside it, which says it all. The
-                biggest thing on the page, so it is fetched first. */}
-            <img className="paper-today__photo" src={today.image} alt="" fetchPriority="high" />
-          </div>
-        ) : (
-          // Every Tell sentence there is has been written for
-          <div className="paper-stack__card paper-today__card paper-today__card--finished">
-            <div className="paper-today__tell">
-              <h2 className="paper-status paper-status--done">All done</h2>
-              <p className="paper-today__sentence">You showed every sentence!</p>
-              <p className="paper-today__hint">Nice work!</p>
-              <Link to="/Gallery" className="paper-btn paper-btn--action paper-today__start">
-                See the gallery
-              </Link>
+          ) : (
+            // Every Tell sentence there is has been written for
+            <div className="paper-stack__card paper-today__card paper-today__card--finished">
+              <div className="paper-today__tell">
+                <h2 className="paper-status paper-status--done">All done</h2>
+                <p className="paper-today__sentence">You showed every sentence!</p>
+                <p className="paper-today__hint">Nice work!</p>
+                <Link to="/Gallery" className="paper-btn paper-btn--action paper-today__start">
+                  See the gallery
+                </Link>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
         <div className="paper-today__scribbles">
           {/* A sentence new to the gallery: he holds up his check and
               cheers, once */}
@@ -153,7 +164,21 @@ function Today() {
             reaction={fresh.size > 0 ? "cheer" : undefined}
             size={120}
             live
+            onPoke={today ? () => setPokes((now) => now + 1) : undefined}
+            hintId="today-poke"
           />
+          {/* Beside him: the tip once he's pressed, over "Press him for a
+              tip." Only while there's a Tell to write */}
+          {today && (
+            <div className="paper-bubble paper-today__talk">
+              <p className="paper-today__say" aria-live="polite">
+                {said}
+              </p>
+              <p className="paper-poke-hint" id="today-poke">
+                Press him for a tip.
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

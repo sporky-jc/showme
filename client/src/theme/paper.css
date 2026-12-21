@@ -871,6 +871,21 @@ summary,
   box-shadow: 4px 5px 0 var(--paper-edge);
 }
 
+/* "Press him for a tip.": the small line by a Scribbles you can press */
+.paper-poke-hint {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* The tip a press adds, under what he was already saying */
+.paper-bubble__tip {
+  display: block;
+  margin-top: 6px;
+  font-weight: 700;
+}
+
 .paper-bubble::before {
   content: "";
   position: absolute;
@@ -1264,6 +1279,19 @@ summary,
   display: none;
 }
 
+/* He can be pressed (on a wide screen), though the rest of the box can't */
+.paper-welcome__scribbles .scribbles--poke {
+  pointer-events: auto;
+}
+
+.paper-welcome__say p {
+  margin: 0;
+}
+
+.paper-welcome__say .paper-poke-hint {
+  margin-top: 4px;
+}
+
 /* More examples: dots on a phone, photo buttons on wider screens */
 .paper-welcome__picker {
   display: flex;
@@ -1612,11 +1640,21 @@ summary,
   background: var(--paper-sky);
 }
 
+/* The card and Scribbles: he is placed against this box on a wide screen */
+.paper-today__hero {
+  position: relative;
+}
+
+/* On a phone he stands under the card, his bubble beside him, in the
+   page's flow: however big the text, they push things down, never cover
+   them */
 .paper-today__scribbles {
-  position: absolute;
-  right: -10px;
-  top: 84px;
+  margin-top: 10px;
   pointer-events: none;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
 }
 
 .paper-today__scribbles .scribbles {
@@ -1624,16 +1662,32 @@ summary,
   height: auto;
 }
 
-.paper-today__card--finished + .paper-today__scribbles {
-  top: auto;
-  bottom: -40px;
+/* He can be pressed for a tip. The tip and "Press him for a tip." sit in
+   a bubble to his left (on a wide screen, over the photo, which is only
+   scenery) */
+.paper-today__scribbles .scribbles--poke {
+  pointer-events: auto;
 }
 
-/* On a phone My sentences comes right under the card: he stays clear of it */
-@media (max-width: 575.98px) {
-  .paper-today__card--finished + .paper-today__scribbles {
-    bottom: -18px;
-  }
+.paper-today__talk {
+  max-width: 200px;
+  padding: 8px 12px;
+}
+
+.paper-today__say {
+  margin: 0 0 4px;
+}
+
+/* Kept on the page (not hidden) so the first tip is read out; empty, it
+   takes no room */
+.paper-today__say:empty {
+  margin: 0;
+}
+
+/* The bubble's point is on its right, at him */
+.paper-today__talk::before {
+  left: auto;
+  right: -8px;
 }
 
 /* Home's box: the tilted "Your next Tell" card's shadow can't widen the page */
@@ -1783,10 +1837,22 @@ summary,
     border-radius: 170px 170px 26px 26px;
   }
 
+  /* Clear of the row under the card: he can be pressed, and must not
+     cover its buttons */
   .paper-today__scribbles {
+    position: absolute;
     right: -6px;
-    top: auto;
-    bottom: -64px;
+    bottom: -16px;
+    margin-top: 0;
+    align-items: flex-start;
+  }
+
+  .paper-today__hero--done .paper-today__scribbles {
+    bottom: -40px;
+  }
+
+  .paper-today__talk::before {
+    top: 30px;
   }
 
   .paper-today__scribbles .scribbles {
@@ -2824,11 +2890,18 @@ summary,
   height: auto;
 }
 
-.paper-write__talk .paper-bubble {
+.paper-write__say {
   flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.paper-write__talk .paper-bubble {
   min-height: 3.6em;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
 }
 
 /* After sending: Scribbles is checking */

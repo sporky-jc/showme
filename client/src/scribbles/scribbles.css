@@ -11,7 +11,40 @@
   flex: none; /* a flex row never squeezes him */
   width: var(--scribbles-size, 96px);
   line-height: 0;
+}
+
+/* His own colors stay under forced colors (a contrast theme would erase
+   the pencil), but not on the button around him, so its focus ring
+   follows the system's colors */
+.scribbles__body,
+.scribbles__sparks {
   forced-color-adjust: none;
+}
+
+/* Where you can press him for a tip: a real button that looks like just
+   him, with room enough to press and a ring when it has focus */
+.scribbles--poke {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.scribbles--poke:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+@media (forced-colors: active) {
+  .scribbles--poke:focus-visible {
+    outline: 3px double Highlight;
+  }
 }
 
 .scribbles__body {

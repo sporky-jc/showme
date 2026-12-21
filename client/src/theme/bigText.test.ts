@@ -159,14 +159,13 @@ describe("the order of a phone's page", () => {
     );
   });
 
-  it("keeps Scribbles clear of My sentences under an \"All done\" card", () => {
-    const rule = ".paper-today__card--finished + .paper-today__scribbles";
-    expect(has(rule, "bottom: -40px")).toBe(true);
-    expect(has(rule, "bottom: -18px", phone)).toBe(true);
-    // The same weight as the base rule, so it has to come after it
-    const all = blocks(rule);
-    expect(all.findIndex((b) => b.media === phone)).toBeGreaterThan(
-      all.findIndex((b) => b.media === ""),
-    );
+  it("keeps Scribbles and his bubble in the page's flow on a phone, so they cover nothing", () => {
+    // Under the card, not placed over it: big text pushes things down
+    const rule = ".paper-today__scribbles";
+    expect(blocks(rule).some((b) => b.media === "" && b.body.includes("position"))).toBe(false);
+    // Only a wide screen places him against the card (and lower when it's "All done")
+    const wide = "@media (min-width: 768px)";
+    expect(has(rule, "position: absolute", wide)).toBe(true);
+    expect(has(".paper-today__hero--done .paper-today__scribbles", "bottom: -40px", wide)).toBe(true);
   });
 });

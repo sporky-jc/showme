@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
-import Scribbles from "../scribbles";
+import Scribbles, { SHOW_TIPS } from "../scribbles";
 import PageLoading from "../components/PageLoading";
 import SignInPrompt from "../components/SignInPrompt";
 import { useStudentData } from "../components/useStudentData";
@@ -150,6 +150,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // Whether Scribbles' bubble still shows that sense's question: typing
   // after asking brings back what he thinks of the sentence
   const [asking, setAsking] = useState(false);
+  // Pressing Scribbles adds one general show tip under his words; typing clears it
+  const [pokeTip, setPokeTip] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   // (A problem may come with the student's sentence to open: the one the
   // server already has for this day.)
@@ -375,6 +377,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const askAbout = (index: number) => {
     setSense((now) => ({ index, turn: now?.index === index ? now.turn + 1 : 0 }));
     setAsking(true);
+    // His question stands alone: no general tip under it
+    setPokeTip(null);
   };
 
   // Send the sentence to the server. The words stay in the box until it
@@ -560,6 +564,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 setLeftWords(null);
                 keepDraft(draftBox, event.target.value, ourDevice);
                 setAsking(false);
+                setPokeTip(null);
               }}
             />
             <p id="show-count" className="paper-write__count">
@@ -666,10 +671,18 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 size={110}
                 live
                 decorative
+                onPoke={() => setPokeTip((n) => (n === null ? 0 : (n + 1) % SHOW_TIPS.length))}
+                hintId="write-poke"
               />
-              <p className="paper-bubble" aria-live="polite">
-                {coach.text}
-              </p>
+              <div className="paper-write__say">
+                <p className="paper-bubble" aria-live="polite">
+                  {coach.text}
+                  {pokeTip !== null && <span className="paper-bubble__tip">{SHOW_TIPS[pokeTip]}</span>}
+                </p>
+                <p className="paper-poke-hint" id="write-poke">
+                  Press him for a tip.
+                </p>
+              </div>
             </div>
           </div>
 

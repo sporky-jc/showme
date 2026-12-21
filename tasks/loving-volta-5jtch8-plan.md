@@ -142,8 +142,9 @@ redesign changes that folder and not the pages.
 - `useScribblesCoach.ts`: the hook Write and Today call with the text; it
   returns his mood, the move and the tip, so pages gain a line or two.
 - The same outside on every version: root class `scribbles--<mood>`,
-  `data-mood`, `data-held`, catch and cheer classes, `role="img"` and the
-  name "Scribbles the pencil". Page tests and QA Wolf only look at that.
+  `data-mood`, `data-held`, catch and cheer classes, and the name
+  "Scribbles the pencil" (`role="img"`, or a button where he can be
+  poked). Page tests and QA Wolf only look at that.
 - Pictures stay in `client/public/scribbles/`.
 
 ## Build steps (small pull requests into `staging`, in order)
@@ -199,6 +200,100 @@ redesign changes that folder and not the pages.
 Each step: tests first, `ponytail` at lite, a look at the page, Audit C
 (code-review, high). No step changes `backend/`, so no security scan.
 
+## Step 4 in detail (Dec 21, Claude's recommended answers)
+
+Two pull requests, one small change each:
+
+- **4a: the poke on the live pages** (Welcome, Today, Write).
+- **4b: the poke on the still pages** (Refresher, Gallery, My page, About,
+  Frame), the same way, after 4a merges.
+
+**The component.**
+- `Scribbles` gets `onPoke?: () => void` and `hintId?: string`.
+- With `onPoke`, his root is a `<button type="button">` with the same
+  classes and `data-mood`. Its name is "Scribbles the pencil", and
+  `aria-describedby` points at a visible "Press him for a tip." on the page
+  (`hintId`).
+- A button can't be hidden or be an image, so `decorative` doesn't apply.
+  His role changes from img to button wherever he can be poked. That is the
+  one QA Wolf name change, and the PR says so. The name stays "Scribbles
+  the pencil", and no name contains "Ask Scribbles".
+- The button is at least 44 px each way (he is 96–120 px wide). It shows a
+  visible focus ring, which is `double` under forced colors.
+
+**What a poke does.**
+- **Calm, for now.** A poke plays the existing "catch" nod, on the picture
+  and on the live view (the CSS on his wrapper), and changes the words.
+  There is no jump, spin or sparkles: the playful poke waits for step 5's
+  calm rule (and the owner's open call on the spin). This is stricter than
+  the plan, never looser.
+- **Rapid presses.** A press while the nod or Today's cheer is playing
+  doesn't restart it, but the words still move on.
+- **How the nod replays.** Inside the component: a press sets the "catch"
+  reaction if nothing is playing, and the end of the animation clears it.
+  He is never remounted with a new `key`, which on a live page would start
+  a new WebGL context on every press.
+- **Reduced motion.** No nod, and no reaction is set, so nothing waits for
+  an animation that never ends. The words still change. (Today's mount
+  "cheer" never ends under reduced motion either; harmless, since a poke
+  sets nothing there.)
+
+**Where the words go** (one live region each, already on the page or added
+once):
+- **Welcome:** his bubble becomes `aria-live="polite"` and cycles 3 short
+  lines. The first is today's "Tap Show and watch the words come alive!".
+- **Today:** a "say" bubble beside him, polite, empty until the first poke.
+  It is in the page from the start, but shows no empty shape. It cycles the
+  questions of the least-used sense (`SENSE_TIPS`) with the senseCoach
+  feature, starting one after the question already on the card. Without the
+  feature it cycles the general show tips.
+- **Write:** the coach bubble stays the only voice Scribbles uses. A poke
+  never replaces a note about the sentence.
+  - It shows one tip line under the coach's words in the same bubble. Each
+    poke replaces that line with the next one. Typing removes it.
+  - **Only general show tips** (Audit A3): never a sense question about the
+    body or feelings, which could ask for more detail on a painful sentence
+    before step 5's hard-word check exists. Sense questions on a poke wait
+    for step 5, behind that check.
+  - A poke doesn't touch the sense buttons' own tip.
+  - The poke is inside the send form. A test presses it and checks nothing
+    is sent or saved.
+  - The sent screen (live, with its "catch") has no bubble, so he isn't
+    pokeable there.
+- The strings, in `client/src/scribbles/tips.ts`:
+  - Welcome: "Tap Show and watch the words come alive!", "Telling says
+    it. Showing helps you see it.", "Pick another example below and try
+    again!"
+  - General show tips: "Pick one thing and zoom in on it.", "Where are
+    you? Name one thing you can see there.", "What color or shape is it?",
+    "Add a sound. What can you hear?", "Swap a plain word like “went” for
+    a stronger one."
+  - A test keeps body and feelings words (feel, body, skin, hurt, pain,
+    heart, cry, tears, sad, scared and the like) out of the general tips.
+- Every tip is a fixed, harmless string. Nothing from the student's text
+  is echoed. The general show tips are about seeing, hearing, places and
+  strong verbs, never the body or feelings.
+- **Forced colors:** `forced-color-adjust: none` stays on his body, not on
+  the button, so the focus ring follows system colors. The button gets a
+  style reset (border, background, padding).
+- **4b:** where the words go on each still page is decided before 4b is
+  built.
+- `wording.test.ts` covers the new strings.
+
+**Tests first:**
+- Component: button vs span, the name and description, the nod replays
+  per press but not mid-nod, no nod under reduced motion.
+- Welcome: the bubble cycles.
+- Today: the bubble appears and cycles.
+- Write: the tip line is added and never replaces a note, typing clears
+  it, the sense buttons' own tip is left alone, nothing is sent.
+- Tests that find him as an image on these pages move to the button:
+  `Today.test.tsx` (352, 362, 435), `Welcome.test.tsx` (344–348), and
+  where they test poking, `Scribbles.test.tsx` and `ScribblesLive.test.tsx`.
+  Each rewritten line is listed in the PR.
+- On Welcome and Write he is decorative (no role) today, so there he is a
+  new button. On Today he goes from image to button.
+
 ## What changes (once an option is picked)
 
 - `client/src/components/Scribbles.tsx`: the picture by default; the live
@@ -218,8 +313,9 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
   layout: he is 103px tall at 64px wide (today he is 66px).
 - Rules from Audit B: every poke puts new words in a live region that is
   already on the page; on Write, a poke only cycles the coach's own tips and
-  never pushes out a note about the sentence; he keeps `role="img"`, the
-  name "Scribbles the pencil" and his `scribbles--<mood>` class on the root;
+  never pushes out a note about the sentence; he keeps the name "Scribbles
+  the pencil" (an image, or a button where he can be poked) and his
+  `scribbles--<mood>` class on the root;
   `forced-color-adjust: none` on the pencil; calm and thinking settle after
   a few loops.
 
@@ -275,6 +371,11 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
 | C7 | C: round 2, step 3 fixes | 1 important (a mood change while he was off screen for over 5 s was never drawn: he came back with the old face; older, but the same case as C6) / 5 nits (going still mid-move then live again resumed the old move; a resumed hop snaps to rest, fine; `scene` could be unset in `dispose`; no test of the failed-start cleanup; after a fallback a new mood doesn't move the picture, fine) / 1 older (the PMREM generator was never let go) | Fixed: a change he hasn't shown plays from its start when he comes back (checked in Chromium: 141 frames, the happy face, then 0). Going still clears the move to finish; `dispose` guards `scene`; the PMREM generator is let go. The failed-start cleanup needs WebGL, so it has no jsdom test. |
 | B9 | B: round 2, step 3 fixes | 0 important / 0 nits / 0 older | Measured in Chromium: 4.3–4.4 s of motion at load and after a send, about 5.0 s in all when he finishes a move after a hidden tab or a scroll, none under reduced motion, a still picture after a fallback. |
 | C8 | C: round 3 (the owner asked for it), step 3 | 1 important (a hidden tab holds back the frame already asked for, so `wake()` saw him still running and never resumed: a mood change made while the tab was hidden never showed) / 2 nits (the comment said a change plays from its start, but a poke or short act made while away is over; a change made while he is already still, which no page can do today) / 0 older | Fixed: the resume step moved from `wake()` into the loop, only after a gap of more than 1 s, so a move that simply reaches its end still settles. Comment corrected. Checked in Chromium with a simulated hidden tab (frames held back, as browsers do): old code 0 frames and the old face; new code the new face, 5.0 s of motion, then still. |
+| A3 | A: step 4 in detail | 2 important (a poke on Write would ask a sense question about the body or feelings on a painful sentence before step 5's hard-word check; replaying the nod with a new `key` remounts the live view, a new WebGL context per press, and under reduced motion a reaction never ends and blocks later nods) / 7 nits (stale `role="img"` lines; not one role change, as Welcome and Write are decorative now; the sent screen; which sense on Write; Today's first poke repeating the card's tip; forced colors on the button; 4b thin) / 2 older (`coachFor` shows an asked sense tip before the Tell-word note; Write has other live regions) | Both fixed in the plan: Write's poke gives only general show tips; the nod replays inside the component, not under reduced motion, not over a cheer. Nits taken (Write's sense question dropped, so "which sense" is moot). Older: for the owner; the poke doesn't touch the sense tip, so it doesn't make the first one worse. |
+| A4 | A: round 2, step 4 | 1 important (the tests-first line still said a poke advances a sense tip on Write, which would bring the body and feelings questions back) / 2 nits (the general tips weren't listed, and nothing tested their topic; Today's mount cheer never ends under reduced motion, harmless) / 0 older | Fixed: the test line now says the sense buttons' own tip is left alone. The strings are listed in the plan, and a test keeps body and feelings words out of the general tips. The reduced-motion note is added. |
+| B10 | B: step 4a (axe-core: 0 violations on Welcome, Today, Write at 1280, at 375, and with forced colors and reduced motion) | 1 important (on a phone a long Today tip covered "Your next Tell") / 2 nits (Today's empty live region was `display: none`, so the first tip might not be read; on Welcome, focus drops if the window narrows past 992px while he has it) / 1 older (bubbles have no outline under forced colors) | Fixed: on a phone he stands at the top of the photo, so the bubble stays over it (checked at 320, 375, 576, 800 and 1200 with the longest tips); the empty region now only loses its margin. Welcome's focus edge case accepted. The forced-colors outline is left for later. |
+| C9 | C: step 4a, high | 2 important (the same two as B10) / 3 nits (a sense button left Write's general tip under its question; QA Wolf: Write and wide Welcome also gain the button and "Press him for a tip."; Welcome's resize listener needs `addEventListener` on matchMedia, missing before Safari 14, which fails safe) / 0 older | Both important were already fixed for B10. A sense button now clears the tip (tested). The names go in the PR. Old Safari accepted. |
+| B11/C10 | B and C: round 2, step 4a fixes (one fresh agent) | 1 important (with phone text one step bigger, 125%, the longest Today tip still covered "Your next Tell": the photo has a fixed height) / 2 nits (Write's test didn't check that a new sense question shows; at the photo's top the bubble's corner stood off the arch) / 0 older | Fixed: on a phone, Scribbles and his bubble now sit in the page's flow under the card (a new `.paper-today__hero` box holds the card and him; on a wide screen he's placed against it as before). Checked in Chromium at 320 (100%, 150%), 375 (100%, 125%), 700, 800 and 1200, and the "All done" card: covers nothing, no sideways scroll. `bigText.test.ts`'s rule for his old phone spot was rewritten for the new one. The test nit is fixed; the corner nit is gone with the move. Not audited again: after 2 rounds it's the owner's call. |
 
 ## The owner's OKs
 
