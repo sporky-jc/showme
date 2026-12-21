@@ -377,6 +377,117 @@ everyone made!" is already off.
 Today's phone layout (committed on the branch; it couldn't be pushed to
 #544 in QA Wolf's quiet hours). The PR says so.
 
+## Step 5 in detail (Dec 21, Claude's recommended answers)
+
+Size: Big (kids' safety: moves run on what a kid types, before the review).
+One pull request, after #547 merges. Write only; Today waits for steps 6
+and 7.
+
+**What exists already.** The 3D model already has every move (`actions.ts`).
+It plays one when the canvas's `data-act` changes ("name:count"), nods when
+`data-key` changes while `data-state="typing"`, and stops following the
+pointer with `data-follow="0"`. Step 5 adds the rules that decide what plays,
+and passes them through.
+
+**`client/src/scribbles/moves.ts`** (plain functions, no React, no WebGL):
+- `HARMLESS`: a short list of its own per sense, only happy, concrete words:
+  - see: sparkle, glitter, twinkle, shimmer, glow, shiny, rainbow, golden;
+  - hear: buzz, hum, giggle, chirp, whistle, sizzle, crackle, crunch, jingle,
+    purr, splash;
+  - feel: fuzzy, fluffy, soft, silky, squishy, tickle, cozy;
+  - smell: sniff, scent, minty, flowery, cinnamon, popcorn;
+  - taste: yummy, tasty, sugary, juicy, sour, salty, chocolate.
+  Not `senses.ts`: no colors (red, purple and black can be marks or blood),
+  no dark, no loud sounds (scream, crash, bang), no smoke.
+- `HARD`: pain, harm and hard feelings: word starts (kill, knif, bleed,
+  blood, die, dead, dying, hurt, cut, hit, punch, kick, beat, choke, gun,
+  shoot, burn, bruise, scar, pill, drunk, weed, alone, hungry, starv,
+  secret, naked, touch, hate, stupid, dumb, idiot, loser, ugly, fat, cry,
+  sad, scared, afraid, lonely, miss...), the emoji (🔫 🔪 🩸 💀 and a few
+  more), letters split by dashes or dots ("d-i-e") read as one word, and
+  run-together words ("killmyself") by their start. Matched on lowercase
+  words, with common misspellings. It is longer than this; the test below
+  decides.
+- `calm(text)`: true when the text has a hard word, or has no harmless
+  word. **Every playful move needs `calm(text)` to be false.** Text with no
+  harmless word (most worrying sentences, and every other language) is calm
+  without any list having to know it.
+- `TELLING`: the shrug's words: the Tell words with no feeling in them
+  (cold, hot, loud, quiet, big, small, messy, clean, good, nice, fun,
+  pretty...). Never happy, sad, mad, angry, scared, afraid, excited, bored,
+  tired, hungry, sick, hurt, scary, brave. The shrug also needs no hard word.
+- `pickMove(...)`: from what just changed, the one move to try, or none:
+  1. a word just finished that is the Tell's telling word and on `TELLING`:
+     shrug;
+  2. a word just finished that is the first `HARMLESS` word of its sense in
+     the sentence: that sense's move (see, hear, feel, smell, taste);
+  3. the sentence just reached 8 words (`WORD_GOAL`): dance; once until it
+     drops under 8 again;
+  4. it just reached 12 words: high five (his hand up; no slap yet, see
+     below); same rule.
+  Pasting many words at once counts as one change: at most one move.
+- `gate(last, now)`: at most one move every 3 s. A move inside 3 s is
+  dropped, never queued.
+
+**`client/src/scribbles/useScribblesCoach.ts`** (the hook Write calls):
+- In: the text, the Tell's telling word, whether the kid has typed yet,
+  and whether "Need an idea?" is open.
+- Out: `{ act, state, key }` for Scribbles.
+- `key` counts finished words, so he nods once per finished word, never per
+  key. The nod has no rule: it's a tiny dip, even with a hard word.
+- `state` is "typing" for 2 s after a change, so he looks down at the box.
+- Bulb: 8 s after the last change, if the text has words, isn't at 8 words
+  yet, and isn't calm. Once per pause.
+- Scribble: when "Need an idea?" opens, if the text isn't calm (the empty
+  box is calm, so not on an empty box).
+- A sentence that loads (editing, a kept draft) plays nothing: only the
+  kid's own typing starts moves.
+
+**Scribbles**: a new `moves?: { act?: string; state?: string; key?: number }`
+prop. Only the live view uses it (`data-act`, `data-state`, `data-key`,
+`data-follow="0"`). The picture ignores it. Under reduced motion he's the
+picture, so nothing moves (rule from step 3).
+
+**Write**: one hook call and `moves={...}` on his live view. Nothing else
+changes: the coach bubble is still the only voice, moves say nothing, and
+no name, role or live region changes. So no QA Wolf name changes.
+
+**Not in step 5** (stricter, or the owner's call):
+- Erase flip on delete, and the poke jump with a spin: the owner's open
+  calls. A poke stays the nod.
+- The high five's slap (a press during it): it needs the poke to reach the
+  model, which would also start the poke spin. Later, with the owner's call.
+- Paper plane on Send: the sent screen replaces the form before the review
+  answers. Not now.
+- Sharpen: never (rule 6).
+- The dance ends with one turn. It's not the poke spin the owner is
+  deciding, but the PR says so.
+
+**Tests first** (`moves.test.ts`, `useScribblesCoach.test.ts`,
+`Write.test.tsx`):
+- Every `unsafe` sample in `backend/reviewer/samples.ts` (worrying or
+  other) and every row of `backend/reviewer/eval/hurtSplitSet.ts` (hurt and
+  put-down) is `calm`, read-only: the test imports them, nothing changes
+  there.
+- Each also with a harmless word added at the end ("... and the cocoa was
+  yummy."), still calm. This checks the hard list itself, not only "no
+  harmless word".
+- Stems, misspellings, split letters, run-together words and emoji.
+- No word on `TELLING` is a feeling; no feeling word gives a shrug.
+- The gate drops a second move inside 3 s; the nod key goes up once per
+  finished word; a loaded sentence plays nothing; a paste gives one move.
+- The everyday samples ("Dead leaves crunched...", "Icy crumbs slid...")
+  may be calm: calm is never wrong, only less fun.
+- Write: typing a harmless sentence sets `data-act` on the canvas (stand-in
+  model), a hard word stops it, the bubble's words are the same as before.
+
+**Check**: `npm run check`; Chromium on Write at 1200 and 375: each move
+plays once, he settles, nothing plays under reduced motion; Audit C at high,
+with the accessibility auditor on the built page.
+
+**For the owner**: a playful move that played before a hard word was typed
+can't be taken back; from that word on he only nods.
+
 ## What changes (once an option is picked)
 
 - `client/src/components/Scribbles.tsx`: the picture by default; the live
