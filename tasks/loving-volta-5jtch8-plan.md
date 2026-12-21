@@ -81,7 +81,9 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
      Today) **and** with no hard word in `sentence.show`.
   6. No sharpen move.
   7. The review itself does not change, so he is no less strict.
-- Waiting on: round 2 of Audit A and Audit B, on the fixes only.
+- Waiting on: the owner's OK on Audit A round 2's two fixes (plan text
+  only; after 2 rounds it's the owner's call, per the playbook). Then build
+  step 1. Audit B round 4 is clean.
 
 ## Rules from Audit B, round 3
 
@@ -101,6 +103,11 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   solid vs dashed edge.
 - Forced colors: the bubble gets a real border; the pencil's focus ring is
   `double` there.
+- (Round 4 nits, taken.) On Write the shrug is motion only; the coach's own
+  Tell-word line does the talking. "Need an idea?" keeps its role, name
+  and `aria-expanded` and still opens the Refresher and sense buttons; the
+  scribble can play when it opens. If sense chips ship, they stay `<span>`s
+  with a hidden "not yet" state.
 
 ## Build steps (small pull requests into `staging`, in order)
 
@@ -203,6 +210,7 @@ Each step: tests first, `ponytail` at lite, a look at the page, Audit C
 | 1 | B: the mockups | 4 important (a poke with no feedback on some pages; the "Scribbles the pencil" image name lost; a poke pushing out the coach's note on Write; Contrast themes erasing the pencil) / 4 nits (spin and a "dizzy" prize; arrow keys; the live region must already be on the page; the teacher card loses its wobble and grows from 66 to 103px tall) / 1 older (he moves forever, with no pause) | All 4 important fixed in the mockup and the table. Taken: no dizzy prize, no arrow keys, calm and thinking settle after a few loops. |
 | 2 | B: the fixes | 0 important (3 fixed, 1 partly: the demo on Write didn't match the rule) / nits: keep the `scribbles--<mood>` class on the root img (Today.test.tsx:362); check with NVDA that the button reads "Scribbles the pencil, button"; happy and worried still loop | Write demo fixed; `fc` moved to the pencil only. The NVDA check and the class go into the build's checks. |
 | 3 | B: 3D mockup and moves | 7 important (two live regions on Write and pokes saying jokes; the 3 s gap skipped by "force" and words said anyway; a poke ignored the calm rule; motion never settles (SC 2.2.2); stickers only inside the hidden canvas; sense chips by color only; a shrug at "happy") / 10 nits (high-five window; spins, flips and confetti; nod per key; reduced motion read once; his own tip says "hot"; old cheerful line stays; "sticker waiting" chatter; mockup vs app buttons; forced-colors edges; button hint) / 0 older | All 7 fixed in the mockup, the model and the rules above. Nits taken: nod per word, reduced-motion listener, "warm or sticky", no waiting line, mockup buttons match the app (Ask Scribbles sends, Need an idea?), forced colors, `aria-describedby` hint, high-five reply only in its window. Left for the owner: the full spin on a poke, the erase flip, the amount of confetti. |
+| 4 | B: the fixes | 0 important (all 7 fixed) / 3 nits (the mockup's shrug still talks on Write; "Need an idea?" must stay the app's panel toggle; a not-yet chip lost its hidden state) / 0 older | All 3 nits taken into the rules above. Still the owner's: the full spin on a poke, the erase flip, the amount of confetti. |
 | A1 | A: the build plan | 9 important (the hard-word list misses most worrying samples, plain reading, stems and emoji; step 4 never applied the calm rule, and the gallery yes comes from a teacher, on Today; sticker storage undefined; a poke button inside Write's form would send; catch and cheer lost on still pages, and two page lists disagree; the "must not change" tests would be rewritten with the code; tape prop missing; reduced-motion check can't see 3D; no fallback on context loss) / 10 nits / 2 older (the coach already turns happy at 8 words whatever the sentence says; Today and My page already cheer any new approval) | All 9 fixed in the safety rules and build steps above. Nits taken: pixel ratio, no preserveDrawingBuffer, stop when settled or hidden, static-import check, split steps, script by hand. The 2 older ones are for the owner. |
 | A2 | A: the fixes | 2 important (the reviewer's normalizer can't be imported without a diff in `backend/reviewer`; the "Must not change" table still named the old checks for the poke, moods, motion and calm rows) / 3 nits (live view needs the catch/cheer classes; Welcome and Write not named as live; "What changes" wording) / 0 older | Both fixed: client copy only, proved by the samples test; the 4 rows now name the new checks. All 3 nits taken. |
 
