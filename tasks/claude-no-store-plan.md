@@ -53,7 +53,7 @@ Left as they are:
 | The 413 "too large" answer still comes first | the existing size test passes | ✅ |
 | Netlify's cache rules for built files, photos and films | `client/netlify.toml` not in the diff | ✅ |
 | The new step comes after `express.static` (the order of steps) | the new test fetches the one file in `backend/public` and sees no `no-store` | ✅ |
-| QA Wolf flows | no screen or name changes; the 3 flows on the PR | |
+| QA Wolf flows | no screen or name changes; the flows on the PR | ✅ 42 of 42 passed (Dec 20) |
 
 ## Tools
 
