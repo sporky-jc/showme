@@ -303,7 +303,7 @@ only, nothing a student wrote said back).
 
 **Where he can be pressed, and where his words go** (after Audit A):
 - **The same shape on all three pages.** His bubble is a `<div>`. It
-  holds the page's own first line as plain text (not live), then one
+  holds the page's own first line in its own `<p>` (not live), then one
   polite tip line (`aria-live="polite"`), empty until the first press and
   taking no room while empty, then the visible "Press him for a tip."
   Only the tip line speaks, so a first line that changes by itself is
@@ -336,8 +336,9 @@ only, nothing a student wrote said back).
 
 **The lines** (`client/src/scribbles/tips.ts`, checked by
 `wording.test.ts`; none about the body or feelings):
-- Gallery: "Every one of these started as a plain Tell.", "Read one
-  slowly. Can you see it?", "Find one with a sound in it."
+- Gallery: "Every sentence here started as a plain Tell.", "Showing
+  helps a reader see it too.", "Strong words make a picture pop." (True
+  even when a sense filter finds nothing.)
 - About: "A Tell says it. A Show helps you see it.", "Tiny details make
   big pictures.", "Name one thing you can see or hear."
 - Frame: "Pick a color that goes with your picture.", "Try each one and
@@ -362,7 +363,9 @@ only, nothing a student wrote said back).
 
 **QA Wolf:** on Gallery and About he becomes a new button named
 "Scribbles the pencil" (he was hidden); on Frame he goes from img to
-button. About's first line changes. All listed in the PR.
+button. About's first line changes. Each page gains the text "Press him
+for a tip.", and the Gallery bubble holds more than its first line. All
+listed in the PR (CollectionLikes.test finds the first line by its text).
 
 **Look at:** the Gallery bubble's growth on a press at 576px and wider
 (add a min-height if it shoves the Order toggle about too much).
@@ -458,6 +461,7 @@ Today's phone layout (committed on the branch; it couldn't be pushed to
 | B11/C10 | B and C: round 2, step 4a fixes (one fresh agent) | 1 important (with phone text one step bigger, 125%, the longest Today tip still covered "Your next Tell": the photo has a fixed height) / 2 nits (Write's test didn't check that a new sense question shows; at the photo's top the bubble's corner stood off the arch) / 0 older | Fixed: on a phone, Scribbles and his bubble now sit in the page's flow under the card (a new `.paper-today__hero` box holds the card and him; on a wide screen he's placed against it as before). Checked in Chromium at 320 (100%, 150%), 375 (100%, 125%), 700, 800 and 1200, and the "All done" card: covers nothing, no sideways scroll. `bigText.test.ts`'s rule for his old phone spot was rewritten for the new one. The test nit is fixed; the corner nit is gone with the move. Not audited again: after 2 rounds it's the owner's call. |
 | C11 | C: round 3 (the owner asked for it), step 4a's phone fix | 0 important / 2 nits (on a phone the bubble's top touched the card's tilted coral backing; each press resizes the bubble and moves My sentences, harmless) / 0 older | Wide screens are pixel-identical to before the fix; phones at 320–767 and 100–150% text cover nothing; reading and tab order match what's seen. First nit fixed (18px gap). Second left as is. Noted in the PR: on a phone he's no longer on the first screen. |
 | A5 | A: step 4b plan (self-check form: the agent couldn't start a second reviewer) | 2 important (Gallery's first line changes by itself, so a polite bubble would speak with no press; two lines false for some: no frame is "soft", and gallery lines on an empty gallery) / 6 nits (the test list; Frame's reading order and hint; the Gallery bubble's growth; QA Wolf names on all three pages; About's senses line; the carried-over 18px gap) / 2 older (About's first line points at sense buttons that aren't there; "Look what everyone made!" on an empty gallery) | Fixed in the plan: only a separate tip line is live; Gallery is pressable only with sentences; the Frame line is replaced. All nits taken. About's first line is fixed in 4b; the empty-gallery line goes to the owner. |
+| A6 | A: round 2, step 4b | 0 important / 3 nits (the first line needs its own element, or CollectionLikes.test's text lookups fail; two Gallery lines false when a sense filter finds nothing; QA Wolf list missed the hint text) / 0 older | All three taken in the plan. Building with Claude's recommended answers (standing permission). |
 
 ## The owner's OKs
 
