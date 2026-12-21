@@ -37,7 +37,8 @@ const REACTION_CLASS = {
   cheer: " scribbles--cheer",
 } as const;
 
-// The live view moves by itself, so the picture's CSS moods are off for it
+// The live view moves by itself, so the picture's CSS moods are off for it,
+// and for the picture that takes over if it fails (he has already moved)
 const LIVE_CLASS = " scribbles--live";
 
 // The animation of each reaction: when it ends, the reaction is over
@@ -107,7 +108,7 @@ function Scribbles({
   );
   return (
     <span
-      className={MOOD_CLASS[mood] + (showLive ? LIVE_CLASS : "") + (playing ? REACTION_CLASS[playing] : "")}
+      className={MOOD_CLASS[mood] + (showLive || (live && failed) ? LIVE_CLASS : "") + (playing ? REACTION_CLASS[playing] : "")}
       data-mood={mood}
       // His size, unless the page's own CSS sets a width for him
       style={{ "--scribbles-size": `${size}px` } as CSSProperties}

@@ -108,7 +108,8 @@ describe("Scribbles live", () => {
     });
     expect(picture(container)).toBeInTheDocument();
     expect(canvas(container)).not.toBeInTheDocument();
-    expect(root(container)).not.toHaveClass("scribbles--live");
+    // He has already moved, so the picture doesn't start its own moves
+    expect(root(container)).toHaveClass("scribbles--live");
     expect(model.disposed).toBe(1);
   });
 

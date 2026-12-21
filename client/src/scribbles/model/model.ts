@@ -11,6 +11,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { DUR, buildFx, applyActs, hideFx, setStickers, type Act, type Fx, type Pose } from './actions';
 
 const INK = 0x20304a;
+// After each change he moves, then eases to a stop from FADE_AT seconds
+// (over 1.2 s, dots and drop too) and stops drawing at SETTLED: all within
+// 5 s, so no motion runs longer than WCAG 2.2.2 allows
+const FADE_AT = 3.4;
+const SETTLED = 5;
 const R = 0.5; // hexagon corner radius
 const A = R * Math.sqrt(3) / 2; // across-flats half width
 const H = 1.9; // painted body height
@@ -139,7 +144,7 @@ export class Scribbles3D {
   dead = false;
   still = false;
   live = 1;
-  // How long after waking the last moving frame was drawn: under 6.5, he
+  // How long after waking the last moving frame was drawn: under SETTLED, he
   // stopped mid-move (hidden tab, scrolled away) and must finish it
   drawn = 99;
   armT?: number;
@@ -241,7 +246,7 @@ export class Scribbles3D {
     if (this.running || this.dead || this.still || !this.onScreen || document.hidden) return;
     this.running = true;
     const t = this.now(), s = this.state;
-    if (t - (s.wakeAt ?? 0) > 6.5 && this.drawn < 6.5) s.wakeAt = t - this.drawn;
+    if (t - (s.wakeAt ?? 0) > SETTLED && this.drawn < SETTLED) s.wakeAt = t - this.drawn;
     requestAnimationFrame(this.loop);
   }
 
@@ -618,7 +623,7 @@ export class Scribbles3D {
     if (!still) {
       // He moves for a few seconds after something happens, then settles and stops.
       if (s.acts.length || t - s.pokeAt < 1.1) s.wakeAt = t;
-      const live = (this.live = Math.min(1, Math.max(0, 1 - (t - (s.wakeAt ?? 0) - 4) / 1.2)));
+      const live = (this.live = Math.min(1, Math.max(0, 1 - (t - (s.wakeAt ?? 0) - FADE_AT) / 1.2)));
       const since = t - (s.moodAt || 0);
       const settle = Math.max(0.25, 1 - Math.max(0, since - 10) / 6);
       if (s.mood === 'idle') { sway = Math.sin(t * 1.4) * 0.38 * settle * live; hop = Math.max(0, Math.sin(t * 2.8)) * 0.03 * live; }
@@ -682,8 +687,8 @@ export class Scribbles3D {
       const blink = !still && t >= s.blinkAt && t < s.blinkAt + 0.14;
       eye.scale.set(P.eyeS, (blink || P.eyesShut ? 0.12 : 1) * P.eyeS, 1);
     });
-    if (!still && this.dots.visible) this.dots.children.forEach((d, i) => { d.position.y = [2.72, 2.93, 3.16][i] + Math.sin(t * 3 + i) * 0.04; });
-    if (!still && this.drop.visible) this.drop.position.y = 1.62 - ((t * 0.35) % 1) * 0.12;
+    if (!still && this.dots.visible) this.dots.children.forEach((d, i) => { d.position.y = [2.72, 2.93, 3.16][i] + Math.sin(t * 3 + i) * 0.04 * this.live; });
+    if (!still && this.drop.visible) this.drop.position.y = 1.62 - ((t * 0.35) % 1) * 0.12 * this.live;
     const wave = s.mood === 'happy' && !still && !s.acts.length;
     const hopV = still ? 0 : (hop - (this.lastHop ?? hop)) / Math.max(t - (this.armT ?? t), 1 / 120);
     this.lastHop = hop;
@@ -697,7 +702,7 @@ export class Scribbles3D {
     const t = this.now();
     // Settled, still, hidden or gone: keep the last frame and stop asking for
     // frames until something happens (wake)
-    const settled = t - (this.state.wakeAt ?? 0) > 6.5;
+    const settled = t - (this.state.wakeAt ?? 0) > SETTLED;
     if (this.dead || this.still || !this.onScreen || document.hidden || settled) {
       if (settled) this.drawn = 99;
       this.running = false;
