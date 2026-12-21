@@ -2,7 +2,8 @@
 // README.md): the key from a file only its own user can read.
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
-import { createWorker, runForever } from "./worker.mjs";
+import { fileURLToPath } from "node:url";
+import { createWorker, readStartCommit, runForever } from "./worker.mjs";
 
 const env = process.env;
 const need = (name) => {
@@ -36,6 +37,16 @@ const minutes = (name) => {
 };
 const timeouts = { question: minutes("QUESTION_TIMEOUT_MINUTES"), load: minutes("LOAD_TIMEOUT_MINUTES") };
 
+// Production's worker reads only with the same version as production's
+// backend: the commit this checkout was on when it started (README.md,
+// "Production's worker")
+const match = env.MATCH_BACKEND_VERSION || "no";
+if (match !== "yes" && match !== "no") {
+  console.error("MATCH_BACKEND_VERSION must be yes or no.");
+  process.exit(1);
+}
+const expectVersion = match === "yes" ? readStartCommit(fileURLToPath(new URL("../.git", import.meta.url))) : undefined;
+
 // Ids and outcomes only, never a child's words
 const log = (entry) => console.log(JSON.stringify({ at: new Date().toISOString(), ...entry }));
 
@@ -47,6 +58,7 @@ const worker = createWorker({
   name: env.WORKER_NAME || "vm",
   ollama: env.OLLAMA_URL || "http://127.0.0.1:11434",
   timeouts,
+  expectVersion,
   models: {
     safety: env.SAFETY_MODEL || "llama-guard3:8b",
     first: env.FIRST_MODEL || "gemma4:e4b",

@@ -1,0 +1,35 @@
+# Scribbles' worker for production, as a second systemd service next to
+# staging's (see README.md, "Production's worker"). Its own code (main, the
+# branch production runs), its own key, and it reads only while production's
+# backend runs the same commit. It can't see staging's key or code, and
+# staging's worker can't see its. Its own user, too.
+[Unit]
+Description=Scribbles worker for production (local models for Show ME)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=scribbles-production
+Group=scribbles-production
+WorkingDirectory=/opt/showme-production/worker
+EnvironmentFile=/etc/scribbles-worker-production/env
+ExecStart=/usr/bin/node main.mjs
+Restart=on-failure
+RestartSec=30
+
+# Lowest priority for the CPU and the disk
+Nice=19
+CPUWeight=10
+IOSchedulingClass=idle
+
+# It needs nothing else on the machine. The "-" lets it start when
+# staging's worker isn't set up.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/opt/showme-production /etc/scribbles-worker-production
+InaccessiblePaths=-/etc/scribbles-worker -/opt/showme
+
+[Install]
+WantedBy=multi-user.target

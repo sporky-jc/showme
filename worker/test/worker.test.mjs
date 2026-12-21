@@ -2,7 +2,10 @@
 // T10): no network, no model, no VM. Made-up sentences only.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { BackendError, CANARY, IDLE_MS, MAX_BACKOFF_MS, backoff, createWorker, runForever } from "../worker.mjs";
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { BackendError, CANARY, IDLE_MS, MAX_BACKOFF_MS, backoff, createWorker, readStartCommit, runForever } from "../worker.mjs";
 
 const KEY = "k".repeat(40);
 const HASH = "a".repeat(64);
@@ -19,8 +22,8 @@ const failuresOf = (f) => f.calls.posted.flatMap((p) => p.failures);
 // gets, batch by batch; `reply(model, body)` is what the model says (a
 // string, or "timeout", "error", "hang", or "down" for Ollama not
 // reachable at all). The canary is the worker's own test question.
-const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guard3:8b", "gemma4:e4b", "qwen3.5:9b"], backendDown = false, loads = () => true } = {}) => {
-  const calls = { posted: [], asked: [], workAsks: [], auth: [], loaded: [] };
+const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guard3:8b", "gemma4:e4b", "qwen3.5:9b"], backendDown = false, loads = () => true, version = () => ({ version: "local" }) } = {}) => {
+  const calls = { posted: [], asked: [], workAsks: [], auth: [], loaded: [], versionAsks: [] };
   const queues = Object.fromEntries(Object.entries(work).map(([reader, batches]) => [reader, [...batches]]));
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
   // A slow model: never answers, until the worker's own timer gives up
@@ -33,6 +36,14 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
   const fetch = async (url, init = {}) => {
     if (new URL(url).origin === "https://backend.test") {
       if (backendDown) throw new TypeError("fetch failed");
+      if (url.endsWith("/version")) {
+        calls.versionAsks.push({ method: init.method ?? "GET", headers: init.headers ?? {}, before: calls.workAsks.length });
+        const said = version();
+        if (said === "down") throw new TypeError("fetch failed");
+        if (said === "404") return json({ error: "not found" }, 404);
+        if (said === "not json") return { ok: true, status: 200, json: async () => { throw new SyntaxError("Unexpected token <"); } };
+        return json(said);
+      }
       calls.auth.push(init.headers?.authorization);
       const body = JSON.parse(init.body);
       if (url.endsWith("/worker/work")) {
@@ -73,8 +84,9 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
   return { fetch, calls };
 };
 
-const worker = (f, logs = [], timeouts) =>
+const worker = (f, logs = [], timeouts, expectVersion) =>
   createWorker({
+    expectVersion,
     timeouts,
     backend: "https://backend.test",
     key: KEY,
@@ -336,5 +348,107 @@ describe("a slow model, with the real timers", () => {
     assert.equal(done, 0);
     assert.equal(f.calls.posted.length, 0);
     assert.ok(logs.some((l) => l.event === "model-not-loading"));
+  });
+});
+
+// Production's worker only reads with the same version as production's
+// backend (MATCH_BACKEND_VERSION=yes; tasks/claude-production-worker-plan.md)
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+const OTHER = "fedcba9876543210fedcba9876543210fedcba98";
+
+describe("the commit it was started from", () => {
+  const gitDir = (files) => {
+    const dir = mkdtempSync(join(tmpdir(), "worker-git-"));
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(join(dir, name, ".."), { recursive: true });
+      writeFileSync(join(dir, name), text);
+    }
+    return dir;
+  };
+
+  it("follows HEAD to a branch's own file", () => {
+    assert.equal(readStartCommit(gitDir({ HEAD: "ref: refs/heads/main\n", "refs/heads/main": `${SHA}\n` })), SHA);
+  });
+
+  it("finds the branch in packed-refs when it has no file of its own", () => {
+    const packed = `# pack-refs with: peeled fully-peeled sorted\n${OTHER} refs/heads/other\n${SHA} refs/heads/main\n^${OTHER}\n`;
+    assert.equal(readStartCommit(gitDir({ HEAD: "ref: refs/heads/main\n", "packed-refs": packed })), SHA);
+  });
+
+  it("takes HEAD as it is when it holds a commit id", () => {
+    assert.equal(readStartCommit(gitDir({ HEAD: `${SHA}\n` })), SHA);
+  });
+
+  it("gives nothing when it can't tell", () => {
+    assert.equal(readStartCommit(join(tmpdir(), "no-such-git-dir-here")), null);
+    assert.equal(readStartCommit(gitDir({ HEAD: "ref: refs/heads/main\n" })), null);
+    assert.equal(readStartCommit(gitDir({ HEAD: "not a commit\n" })), null);
+    assert.equal(readStartCommit(gitDir({ HEAD: "ref: ../../etc/passwd\n" })), null);
+  });
+});
+
+describe("matching production's version", () => {
+  const work = () => ({ first: [[item("L1")]] });
+
+  it("reads when the backend runs the same commit, and says so once", async () => {
+    const logs = [];
+    const f = fake({ work: work(), version: () => ({ version: SHA }) });
+    const w = worker(f, logs, undefined, SHA);
+    assert.equal(await w.runOnce(), 1);
+    await w.runOnce();
+    assert.deepEqual(logs.filter((l) => l.event?.startsWith("version")), [{ event: "version-match", version: SHA.slice(0, 7) }]);
+  });
+
+  for (const [what, said] of [
+    ["another commit", { version: OTHER }],
+    ['"local"', { version: "local" }],
+    ["a short id", { version: SHA.slice(0, 7) }],
+    ["a 404", "404"],
+    ["not JSON", "not json"],
+    ["no answer", "down"],
+  ]) {
+    it(`claims nothing when the backend gives ${what}, and logs it once, with short ids only`, async () => {
+      const logs = [];
+      const f = fake({ work: work(), version: () => said });
+      const w = worker(f, logs, undefined, SHA);
+      assert.equal(await w.runOnce(), 0);
+      assert.equal(await w.runOnce(), 0);
+      assert.equal(f.calls.workAsks.length, 0);
+      assert.equal(f.calls.loaded.length, 0);
+      const lines = logs.filter((l) => l.event?.startsWith("version"));
+      assert.equal(lines.length, 1);
+      assert.equal(lines[0].event, "version-mismatch");
+      assert.equal(lines[0].worker, SHA.slice(0, 7));
+      assert.ok(String(lines[0].backend).length <= 7);
+    });
+  }
+
+  it("claims nothing when it doesn't know its own commit, and doesn't ask the backend", async () => {
+    const logs = [];
+    const f = fake({ work: work(), version: () => ({ version: SHA }) });
+    const w = worker(f, logs, undefined, null);
+    assert.equal(await w.runOnce(), 0);
+    await w.runOnce();
+    assert.equal(f.calls.workAsks.length, 0);
+    assert.deepEqual(logs.filter((l) => l.event?.startsWith("version")), [{ event: "version-unknown" }]);
+  });
+
+  it("asks before each pass, without its key, and stops reading after a promote until it's updated", async () => {
+    const logs = [];
+    let backend = SHA;
+    const f = fake({ work: { first: [[item("L1")], [], [item("L2")]] }, version: () => ({ version: backend }) });
+    const w = worker(f, logs, undefined, SHA);
+    assert.equal(await w.runOnce(), 1);
+    backend = OTHER; // promoted; this worker still runs the old code
+    assert.equal(await w.runOnce(), 0);
+    assert.equal(f.calls.versionAsks.length, 2);
+    assert.ok(f.calls.versionAsks.every((v) => v.method === "GET" && !("authorization" in v.headers)));
+    assert.deepEqual(logs.filter((l) => l.event?.startsWith("version")).map((l) => l.event), ["version-match", "version-mismatch"]);
+  });
+
+  it("without the setting, it never asks and works as before", async () => {
+    const f = fake({ work: work(), version: () => ({ version: OTHER }) });
+    assert.equal(await worker(f).runOnce(), 1);
+    assert.equal(f.calls.versionAsks.length, 0);
   });
 });
