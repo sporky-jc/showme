@@ -1,6 +1,8 @@
 import storage from "redux-persist/es/storage";
+import { createTransform } from "redux-persist";
 import type { PersistConfig, PersistedState } from "redux-persist";
 import type { RootState } from "./reducers/types";
+import type { UserState } from "./reducers/user";
 
 // Never saved in the browser between visits:
 // - `session`, whether the server has confirmed who is logged in, and
@@ -26,14 +28,34 @@ const dropNeverSaved = async (state: PersistedState): Promise<PersistedState> =>
   return kept as PersistedState;
 };
 
+// Who was signed in, as saved: most kids close the tab instead of logging
+// out, so the next person on that computer finds only what the Gallery shows
+// anyone ("Mia T."): the last name cut to its first letter, the way the
+// Gallery cuts it (initialOf in backend/contract/api.ts), and no email. The
+// page itself keeps the whole name, from the server's answer. Each visit
+// saves every part again as it starts, so an older whole copy goes then.
+// (tasks/claude-shared-name-plan.md)
+const initialOf = (name: string) => Array.from(name.trim())[0];
+const slimUser = createTransform<UserState, UserState>(
+  (user) => {
+    const { email: _email, lastName, ...kept } = user;
+    // A copy saved by an older version may hold null
+    const initial = typeof lastName === "string" ? initialOf(lastName) : undefined;
+    return initial === undefined ? kept : { ...kept, lastName: initial };
+  },
+  (user) => user,
+  { whitelist: ["user"] }
+);
+
 // What redux-persist saves in the browser between visits: everything else
-// (the public Tell list and gallery, and who was signed in).
+// (the public Tell list and gallery, and who was signed in, slimmed).
 const persistConfig: PersistConfig<RootState> = {
   key: "root",
   version: 3,
   storage,
   blacklist: NEVER_SAVED,
   migrate: dropNeverSaved,
+  transforms: [slimUser],
 };
 
 export default persistConfig;

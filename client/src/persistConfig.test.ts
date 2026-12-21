@@ -90,4 +90,73 @@ describe("what the browser remembers between visits", () => {
     expect(localStorage.getItem("persist:root")).not.toContain("Sam Example");
     expect(localStorage.getItem("persist:root")).not.toContain("Mine.");
   });
+
+  // Most kids close the tab instead of logging out. What's kept for the
+  // next person on that computer is what the Gallery shows anyone ("Mia
+  // T."), never the whole last name or an email (tasks/claude-shared-name-plan.md)
+  describe("who was signed in", () => {
+    const mia = {
+      id: "g-7",
+      firstName: "Mia",
+      lastName: "Torres",
+      email: "mia@example.com",
+      isAdmin: false,
+      role: "googleStudent",
+      seenRefreshers: ["sight"],
+    };
+
+    it("keeps the first name and the last name's first letter, never the email", async () => {
+      const { store, persistor } = await openApp();
+      store.dispatch({ type: "FIND_USER", payload: mia } as unknown as AppAction);
+      await persistor.flush();
+
+      expect(JSON.parse(saved().user)).toEqual({
+        id: "g-7",
+        firstName: "Mia",
+        lastName: "T",
+        isAdmin: false,
+        role: "googleStudent",
+        seenRefreshers: ["sight"],
+      });
+      expect(localStorage.getItem("persist:root")).not.toContain("Torres");
+      expect(localStorage.getItem("persist:root")).not.toContain("mia@example.com");
+      // The page itself still has the whole name, from the server
+      expect(store.getState().user).toMatchObject({ lastName: "Torres", email: "mia@example.com" });
+    });
+
+    it("cuts the last name the way the Gallery does, and leaves no last name or nobody as they are", async () => {
+      const { store, persistor } = await openApp();
+      store.dispatch({ type: "FIND_USER", payload: { ...mia, lastName: "  Ébert" } } as unknown as AppAction);
+      await persistor.flush();
+      expect(JSON.parse(saved().user).lastName).toBe("É");
+
+      const { email: _email, lastName: _last, ...kid } = mia;
+      store.dispatch({ type: "FIND_USER", payload: { ...kid, firstName: "Brave Otter", role: "kid" } } as unknown as AppAction);
+      await persistor.flush();
+      expect(JSON.parse(saved().user)).not.toHaveProperty("lastName");
+
+      store.dispatch({ type: "FIND_USER", payload: { ...mia, lastName: "   " } } as unknown as AppAction);
+      await persistor.flush();
+      expect(JSON.parse(saved().user)).not.toHaveProperty("lastName");
+
+      // An old copy (before the server sent no last name as none) may hold null
+      store.dispatch({ type: "FIND_USER", payload: { ...mia, lastName: null } } as unknown as AppAction);
+      await persistor.flush();
+      expect(JSON.parse(saved().user)).toMatchObject({ id: "g-7", firstName: "Mia" });
+      expect(JSON.parse(saved().user)).not.toHaveProperty("lastName");
+
+      store.dispatch({ type: "LOGOUT" } as unknown as AppAction);
+      await persistor.flush();
+      expect(JSON.parse(saved().user)).toEqual({});
+    });
+
+    it("rewrites a whole name and email saved by an older version on the next visit", async () => {
+      save({ user: mia, approvedsentences: [] }, 3);
+      const { persistor } = await openApp();
+      await persistor.flush();
+      expect(localStorage.getItem("persist:root")).not.toContain("Torres");
+      expect(localStorage.getItem("persist:root")).not.toContain("mia@example.com");
+      expect(JSON.parse(saved().user)).toMatchObject({ id: "g-7", firstName: "Mia", lastName: "T" });
+    });
+  });
 });
