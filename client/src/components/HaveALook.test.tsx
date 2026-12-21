@@ -139,6 +139,12 @@ describe("Have a look, after the audits", () => {
     expect(within(item).getByRole("note")).toHaveTextContent("Scribbles: A helper was worried about what it said before.");
   });
 
+  it("says so when a helper also worried about the words shown now", async () => {
+    renderLooks(() => ({ status: 200, data: [{ ...row(1), earlierShows: ["The first words."], worriedNow: true }] }));
+    const [item] = within(await findList()).getAllByRole("listitem");
+    expect(within(item).getByRole("note")).toHaveTextContent("Scribbles: A helper was worried about it, and about what it said before.");
+  });
+
   it("puts Saving on the button pressed, and after a failed undo the keyboard stays on it", async () => {
     let answer: (outcome: Outcome) => void = () => {};
     renderLooks((config) =>
