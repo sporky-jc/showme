@@ -25,6 +25,7 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 - No option adds a library. WebGL (three.js / react-three-fiber) was ruled
   out: a big download, weak on school Chromebooks, and a page can hold only
   a few WebGL views at once, while some pages show Scribbles more than once.
+- Audit B: done, 2 rounds, no important finding open.
 - Waiting on: the owner's pick. Then Audit A on the full build plan.
 
 ## What changes (once an option is picked)
@@ -37,7 +38,15 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 - Pages that let kids poke him (Welcome, Login, Today, Write, Refresher,
   Gallery, My page, About, Frame): wrap him in a real `<button>`. The tip
   goes in text that is already on the page, or in a polite live region.
-- Teacher cards and Admin: no poke. He stands still.
+- Teacher cards and Admin: no poke. He stands still and is hidden from
+  screen readers on teacher cards (the note says it all). Check the card's
+  layout: he is 103px tall at 64px wide (today he is 66px).
+- Rules from Audit B: every poke puts new words in a live region that is
+  already on the page; on Write, a poke only cycles the coach's own tips and
+  never pushes out a note about the sentence; he keeps `role="img"`, the
+  name "Scribbles the pencil" and his `scribbles--<mood>` class on the root;
+  `forced-color-adjust: none` on the pencil; calm and thinking settle after
+  a few loops.
 
 ## Must not change
 
@@ -70,7 +79,8 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| 1 | B: the mockups | (running) | |
+| 1 | B: the mockups | 4 important (a poke with no feedback on some pages; the "Scribbles the pencil" image name lost; a poke pushing out the coach's note on Write; Contrast themes erasing the pencil) / 4 nits (spin and a "dizzy" prize; arrow keys; the live region must already be on the page; the teacher card loses its wobble and grows from 66 to 103px tall) / 1 older (he moves forever, with no pause) | All 4 important fixed in the mockup and the table. Taken: no dizzy prize, no arrow keys, calm and thinking settle after a few loops. |
+| 2 | B: the fixes | 0 important (3 fixed, 1 partly: the demo on Write didn't match the rule) / nits: keep the `scribbles--<mood>` class on the root img (Today.test.tsx:362); check with NVDA that the button reads "Scribbles the pencil, button"; happy and worried still loop | Write demo fixed; `fc` moved to the pencil only. The NVDA check and the class go into the build's checks. |
 
 ## The owner's OKs
 
