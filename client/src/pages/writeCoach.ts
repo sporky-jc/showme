@@ -1,4 +1,4 @@
-import type { ScribblesMood, ScribblesProp } from "../components/Scribbles";
+import type { ScribblesMood, ScribblesProp } from "../scribbles";
 
 // A sentence this long has room for a detail
 export const WORD_GOAL = 8;

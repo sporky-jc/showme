@@ -64,6 +64,26 @@ export default [
       "@typescript-eslint/no-unused-vars": ["error", { varsIgnorePattern: "^[A-Z_]" }],
     },
   },
+  // Scribbles lives in src/scribbles/, behind its index.ts. Pages import him
+  // from the folder ("../scribbles"), never a file inside it, so his look
+  // and moves can change there without touching the pages.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/scribbles/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(^|/)scribbles/.+",
+              message: 'Import Scribbles from the folder ("../scribbles"), not a file inside it.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Build scripts and the Vite config run in Node (not the browser), where
   // `process` exists
   {

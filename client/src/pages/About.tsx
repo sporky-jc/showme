@@ -1,7 +1,7 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router";
-import Scribbles from "../components/Scribbles";
+import Scribbles from "../scribbles";
 import PrivacyLink from "../components/PrivacyLink";
 import { useOpenLogin } from "../components/loginPopup";
 import { useFeature } from "../features";

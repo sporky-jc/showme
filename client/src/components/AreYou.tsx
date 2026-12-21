@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import Scribbles from "./Scribbles";
+import Scribbles from "../scribbles";
 
 // "Are you Mia?": drawn in place of the page for a student who may not be the
 // one at the screen (see gate.ts). It names only their first name. Nothing of

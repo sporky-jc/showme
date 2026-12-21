@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import FilmPlayer from "./FilmPlayer";
-import Scribbles from "./Scribbles";
+import Scribbles from "../scribbles";
 import type { Film } from "../films";
 import type { Practice, Refresher as RefresherWords } from "../refreshers";
 import { popUpKeys } from "./popUpKeys";
