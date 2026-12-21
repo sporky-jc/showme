@@ -420,6 +420,10 @@ describe("Write", () => {
     await user.click(screen.getByRole("button", { name: "Scribbles the pencil" }));
     expect(bubble()).toHaveTextContent(question);
     expect(bubble()).toHaveTextContent("Pick one thing and zoom in on it.");
+
+    // Pressing a sense button again asks its next question, without the tip
+    await user.click(screen.getByRole("button", { name: "Smell" }));
+    expect(bubble()).not.toHaveTextContent("Pick one thing and zoom in on it.");
   });
 
   it("shows the day's photo clear from the start: small by the Tell, and in its frame", async () => {

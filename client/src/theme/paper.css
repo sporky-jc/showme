@@ -1640,10 +1640,12 @@ summary,
   background: var(--paper-sky);
 }
 
+/* On a phone he stands at the top of the photo, so his bubble, growing
+   down, stays over the photo and clear of the Tell */
 .paper-today__scribbles {
   position: absolute;
   right: -10px;
-  top: 84px;
+  top: 20px;
   pointer-events: none;
   display: flex;
   flex-direction: row-reverse;
@@ -1671,9 +1673,10 @@ summary,
   margin: 0 0 4px;
 }
 
-/* Kept on the page so the first tip is read out, but not shown till then */
+/* Kept on the page (not hidden) so the first tip is read out; empty, it
+   takes no room */
 .paper-today__say:empty {
-  display: none;
+  margin: 0;
 }
 
 /* The bubble's point is on its right, at him */

@@ -377,6 +377,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const askAbout = (index: number) => {
     setSense((now) => ({ index, turn: now?.index === index ? now.turn + 1 : 0 }));
     setAsking(true);
+    // His question stands alone: no general tip under it
+    setPokeTip(null);
   };
 
   // Send the sentence to the server. The words stay in the box until it
