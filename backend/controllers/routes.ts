@@ -892,6 +892,9 @@ export const undoDecision = async (req: Request, res: Response) => {
         $set: { approved: false, toRedo: false },
         $unset: { tip: "", decidedAt: "", decidedBy: "", senseTags: "", taggedShow: "" },
         $addToSet: { undoneHashes: hashShow(stored.show) },
+        // A teacher's decision kept the mark it cleared: it's back, as it
+        // was (seenMark, models/sentences.ts)
+        $rename: { seenMark: "teacherMark" },
       }
     );
     if (matchedCount === 0) {

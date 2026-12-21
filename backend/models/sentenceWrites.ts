@@ -30,8 +30,9 @@ export const newWordsUpdate = (show: string, tell: string | undefined, now = new
   // ... and when a teacher decided it: it's waiting again
   // ... and its look: it waits to be approved again
   // ... and its sense highlights: found again once it's re-approved
-  // (who decided goes with it; the undo marks, undoneHashes, stay)
-  $unset: { tip: "", lastTriedAt: "", decidedAt: "", decidedBy: "", look: "", senseTags: "", taggedShow: "" },
+  // (who decided goes with it, and the mark the decision kept; the undo
+  // marks, undoneHashes, stay)
+  $unset: { tip: "", lastTriedAt: "", decidedAt: "", decidedBy: "", seenMark: "", look: "", senseTags: "", taggedShow: "" },
 });
 
 export type Decision = "approve" | "redo";
@@ -62,8 +63,9 @@ export const saveDecision = async (
   // (teacherMark, models/sentences.ts). Scribbles' never does.
   const cleared = {
     ...(status === "redo" && !tip ? { tip: "" } : {}),
-    ...(by === "teacher" ? { teacherMark: "" } : {}),
   };
+  // ... and keeps it, so an undo can put it back (seenMark, models/sentences.ts)
+  const keep = by === "teacher" ? { $rename: { teacherMark: "seenMark" } } : {};
   // look: Scribbles decided a worry the hosted model cleared, so the
   // sentence is marked for the teacher's "have a look" list, in this same
   // write (reviewer/apply.ts). Only Scribbles sets it, and never over a
@@ -89,6 +91,7 @@ export const saveDecision = async (
           ? { ...set({ approved: false, toRedo: true, tip, decidedAt: now, decidedBy: by }), $inc: { redoCount: 1 } }
           : { ...set({ approved: false, toRedo: true, decidedAt: now, decidedBy: by }), $inc: { redoCount: 1 } }),
       ...markWords,
+      ...keep,
       ...(Object.keys(cleared).length > 0 ? { $unset: cleared } : {}),
     }
   );
