@@ -1,27 +1,44 @@
 // Reactions that help a kid keep writing. Each plays once (data-act =
 // "name:count"); "sleep" and "typing" are states (data-state).
 import * as THREE from 'three';
+import type { Scribbles3D } from './model';
 
-export const DUR = {
+// The pose a frame builds up: each running reaction adds to it
+export type Pose = {
+  px: number; py: number; pz: number; rx: number; ry: number; rz: number; sq: number;
+  aZ: number[]; aX: number[]; eyeS: number; eyesShut: boolean; look: number[] | null; noSway: boolean;
+};
+export type Act = { name: string; t0: number; dur: number; face?: boolean | 'done'; slap?: number };
+export type Fx = {
+  wisps: THREE.Group; arcs: THREE.Group; mag: THREE.Group; bulb: THREE.Group; bulbMat: THREE.MeshPhysicalMaterial;
+  zzz: THREE.Group; ask: THREE.Group; plane: THREE.Mesh; confetti: THREE.Group; shavings: THREE.Group;
+  crumbs: THREE.Group; trailCurve: THREE.CatmullRomCurve3; trail: PhysMesh; trailCount: number;
+  burst: THREE.Group; burstMat: THREE.MeshPhysicalMaterial; stickers: THREE.Group;
+};
+type PhysMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
+// A part of an effect, which is always a mesh with its own material
+const mesh = (o: THREE.Object3D) => o as PhysMesh;
+
+export const DUR: Record<string, number> = {
   smell: 2.0, hear: 2.0, see: 2.0, taste: 1.8, feel: 1.8, shrug: 2.2, idea: 2.6,
   scribble: 3.0, plane: 2.0, cheer: 2.6, dance: 2.8, sharpen: 2.4, erase: 3.0,
   highfive: 3.2, wake: 2.4, nod: 0.35,
 };
-export const SENSE_COLORS = { see: 0xffc93c, hear: 0x7fd3ff, feel: 0xff9fb0, smell: 0x6fe0d3, taste: 0xffb36b };
+export const SENSE_COLORS: Record<string, number> = { see: 0xffc93c, hear: 0x7fd3ff, feel: 0xff9fb0, smell: 0x6fe0d3, taste: 0xffb36b };
 const PALETTE = [0xffc93c, 0x7fd3ff, 0xff9fb0, 0x6fe0d3, 0xffb36b, 0x7a5cff, 0xff6b5b];
-const clamp = (x) => Math.max(0, Math.min(1, x));
-const bell = (k) => Math.sin(clamp(k) * Math.PI);
-const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const clamp = (x: number) => Math.max(0, Math.min(1, x));
+const bell = (k: number) => Math.sin(clamp(k) * Math.PI);
+const ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
 // Up in the first part, held, down in the last part
-const env = (k, a = 0.2, b = 0.8) => (k < a ? ease(k / a) : k > b ? ease((1 - k) / (1 - b)) : 1);
-const elastic = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1);
+const env = (k: number, a = 0.2, b = 0.8) => (k < a ? ease(k / a) : k > b ? ease((1 - k) / (1 - b)) : 1);
+const elastic = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1);
 
-function phys(o) { return new THREE.MeshPhysicalMaterial(o); }
+function phys(o: THREE.MeshPhysicalMaterialParameters) { return new THREE.MeshPhysicalMaterial(o); }
 
-function stickerTexture(sense) {
+function stickerTexture(sense: string) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   const col = '#' + SENSE_COLORS[sense].toString(16).padStart(6, '0');
   g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.fill();
   g.fillStyle = col; g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.fill();
@@ -48,8 +65,9 @@ function stickerTexture(sense) {
   return t;
 }
 
-export function buildFx(self) {
-  const fx = (self.fx = {});
+export function buildFx(self: Scribbles3D) {
+  const fx = {} as Fx;
+  self.fx = fx;
   const body = self.body, root = self.root, rig = self.rig;
   // Smell: scent puffs drifting toward his face
   fx.wisps = new THREE.Group();
@@ -95,8 +113,8 @@ export function buildFx(self) {
   fx.zzz = new THREE.Group();
   const zMat = phys({ color: 0x7a5cff, roughness: 0.25, clearcoat: 1, transparent: true });
   for (let i = 0; i < 3; i++) {
-    const p = new THREE.CurvePath();
-    const v = (x, y) => new THREE.Vector3(x, y, 0);
+    const p = new THREE.CurvePath<THREE.Vector3>();
+    const v = (x: number, y: number) => new THREE.Vector3(x, y, 0);
     p.add(new THREE.LineCurve3(v(-0.1, 0.1), v(0.1, 0.1)));
     p.add(new THREE.LineCurve3(v(0.1, 0.1), v(-0.1, -0.1)));
     p.add(new THREE.LineCurve3(v(-0.1, -0.1), v(0.1, -0.1)));
@@ -150,8 +168,8 @@ export function buildFx(self) {
   const pts = [];
   for (let i = 0; i <= 60; i++) { const x = 0.05 + (i / 60) * 1.15; pts.push(new THREE.Vector3(x, 0.02, 0.6 + Math.sin(x * 11) * 0.12)); }
   fx.trailCurve = new THREE.CatmullRomCurve3(pts);
-  fx.trail = new THREE.Mesh(new THREE.TubeGeometry(fx.trailCurve, 120, 0.028, 8), phys({ color: 0x20304a, roughness: 0.4, transparent: true }));
-  fx.trailCount = fx.trail.geometry.index.count;
+  fx.trail = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>(new THREE.TubeGeometry(fx.trailCurve, 120, 0.028, 8), phys({ color: 0x20304a, roughness: 0.4, transparent: true }));
+  fx.trailCount = fx.trail.geometry.index!.count;
   root.add(fx.trail);
   // Burst of stars, in a sense's color
   fx.burst = new THREE.Group();
@@ -159,7 +177,7 @@ export function buildFx(self) {
   fx.burstMat = burstMat;
   for (let i = 0; i < 8; i++) {
     const s = new THREE.Shape();
-    for (let k = 0; k < 10; k++) { const rad = k % 2 ? 0.045 : 0.11, a = (k / 10) * Math.PI * 2; k ? s.lineTo(Math.sin(a) * rad, Math.cos(a) * rad) : s.moveTo(0, rad); }
+    for (let k = 0; k < 10; k++) { const rad = k % 2 ? 0.045 : 0.11, a = (k / 10) * Math.PI * 2; if (k) s.lineTo(Math.sin(a) * rad, Math.cos(a) * rad); else s.moveTo(0, rad); }
     const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2 }), burstMat);
     const a = (i / 8) * Math.PI * 2;
     m.userData.dir = new THREE.Vector3(Math.cos(a), Math.sin(a) * 0.8 + 0.2, 0.3).normalize();
@@ -172,7 +190,7 @@ export function buildFx(self) {
   hideFx(self);
 }
 
-export function hideFx(self) {
+export function hideFx(self: Scribbles3D) {
   const f = self.fx;
   [f.wisps, f.arcs, f.mag, f.bulb, f.ask, f.zzz, f.plane, f.confetti, f.shavings, f.crumbs, f.trail, f.burst].forEach((g) => { g.visible = false; });
 }
@@ -180,7 +198,7 @@ export function hideFx(self) {
 const SLOTS = [
   { ang: 0, y: 0.6 }, { ang: -60, y: 0.48 }, { ang: 60, y: 0.48 }, { ang: 0, y: 0.26 }, { ang: 60, y: 0.16 },
 ];
-export function setStickers(self, list, t) {
+export function setStickers(self: Scribbles3D, list: string[], t: number) {
   const have = new Set(self.fx.stickers.children.map((m) => m.userData.sense));
   self.fx.stickers.clear();
   const A = self.A + 0.035;
@@ -195,7 +213,7 @@ export function setStickers(self, list, t) {
   });
 }
 
-function burst(f, color, k) {
+function burst(f: Fx, color: number, k: number) {
   f.burst.visible = k > 0 && k < 1;
   if (!f.burst.visible) return;
   f.burstMat.color.setHex(color);
@@ -207,7 +225,7 @@ function burst(f, color, k) {
 }
 
 // Adds each running reaction to the pose P. Returns nothing; ends finished ones.
-export function applyActs(self, t, P) {
+export function applyActs(self: Scribbles3D, t: number, P: Pose) {
   const f = self.fx, s = self.state;
   hideFx(self);
   // Stickers pop on when earned
@@ -219,7 +237,7 @@ export function applyActs(self, t, P) {
       const k = ((t * 0.35 + i / 3) % 1);
       z.position.set(0.45 + k * 0.55, 2.75 + k * 0.9, 0.2);
       z.scale.setScalar(0.6 + k * 0.9);
-      z.material.opacity = Math.sin(k * Math.PI);
+      mesh(z).material.opacity = Math.sin(k * Math.PI);
     });
   }
   if (s.st === 'typing') {
@@ -238,7 +256,7 @@ export function applyActs(self, t, P) {
         f.wisps.children.forEach((m, i) => {
           const q = clamp(k * 1.5 - i * 0.08);
           m.position.set(-1.25 + q * 1.15, 0.75 + q * 0.6 + Math.sin(q * 9 + i) * 0.06, 0.75 - q * 0.1);
-          m.material.opacity = bell(q);
+          mesh(m).material.opacity = bell(q);
         });
         burst(f, SENSE_COLORS.smell, (k - 0.55) / 0.45);
         break;
@@ -249,7 +267,7 @@ export function applyActs(self, t, P) {
         f.arcs.children.forEach((m, i) => {
           const q = ((k * 2.2 + i * 0.33) % 1);
           m.scale.setScalar(0.6 + q * 0.8);
-          m.material.opacity = bell(q) * e;
+          mesh(m).material.opacity = bell(q) * e;
         });
         break;
       }

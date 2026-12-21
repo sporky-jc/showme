@@ -7,7 +7,11 @@
 // few times, then he holds still; he stands still for anyone whose device
 // asks for less motion. He can hold something for the job on each page, and
 // react once to something the student just did (see ScribblesReaction).
-import { useState, type CSSProperties } from "react";
+// Where a page asks for it (`live`), he is the 3D model itself, moving on a
+// canvas (ScribblesLive.tsx), unless the device asks for less motion or
+// can't draw him: then he is the picture.
+import { useEffect, useState, type CSSProperties } from "react";
+import ScribblesLive from "./ScribblesLive";
 import "./scribbles.css";
 
 export type ScribblesMood = "idle" | "happy" | "thinking" | "worried";
@@ -33,6 +37,9 @@ const REACTION_CLASS = {
   cheer: " scribbles--cheer",
 } as const;
 
+// The live view moves by itself, so the picture's CSS moods are off for it
+const LIVE_CLASS = " scribbles--live";
+
 // The animation of each reaction: when it ends, the reaction is over
 const REACTION_END = ["scribbles-gotit", "scribbles-cheer"];
 
@@ -40,12 +47,31 @@ const REACTION_END = ["scribbles-gotit", "scribbles-cheer"];
 const WIDE = 210;
 const TALL = 273;
 
+const LESS_MOTION = "(prefers-reduced-motion: reduce)";
+// Whether he may move, following the device's setting as it changes. A
+// browser that can't say counts as asking for less.
+function useMotionAllowed() {
+  const [allowed, setAllowed] = useState(() => !!window.matchMedia && !window.matchMedia(LESS_MOTION).matches);
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const query = window.matchMedia(LESS_MOTION);
+    const update = () => setAllowed(!query.matches);
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+  return allowed;
+}
+
+// The 3D model needs WebGL 2
+const canDraw3D = () => typeof WebGL2RenderingContext !== "undefined";
+
 function Scribbles({
   mood = "idle",
   prop = "none",
   size = 120,
   decorative = false,
   reaction,
+  live = false,
 }: {
   mood?: ScribblesMood;
   prop?: ScribblesProp;
@@ -57,13 +83,31 @@ function Scribbles({
   // Plays once when he first appears. To play it again, draw a new
   // Scribbles (a new `key`).
   reaction?: ScribblesReaction;
+  // Be the live 3D model where the device allows it (pages where students
+  // spend time with him: at most two on a page)
+  live?: boolean;
 }) {
   const [playing, setPlaying] = useState(reaction);
+  const motionAllowed = useMotionAllowed();
+  const [failed, setFailed] = useState(false);
+  const showLive = live && motionAllowed && !failed && canDraw3D();
   const label = decorative ? {} : { role: "img", "aria-label": "Scribbles the pencil" };
   const file = `${import.meta.env.BASE_URL}scribbles/${mood}-${prop}`;
+  const height = Math.round((size * TALL) / WIDE);
+  const picture = (
+    <img
+      src={`${file}@1x.webp`}
+      srcSet={`${file}@2x.webp 2x`}
+      alt=""
+      width={size}
+      height={height}
+      draggable={false}
+      data-held={prop === "none" ? undefined : prop}
+    />
+  );
   return (
     <span
-      className={MOOD_CLASS[mood] + (playing ? REACTION_CLASS[playing] : "")}
+      className={MOOD_CLASS[mood] + (showLive ? LIVE_CLASS : "") + (playing ? REACTION_CLASS[playing] : "")}
       data-mood={mood}
       // His size, unless the page's own CSS sets a width for him
       style={{ "--scribbles-size": `${size}px` } as CSSProperties}
@@ -74,15 +118,11 @@ function Scribbles({
       {...label}
     >
       <span className="scribbles__body">
-        <img
-          src={`${file}@1x.webp`}
-          srcSet={`${file}@2x.webp 2x`}
-          alt=""
-          width={size}
-          height={Math.round((size * TALL) / WIDE)}
-          draggable={false}
-          data-held={prop === "none" ? undefined : prop}
-        />
+        {showLive ? (
+          <ScribblesLive mood={mood} prop={prop} width={size} height={height} picture={picture} onFail={() => setFailed(true)} />
+        ) : (
+          picture
+        )}
       </span>
       {playing === "cheer" && (
         <svg className="scribbles__sparks" viewBox={`0 0 ${WIDE} ${TALL}`} aria-hidden="true" data-sparks>

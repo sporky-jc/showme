@@ -25,7 +25,7 @@
     "erasableSyntaxOnly": true
   },
   "include": ["vite.config.ts", "scripts"],
-  // The 3D Scribbles model is browser code, and half of scribbles-stills.mjs
-  // runs inside a browser page, so Node's checks don't fit them
-  "exclude": ["scripts/scribbles3d", "scripts/scribbles-stills.mjs"]
+  // Half of scribbles-stills.mjs runs inside a browser page, so Node's checks
+  // don't fit it (the 3D model itself is checked with src/)
+  "exclude": ["scripts/scribbles-stills.mjs"]
 }

@@ -87,6 +87,18 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   dev dependency for now (step 3 moves it). Nothing in the app uses them
   yet.
 
+- Dec 21: step 2 (picture Scribbles) merged as PR #535. The owner said
+  "Start step 3". Step 3 built: the model is TypeScript in
+  `client/src/scribbles/model/`, `ScribblesLive.tsx` loads it with
+  `import()` and shows his picture until it's ready (the canvas waits
+  unseen at its real size behind it). `live` on Today, Welcome and Write
+  (coach and sent screen, never both at once). `three` is a real
+  dependency, in its own file (140 KB zipped) that only a live page loads;
+  the build stops if a plain import ever pulls it in. Looked at in
+  Chromium: Today, Welcome, Write and the sent screen at 1200 and 375
+  wide; he stops drawing once settled (0 frames); reduced motion and a
+  lost GPU context both give the picture.
+
 ## Rules from Audit B, round 3
 
 - **One voice on Write:** the coach bubble (`Write.tsx`) is the only live

@@ -152,6 +152,7 @@ function Today() {
             prop={fresh.size > 0 ? "check" : checking ? "note" : "none"}
             reaction={fresh.size > 0 ? "cheer" : undefined}
             size={120}
+            live
           />
         </div>
       </div>
