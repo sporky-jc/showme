@@ -1649,7 +1649,7 @@ summary,
    page's flow: however big the text, they push things down, never cover
    them */
 .paper-today__scribbles {
-  margin-top: 10px;
+  margin-top: 18px; /* clear of the card's tilted backing */
   pointer-events: none;
   display: flex;
   flex-direction: row-reverse;
