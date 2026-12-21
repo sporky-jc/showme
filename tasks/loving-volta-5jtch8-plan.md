@@ -568,8 +568,11 @@ typed. No word list can fix that: the harm isn't there yet. The choices:
   the playful moves wait for a teacher's yes (Today, step 6). Safest, and
   much quieter.
 - **C: as planned (moves on each word).** Not recommended.
-Until the owner picks, nothing is built. A and B are both stricter than the
-owner's Dec 21 pick, so either fits the standing permission.
+**The owner picked A, Dec 21 (in the chat): "End of each sentence".** Built
+that way: `pickMove` needs the text to end a sentence, and the hook waits
+2 s after the last key. The word-by-word test over the held-out set finds
+one early move, after a whole happy sentence ("yummy pizza nite!!"), which
+A allows.
 
 **For the owner**:
 - A playful move that played before a hard word was typed can't be taken
