@@ -151,4 +151,22 @@ describe("Scribbles live", () => {
     expect(canvas(container)).not.toBeInTheDocument();
     expect(model.made).toHaveLength(0);
   });
+
+  it("hands his moves to the model, and keeps his eyes still while he has them", async () => {
+    const moves = { act: "taste:1", state: "typing", key: 3 };
+    const { container, rerender } = render(<Scribbles live size={110} moves={moves} />);
+    await waitFor(() => expect(model.made).toHaveLength(1));
+    const el = canvas(container)!;
+    expect(el.dataset).toMatchObject({ act: "taste:1", state: "typing", key: "3", follow: "0" });
+    rerender(<Scribbles live size={110} />);
+    expect(el.dataset.act).toBeUndefined();
+    expect(el.dataset.follow).toBeUndefined();
+  });
+
+  it("plays no moves on his picture", () => {
+    lessMotion = true;
+    const { container } = render(<Scribbles live size={110} moves={{ act: "taste:1", state: "", key: 0 }} />);
+    expect(canvas(container)).toBeNull();
+    expect(root(container).querySelector("[data-act]")).toBeNull();
+  });
 });

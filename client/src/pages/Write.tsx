@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
-import Scribbles, { SHOW_TIPS } from "../scribbles";
+import Scribbles, { SHOW_TIPS, useScribblesCoach, type ScribblesMood, type ScribblesProp } from "../scribbles";
 import PageLoading from "../components/PageLoading";
 import SignInPrompt from "../components/SignInPrompt";
 import { useStudentData } from "../components/useStudentData";
@@ -665,12 +665,13 @@ function WriteSentence({ id }: { id: string | undefined }) {
               </div>
             </div>
             <div className="paper-write__talk">
-              <Scribbles
+              <MovingScribbles
+                text={text}
+                tellWord={tellWord}
+                typed={typed !== null}
+                ideasOpen={ideasOpen}
                 mood={coach.mood}
                 prop={coach.prop}
-                size={110}
-                live
-                decorative
                 onPoke={() => setPokeTip((n) => (n === null ? 0 : (n + 1) % SHOW_TIPS.length))}
                 hintId="write-poke"
               />
@@ -748,6 +749,31 @@ function WriteSentence({ id }: { id: string | undefined }) {
 // another.
 // The same goes for each student: if the login runs out and someone else
 // signs in here (a shared tablet), they don't get the last student's words.
+// Scribbles beside the sentence, moving as the student writes (silent: the
+// coach's bubble does the talking; scribbles/moves.ts has the safety rules)
+function MovingScribbles({
+  text,
+  tellWord,
+  typed,
+  ideasOpen,
+  mood,
+  prop,
+  onPoke,
+  hintId,
+}: {
+  text: string;
+  tellWord: string | null;
+  typed: boolean;
+  ideasOpen: boolean;
+  mood: ScribblesMood;
+  prop: ScribblesProp;
+  onPoke: () => void;
+  hintId: string;
+}) {
+  const moves = useScribblesCoach({ text, tellWord, typed, ideasOpen });
+  return <Scribbles mood={mood} prop={prop} size={110} live decorative moves={moves} onPoke={onPoke} hintId={hintId} />;
+}
+
 function Write() {
   const { id } = useParams();
   const who = useSelector((state: RootState) => state.user.id);

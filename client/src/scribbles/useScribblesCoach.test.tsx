@@ -1,0 +1,111 @@
+// The hook that picks Scribbles' moves as a student writes (moves.ts has the
+// rules; here: the timing, the nod per word, and a loaded sentence)
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { BULB_PAUSE, PAUSE, useScribblesCoach } from "./useScribblesCoach";
+
+type Props = { text: string; tellWord: string | null; typed: boolean; ideasOpen: boolean };
+const start = (props: Partial<Props> = {}) =>
+  renderHook((p: Props) => useScribblesCoach(p), {
+    initialProps: { text: "", tellWord: null, typed: false, ideasOpen: false, ...props },
+  });
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+describe("useScribblesCoach", () => {
+  it("nods once for each finished word, not for each key or a deleted word", () => {
+    const hook = start();
+    const type = (text: string) => hook.rerender({ text, tellWord: null, typed: true, ideasOpen: false });
+    type("T");
+    type("Th");
+    type("The");
+    expect(hook.result.current.key).toBe(0);
+    type("The ");
+    expect(hook.result.current.key).toBe(1);
+    type("The s");
+    type("The snow ");
+    expect(hook.result.current.key).toBe(2);
+    type("The ");
+    expect(hook.result.current.key).toBe(2);
+  });
+
+  it("looks down while typing, then stops", () => {
+    const hook = start();
+    hook.rerender({ text: "The", tellWord: null, typed: true, ideasOpen: false });
+    expect(hook.result.current.state).toBe("typing");
+    wait(PAUSE);
+    expect(hook.result.current.state).toBe("");
+  });
+
+  it("plays a move only once the sentence ends and the typing pauses", () => {
+    const hook = start();
+    const type = (text: string) => hook.rerender({ text, tellWord: null, typed: true, ideasOpen: false });
+    type("The cocoa was yummy");
+    wait(PAUSE);
+    expect(hook.result.current.act).toBe("");
+    type("The cocoa was yummy.");
+    wait(PAUSE - 1);
+    expect(hook.result.current.act).toBe("");
+    wait(1);
+    expect(hook.result.current.act).toBe("taste:1");
+  });
+
+  it("plays nothing on a calm sentence", () => {
+    const hook = start();
+    hook.rerender({ text: "My dad hit me and the cocoa was yummy.", tellWord: null, typed: true, ideasOpen: false });
+    wait(BULB_PAUSE);
+    expect(hook.result.current.act).toBe("");
+  });
+
+  it("drops a move that comes within 3 s of the last, and doesn't save it", () => {
+    const hook = start();
+    const type = (text: string) => hook.rerender({ text, tellWord: null, typed: true, ideasOpen: false });
+    type("The cocoa was yummy.");
+    wait(PAUSE);
+    expect(hook.result.current.act).toBe("taste:1");
+    type("The cocoa was yummy. Bees buzzed.");
+    wait(PAUSE);
+    // 2 s after the last: dropped
+    expect(hook.result.current.act).toBe("taste:1");
+    // ... and never played later (only the light bulb comes, for the pause)
+    wait(10_000);
+    expect(hook.result.current.act).not.toMatch(/^hear/);
+  });
+
+  it("plays nothing for a loaded sentence, even on the first key after it", () => {
+    const loaded = "The snow sparkled on every branch of the tall tree in the park.";
+    const hook = start({ text: loaded });
+    wait(BULB_PAUSE);
+    expect(hook.result.current.act).toBe("");
+    hook.rerender({ text: loaded + " ", tellWord: null, typed: true, ideasOpen: false });
+    wait(PAUSE);
+    expect(hook.result.current.act).toBe("");
+    expect(hook.result.current.key).toBe(0);
+  });
+
+  it("shows a light bulb after a long pause on a short finished sentence", () => {
+    const hook = start();
+    hook.rerender({ text: "Bees buzzed.", tellWord: null, typed: true, ideasOpen: false });
+    wait(PAUSE);
+    expect(hook.result.current.act).toBe("hear:1");
+    wait(BULB_PAUSE - PAUSE);
+    expect(hook.result.current.act).toBe("idea:2");
+  });
+
+  it("scribbles when Need an idea opens, on a finished sentence that isn't calm", () => {
+    const hook = start();
+    hook.rerender({ text: "Bees buzzed.", tellWord: null, typed: true, ideasOpen: false });
+    wait(PAUSE + 3000);
+    hook.rerender({ text: "Bees buzzed.", tellWord: null, typed: true, ideasOpen: true });
+    expect(hook.result.current.act).toBe("scribble:2");
+  });
+
+  it("doesn't scribble on an empty box", () => {
+    const hook = start();
+    hook.rerender({ text: "", tellWord: null, typed: false, ideasOpen: true });
+    expect(hook.result.current.act).toBe("");
+  });
+});

@@ -4,3 +4,5 @@
 export { default } from "./Scribbles";
 export type { ScribblesMood, ScribblesProp, ScribblesReaction } from "./Scribbles";
 export { ABOUT_LINES, FRAME_LINES, GALLERY_LINES, SHOW_TIPS, WELCOME_LINES } from "./tips";
+export { useScribblesCoach } from "./useScribblesCoach";
+export type { ScribblesMoves } from "./useScribblesCoach";

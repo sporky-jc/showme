@@ -6,6 +6,7 @@
 // onFail, and Scribbles goes back to the picture for good.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ScribblesMood, ScribblesProp } from "./Scribbles";
+import type { ScribblesMoves } from "./useScribblesCoach";
 
 function ScribblesLive({
   mood,
@@ -13,6 +14,7 @@ function ScribblesLive({
   width,
   height,
   picture,
+  moves,
   onFail,
 }: {
   mood: ScribblesMood;
@@ -21,6 +23,9 @@ function ScribblesLive({
   height: number;
   // His picture, shown until the model is ready
   picture: ReactNode;
+  // What to play (data-act, data-state, data-key: model/model.ts); with
+  // moves his eyes don't follow the pointer
+  moves?: ScribblesMoves;
   onFail: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -65,6 +70,10 @@ function ScribblesLive({
         data-mood={mood}
         data-prop={prop}
         data-held={prop === "none" ? undefined : prop}
+        data-act={moves?.act || undefined}
+        data-state={moves?.state || undefined}
+        data-key={moves ? moves.key : undefined}
+        data-follow={moves ? "0" : undefined}
         // Until he's ready, his canvas waits unseen behind the picture, at
         // its real size and place, so the model starts at the right size and
         // knows he's on the screen

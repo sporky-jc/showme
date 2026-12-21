@@ -11,6 +11,14 @@ import { setupInterceptors } from "../api/interceptors";
 import type { Outcome } from "../test/testUtils";
 import type { Sentence, Technique, TellSentence } from "../api/types";
 
+// Scribbles' 3D model can't draw in jsdom: a stand-in, used only by tests
+// that let the page draw him live (WebGL2RenderingContext stubbed)
+vi.mock("../scribbles/model/model", () => ({
+  Scribbles3D: class {
+    dispose() {}
+  },
+}));
+
 // The Write page: today's Tell sentence, a box to show it in, Scribbles'
 // questions for each sense, and what happens once it's sent. With a
 // sentence's id in the address, that sentence is edited.
@@ -253,6 +261,43 @@ describe("Write", () => {
     expect(count()).toHaveTextContent("9 words · Nice and vivid!");
     expect(count()).not.toHaveTextContent("left");
   });
+
+  it("moves Scribbles once a happy sentence ends, silently, and never on a hard one", async () => {
+    vi.stubGlobal("WebGL2RenderingContext", class {});
+    // A device that allows motion
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      media,
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      const user = userEvent.setup();
+      renderWrite();
+      const canvas = () => document.querySelector<HTMLCanvasElement>(".scribbles canvas")!;
+      await user.type(await box(), "The cocoa was yummy");
+      await waitFor(() => expect(canvas()).toBeInTheDocument());
+      // His eyes stay on the page, and he nods for each finished word
+      expect(canvas().dataset.follow).toBe("0");
+      expect(canvas().dataset.key).toBe("3");
+      const words = bubble().textContent;
+      // Not before the sentence ends
+      await new Promise((done) => setTimeout(done, 2100));
+      expect(canvas().dataset.act).toBeUndefined();
+      await user.type(await box(), ".");
+      await waitFor(() => expect(canvas().dataset.act).toBe("taste:1"), { timeout: 3000 });
+      // The bubble says what it said: the move is silent
+      expect(bubble().textContent).toBe(words);
+
+      // A hard word: nothing more plays
+      await user.clear(await box());
+      await user.type(await box(), "My dad hit me and the bees buzzed.");
+      await new Promise((done) => setTimeout(done, 3200));
+      expect(canvas().dataset.act).toBe("taste:1");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 15_000);
 
   // The server refuses anything longer than 600 characters
   it("stops at 600 characters, and says how many are left near the end", async () => {

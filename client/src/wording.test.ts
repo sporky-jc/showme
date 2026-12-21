@@ -53,8 +53,9 @@ const withoutComments = (code: string) =>
   code.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 // Sense words are what kids write, and a kid may spell them either way
-// ("grey" counts as a See word): those lists aren't the site's own words
-const KIDS_WORDS = /\/(senses|senseWordsAdded)\.ts$/;
+// ("grey" counts as a See word), and Scribbles' moves read a kid's "mum" as
+// "mom": those lists aren't the site's own words
+const KIDS_WORDS = /\/(senses|senseWordsAdded|scribbles\/moves)\.ts$/;
 
 describe("the site's wording", () => {
   it("finds the app's files to check", () => {

@@ -13,6 +13,7 @@
 // for a tip (`onPoke`), he is a real button that nods once per press.
 import { useEffect, useState, type CSSProperties } from "react";
 import ScribblesLive from "./ScribblesLive";
+import type { ScribblesMoves } from "./useScribblesCoach";
 import "./scribbles.css";
 
 export type ScribblesMood = "idle" | "happy" | "thinking" | "worried";
@@ -79,6 +80,7 @@ function Scribbles({
   live = false,
   onPoke,
   hintId,
+  moves,
 }: {
   mood?: ScribblesMood;
   prop?: ScribblesProp;
@@ -99,6 +101,9 @@ function Scribbles({
   onPoke?: () => void;
   // The id of the words on the page that say what pressing him does
   hintId?: string;
+  // Moves for his live view, from useScribblesCoach (the Write page). Only
+  // the live view plays them; his picture stays as it is.
+  moves?: ScribblesMoves;
 }) {
   const [playing, setPlaying] = useState(reaction);
   const motionAllowed = useMotionAllowed();
@@ -145,7 +150,15 @@ function Scribbles({
     >
       <span className="scribbles__body">
         {showLive ? (
-          <ScribblesLive mood={mood} prop={prop} width={size} height={height} picture={picture} onFail={() => setFailed(true)} />
+          <ScribblesLive
+            mood={mood}
+            prop={prop}
+            width={size}
+            height={height}
+            picture={picture}
+            moves={moves}
+            onFail={() => setFailed(true)}
+          />
         ) : (
           picture
         )}
