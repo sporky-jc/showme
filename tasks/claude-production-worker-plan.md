@@ -120,6 +120,7 @@ says `started`, then `version-match`; after a promote it says
   Ollama, so production's safety reading must not trust them blindly. Pin
   the models' digests for production (claim nothing if they differ), or give
   production its own Ollama that staging can't reach.
+- Staging's key files owned by root, as production's are (Audit C2, older).
 - More systemd hardening for both units (security nit N3: `ProtectProc`,
   `RestrictAddressFamilies` and the like), tried on the VM first.
 - The watch alarm's text names the staging worker's log
@@ -129,6 +130,7 @@ says `started`, then `version-match`; after a promote it says
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| C2 | Same agent as C1 | 0 / 3 / 1 | All fixes sound, must-not-change holds. Taken: a version check at the start of each pass too, so a stale worker asks Ollama nothing; a clearer address message. Not taken: a test that starts `main.mjs` (tried by hand). Older: staging's key files are owned by its own user; a later small change can use production's root-owned setup. |
 | Security | security-auditor | 1 / 4 / 2 | S1 (shared Ollama): moved to 8b, before Scribbles is on in production, when production's worker first has work. Taken: key never readable by others during setup (N1); root owns the settings (N2); production host check (N4); stricter address check (O1); no redirects with the key (O2). N3 hardening noted for later. |
 | C1 | Fresh agent, high | 1 / 4 / 0 | I1: the check ran once a pass, not before each batch; now before each ask for work, with a mid-pass promote test (fails on the first build). Nits taken: pull staging before copying its unit, what the checks should show (N1); wait and `sudo` for the log (N2); Done column (N3). N4 (a test that starts `main.mjs`): tried by hand instead. |
 | A2 | Same agent | 1 / 1 / 0 | Split sound; 1, 2, 3, 7, 8 fixed. R2-1: a missing path in `InaccessiblePaths` stops a unit from starting; fixed with `-` in both units and an `is-active` check. N1: leftover production work; the premise is stated and the README checks for 0 waiting before turning it on. Audit C checks both. |

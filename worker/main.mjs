@@ -24,7 +24,7 @@ const backend = need("BACKEND_URL");
 const backendUrl = URL.canParse(backend) ? new URL(backend) : null;
 const local = backendUrl?.protocol === "http:" && ["localhost", "127.0.0.1"].includes(backendUrl.hostname);
 if (!backendUrl || (backendUrl.protocol !== "https:" && !local)) {
-  console.error("BACKEND_URL must start with https:// (the key must never travel unencrypted).");
+  console.error("BACKEND_URL must start with https:// (plain http only to localhost): the key must never travel unencrypted.");
   process.exit(1);
 }
 

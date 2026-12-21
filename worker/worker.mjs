@@ -320,8 +320,10 @@ export const createWorker = ({ backend, key, name, ollama, models, timeouts = {}
   };
 
   // One pass over every reader; how many sentences got answers. Nothing is
-  // claimed when the version doesn't match (checked before each batch)
+  // claimed when the version doesn't match (checked first, so a stale
+  // worker doesn't ask Ollama for anything, and again before each batch)
   const runOnce = async (shouldStop = () => false) => {
+    if (!(await sameVersion())) return 0;
     let done = 0;
     for (const reader of READERS) {
       if (shouldStop()) break;
