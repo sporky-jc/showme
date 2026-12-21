@@ -88,13 +88,18 @@ function hexShape(r, rc) {
   return s;
 }
 
+// Arm rig: shoulder -> upper arm -> elbow -> forearm -> hand.
+// Each pose is [left, right], each {a: out/up, f: forward, e: elbow bend}.
+const L1 = 0.29, L2 = 0.26, AR = 0.062;
+const IDLE = { a: 0.55, f: 0.2, e: 0.45 };
 const ARMS = {
-  idle: [[0.18, -0.12, 0.04], [0.3, -0.44, 0.1]],
-  happy: [[0.28, 0.3, 0.05], [0.32, 0.72, 0.1]],
-  thinking: [[0.1, -0.3, 0.3], [-0.3, 0.02, 0.62]],
-  worried: [[0.06, -0.3, 0.3], [-0.36, -0.38, 0.6]],
-  hold: [[0.24, -0.2, 0.28], [0.2, -0.02, 0.62]],
+  idle: [IDLE, IDLE],
+  happy: [{ a: 2.25, f: 0.15, e: 0.55 }, { a: 2.25, f: 0.15, e: 0.55 }],
+  thinking: [{ a: -0.35, f: 1.05, e: 1.75 }, IDLE],
+  worried: [{ a: -0.2, f: 0.75, e: 1.05 }, { a: -0.2, f: 0.75, e: 1.05 }],
+  hold: { a: 0.15, f: 0.95, e: 1.15 },
 };
+const SPRING_K = 170, SPRING_C = 2 * 0.6 * Math.sqrt(SPRING_K);
 
 class Scribbles3D {
   constructor(canvas) {
@@ -301,23 +306,75 @@ class Scribbles3D {
   }
 
   setArms(mood, prop) {
-    this.arms.forEach((a) => {
-      if (a.mesh) a.group.remove(a.mesh);
-      let pose = ARMS[mood] || ARMS.idle;
+    const poses = ARMS[mood] || ARMS.idle;
+    this.arms.forEach((a, i) => {
+      if (!a.shoulder) {
+        const cap = (len) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(AR, len, 8, 14), this.hand); m.position.y = -len / 2; return m; };
+        a.shoulder = new THREE.Group();
+        a.shoulder.add(cap(L1));
+        a.elbow = new THREE.Group();
+        a.elbow.position.y = -L1;
+        a.elbow.add(cap(L2));
+        a.handMesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), this.hand);
+        a.handMesh.position.y = -L2 - 0.03;
+        a.elbow.add(a.handMesh);
+        a.shoulder.add(a.elbow);
+        a.group.add(a.shoulder);
+        a.j = null; // spring state, set on the first frame
+      }
+      let pose = poses[i];
       if (a.side === 1 && prop !== 'none' && mood !== 'happy') pose = ARMS.hold;
-      if (a.side === 1 && mood === 'thinking' && prop === 'none') pose = ARMS.idle;
-      const pts = [new THREE.Vector3(0, 0, 0), ...pose.map(([x, y, z]) => new THREE.Vector3(x * a.side, y, z))];
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const m = new THREE.Group();
-      m.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.062, 14), this.hand));
-      const end = pts[pts.length - 1];
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), this.hand);
-      hand.position.copy(end);
-      m.add(hand);
-      a.group.add(m);
-      a.mesh = m;
-      a.end = end;
+      a.pose = pose;
+      a.end = true;
     });
+  }
+
+  // Move the arms toward their targets with a soft spring, so they swing and settle.
+  driveArms(t, P, still, wave, hopV) {
+    const dt = Math.min(Math.max(t - (this.armT ?? t), 0), 1 / 30);
+    this.armT = t;
+    this.arms.forEach((a, i) => {
+      if (!a.shoulder) return;
+      const { side, pose } = a;
+      const lift = Math.min(Math.abs(P.aZ[i]) / 2.2, 1);
+      const tgt = {
+        z: side * pose.a + P.aZ[i],
+        y: side * P.aX[i],
+        x: -pose.f,
+        e: pose.e + lift * 0.35,
+      };
+      if (!still) {
+        const ph = t * 1.7 + i * 1.3;
+        tgt.z += side * Math.sin(ph) * 0.05;
+        tgt.e += Math.sin(ph + 0.8) * 0.07;
+        tgt.z -= side * Math.max(-0.45, Math.min(0.45, hopV * 0.14)); // arms trail a hop
+        if (wave) {
+          const w = t * 6.5 + i * Math.PI;
+          tgt.z += side * Math.sin(w) * 0.22;
+          tgt.e += Math.sin(w + 1.1) * 0.35;
+        }
+      }
+      if (!a.j || still) {
+        a.j = {};
+        for (const k in tgt) a.j[k] = { v: tgt[k], s: 0 };
+      } else {
+        for (const k in tgt) {
+          const j = a.j[k];
+          j.s += ((tgt[k] - j.v) * SPRING_K - j.s * SPRING_C) * dt;
+          j.v += j.s * dt;
+        }
+      }
+      a.shoulder.rotation.set(a.j.x.v, a.j.y.v, a.j.z.v);
+      a.elbow.rotation.x = -a.j.e.v;
+    });
+    // The held note or check stays in the right hand.
+    const r = this.arms[1];
+    if (this.held.children.length && r.handMesh) {
+      this.rig.updateMatrixWorld(true);
+      const v = r.handMesh.getWorldPosition(new THREE.Vector3());
+      this.held.parent.worldToLocal(v);
+      this.held.position.copy(v);
+    }
   }
 
   setFace(mood) {
@@ -369,7 +426,7 @@ class Scribbles3D {
       const chk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.12, 0, 0.07), new THREE.Vector3(-0.04, -0.09, 0.07), new THREE.Vector3(0.14, 0.12, 0.07)], false, 'catmullrom', 0.1), 20, 0.03, 8), this.mat({ color: 0x17a36b, roughness: 0.3, clearcoat: 1 }));
       g.add(chk);
     }
-    g.position.set(hand.x + R + 0.02 + 0.12, hand.y + 0.98 + 0.12, hand.z + 0.02);
+    g.position.set(0.12, 0.12, 0.02);
     g.rotation.z = -0.12;
     this.held.add(g);
   }
@@ -491,11 +548,9 @@ class Scribbles3D {
     if (!still && this.dots.visible) this.dots.children.forEach((d, i) => { d.position.y = [2.72, 2.93, 3.16][i] + Math.sin(t * 3 + i) * 0.04; });
     if (!still && this.drop.visible) this.drop.position.y = 1.62 - ((t * 0.35) % 1) * 0.12;
     const wave = s.mood === 'happy' && !still && !s.acts.length;
-    this.arms.forEach((a, i) => {
-      a.group.rotation.z = (wave ? Math.sin(t * 8 + i) * 0.18 * a.side : 0) + P.aZ[i];
-      a.group.rotation.x = 0;
-      a.group.rotation.y = a.side * P.aX[i]; // negative aX brings the hand forward
-    });
+    const hopV = still ? 0 : (hop - (this.lastHop ?? hop)) / Math.max(t - (this.armT ?? t), 1 / 120);
+    this.lastHop = hop;
+    this.driveArms(t, P, still, wave, hopV);
     this.shadow.position.x = P.px;
     this.shadow.position.z = P.pz;
     this.renderer.render(this.scene, this.camera);
