@@ -2,7 +2,7 @@
 // <canvas data-s3d> and follows its data- attributes:
 //   data-mood  idle | happy | thinking | worried
 //   data-look  toy | wood | clay
-//   data-prop  none | note | check
+//   data-prop  none | note | check | tape
 //   data-poke  a number: each change plays one poke
 //   data-still "1": one still frame, no loop (and always under reduced motion)
 //   data-turn  degrees to turn him (still frames)
@@ -426,6 +426,11 @@ class Scribbles3D {
         l.position.set(-0.04 - i * 0.03, y, 0.015);
         g.add(l);
       });
+    } else if (prop === 'tape') {
+      // A strip of see-through yellow tape, held at a tilt
+      const tape = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.2, 0.012), this.mat({ color: 0xffd23f, roughness: 0.35, clearcoat: 0.6, transparent: true, opacity: 0.9 }));
+      tape.rotation.z = 0.32;
+      g.add(tape);
     } else {
       const w = 0.25, r = 0.08, sq = new THREE.Shape();
       sq.moveTo(-w + r, -w); sq.lineTo(w - r, -w); sq.quadraticCurveTo(w, -w, w, -w + r); sq.lineTo(w, w - r); sq.quadraticCurveTo(w, w, w - r, w);

@@ -37,8 +37,7 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
 - Dec 21: the owner picked look A, Glossy toy, and asked for many more
   moves that get kids to write more and better. Round 3 is on the canvas:
   a working Write playground, a move list, and the in-app board.
-  Prototype: `tasks/loving-volta-5jtch8-scribbles3d.js` and
-  `tasks/loving-volta-5jtch8-scribbles3d-actions.js`.
+  Model: `client/scripts/scribbles3d/model.js` and `actions.js`.
 - Moves, each tied to a writing habit: sniff, listen, look closer, yum and
   shiver for each sense word (and a sticker on him for each new sense);
   shrug with a "?" for a telling word; a light bulb and a question after a
@@ -81,9 +80,12 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
      Today) **and** with no hard word in `sentence.show`.
   6. No sharpen move.
   7. The review itself does not change, so he is no less strict.
-- Waiting on: the owner's OK on Audit A round 2's two fixes (plan text
-  only; after 2 rounds it's the owner's call, per the playbook). Then build
-  step 1. Audit B round 4 is clean.
+- Dec 21: the owner said "Start building". Step 1 (stills) built: the
+  model moved to `client/scripts/scribbles3d/` (with a tape prop), the
+  script `client/scripts/scribbles-stills.mjs`, 32 WebP pictures in
+  `client/public/scribbles/`, and `scribblesStills.test.ts`. `three` is a
+  dev dependency for now (step 3 moves it). Nothing in the app uses them
+  yet.
 
 ## Rules from Audit B, round 3
 
