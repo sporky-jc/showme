@@ -7,140 +7,216 @@ how the VM is set up.
 
 ## Goal
 
-Nothing running as staging's worker can change, copy, pull or delete
+Nothing running in staging's worker can change, copy, pull or delete
 Ollama's models, or stand in for Ollama, while production's worker reads.
-Staging's worker can still list the models, load them and ask questions,
-through a small gate that allows only those calls.
+Staging's worker can still list the three models, load them and ask
+questions, through a small gate that allows only those calls.
 
 This closes the gap that item 8b's pins leave open: a model changed for
 just one question.
 
-How we'll know it worked: on the VM, after the owner's steps, staging's log
-reads as before (`started`, then answers), and the README's three checks
-pass:
-- run as staging's user, a call straight to Ollama is refused;
-- through the gate, a model-changing call is refused (403);
-- through the gate, `/api/tags` answers.
+How we'll know it worked: on the VM, after the owner's steps:
+- staging's service starts. Its own start-up check proves, from inside the
+  service, that Ollama can't be reached directly.
+- Its log then reads as before: `started`, then answers.
+- The README's checks pass: through the gate, a model-changing call is
+  refused (403), and `/api/tags` answers.
 
-**Not tied to production.** None of this needs production's worker. It
-works the same whether or not production's worker is set up, and the owner
-can run it on the VM when they choose. Production's worker, when it's set
-up later, just needs one more setting (`OLLAMA_URL`, below).
+**Not tied to production.** None of this needs production's worker. If its
+service is already set up, the steps change one line in its settings
+first; that's a settings change, not a promote. Its code is untouched.
 
 ## What changes
 
-1. **The gate** (`worker/gate.mjs`, new, about 80 lines, no packages).
-   - A small proxy for staging's worker. It listens on `127.0.0.2:11435`, an
-     address only programs on this machine can reach.
-   - It passes on exactly four calls, the ones the worker makes, and
-     refuses everything else with 403 and a fixed word in its log:
+1. **The gate** (`worker/gate.mjs`, new, about 120 lines, no packages).
+   - **Where:** it listens on `127.0.0.2:435`. A port under 1024 can only
+     be opened by root or a service given that right, so nothing else can
+     stand in for it.
+   - **What it passes on:** exactly four calls, the ones the worker makes:
      `GET /api/tags`, `GET /api/ps`, `POST /api/generate` and
      `POST /v1/chat/completions`.
-     - Nothing else, whatever the path's case, extra slashes or query.
-     - It refuses any body over 1 MB.
-   - Answers stream back unchanged. It adds no wait of its own, so the
-     worker's own waits (5 and 15 minutes) still apply.
-   - It logs only the method, the path, and passed or refused, never a
-     body.
-   - Its own systemd unit (`worker/scribbles-ollama-gate.service`) runs it
-     as its own user, `ollama-gate`, with the same lockdown as the workers.
-2. **Staging's worker can't reach Ollama directly** (a systemd drop-in,
-   `worker/staging-no-ollama.conf`).
-   - The drop-in goes to
-     `/etc/systemd/system/scribbles-worker.service.d/`, so copying staging's
-     own unit again never removes it.
-   - `IPAddressDeny=` covers this machine's own addresses (127.0.0.0/8,
-     ::1) and the private ranges Docker uses for containers.
-   - `IPAddressAllow=` lets through only the gate (127.0.0.2) and the
-     machine's name lookups (127.0.0.53).
-   - The backend is on the public internet, so staging still reaches it.
-   - systemd applies this to every process in the service, so it can't be
-     undone from inside.
-   - The drop-in also sets `OLLAMA_URL=http://127.0.0.2:11435`, so staging's
-     own settings file doesn't need changing.
-3. **Ollama on a port only root can open** (`127.0.0.1:1434`, not 11434).
-   - While Ollama restarts, no other user can listen on its port and stand
-     in for it.
-   - The container is made again with the models kept: they live in the
-     `ollama` volume.
-   - Production's settings get `OLLAMA_URL=http://127.0.0.1:1434`, in the
-     README for when its worker is set up, and the gate uses the same
-     address.
-4. **The gate's code comes from a fixed commit, not from staging's
-   checkout.**
-   - It lives in `/opt/ollama-gate`, owned by root, cloned at the merge
-     commit of this PR, and moved forward only by the owner, on purpose.
-   - Staging's code changes often, and if the gate ran from staging's
-     checkout, a change to staging's code could change the gate.
-5. **README** (`worker/README.md`):
-   - a new "The gate" section, with the steps in order:
-     1. make Ollama again on port 1434;
-     2. the gate's user, code and unit;
-     3. the drop-in for staging;
-     4. restart staging's worker;
-     5. the three checks.
-   - Setup step 1 updated for new VMs.
-   - `OLLAMA_URL` in production's settings.
-   - A note that the VM's own user (the one with `sudo`) and the `docker`
-     group can still change models, and that staging's user must never be
-     added to the `docker` group (the README's check: `id scribbles`).
-   - Taking it all off again.
-6. **Tests** (`worker/test/gate.test.mjs`): the gate against a fake Ollama on
-   a random port.
-   - The four allowed calls pass, and their answers stream back unchanged.
-   - These are refused: every other route Ollama has that changes models
-     (create, copy, pull, push, delete, blobs), lookalike paths (case,
-     `//`, `%2F`, `..`, a query string), other methods, and a body over the
-     limit.
-   - A refused call never reaches the fake.
-   - The log holds no body.
-
-The workers' own code doesn't change.
+   - **What it refuses**, with 403 and a fixed word in its log:
+     - every other method or path, matched exactly as sent (no tidying);
+     - a full address in the request line, upgrades and CONNECT;
+     - a body whose `model` isn't one of the three names the gate is set
+       up with;
+     - a body over 1 MB, counted as it arrives, not by its stated length.
+   - **How it passes calls on:**
+     - It builds a fresh request to Ollama, to a fixed path from its own
+       table, never the incoming path.
+     - Only `Content-Type` and the body go through, with its own `Host`.
+     - Answers stream back unchanged.
+     - If staging hangs up, the call to Ollama is stopped too.
+   - **One call at a time**, so staging can't queue a pile of calls ahead
+     of production in Ollama's single slot. It adds no wait of its own:
+     the worker's own waits (5 and 15 minutes) still apply.
+   - **Its log** holds only the method, the path, and passed or refused,
+     never a body.
+   - **Its own unit** (`worker/scribbles-ollama-gate.service`):
+     - it runs as its own user, `ollama-gate`, with the same lockdown as
+       the workers;
+     - it has only the right to open a low port (`CAP_NET_BIND_SERVICE`);
+     - it can reach only Ollama's address (`IPAddressDeny=any`,
+       `IPAddressAllow=127.0.0.1`).
+2. **Ollama on a port under 1024** (`127.0.0.1:434`, not 11434).
+   - While Ollama restarts, no other user can listen on its port and
+     stand in for it. (Ports from 1024 up, 11434 included, can be opened
+     by anyone.) The README checks that
+     `net.ipv4.ip_unprivileged_port_start` is 1024.
+   - The container is made again with the same image and the same
+     `ollama` volume, so the models stay. The full names and fingerprints
+     from `/api/tags` are compared before and after.
+3. **Staging's worker can't reach Ollama directly** (a systemd drop-in,
+   `worker/staging-no-ollama.conf`, for
+   `/etc/systemd/system/scribbles-worker.service.d/`).
+   - **The lists start empty.** It opens with empty `IPAddressAllow=` and
+     `IPAddressDeny=` lines, which clear anything set earlier.
+   - **Denied:**
+     - `localhost`, `link-local` (which also closes the cloud's metadata
+       address) and `multicast`;
+     - the private ranges (10/8, 172.16/12, 192.168/16, 100.64/10,
+       fc00::/7);
+     - the VM's own address, which the owner adds in one line.
+   - **Allowed:** only the gate (`127.0.0.2`) and name lookups
+     (`127.0.0.53`).
+   - **Not affected:** the backend is on the public internet, so staging
+     still reaches it. The sign isn't an IP address (it's an abstract
+     socket), so the drop-in doesn't touch it.
+   - **It covers the whole service.** systemd applies it to every process
+     the service starts, so nothing inside can undo it.
+   - **It isn't a firewall rule by user.** It covers staging's service, not
+     every program that runs as staging's user. Q1 says why that's enough.
+   - **It checks itself.** `ExecStartPre=` runs `worker/no-ollama-check.mjs`
+     as staging's user, inside the service. It tries Ollama's address and
+     Ollama's container address, and the service starts only if both are
+     blocked by the filter (refused with "not permitted"). A plain
+     "connection refused" means the filter isn't on. So if systemd can't
+     filter on some kernel, staging doesn't start.
+   - It also sets `OLLAMA_URL=http://127.0.0.2:435`. A different
+     `OLLAMA_URL` in staging's settings file would win, but it can only
+     fail, since nothing else can be reached.
+4. **Every unit staging depends on comes from a fixed, root-owned
+   checkout** (`/opt/ollama-gate`, at a full commit hash, moved forward
+   only by the owner, on purpose).
+   - That's the gate's code and unit, the drop-in, the check, and staging's
+     own unit.
+   - Staging's own unit is in the list because it controls its user, groups
+     and start-up lines. A change merged into staging's code must not reach
+     the machine through it.
+   - "Update it" in the README stops copying staging's unit from
+     `/opt/showme`: only its code comes from there.
+   - The README checks the result with `systemctl show -p User -p
+     SupplementaryGroups -p IPAddressAllow -p IPAddressDeny
+     scribbles-worker`, and `rev-parse HEAD` and ownership for the
+     checkout.
+   - The owner reads the gate's code once (about 120 lines) before
+     pinning it.
+5. **Production's worker** (`worker/main.mjs`, small):
+   - with `MATCH_BACKEND_VERSION=yes`, it won't start without an explicit
+     `OLLAMA_URL`, so it never falls back to the old, now-free 11434. This
+     reaches production at a promote.
+   - README: `OLLAMA_URL=http://127.0.0.1:434` goes in production's settings
+     block, and step 2's fingerprint command uses that address.
+6. **README** (`worker/README.md`): a new "The gate" section, in this order:
+   0. check whether production's worker is set up. If it is, add its
+      `OLLAMA_URL` and restart it;
+   1. stop staging's worker;
+   2. make Ollama again on 434 (compare `/api/tags` before and after);
+   3. the gate's checkout, user and unit;
+   4. the drop-in, with the VM's own address;
+   5. staging's unit from the checkout;
+   6. start staging;
+   7. the checks.
+   - **The checks:**
+     - staging's user is not in the `docker` group (`id scribbles`);
+     - Docker's networks are IPv4 inside the denied ranges, with no IPv6
+       (`docker network inspect bridge`);
+     - list the programs listening on all addresses (`ss -ltnp`). Any of
+       them can be reached at 127.0.0.2, so the README names what to look
+       for.
+   - **Taking it off:** in reverse, putting production's `OLLAMA_URL` back
+     first.
+   - Setup step 1 is updated for new VMs.
+7. **Tests:**
+   - **`worker/test/gate.test.mjs`**, the gate against a fake Ollama on a
+     random port.
+     - The four calls pass, and answers stream back unchanged.
+     - These are refused, and never reach the fake:
+       - every route that changes models (create, copy, pull, push,
+         delete, blobs);
+       - lookalike paths (case, `//`, `%2F`, `..`, a query string, a full
+         address);
+       - other methods, upgrades and CONNECT;
+       - a model name not on its list;
+       - a body over the limit, whatever length it claims;
+       - a refused call sent right after an allowed one on the same
+         connection.
+     - A second call waits for the first.
+     - A hang-up stops the call to Ollama.
+     - No body reaches the log.
+   - **The start-up check's own tests:** "not permitted" passes;
+     "connection refused" and a connection both fail.
+   - **`main.test.mjs`:** production without `OLLAMA_URL` is refused.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Staging's worker reads as before through the gate | Test: the worker's own fake-backend run with `OLLAMA_URL` pointed at the gate, in front of a fake Ollama | |
-| Production's worker talks to Ollama directly, with no gate in its way | README: production's `OLLAMA_URL` is Ollama's own address; its unit unchanged | |
-| The sign still works (staging steps aside) | The drop-in only filters IP traffic; abstract sockets aren't IP. The README check: `stepped-aside` still shows while production reads (when both run) | |
-| Staging still reaches its backend | The drop-in blocks only this machine's own and private addresses; the README check is that `started` is followed by answers, not `backend-error` | |
-| The models stay; nothing is pulled again | The steps keep the `ollama` volume; `ollama list` before and after | |
+| Staging's worker reads as before through the gate | Test: the worker's fake-backend run with `OLLAMA_URL` at the gate, in front of a fake Ollama | |
+| Production's worker talks to Ollama directly, with no gate in its way | Test: production refuses to start without an explicit `OLLAMA_URL`. README step 0 and its settings block. Its unit is unchanged | |
+| Staging still reaches its backend | The drop-in blocks only this machine's own and private addresses. The README check: `started` is followed by answers, not `backend-error` | |
+| The sign still works | The IP filter doesn't touch abstract sockets. The live check (`stepped-aside` while production reads) waits until production's worker runs | |
+| The models stay; nothing is pulled again | Same image and volume; full names and fingerprints from `/api/tags` compared before and after | |
 | No secret or child's words in the gate's log | Test | |
 | The 70 worker tests pass unchanged | `npm test` | |
 
 ## Questions for the owner
 
-- **Q1. How staging is kept away from Ollama.** (A) A systemd drop-in on
-  staging's service (`IPAddressDeny`), plus the gate. (B) A firewall rule by
-  user (nftables), plus the gate. **A**: it's three lines next to the
-  service, can't be lost by copying the unit again, covers every process
-  the service starts, and doesn't fight with Docker's own firewall rules.
-- **Q2. Ollama's port.** (A) Move it to 1434, which only root can open. (B)
-  Keep 11434 and rely on the drop-in alone. **A**: the drop-in stops
-  staging's worker from standing in for Ollama, but any other non-root
-  program on the VM could still do it on 11434. The cost is making the
-  container again, about a minute, with no new download.
-- **Q3. Where the gate's code comes from.** (A) Its own root-owned checkout
-  at a fixed commit. (B) Production's checkout (`main`). **A**: B waits on
-  a promote and on production's worker being set up, which the owner can't
-  do yet. A works now.
+- **Q1. How staging is kept away from Ollama.**
+  - (A) A lock on staging's service: a few lines next to it (a drop-in),
+    plus the gate.
+  - (B) A firewall rule by user (nftables), plus the gate. This is what
+    the list said on Dec 22.
+  - **A.** It covers everything staging's service runs, and checks itself
+    each time it starts. It can't be lost by copying a unit again, and it
+    doesn't fight Docker's own firewall rules.
+  - What A doesn't cover: a program run as staging's user outside its
+    service. Only an admin can start one, and an admin can change models
+    anyway.
+- **Q2. Ollama's port.**
+  - (A) Move it to 434. A port under 1024 can only be opened by root.
+  - (B) Keep 11434 and rely on the lock alone.
+  - **A.** The lock stops staging's worker from standing in for Ollama, but
+    any other non-root program on the VM could still do it on 11434. The
+    cost is making the container again, about a minute, with no new
+    download.
+- **Q3. Where the gate and staging's units come from.**
+  - (A) Their own root-owned checkout at a fixed commit.
+  - (B) Production's checkout (`main`).
+  - **A.** B waits on a promote and on production's worker being set up,
+    and you can't do those yet. A works now.
+- **Q4. The gate's program.**
+  - (A) Node, in this repo, with tests.
+  - (B) nginx with exact-match rules.
+  - **A.** Node needs nothing new installed on the VM, and its tests run in
+    CI. B is shorter, but it's a new package, and its rules can't check
+    the model name in the body.
 
 ## Known limits
 
-- **Who can still change models.** The VM's own admin user and anyone in
-  the `docker` group can still change models. That's on purpose: it's how
-  the owner updates them.
-- **The VM's other app** keeps whatever access it has today. This change
-  only limits staging's worker.
-- **The gate doesn't limit which model staging asks for.** Staging can
-  still load any model Ollama has, and that unloads production's model.
-  Production then logs `model-unloaded` and tries again: a delay, not a
-  wrong answer.
-- **A request can't change its model for the next one.** A request can
-  carry its own instructions (a system prompt or template), but Ollama uses
-  them for that request only. They never change the stored model, so they
-  can't reach production's questions.
+- **Who can still change models.** The VM's admin user and the `docker`
+  group still can. That's on purpose: it's how the owner updates them.
+- **The VM's other app** keeps whatever access it has today.
+- **Programs listening on all addresses** (sshd, say) can be reached by
+  staging at 127.0.0.2. The README lists them, but this change doesn't
+  close them.
+- **Per-request settings.** A request can carry its own settings, such as
+  a system prompt, a template or runner options like the context size.
+  - Prompts and templates are used for that request only.
+  - Ollama loads the model again when runner options differ, so they don't
+    carry over to production's next question. The owner should check this
+    once on the VM (a README step).
+  - Either way, nothing a request carries changes the stored model.
 - **When the gate is down**, staging's worker sees Ollama as unreachable
   (`model-missing`) and waits. Production carries on.
 
@@ -154,7 +230,7 @@ The workers' own code doesn't change.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| A1 | security-auditor (fresh) | 4 / 9 / 1 | I1: 1434 isn't root-only (ports under 1024 are); Ollama goes to 434 and the gate to 435, with a sysctl check. I2: staging's own unit could undo the drop-in or skip the gate; every unit staging depends on now comes from the fixed checkout, the drop-in starts with empty lists, and "Update it" no longer copies staging's unit. I3: a check run as staging's user outside the service proves nothing; the service now checks itself at start, and doesn't start unless blocked. Q1 says this isn't a firewall rule by user. I4: production would fall back to the free 11434; step 0 sets its `OLLAMA_URL` first, and production won't start without one. Nits: wider deny list, with the VM's own address and an `ss` check (1); how the gate passes calls on, one at a time (2); a low port and an IP lock for the gate (3); only the three model names, and a VM check on runner options (4); full fingerprints compared (5); stop staging first; `EnvironmentFile` wins (6); exact commands for the fixed checkout, and read it once (7); a Docker network check (8); the sign's live check waits for production (9). Older O1 (cloud metadata reachable) is closed by `link-local`. The nginx option is Q4 |
 
 ## The owner's OKs
 
