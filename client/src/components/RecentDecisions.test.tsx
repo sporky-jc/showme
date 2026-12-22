@@ -98,7 +98,8 @@ describe("Recent decisions, with Scribbles' own", () => {
     // No more after a short page: the button goes, and the keyboard moves to
     // the first of the new ones
     expect(screen.queryByRole("button", { name: "Show older" })).not.toBeInTheDocument();
-    expect(within(within(list).getAllByRole("listitem")[50]).getByRole("button")).toHaveFocus();
+    // (an effect after the redraw moves it, so wait for it)
+    await waitFor(() => expect(within(within(list).getAllByRole("listitem")[50]).getByRole("button")).toHaveFocus());
   });
 
   it("says when he hasn't decided any yet", async () => {

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import Cards from "../components/Cards";
 import PageLoading from "../components/PageLoading";
-import Scribbles from "../scribbles";
+import Scribbles, { FRAME_LINES } from "../scribbles";
 import SignInPrompt from "../components/SignInPrompt";
 import { useStudentData } from "../components/useStudentData";
 import { pickFrame, type SaveResult } from "../actions/usersentences";
@@ -41,6 +41,8 @@ function Frame() {
   const [picked, setPicked] = useState<FrameId | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Which of Scribbles' lines a press has shown (-1: none yet)
+  const [tip, setTip] = useState(-1);
 
   if (!signedIn) {
     return (
@@ -103,13 +105,29 @@ function Frame() {
   return (
     <div className="paper-frame">
       <div className="paper-frame__top">
-        <Scribbles mood="happy" size={110} />
         <div>
           <span className="paper-status paper-status--done">In the gallery</span>
           <h1>Pick a frame</h1>
           <p className="paper-frame__hint">
             Pick a color for your picture&apos;s frame. Everyone will see it in the gallery.
           </p>
+        </div>
+        {/* After the heading, so it's reached first */}
+        <div className="paper-frame__talk">
+          <Scribbles
+            mood="happy"
+            size={110}
+            onPoke={() => setTip((now) => (now + 1) % FRAME_LINES.length)}
+            hintId="frame-poke"
+          />
+          <div className="paper-bubble">
+            <p className="paper-bubble__tip" aria-live="polite">
+              {tip < 0 ? "" : FRAME_LINES[tip]}
+            </p>
+            <p className="paper-poke-hint" id="frame-poke">
+              Press him for a tip.
+            </p>
+          </div>
         </div>
       </div>
 

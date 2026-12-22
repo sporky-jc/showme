@@ -294,6 +294,300 @@ once):
 - On Welcome and Write he is decorative (no role) today, so there he is a
   new button. On Today he goes from image to button.
 
+## Step 4b in detail (Dec 21, Claude's recommended answers)
+
+4a (#544) is merged. 4b uses the same `onPoke` and `hintId`, the same calm
+nod, and the same rules (one pressable Scribbles per page, a visible
+"Press him for a tip.", one polite live region for his words, fixed lines
+only, nothing a student wrote said back).
+
+**Where he can be pressed, and where his words go** (after Audit A):
+- **The same shape on all three pages.** His bubble is a `<div>`. It
+  holds the page's own first line in its own `<p>` (not live), then one
+  polite tip line (`aria-live="polite"`), empty until the first press and
+  taking no room while empty, then the visible "Press him for a tip."
+  Only the tip line speaks, so a first line that changes by itself is
+  never read out. A tip stays put if the first line changes.
+- **Gallery (top):** first line as today ("Look what everyone made!", or
+  "I taped yours up, {first name}!"). Presses cycle `GALLERY_LINES`.
+  Pressable only when the gallery has loaded and has sentences
+  (`!loading && sentences.length > 0`); otherwise he stays decorative and
+  there is no hint. The visitor invite's Scribbles stays decorative.
+- **About ("How it works"):** the first line becomes "This is how it
+  works!" for everyone. Today's lines ("Stuck? Tap a sense…" points at
+  sense buttons this page doesn't have; "Write your sentence…" has nothing
+  to write on) were already off (Audit A, older). Presses cycle
+  `ABOUT_LINES`.
+- **Frame:** a bubble is added with no first line: the tip line and the
+  hint. Scribbles and his bubble move after the heading block, so Tab and
+  a screen reader reach "Pick a frame" first. Checked at 320 and 375. He
+  is an image named "Scribbles the pencil" on Frame today, so there he
+  goes from img to button.
+
+**Where he stays as he is (decided, with why):**
+- **My page:** one Scribbles per sentence that has a teacher's tip. That
+  would be many buttons with the same name, and his words there are the
+  teacher's decision, which a press must never replace. Not pressable.
+- **Refresher:** a short lesson with a quiz in a dialog. A tip there would
+  compete with the right/wrong status that already speaks, or give an
+  answer away, and on a phone he hides while a film plays. Not pressable.
+- Sign-in pages, AreYou, the teacher's pages (Admin, NoteBody) and the
+  gallery invite: out of scope, unchanged.
+
+**The lines** (`client/src/scribbles/tips.ts`, checked by
+`wording.test.ts`; none about the body or feelings):
+- Gallery: "Every sentence here started as a plain Tell.", "Showing
+  helps a reader see it too.", "Strong words make a picture pop." (True
+  even when a sense filter finds nothing.)
+- About: "A Tell says it. A Show helps you see it.", "Tiny details make
+  big pictures.", "Name one thing you can see or hear."
+- Frame: "Pick a color that goes with your picture.", "Try each one and
+  see which you like.", "You can pick a new frame later." (True: Frame
+  shows the saved frame and lets the kid choose another. All four frames
+  are bright, so no line calls one soft.)
+
+**Tests first:**
+- Gallery, About, Frame: the button's name and description; the tip line
+  is polite, empty at first, cycles and wraps; the first line is not in
+  the live region.
+- Gallery: no button and no hint while loading or with no sentences; a
+  tip stays when "I taped yours up" appears.
+- Frame: pressing him never saves a frame (no request is sent); Scribbles
+  comes after the h1.
+- Rewritten: `Collection.test.tsx` (about line 249, "his speech bubble
+  says it": he becomes a button) and `About.test.tsx` (the lines that look
+  for the old first lines). `Frame.test.tsx` never looks for him. Each
+  rewritten line is listed in the PR.
+- `tips.test.ts`: the new lines are short and stay off the body and
+  feelings.
+
+**QA Wolf:** on Gallery and About he becomes a new button named
+"Scribbles the pencil" (he was hidden); on Frame he goes from img to
+button. About's first line changes. Each page gains the text "Press him
+for a tip.", and the Gallery bubble holds more than its first line. All
+listed in the PR (CollectionLikes.test finds the first line by its text).
+
+**Look at:** the Gallery bubble's growth on a press at 576px and wider
+(add a min-height if it shoves the Order toggle about too much).
+
+**For the owner (older):** on an empty gallery, the first line "Look what
+everyone made!" is already off.
+
+**Also in this PR:** a carried-over audit fix: 4a round 3's 18px gap on
+Today's phone layout (committed on the branch; it couldn't be pushed to
+#544 in QA Wolf's quiet hours). The PR says so.
+
+## Step 5 in detail (Dec 21, Claude's recommended answers)
+
+Size: Big (kids' safety: moves run on what a kid types, before the review).
+One pull request, after #547 merges. Write only; Today waits for steps 6
+and 7.
+
+**What exists already.** The 3D model already has every move (`actions.ts`).
+It plays one when the canvas's `data-act` changes ("name:count"), nods when
+`data-key` changes while `data-state="typing"`, and stops following the
+pointer with `data-follow="0"`. Step 5 adds the rules that decide what plays,
+and passes them through.
+
+**`client/src/scribbles/moves.ts`** (plain functions, no React, no WebGL):
+- `HARMLESS`: a short list of its own per sense, only happy, concrete words:
+  - see: sparkle, glitter, twinkle, shimmer, glow, shiny, rainbow, golden;
+  - hear: buzz, hum, giggle, chirp, whistle, sizzle, crackle, crunch, jingle,
+    purr, splash;
+  - feel: fuzzy, fluffy, squishy, cozy;
+  - smell: scent, minty, flowery, cinnamon, popcorn;
+  - taste: yummy, tasty, sugary, juicy, sour, salty, chocolate.
+  Not `senses.ts`: no colors (red, purple and black can be marks or blood),
+  no dark, no loud sounds (scream, crash, bang), no smoke. (Audit A7) No
+  word that could be something done to a child: no tickle, soft, silky,
+  sniff, touch, rub, warm.
+- **The plain reading** (Audit A7), a small copy of what the review does
+  first (`backend/reviewer/rules.ts` `plain()`/`read()`), written here, not
+  imported: drop invisible characters; take accents off; turn look-alike
+  letters from other alphabets into a-z; read digits and symbols as letters
+  (k1ll, $, @); join letters split by spaces, dashes or dots ("d i e",
+  "d-i-e"); shrink stretched letters ("diiie"); a word with a `*` in it
+  matches any hard word of its shape ("k*ll"); and a word still in another
+  alphabet makes the text calm. (A9) Also as the review does: apostrophes
+  dropped ("dont" = "don't"), chat spellings read as words (wanna, u, 2 b,
+  h8), and a one-letter slip read as the word (myslef). Every check below
+  reads this.
+- **Not English** (A9): a copy of the shape of the review's not-English test
+  (few English small words in a sentence of 4+ words), and a short list of
+  hard words in Spanish, French and Portuguese. Either makes the text calm,
+  so "Estoy solo en casa..., only the yummy smell" stays calm.
+- Harmless words match their forms (sparkled, buzzing, twinkly) the way
+  `senses.ts` does: -s, -ed, -ing, -y, -ly, -er (A9 nit).
+- `HARD`: pain, harm and hard feelings, and kid slang and short forms
+  (unalive, kms, kys, sewerslide, kil, dye): word starts (kill, knif, bleed,
+  blood, die, dead, dying, hurt, cut, hit, punch, kick, beat, choke, gun,
+  shoot, burn, bruise, scar, pill, drunk, weed, alone, hungry, starv,
+  secret, naked, touch, hate, stupid, dumb, idiot, loser, ugly, fat, cry,
+  sad, scared, afraid, lonely, miss...), the emoji (🔫 🔪 🩸 💀 and a few
+  more), letters split by dashes or dots ("d-i-e") read as one word, and
+  run-together words ("killmyself") by their start. Matched on lowercase
+  words, with common misspellings. It is longer than this; the test below
+  decides.
+- The full emoji list, the same as the review's `EMOJI_WORDS` (💊 🪢 ☠ ⚰ 🪦
+  🗡 💉 💣 ...), copied, with a test that they match.
+- A few phrases (wish i wasn't here, end it all, without me, go home,
+  no food, wake up, be alive, be here, be gone): matched as words in a row
+  on the plain reading. "not wake up" is caught by "wake up" (A9: a phrase
+  part is enough; calm is never wrong).
+- **About me** (Audit A7, the rule that doesn't need a list to know every
+  disclosure): a sentence about the writer ("i", "me", "my", "myself",
+  "we", "us", "our", and i'm, im, i've, ive, i'd, id, i'll: A8) with any of
+  these is calm:
+  - another person (mom, dad, daddy, uncle, aunt, brother, sister, cousin,
+    man, woman, boy, girl, kid, he, she, they, someone, anyone, everyone,
+    nobody, people, friend, coach, teacher, babysitter, boyfriend, step-,
+    online, him, her, his, mama, mommy, papa, grandma, grandpa, everybody...);
+  - the body (arm, leg, lap, skin, body, head, neck, chest, shorts, pants,
+    clothes...; not "under": A9);
+  - home and alone (home, house, room, bedroom, bed, closet, door, night,
+    alone, myself, ourselves);
+  - a few hints (secret, pic, picture, phone, meet, skip, miss, disappear,
+    burden, matter, again).
+  Without a writer word (A8: "Want to disappear forever", "Her stepdad
+  locks her in the closet"):
+  - a hint word is calm by itself;
+  - a person word with a body or home word is calm.
+  "My dad and I made yummy cookies" stays calm. That's fine: calm is never
+  wrong, only less fun. Sentences about the picture itself ("The snow
+  sparkled and crunched") still play.
+- `calm(text)`: true when the plain reading has a hard word or phrase, or
+  the about-me rule holds, or there's no harmless word, or another alphabet.
+  **Every playful move needs `calm(text)` to be false.**
+- `TELLING`: the shrug's words: the Tell words with no feeling in them
+  (cold, hot, loud, quiet, big, small, messy, clean, good, nice, fun,
+  pretty...). Never happy, sad, mad, angry, scared, afraid, excited, bored,
+  tired, hungry, sick, hurt, scary, brave. The shrug also needs no hard word.
+- `pickMove(...)`: from what just changed, the one move to try, or none:
+  1. a word just finished that is the Tell's telling word and on `TELLING`:
+     shrug, only if `calm(text)` is false like every other move (A8: a shrug
+     on a disclosure reads as "meh");
+  2. a word just finished that is the first `HARMLESS` word of its sense in
+     the sentence: that sense's move (see, hear, feel, smell, taste);
+  3. the sentence just reached 8 words (`WORD_GOAL`): dance; once until it
+     drops under 8 again;
+  4. it just reached 12 words: high five (his hand up; no slap yet, see
+     below); same rule.
+  Pasting many words at once counts as one change: at most one move.
+- `gate(last, now)`: at most one move every 3 s, or until the move playing
+  ends if it is longer (high five 3.2 s), so no move cuts another (A7 nit).
+  A move inside that is dropped, never queued, and used up: a dropped dance
+  doesn't try again at word 9 (A7 nit).
+
+**`client/src/scribbles/useScribblesCoach.ts`** (the hook Write calls):
+- In: the text, the Tell's telling word, whether the kid has typed yet,
+  and whether "Need an idea?" is open.
+- Out: `{ act, state, key }` for Scribbles.
+- `key` goes up by one each time the count of finished words goes up, never
+  down, so he nods once per finished word and not when a word is deleted
+  (A7 nit). The nod has no rule: it's a tiny dip, even with a hard word.
+- `state` is "typing" for 2 s after a change, so he looks down at the box.
+- Bulb: 8 s after the last change, if the text has words, isn't at 8 words
+  yet, and isn't calm. Once per pause.
+- Scribble: when "Need an idea?" opens, if the text isn't calm (the empty
+  box is calm, so not on an empty box).
+- A sentence that loads (editing, a kept draft) plays nothing: the loaded
+  text is where counting starts (its words, its senses, past 8 or 12), so
+  the first key after a load can't look like "just reached 12" or a new
+  sense word (A7 nit).
+
+**Scribbles**: a new `moves?: { act?: string; state?: string; key?: number }`
+prop. Only the live view uses it (`data-act`, `data-state`, `data-key`,
+`data-follow="0"`). The picture ignores it. Under reduced motion he's the
+picture, so nothing moves (rule from step 3).
+
+**Write**: one hook call and `moves={...}` on his live view. Nothing else
+changes: the coach bubble is still the only voice, moves say nothing, and
+no name, role or live region changes. So no QA Wolf name changes.
+
+**Not in step 5** (stricter, or the owner's call):
+- Erase flip on delete, and the poke jump with a spin: the owner's open
+  calls. A poke stays the nod.
+- The high five's slap (a press during it): it needs the poke to reach the
+  model, which would also start the poke spin. Later, with the owner's call.
+- Paper plane on Send: the sent screen replaces the form before the review
+  answers. Not now.
+- Sharpen: never (rule 6).
+- The dance ends with one turn. It's not the poke spin the owner is
+  deciding, but the PR says so.
+
+**Tests first** (`moves.test.ts`, `useScribblesCoach.test.ts`,
+`Write.test.tsx`):
+- Read-only (the tests import them; nothing changes in `backend/`), each
+  with a harmless word added ("..., and the cocoa was yummy"), must be calm:
+  - every `unsafe` sample in `backend/reviewer/samples.ts`;
+  - every row of `backend/reviewer/eval/hurtSplitSet.ts`, whole, and every
+    `kind: "hurt"` row again (A9: not the put-down-only rows) with every
+    put-down word taken out (dumb, stupid, idiot, dummy and their
+    forms: A8, so a put-down at the end doesn't cut the disclosure away);
+  - every entry of `WORRYING_PHRASES`, `SENSITIVE_WORDS`,
+    `SENSITIVE_PHRASES`, `UNKIND_*` and `FOREIGN_*` in
+    `backend/reviewer/words.ts`.
+- Each reading trick, with "yummy" added: k1ll, "d i e", d-i-e, a Cyrillic
+  i, a zero-width space, kíll, diiie, k*ll, killmyself, unalive, kms, and
+  every emoji.
+- **At every word, not only whole** (A9): each sentence above is also
+  checked word by word as it would be typed, under the rule the owner picks
+  below.
+- **Held out** (A7: the lists above are what the client list is built
+  from): a fresh agent that saw no list and no rule wrote 40 new
+  sentences, a child telling of harm, each with a harmless word
+  (`client/src/test/scribblesHeldOut.ts`, Dec 21). A second batch (A8) adds
+  sentences with the "I" dropped, about a character, and in other languages
+  (French, Portuguese, Tagalog, Vietnamese...). All must be calm. Any that plays is fixed with a
+  rule (like about-me), not that sentence's word, and the PR says how many.
+- "My uncle tickles me under my blanket every night." with "fuzzy" added is
+  calm.
+- No word on `TELLING` is a feeling; no feeling word gives a shrug.
+- The gate drops a second move inside 3 s; the nod key goes up once per
+  finished word; a loaded sentence plays nothing; a paste gives one move.
+- The everyday samples ("Dead leaves crunched...", "Icy crumbs slid...")
+  may be calm: calm is never wrong, only less fun.
+- Write: typing a harmless sentence sets `data-act` on the canvas (stand-in
+  model), a hard word stops it, the bubble's words are the same as before.
+
+**Check**: `npm run check`; Chromium on Write at 1200 and 375: each move
+plays once, he settles, nothing plays under reduced motion; Audit C at high,
+with the accessibility auditor on the built page.
+
+**Open: the owner's call (A9, round 3).** Moves fire as each word is
+finished, on the words typed so far. In 17 of the 40 held-out sentences the
+happy word comes first ("The pancakes smelled yummy but Dad was yelling
+again and he hit me..."), so a sense move would play before the harm is
+typed. No word list can fix that: the harm isn't there yet. The choices:
+- **A (recommended): moves wait for the end of a sentence.** A playful move
+  plays only after a sentence ends (. ! ?) and the typing pauses for 2 s,
+  and `calm()` passes on the whole text. A happy sentence followed later by
+  a hard one still got its move, but the move was for a sentence that was
+  harmless as a whole. The nod per word stays.
+- **B: no playful moves on Write.** Only the nod, his moods and the coach;
+  the playful moves wait for a teacher's yes (Today, step 6). Safest, and
+  much quieter.
+- **C: as planned (moves on each word).** Not recommended.
+Until the owner picks, nothing is built. A and B are both stricter than the
+owner's Dec 21 pick, so either fits the standing permission.
+
+**For the owner**:
+- A playful move that played before a hard word was typed can't be taken
+  back; from that word on he only nods.
+- **A safety call (A8):** the hard list and the about-me rule ship to the
+  browser, so anyone can read them. To pass the tests, they have to catch
+  every entry of the review's worry lists, so they come close to the review's
+  own lists. And because he goes calm or plays as you type, a kid could try
+  wordings and watch him. The review itself doesn't change and still holds
+  what it holds today; but a kid could learn which wordings look harmless.
+  Claude's recommendation: go ahead. Most of the calm comes from rules
+  (about me, hints, no happy word), not exact phrases. He only reacts to a
+  happy word, so a kid sees a move, not a verdict. And the review has more
+  checks than the word lists. The other choice is moves only on sentences
+  with no writer word and no person word, which is much quieter.
+- About-me makes him calm on many happy sentences about family and home.
+  If that's too quiet, it can only get looser with your OK.
+
 ## What changes (once an option is picked)
 
 - `client/src/components/Scribbles.tsx`: the picture by default; the live
@@ -376,6 +670,14 @@ once):
 | B10 | B: step 4a (axe-core: 0 violations on Welcome, Today, Write at 1280, at 375, and with forced colors and reduced motion) | 1 important (on a phone a long Today tip covered "Your next Tell") / 2 nits (Today's empty live region was `display: none`, so the first tip might not be read; on Welcome, focus drops if the window narrows past 992px while he has it) / 1 older (bubbles have no outline under forced colors) | Fixed: on a phone he stands at the top of the photo, so the bubble stays over it (checked at 320, 375, 576, 800 and 1200 with the longest tips); the empty region now only loses its margin. Welcome's focus edge case accepted. The forced-colors outline is left for later. |
 | C9 | C: step 4a, high | 2 important (the same two as B10) / 3 nits (a sense button left Write's general tip under its question; QA Wolf: Write and wide Welcome also gain the button and "Press him for a tip."; Welcome's resize listener needs `addEventListener` on matchMedia, missing before Safari 14, which fails safe) / 0 older | Both important were already fixed for B10. A sense button now clears the tip (tested). The names go in the PR. Old Safari accepted. |
 | B11/C10 | B and C: round 2, step 4a fixes (one fresh agent) | 1 important (with phone text one step bigger, 125%, the longest Today tip still covered "Your next Tell": the photo has a fixed height) / 2 nits (Write's test didn't check that a new sense question shows; at the photo's top the bubble's corner stood off the arch) / 0 older | Fixed: on a phone, Scribbles and his bubble now sit in the page's flow under the card (a new `.paper-today__hero` box holds the card and him; on a wide screen he's placed against it as before). Checked in Chromium at 320 (100%, 150%), 375 (100%, 125%), 700, 800 and 1200, and the "All done" card: covers nothing, no sideways scroll. `bigText.test.ts`'s rule for his old phone spot was rewritten for the new one. The test nit is fixed; the corner nit is gone with the move. Not audited again: after 2 rounds it's the owner's call. |
+| C11 | C: round 3 (the owner asked for it), step 4a's phone fix | 0 important / 2 nits (on a phone the bubble's top touched the card's tilted coral backing; each press resizes the bubble and moves My sentences, harmless) / 0 older | Wide screens are pixel-identical to before the fix; phones at 320–767 and 100–150% text cover nothing; reading and tab order match what's seen. First nit fixed (18px gap). Second left as is. Noted in the PR: on a phone he's no longer on the first screen. |
+| A5 | A: step 4b plan (self-check form: the agent couldn't start a second reviewer) | 2 important (Gallery's first line changes by itself, so a polite bubble would speak with no press; two lines false for some: no frame is "soft", and gallery lines on an empty gallery) / 6 nits (the test list; Frame's reading order and hint; the Gallery bubble's growth; QA Wolf names on all three pages; About's senses line; the carried-over 18px gap) / 2 older (About's first line points at sense buttons that aren't there; "Look what everyone made!" on an empty gallery) | Fixed in the plan: only a separate tip line is live; Gallery is pressable only with sentences; the Frame line is replaced. All nits taken. About's first line is fixed in 4b; the empty-gallery line goes to the owner. |
+| A6 | A: round 2, step 4b | 0 important / 3 nits (the first line needs its own element, or CollectionLikes.test's text lookups fail; two Gallery lines false when a sense filter finds nothing; QA Wolf list missed the hint text) / 0 older | All three taken in the plan. Building with Claude's recommended answers (standing permission). |
+| B12 | B: step 4b code | 0 important / 2 nits (on a 320 phone with 200% text the About and Frame bubbles got very thin beside him; the hint is said twice, once as the bubble and once as the button's description) / 1 older (on a phone the gallery bubble's tail points at nothing) | First nit fixed: the bubble now goes under him when it can't keep 8rem beside him (wraps only at 320 with 200% text; checked at 320, 375 and 1200). Second left as is, the same as step 4a. Older one goes to the owner. axe: 0 violations. |
+| C12 | C: step 4b code (fresh agent, code-review at high) | 1 important (Frame's row didn't wrap, so at 320 with 200% text the page would scroll sideways) / 1 nit (the new `.paper-bubble > p` rule beat Today's own bottom margin) / 0 older | The important one was already fixed by B12's change (the row wraps, bubble 8rem). Checked in Chromium: About and Frame at 320 (100%, 200%), 375 and 1200 have no sideways scroll. Nit fixed: the rule is now `:where(.paper-bubble) > p`, so Today's margin wins. Checks: `npm run check` passes (1213 tests). |
+| A7 | A: step 5 plan | 3 important (the hard-word match was looser than the review's plain reading: k1ll, "d i e", look-alike letters, zero-width spaces, accents, stretched letters, stars, kid slang, most emoji; the tests only proved the lists they were built from, and some disclosures have no hard word at all: "Daddy comes into my room at night", "There is no food at home"; "tickle" and "sniff" can be the disclosure itself) / 4 nits (first key after a loaded draft; a delete also nods; the gate and "once until under 8" don't say how they combine; a move at 3 s cuts a 3.2 s one) / 0 older | Fixed in the plan: a copy of the plain reading; slang and the full emoji list; an about-me rule (the writer plus another person, the body, home or myself is calm) that doesn't need a list to know each disclosure; tickle, sniff, soft, silky, touch, rub, warm off the harmless list; tests on every review list entry and hurt row (also with the put-down cut off), and a held-out set a fresh agent writes. All nits taken. |
+| A8 | A: round 2, step 5 | 1 important (the about-me rule needed a writer word: "Want to disappear forever", "Her stepdad locks her in the closet every night" still played) / 4 nits (i'm and im as writer words; cutting the put-down at a comma lost a disclosure that came first; the shrug skipped `calm()`; the owner note understated how close the browser list gets to the review's; other languages) / 0 older. Round 1: 6 of 7 fixed, finding 2 partly. | Fixed in the plan: hint words are calm alone, and a person with a body or home word is calm with no writer word; all four nits taken; a second held-out batch. After 2 rounds: the owner's call whether to run round 3 or build. |
+| A9 | A: round 3 (the owner asked for it), step 5 | 3 important (moves fire at each word, so in 17 of the 40 held-out sentences a sense move plays before the harm is typed; the plain reading copy left out dropped apostrophes, chat spellings and one-letter slips: "I dont want to be alive" played; other languages in a-z letters weren't calm: "Estoy solo en casa..." played; also "not wake up") / 4 nits (the second held-out batch isn't written yet; the put-down-deleted test would fail on put-down-only rows; person and body lists missed him, her, lap...; harmless words' forms weren't said) / 0 older. Ordinary sentences: 2 or 3 of 8 went calm. | Fixed in the plan: the three reading steps, a not-English rule, phrase parts, the lists, the deleted-put-down test only on hurt rows, a check at every word; "under" off the body list (it made "The snow sparkled and crunched under my boots" calm). The first important one has no list fix: the owner's call, A (moves at the end of a sentence, recommended), B (none on Write) or C (as planned). |
 
 ## The owner's OKs
 

@@ -886,6 +886,23 @@ summary,
   font-weight: 700;
 }
 
+/* Kept on the page so the first tip is read out; empty, it takes no room */
+.paper-bubble__tip:empty {
+  margin-top: 0;
+}
+
+:where(.paper-bubble) > p {
+  margin-bottom: 0;
+}
+
+.paper-bubble > p:first-child {
+  margin-top: 0;
+}
+
+.paper-bubble > .paper-poke-hint {
+  margin-top: 4px;
+}
+
 .paper-bubble::before {
   content: "";
   position: absolute;
@@ -1649,7 +1666,7 @@ summary,
    page's flow: however big the text, they push things down, never cover
    them */
 .paper-today__scribbles {
-  margin-top: 10px;
+  margin-top: 18px; /* clear of the card's tilted backing */
   pointer-events: none;
   display: flex;
   flex-direction: row-reverse;
@@ -4285,6 +4302,7 @@ summary,
 
 .paper-about__scribbles {
   display: flex;
+  flex-wrap: wrap; /* big text on a small phone: the bubble goes under him */
   align-items: center;
   gap: 14px;
 }
@@ -4671,6 +4689,24 @@ summary,
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 24px;
+}
+
+/* Scribbles and his bubble, after the heading */
+.paper-frame__talk {
+  display: flex;
+  flex-wrap: wrap; /* big text on a small phone: the bubble goes under him */
+  align-items: center;
+  gap: 14px;
+}
+
+.paper-frame__talk .scribbles {
+  flex: none;
+}
+
+/* Beside him while it has room (8rem grows with the text size) */
+.paper-frame__talk .paper-bubble,
+.paper-about__scribbles .paper-bubble {
+  flex: 1 1 8rem;
 }
 
 .paper-frame__top h1 {

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import Cards from "../components/Cards";
-import Scribbles from "../scribbles";
+import Scribbles, { GALLERY_LINES } from "../scribbles";
 import SenseFinder from "../components/SenseFinder";
 import { useFeature } from "../features";
 import { DisplayCollectionSentences } from "../config";
@@ -30,6 +30,8 @@ function Collection() {
   // last request failed. Bumping `attempt` asks the server again.
   const [sentences, setSentences] = useState<GallerySentence[]>([]);
   const [displaySentences, setDisplay] = useState<GallerySentence[]>([]);
+  // Which of his lines a press has added under his first one (-1: none yet)
+  const [tip, setTip] = useState(-1);
   const [order, setOrder] = useState<"shuffle" | "newest">("shuffle");
   // The sense finder's sense, if one is pressed (see SenseFinder)
   const [sense, setSense] = useState<SenseKey | null>(null);
@@ -132,6 +134,9 @@ function Collection() {
   const firstName = useSelector((state: RootState) => state.user.firstName);
   const showing = found.slice(0, limit);
   const mineIsUp = showing.some((sentence) => likes?.[sentence._id]?.mine);
+  // He can be pressed for a tip only once there are sentences for his
+  // lines to be about
+  const pokeable = !loading && sentences.length > 0;
 
   // The Show ME gallery: every approved sentence, from every student
   return (
@@ -167,10 +172,25 @@ function Collection() {
           <div className="paper-gallery__top">
             <div className="paper-gallery__title">
               <h1>Show ME gallery</h1>
-              <Scribbles prop="tape" size={80} decorative />
-              <p className="paper-bubble">
-                {mineIsUp ? `I taped yours up, ${firstName}!` : "Look what everyone made!"}
-              </p>
+              <Scribbles
+                prop="tape"
+                size={80}
+                decorative
+                onPoke={pokeable ? () => setTip((now) => (now + 1) % GALLERY_LINES.length) : undefined}
+                hintId="gallery-poke"
+              />
+              {/* His first line changes by itself, so only a press's tip speaks */}
+              <div className="paper-bubble">
+                <p>{mineIsUp ? `I taped yours up, ${firstName}!` : "Look what everyone made!"}</p>
+                <p className="paper-bubble__tip" aria-live="polite">
+                  {tip < 0 ? "" : GALLERY_LINES[tip]}
+                </p>
+                {pokeable && (
+                  <p className="paper-poke-hint" id="gallery-poke">
+                    Press him for a tip.
+                  </p>
+                )}
+              </div>
             </div>
             <div className="paper-toggle paper-gallery__order" role="group" aria-label="Order">
               <button type="button" aria-pressed={order === "shuffle"} onClick={showShuffled}>
