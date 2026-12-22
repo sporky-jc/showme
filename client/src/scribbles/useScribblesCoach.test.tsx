@@ -146,4 +146,19 @@ describe("useScribblesCoach", () => {
     wait(PAUSE);
     expect(hook.result.current.act).toBe("see:1");
   });
+
+  it("counts a first key as typing in the same pass, so his face can't change on it", () => {
+    const states: string[] = [];
+    const hook = renderHook(
+      (p: Props) => {
+        const moves = useScribblesCoach(p);
+        states.push(moves.state);
+        return moves;
+      },
+      { initialProps: { text: "", tellWord: null, typed: false, ideasOpen: false } as Props }
+    );
+    states.length = 0;
+    hook.rerender({ text: "T", tellWord: null, typed: true, ideasOpen: false });
+    expect(new Set(states)).toEqual(new Set(["typing"]));
+  });
 });

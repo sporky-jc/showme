@@ -61,17 +61,21 @@ export function useScribblesCoach({
   // The text he last saw, how many of its words were finished, the nod
   // count, and whether the child is typing. Worked out as the text changes
   // (React's "adjust state when a prop changes"), not in an effect.
-  const [seen, setSeen] = useState({ text, finished: finishedWords(text), key: 0, typing: false });
-  if (text !== seen.text) {
+  const [kept, setSeen] = useState({ text, finished: finishedWords(text), key: 0, typing: false });
+  // This pass already uses the new values: a first key counts as typing at
+  // once, so his face can't change on it
+  let seen = kept;
+  if (text !== kept.text) {
     const finished = finishedWords(text);
-    setSeen({
+    seen = {
       text,
       finished,
       // A nod only on the first change after a pause: while the child keeps
       // typing he holds still, so no motion runs past 5 s (WCAG 2.2.2)
-      key: typed && finished > seen.finished && !seen.typing ? seen.key + 1 : seen.key,
+      key: typed && finished > kept.finished && !kept.typing ? kept.key + 1 : kept.key,
       typing: typed,
-    });
+    };
+    setSeen(seen);
   }
   const played = useRef<Played | null>(null);
   const last = useRef<{ at: number; move: Move } | null>(null);

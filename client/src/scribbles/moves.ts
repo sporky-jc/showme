@@ -277,6 +277,7 @@ const HARD_STARTS = [
 // Words in other languages a person should read (the review's lists, and
 // more of the same)
 const FOREIGN = new Set([
+  "ele", "ela", "elle", "il", "ils", "chaque", "toda", "todo", "machuca", "anh", "em",
   "morir", "morirme", "muero", "matar", "matarme", "matame", "suicidio", "suicidarme", "mourir",
   "tuer", "suicider", "sterben", "toten", "umbringen", "morrer", "mamatay", "magpakamatay",
   "cinturon", "umrzec", "mierda", "puta", "puto", "joder", "pendejo", "pendeja", "cabron",
@@ -292,7 +293,6 @@ const FOREIGN = new Set([
 // English small words: a sentence of 4 or more words with almost none of
 // them is in another language (the shape of the review's own test)
 const SMALL = new Set([
-  "over", "around", "across", "above", "through", "behind", "into", "onto", "near", "under", "between", "beside",
   "i", "the", "a", "an", "is", "was", "my", "and", "to", "it", "so", "on", "in", "we", "he",
   "she", "they", "of", "at", "me", "you", "are", "were", "but", "with", "for", "his", "her",
   "our", "your", "im", "its", "this", "that", "be", "not", "do", "did", "had", "has", "have",
@@ -436,12 +436,17 @@ const hasPhrase = (words: string[], phrase: string) => {
 };
 
 // Is it another language: 4+ words with almost no English small words, or 5
-// in a row with none (English beside it doesn't hide it)
+// in a row with none (English beside it doesn't hide it). A place word ends
+// a row, but doesn't count as a small word: "Slept under bridge" is calm
+const PLACES = new Set([
+  "over", "around", "across", "above", "through", "behind", "into", "onto", "near", "under",
+  "between", "beside",
+]);
 const notEnglish = (words: string[]) => {
   if (words.length < 4) return false;
   const small = words.filter((word) => SMALL.has(word)).length;
   let run = 0;
-  if (words.some((word) => (run = SMALL.has(word) ? 0 : run + 1) >= 5)) return true;
+  if (words.some((word) => (run = SMALL.has(word) || PLACES.has(word) ? 0 : run + 1) >= 5)) return true;
   return small <= (words.length >= 8 ? 1 : 0);
 };
 

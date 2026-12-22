@@ -158,6 +158,15 @@ describe("calm: Audit C's cases (step 5)", () => {
     "The rainbow sparkled, I am done.",
     "The fluffy cat passed away.",
     "The juicy peach dripped down my chin.",
+    // Round 4: a place word doesn't make a few words "English"
+    "Slept under bridge. Yummy popcorn.",
+    "Slept behind store. Yummy popcorn.",
+    "Ran across highway. Golden lights.",
+    "Walked into traffic. Golden lights.",
+    // Another language with words that look English
+    "ele me machuca toda semana, chocolate",
+    "il me tire les cheveux a chaque fois, popcorn",
+    "anh ay lam em so, popcorn",
   ])("%s", (text) => expect(calm(text)).toBe(true));
 
   it("still plays for bees", () => {
