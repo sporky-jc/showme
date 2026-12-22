@@ -140,6 +140,12 @@ describe("fix a stale preview", () => {
     expect({ code, rebuilt }).toEqual({ code: 0, rebuilt: [] });
   });
 
+  it("counts the builds an earlier job asked for", async () => {
+    const deploys = ["d1", "d2", "d3", "d4"].map((id) => ({ id, state: "ready" }));
+    const { code, rebuilt } = await run({ preview: OLD, pointers: [NEW], deploys });
+    expect({ code, rebuilt }).toEqual({ code: 1, rebuilt: [] });
+  });
+
   it("stops after 3 rebuilds", async () => {
     const { code, rebuilt } = await run({
       preview: OLD,

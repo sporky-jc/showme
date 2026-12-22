@@ -60,6 +60,7 @@ there.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Plan, code and token (fresh agent) | 4 important: `pull_request_target` may be blocked by GitHub's defaults; it could judge an older push's build; the environment made in the wrong order leaves the token open; no secret turns every pull request red / 4 nits / 1 older: staging and production not covered | Now starts from Netlify's own report (`status`), which shows nothing on pull requests; looks only at this commit's builds; the setup order is written above; rebuilds are always counted, a refused token always stops it, messages are one line |
+| 2 | The fixes (same agent) | 0 important / 3 nits: a hand retry or another push's newest build can count toward the 4; an outdated commit waits 10 minutes before it ends quietly; no test for the count across two jobs | Test added; the other two left (they only make it stop sooner, or wait longer without harm). To confirm on the first real run: GitHub gives the job staging's copy and the environment |
 
 ## The owner's OKs
 
