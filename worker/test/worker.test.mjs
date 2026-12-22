@@ -651,12 +651,15 @@ describe("production reads only its pinned models", () => {
   const PIN = "a".repeat(64);
   const OTHER_PIN = "b".repeat(64);
   const pins = { safety: PIN, first: PIN, second: PIN };
-  const loadedPin = () => [{ name: "llama-guard3:8b", digest: PIN }];
+  const NAMES = ["llama-guard3:8b", "gemma4:e4b", "qwen3.5:9b"];
+  // Ollama's loaded list: each shared name with the pinned fingerprint
+  const loadedPin = () => NAMES.map((name) => ({ name, model: name, digest: PIN }));
   const prodWorker = (f, logs, more = {}) => worker(f, logs, undefined, undefined, { turn: "first", sign: fakeSign(), lingerMs: 10, pins, ...more });
 
-  it("reads with the pinned fingerprint, even when Ollama lists it under staging's name", async () => {
+  it("reads and posts under the shared name, which is what the backend counts", async () => {
     const f = fake({ work: { first: [[item("L1")]] }, digest: () => "sha256:" + PIN, running: loadedPin });
     assert.equal(await prodWorker(f, []).runOnce(), 1);
+    assert.equal(f.calls.posted[0].answers[0].model.split("@")[0], "gemma4:e4b");
   });
 
   it("a different model claims nothing, and it says so once", async () => {
@@ -669,6 +672,16 @@ describe("production reads only its pinned models", () => {
     const lines = logs.filter((l) => l.event === "model-changed");
     assert.equal(lines.length, 3); // once for each reader
     assert.deepEqual(lines[0], { event: "model-changed", reader: "safety", pinned: PIN.slice(0, 12), found: OTHER_PIN.slice(0, 12) });
+  });
+
+  it("Ollama can't be read: claims nothing, and says that, not 'changed'", async () => {
+    const logs = [];
+    // The first look (the model's version) works; the pin check's doesn't
+    let looks = 0;
+    const f = fake({ work: { first: [[item("L1")]] }, digest: () => { if (looks++ >= 3) throw new Error("down"); return PIN; } });
+    assert.equal(await prodWorker(f, logs).runOnce(), 0);
+    assert.ok(logs.some((l) => l.event === "models-unreadable"));
+    assert.ok(!logs.some((l) => l.event === "model-changed"));
   });
 
   it("the model changes before a question: nothing from that sentence is posted, the claims go back", async () => {
@@ -685,15 +698,37 @@ describe("production reads only its pinned models", () => {
     assert.ok(logs.some((l) => l.event === "model-changed" && l.reader === "first"));
   });
 
+  it("something else loaded under the name, next to the pinned model: nothing posted", async () => {
+    const f = fake({
+      work: { first: [[item("L1")]] },
+      digest: () => PIN,
+      running: () => [...loadedPin().filter((m) => m.name !== "gemma4:e4b"), { name: "other:1b", model: "other:1b", digest: PIN }, { name: "gemma4:e4b", model: "gemma4:e4b", digest: OTHER_PIN }],
+    });
+    assert.equal(await prodWorker(f, []).runOnce(), 0);
+    assert.deepEqual(f.calls.posted, []);
+  });
+
   it("the loaded model isn't the pinned one after a question: nothing posted, held failures dropped", async () => {
     let n = 0;
     const f = fake({
       work: { first: [[item("L1"), item("L2")]] },
       reply: () => (n++ === 0 ? "error" : '{"concern":"no"}'),
       digest: () => PIN,
-      running: () => [{ name: "gemma4:e4b", digest: OTHER_PIN }],
+      running: () => NAMES.map((name) => ({ name, model: name, digest: OTHER_PIN })),
     });
     assert.equal(await prodWorker(f, []).runOnce(), 0);
     assert.deepEqual(f.calls.posted, []);
+  });
+
+  it("the model changes during the test question: the held failures aren't counted", async () => {
+    const f = fake({
+      work: { first: [[item("L1")]] },
+      reply: (_model, body) => (isCanary(body) ? "ok" : "error"),
+      digest: () => PIN,
+      running: (calls) => (calls.asked.some(isCanary) ? NAMES.map((name) => ({ name, model: name, digest: OTHER_PIN })) : loadedPin()),
+    });
+    await prodWorker(f, []).runOnce();
+    assert.ok(f.calls.asked.some(isCanary));
+    assert.deepEqual(failuresOf(f), []);
   });
 });

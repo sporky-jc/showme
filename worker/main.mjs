@@ -63,7 +63,7 @@ if (turn !== "first" && turn !== "second") {
   console.error("MODEL_TURN must be first or second.");
   process.exit(1);
 }
-// Production's worker reads only its own pinned copies of the models
+// Production's worker reads only models with these pinned fingerprints
 const pinNames = { safety: "SAFETY_MODEL_DIGEST", first: "FIRST_MODEL_DIGEST", second: "SECOND_MODEL_DIGEST" };
 const pins = Object.fromEntries(Object.entries(pinNames).map(([reader, setting]) => [reader, (env[setting] || "").replace(/^sha256:/, "")]));
 if (match === "yes") {

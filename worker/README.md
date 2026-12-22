@@ -132,11 +132,12 @@ Staging's worker (`MODEL_TURN=second`, the default) looks for it before each
 question and steps aside: it keeps the answers it has, gives its sentences
 back, and tries again later. So the two never swap models back and forth.
 
-**Production reads only its own pinned models.** It reads its own copies of
-the three models (`showme-prod-…`), each with a fixed fingerprint. Trying a
-model update under the shared names, on staging, doesn't touch them. If a
-copy's fingerprint ever differs from its pin, production reads nothing with
-it (`model-changed`) until you fix it.
+**Production reads only pinned models.** Both workers use the same three
+models, and production's settings pin each one's full fingerprint. If a
+model ever changes on the VM (an update, or anything else), production reads
+nothing with it (`model-changed`) until you check it and pin it again.
+Staging carries on with the new model. (The backend only counts answers
+under these three names, so production can't use copies with other names.)
 
 **Before you start it:** if production ever had Scribbles on ("suggest" or
 "decide") with a worker key, sentences from then may still be waiting. Ask
@@ -150,30 +151,21 @@ sudo git clone --depth 1 --branch main --filter=blob:none --sparse https://githu
 sudo git -C /opt/showme-production sparse-checkout set worker
 ```
 
-**2. Its own copies of the models, and their fingerprints.** This makes
-the copies and prints the settings that name and pin them. Run it again
-whenever you update production's models on purpose (below).
-
-Each model is pulled again first, so the copy is the registry's model, not
-whatever is under the shared name now (staging's side can change that).
+**2. The models' fingerprints.** This pulls each model again, so it's the
+registry's model and not whatever is on the VM now (staging's side can
+change that), then prints the three settings that pin them. Run it again
+whenever you update the models on purpose (below).
 
 ```sh
 MODELS=$(umask 077; mktemp)
-for pair in "llama-guard3:8b safety" "gemma4:e4b first" "qwen3.5:9b second"; do
-  set -- $pair
-  sudo docker exec ollama ollama pull "$1" && sudo docker exec ollama ollama cp "$1" "showme-prod-$2"
-done
+for model in llama-guard3:8b gemma4:e4b qwen3.5:9b; do sudo docker exec ollama ollama pull "$model"; done
 node -e 'fetch("http://127.0.0.1:11434/api/tags").then((r) => r.json()).then(({ models }) => {
-  for (const reader of ["safety", "first", "second"]) {
-    const name = `showme-prod-${reader}:latest`;
+  for (const [setting, name] of [["SAFETY", "llama-guard3:8b"], ["FIRST", "gemma4:e4b"], ["SECOND", "qwen3.5:9b"]]) {
     const digest = String(models.find((m) => m.name === name)?.digest ?? "").replace(/^sha256:/, "");
-    const setting = reader.toUpperCase();
-    console.log(`${setting}_MODEL=${name}`);
     console.log(`${setting}_MODEL_DIGEST=${/^[0-9a-f]{64}$/.test(digest) ? digest : "missing"}`);
   }
 })' > "$MODELS"
-cat "$MODELS"   # six lines; each _DIGEST is 64 letters and digits, never "missing"
-sudo docker exec ollama ollama show --modelfile showme-prod-safety | head -20   # the stock model, nothing added
+cat "$MODELS"   # three lines; each is 64 letters and digits, never "missing"
 ```
 
 `ollama list` shows only the first 12 characters of a fingerprint; the
@@ -207,8 +199,9 @@ apart. It also won't start without `MODEL_TURN=first` and all three full
 fingerprints.
 
 Keep staging's `QUESTION_TIMEOUT_MINUTES` and `LOAD_TIMEOUT_MINUTES` at or
-under production's `LOAD_TIMEOUT_MINUTES` (the defaults are): production's
-first load can wait behind staging's question.
+under production's `LOAD_TIMEOUT_MINUTES`: production's first load can
+wait behind staging's question or load. The defaults are equal, which works
+because a real load takes about 2 minutes, not 15.
 
 **4. Both services, kept apart.** Staging's service gets a line that hides
 production's key and code from it, so copy it again too.
@@ -246,22 +239,26 @@ this check reads with no check: update it right away.
 `reading-sign-up` means production is reading and staging is stepping aside
 (staging's log says `stepped-aside`). `reading-sign-taken` means something
 else on the VM holds the sign's name: production reads anyway, but staging
-may not step aside. `model-changed` means a copy's fingerprint isn't its pin:
-production reads nothing with that model. Make the copies again (step 2),
-check them, put the new lines in its settings, and restart it.
+may not step aside. `model-changed` means a model's fingerprint isn't its
+pin: production reads nothing with it. First find out why (did someone
+update it?). Then run step 2, which pulls the registry's model again, and
+compare: if the fingerprint is back to the pinned one, restart production's
+worker; if it's a new one you meant to take, put the new line in its
+settings (below). `models-unreadable` means production couldn't ask Ollama
+for its list: check that Ollama is up.
 
 While production reads for a long time, staging's "worker quiet" alarm may
 email you: that's expected.
 
-**Updating production's models on purpose:** pull the new model under the
-shared name, try it on staging first, then run step 2 again, replace the
-six `_MODEL` lines in `/etc/scribbles-worker-production/env` with the new
-ones (`sudoedit /etc/scribbles-worker-production/env`), and restart
-production's worker.
+**Updating the models on purpose:** pull the new model; production stops
+reading with it (`model-changed`) while staging tries it. Note its full
+fingerprint then. When you're happy with it, run step 2 and check the line
+matches the one you noted, put the new `_MODEL_DIGEST` lines in
+`/etc/scribbles-worker-production/env` (`sudoedit
+/etc/scribbles-worker-production/env`), and restart production's worker.
 
-**If production's worker was set up before it took turns:** first make the
-copies (step 2) and add the six lines and `MODEL_TURN=first` to its
-settings, then update staging's worker (`git pull`, restart), then update
+**If production's worker was set up before it took turns:** first run step
+2 and add its three lines and `MODEL_TURN=first` to its settings, then update staging's worker (`git pull`, restart), then update
 production's after the next promote. Its old code ignores the new lines;
 its new code won't start without them.
 

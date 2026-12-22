@@ -25,8 +25,11 @@ export const putUp = (name = SIGN_NAME) =>
 // Is the sign up? Only "nobody there" (ECONNREFUSED) means no: anything
 // else, an error or no answer in time, means yes, so staging's worker steps
 // aside when in doubt.
+// Abstract names are Linux only: elsewhere (trying the worker out on a
+// Mac) there's no sign to look for.
 export const isUp = (name = SIGN_NAME) =>
   new Promise((resolve) => {
+    if (process.platform !== "linux" && name.startsWith("\0")) return resolve(false);
     let done = false;
     const finish = (up) => {
       if (done) return;

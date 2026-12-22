@@ -156,36 +156,48 @@ export const createWorker = ({
     }
   };
 
-  // A model's full fingerprint from Ollama's list, or null
+  // A model's full fingerprint from Ollama's list: null when it isn't
+  // listed, undefined when Ollama couldn't be read
   const tagDigest = async (model) => {
     try {
       const res = await fetch(`${ollama.replace(/\/+$/, "")}/api/tags`, { signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
-      if (!res.ok) return null;
+      if (!res.ok) return undefined;
       const { models: found = [] } = await res.json();
       const entry = found.find((m) => m.name === model || m.model === model);
       return entry ? bare(entry.digest) : null;
     } catch {
-      return null;
+      return undefined;
     }
   };
-  // Is a model with this fingerprint the one loaded now? Matched by
-  // fingerprint, not name: production's copy shares its files with the
-  // shared name, so Ollama may list it under staging's name.
-  const loadedHas = async (digest) => {
+  // After a question: the pinned model is loaded under this name, and
+  // nothing else is loaded under it. undefined when Ollama couldn't be read.
+  const loadedIsPinned = async (model, pin) => {
     try {
       const res = await fetch(`${ollama.replace(/\/+$/, "")}/api/ps`, { signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
-      if (!res.ok) return false;
+      if (!res.ok) return undefined;
       const { models: loaded = [] } = await res.json();
-      return loaded.some((m) => bare(m.digest) === digest);
+      const mine = loaded.filter((m) => m.name === model || m.model === model);
+      return mine.length > 0 && mine.every((m) => bare(m.digest) === pin);
     } catch {
-      return false;
+      return undefined;
     }
   };
-  const short = (digest) => (digest ? digest.slice(0, 12) : "none");
-  // Each reader's "model-changed" is logged once until it reads again
+  // Production, after each question: still the pinned model, by both lists.
+  // Returns null when fine, else what was found (undefined: unreadable).
+  const stillPinned = async (model, pin) => {
+    const isPinned = await loadedIsPinned(model, pin);
+    if (isPinned !== true) return isPinned === undefined ? undefined : "loaded";
+    const found = await tagDigest(model);
+    return found === pin ? null : found;
+  };
+  const short = (digest) => (digest === "loaded" ? "loaded" : digest ? digest.slice(0, 12) : "none");
+  // Each reader's "model-changed" (or "models-unreadable", when Ollama
+  // couldn't be asked) is logged once until a check passes again
   const changedSaid = new Set();
   const changed = (reader, found) => {
-    if (!changedSaid.has(reader)) log({ event: "model-changed", reader, pinned: short(pins[reader]), found: short(found) });
+    if (changedSaid.has(reader)) return;
+    if (found === undefined) log({ event: "models-unreadable", reader });
+    else log({ event: "model-changed", reader, pinned: short(pins[reader]), found: short(found) });
     changedSaid.add(reader);
   };
 
@@ -320,17 +332,31 @@ export const createWorker = ({
       for (const [line, why] of failing) if (why === "timeout") failing.delete(line);
       // Production reading, or the model changed: decide nothing now
       if (await stepAside()) {
+        if (failing.size > 0) await freeRest();
         failing = new Map();
         return;
       }
-      if (pin && (await tagDigest(model)) !== pin) {
-        failing = new Map();
-        return;
+      if (pin) {
+        const found = await tagDigest(model);
+        if (found !== pin) {
+          changed(reader, found);
+          if (failing.size > 0) await freeRest();
+          failing = new Map();
+          return;
+        }
       }
       if (failing.size > 0) {
         // Any reply from the model counts, even one with no text (a thinking
         // model can spend its few words thinking): it's up and answering
         const { failed } = await ask(model, CANARY);
+        // Production: the reply came from the pinned model
+        const found = pin ? await stillPinned(model, pin) : null;
+        if (found !== null) {
+          changed(reader, found);
+          await freeRest();
+          failing = new Map();
+          return;
+        }
         if (!failed || failed === "bad") return countHeld();
       }
       log({ event: "model-not-answering", reader });
@@ -347,8 +373,16 @@ export const createWorker = ({
       // promote mid-pass stops it claiming (answers it already has are
       // still posted: the backend checks each one's question version)
       if (!(await sameVersion())) break;
-      // Staging: production is reading, so claim nothing
-      if (await stepAside()) break;
+      // Staging: production is reading, so claim nothing (and give back
+      // the sentences whose failures it was holding)
+      if (await stepAside()) {
+        if (failing.size > 0) {
+          failing = new Map();
+          await freeRest();
+          return done;
+        }
+        break;
+      }
       const { work = [] } = await backendCall("/worker/work", { reader, worker: name, limit: BATCH });
       if (work.length === 0) break;
       // Loaded once there's work for it, before its first question
@@ -387,7 +421,7 @@ export const createWorker = ({
           }
           // Production: the answer came from the pinned model, loaded, and
           // the name still points at it
-          if (pin && (!(await loadedHas(pin)) || (found = await tagDigest(model)) !== pin)) {
+          if (pin && (found = await stillPinned(model, pin)) !== null) {
             stop = "changed";
             break;
           }
