@@ -260,7 +260,7 @@ describe("Write", () => {
     // "My fingers" sets the harm check off, which says yes too often on
     // purpose: calm words, not praise
     await user.type(await box(), ", my fingers froze to the icy gate today");
-    expect(count()).toHaveTextContent("9 words · Ready when you are.");
+    expect(count()).toHaveTextContent("9 words · You can send it any time.");
 
     await user.clear(await box());
     await user.type(await box(), "The red leaves crunched and the loud wind howled past the gate");
@@ -324,7 +324,7 @@ describe("Write", () => {
       expect(document.querySelector(".paper-bubble")).toHaveTextContent("I can picture it!");
       await user.type(await box(), " and he hit me");
       expect(document.querySelector(".paper-bubble")).toHaveTextContent("Thank you for writing this.");
-      expect(document.getElementById("show-count")).toHaveTextContent("Ready when you are.");
+      expect(document.getElementById("show-count")).toHaveTextContent("You can send it any time.");
       expect(canvas().dataset.state).toBe("typing");
       expect(canvas().dataset.mood).toBe("idle");
 
@@ -339,7 +339,7 @@ describe("Write", () => {
       await waitFor(() => expect(canvas().dataset.state).toBeUndefined(), { timeout: 4000 });
       expect(canvas().dataset.mood).toBe("idle");
       expect(document.querySelector(".paper-bubble")).not.toHaveTextContent("I can picture it!");
-      expect(document.getElementById("show-count")).toHaveTextContent("Ready when you are.");
+      expect(document.getElementById("show-count")).toHaveTextContent("You can send it any time.");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -1151,7 +1151,7 @@ describe("Write, for a kid", () => {
     renderWrite({ student: otter });
     expect(await box()).toHaveValue("My dad hit me and I hid in the dark closet");
     expect(document.querySelector(".paper-bubble")).toHaveTextContent("Thank you for writing this.");
-    expect(document.getElementById("show-count")).toHaveTextContent("11 words · Ready when you are.");
+    expect(document.getElementById("show-count")).toHaveTextContent("11 words · You can send it any time.");
   });
 
   it("doesn't say who a Google student's save is from", async () => {

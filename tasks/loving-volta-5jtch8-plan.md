@@ -683,7 +683,7 @@ the change is small.
 | The line under the box | Today | Then |
 | --- | --- | --- |
 | Under 8 words | "Keep going, add a detail!" | "You can add more." |
-| 8 or more | "Nice and vivid!" | "Ready when you are." |
+| 8 or more | "Nice and vivid!" | "You can send it any time." |
 
 - No praise, no push for more, and always the way to send it, so a teacher
   can see it. The words must also fit an ordinary sentence and not hint that
@@ -769,6 +769,8 @@ harm draft is calm at once. Then a look at the page.
 | Browser | Held-back happy face, in Chromium at 1200, 375 and with reduced motion (Dec 22) | 0 important: the happy face goes as soon as "and he hit me" is typed and is back on the next happy sentence / 1 nit: his everyday face still has a small closed smile | Left as is; told to the owner, with the bubble's "I can picture it!" beside a harm sentence. |
 | A10 | A: calm words plan | 4 important (with the sense coach on, only 2 of 64 harm samples reached the two praise lines: the rest got "getting clearer!" or "getting there!"; praise came back after 1.5 s on a half-fixed harm word; tests listed as unedited had to break; "Thank you for writing them down" sounds finished, so a child may never send it) / 4 nits (face and words could disagree for 0.5 s; where the state lives; the tip a press adds; tell the owner the cost) / 2 older (after sending, the playful catch and "it will appear in the Show ME gallery"; an untouched redo says "Let's make it even better") | All 4 fixed in the plan above. Nits taken; the press tip stays and is listed. Older: for the owner. |
 | A11 | A: round 2, calm words | 3 important (editing a harm word before the end mark let praise back; three more Write tests had to change; the short line didn't say how to send) / 2 nits ("I'm reading." can feel like being watched; his bubble changes about 3 times in an ordinary sentence, up from 2, as half-typed words set calm off) / 0 older | All 3 fixed and tested: only adding at the end counts, the tests are listed, the short line names Ask Scribbles. First nit fixed by the same line. Second accepted. |
+| C17 | C: calm words code (fresh agent, high) | 0 important / 4 nits (calm can stay on a clean sentence after a mid-text retype, until the child adds at the end; praise can come back beside a half-fixed harm word after cut and paste, a reload, or a space at the end; his bubble changes more often, 8 times at worst; "Ready when you are." is an idiom) / 2 older (the Tell word line in a harm sentence doesn't say how to send; what A10 lists) | The idiom is now "You can send it any time." The rest are left: the first errs safe, the second needs the check to miss the broken word. |
+| Browser | Calm words, in Chromium at 1200 and 375 (sense coach on) and 320 (off), Dec 22 | 0: calm on harm at each stage, still calm 2.8 s after "hurt" became "hur", praise back once it was "howled past the gate."; no sideways scroll, no page errors | |
 
 ## The owner's OKs
 

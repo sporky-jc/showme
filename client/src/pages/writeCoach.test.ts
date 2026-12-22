@@ -86,7 +86,7 @@ describe("cheerFor", () => {
     expect(cheerFor(3, false)).toBe("Keep going, add a detail!");
     expect(cheerFor(WORD_GOAL, false)).toBe("Nice and vivid!");
     expect(cheerFor(3, true)).toBe("You can add more.");
-    expect(cheerFor(WORD_GOAL, true)).toBe("Ready when you are.");
+    expect(cheerFor(WORD_GOAL, true)).toBe("You can send it any time.");
   });
 });
 
