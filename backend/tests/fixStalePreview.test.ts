@@ -11,13 +11,14 @@ const NEW = "b".repeat(40);
 const OLD = "a".repeat(40);
 const NO_REF = "Failed during stage 'preparing repo': git ref pull/7/head does not exist";
 
-type Deploy = { id: string; state: string; error_message?: string; review_id?: number };
+type Deploy = { id: string; state: string; error_message?: string; review_id?: number; commit_ref?: string | null };
 type World = {
   preview: string; // the commit the preview serves; "" for none yet
   pointers: string[]; // what GitHub's pointer says, one per look; the last stays
   deploys: Deploy[]; // newest last
   rebuildFixes?: boolean;
   netlifyStatus?: number;
+  head?: string; // the pull request's newest commit; NEW if left out
 };
 let server: Server | undefined;
 afterEach(() => server?.close());
@@ -32,10 +33,11 @@ const run = async (world: World) => {
       const sha = world.pointers.length > 1 ? world.pointers.shift() : world.pointers[0];
       return sha ? json({ object: { sha } }) : json({}, 404);
     }
+    if (url.endsWith("/pulls/7")) return json({ state: "open", head: { sha: world.head ?? NEW } });
     if (world.netlifyStatus) return json({}, world.netlifyStatus);
     if (request.method === "POST") {
       rebuilt.push({ id: url.split("/")[2], auth: request.headers.authorization });
-      world.deploys.push({ id: `again${rebuilt.length}`, state: "ready" });
+      world.deploys.push({ id: `again${rebuilt.length}`, state: "ready", commit_ref: null });
       if (world.rebuildFixes !== false) world.preview = NEW;
       return json({}, 201);
     }
@@ -43,6 +45,7 @@ const run = async (world: World) => {
       world.deploys.map((deploy, i) => ({
         context: "deploy-preview",
         review_id: 7,
+        commit_ref: NEW,
         created_at: `2026-12-22T07:00:0${i}.000Z`,
         ...deploy,
       }))
@@ -53,7 +56,6 @@ const run = async (world: World) => {
   const child = spawn(process.execPath, [script], {
     env: {
       PATH: process.env.PATH,
-      PULL_NUMBER: "7",
       HEAD_SHA: NEW,
       NETLIFY_TOKEN: "test",
       PREVIEW_URL: base,
@@ -100,7 +102,7 @@ describe("fix a stale preview", () => {
       pointers: [NEW],
       deploys: [{ id: "d1", state: "error", error_message: "Build script returned non-zero exit code: 2" }],
     });
-    expect({ code, rebuilt }).toEqual({ code: 1, rebuilt: [] });
+    expect({ code, rebuilt }).toEqual({ code: 0, rebuilt: [] });
     expect(output).toContain("non-zero exit code");
   });
 
@@ -114,6 +116,28 @@ describe("fix a stale preview", () => {
       ],
     });
     expect({ code, rebuilt }).toEqual({ code: 1, rebuilt: [] });
+  });
+
+  it("judges only this commit's builds, not an older push's", async () => {
+    const { code, rebuilt } = await run({
+      preview: OLD,
+      pointers: [NEW],
+      deploys: [
+        { id: "d2", state: "ready" },
+        { id: "old", state: "error", error_message: "Build script failed", commit_ref: OLD },
+      ],
+    });
+    expect({ code, ids: rebuilt.map((r) => r.id) }).toEqual({ code: 0, ids: ["d2"] });
+  });
+
+  it("ends quietly when a newer push took over", async () => {
+    const { code, rebuilt } = await run({
+      preview: OLD,
+      pointers: ["c".repeat(40)],
+      head: "c".repeat(40),
+      deploys: [{ id: "d1", state: "ready" }],
+    });
+    expect({ code, rebuilt }).toEqual({ code: 0, rebuilt: [] });
   });
 
   it("stops after 3 rebuilds", async () => {

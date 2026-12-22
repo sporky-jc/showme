@@ -4,32 +4,35 @@ name: Fix stale preview
 # it is up to date: the build fails, or holds the commit before the newest.
 # This builds it again (.github/scripts/fix-stale-preview.mjs says more).
 #
-# "pull_request_target", not "pull_request": it runs the copy of this file and
-# the script on staging, never the pull request's own, so a pull request can't
-# change them to get at the Netlify token. It must never check out or run the
-# pull request's code. The token is in the "netlify-previews" environment,
-# which only staging may use.
-on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+# It starts when Netlify reports a finished preview build. GitHub runs this
+# event only from the default branch (staging), never from a pull request, so
+# a pull request can't change this file or the script to get at the Netlify
+# token. It must never check out or run a pull request's code. The token is in
+# the "netlify-previews" environment, which only staging may use.
+on: status
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   fix_preview:
     name: Preview runs the latest commit
-    # Not forks: Netlify asks the owner before it builds those
-    if: github.event.pull_request.head.repo.full_name == github.repository
-    # A newer push makes checking this one pointless
+    # "branches" is empty for a fork's commit: Netlify asks the owner before
+    # it builds those, so they are left alone
+    if: >-
+      github.event.context == 'netlify/show-me-not-tell/deploy-preview' &&
+      github.event.state != 'pending' &&
+      github.event.branches[0]
+    # The report of a rebuild takes over from the job that asked for it
     concurrency:
-      group: fix-stale-preview-${{ github.event.pull_request.number }}
+      group: fix-stale-preview-${{ github.event.sha }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment: netlify-previews
     steps:
-      # staging's copy (no "ref": the default for pull_request_target)
+      # staging's copy (no "ref")
       - name: Checkout the scripts
         uses: actions/checkout@v7
         with:
@@ -41,10 +44,9 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Wait for the preview, and build it again if it's stale
+      - name: Check the preview, and build it again if it's stale
         env:
-          PULL_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event.sha }}
           GITHUB_TOKEN: ${{ github.token }}
           NETLIFY_TOKEN: ${{ secrets.NETLIFY_TOKEN }}
         run: node .github/scripts/fix-stale-preview.mjs

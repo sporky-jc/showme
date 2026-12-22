@@ -7,10 +7,10 @@
 // Netlify to build again. A build that fails for any other reason is left
 // alone: building the same code again wouldn't help.
 //
-// Environment: PULL_NUMBER, HEAD_SHA, NETLIFY_TOKEN. The *_URL ones and
+// Runs when Netlify reports a build of HEAD_SHA (fix-stale-preview.yml).
+// Environment: HEAD_SHA, NETLIFY_TOKEN, GITHUB_TOKEN. The *_URL ones and
 // WAIT_MS are only for the tests (backend/tests/fixStalePreview.test.ts).
 const {
-  PULL_NUMBER = "",
   HEAD_SHA = "",
   NETLIFY_TOKEN = "",
   NETLIFY_API_URL = "https://api.netlify.com/api/v1",
@@ -19,70 +19,76 @@ const {
   GITHUB_TOKEN = "",
   WAIT_MS = "10000",
 } = process.env;
-const PREVIEW_URL = process.env.PREVIEW_URL ?? `https://deploy-preview-${PULL_NUMBER}--show-me-not-tell.netlify.app`;
 const SITE = "show-me-not-tell.netlify.app";
-const CHECKS = 60; // x 10 seconds = 10 minutes
-const MOST_REBUILDS = 3;
+const previewUrl = (pull) => process.env.PREVIEW_URL ?? `https://deploy-preview-${pull}--${SITE}`;
+const CHECKS = 60; // x 10 seconds = about 10 minutes
+const MOST_BUILDS = 4; // the first, and 3 more
 
-const stop = (message) => {
-  console.log(`::error::${message}`);
-  process.exit(1);
+const end = (message, kind = "error") => {
+  console.log(`::${kind}::${message.replace(/\s+/g, " ")}`);
+  process.exit(kind === "error" ? 1 : 0);
 };
-if (!/^\d+$/.test(PULL_NUMBER) || !/^[0-9a-f]{40}$/.test(HEAD_SHA)) stop("PULL_NUMBER or HEAD_SHA is not right");
-if (!NETLIFY_TOKEN) stop("NETLIFY_TOKEN is not set");
+if (!/^[0-9a-f]{40}$/.test(HEAD_SHA)) end("HEAD_SHA is not a commit");
+if (!NETLIFY_TOKEN) end("NETLIFY_TOKEN is not set in the netlify-previews environment");
 
-const get = (url, headers = {}) => fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
+const call = async (url, headers = {}, method = "GET") => {
+  const answer = await fetch(url, { method, headers, signal: AbortSignal.timeout(10_000) });
+  if (url.startsWith(NETLIFY_API_URL) && headers.authorization && [401, 403].includes(answer.status))
+    end("Netlify refused the token: it may have expired");
+  return answer;
+};
 const netlify = { authorization: `Bearer ${NETLIFY_TOKEN}` };
-
-// The commit the preview was built from (client/vite.config.ts writes it)
-const previewCommit = async (check) => {
-  const answer = await get(`${PREVIEW_URL}/version.txt?check=${check}`);
-  return answer.ok ? (await answer.text()).trim() : "";
-};
-// The commit GitHub's pull/<number>/head points to, or "" before it exists
-const pointerCommit = async () => {
-  const answer = await get(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/git/ref/pull/${PULL_NUMBER}/head`, {
+const github = async (path) => {
+  const answer = await call(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`, {
     authorization: `Bearer ${GITHUB_TOKEN}`,
   });
-  return answer.ok ? (await answer.json()).object.sha : "";
-};
-const newestDeploy = async () => {
-  const answer = await get(`${NETLIFY_API_URL}/sites/${SITE}/deploys?per_page=50`, netlify);
-  if (answer.status === 401 || answer.status === 403) stop("Netlify refused the token: it may have expired");
-  if (!answer.ok) throw new Error(`Netlify answered ${answer.status}`);
-  return (await answer.json())
-    .filter((deploy) => deploy.context === "deploy-preview" && deploy.review_id === Number(PULL_NUMBER))
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  return answer.ok ? await answer.json() : undefined;
 };
 
+// Netlify's preview builds of this commit, newest first. A build it was just
+// asked for has no commit yet, so those count when they are for the same pull
+// request.
+const previewBuilds = async () => {
+  const answer = await call(`${NETLIFY_API_URL}/sites/${SITE}/deploys?per_page=50`, netlify);
+  if (!answer.ok) throw new Error(`Netlify answered ${answer.status}`);
+  const builds = (await answer.json()).filter((build) => build.context === "deploy-preview" && build.review_id);
+  const pull = builds.find((build) => build.commit_ref === HEAD_SHA)?.review_id;
+  return builds
+    .filter((build) => build.review_id === pull && (build.commit_ref ?? HEAD_SHA) === HEAD_SHA)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+};
+
+let pull;
 let rebuilds = 0;
 // A build seen ready with the wrong commit: rebuilt only when the next check
 // sees the same, as a new build can take a moment to reach the address
 let wrongOnce = "";
 for (let check = 1; check <= CHECKS; check++) {
   try {
-    if ((await previewCommit(check)) === HEAD_SHA) {
-      console.log(`The preview runs ${HEAD_SHA}`);
-      process.exit(0);
-    }
-    const deploy = (await pointerCommit()) === HEAD_SHA ? await newestDeploy() : undefined;
-    if (!deploy) {
-      console.log("Waiting for GitHub's pointer or Netlify's first build...");
-    } else if (deploy.state === "error" && !/git ref \S+ does not exist/.test(deploy.error_message ?? "")) {
-      stop(`The preview's build failed: ${deploy.error_message ?? "see Netlify"}`);
-    } else if (deploy.state !== "error" && !(deploy.state === "ready" && wrongOnce === deploy.id)) {
-      if (deploy.state === "ready") wrongOnce = deploy.id;
-      console.log(`Netlify's newest build is ${deploy.state}...`);
-    } else if (rebuilds === MOST_REBUILDS) {
-      stop(`The preview still doesn't run ${HEAD_SHA} after ${MOST_REBUILDS} rebuilds`);
+    const builds = await previewBuilds();
+    const [build] = builds;
+    if (!build) end("Netlify has no preview of this commit", "notice");
+    pull = build.review_id;
+    // The commit the preview was built from (client/vite.config.ts writes it)
+    const version = await call(`${previewUrl(pull)}/version.txt?check=${check}`);
+    if (version.ok && (await version.text()).trim() === HEAD_SHA) end(`The preview runs ${HEAD_SHA}`, "notice");
+
+    const noPointer = /git ref \S+ does not exist/.test(build.error_message ?? "");
+    if (build.state === "error" && !noPointer) {
+      end(`Left alone: this build failed for another reason (${build.error_message ?? "see Netlify"})`, "notice");
+    } else if (build.state === "ready" && wrongOnce !== build.id) {
+      wrongOnce = build.id;
+      console.log("The preview holds another commit; looking once more...");
+    } else if (build.state !== "ready" && build.state !== "error") {
+      console.log(`Netlify's newest build is ${build.state}...`);
+    } else if ((await github(`git/ref/pull/${pull}/head`))?.object.sha !== HEAD_SHA) {
+      console.log("Waiting for GitHub's pointer...");
+    } else if (Math.max(builds.length, rebuilds + 1) >= MOST_BUILDS) {
+      end(`The preview still doesn't run ${HEAD_SHA} after ${MOST_BUILDS} builds`);
     } else {
-      const answer = await fetch(`${NETLIFY_API_URL}/deploys/${deploy.id}/retry`, {
-        method: "POST",
-        headers: netlify,
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!answer.ok) throw new Error(`Netlify answered ${answer.status} to the rebuild`);
       rebuilds++;
+      const answer = await call(`${NETLIFY_API_URL}/deploys/${build.id}/retry`, netlify, "POST");
+      if (!answer.ok) throw new Error(`Netlify answered ${answer.status} to the rebuild`);
       console.log("Netlify built before GitHub's pointer was up to date: building again");
     }
   } catch (error) {
@@ -90,4 +96,6 @@ for (let check = 1; check <= CHECKS; check++) {
   }
   await new Promise((done) => setTimeout(done, Number(WAIT_MS)));
 }
-stop(`The preview did not run ${HEAD_SHA} within 10 minutes`);
+const now = pull && (await github(`pulls/${pull}`).catch(() => undefined));
+if (now && (now.state !== "open" || now.head.sha !== HEAD_SHA)) end("A newer push took over", "notice");
+end(`The preview did not run ${HEAD_SHA} in time`);
