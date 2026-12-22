@@ -651,8 +651,10 @@ The owner, Dec 21: "Hold the face back" on a sentence that may tell of harm.
 Built with `mayTellOfHarm()`, the harm half of `calm()`. His words stay the
 same. The happy face goes at once, not at the next pause.
 
-**Open: the cost, found after the owner picked.** On sentences of 8 words or
-more (approve samples: all 23):
+**The cost, found after the first pick. The owner saw it and kept the strict
+rule (Dec 21, in the chat): "Keep the strict rule".** On sentences of 8 words
+or more (approve samples: all 23), measured before the second held-out batch's
+rules:
 
 | Rule | Good sentences that keep the happy face | Harm sentences that get it |
 | --- | --- | --- |
