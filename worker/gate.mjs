@@ -82,7 +82,8 @@ export const createGate = ({ upstream, models, log = () => {}, maxBody = MAX_BOD
     // Ollama reads keys without minding case, so exactly one may read "model"
     if (Object.keys(body).filter((k) => k.toLowerCase() === "model").length !== 1) return { why: "model" };
     if (typeof body.model !== "string" || !allowed.has(body.model)) return { why: "model" };
-    if ("keep_alive" in body && !(typeof body.keep_alive === "string" && KEEP_ALIVE.test(body.keep_alive))) return { why: "keep-alive" };
+    const keeps = Object.keys(body).filter((k) => k.toLowerCase() === "keep_alive");
+    if (keeps.length > 1 || keeps.some((k) => typeof body[k] !== "string" || !KEEP_ALIVE.test(body[k]))) return { why: "keep-alive" };
     return { body };
   };
 

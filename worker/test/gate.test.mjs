@@ -229,6 +229,18 @@ describe("the gate", () => {
     });
   }
 
+  for (const [what, body] of [
+    ["capitals", '{"model":"gemma4:e4b","KEEP_ALIVE":0}'],
+    ["mixed case", '{"model":"gemma4:e4b","Keep_Alive":"-1"}'],
+    ["two of them", '{"model":"gemma4:e4b","keep_alive":"15m","Keep_Alive":0}'],
+  ]) {
+    it(`refuses an odd keep_alive in ${what}`, async () => {
+      const before = reached();
+      assert.equal((await post("/api/generate", body)).status, 403);
+      assert.equal(reached(), before);
+    });
+  }
+
   it("allows the worker's own keep_alive", async () => {
     assert.equal((await post("/api/generate", { model: "gemma4:e4b", prompt: "", keep_alive: "15m" })).status, 200);
   });

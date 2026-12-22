@@ -169,9 +169,9 @@ first; that's a settings change, not a promote. Its code is untouched.
      - list the programs listening on all addresses (`ss -ltnp`). Any of
        them can be reached at 127.0.0.2, so the README names what to look
        for.
-   - **Taking it off:** stop production's worker (if set up), move Ollama
-     back to 11434, set production's `OLLAMA_URL` back, then start it, so
-     it never points at a port anyone can open while Ollama isn't there.
+   - **Taking it off:** only the gate and the lock go. Ollama stays on 434,
+     since production's worker refuses a port anyone can open. Only while
+     Scribbles is off in production.
    - Setup for new VMs: step 1 puts Ollama on 434, and the fixed checkout
      is cloned before staging's unit is copied from it.
 7. **Tests:**
@@ -211,7 +211,7 @@ first; that's a settings change, not a promote. Its code is untouched.
 | The sign still works | The IP filter doesn't touch abstract sockets. The live check (`stepped-aside` while production reads) waits until production's worker runs | Reasoned; live check later |
 | The models stay; nothing is pulled again | Same image and volume; full names and fingerprints from `/api/tags` compared before and after | On the VM (README steps 1 and 2) |
 | No secret or child's words in the gate's log | Test | Yes |
-| The 70 worker tests pass, unchanged apart from `OLLAMA_URL` added to production's start-up tests | `npm test`; the diff of `test/` | Yes: 109/109; no existing test changed, one start-up case added |
+| The 70 worker tests pass, unchanged apart from `OLLAMA_URL` added to production's start-up tests | `npm test`; the diff of `test/` | Yes: 123/123; no existing test changed, one start-up case added |
 
 ## Questions for the owner
 
@@ -281,6 +281,8 @@ first; that's a settings change, not a promote. Its code is untouched.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| C2 | Same agent, round 2 | 0 / 3 / 0 | I1 closed (reproduced before, gone after). Nits: `keep_alive` checked in any case, one at most (1); taking it off keeps Ollama on 434, so production still starts (2); an empty `JoinsNamespaceOf=` did nothing, removed (3). |
+| Security 2 | Same agent, round 2 | 0 / 3 / 0 | All earlier findings closed. Nits: `keep_alive` (1, as C2's); the lock also clears `PAMName=` and the other start and stop lines (2); moving on lists every changed file in `worker/` first (3). |
 | C1 | code-reviewer, high | 1 / 9 / 0 | I1: a caller that hung up while waiting left the gate busy for good; the gate now drops a call whose caller is gone before taking the slot, the body reader ends on a hang-up, and a test covers it. Nits: a hang-up mid-body no longer stops the gate (1); the port rule's systemd need, checked in the README and in Known limits (2); no IPv6 counts as blocked for ::1 only (3); the check also tries the cloud's metadata address (4); an empty VM address stops at `test -n` (5); step 0 replaces the line with `sudo` (6); a name-lookup check (7); a 16-minute ceiling per call (8); step 2 waits for Ollama, moving on checks the commit again, and production's `OLLAMA_URL` must be this machine on a port under 1024 (9). |
 | Security 1 | security-auditor | 0 / 8 / 1 | Nits: the gate survives a hang-up mid-body (1, as C1's); the lock now also sets how staging starts, its network and its rights, and the comment says the fixed checkout is the real guard (2); read all five files and diff them when moving on (3); step 0 replaces any old `OLLAMA_URL` and production refuses anything but a low port here (4); UDP listeners too, "nothing that passes requests on", and a public IPv6 address (5); odd `keep_alive` refused, the rest in Known limits (6); no IPv6 (7, as C1's); "take it off" points to the gate's (8). Older O1: staging's settings are now root-owned, readable by staging's user only (README setup and step 1). |
 | A3 | Same agent, round 3 | 0 / 5 / 0 | I-a and I-b closed. Nits taken: drop-ins renamed `10-`/`20-` so the VM's address isn't cleared, and the check looks for it (1); the TCP extra has a 2-second limit and a timeout passes (2); only routable probe addresses, no IPv6 private one (3); the test says 429 (4); on a new VM the fixed checkout comes before staging's unit (5). |

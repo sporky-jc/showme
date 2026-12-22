@@ -442,6 +442,7 @@ you've read the change in all of them):
 GATE_COMMIT=<the new full commit hash>
 OLD_COMMIT=$(sudo git -C /opt/ollama-gate rev-parse HEAD)
 sudo git -C /opt/ollama-gate fetch --filter=blob:none origin "$GATE_COMMIT"
+sudo git -C /opt/ollama-gate diff --stat "$OLD_COMMIT" "$GATE_COMMIT" -- worker/   # read any new file these five use, too
 sudo git -C /opt/ollama-gate diff "$OLD_COMMIT" "$GATE_COMMIT" -- worker/gate.mjs worker/no-ollama-check.mjs worker/scribbles-worker.service worker/scribbles-ollama-gate.service worker/10-staging-no-ollama.conf
 sudo git -C /opt/ollama-gate checkout --quiet "$GATE_COMMIT"
 test "$(sudo git -C /opt/ollama-gate rev-parse HEAD)" = "$GATE_COMMIT" && echo "commit OK"
@@ -454,13 +455,23 @@ sudo systemctl daemon-reload && sudo systemctl restart scribbles-ollama-gate scr
 Then run the step 7 checks again, and look for `ollama-blocked` in
 staging's log.
 
-**To take it off:** stop both workers, put Ollama back on 11434 (step 2
-with `-p 127.0.0.1:11434:11434`), set production's `OLLAMA_URL` back to
-`http://127.0.0.1:11434`, then remove the drop-in folder and the gate
-(`sudo systemctl disable --now scribbles-ollama-gate`, its unit,
-`/opt/ollama-gate`, the `ollama-gate` user), reload, and start both
-workers. Production never points at a port anyone can open while Ollama
-isn't there.
+**To take it off:** leave Ollama on port 434, and production as it is
+(production's worker won't start with Ollama on a port anyone can open).
+Only the gate and the lock go, and staging talks to Ollama directly again:
+
+```sh
+sudo systemctl stop scribbles-worker
+sudo rm -r /etc/systemd/system/scribbles-worker.service.d
+sudo systemctl disable --now scribbles-ollama-gate
+sudo rm /etc/systemd/system/scribbles-ollama-gate.service
+sudo sed -i '/^OLLAMA_URL=/d' /etc/scribbles-worker/env
+echo 'OLLAMA_URL=http://127.0.0.1:434' | sudo tee -a /etc/scribbles-worker/env >/dev/null
+sudo systemctl daemon-reload && sudo systemctl start scribbles-worker
+sudo rm -rf /opt/ollama-gate && sudo userdel ollama-gate
+```
+
+Do this only while Scribbles is off in production: without the gate,
+staging's side can change the models again.
 
 ## Settings
 
