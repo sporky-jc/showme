@@ -78,6 +78,19 @@ if (match === "yes") {
     }
   }
 }
+// Production talks to Ollama on the port only root can open (README.md,
+// "The gate"), never the old default that anyone could open
+if (match === "yes") {
+  let ollamaUrl = null;
+  try {
+    ollamaUrl = new URL(env.OLLAMA_URL || "");
+  } catch {}
+  const port = Number(ollamaUrl?.port || 80);
+  if (!ollamaUrl || ollamaUrl.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(ollamaUrl.hostname) || port >= 1024) {
+    console.error("With MATCH_BACKEND_VERSION=yes, set OLLAMA_URL to Ollama's own address on this machine, on a port under 1024 (http://127.0.0.1:434).");
+    process.exit(1);
+  }
+}
 const expectVersion = match === "yes" ? readStartCommit(fileURLToPath(new URL("../.git", import.meta.url))) : undefined;
 
 // Ids and outcomes only, never a child's words

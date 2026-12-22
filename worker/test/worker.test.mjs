@@ -767,3 +767,48 @@ describe("production reads only its pinned models", () => {
     assert.deepEqual(failuresOf(f), []);
   });
 });
+
+// Staging's worker reads through the gate just as it reads straight from
+// Ollama (tasks/claude-ollama-gate-plan.md)
+describe("staging's worker through the gate", () => {
+  it("reads and posts the same answers", async () => {
+    const http = await import("node:http");
+    const { createGate } = await import("../gate.mjs");
+    const run = async (throughGate) => {
+      const f = fake({ work: { safety: [[item("L1")]], first: [[item("L2", ["welfare", "checklist"])]] } });
+      // A real Ollama stand-in on a port, answering from the fake
+      const ollama = http.createServer(async (req, res) => {
+        let body = "";
+        for await (const c of req) body += c;
+        const r = await f.fetch(`http://127.0.0.1:11434${req.url}`, { method: req.method, headers: req.headers, body: body || undefined });
+        res.writeHead(r.status, { "content-type": "application/json" });
+        res.end(JSON.stringify(await r.json()));
+      });
+      await new Promise((done) => ollama.listen(0, "127.0.0.1", done));
+      const direct = `http://127.0.0.1:${ollama.address().port}`;
+      let gate;
+      let at = direct;
+      if (throughGate) {
+        gate = createGate({ upstream: direct, models: ["llama-guard3:8b", "gemma4:e4b", "qwen3.5:9b"] });
+        await new Promise((done) => gate.listen(0, "127.0.0.1", done));
+        at = `http://127.0.0.1:${gate.address().port}`;
+      }
+      const backendFetch = (url, init) => (String(url).startsWith(at) ? globalThis.fetch(url, init) : f.fetch(url, init));
+      const w = createWorker({
+        sign: noSign, backend: "https://backend.test", key: KEY, name: "vm", ollama: at,
+        models: { safety: "llama-guard3:8b", first: "gemma4:e4b", second: "qwen3.5:9b" },
+        fetch: backendFetch, log: () => {},
+      });
+      const done = await w.runOnce();
+      gate?.closeAllConnections?.();
+      await new Promise((ok) => (gate ? gate.close(ok) : ok()));
+      ollama.closeAllConnections?.();
+      await new Promise((ok) => ollama.close(ok));
+      return { done, posted: f.calls.posted, asked: f.calls.asked.length };
+    };
+    const direct = await run(false);
+    const gated = await run(true);
+    assert.equal(direct.done, 2);
+    assert.deepEqual(gated, direct);
+  });
+});
