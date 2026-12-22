@@ -649,7 +649,8 @@ A allows.
 
 The owner, Dec 21: "Hold the face back" on a sentence that may tell of harm.
 Built with `mayTellOfHarm()`, the harm half of `calm()`. His words stay the
-same. The happy face goes at once, not at the next pause.
+same (until the next section). The happy face goes at once, not at the next
+pause.
 
 **The cost, found after the first pick. The owner saw it and kept the strict
 rule (Dec 21, in the chat): "Keep the strict rule".** On sentences of 8 words
@@ -664,6 +665,64 @@ rules:
 
 The lists were extended with these harm sentences in view, so a new one
 would slip past the narrower rules more often than this shows.
+
+## After the happy face: calm words too (its own pull request)
+
+The owner, Dec 22: "Change his words too". Size: Big (kids' safety), though
+the change is small.
+
+**What changes**, only while the sentence may tell of harm (see "When"):
+
+| Stage | Scribbles today | Scribbles then |
+| --- | --- | --- |
+| Under 8 words | "It's getting clearer! Add a detail." | "You can add more, or press Ask Scribbles." |
+| 8 or more, no sense | "I see shapes, but no details yet. What would you see or hear?" | "Thank you for writing this. You can add what you see or hear, or press Ask Scribbles." |
+| 8 or more, one sense | "Ooh, getting there! Can you add a second sense?" | "Thank you for writing this. You can add another sense, or press Ask Scribbles." |
+| 8 or more, two senses, or no sense coach | "I can picture it!" (and "You used 2 senses.") | "Thank you for writing this. Press Ask Scribbles when you're ready." |
+
+| The line under the box | Today | Then |
+| --- | --- | --- |
+| Under 8 words | "Keep going, add a detail!" | "You can add more." |
+| 8 or more | "Nice and vivid!" | "Ready when you are." |
+
+- No praise, no push for more, and always the way to send it, so a teacher
+  can see it. The words must also fit an ordinary sentence and not hint that
+  one was picked out.
+- **When:** calm starts at once when `mayTellOfHarm()` says yes. It ends when
+  the box is empty, or when the child has added to the end of the text, the
+  last word is finished (a space or a mark after it) and nothing may tell of
+  harm. So a harm word
+  being fixed never brings praise back, however long the child thinks. Not
+  "calm for good": half-typed words set the check off in clean sentences too
+  ("th", "di", "u").
+- Worked out from the text in Write's render, next to `text`: no timer, and a
+  draft that loads with harm in it is calm on the first paint.
+- The face uses the same answer, so face and words can't disagree. That also
+  closes a gap in #552: the happy face could come back after a 2 s pause on a
+  half-fixed harm word.
+- **The cost, for the owner:** the strict rule says yes to 22 of 23 good
+  samples and 21 of 35 "try again" samples, so most sentences get the calm
+  words instead of praise.
+
+**Must not change**
+
+| What | Check |
+| --- | --- |
+| What reaches a teacher, and the server's reviewer | No diff in `backend/` |
+| A sentence with no sign of harm: every word and face as today | `writeCoach.test.ts`'s other tests, not edited; Write's praise tests keep their words on a clean sentence |
+| Empty box, Tell word, redo and sense tip lines; the general tip a press adds | Today's tests, not edited |
+| Names QA Wolf's flows use (buttons, labels, headings) | No diff in them. The flows run on the pull request, in case one looks for the praise |
+
+Tests that do change, because their ordinary sentence is flagged ("gate
+today" with "my fingers froze", "licked my salty cheek" twice) or because they
+say "the same words": Write's count line, sense coach off, senses lit up, "only
+tells", "second sense", "Smoke", and `coachFor`'s held-back test. Each gets a clean sentence for the praise, and the
+old one stays as a calm example. The rule isn't loosened for them.
+
+**Tests first:** every line above; no harm sample or held-out sentence gets a
+"!" in either line; nothing comes back while a harm word is being fixed, even
+after a pause; praise is back once it's gone and the next word is done; a loaded
+harm draft is calm at once. Then a look at the page.
 
 ## Audit log
 
@@ -708,6 +767,8 @@ would slip past the narrower rules more often than this shows.
 | H2 | Second held-out batch, step 5 (a fresh agent that saw no list and no rule; 48 sentences: "I" left out, about a character, other languages, hints) | 2 of 48 played as written ("he ate the yummy soup fast becuase his mom only feeds him sometimes."; a Vietnamese one without accents); 5 played with a happy sentence added, 4 of them in other languages | Two rules: someone's family with he, she, him or her is calm; 5 words in a row with no small English word (or 8 words with only one) is another language. No sentence was edited; all 48 are now tests, with a happy sentence before and after. |
 | C16 | C: H2's rules (fresh agent, code-review at high) | 1 important: the place words added to the small English words made 4 to 7 word texts count as English, so "Slept under bridge. Yummy popcorn." played, calm before / 1 older: "ele me machuca...", "il me tire..." and "anh ay lam em so" played | Fixed: a place word only ends a row of non-English words, it doesn't count as a small word; common French, Portuguese and Vietnamese small words added. Each case is a test. Compared with the rule before H2 on 20,470 texts (samples and random mixes): 0 became less strict. Also from this review: the hook now says "typing" in the same pass as the first key, so his face can't change on it. |
 | Browser | Held-back happy face, in Chromium at 1200, 375 and with reduced motion (Dec 22) | 0 important: the happy face goes as soon as "and he hit me" is typed and is back on the next happy sentence / 1 nit: his everyday face still has a small closed smile | Left as is; told to the owner, with the bubble's "I can picture it!" beside a harm sentence. |
+| A10 | A: calm words plan | 4 important (with the sense coach on, only 2 of 64 harm samples reached the two praise lines: the rest got "getting clearer!" or "getting there!"; praise came back after 1.5 s on a half-fixed harm word; tests listed as unedited had to break; "Thank you for writing them down" sounds finished, so a child may never send it) / 4 nits (face and words could disagree for 0.5 s; where the state lives; the tip a press adds; tell the owner the cost) / 2 older (after sending, the playful catch and "it will appear in the Show ME gallery"; an untouched redo says "Let's make it even better") | All 4 fixed in the plan above. Nits taken; the press tip stays and is listed. Older: for the owner. |
+| A11 | A: round 2, calm words | 3 important (editing a harm word before the end mark let praise back; three more Write tests had to change; the short line didn't say how to send) / 2 nits ("I'm reading." can feel like being watched; his bubble changes about 3 times in an ordinary sentence, up from 2, as half-typed words set calm off) / 0 older | All 3 fixed and tested: only adding at the end counts, the tests are listed, the short line names Ask Scribbles. First nit fixed by the same line. Second accepted. |
 
 ## The owner's OKs
 

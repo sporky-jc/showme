@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
-import Scribbles, { SHOW_TIPS, mayTellOfHarm, useScribblesCoach, type ScribblesMood, type ScribblesProp } from "../scribbles";
+import Scribbles, { SHOW_TIPS, useScribblesCoach, type ScribblesMood, type ScribblesProp } from "../scribbles";
 import PageLoading from "../components/PageLoading";
 import SignInPrompt from "../components/SignInPrompt";
 import { useStudentData } from "../components/useStudentData";
@@ -16,7 +16,7 @@ import RefresherButton from "../components/RefresherButton";
 import { standing } from "../components/standing";
 import { SENSE_KEYS, SENSE_NAMES, SENSE_TIPS, repeatedTellWord, senseWords } from "../senses";
 import { useFeature } from "../features";
-import { WORD_GOAL, coachFor } from "./writeCoach";
+import { cheerFor, coachFor, staysCalm } from "./writeCoach";
 import type { OwnSentence } from "../api/types";
 import type { MAX_CHARACTERS } from "../../../backend/reviewer/contract";
 
@@ -142,6 +142,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // server is being asked, what went wrong if it didn't save, and the
   // sentence it has (again: it already had one for this day).
   const [typed, setTyped] = useState<string | null>(null);
+  // The text last looked at, and whether it needed calm words (see staysCalm)
+  const [calmFor, setCalmFor] = useState({ text: "", calm: false });
   // An edit that opened on words not sent last time: what the kid picked
   // ("kept" or "saved"), said once to a screen reader. null: not picked.
   const [leftWords, setLeftWords] = useState<"kept" | "saved" | null>(null);
@@ -348,12 +350,11 @@ function WriteSentence({ id }: { id: string | undefined }) {
     editing && typed === null && leftWords === null && draft !== null && draft.trim() !== "" && draft.trim() !== editing.show.trim();
   const words = countWords(text);
   const charactersLeft = MAX_LENGTH - text.length;
-  const cheer =
-    words === 0
-      ? "Don't just tell me. Show me!"
-      : words < WORD_GOAL
-      ? "Keep going, add a detail!"
-      : "Nice and vivid!";
+  // Calm while the sentence may tell of harm (see staysCalm), worked out as
+  // the text changes, so a draft with harm in it is calm from the start
+  const calm = staysCalm(calmFor, text);
+  if (calmFor.text !== text) setCalmFor({ text, calm });
+  const cheer = cheerFor(words, calm);
   // Which senses the sentence uses (a hint, see senses.ts), and whether it
   // repeats the Tell's telling word. Without the senseCoach feature (see
   // features.ts) the page doesn't look for senses at all.
@@ -368,7 +369,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
     words,
     usedSenses: used.length,
     senseCoach,
-    mayTellOfHarm: mayTellOfHarm(text),
+    calm,
   });
 
   // The Tell's photo: small beside the Tell on a phone, in a frame of its
