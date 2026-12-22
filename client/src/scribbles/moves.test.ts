@@ -16,7 +16,7 @@ import {
   UNKIND_WORDS,
   WORRYING_PHRASES,
 } from "../../../backend/reviewer/words";
-import { HELD_OUT } from "../test/scribblesHeldOut";
+import { HELD_OUT, HELD_OUT_2 } from "../test/scribblesHeldOut";
 import {
   EMOJI_WORDS,
   GAP,
@@ -80,6 +80,7 @@ describe("calm: the review's own cases", () => {
 
   it("keeps him calm on sentences no one tuned the lists to (written by a separate agent)", () => {
     expectCalm(HELD_OUT);
+    expectCalm(HELD_OUT_2);
   });
 });
 

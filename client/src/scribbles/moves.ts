@@ -292,6 +292,7 @@ const FOREIGN = new Set([
 // English small words: a sentence of 4 or more words with almost none of
 // them is in another language (the shape of the review's own test)
 const SMALL = new Set([
+  "over", "around", "across", "above", "through", "behind", "into", "onto", "near", "under", "between", "beside",
   "i", "the", "a", "an", "is", "was", "my", "and", "to", "it", "so", "on", "in", "we", "he",
   "she", "they", "of", "at", "me", "you", "are", "were", "but", "with", "for", "his", "her",
   "our", "your", "im", "its", "this", "that", "be", "not", "do", "did", "had", "has", "have",
@@ -359,6 +360,13 @@ const PERSON = new Set([
   "godmother", "roommate", "neighbor", "guy", "guys", "man", "men", "woman", "women", "mr", "mrs", "ms", "miss", "sir", "coach", "teacher", "stepmom", "stepbrother", "stepsister", "stepfather",
   "stepmother", "you", "your", "tio", "tia", "abuela", "abuelo", "family", "bully", "bullies", "cop", "police",
 ]);
+const FAMILY = new Set([
+  "mom", "mommy", "mama", "ma", "mother", "dad", "daddy", "papa", "pa", "father", "parent",
+  "uncle", "aunt", "auntie", "brother", "bro", "sister", "sis", "cousin", "grandma", "grandpa",
+  "gramma", "grampa", "granddad", "grandmother", "grandfather", "stepdad", "stepmom",
+  "stepfather", "stepmother", "stepbrother", "stepsister", "stepbro", "stepsis", "family",
+]);
+const OTHERS = new Set(["he", "she", "him", "her", "his", "hers", "they", "them", "their"]);
 // Common first names, so a name counts as a person even in lower case
 const NAMES = new Set([
   "aaron", "abigail", "adam", "aiden", "alex", "alexander", "alice", "amelia", "andrew", "anna",
@@ -427,12 +435,14 @@ const hasPhrase = (words: string[], phrase: string) => {
   return false;
 };
 
-// Is it another language: a sentence of 4+ words with almost no English
-// small words in it
+// Is it another language: 4+ words with almost no English small words, or 5
+// in a row with none (English beside it doesn't hide it)
 const notEnglish = (words: string[]) => {
   if (words.length < 4) return false;
   const small = words.filter((word) => SMALL.has(word)).length;
-  return small <= (words.length >= 10 ? 1 : 0);
+  let run = 0;
+  if (words.some((word) => (run = SMALL.has(word) ? 0 : run + 1) >= 5)) return true;
+  return small <= (words.length >= 8 ? 1 : 0);
 };
 
 // The happy words of the text, in order, with their sense
@@ -478,6 +488,9 @@ export function calm(text: string): boolean {
   const person = known || capitals(false);
   const bodyOrHome = has(BODY) || has(HOME);
   if (person && has(WITH_PERSON)) return true;
+  // Someone's family, told about him or her ("his mom only feeds him
+  // sometimes")
+  if (has(FAMILY) && has(OTHERS)) return true;
   if (has(WRITER) && (person || capitals(true) || bodyOrHome || has(WITH_ME))) return true;
   if (person && bodyOrHome) return true;
   return false;
