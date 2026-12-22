@@ -1,0 +1,50 @@
+name: Fix stale preview
+
+# Netlify sometimes builds a pull request's preview before GitHub's pointer to
+# it is up to date: the build fails, or holds the commit before the newest.
+# This builds it again (.github/scripts/fix-stale-preview.mjs says more).
+#
+# "pull_request_target", not "pull_request": it runs the copy of this file and
+# the script on staging, never the pull request's own, so a pull request can't
+# change them to get at the Netlify token. It must never check out or run the
+# pull request's code. The token is in the "netlify-previews" environment,
+# which only staging may use.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  fix_preview:
+    name: Preview runs the latest commit
+    # Not forks: Netlify asks the owner before it builds those
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    # A newer push makes checking this one pointless
+    concurrency:
+      group: fix-stale-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: netlify-previews
+    steps:
+      # staging's copy (no "ref": the default for pull_request_target)
+      - name: Checkout the scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Set Up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Wait for the preview, and build it again if it's stale
+        env:
+          PULL_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NETLIFY_TOKEN: ${{ secrets.NETLIFY_TOKEN }}
+        run: node .github/scripts/fix-stale-preview.mjs
