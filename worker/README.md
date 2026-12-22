@@ -66,8 +66,8 @@ BACKEND_URL=https://<the staging backend's address>
 WORKER_KEY_FILE=/etc/scribbles-worker/key
 WORKER_NAME=vm
 SETTINGS
-sudo chown -R scribbles:scribbles /etc/scribbles-worker
-sudo chmod 0700 /etc/scribbles-worker && sudo chmod 0400 /etc/scribbles-worker/key /etc/scribbles-worker/env
+sudo chown -R root:scribbles /etc/scribbles-worker
+sudo chmod 0750 /etc/scribbles-worker && sudo chmod 0440 /etc/scribbles-worker/key /etc/scribbles-worker/env
 ```
 
 **5. Start it.** First set up the gate ("The gate" below, steps 3 to 5):
@@ -110,6 +110,8 @@ fixed checkout in `/opt/ollama-gate`, never from `/opt/showme`: see "The
 gate".
 
 ## Stop it, or take it all off
+
+(Take the gate off first: "The gate", "To take it off".)
 
 ```sh
 sudo systemctl disable --now scribbles-worker          # stop
@@ -307,8 +309,9 @@ address first, so it never uses the old port:
 ```sh
 if systemctl cat scribbles-worker-production >/dev/null 2>&1; then
   sudo systemctl stop scribbles-worker-production
-  grep -q '^OLLAMA_URL=' /etc/scribbles-worker-production/env || echo 'OLLAMA_URL=http://127.0.0.1:434' | sudo tee -a /etc/scribbles-worker-production/env >/dev/null
-  sudo grep '^OLLAMA_URL=' /etc/scribbles-worker-production/env   # http://127.0.0.1:434
+  sudo sed -i '/^OLLAMA_URL=/d' /etc/scribbles-worker-production/env
+  echo 'OLLAMA_URL=http://127.0.0.1:434' | sudo tee -a /etc/scribbles-worker-production/env >/dev/null
+  sudo grep '^OLLAMA_URL=' /etc/scribbles-worker-production/env   # exactly one line: http://127.0.0.1:434
 fi
 ```
 
@@ -319,6 +322,9 @@ It starts again in step 6.
 ```sh
 sudo systemctl stop scribbles-worker
 sysctl net.ipv4.ip_unprivileged_port_start   # must say 1024
+grep '^nameserver' /etc/resolv.conf          # must say 127.0.0.53 (the lock allows only that for name lookups)
+systemctl --version | grep -o '[+-]BPF_FRAMEWORK'   # "+": the gate is held to port 435; "-": it isn't (its code still opens only 435)
+sudo chown -R root:scribbles /etc/scribbles-worker && sudo chmod 0750 /etc/scribbles-worker && sudo chmod 0440 /etc/scribbles-worker/key /etc/scribbles-worker/env
 curl -s 127.0.0.1:11434/api/tags | node -e 'let t="";process.stdin.on("data",(c)=>(t+=c)).on("end",()=>{for(const m of JSON.parse(t).models)console.log(m.name,m.digest)})' > ~/models-before
 cat ~/models-before
 ```
@@ -333,7 +339,7 @@ sudo docker run -d --name ollama --restart unless-stopped \
   -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 \
   --memory 9g --cpu-shares 256 \
   -v ollama:/root/.ollama ollama/ollama:0.40.14
-sleep 5
+for i in $(seq 1 30); do curl -sf 127.0.0.1:434/api/tags >/dev/null && break; sleep 2; done
 curl -s 127.0.0.1:434/api/tags | node -e 'let t="";process.stdin.on("data",(c)=>(t+=c)).on("end",()=>{for(const m of JSON.parse(t).models)console.log(m.name,m.digest)})' | diff ~/models-before - && echo "models the same"
 ```
 
@@ -348,7 +354,8 @@ sudo git -C /opt/ollama-gate sparse-checkout set worker
 sudo git -C /opt/ollama-gate checkout --quiet "$GATE_COMMIT"
 test "$(sudo git -C /opt/ollama-gate rev-parse HEAD)" = "$GATE_COMMIT" && echo "commit OK"
 sudo chown -R root:root /opt/ollama-gate && sudo chmod -R go-w /opt/ollama-gate
-less /opt/ollama-gate/worker/gate.mjs   # read it once: about 150 lines
+# Read these once: the gate, the check, the lock and the units (about 300 lines in all)
+less /opt/ollama-gate/worker/gate.mjs /opt/ollama-gate/worker/no-ollama-check.mjs /opt/ollama-gate/worker/*.conf /opt/ollama-gate/worker/scribbles-worker.service /opt/ollama-gate/worker/scribbles-ollama-gate.service
 ```
 
 **4. The gate's user and service.**
@@ -363,14 +370,15 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.2:435/api/pull  
 ```
 
 **5. The lock on staging's service, and staging's unit.** The second file
-holds the VM's own address: put it in as one line, with no empty lines
-(an empty line there would clear the first file's lists).
+(two lines) holds the VM's own address. It must never have an empty
+`IPAddressDeny=` line: that would clear the first file's lists. The `test`
+stops it if the address wasn't found.
 
 ```sh
 sudo install -d -m 0755 /etc/systemd/system/scribbles-worker.service.d
 sudo cp /opt/ollama-gate/worker/10-staging-no-ollama.conf /etc/systemd/system/scribbles-worker.service.d/
 VM_ADDRESS=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p') && echo "$VM_ADDRESS"
-printf '[Service]\nIPAddressDeny=%s\n' "$VM_ADDRESS" | sudo tee /etc/systemd/system/scribbles-worker.service.d/20-vm-address.conf >/dev/null
+test -n "$VM_ADDRESS" && printf '[Service]\nIPAddressDeny=%s\n' "$VM_ADDRESS" | sudo tee /etc/systemd/system/scribbles-worker.service.d/20-vm-address.conf >/dev/null
 sudo cp /opt/ollama-gate/worker/scribbles-worker.service /etc/systemd/system/
 sudo systemctl daemon-reload
 ```
@@ -390,6 +398,8 @@ systemctl show -p User -p SupplementaryGroups -p IPAddressAllow -p IPAddressDeny
 id scribbles                         # no "docker" in the groups
 sudo docker network inspect bridge --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}{{.EnableIPv6}}'
 sudo ss -ltnp | grep -E '0\.0\.0\.0:|\[::\]:|\*:'
+sudo ss -lunp | grep -E '0\.0\.0\.0:|\[::\]:|\*:'
+ip -6 addr show scope global
 ```
 
 - **The `show` line:** `User=scribbles`, no groups, `IPAddressAllow=`
@@ -400,8 +410,11 @@ sudo ss -ltnp | grep -E '0\.0\.0\.0:|\[::\]:|\*:'
 - **The Docker network:** the subnet starts with `172.` and IPv6 is
   `false`.
 - **`ss`:** the programs listening on every address. Staging's worker can
-  reach these at 127.0.0.2, so check that each one is something you expect
-  (sshd, say).
+  reach these at 127.0.0.2. Each one must be something that doesn't pass
+  requests on (sshd is fine; a web server or proxy in front of this machine
+  or Docker isn't).
+- **`ip -6`:** if the VM has a public IPv6 address, add a second
+  `IPAddressDeny=` line with it to `20-vm-address.conf`, the same way.
 
 **Once only, to see the check tells the two apart:** inside the service
 (with the lock) it said `ollama-blocked` in step 6. Run it by hand, outside
@@ -422,18 +435,24 @@ production reads, for a fresh load.
 reason, and never a request's words. `why: "busy"` means a second call
 came while one was running: staging's worker tries again later.
 
-**Moving the gate on** (only when its code changes, and after you've read
-the change):
+**Moving the gate on** (only when one of its files changes, and after
+you've read the change in all of them):
 
 ```sh
 GATE_COMMIT=<the new full commit hash>
+OLD_COMMIT=$(sudo git -C /opt/ollama-gate rev-parse HEAD)
 sudo git -C /opt/ollama-gate fetch --filter=blob:none origin "$GATE_COMMIT"
+sudo git -C /opt/ollama-gate diff "$OLD_COMMIT" "$GATE_COMMIT" -- worker/gate.mjs worker/no-ollama-check.mjs worker/scribbles-worker.service worker/scribbles-ollama-gate.service worker/10-staging-no-ollama.conf
 sudo git -C /opt/ollama-gate checkout --quiet "$GATE_COMMIT"
+test "$(sudo git -C /opt/ollama-gate rev-parse HEAD)" = "$GATE_COMMIT" && echo "commit OK"
 sudo chown -R root:root /opt/ollama-gate && sudo chmod -R go-w /opt/ollama-gate
 sudo cp /opt/ollama-gate/worker/scribbles-ollama-gate.service /opt/ollama-gate/worker/scribbles-worker.service /etc/systemd/system/
 sudo cp /opt/ollama-gate/worker/10-staging-no-ollama.conf /etc/systemd/system/scribbles-worker.service.d/
 sudo systemctl daemon-reload && sudo systemctl restart scribbles-ollama-gate scribbles-worker
 ```
+
+Then run the step 7 checks again, and look for `ollama-blocked` in
+staging's log.
 
 **To take it off:** stop both workers, put Ollama back on 11434 (step 2
 with `-p 127.0.0.1:11434:11434`), set production's `OLLAMA_URL` back to

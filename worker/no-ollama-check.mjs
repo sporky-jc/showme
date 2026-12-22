@@ -11,7 +11,9 @@ import dgram from "node:dgram";
 import net from "node:net";
 import { pathToFileURL } from "node:url";
 
-export const UDP_TARGETS = ["127.0.0.1", "::1", "172.17.0.1", "10.0.0.1", "192.168.0.1", "100.64.0.1"];
+export const UDP_TARGETS = ["127.0.0.1", "::1", "172.17.0.1", "10.0.0.1", "192.168.0.1", "100.64.0.1", "169.254.169.254"];
+// A machine with IPv6 turned off can't send to ::1 at all: that's blocked too
+const NO_IPV6 = new Set(["EAFNOSUPPORT", "EADDRNOTAVAIL"]);
 const TCP_MS = 2_000;
 
 // "sent", or the error's code
@@ -50,7 +52,8 @@ export const tryTcp = ({ host, port }) =>
 export const check = async ({ sendUdp: send = sendUdp, tryTcp: tcp = tryTcp, targets = UDP_TARGETS, ollama = { host: "127.0.0.1", port: 434 } } = {}) => {
   for (const to of targets) {
     const got = await send(to);
-    if (got !== "EPERM") return { ok: false, why: `${to} ${got}` };
+    if (got === "EPERM" || (to === "::1" && NO_IPV6.has(got))) continue;
+    return { ok: false, why: `${to} ${got}` };
   }
   const got = await tcp(ollama);
   if (got === "connected" || got === "ECONNREFUSED") return { ok: false, why: `tcp ${got}` };

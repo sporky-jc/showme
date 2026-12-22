@@ -198,6 +198,41 @@ describe("the gate", () => {
     assert.equal((await fetch(url + "/api/tags")).status, 200);
   });
 
+  it("a caller that hangs up while waiting doesn't leave the gate busy", async () => {
+    const first = post("/api/generate", { model: "gemma4:e4b", slow: true });
+    await later(50);
+    const socket = net.connect(port, "127.0.0.1", () => socket.write("GET /api/tags HTTP/1.1\r\nHost: x\r\n\r\n"));
+    socket.on("error", () => {});
+    await later(50);
+    socket.destroy();
+    await later(20);
+    ollama.release();
+    await (await first).text();
+    await later(50);
+    assert.equal((await fetch(url + "/api/tags")).status, 200);
+  });
+
+  it("a hang-up while the body is still arriving doesn't stop the gate", async () => {
+    const socket = net.connect(port, "127.0.0.1", () => socket.write("POST /api/generate HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n{\"model\":"));
+    socket.on("error", () => {});
+    await later(50);
+    socket.destroy();
+    await later(50);
+    assert.equal((await fetch(url + "/api/tags")).status, 200);
+  });
+
+  for (const [what, keep] of [["forever", -1], ["a day", "24h"], ["a number", 99999], ["16 minutes", "16m"]]) {
+    it(`refuses keep_alive of ${what}`, async () => {
+      const before = reached();
+      assert.equal((await post("/api/generate", { model: "gemma4:e4b", prompt: "", keep_alive: keep })).status, 403);
+      assert.equal(reached(), before);
+    });
+  }
+
+  it("allows the worker's own keep_alive", async () => {
+    assert.equal((await post("/api/generate", { model: "gemma4:e4b", prompt: "", keep_alive: "15m" })).status, 200);
+  });
+
   it("logs only the method, a known path or 'other', and the outcome: never a body", async () => {
     await post("/api/generate", { model: "showme-evil", prompt: "my secret words" });
     await raw(port, `GET /my-secret-path HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`);

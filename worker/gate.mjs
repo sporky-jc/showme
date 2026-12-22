@@ -25,8 +25,13 @@ export const ROUTES = {
 };
 export const MAX_BODY = 1_000_000;
 export const BUSY_WAIT_MS = 1_000;
+// No call holds the gate longer than this: just over the worker's longest
+// wait (15 minutes to load a model)
+export const CALL_MAX_MS = 16 * 60_000;
+// keep_alive may only be the worker's own kind: a few minutes, at most 15
+const KEEP_ALIVE = /^([1-9]|1[0-5])m$/;
 
-export const createGate = ({ upstream, models, log = () => {}, maxBody = MAX_BODY, busyWaitMs = BUSY_WAIT_MS }) => {
+export const createGate = ({ upstream, models, log = () => {}, maxBody = MAX_BODY, busyWaitMs = BUSY_WAIT_MS, callMaxMs = CALL_MAX_MS }) => {
   const allowed = new Set(models);
   const base = upstream.replace(/\/+$/, "");
   let busy = false;
@@ -37,23 +42,32 @@ export const createGate = ({ upstream, models, log = () => {}, maxBody = MAX_BOD
     res.end(JSON.stringify({ error: status === 429 ? "busy" : "not allowed" }));
   };
 
-  // The body, counted as it arrives: null if it's over the limit
+  // The body, counted as it arrives: null if it's over the limit,
+  // "closed" if the caller hung up first
   const readBody = (req) =>
-    new Promise((resolve, reject) => {
+    new Promise((resolve) => {
+      if (req.destroyed) return resolve("closed");
       const parts = [];
       let size = 0;
+      let done = false;
+      const finish = (value) => {
+        if (done) return;
+        done = true;
+        resolve(value);
+      };
       req.on("data", (chunk) => {
+        if (done) return;
         size += chunk.length;
         if (size > maxBody) {
-          resolve(null);
-          req.removeAllListeners("data");
+          finish(null);
           req.resume();
           return;
         }
         parts.push(chunk);
       });
-      req.on("end", () => resolve(Buffer.concat(parts)));
-      req.on("error", reject);
+      req.on("end", () => finish(Buffer.concat(parts)));
+      req.on("error", () => finish("closed"));
+      req.on("close", () => finish(req.complete ? Buffer.concat(parts) : "closed"));
     });
 
   // The checked body, or the reason it's refused
@@ -68,6 +82,7 @@ export const createGate = ({ upstream, models, log = () => {}, maxBody = MAX_BOD
     // Ollama reads keys without minding case, so exactly one may read "model"
     if (Object.keys(body).filter((k) => k.toLowerCase() === "model").length !== 1) return { why: "model" };
     if (typeof body.model !== "string" || !allowed.has(body.model)) return { why: "model" };
+    if ("keep_alive" in body && !(typeof body.keep_alive === "string" && KEEP_ALIVE.test(body.keep_alive))) return { why: "keep-alive" };
     return { body };
   };
 
@@ -76,13 +91,17 @@ export const createGate = ({ upstream, models, log = () => {}, maxBody = MAX_BOD
     const path = ROUTES[`${method} ${req.url}`];
     if (!path) return refuse(res, 403, method, "other", "route");
     for (const until = Date.now() + busyWaitMs; busy && Date.now() < until; ) await new Promise((done) => setTimeout(done, 10));
+    // The caller hung up while it waited: nothing to do, and the gate stays free
+    if (req.destroyed || res.destroyed || req.socket?.destroyed) return;
     if (busy) return refuse(res, 429, method, path, "busy");
     busy = true;
     const stop = new AbortController();
+    const ceiling = setTimeout(() => stop.abort(), callMaxMs);
     // Staging hung up: stop the call to Ollama too
     res.on("close", () => stop.abort());
     try {
       const bytes = await readBody(req);
+      if (bytes === "closed") return;
       if (bytes === null) return refuse(res, 403, method, path, "too-big");
       let body;
       if (method === "POST") {
@@ -118,7 +137,11 @@ export const createGate = ({ upstream, models, log = () => {}, maxBody = MAX_BOD
         res.on("close", done);
         stream.pipe(res);
       });
+    } catch {
+      // Anything unexpected ends this call only, never the gate
+      res.destroy();
     } finally {
+      clearTimeout(ceiling);
       busy = false;
     }
   });

@@ -25,6 +25,8 @@ describe("main.mjs refuses unsafe settings", () => {
     ["production without MODEL_TURN=first", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes" }, /MODEL_TURN=first/],
     ["production without the fingerprints", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes", MODEL_TURN: "first", SAFETY_MODEL_DIGEST: PIN, FIRST_MODEL_DIGEST: PIN }, /SECOND_MODEL_DIGEST/],
     ["production without OLLAMA_URL", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes", MODEL_TURN: "first", SAFETY_MODEL_DIGEST: PIN, FIRST_MODEL_DIGEST: PIN, SECOND_MODEL_DIGEST: PIN }, /OLLAMA_URL/],
+    ["production on a port anyone can open", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes", MODEL_TURN: "first", SAFETY_MODEL_DIGEST: PIN, FIRST_MODEL_DIGEST: PIN, SECOND_MODEL_DIGEST: PIN, OLLAMA_URL: "http://127.0.0.1:11434" }, /OLLAMA_URL/],
+    ["production's Ollama on another machine", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes", MODEL_TURN: "first", SAFETY_MODEL_DIGEST: PIN, FIRST_MODEL_DIGEST: PIN, SECOND_MODEL_DIGEST: PIN, OLLAMA_URL: "http://10.0.0.5:434" }, /OLLAMA_URL/],
     ["a short fingerprint", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes", MODEL_TURN: "first", SAFETY_MODEL_DIGEST: PIN.slice(0, 12), FIRST_MODEL_DIGEST: PIN, SECOND_MODEL_DIGEST: PIN }, /SAFETY_MODEL_DIGEST/],
   ]) {
     it(`refuses ${what}`, () => {

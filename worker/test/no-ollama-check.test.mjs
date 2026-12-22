@@ -14,6 +14,13 @@ describe("the start-up check", () => {
     assert.ok(UDP_TARGETS.some((t) => t.startsWith("100.64.")));
     assert.ok(!UDP_TARGETS.some((t) => /^f[cd]/i.test(t)));
   });
+  it("looks at the cloud's metadata address too", () => {
+    assert.ok(UDP_TARGETS.includes("169.254.169.254"));
+  });
+  it("a machine with no IPv6 at all counts ::1 as blocked, and only ::1", async () => {
+    assert.equal((await run((to) => (to === "::1" ? "EAFNOSUPPORT" : "EPERM"))).ok, true);
+    assert.equal((await run((to) => (to === "127.0.0.1" ? "EAFNOSUPPORT" : "EPERM"))).ok, false);
+  });
   it("passes when every send is refused as not permitted, and TCP times out", async () => {
     assert.deepEqual(await run("EPERM", "timeout"), { ok: true });
   });
