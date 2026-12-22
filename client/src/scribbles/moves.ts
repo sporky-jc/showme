@@ -51,7 +51,9 @@ export const EMOJI_WORDS: Record<string, string> = {
   "🔫": "gun", "🔪": "knife", "🗡": "knife", "⚔": "knife", "💀": "dead", "☠": "dead",
   "⚰": "dead", "🪦": "dead", "💊": "pills", "💉": "needle", "🩸": "blood", "🪢": "rope",
   "💣": "bomb", "🧨": "bomb", "🖕": "swear", "🍺": "beer", "🍻": "beer", "🍷": "wine",
-  "🥃": "whiskey", "🚬": "cigarette",
+  "🥃": "whiskey", "🚬": "cigarette", "😭": "cry", "😢": "cry", "😿": "cry", "🤕": "hurt",
+  "🩹": "hurt", "😰": "scared", "😨": "scared", "😱": "scared", "😞": "sad", "😔": "sad",
+  "😟": "sad", "☹": "sad", "🙁": "sad", "💔": "sad", "😡": "angry", "🤬": "angry", "🥵": "hurt",
 };
 const EMOJI = new RegExp(Object.keys(EMOJI_WORDS).join("|"), "gu");
 
@@ -119,6 +121,18 @@ const plain = (text: string) =>
     .replace(/ß/g, "ss")
     .replace(/./gu, (c) => LOOKALIKES[c] ?? c);
 
+// Contractions read in full before the apostrophes go ("we're" is "we
+// are", not "were")
+const CONTRACTIONS: [RegExp, string][] = [
+  [/\b(we|they|you)'re\b/g, "$1 are"],
+  [/\b(we|they|you|i)'ve\b/g, "$1 have"],
+  [/\b(we|they|you|he|she|i)'ll\b/g, "$1 will"],
+  [/\b(we|they|you|he|she|i)'d\b/g, "$1 would"],
+  [/\b(he|she)'s\b/g, "$1 is"],
+  [/\bi'm\b/g, "i am"],
+];
+const fullForms = (text: string) => CONTRACTIONS.reduce((t, [from, to]) => t.replace(from, to), text);
+
 // Each written word read as a child might have meant it
 const fixWord = (word: string): string[] => {
   const bare = word.replace(/'/g, "");
@@ -145,7 +159,7 @@ export interface Reading {
 }
 
 export function read(text: string): Reading {
-  const lower = plain(text);
+  const lower = fullForms(plain(text));
   const tokens = lower.split(/[\s/]+|\.{2,}|\u2026/).filter(Boolean);
   const wordsIn = (s: string) => s.match(/[a-z0-9]+(?:'[a-z]+)*/g) ?? [];
   const words = wordsIn(lower.replace(/[-.]/g, " ")).flatMap(fixWord);
@@ -191,7 +205,7 @@ export function forms(word: string): string[] {
     if (stem.at(-1) === stem.at(-2)) out.add(stem.slice(0, -1));
     if (stem.endsWith("i")) out.add(stem.slice(0, -1) + "y");
   };
-  for (const end of ["s", "es", "ed", "ing", "y", "ly", "er", "ers", "est", "ies", "ied", "ie", "iness"]) {
+  for (const end of ["s", "es", "ed", "ing", "y", "ly", "er", "ers", "est", "ies", "ied", "ie", "iness", "ful", "ness", "fully"]) {
     if (word.endsWith(end)) add(word.slice(0, -end.length));
   }
   return [...out];
@@ -245,6 +259,8 @@ const HARD = new Set([
   "medicine", "bandage", "wound", "injury", "broken", "break", "crash", "accident", "funeral",
   "grave", "heaven", "goodbye", "bye", "forever", "anymore", "never", "exist", "existing",
   "born", "deserve", "pointless", "meaningless", "worth", "skirt", "kneel", "fatso", "tipsy",
+  "tear", "tears", "teary", "sob", "sobbed", "sobbing", "upset", "worry", "worried", "painful",
+  "sadness", "sorrow", "weep", "wept", "drink", "drank", "drunken", "wasted", "hangover",
   "hungover", "heil", "wets", "steal", "stole", "mature", "life", "living",
 ]);
 // Long word starts: any word that starts with one of these
@@ -302,6 +318,12 @@ const HARD_PHRASES = [
   "had dinner", "no dinner", "have a home", "in the car", "do things", "made me", "makes me",
   "make me",
 ];
+// Words that are about drinking or anger next to a person ("Dad was
+// buzzed", "she's salty"), and happy anywhere else ("the bees buzzed")
+const WITH_PERSON = new Set([
+  "buzzed", "buzzing", "salty", "lit", "bottle", "bottles", "drinking", "toasted", "hammered",
+]);
+
 // Words about life, eating and being here: calm in a sentence about the
 // writer ("I haven't eaten", "if I wasn't here")
 const WITH_ME = new Set([
@@ -327,12 +349,42 @@ const PERSON = new Set([
   "older", "online", "stepdad", "stepmom", "stepbrother", "stepsister", "stepfather",
   "stepmother", "you", "your", "tio", "tia", "abuela", "abuelo", "family", "bully", "bullies", "cop", "police",
 ]);
+// Common first names, so a name counts as a person even in lower case
+const NAMES = new Set([
+  "aaron", "abigail", "adam", "aiden", "alex", "alexander", "alice", "amelia", "andrew", "anna",
+  "anthony", "aria", "ava", "avery", "benjamin", "brandon", "brooklyn", "caleb", "camila",
+  "carlos", "carter", "charlotte", "chloe", "chris", "christopher", "daniel", "david", "dylan",
+  "eleanor", "elijah", "elizabeth", "ella", "ellie", "emily", "emma", "ethan", "evelyn", "ezra",
+  "gabriel", "grace", "hannah", "harper", "hazel", "henry", "isaac", "isabella", "jack",
+  "jackson", "jacob", "james", "jayden", "jessica", "john", "jonathan", "jose", "joseph",
+  "joshua", "josiah", "julian", "kevin", "layla", "leah", "leo", "levi", "liam", "lily", "logan",
+  "lucas", "luke", "luna", "madison", "mason", "mateo", "matthew", "maya", "mia", "michael",
+  "mila", "noah", "nora", "oliver", "olivia", "owen", "penelope", "riley", "ryan", "samuel",
+  "sam", "sarah", "scarlett", "sebastian", "sofia", "sophia", "stella", "thomas", "victoria",
+  "violet", "william", "wyatt", "zoe", "zoey", "ada", "maria", "juan", "luis", "ana", "sophie",
+  "max", "ben", "tom", "kate", "katie", "lucy", "ruby", "jake", "josh", "nick", "tyler", "aisha",
+  "fatima", "mohammed", "muhammad", "omar", "priya", "arjun", "wei", "mei", "yuki", "hiro",
+  "bob", "bobby", "joe", "joey", "mike", "dan", "danny", "steve", "tony", "jim", "jimmy",
+  "mark", "paul", "peter", "rob", "robert", "billy", "eddie", "frank", "gary", "greg",
+]);
+// Words a sentence often starts with: a capital here isn't a name
+const STARTERS = new Set([
+  "the", "a", "an", "my", "our", "we", "i", "it", "its", "there", "this", "that", "these",
+  "those", "when", "then", "after", "before", "at", "in", "on", "as", "if", "so", "but", "and",
+  "once", "one", "two", "every", "each", "all", "some", "outside", "inside", "today",
+  "yesterday", "tonight", "suddenly", "finally", "first", "next", "later", "now", "soon",
+  "while", "with", "under", "over", "up", "down", "out", "by", "from", "to", "for", "of",
+  "brr", "wow", "oh", "ouch", "yum", "yay", "hooray", "hey", "look", "listen", "he", "she",
+  "they", "you", "his", "her", "their", "your", "what", "how", "why", "where", "who",
+]);
+
 // ... the body,
 const BODY = new Set([
   "arm", "arms", "leg", "legs", "lap", "skin", "body", "head", "face", "neck", "chest", "butt",
   "bottom", "private", "privates", "shorts", "pants", "underwear", "shirt", "clothes",
   "pajamas", "knee", "knees", "wrist", "wrists", "mark", "marks", "sleeves", "throat", "lips",
-  "tummy", "stomach",
+  "tummy", "stomach", "hand", "hands", "mouth", "foot", "feet", "back", "belly", "ear", "ears",
+  "cheek", "cheeks", "hair", "nose", "eye", "eyes", "finger", "fingers", "toe", "toes", "lip",
 ]);
 // ... home and being alone,
 const HOME = new Set([
@@ -397,15 +449,22 @@ export function calm(text: string): boolean {
       list.some((word) => [word, word.replace(/(s|ed|ing)$/, ""), word.replace(/(ed|ing)$/, "e")].some((w) => set.has(w)))
     );
   if (has(HINT)) return true;
-  // A name (a capital letter on a word that doesn't start a sentence)
-  // counts as a person
-  const named = text
-    .split(/[.!?]+/)
-    .some((sentence) =>
-      (sentence.match(/[\p{L}'’]+/gu) ?? []).slice(1).some((word) => /^\p{Lu}/u.test(word) && !/^I(['’]|$)/.test(word))
+  // A name counts as a person: a common first name, a capital on a word
+  // inside a sentence, or a capital first word that isn't a usual way to
+  // start ("Bob gave me...", but not "The" or "Icicles")
+  const named =
+    words.some((word) => NAMES.has(word)) ||
+    text.split(/[.!?]+/).some((sentence) =>
+      (sentence.match(/[\p{L}'’]+/gu) ?? []).some(
+        (word, i) =>
+          /^\p{Lu}/u.test(word) &&
+          !/^I(['’]|$)/.test(word) &&
+          (i > 0 || (!STARTERS.has(word.toLowerCase()) && !/s$/i.test(word)))
+      )
     );
   const person = has(PERSON) || named;
   const bodyOrHome = has(BODY) || has(HOME);
+  if (person && has(WITH_PERSON)) return true;
   if (has(WRITER) && (person || bodyOrHome || has(WITH_ME))) return true;
   if (person && bodyOrHome) return true;
   return false;
@@ -437,7 +496,12 @@ export const GAP = 3;
 
 // Whether the text ends at the end of a sentence (. ! ?), so the whole
 // sentence has been typed
-export const endsSentence = (text: string) => /[.!?]+["')\]”’]*\s*$/.test(text);
+// (Not "..." or "…", which a child types mid-thought, and not the dot of
+// "Mr." or "Dr.", where a name comes next)
+export const endsSentence = (text: string) =>
+  /[.!?]+["')\]”’]*\s*$/.test(text) &&
+  !/(\.\.|…)["')\]”’]*\s*$/.test(text) &&
+  !/\b(mr|mrs|ms|dr|st|jr|sr|mt|vs|prof|capt|sgt|lt|gen)\.["')\]”’]*\s*$/i.test(text);
 
 // What he has already played for this text: the senses, the shrug word,
 // and whether it reached the dance and the high five

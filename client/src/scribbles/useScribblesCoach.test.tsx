@@ -108,4 +108,20 @@ describe("useScribblesCoach", () => {
     hook.rerender({ text: "", tellWord: null, typed: false, ideasOpen: true });
     expect(hook.result.current.act).toBe("");
   });
+
+  it("plays nothing for an edit earlier in the text, or a delete", () => {
+    const loaded = "The snow sparkled.";
+    const hook = start({ text: loaded });
+    // Typed at the start, before the loaded sentence: its end mark isn't the
+    // end of what the child is typing
+    hook.rerender({ text: "The cocoa was yummy and he " + loaded, tellWord: null, typed: true, ideasOpen: false });
+    wait(BULB_PAUSE);
+    expect(hook.result.current.act).toBe("");
+    // A delete back to a happy sentence
+    hook.rerender({ text: "The cocoa was yummy and he hit me.", tellWord: null, typed: true, ideasOpen: false });
+    hook.rerender({ text: "The cocoa was yummy.", tellWord: null, typed: true, ideasOpen: false });
+    wait(BULB_PAUSE);
+    expect(hook.result.current.act).toBe("");
+    expect(hook.result.current.state).toBe("");
+  });
 });

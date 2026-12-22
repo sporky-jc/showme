@@ -71,6 +71,9 @@ export function useScribblesCoach({
   const played = useRef<Played | null>(null);
   const last = useRef<{ at: number; move: Move } | null>(null);
   const count = useRef(0);
+  // The text the last change left, to tell typing on at the end from an
+  // edit earlier in it or a delete
+  const before = useRef(text);
 
   const tryMove = (move: Move) => {
     const at = Date.now();
@@ -84,9 +87,21 @@ export function useScribblesCoach({
     if (!typed || !played.current) {
       // Where counting starts: the loaded sentence counts as played
       played.current = playedFor(text, tellWord);
-      if (!typed) return;
+      if (!typed) {
+        before.current = text;
+        return;
+      }
     }
     played.current = forget(played.current, text, tellWord);
+    // Only typing on at the end can finish a sentence: an edit earlier in
+    // the text, or a delete, plays nothing (the end mark there was already
+    // there, and the rest may not be typed yet)
+    const typedOn = text.length > before.current.length && text.startsWith(before.current);
+    before.current = text;
+    if (!typedOn) {
+      const rest = window.setTimeout(() => setSeen((now) => ({ ...now, typing: false })), PAUSE);
+      return () => window.clearTimeout(rest);
+    }
     const settle = window.setTimeout(() => {
       setSeen((now) => ({ ...now, typing: false }));
       const picked = pickMove(text, tellWord, played.current!);

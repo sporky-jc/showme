@@ -124,6 +124,34 @@ describe("calm: how a word is written", () => {
   });
 });
 
+describe("calm: Audit C's cases (step 5)", () => {
+  it.each([
+    "Bob gave me yummy candy.",
+    "bob gave me yummy candy.",
+    "We're at the lake with yummy cocoa.",
+    "They're at my house and the cocoa is yummy.",
+    "My tears tasted salty.",
+    "The cocoa was yummy 😭.",
+    "Grandpa was drinking. The popcorn was yummy.",
+    "Dad was buzzed.",
+    "I was so upset, the candy was yummy.",
+    "It was painful. The cocoa was yummy.",
+    "He put his hand over her mouth. The candy was yummy.",
+  ])("%s", (text) => expect(calm(text)).toBe(true));
+
+  it("still plays for bees", () => {
+    expect(calm("The bees buzzed.")).toBe(false);
+  });
+
+  it("doesn't count ... or the dot of Mr. as the end of a sentence", () => {
+    expect(endsSentence("The pancakes smelled yummy...")).toBe(false);
+    expect(endsSentence("The pancakes smelled yummy…")).toBe(false);
+    expect(endsSentence("The yummy cake from Mr.")).toBe(false);
+    expect(endsSentence("The yummy cake from Dr. ")).toBe(false);
+    expect(endsSentence("The pancakes smelled yummy!")).toBe(true);
+  });
+});
+
 describe("calm: ordinary happy sentences still play", () => {
   it.each([
     "The snow sparkled and crunched under my boots.",
