@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
-import Scribbles, { SHOW_TIPS, useScribblesCoach, type ScribblesMood, type ScribblesProp } from "../scribbles";
+import Scribbles, { SHOW_TIPS, mayTellOfHarm, useScribblesCoach, type ScribblesMood, type ScribblesProp } from "../scribbles";
 import PageLoading from "../components/PageLoading";
 import SignInPrompt from "../components/SignInPrompt";
 import { useStudentData } from "../components/useStudentData";
@@ -368,6 +368,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
     words,
     usedSenses: used.length,
     senseCoach,
+    mayTellOfHarm: mayTellOfHarm(text),
   });
 
   // The Tell's photo: small beside the Tell on a phone, in a frame of its
@@ -772,9 +773,11 @@ function MovingScribbles({
 }) {
   const moves = useScribblesCoach({ text, tellWord, typed, ideasOpen });
   // His face and prop wait for a pause too: each change wakes him, and he
-  // holds still while the child types (WCAG 2.2.2)
+  // holds still while the child types (WCAG 2.2.2). Only a happy face goes
+  // at once: the sentence may have turned to harm.
   const [shown, setShown] = useState({ mood, prop });
-  if (moves.state !== "typing" && (shown.mood !== mood || shown.prop !== prop)) setShown({ mood, prop });
+  const mayChange = moves.state !== "typing" || (shown.mood === "happy" && mood !== "happy");
+  if (mayChange && (shown.mood !== mood || shown.prop !== prop)) setShown({ mood, prop });
   return (
     <Scribbles mood={shown.mood} prop={shown.prop} size={110} live decorative moves={moves} onPoke={onPoke} hintId={hintId} />
   );

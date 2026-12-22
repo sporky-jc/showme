@@ -3,7 +3,7 @@ import { WORD_GOAL, coachFor } from "./writeCoach";
 
 // What Scribbles says on Write and how he looks, for each stage of a sentence
 const at = (over: Partial<Parameters<typeof coachFor>[0]>) =>
-  coachFor({ tip: null, redoUntouched: false, tellWord: null, words: 0, usedSenses: 0, senseCoach: true, ...over });
+  coachFor({ tip: null, redoUntouched: false, tellWord: null, words: 0, usedSenses: 0, senseCoach: true, mayTellOfHarm: false, ...over });
 
 describe("coachFor", () => {
   it("shows the tip the student asked for, thinking, before anything else", () => {
@@ -53,5 +53,12 @@ describe("coachFor", () => {
       "Let's make it even better. Tap “Need an idea?” for a tip!"
     );
     expect(at({ redoUntouched: true, senseCoach: false }).text).toBe("Let's make it even better!");
+  });
+
+  it("never looks happy at a sentence that may tell of harm, and says the same words", () => {
+    const happy = at({ words: 12, usedSenses: 2 });
+    const held = at({ words: 12, usedSenses: 2, mayTellOfHarm: true });
+    expect(happy.mood).toBe("happy");
+    expect(held).toEqual({ text: happy.text, mood: "idle", prop: "note" });
   });
 });

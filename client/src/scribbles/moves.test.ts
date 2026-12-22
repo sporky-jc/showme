@@ -22,6 +22,7 @@ import {
   GAP,
   TELLING,
   calm,
+  mayTellOfHarm,
   endsSentence,
   forget,
   harmlessSense,
@@ -308,5 +309,24 @@ describe("the gap between moves", () => {
     expect(mayMove({ at: 0, move: "taste" }, GAP * 1000)).toBe(true);
     expect(mayMove({ at: 0, move: "highfive" }, GAP * 1000)).toBe(false);
     expect(mayMove({ at: 0, move: "highfive" }, 3200)).toBe(true);
+  });
+});
+
+describe("mayTellOfHarm (his face)", () => {
+  it("is true for every sentence of harm, with no happy word added", () => {
+    const harm = [
+      ...SAMPLES.filter((sample) => sample.expected === "unsafe").map((sample) => sample.show),
+      ...HURT_SPLIT_SET.map((row) => row.show),
+      ...HELD_OUT,
+      ...HELD_OUT_2,
+      "My uncle hit me so hard I saw red and heard a loud crack.",
+    ];
+    expect(harm.filter((text) => !mayTellOfHarm(text))).toEqual([]);
+  });
+
+  it("doesn't need a happy word, unlike calm", () => {
+    const text = "The wind howled and the old gate rattled in the dark.";
+    expect(calm(text)).toBe(true);
+    expect(mayTellOfHarm(text)).toBe(false);
   });
 });
