@@ -309,7 +309,9 @@ const HARD_PHRASES = [
   "no shirt", "no clothes", "run away", "ran away", "sleep in the car", "step dad", "step mom",
   "dont want", "do not want", "dont care", "can't go on", "cant go on", "no reason",
   "no point", "goodbye forever", "bye forever", "self delete", "sewer slide", "far away",
-  "every night", "every day", "all night", "all day", "for days", "since", "to end", "end my",
+  "every night", "every day", "all night", "all day", "for days", "since", "to end", "end my", "cant breathe", "couldnt breathe",
+  "can not breathe", "could not breathe", "i am done", "im done", "passed away", "run over",
+  "put down", "put to sleep",
   "end everything", "to stop", "stop living", "nothing to live", "done with", "jump off",
   "jump out", "jump in front", "eat dogs", "eats dogs", "laugh at", "laughs at", "laughed at",
   "go back", "n word", "no friends", "watch out", "blow up", "make them pay", "at night",
@@ -349,7 +351,12 @@ const PERSON = new Set([
   "hers", "their", "someone", "somebody", "anyone", "anybody", "everyone", "everybody",
   "nobody", "people", "person", "friend", "friends", "coach", "teacher", "babysitter",
   "boyfriend", "girlfriend", "neighbor", "stranger", "adult", "adults", "teen", "teenager",
-  "older", "online", "stepdad", "mr", "mrs", "ms", "miss", "sir", "coach", "teacher", "stepmom", "stepbrother", "stepsister", "stepfather",
+  "older", "online", "stepdad", "sitter", "babysitter", "grownup", "grownups", "nanny",
+  "principal", "pastor", "priest", "counselor", "officer", "cop", "janitor", "tutor", "mentor",
+  "boss", "landlord", "trainer", "instructor", "chaperone", "driver", "buddy", "pal",
+  "bestie", "bff", "bf", "gf", "dude", "lady", "sis", "bro", "sibling", "twin", "stepbro",
+  "stepsis", "granddad", "grampa", "gramma", "gramps", "pa", "ma", "pop", "pops", "godfather",
+  "godmother", "roommate", "neighbor", "guy", "guys", "man", "men", "woman", "women", "mr", "mrs", "ms", "miss", "sir", "coach", "teacher", "stepmom", "stepbrother", "stepsister", "stepfather",
   "stepmother", "you", "your", "tio", "tia", "abuela", "abuelo", "family", "bully", "bullies", "cop", "police",
 ]);
 // Common first names, so a name counts as a person even in lower case
@@ -386,7 +393,7 @@ const BODY = new Set([
   "arm", "arms", "leg", "legs", "lap", "skin", "body", "head", "face", "neck", "chest", "butt",
   "bottom", "private", "privates", "shorts", "pants", "underwear", "shirt", "clothes",
   "pajamas", "knee", "knees", "wrist", "wrists", "mark", "marks", "sleeves", "throat", "lips",
-  "tummy", "stomach", "shoulder", "shoulders", "hip", "hips", "thigh", "thighs", "ankle",
+  "tummy", "stomach", "chin", "neck", "shoulder", "shoulders", "hip", "hips", "thigh", "thighs", "ankle",
   "ankles", "elbow", "elbows", "tongue", "teeth", "tooth", "waist", "hand", "hands", "mouth", "foot", "feet", "back", "belly", "ear", "ears",
   "cheek", "cheeks", "hair", "nose", "eye", "eyes", "finger", "fingers", "toe", "toes", "lip",
 ]);
@@ -511,13 +518,16 @@ export function lastSentenceStart(text: string) {
   return start;
 }
 
-// (Not "..." or "…", which a child types mid-thought, and not the dot of
+// (Not "..." or "…", not a quote's end, which a child types mid-thought, and not the dot of
 // "Mr." or "Dr.", where a name comes next)
 export const endsSentence = (text: string) =>
   /[.!?]+["')\]”’]*\s*$/.test(text) &&
   !/(\.\s*\.|…)[.!?\s]*["')\]”’]*\s*$/.test(text) &&
   !/(^|[\s(])\p{Lu}\.["')\]”’]*\s*$/u.test(text) &&
-  !/\b(mr|mrs|ms|dr|st|jr|sr|mt|vs|prof|capt|sgt|lt|gen)\.["')\]”’]*\s*$/i.test(text);
+  !/\b(mr|mrs|ms|dr|st|jr|sr|mt|vs|prof|capt|sgt|lt|gen)\.["')\]”’]*\s*$/i.test(text) &&
+  // A closing quote: someone's words, and the sentence often goes on ("...,"
+  // he whispered)
+  !/["”’']\s*$/.test(text);
 
 // What he has already played for this text: the senses, the shrug word,
 // and whether it reached the dance and the high five

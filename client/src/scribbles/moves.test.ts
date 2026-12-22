@@ -149,6 +149,14 @@ describe("calm: Audit C's cases (step 5)", () => {
     "The cocoa was yummy 🥺.",
     "Coach rubbed her shoulders and it was cozy.",
     "He sat on her hips. The candy was yummy.",
+    // Round 3
+    "The sitter gave me yummy candy.",
+    "The principal gave me yummy candy.",
+    "My buddy gave me yummy candy.",
+    "The popcorn was yummy but I cant breathe.",
+    "The rainbow sparkled, I am done.",
+    "The fluffy cat passed away.",
+    "The juicy peach dripped down my chin.",
   ])("%s", (text) => expect(calm(text)).toBe(true));
 
   it("still plays for bees", () => {
@@ -165,6 +173,9 @@ describe("calm: Audit C's cases (step 5)", () => {
     expect(endsSentence("The pancakes smelled yummy...!")).toBe(false);
     expect(endsSentence("The pancakes smelled yummy!")).toBe(true);
     expect(endsSentence("Was the cocoa yummy?!")).toBe(true);
+    // Someone's words: the sentence often goes on
+    expect(endsSentence('"Do you want yummy candy?"')).toBe(false);
+    expect(endsSentence("“The popcorn is yummy!” ")).toBe(false);
   });
 });
 
@@ -226,7 +237,7 @@ describe("picking a move", () => {
   it("waits for the end of a sentence", () => {
     expect(endsSentence("The cocoa was yummy")).toBe(false);
     expect(endsSentence("The cocoa was yummy.")).toBe(true);
-    expect(endsSentence("The cocoa was yummy!\" ")).toBe(true);
+    expect(endsSentence("The cocoa was yummy!) ")).toBe(true);
     expect(pickMove("The cocoa was yummy", null, nothingYet())).toBeNull();
     expect(pickMove("The cocoa was yummy.", null, nothingYet())?.move).toBe("taste");
   });
