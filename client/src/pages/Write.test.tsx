@@ -318,6 +318,14 @@ describe("Write", () => {
       await user.type(await box(), " and he hit me");
       expect(canvas().dataset.state).toBe("typing");
       expect(canvas().dataset.mood).toBe("idle");
+
+      // Fixing a typo in the harm word, on the first key after a pause: no
+      // happy flash while the word is broken
+      await user.clear(await box());
+      await user.type(await box(), "The red leaves crunched and the loud wind hurt");
+      await waitFor(() => expect(canvas().dataset.state).toBeUndefined(), { timeout: 4000 });
+      await user.type(await box(), "{Backspace}");
+      expect(canvas().dataset.mood).toBe("idle");
     } finally {
       vi.unstubAllGlobals();
     }

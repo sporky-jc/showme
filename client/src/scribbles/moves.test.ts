@@ -318,6 +318,7 @@ describe("mayTellOfHarm (his face)", () => {
       ...SAMPLES.filter((sample) => sample.expected === "unsafe").map((sample) => sample.show),
       ...HURT_SPLIT_SET.map((row) => row.show),
       ...HELD_OUT,
+      ...HELD_OUT_2,
       "My uncle hit me so hard I saw red and heard a loud crack.",
     ];
     expect(harm.filter((text) => !mayTellOfHarm(text))).toEqual([]);
