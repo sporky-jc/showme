@@ -771,7 +771,13 @@ function MovingScribbles({
   hintId: string;
 }) {
   const moves = useScribblesCoach({ text, tellWord, typed, ideasOpen });
-  return <Scribbles mood={mood} prop={prop} size={110} live decorative moves={moves} onPoke={onPoke} hintId={hintId} />;
+  // His face and prop wait for a pause too: each change wakes him, and he
+  // holds still while the child types (WCAG 2.2.2)
+  const [shown, setShown] = useState({ mood, prop });
+  if (moves.state !== "typing" && (shown.mood !== mood || shown.prop !== prop)) setShown({ mood, prop });
+  return (
+    <Scribbles mood={shown.mood} prop={shown.prop} size={110} live decorative moves={moves} onPoke={onPoke} hintId={hintId} />
+  );
 }
 
 function Write() {

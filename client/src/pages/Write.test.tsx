@@ -277,9 +277,11 @@ describe("Write", () => {
       const canvas = () => document.querySelector<HTMLCanvasElement>(".scribbles canvas")!;
       await user.type(await box(), "The cocoa was yummy");
       await waitFor(() => expect(canvas()).toBeInTheDocument());
-      // His eyes stay on the page, and he nods for each finished word
+      // His eyes stay on the page, and he holds still while the child types
+      // (no nod per word: the first key didn't finish a word)
       expect(canvas().dataset.follow).toBe("0");
-      expect(canvas().dataset.key).toBe("3");
+      expect(canvas().dataset.state).toBe("typing");
+      expect(canvas().dataset.key).toBe("0");
       const words = bubble().textContent;
       // Not before the sentence ends
       await new Promise((done) => setTimeout(done, 2100));

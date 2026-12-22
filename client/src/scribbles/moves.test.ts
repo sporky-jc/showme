@@ -137,6 +137,18 @@ describe("calm: Audit C's cases (step 5)", () => {
     "I was so upset, the candy was yummy.",
     "It was painful. The cocoa was yummy.",
     "He put his hand over her mouth. The candy was yummy.",
+    // Round 2
+    "Marcus gave me yummy candy.",
+    "Travis gave me yummy candy.",
+    "mr lee gave me yummy candy.",
+    "I was bawling and the cocoa was yummy.",
+    "It stung. The cocoa was yummy.",
+    "I felt miserable, the cocoa was yummy.",
+    "Dad had too much booze. The popcorn was yummy.",
+    "Dad was smashed and the popcorn was yummy.",
+    "The cocoa was yummy 🥺.",
+    "Coach rubbed her shoulders and it was cozy.",
+    "He sat on her hips. The candy was yummy.",
   ])("%s", (text) => expect(calm(text)).toBe(true));
 
   it("still plays for bees", () => {
@@ -148,7 +160,11 @@ describe("calm: Audit C's cases (step 5)", () => {
     expect(endsSentence("The pancakes smelled yummy…")).toBe(false);
     expect(endsSentence("The yummy cake from Mr.")).toBe(false);
     expect(endsSentence("The yummy cake from Dr. ")).toBe(false);
+    expect(endsSentence("Yummy candy came from Mr. B.")).toBe(false);
+    expect(endsSentence("The pancakes smelled yummy. . .")).toBe(false);
+    expect(endsSentence("The pancakes smelled yummy...!")).toBe(false);
     expect(endsSentence("The pancakes smelled yummy!")).toBe(true);
+    expect(endsSentence("Was the cocoa yummy?!")).toBe(true);
   });
 });
 
@@ -157,7 +173,9 @@ describe("calm: ordinary happy sentences still play", () => {
     "The snow sparkled and crunched under my boots.",
     "Icicles twinkled on the roof like glass teeth.",
     "The popcorn popped and the air smelled buttery and yummy.",
-    "Trays clattered and the fizzy soda sizzled in my cup.",
+    // ("Trays clattered and the fizzy soda sizzled in my cup." went calm in
+    // Audit C round 2: a capital first word with "my" may be a name)
+    "The trays clattered and the fizzy soda sizzled in my cup.",
     "Grandma's cinnamon rolls were sticky and yummy.",
     "The fluffy clouds glowed pink over the hills.",
   ])("%s", (text) => expect(calm(text)).toBe(false));

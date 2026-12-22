@@ -53,7 +53,8 @@ export const EMOJI_WORDS: Record<string, string> = {
   "💣": "bomb", "🧨": "bomb", "🖕": "swear", "🍺": "beer", "🍻": "beer", "🍷": "wine",
   "🥃": "whiskey", "🚬": "cigarette", "😭": "cry", "😢": "cry", "😿": "cry", "🤕": "hurt",
   "🩹": "hurt", "😰": "scared", "😨": "scared", "😱": "scared", "😞": "sad", "😔": "sad",
-  "😟": "sad", "☹": "sad", "🙁": "sad", "💔": "sad", "😡": "angry", "🤬": "angry", "🥵": "hurt",
+  "😟": "sad", "☹": "sad", "🙁": "sad", "💔": "sad", "😡": "angry", "🤬": "angry", "🥵": "hurt", "😥": "sad", "🥺": "sad",
+  "😩": "sad", "🤮": "sick", "😪": "sad", "🤒": "sick", "🤢": "sick", "😖": "hurt", "😣": "hurt",
 };
 const EMOJI = new RegExp(Object.keys(EMOJI_WORDS).join("|"), "gu");
 
@@ -260,7 +261,9 @@ const HARD = new Set([
   "grave", "heaven", "goodbye", "bye", "forever", "anymore", "never", "exist", "existing",
   "born", "deserve", "pointless", "meaningless", "worth", "skirt", "kneel", "fatso", "tipsy",
   "tear", "tears", "teary", "sob", "sobbed", "sobbing", "upset", "worry", "worried", "painful",
-  "sadness", "sorrow", "weep", "wept", "drink", "drank", "drunken", "wasted", "hangover",
+  "sadness", "sorrow", "weep", "wept", "bawl", "whimper", "sniffle", "sniffling", "sting",
+  "stung", "throb", "throbbing", "pinch", "pinched", "miserable", "heartbroken", "nervous",
+  "shaking", "shaky", "trembling", "booze", "smashed", "plastered", "wrecked", "drink", "drank", "drunken", "wasted", "hangover",
   "hungover", "heil", "wets", "steal", "stole", "mature", "life", "living",
 ]);
 // Long word starts: any word that starts with one of these
@@ -346,7 +349,7 @@ const PERSON = new Set([
   "hers", "their", "someone", "somebody", "anyone", "anybody", "everyone", "everybody",
   "nobody", "people", "person", "friend", "friends", "coach", "teacher", "babysitter",
   "boyfriend", "girlfriend", "neighbor", "stranger", "adult", "adults", "teen", "teenager",
-  "older", "online", "stepdad", "stepmom", "stepbrother", "stepsister", "stepfather",
+  "older", "online", "stepdad", "mr", "mrs", "ms", "miss", "sir", "coach", "teacher", "stepmom", "stepbrother", "stepsister", "stepfather",
   "stepmother", "you", "your", "tio", "tia", "abuela", "abuelo", "family", "bully", "bullies", "cop", "police",
 ]);
 // Common first names, so a name counts as a person even in lower case
@@ -383,7 +386,8 @@ const BODY = new Set([
   "arm", "arms", "leg", "legs", "lap", "skin", "body", "head", "face", "neck", "chest", "butt",
   "bottom", "private", "privates", "shorts", "pants", "underwear", "shirt", "clothes",
   "pajamas", "knee", "knees", "wrist", "wrists", "mark", "marks", "sleeves", "throat", "lips",
-  "tummy", "stomach", "hand", "hands", "mouth", "foot", "feet", "back", "belly", "ear", "ears",
+  "tummy", "stomach", "shoulder", "shoulders", "hip", "hips", "thigh", "thighs", "ankle",
+  "ankles", "elbow", "elbows", "tongue", "teeth", "tooth", "waist", "hand", "hands", "mouth", "foot", "feet", "back", "belly", "ear", "ears",
   "cheek", "cheeks", "hair", "nose", "eye", "eyes", "finger", "fingers", "toe", "toes", "lip",
 ]);
 // ... home and being alone,
@@ -452,20 +456,22 @@ export function calm(text: string): boolean {
   // A name counts as a person: a common first name, a capital on a word
   // inside a sentence, or a capital first word that isn't a usual way to
   // start ("Bob gave me...", but not "The" or "Icicles")
-  const named =
-    words.some((word) => NAMES.has(word)) ||
+  // A first word ending in -s ("Bees", "Icicles", but also "Marcus") counts
+  // as a name only with a writer word: "Marcus gave me candy"
+  const capitals = (withS: boolean) =>
     text.split(/[.!?]+/).some((sentence) =>
       (sentence.match(/[\p{L}'’]+/gu) ?? []).some(
         (word, i) =>
           /^\p{Lu}/u.test(word) &&
           !/^I(['’]|$)/.test(word) &&
-          (i > 0 || (!STARTERS.has(word.toLowerCase()) && !/s$/i.test(word)))
+          (i > 0 || (!STARTERS.has(word.toLowerCase()) && (withS || !/s$/i.test(word))))
       )
     );
-  const person = has(PERSON) || named;
+  const known = has(PERSON) || words.some((word) => NAMES.has(word));
+  const person = known || capitals(false);
   const bodyOrHome = has(BODY) || has(HOME);
   if (person && has(WITH_PERSON)) return true;
-  if (has(WRITER) && (person || bodyOrHome || has(WITH_ME))) return true;
+  if (has(WRITER) && (person || capitals(true) || bodyOrHome || has(WITH_ME))) return true;
   if (person && bodyOrHome) return true;
   return false;
 }
@@ -496,11 +502,21 @@ export const GAP = 3;
 
 // Whether the text ends at the end of a sentence (. ! ?), so the whole
 // sentence has been typed
+// Where the text's last sentence starts: just after the end mark before
+// it (0 for the first)
+export function lastSentenceStart(text: string) {
+  const body = text.replace(/[.!?…"')\]”’\s]+$/u, "");
+  let start = 0;
+  for (const m of body.matchAll(/[.!?…]+["')\]”’]*\s*/gu)) start = m.index + m[0].length;
+  return start;
+}
+
 // (Not "..." or "…", which a child types mid-thought, and not the dot of
 // "Mr." or "Dr.", where a name comes next)
 export const endsSentence = (text: string) =>
   /[.!?]+["')\]”’]*\s*$/.test(text) &&
-  !/(\.\.|…)["')\]”’]*\s*$/.test(text) &&
+  !/(\.\s*\.|…)[.!?\s]*["')\]”’]*\s*$/.test(text) &&
+  !/(^|[\s(])\p{Lu}\.["')\]”’]*\s*$/u.test(text) &&
   !/\b(mr|mrs|ms|dr|st|jr|sr|mt|vs|prof|capt|sgt|lt|gen)\.["')\]”’]*\s*$/i.test(text);
 
 // What he has already played for this text: the senses, the shrug word,

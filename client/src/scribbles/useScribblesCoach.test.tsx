@@ -16,19 +16,22 @@ afterEach(() => vi.useRealTimers());
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
 describe("useScribblesCoach", () => {
-  it("nods once for each finished word, not for each key or a deleted word", () => {
+  it("nods at most once per stretch of typing, so he holds still while a child keeps typing", () => {
     const hook = start();
     const type = (text: string) => hook.rerender({ text, tellWord: null, typed: true, ideasOpen: false });
-    type("T");
-    type("Th");
-    type("The");
-    expect(hook.result.current.key).toBe(0);
     type("The ");
     expect(hook.result.current.key).toBe(1);
-    type("The s");
     type("The snow ");
+    type("The snow was ");
+    expect(hook.result.current.key).toBe(1);
+    expect(hook.result.current.state).toBe("typing");
+    // After a 2 s pause the next finished word nods again
+    wait(PAUSE);
+    type("The snow was cold ");
     expect(hook.result.current.key).toBe(2);
-    type("The ");
+    // Not for a deleted word
+    wait(PAUSE);
+    type("The snow was ");
     expect(hook.result.current.key).toBe(2);
   });
 
@@ -123,5 +126,24 @@ describe("useScribblesCoach", () => {
     wait(BULB_PAUSE);
     expect(hook.result.current.act).toBe("");
     expect(hook.result.current.state).toBe("");
+  });
+
+  it("plays nothing after an edit in the middle until a new sentence is typed at the end", () => {
+    const loaded = "The popcorn was yummy. The cocoa was yummy.";
+    const hook = start({ text: loaded });
+    const type = (text: string) => hook.rerender({ text, tellWord: null, typed: true, ideasOpen: false });
+    type("The popcorn was yummy. He took The cocoa was yummy.");
+    type("The popcorn was yummy. He took The cocoa was yummy. ");
+    wait(BULB_PAUSE);
+    expect(hook.result.current.act).toBe("");
+    // The last dot deleted and typed again
+    type("The popcorn was yummy. He took The cocoa was yummy");
+    type("The popcorn was yummy. He took The cocoa was yummy.");
+    wait(BULB_PAUSE);
+    expect(hook.result.current.act).toBe("");
+    // A whole new sentence typed at the end plays
+    type("The popcorn was yummy. He took The cocoa was yummy. Icicles twinkled.");
+    wait(PAUSE);
+    expect(hook.result.current.act).toBe("see:1");
   });
 });

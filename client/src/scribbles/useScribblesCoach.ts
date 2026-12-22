@@ -1,8 +1,10 @@
 // The hook the Write page calls with the sentence: it works out which of
 // Scribbles' moves to play (moves.ts has the rules), and hands them to his
 // live view. The moves are silent: the coach's bubble still says everything.
-//   - A small nod for each finished word (he looks down at the box while
-//     the child types).
+//   - He looks down at the box when the child starts typing, with a nod if
+//     that first key finishes a word, then holds still until a 2 s pause:
+//     every change wakes his 5 s settle, so a nod per word would keep him
+//     moving the whole time a child types (WCAG 2.2.2).
 //   - A playful move once a sentence ends and the typing pauses for 2 s, if
 //     the whole text isn't calm. At most one move every 3 s; one that comes
 //     too soon is dropped, never saved for later.
@@ -17,6 +19,7 @@ import {
   endsSentence,
   finishedWords,
   forget,
+  lastSentenceStart,
   mayMove,
   pickMove,
   playedFor,
@@ -64,7 +67,9 @@ export function useScribblesCoach({
     setSeen({
       text,
       finished,
-      key: typed && finished > seen.finished ? seen.key + 1 : seen.key,
+      // A nod only on the first change after a pause: while the child keeps
+      // typing he holds still, so no motion runs past 5 s (WCAG 2.2.2)
+      key: typed && finished > seen.finished && !seen.typing ? seen.key + 1 : seen.key,
       typing: typed,
     });
   }
@@ -74,6 +79,11 @@ export function useScribblesCoach({
   // The text the last change left, to tell typing on at the end from an
   // edit earlier in it or a delete
   const before = useRef(text);
+  // Where the child's own unbroken typing starts: the end of a loaded text,
+  // or of the text at its last edit or delete. Only a sentence that starts
+  // there or after it can play.
+  const fresh = useRef(text.trimEnd().length);
+  const ownSentence = (text: string) => lastSentenceStart(text) >= fresh.current;
 
   const tryMove = (move: Move) => {
     const at = Date.now();
@@ -89,6 +99,7 @@ export function useScribblesCoach({
       played.current = playedFor(text, tellWord);
       if (!typed) {
         before.current = text;
+        fresh.current = text.trimEnd().length;
         return;
       }
     }
@@ -98,7 +109,8 @@ export function useScribblesCoach({
     // there, and the rest may not be typed yet)
     const typedOn = text.length > before.current.length && text.startsWith(before.current);
     before.current = text;
-    if (!typedOn) {
+    if (!typedOn) fresh.current = text.trimEnd().length;
+    if (!typedOn || !ownSentence(text)) {
       const rest = window.setTimeout(() => setSeen((now) => ({ ...now, typing: false })), PAUSE);
       return () => window.clearTimeout(rest);
     }
@@ -111,7 +123,7 @@ export function useScribblesCoach({
       tryMove(picked.move);
     }, PAUSE);
     const bulb = window.setTimeout(() => {
-      if (endsSentence(text) && wordCount(text) < DANCE_AT && !calm(text)) tryMove("idea");
+      if (endsSentence(text) && ownSentence(text) && wordCount(text) < DANCE_AT && !calm(text)) tryMove("idea");
     }, BULB_PAUSE);
     return () => {
       window.clearTimeout(settle);
@@ -126,7 +138,7 @@ export function useScribblesCoach({
   useEffect(() => {
     const opened = ideasOpen && !wasOpen.current;
     wasOpen.current = ideasOpen;
-    if (opened && typed && endsSentence(text) && !calm(text)) tryMove("scribble");
+    if (opened && typed && endsSentence(text) && ownSentence(text) && !calm(text)) tryMove("scribble");
     // (only when it opens, not as the text changes)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ideasOpen]);

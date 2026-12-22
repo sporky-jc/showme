@@ -74,6 +74,7 @@ function ScribblesLive({
         data-state={moves?.state || undefined}
         data-key={moves ? moves.key : undefined}
         data-follow={moves ? "0" : undefined}
+        aria-hidden="true"
         // Until he's ready, his canvas waits unseen behind the picture, at
         // its real size and place, so the model starts at the right size and
         // knows he's on the screen
