@@ -1,0 +1,35 @@
+# The gate in front of Ollama for staging's worker (gate.mjs, README.md
+# "The gate"). Installed only from the fixed, root-owned checkout in
+# /opt/ollama-gate, never from staging's /opt/showme.
+[Unit]
+Description=Gate in front of Ollama for staging's Scribbles worker
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=ollama-gate
+Group=ollama-gate
+WorkingDirectory=/opt/ollama-gate/worker
+ExecStart=/usr/bin/node gate.mjs
+Restart=on-failure
+RestartSec=5
+
+# Only the right to open a low port, and only its own (435)
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+SocketBindAllow=tcp:435
+SocketBindDeny=any
+
+# It reaches only Ollama, on this machine
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/opt/ollama-gate
+InaccessiblePaths=-/etc/scribbles-worker -/etc/scribbles-worker-production -/opt/showme -/opt/showme-production
+
+[Install]
+WantedBy=multi-user.target

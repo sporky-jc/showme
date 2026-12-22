@@ -53,8 +53,10 @@ first; that's a settings change, not a promote. Its code is untouched.
      - If staging hangs up, the call to Ollama is stopped too.
    - **One call at a time**, so staging can't queue a pile of calls ahead
      of production in Ollama's single slot. A second call while one is
-     running gets 429 at once (the worker already reads that as "busy, try
-     later"). It adds no wait of its own: the worker's own waits (5 and 15
+     running waits up to a second for it to end, then gets 429 (the
+     worker already reads that as "busy, try later"). The short wait is
+     there because the worker can send its next call just as an answer
+     finishes (found while building). It adds no wait of its own: the worker's own waits (5 and 15
      minutes) still apply.
    - **Its log** holds only the method, the path, and passed or refused,
      never a body.
@@ -194,22 +196,22 @@ first; that's a settings change, not a promote. Its code is untouched.
      refused with "not permitted" passes; one UDP send that works fails;
      any other UDP error fails; a TCP connection or "connection refused"
      fails; a TCP timeout passes.
-   - **Tests that change:** the existing start-up tests in `main.test.mjs`
-     that set production up without `OLLAMA_URL` get it added. No other
-     test changes.
+   - **Tests that change:** none. The `OLLAMA_URL` check comes after the
+     other start-up checks, so the existing cases still fail where they
+     did; one new case is added.
    - **`main.test.mjs`:** production without `OLLAMA_URL` is refused.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Staging's worker reads as before through the gate | Test: the worker's fake-backend run with `OLLAMA_URL` at the gate, in front of a fake Ollama | |
-| Production's worker talks to Ollama directly, with no gate in its way | Test: production refuses to start without an explicit `OLLAMA_URL`. README step 0 and its settings block. Its unit is unchanged | |
-| Staging still reaches its backend | The drop-in blocks only this machine's own and private addresses. The README check: `started` is followed by answers, not `backend-error` | |
-| The sign still works | The IP filter doesn't touch abstract sockets. The live check (`stepped-aside` while production reads) waits until production's worker runs | |
-| The models stay; nothing is pulled again | Same image and volume; full names and fingerprints from `/api/tags` compared before and after | |
-| No secret or child's words in the gate's log | Test | |
-| The 70 worker tests pass, unchanged apart from `OLLAMA_URL` added to production's start-up tests | `npm test`; the diff of `test/` | |
+| Staging's worker reads as before through the gate | Test: the worker's fake-backend run with `OLLAMA_URL` at the gate, in front of a fake Ollama | Yes: same answers posted, direct and through the gate |
+| Production's worker talks to Ollama directly, with no gate in its way | Test: production refuses to start without an explicit `OLLAMA_URL`. README step 0 and its settings block. Its unit is unchanged | Yes |
+| Staging still reaches its backend | The drop-in blocks only this machine's own and private addresses. The README check: `started` is followed by answers, not `backend-error` | On the VM (README step 6) |
+| The sign still works | The IP filter doesn't touch abstract sockets. The live check (`stepped-aside` while production reads) waits until production's worker runs | Reasoned; live check later |
+| The models stay; nothing is pulled again | Same image and volume; full names and fingerprints from `/api/tags` compared before and after | On the VM (README steps 1 and 2) |
+| No secret or child's words in the gate's log | Test | Yes |
+| The 70 worker tests pass, unchanged apart from `OLLAMA_URL` added to production's start-up tests | `npm test`; the diff of `test/` | Yes: 109/109; no existing test changed, one start-up case added |
 
 ## Questions for the owner
 
@@ -277,4 +279,4 @@ first; that's a settings change, not a promote. Its code is untouched.
 
 ## The owner's OKs
 
-- Plan:
+- Plan: "Plan OK build with A", Dec 22 (Q1 to Q4 all A).

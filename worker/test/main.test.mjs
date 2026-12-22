@@ -24,6 +24,7 @@ describe("main.mjs refuses unsafe settings", () => {
     ["an unknown MODEL_TURN", { BACKEND_URL: PROD, MODEL_TURN: "now" }, /first or second/],
     ["production without MODEL_TURN=first", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes" }, /MODEL_TURN=first/],
     ["production without the fingerprints", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes", MODEL_TURN: "first", SAFETY_MODEL_DIGEST: PIN, FIRST_MODEL_DIGEST: PIN }, /SECOND_MODEL_DIGEST/],
+    ["production without OLLAMA_URL", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes", MODEL_TURN: "first", SAFETY_MODEL_DIGEST: PIN, FIRST_MODEL_DIGEST: PIN, SECOND_MODEL_DIGEST: PIN }, /OLLAMA_URL/],
     ["a short fingerprint", { BACKEND_URL: PROD, MATCH_BACKEND_VERSION: "yes", MODEL_TURN: "first", SAFETY_MODEL_DIGEST: PIN.slice(0, 12), FIRST_MODEL_DIGEST: PIN, SECOND_MODEL_DIGEST: PIN }, /SAFETY_MODEL_DIGEST/],
   ]) {
     it(`refuses ${what}`, () => {

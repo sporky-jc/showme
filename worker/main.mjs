@@ -78,6 +78,12 @@ if (match === "yes") {
     }
   }
 }
+// Production talks to Ollama on the port only root can open (README.md,
+// "The gate"), never the old default that anyone could open
+if (match === "yes" && !env.OLLAMA_URL) {
+  console.error("With MATCH_BACKEND_VERSION=yes, set OLLAMA_URL (Ollama's own address, http://127.0.0.1:434).");
+  process.exit(1);
+}
 const expectVersion = match === "yes" ? readStartCommit(fileURLToPath(new URL("../.git", import.meta.url))) : undefined;
 
 // Ids and outcomes only, never a child's words
