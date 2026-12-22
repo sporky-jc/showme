@@ -56,6 +56,28 @@ if (match === "yes" && backendUrl.hostname !== PRODUCTION_HOST) {
   console.error(`With MATCH_BACKEND_VERSION=yes, BACKEND_URL must be production's (${PRODUCTION_HOST}).`);
   process.exit(1);
 }
+// Taking turns with the models (README.md, "Production's worker"):
+// production's worker goes first, staging's steps aside
+const turn = env.MODEL_TURN || "second";
+if (turn !== "first" && turn !== "second") {
+  console.error("MODEL_TURN must be first or second.");
+  process.exit(1);
+}
+// Production's worker reads only models with these pinned fingerprints
+const pinNames = { safety: "SAFETY_MODEL_DIGEST", first: "FIRST_MODEL_DIGEST", second: "SECOND_MODEL_DIGEST" };
+const pins = Object.fromEntries(Object.entries(pinNames).map(([reader, setting]) => [reader, (env[setting] || "").replace(/^sha256:/, "")]));
+if (match === "yes") {
+  if (turn !== "first") {
+    console.error("With MATCH_BACKEND_VERSION=yes, set MODEL_TURN=first.");
+    process.exit(1);
+  }
+  for (const [reader, setting] of Object.entries(pinNames)) {
+    if (!/^[0-9a-f]{64}$/.test(pins[reader])) {
+      console.error(`With MATCH_BACKEND_VERSION=yes, set ${setting} to the model's full fingerprint (64 letters and digits, from Ollama's /api/tags).`);
+      process.exit(1);
+    }
+  }
+}
 const expectVersion = match === "yes" ? readStartCommit(fileURLToPath(new URL("../.git", import.meta.url))) : undefined;
 
 // Ids and outcomes only, never a child's words
@@ -70,6 +92,8 @@ const worker = createWorker({
   ollama: env.OLLAMA_URL || "http://127.0.0.1:11434",
   timeouts,
   expectVersion,
+  turn,
+  pins: match === "yes" ? pins : undefined,
   models: {
     safety: env.SAFETY_MODEL || "llama-guard3:8b",
     first: env.FIRST_MODEL || "gemma4:e4b",

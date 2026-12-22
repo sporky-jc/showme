@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import net from "node:net";
+import { isUp, putUp } from "../sign.mjs";
 import { BackendError, CANARY, IDLE_MS, MAX_BACKOFF_MS, backoff, createWorker, readStartCommit, runForever } from "../worker.mjs";
 
 const KEY = "k".repeat(40);
@@ -22,8 +24,8 @@ const failuresOf = (f) => f.calls.posted.flatMap((p) => p.failures);
 // gets, batch by batch; `reply(model, body)` is what the model says (a
 // string, or "timeout", "error", "hang", or "down" for Ollama not
 // reachable at all). The canary is the worker's own test question.
-const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guard3:8b", "gemma4:e4b", "qwen3.5:9b"], backendDown = false, loads = () => true, version = () => ({ version: "local" }) } = {}) => {
-  const calls = { posted: [], asked: [], workAsks: [], auth: [], loaded: [], versionAsks: [] };
+const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guard3:8b", "gemma4:e4b", "qwen3.5:9b"], backendDown = false, loads = () => true, version = () => ({ version: "local" }), digest = (name) => `${name.length}`.padStart(12, "0") + "ffff", running = null, workError = null } = {}) => {
+  const calls = { posted: [], asked: [], workAsks: [], auth: [], loaded: [], versionAsks: [], events: [] };
   const queues = Object.fromEntries(Object.entries(work).map(([reader, batches]) => [reader, [...batches]]));
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
   // A slow model: never answers, until the worker's own timer gives up
@@ -47,11 +49,14 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
       calls.auth.push(init.headers?.authorization);
       const body = JSON.parse(init.body);
       if (url.endsWith("/worker/work")) {
+        if (workError?.(calls.workAsks.length)) throw new TypeError("fetch failed");
         calls.workAsks.push(body);
+        calls.events.push("work");
         return json({ work: queues[body.reader]?.shift() ?? [] });
       }
       if (url.endsWith("/worker/release")) {
         calls.released = body;
+        calls.events.push("release");
         return json({ released: 2 });
       }
       if (url.endsWith("/worker/answers")) {
@@ -59,10 +64,12 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
         return json({ results: body.answers.map(() => ({ result: "saved" })) });
       }
     }
-    if (url.endsWith("/api/tags")) return json({ models: tags.map((name) => ({ name, digest: `${name.length}`.padStart(12, "0") + "ffff" })) });
+    if (url.endsWith("/api/tags")) return json({ models: tags.map((name) => ({ name, digest: digest(name, calls) })) });
+    if (url.endsWith("/api/ps")) return json({ models: running ? running(calls) : [] });
     if (url.endsWith("/api/generate")) {
       const body = JSON.parse(init.body);
       calls.loaded.push(body);
+      calls.events.push("load");
       const ok = loads(body.model);
       if (ok === "hang") return hang(init.signal);
       if (ok === "timeout") throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
@@ -71,6 +78,7 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
     if (url.endsWith("/v1/chat/completions")) {
       const body = JSON.parse(init.body);
       calls.asked.push(body);
+      calls.events.push("ask");
       const said = reply(body.model, body);
       if (said === "hang") return hang(init.signal);
       if (said === "timeout") throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
@@ -84,8 +92,13 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
   return { fetch, calls };
 };
 
-const worker = (f, logs = [], timeouts, expectVersion) =>
+// The "production is reading" sign, faked: down unless a test puts it up
+const noSign = { isUp: async () => false, putUp: async () => ({ down() {} }) };
+
+const worker = (f, logs = [], timeouts, expectVersion, more = {}) =>
   createWorker({
+    sign: noSign,
+    ...more,
     expectVersion,
     timeouts,
     backend: "https://backend.test",
@@ -468,5 +481,289 @@ describe("matching production's version", () => {
     const f = fake({ work: work(), version: () => ({ version: OTHER }) });
     assert.equal(await worker(f).runOnce(), 1);
     assert.equal(f.calls.versionAsks.length, 0);
+  });
+});
+
+// Production's worker goes first with the models, and reads only pinned
+// models (tasks/claude-workers-take-turns-plan.md)
+const linux = process.platform === "linux";
+const signName = () => `\0showme-test-sign-${process.pid}-${Math.random().toString(36).slice(2)}`;
+const later = (ms) => new Promise((done) => setTimeout(done, ms));
+
+describe("the sign itself (a Linux abstract socket)", { skip: !linux && "abstract sockets are Linux only" }, () => {
+  it("is held by one at a time, and gone the moment it's taken down", async () => {
+    const name = signName();
+    assert.equal(await isUp(name), false);
+    const sign = await putUp(name);
+    assert.ok(sign);
+    assert.equal(await isUp(name), true);
+    assert.equal(await putUp(name), null);
+    sign.down();
+    await later(20);
+    assert.equal(await isUp(name), false);
+  });
+
+  it("a client left connected doesn't keep it up", async () => {
+    const name = signName();
+    const sign = await putUp(name);
+    const client = net.connect(name);
+    client.on("error", () => {});
+    await later(20);
+    sign.down();
+    await later(20);
+    assert.equal(await isUp(name), false);
+    client.destroy();
+  });
+
+  it("anything but 'nobody there' counts as up", async () => {
+    // A path that isn't there: an error, not "nobody there"
+    assert.equal(await isUp("/no/such/folder/sign.sock"), true);
+  });
+});
+
+// A fake sign a test can put up and look at
+const fakeSign = () => {
+  const state = { up: false, puts: 0, downs: 0, taken: false };
+  return {
+    state,
+    isUp: async () => state.up,
+    putUp: async () => {
+      state.puts++;
+      if (state.taken) return null;
+      state.up = true;
+      return { down: () => { state.up = false; state.downs++; } };
+    },
+  };
+};
+
+describe("staging's worker steps aside while production reads", () => {
+  it("claims nothing while the sign is up, and says so once", async () => {
+    const logs = [];
+    const sign = fakeSign();
+    sign.state.up = true;
+    const f = fake({ work: { first: [[item("L1")]] } });
+    const w = worker(f, logs, undefined, undefined, { sign });
+    assert.equal(await w.runOnce(), 0);
+    await w.runOnce();
+    assert.equal(f.calls.workAsks.length, 0);
+    assert.equal(logs.filter((l) => l.event === "stepped-aside").length, 1);
+  });
+
+  it("the sign goes up after it claimed, before it loads: it gives the claims back and loads nothing", async () => {
+    const sign = fakeSign();
+    const f = fake({ work: { safety: [[item("L1")]] } });
+    const real = sign.isUp;
+    sign.isUp = async () => (f.calls.workAsks.length > 0 ? true : real());
+    const done = await worker(f, [], undefined, undefined, { sign }).runOnce();
+    assert.equal(done, 0);
+    assert.equal(f.calls.loaded.length, 0);
+    assert.deepEqual(f.calls.events, ["work", "release"]);
+  });
+
+  it("the sign goes up mid-sentence: it keeps the answers it has, counts no failure, asks nothing more", async () => {
+    const sign = fakeSign();
+    const f = fake({ work: { first: [[item("L1", ["welfare", "checklist"]), item("L2")]] } });
+    sign.isUp = async () => f.calls.asked.length >= 1;
+    await worker(f, [], undefined, undefined, { sign }).runOnce();
+    assert.equal(f.calls.asked.length, 1);
+    assert.deepEqual(f.calls.posted.map((p) => [p.answers.map((a) => a.question), p.failures]), [[["welfare"], []]]);
+    assert.ok(f.calls.events.includes("release"));
+  });
+
+  it("asks no test question while the sign is up, and counts nothing", async () => {
+    const sign = fakeSign();
+    let n = 0;
+    const f = fake({ work: { first: [[item("L1")]] }, reply: () => (n++ === 0 ? "error" : '{"concern":"no"}') });
+    sign.isUp = async () => f.calls.asked.length >= 1;
+    await worker(f, [], undefined, undefined, { sign }).runOnce();
+    assert.equal(f.calls.asked.filter(isCanary).length, 0);
+    assert.deepEqual(failuresOf(f), []);
+  });
+});
+
+describe("production's worker puts the sign up while it reads", () => {
+  const first = (sign, more = {}) => ({ sign, turn: "first", lingerMs: 30, ...more });
+
+  it("never puts it up with nothing to read", async () => {
+    const sign = fakeSign();
+    const f = fake();
+    await worker(f, [], undefined, undefined, first(sign)).runOnce();
+    assert.equal(sign.state.puts, 0);
+  });
+
+  it("puts it up once it has claimed, before it loads; it stays up a little, then comes down", async () => {
+    const logs = [];
+    const sign = fakeSign();
+    const f = fake({ work: { safety: [[item("L1")]] } });
+    sign.putUp = ((put) => async () => { f.calls.events.push("sign"); return put(); })(sign.putUp);
+    assert.equal(await worker(f, logs, undefined, undefined, first(sign)).runOnce(), 1);
+    assert.deepEqual(f.calls.events.slice(0, 3), ["work", "sign", "load"]);
+    assert.equal(sign.state.up, true);
+    await later(60);
+    assert.equal(sign.state.up, false);
+    assert.equal(logs.filter((l) => l.event === "reading-sign-up").length, 1);
+  });
+
+  it("a new pass while it's still up keeps the same sign", async () => {
+    const sign = fakeSign();
+    const f = fake({ work: { first: [[item("L1")], [], [item("L2")]] } });
+    const w = worker(f, [], undefined, undefined, first(sign, { lingerMs: 1000 }));
+    await w.runOnce();
+    await w.runOnce();
+    assert.equal(sign.state.puts, 1);
+    assert.equal(sign.state.downs, 0);
+    w.takeDown();
+    assert.equal(sign.state.up, false);
+  });
+
+  it("an error mid-pass takes it down at once", async () => {
+    const sign = fakeSign();
+    const f = fake({ work: { safety: [[item("L1")]] }, workError: (n) => n >= 1 });
+    await assert.rejects(worker(f, [], undefined, undefined, first(sign, { lingerMs: 10_000 })).runOnce(), BackendError);
+    assert.equal(sign.state.up, false);
+    assert.equal(sign.state.downs, 1);
+  });
+
+  it("reads anyway when something else holds the name", async () => {
+    const logs = [];
+    const sign = fakeSign();
+    sign.state.taken = true;
+    const f = fake({ work: { first: [[item("L1")]] } });
+    assert.equal(await worker(f, logs, undefined, undefined, first(sign)).runOnce(), 1);
+    assert.ok(logs.some((l) => l.event === "reading-sign-taken"));
+  });
+
+  it("with both on one real sign, staging asks nothing while production reads", { skip: !linux && "abstract sockets are Linux only" }, async () => {
+    const name = signName();
+    const prod = fake({ work: { first: [[item("P1")]] } });
+    const stage = fake({ work: { first: [[item("S1")]] } });
+    const production = worker(prod, [], undefined, undefined, { turn: "first", signName: name, sign: { isUp, putUp }, lingerMs: 50 });
+    const staging = worker(stage, [], undefined, undefined, { turn: "second", signName: name, sign: { isUp, putUp } });
+    await production.runOnce();
+    assert.equal(await staging.runOnce(), 0);
+    assert.equal(stage.calls.asked.length, 0);
+    await later(100);
+    assert.equal(await staging.runOnce(), 1);
+  });
+});
+
+describe("production reads only its pinned models", () => {
+  const PIN = "a".repeat(64);
+  const OTHER_PIN = "b".repeat(64);
+  const pins = { safety: PIN, first: PIN, second: PIN };
+  const NAMES = ["llama-guard3:8b", "gemma4:e4b", "qwen3.5:9b"];
+  // Ollama's loaded list: each shared name with the pinned fingerprint
+  const loadedPin = () => NAMES.map((name) => ({ name, model: name, digest: PIN }));
+  const prodWorker = (f, logs, more = {}) => worker(f, logs, undefined, undefined, { turn: "first", sign: fakeSign(), lingerMs: 10, pins, ...more });
+
+  it("reads and posts under the shared name, which is what the backend counts", async () => {
+    const f = fake({ work: { first: [[item("L1")]] }, digest: () => "sha256:" + PIN, running: loadedPin });
+    assert.equal(await prodWorker(f, []).runOnce(), 1);
+    assert.equal(f.calls.posted[0].answers[0].model.split("@")[0], "gemma4:e4b");
+  });
+
+  it("a different model claims nothing, and it says so once", async () => {
+    const logs = [];
+    const f = fake({ work: { first: [[item("L1")]] }, digest: () => OTHER_PIN, running: loadedPin });
+    const w = prodWorker(f, logs);
+    assert.equal(await w.runOnce(), 0);
+    await w.runOnce();
+    assert.equal(f.calls.workAsks.length, 0);
+    const lines = logs.filter((l) => l.event === "model-changed");
+    assert.equal(lines.length, 3); // once for each reader
+    assert.deepEqual(lines[0], { event: "model-changed", reader: "safety", pinned: PIN.slice(0, 12), found: OTHER_PIN.slice(0, 12) });
+  });
+
+  it("Ollama can't be read: claims nothing, and says that, not 'changed'", async () => {
+    const logs = [];
+    // The first look (the model's version) works; the pin check's doesn't
+    let looks = 0;
+    const f = fake({ work: { first: [[item("L1")]] }, digest: () => { if (looks++ >= 3) throw new Error("down"); return PIN; } });
+    assert.equal(await prodWorker(f, logs).runOnce(), 0);
+    assert.ok(logs.some((l) => l.event === "models-unreadable"));
+    assert.ok(!logs.some((l) => l.event === "model-changed"));
+  });
+
+  it("the model changes before a question: nothing from that sentence is posted, the claims go back", async () => {
+    const logs = [];
+    const f = fake({
+      work: { first: [[item("L1", ["welfare", "checklist"])]] },
+      digest: (_name, calls) => (calls.asked.length >= 1 ? OTHER_PIN : PIN),
+      running: loadedPin,
+    });
+    assert.equal(await prodWorker(f, logs).runOnce(), 0);
+    assert.equal(f.calls.asked.length, 1);
+    assert.deepEqual(f.calls.posted, []);
+    assert.ok(f.calls.events.includes("release"));
+    assert.ok(logs.some((l) => l.event === "model-changed" && l.reader === "first"));
+  });
+
+  it("something else loaded under the name, next to the pinned model: nothing posted", async () => {
+    const f = fake({
+      work: { first: [[item("L1")]] },
+      digest: () => PIN,
+      running: () => [...loadedPin().filter((m) => m.name !== "gemma4:e4b"), { name: "other:1b", model: "other:1b", digest: PIN }, { name: "gemma4:e4b", model: "gemma4:e4b", digest: OTHER_PIN }],
+    });
+    assert.equal(await prodWorker(f, []).runOnce(), 0);
+    assert.deepEqual(f.calls.posted, []);
+  });
+
+  it("the pinned model loaded under another name for the same files still reads", async () => {
+    const f = fake({
+      work: { first: [[item("L1")]] },
+      digest: () => PIN,
+      running: () => [{ name: "gemma4:latest", model: "gemma4:latest", digest: PIN }],
+    });
+    assert.equal(await prodWorker(f, []).runOnce(), 1);
+  });
+
+  it("the model was unloaded after the question: nothing posted, and it says unloaded, not changed", async () => {
+    const logs = [];
+    const f = fake({ work: { first: [[item("L1")]] }, digest: () => PIN, running: () => [] });
+    assert.equal(await prodWorker(f, logs).runOnce(), 0);
+    assert.deepEqual(f.calls.posted, []);
+    assert.ok(logs.some((l) => l.event === "model-unloaded" && l.reader === "first"));
+    assert.ok(!logs.some((l) => l.event === "model-changed"));
+  });
+
+  it("the pinned model and another one both loaded under the name: nothing posted", async () => {
+    const f = fake({
+      work: { first: [[item("L1")]] },
+      digest: () => PIN,
+      running: () => [{ name: "gemma4:e4b", model: "gemma4:e4b", digest: PIN }, { name: "gemma4:e4b", model: "gemma4:e4b", digest: OTHER_PIN }],
+    });
+    assert.equal(await prodWorker(f, []).runOnce(), 0);
+    assert.deepEqual(f.calls.posted, []);
+  });
+
+  it("a test question that gets no answer says the model isn't answering, not that it changed", async () => {
+    const logs = [];
+    const f = fake({ work: { first: [[item("L1")]] }, reply: () => "down", digest: () => PIN, running: () => [] });
+    await prodWorker(f, logs).runOnce();
+    assert.ok(!logs.some((l) => l.event === "model-changed" && l.reader === "first"));
+  });
+
+  it("the loaded model isn't the pinned one after a question: nothing posted, held failures dropped", async () => {
+    let n = 0;
+    const f = fake({
+      work: { first: [[item("L1"), item("L2")]] },
+      reply: () => (n++ === 0 ? "error" : '{"concern":"no"}'),
+      digest: () => PIN,
+      running: () => NAMES.map((name) => ({ name, model: name, digest: OTHER_PIN })),
+    });
+    assert.equal(await prodWorker(f, []).runOnce(), 0);
+    assert.deepEqual(f.calls.posted, []);
+  });
+
+  it("the model changes during the test question: the held failures aren't counted", async () => {
+    const f = fake({
+      work: { first: [[item("L1")]] },
+      reply: (_model, body) => (isCanary(body) ? "ok" : "error"),
+      digest: () => PIN,
+      running: (calls) => (calls.asked.some(isCanary) ? NAMES.map((name) => ({ name, model: name, digest: OTHER_PIN })) : loadedPin()),
+    });
+    await prodWorker(f, []).runOnce();
+    assert.ok(f.calls.asked.some(isCanary));
+    assert.deepEqual(failuresOf(f), []);
   });
 });

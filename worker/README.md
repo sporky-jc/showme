@@ -123,9 +123,23 @@ its own code and its own key, and it reads only while production's backend
 runs the same commit as its code. After a promote it waits (`version-mismatch`
 in its log) until it's updated, then carries on.
 
-Until Scribbles is turned on in production, it has nothing to read. Only one
-worker uses the models at a time once both have work: that comes in a later
-change, before Scribbles is turned on in production.
+Until Scribbles is turned on in production, it has nothing to read.
+
+**Production goes first.** While production's worker reads, it puts up a
+"production is reading" sign that only programs on this machine (not
+containers with their own network) can see (`MODEL_TURN=first`).
+Staging's worker (`MODEL_TURN=second`, the default) looks for it before each
+question and steps aside: it keeps the answers it has, gives its sentences
+back, and tries again later. So the two never swap models back and forth.
+
+**Production reads only pinned models.** Both workers use the same three
+models, and production's settings pin each one's full fingerprint. If a
+model ever changes on the VM (an update, or anything else), production reads
+nothing with it (`model-changed`) until its fingerprint matches its pin
+again. A change made and undone within one question can still slip
+through: item 8c closes that.
+Staging carries on with the new model. (The backend only counts answers
+under these three names, so production can't use copies with other names.)
 
 **Before you start it:** if production ever had Scribbles on ("suggest" or
 "decide") with a worker key, sentences from then may still be waiting. Ask
@@ -139,7 +153,31 @@ sudo git clone --depth 1 --branch main --filter=blob:none --sparse https://githu
 sudo git -C /opt/showme-production sparse-checkout set worker
 ```
 
-**2. Its key and settings.** The key is the value of the GitHub secret
+**2. The models' fingerprints.** This pulls each model again, so it's the
+registry's model and not whatever is on the VM now (staging's side can
+change that), then prints the three settings that pin them. Run it again
+whenever you update the models on purpose (below).
+
+Stop staging's worker while you do this, so nothing changes the models
+between the pull and the read; step 4 starts it again.
+
+```sh
+sudo systemctl stop scribbles-worker
+MODELS=$(umask 077; mktemp)
+for model in llama-guard3:8b gemma4:e4b qwen3.5:9b; do sudo docker exec ollama ollama pull "$model"; done
+node -e 'fetch("http://127.0.0.1:11434/api/tags").then((r) => r.json()).then(({ models }) => {
+  for (const [setting, name] of [["SAFETY", "llama-guard3:8b"], ["FIRST", "gemma4:e4b"], ["SECOND", "qwen3.5:9b"]]) {
+    const digest = String(models.find((m) => m.name === name)?.digest ?? "").replace(/^sha256:/, "");
+    console.log(`${setting}_MODEL_DIGEST=${/^[0-9a-f]{64}$/.test(digest) ? digest : "missing"}`);
+  }
+})' > "$MODELS"
+cat "$MODELS"   # three lines; each is 64 letters and digits, never "missing"
+```
+
+`ollama list` shows only the first 12 characters of a fingerprint; the
+worker needs all 64, so use these lines.
+
+**3. Its key and settings.** The key is the value of the GitHub secret
 `PRODUCTION_WORKER_KEY`. GitHub can't show a secret again: if you didn't
 keep it, make a new key (for example `openssl rand -hex 32`), save it in
 GitHub as `PRODUCTION_WORKER_KEY` and here. Production gets a new key at its
@@ -148,11 +186,12 @@ next promote; until then the worker's calls are refused (`backend-error`).
 ```sh
 sudo install -d -m 0750 -o root -g scribbles-production /etc/scribbles-worker-production
 read -rs -p "Production worker key: " KEY && printf '%s\n' "$KEY" | sudo install -m 0440 -o root -g scribbles-production /dev/stdin /etc/scribbles-worker-production/key && unset KEY
-sudo install -m 0600 -o root -g root /dev/stdin /etc/scribbles-worker-production/env <<'SETTINGS'
+test -s "$MODELS" && { cat <<'SETTINGS'; cat "$MODELS"; } | sudo install -m 0600 -o root -g root /dev/stdin /etc/scribbles-worker-production/env && rm "$MODELS"
 BACKEND_URL=https://us-central1-showme-backend-789.cloudfunctions.net/apiv2
 WORKER_KEY_FILE=/etc/scribbles-worker-production/key
 WORKER_NAME=vm-production
 MATCH_BACKEND_VERSION=yes
+MODEL_TURN=first
 SETTINGS
 ```
 
@@ -162,9 +201,15 @@ settings; systemd reads the settings as root.
 With `MATCH_BACKEND_VERSION=yes` the worker won't start unless
 `BACKEND_URL` is production's (`showme-backend-789`): right after a promote
 staging runs the same commit, so the version check alone can't tell them
-apart.
+apart. It also won't start without `MODEL_TURN=first` and all three full
+fingerprints.
 
-**3. Both services, kept apart.** Staging's service gets a line that hides
+Keep staging's `QUESTION_TIMEOUT_MINUTES` and `LOAD_TIMEOUT_MINUTES` at or
+under production's `LOAD_TIMEOUT_MINUTES`: production's first load can
+wait behind staging's question or load. The defaults are equal, which works
+because a real load takes about 2 minutes, not 15.
+
+**4. Both services, kept apart.** Staging's service gets a line that hides
 production's key and code from it, so copy it again too.
 
 ```sh
@@ -197,6 +242,35 @@ another commit (update it as above, or production's backend is away:
 commit: clone it again as in step 1. A rollback to a version from before
 this check reads with no check: update it right away.
 
+`reading-sign-up` means production is reading and staging is stepping aside
+(staging's log says `stepped-aside`). `reading-sign-taken` means something
+else on the VM holds the sign's name: production reads anyway, but staging
+may not step aside. `model-changed` means a model's fingerprint isn't its
+pin: production reads nothing with it. First find out why (did someone
+update it?). Then run step 2, which pulls the registry's model again, and
+compare: if the fingerprint is back to the pinned one, restart production's
+worker; if it's a new one you meant to take, put the new line in its
+settings (below). `model-unloaded` means the model was taken out of memory
+mid-question (something else loaded one): production tries again later.
+`models-unreadable` means production couldn't ask Ollama
+for its list: check that Ollama is up.
+
+While production reads for a long time, staging's "worker quiet" alarm may
+email you: that's expected.
+
+**Updating the models on purpose:** pull the new model; production stops
+reading with it (`model-changed`) while staging tries it. Note its full
+fingerprint then: run step 2 (it stops staging's worker; start it again
+with `sudo systemctl start scribbles-worker`) and keep its output. When you're happy with it, run step 2 and check the line
+matches the one you noted, put the new `_MODEL_DIGEST` lines in
+`/etc/scribbles-worker-production/env` (`sudoedit
+/etc/scribbles-worker-production/env`), and restart production's worker.
+
+**If production's worker was set up before it took turns:** first run step
+2 and add its three lines and `MODEL_TURN=first` to its settings, then update staging's worker (`git pull`, restart), then update
+production's after the next promote. Its old code ignores the new lines;
+its new code won't start without them.
+
 To take it off: `sudo systemctl disable --now scribbles-worker-production`,
 then remove its unit, `/etc/scribbles-worker-production`,
 `/opt/showme-production` and the `scribbles-production` user.
@@ -213,8 +287,11 @@ then remove its unit, `/etc/scribbles-worker-production`,
 | `QUESTION_TIMEOUT_MINUTES` | How long to wait for one answer | `5` |
 | `LOAD_TIMEOUT_MINUTES` | How long to wait for a model to load | `15` |
 | `MATCH_BACKEND_VERSION` | `yes`: read only while the backend runs this code's commit (production) | `no` |
+| `MODEL_TURN` | `first`: put up the "production is reading" sign while reading (production). `second`: step aside while it's up (staging) | `second` |
+| `SAFETY_MODEL_DIGEST`, `FIRST_MODEL_DIGEST`, `SECOND_MODEL_DIGEST` | Each model's full fingerprint (64 characters); with them set, a model that doesn't match is never read with. Needed with `MATCH_BACKEND_VERSION=yes` | (none) |
 
 ## Tests
 
 `npm test` (no packages to install): against a fake backend and fake
-models, no network.
+models, no network. The sign's own tests need Linux and are skipped
+elsewhere.
