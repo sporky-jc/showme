@@ -126,8 +126,8 @@ in its log) until it's updated, then carries on.
 Until Scribbles is turned on in production, it has nothing to read.
 
 **Production goes first.** While production's worker reads, it puts up a
-"production is reading" sign that only programs on this machine (not in
-containers) can see (`MODEL_TURN=first`).
+"production is reading" sign that only programs on this machine (not
+containers with their own network) can see (`MODEL_TURN=first`).
 Staging's worker (`MODEL_TURN=second`, the default) looks for it before each
 question and steps aside: it keeps the answers it has, gives its sentences
 back, and tries again later. So the two never swap models back and forth.
@@ -135,7 +135,9 @@ back, and tries again later. So the two never swap models back and forth.
 **Production reads only pinned models.** Both workers use the same three
 models, and production's settings pin each one's full fingerprint. If a
 model ever changes on the VM (an update, or anything else), production reads
-nothing with it (`model-changed`) until you check it and pin it again.
+nothing with it (`model-changed`) until its fingerprint matches its pin
+again. A change made and undone within one question can still slip
+through: item 8c closes that.
 Staging carries on with the new model. (The backend only counts answers
 under these three names, so production can't use copies with other names.)
 
@@ -156,7 +158,11 @@ registry's model and not whatever is on the VM now (staging's side can
 change that), then prints the three settings that pin them. Run it again
 whenever you update the models on purpose (below).
 
+Stop staging's worker while you do this, so nothing changes the models
+between the pull and the read; step 4 starts it again.
+
 ```sh
+sudo systemctl stop scribbles-worker
 MODELS=$(umask 077; mktemp)
 for model in llama-guard3:8b gemma4:e4b qwen3.5:9b; do sudo docker exec ollama ollama pull "$model"; done
 node -e 'fetch("http://127.0.0.1:11434/api/tags").then((r) => r.json()).then(({ models }) => {
@@ -180,7 +186,7 @@ next promote; until then the worker's calls are refused (`backend-error`).
 ```sh
 sudo install -d -m 0750 -o root -g scribbles-production /etc/scribbles-worker-production
 read -rs -p "Production worker key: " KEY && printf '%s\n' "$KEY" | sudo install -m 0440 -o root -g scribbles-production /dev/stdin /etc/scribbles-worker-production/key && unset KEY
-{ cat <<'SETTINGS'; cat "$MODELS"; } | sudo install -m 0600 -o root -g root /dev/stdin /etc/scribbles-worker-production/env && rm "$MODELS"
+test -s "$MODELS" && { cat <<'SETTINGS'; cat "$MODELS"; } | sudo install -m 0600 -o root -g root /dev/stdin /etc/scribbles-worker-production/env && rm "$MODELS"
 BACKEND_URL=https://us-central1-showme-backend-789.cloudfunctions.net/apiv2
 WORKER_KEY_FILE=/etc/scribbles-worker-production/key
 WORKER_NAME=vm-production
@@ -244,7 +250,9 @@ pin: production reads nothing with it. First find out why (did someone
 update it?). Then run step 2, which pulls the registry's model again, and
 compare: if the fingerprint is back to the pinned one, restart production's
 worker; if it's a new one you meant to take, put the new line in its
-settings (below). `models-unreadable` means production couldn't ask Ollama
+settings (below). `model-unloaded` means the model was taken out of memory
+mid-question (something else loaded one): production tries again later.
+`models-unreadable` means production couldn't ask Ollama
 for its list: check that Ollama is up.
 
 While production reads for a long time, staging's "worker quiet" alarm may
@@ -252,7 +260,8 @@ email you: that's expected.
 
 **Updating the models on purpose:** pull the new model; production stops
 reading with it (`model-changed`) while staging tries it. Note its full
-fingerprint then. When you're happy with it, run step 2 and check the line
+fingerprint then: run step 2 (it stops staging's worker; start it again
+with `sudo systemctl start scribbles-worker`) and keep its output. When you're happy with it, run step 2 and check the line
 matches the one you noted, put the new `_MODEL_DIGEST` lines in
 `/etc/scribbles-worker-production/env` (`sudoedit
 /etc/scribbles-worker-production/env`), and restart production's worker.

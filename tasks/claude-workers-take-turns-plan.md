@@ -153,7 +153,7 @@ pin (`model-changed`).
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A worker alone, with the default, works exactly as today | The old tests pass unchanged | Yes: 40/40 kept, 64/64 in all |
+| A worker alone, with the default, works exactly as today | The old tests pass unchanged | Yes: 40/40 kept, 71/71 in all |
 | Once staging sees the sign, it asks the models nothing new | Tests with both on real abstract sockets | Yes |
 | Production never claims or posts after a check sees a fingerprint that differs from its pin (a timed swap: Known limits) | Tests: before work, before a question, after a question | Yes |
 | Production never holds sentences while waiting for anything new | Tests: no wait; the sign is taken down in `finally` | Yes |
@@ -177,6 +177,10 @@ pin (`model-changed`).
   that allows only reading and asking, never copying, pulling, creating or
   deleting models. It also stops staging taking Ollama's port while Ollama
   restarts. Before Scribbles is turned on in production.
+  Notes for its plan: staging's user must not be in the `docker` group or
+  reach the Docker socket; the rule must cover every address Ollama's
+  container answers on, not only 127.0.0.1; the gate allows only the read
+  and ask routes.
 
 ## Later, not here
 
@@ -196,6 +200,8 @@ pin (`model-changed`).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| C2 | Same agent, round 2 | 1 / 4 / 1 | R2-1: the pinned model loaded under another name for the same files (`gemma4:latest`) stopped production: now any loaded entry with the pin passes, and nothing else may be loaded under the name; with a test. Nits: the after-test-question check runs only when it answered (1); a test with both loaded under the name (2); step 3 writes the settings only when step 2's lines are there (3); how to note a full fingerprint (4). Older: time-out claims freed when stepping aside. |
+| Security 2 | security-auditor, round 2 | 0 / 6 / 1 | Nits: stop staging's worker during step 2 (1); the README names the timed-swap limit, and production reads again once the fingerprint matches (2); one "said once" per log word (3); `model-unloaded` apart from `model-changed` (4); "not containers with their own network" (5); the test count (6). Older: as C2's. Notes for 8c kept for its plan. |
 | C1 | Fresh agent, high | 5 / 6 / 0 | Owner chose shared names (Dec 22). I1 and I5 gone with the copies. I2: after each question `/api/ps` must list the name only with the pin, and `/api/tags` is checked again. I3: the same check after the test question. I4: the README pulls fresh and compares before re-pinning. Nits: claims freed when stepping aside with held failures (1); `models-unreadable` (2); no sign off Linux (3); the timeouts wording (4); N5 moot; N6 left (logged once until a check passes). Findings were: I1 (blocks merge, confirmed in `backend/reviewer/line.ts:57`): the backend counts only answers from its own model names, so answers from production's copies (`showme-prod-…`) would never count. I2: the loaded-model check passes when the pin is loaded next to a swapped model. I3: no check after the test question. I4: the README's re-copy pins whatever is there now. I5: a shared runner can keep production on `model-changed` with nothing wrong. Proposed: drop the copies and pin the shared names (fixes I1 and I5, simplifies I2 to I4); keeping staging away from Ollama's model calls stays open. |
 | Security | security-auditor | 2 / 4 / 1 | I1 (a timed swap slips past the pins): the fingerprint is now checked again after each answer; Known limits corrected; the full fix (keeping staging away from Ollama's model calls) is open for the owner. I2 (pins copied from names staging can change): each model is pulled again right before it's copied, and the README shows the copy's settings for a look. Nits: no shared temp file, and only 64-hex fingerprints are written (1); `sudoedit` (2); the sign's reach worded right (3); the must-not-change row reworded (4). O1 (Ollama's port can be taken while it restarts): with the owner's question. |
 | A2 | Same agent | 1 / 6 / 0 | I1–I6 fixed or moot. R2-1: the loaded-model check matches the fingerprint, not the name (a copy may show under staging's name), with a test. Nits taken: the must-not-change wording (1); staging's waits under production's load wait (2); one sign across passes, and a stuck load in Known limits (3); staging's alarm in Known limits (4); `/api/ps` after each question (5); the sign check passed in for old tests, and the canary looks too (6). |

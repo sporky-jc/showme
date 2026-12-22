@@ -169,15 +169,18 @@ export const createWorker = ({
       return undefined;
     }
   };
-  // After a question: the pinned model is loaded under this name, and
-  // nothing else is loaded under it. undefined when Ollama couldn't be read.
+  // After a question: the pinned model is loaded (under any name: Ollama
+  // shares one loaded model between names with the same files), and nothing
+  // else is loaded under this name. undefined when Ollama couldn't be read.
   const loadedIsPinned = async (model, pin) => {
     try {
       const res = await fetch(`${ollama.replace(/\/+$/, "")}/api/ps`, { signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS) });
       if (!res.ok) return undefined;
       const { models: loaded = [] } = await res.json();
       const mine = loaded.filter((m) => m.name === model || m.model === model);
-      return mine.length > 0 && mine.every((m) => bare(m.digest) === pin);
+      if (mine.some((m) => bare(m.digest) !== pin)) return false;
+      // Not loaded at all (something else took its place): not a change
+      return loaded.some((m) => bare(m.digest) === pin) ? true : "unloaded";
     } catch {
       return undefined;
     }
@@ -186,7 +189,7 @@ export const createWorker = ({
   // Returns null when fine, else what was found (undefined: unreadable).
   const stillPinned = async (model, pin) => {
     const isPinned = await loadedIsPinned(model, pin);
-    if (isPinned !== true) return isPinned === undefined ? undefined : "loaded";
+    if (isPinned !== true) return isPinned === false ? "loaded" : isPinned;
     const found = await tagDigest(model);
     return found === pin ? null : found;
   };
@@ -195,10 +198,12 @@ export const createWorker = ({
   // couldn't be asked) is logged once until a check passes again
   const changedSaid = new Set();
   const changed = (reader, found) => {
-    if (changedSaid.has(reader)) return;
-    if (found === undefined) log({ event: "models-unreadable", reader });
-    else log({ event: "model-changed", reader, pinned: short(pins[reader]), found: short(found) });
-    changedSaid.add(reader);
+    const event = found === undefined ? "models-unreadable" : found === "unloaded" ? "model-unloaded" : "model-changed";
+    const key = `${reader}:${event}`;
+    if (changedSaid.has(key)) return;
+    if (event === "model-changed") log({ event, reader, pinned: short(pins[reader]), found: short(found) });
+    else log({ event, reader });
+    changedSaid.add(key);
   };
 
   // Staging's worker: is production reading? Logged once each time
@@ -304,7 +309,7 @@ export const createWorker = ({
         changed(reader, found);
         return 0;
       }
-      changedSaid.delete(reader);
+      for (const event of ["models-unreadable", "model-unloaded", "model-changed"]) changedSaid.delete(`${reader}:${event}`);
     }
     let loaded = false;
     let done = 0;
@@ -329,10 +334,11 @@ export const createWorker = ({
     // sentence that's slow on its own.
     const settleHeld = async () => {
       if (failing.size === 0) return;
+      const anyHeld = failing.size > 0;
       for (const [line, why] of failing) if (why === "timeout") failing.delete(line);
       // Production reading, or the model changed: decide nothing now
       if (await stepAside()) {
-        if (failing.size > 0) await freeRest();
+        if (anyHeld) await freeRest();
         failing = new Map();
         return;
       }
@@ -340,7 +346,7 @@ export const createWorker = ({
         const found = await tagDigest(model);
         if (found !== pin) {
           changed(reader, found);
-          if (failing.size > 0) await freeRest();
+          if (anyHeld) await freeRest();
           failing = new Map();
           return;
         }
@@ -349,15 +355,17 @@ export const createWorker = ({
         // Any reply from the model counts, even one with no text (a thinking
         // model can spend its few words thinking): it's up and answering
         const { failed } = await ask(model, CANARY);
-        // Production: the reply came from the pinned model
-        const found = pin ? await stillPinned(model, pin) : null;
-        if (found !== null) {
-          changed(reader, found);
-          await freeRest();
-          failing = new Map();
-          return;
+        if (!failed || failed === "bad") {
+          // Production: the reply came from the pinned model
+          const found = pin ? await stillPinned(model, pin) : null;
+          if (found !== null) {
+            changed(reader, found);
+            await freeRest();
+            failing = new Map();
+            return;
+          }
+          return countHeld();
         }
-        if (!failed || failed === "bad") return countHeld();
       }
       log({ event: "model-not-answering", reader });
       failing = new Map();

@@ -708,6 +708,41 @@ describe("production reads only its pinned models", () => {
     assert.deepEqual(f.calls.posted, []);
   });
 
+  it("the pinned model loaded under another name for the same files still reads", async () => {
+    const f = fake({
+      work: { first: [[item("L1")]] },
+      digest: () => PIN,
+      running: () => [{ name: "gemma4:latest", model: "gemma4:latest", digest: PIN }],
+    });
+    assert.equal(await prodWorker(f, []).runOnce(), 1);
+  });
+
+  it("the model was unloaded after the question: nothing posted, and it says unloaded, not changed", async () => {
+    const logs = [];
+    const f = fake({ work: { first: [[item("L1")]] }, digest: () => PIN, running: () => [] });
+    assert.equal(await prodWorker(f, logs).runOnce(), 0);
+    assert.deepEqual(f.calls.posted, []);
+    assert.ok(logs.some((l) => l.event === "model-unloaded" && l.reader === "first"));
+    assert.ok(!logs.some((l) => l.event === "model-changed"));
+  });
+
+  it("the pinned model and another one both loaded under the name: nothing posted", async () => {
+    const f = fake({
+      work: { first: [[item("L1")]] },
+      digest: () => PIN,
+      running: () => [{ name: "gemma4:e4b", model: "gemma4:e4b", digest: PIN }, { name: "gemma4:e4b", model: "gemma4:e4b", digest: OTHER_PIN }],
+    });
+    assert.equal(await prodWorker(f, []).runOnce(), 0);
+    assert.deepEqual(f.calls.posted, []);
+  });
+
+  it("a test question that gets no answer says the model isn't answering, not that it changed", async () => {
+    const logs = [];
+    const f = fake({ work: { first: [[item("L1")]] }, reply: () => "down", digest: () => PIN, running: () => [] });
+    await prodWorker(f, logs).runOnce();
+    assert.ok(!logs.some((l) => l.event === "model-changed" && l.reader === "first"));
+  });
+
   it("the loaded model isn't the pinned one after a question: nothing posted, held failures dropped", async () => {
     let n = 0;
     const f = fake({
