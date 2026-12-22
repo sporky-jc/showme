@@ -14,6 +14,7 @@ export function coachFor({
   words,
   usedSenses,
   senseCoach,
+  mayTellOfHarm,
 }: {
   // The sense tip the student just asked for, if it is still showing
   tip: string | null;
@@ -26,8 +27,11 @@ export function coachFor({
   usedSenses: number;
   // The senseCoach feature (see features.ts)
   senseCoach: boolean;
+  // Whether the sentence may tell of harm (scribbles/moves.ts): then he
+  // keeps his everyday face, never the happy one. His words stay the same.
+  mayTellOfHarm: boolean;
 }): { text: string; mood: ScribblesMood; prop: ScribblesProp } {
-  const clear = words >= WORD_GOAL && (!senseCoach || usedSenses >= 2) && !tellWord;
+  const clear = words >= WORD_GOAL && (!senseCoach || usedSenses >= 2) && !tellWord && !mayTellOfHarm;
   const mood: ScribblesMood = tellWord ? "worried" : clear ? "happy" : tip !== null ? "thinking" : "idle";
   const prop: ScribblesProp = clear ? "none" : "note";
   return { text: textFor(), mood, prop };

@@ -301,6 +301,28 @@ describe("Write", () => {
     }
   }, 15_000);
 
+  it("drops his happy face at once when a sentence turns to harm, even mid-typing", async () => {
+    vi.stubGlobal("WebGL2RenderingContext", class {});
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      media,
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      const user = userEvent.setup();
+      renderWrite();
+      const canvas = () => document.querySelector<HTMLCanvasElement>(".scribbles canvas")!;
+      await user.type(await box(), "The red leaves crunched and the loud wind howled past the gate");
+      await waitFor(() => expect(canvas().dataset.mood).toBe("happy"), { timeout: 4000 });
+      await user.type(await box(), " and he hit me");
+      expect(canvas().dataset.state).toBe("typing");
+      expect(canvas().dataset.mood).toBe("idle");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 15_000);
+
   // The server refuses anything longer than 600 characters
   it("stops at 600 characters, and says how many are left near the end", async () => {
     const user = userEvent.setup();

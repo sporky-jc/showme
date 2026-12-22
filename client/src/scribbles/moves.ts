@@ -460,9 +460,14 @@ export function harmlessWords(text: string): { word: string; sense: SenseKey }[]
 
 // Whether he must stay calm for this text: no playful move at all
 export function calm(text: string): boolean {
+  return harmlessWords(text).length === 0 || mayTellOfHarm(text);
+}
+
+// Whether the text may tell of harm, happy words or not: no move, and no
+// happy face (pages/writeCoach.ts). It says yes too often on purpose.
+export function mayTellOfHarm(text: string): boolean {
   const reading = read(text);
   const { words } = reading;
-  if (!words.some((word) => harmlessSense(word))) return true;
   if (reading.starred || reading.otherAlphabet || reading.accents) return true;
   const all = [words, ...reading.more];
   if (all.some((list) => list.some(isHard))) return true;

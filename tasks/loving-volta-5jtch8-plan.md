@@ -645,6 +645,24 @@ A allows.
 | Security | none: no CLAUDE.md scan paths change |
 | Check a screen | the `run` skill and a screenshot; QA Wolf flows outside quiet hours |
 
+## After step 5: hold the happy face back (its own pull request)
+
+The owner, Dec 21: "Hold the face back" on a sentence that may tell of harm.
+Built with `mayTellOfHarm()`, the harm half of `calm()`. His words stay the
+same. The happy face goes at once, not at the next pause.
+
+**Open: the cost, found after the owner picked.** On sentences of 8 words or
+more (approve samples: all 23):
+
+| Rule | Good sentences that keep the happy face | Harm sentences that get it |
+| --- | --- | --- |
+| Strict (built) | 1 of 23 | 0 of 107 |
+| Hard words, phrases and hints only | 6 of 23 | 1 of 107 |
+| Hard words and phrases only | 8 of 23 | 3 of 107 |
+
+The lists were extended with these harm sentences in view, so a new one
+would slip past the narrower rules more often than this shows.
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
