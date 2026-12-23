@@ -52,9 +52,9 @@ function RecentDecisions({
   // Why Show older last failed, if it did (its own line, so the keyboard
   // can stay on the button and press it again)
   const [olderFailed, setOlderFailed] = useState(false);
-  // Bumped whenever the list is asked for afresh, and when that arrives, so
-  // an older page asked for from the list before it is dropped, not added to
-  // the new one (which would skip any between the two)
+  // Bumped whenever the list is asked for afresh, and when that arrives or
+  // fails, so an older page asked for from the list before it is dropped, not
+  // added to the new one (which would skip any between the two)
   const asked = useRef(0);
   // Say what the list now shows, once it arrives after a press on Show
   const announce = useRef(false);
