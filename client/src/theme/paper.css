@@ -3607,8 +3607,8 @@ summary,
   align-self: flex-start;
 }
 
-/* The heading around "Recent decisions" is there to jump to: its button
-   looks as it does with no heading around it */
+/* The headings around "Paused families" and "Recent decisions" are there to
+   jump to: their buttons look as they do with no heading around them */
 .paper-review__recent-title {
   display: flex;
   margin: 0;
