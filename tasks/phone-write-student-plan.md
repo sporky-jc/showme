@@ -51,6 +51,8 @@ pass on staging on the first try in a run started together.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | A: the plan (fresh agent) | 0 important / 2 nits (say when the check run may start; name the security scan) / 0 older | Both taken. |
+| C1 | C: the code (fresh agent, high) | 0 important / 0 nits / 0 older | |
+| Scan | Claude Security, scan changes, low | 0 findings, verified | |
 
 ## The owner's OKs
 
