@@ -28,7 +28,11 @@ the rest.
 only root can open (434)**
 
 ```sh
-sudo apt-get update && sudo apt-get install -y docker.io nodejs git
+sudo apt-get update && sudo apt-get install -y curl gnupg docker.io git
+# Node 24, from NodeSource (Ubuntu 24.04's own Node 18 can't run the worker)
+curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | sudo gpg --dearmor --yes -o /usr/share/keyrings/nodesource.gpg
+echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
+sudo apt-get update && apt-cache policy nodejs | grep 'Candidate: 24' && sudo apt-get install -y nodejs
 sudo docker run -d --name ollama --restart unless-stopped \
   -p 127.0.0.1:434:11434 \
   -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NUM_PARALLEL=1 \
@@ -50,7 +54,7 @@ done
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin scribbles
 sudo git clone --depth 1 --filter=blob:none --sparse https://github.com/sporky-jc/showme /opt/showme
 sudo git -C /opt/showme sparse-checkout set worker
-node --version   # 18 or newer
+/usr/bin/node --version   # v24 or newer (the services run this one)
 ```
 
 **4. The key and settings, readable only by the worker's user**
@@ -99,6 +103,10 @@ worry was already seen on the sentence. `backend-error`
 means the backend couldn't be reached or refused the key; the worker waits
 longer after each one, up to 10 minutes, and carries on by itself.
 
+`can't use the "production is reading" sign` means this Node is a build that
+can't do what the two workers need to take turns. The worker won't start,
+and tries again every 30 seconds: see "Update Node".
+
 ## Update it
 
 ```sh
@@ -108,6 +116,38 @@ sudo git -C /opt/showme pull && sudo systemctl restart scribbles-worker
 This updates only its code. Its unit, the lock and the gate come from the
 fixed checkout in `/opt/ollama-gate`, never from `/opt/showme`: see "The
 gate".
+
+## Update Node
+
+The worker runs on Node 24, from NodeSource. Ubuntu's own updates may not
+cover it, so update it by hand now and then. Stop both workers first and
+start them after: a worker keeps its old Node until it restarts, and
+workers on different Nodes may not see each other's sign.
+
+On an older Node (such as Ubuntu's own 18), first add NodeSource's key and
+list: the `curl … gpg` and `echo … tee` lines in step 1 of "Set up" (not the
+rest of that step). Check that nothing else on the VM uses Node.
+
+```sh
+sudo systemctl stop scribbles-worker
+systemctl cat scribbles-worker-production >/dev/null 2>&1 && sudo systemctl stop scribbles-worker-production
+sudo apt-get update && sudo apt-get install nodejs
+```
+
+It asks before it removes anything: only `node-…`, `libnode…` and
+`nodejs-doc` packages should go. Then go on only if this says v24 or newer:
+
+```sh
+/usr/bin/node --version
+```
+
+```sh
+sudo systemctl restart scribbles-ollama-gate
+sudo systemctl start scribbles-worker
+systemctl is-enabled --quiet scribbles-worker-production 2>/dev/null && sudo systemctl start scribbles-worker-production
+```
+
+Each worker's log should then say `started`.
 
 ## Stop it, or take it all off
 
@@ -325,6 +365,7 @@ sysctl net.ipv4.ip_unprivileged_port_start   # must say 1024
 grep '^nameserver' /etc/resolv.conf          # must say 127.0.0.53 (the lock allows only that for name lookups)
 systemctl --version | grep -o '[+-]BPF_FRAMEWORK'   # "+": the gate is held to port 435; "-": it isn't (its code still opens only 435)
 sudo chown -R root:scribbles /etc/scribbles-worker && sudo chmod 0750 /etc/scribbles-worker && sudo chmod 0440 /etc/scribbles-worker/key /etc/scribbles-worker/env
+sudo sed -i '/^OLLAMA_URL=/d' /etc/scribbles-worker/env   # a line here would win over the lock's, and point past the gate
 curl -s 127.0.0.1:11434/api/tags | node -e 'let t="";process.stdin.on("data",(c)=>(t+=c)).on("end",()=>{for(const m of JSON.parse(t).models)console.log(m.name,m.digest)})' > ~/models-before
 cat ~/models-before
 ```
@@ -387,7 +428,7 @@ sudo systemctl daemon-reload
 
 ```sh
 sudo systemctl start scribbles-worker
-systemctl cat scribbles-worker-production >/dev/null 2>&1 && sudo systemctl start scribbles-worker-production
+systemctl is-enabled --quiet scribbles-worker-production 2>/dev/null && sudo systemctl start scribbles-worker-production
 sleep 20 && sudo journalctl -u scribbles-worker -n 20   # "ollama-blocked", "started", then reading as before
 ```
 
@@ -480,7 +521,7 @@ staging's side can change the models again.
 | `BACKEND_URL` | The backend's address (https only) | (needed) |
 | `WORKER_KEY_FILE` | A file holding only the worker's key | (needed) |
 | `WORKER_NAME` | A name for this worker, for its claims | `vm` |
-| `OLLAMA_URL` | Where Ollama is: the gate for staging (set by its lock), Ollama itself (`http://127.0.0.1:434`) for production, where it's needed | `http://127.0.0.1:11434` |
+| `OLLAMA_URL` | Where Ollama is: the gate for staging (set by its lock: while the lock is on, never put it in staging's settings file), Ollama itself (`http://127.0.0.1:434`) for production, where it's needed | `http://127.0.0.1:11434` |
 | `SAFETY_MODEL`, `FIRST_MODEL`, `SECOND_MODEL` | The models | `llama-guard3:8b`, `gemma4:e4b`, `qwen3.5:9b` |
 | `QUESTION_TIMEOUT_MINUTES` | How long to wait for one answer | `5` |
 | `LOAD_TIMEOUT_MINUTES` | How long to wait for a model to load | `15` |

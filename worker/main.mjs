@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { works } from "./sign.mjs";
 import { createWorker, readStartCommit, runForever } from "./worker.mjs";
 
 const env = process.env;
@@ -90,6 +91,13 @@ if (match === "yes") {
     console.error("With MATCH_BACKEND_VERSION=yes, set OLLAMA_URL to Ollama's own address on this machine, on a port under 1024 (http://127.0.0.1:434).");
     process.exit(1);
   }
+}
+// Both workers need the sign: better to stop here, loudly, than have
+// staging never read, or production read with no sign up (README.md, "Update
+// Node")
+if (!(await works())) {
+  console.error(`This Node (${process.version}) can't use the "production is reading" sign. Install Node 24 (see README.md, "Update Node").`);
+  process.exit(1);
 }
 const expectVersion = match === "yes" ? readStartCommit(fileURLToPath(new URL("../.git", import.meta.url))) : undefined;
 
