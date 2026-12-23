@@ -59,7 +59,8 @@ const sentenceSchema = new mongoose.Schema({
   // Teacher page can list its most recent decisions to take one back
   // (GET /Admin/decisions). Cleared when the decision is taken back or the
   // student edits the sentence: it is waiting again. Sentences decided
-  // before this was added have none. Not in any answer the contract sends.
+  // before this was added have none. Sent to teachers only
+  // (RecentDecision, contract/api.ts).
   decidedAt: { type: Date },
   // Who made that decision: a teacher on the Teacher page, or Scribbles in
   // "decide" mode (reviewer/apply.ts). Cleared with decidedAt. Sentences

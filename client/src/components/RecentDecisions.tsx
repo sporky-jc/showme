@@ -105,6 +105,7 @@ function RecentDecisions({
       })
       .catch(() => {
         if (!current) return;
+        asked.current += 1;
         announce.current = false;
         setDecisions("failed");
       });

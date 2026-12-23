@@ -686,8 +686,9 @@ export const RECENT_DECISIONS = 50;
 // queue). The same test-account rule as the queue (see reviewQueue): the
 // test admin sees only test accounts' decisions, a real teacher everyone's
 // but theirs. Sentences decided before decisions were dated have no
-// decidedAt; the database puts those after every dated one. Never a sentence under the stand-in author
-// (models/removedKid.ts): it has no decision to take back.
+// decidedAt; the database puts those after every dated one. Never a
+// sentence under the stand-in author (models/removedKid.ts): it has no
+// decision to take back.
 // With `by: "scribbles"`, only Scribbles' own decisions (decide mode,
 // tasks/decide-mode-plan.md, PR 5), newest first, with their own 50. With
 // `before`, only those after it in the list ("Show older"), paged on the

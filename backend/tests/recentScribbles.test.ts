@@ -124,12 +124,15 @@ describe("GET /Admin/decisions and who decided", () => {
 
   // The whole list goes back as far as his does
   // (tasks/claude-recent-decisions-older-plan.md)
-  it("the whole list pages to every decision once: ties, then the undated ones", async () => {
+  it("the whole list pages to every decision once: other days, ties, then the undated ones", async () => {
     const admin = await createAdmin();
     const writer = (await createUser()) as never;
     const same = new Date("2026-12-18T10:00:00Z");
     const made: string[] = [];
-    // The first page ends among ties, the second on an undated one
+    // Newest first: a page and a bit, each decided at its own moment, then a
+    // page and a bit all in the same one, then the undated ones, so a page
+    // ends in each kind
+    for (let i = 0; i < RECENT_DECISIONS + 5; i++) made.push(String((await decided(writer, "teacher", new Date(same.getTime() + 1000 * (i + 1))))._id));
     for (let i = 0; i < RECENT_DECISIONS + 5; i++) made.push(String((await decided(writer, i % 2 ? "scribbles" : "teacher", same))._id));
     for (let i = 0; i < RECENT_DECISIONS; i++) made.push(String((await createSentence(writer, { approved: true, title: `old${i}` }))._id));
     const seen: { _id: string; decidedAt?: string }[] = [];
@@ -144,10 +147,12 @@ describe("GET /Admin/decisions and who decided", () => {
       const last = seen.at(-1)!;
       before = `${last.decidedAt ?? "undated"}_${last._id}`;
     }
-    expect(sizes).toEqual([RECENT_DECISIONS, RECENT_DECISIONS, 5]);
+    expect(sizes).toEqual([RECENT_DECISIONS, RECENT_DECISIONS, RECENT_DECISIONS, 10]);
     expect(seen.map((d) => d._id).sort()).toEqual([...made].sort());
-    // Every dated one comes before every undated one
-    expect(seen.findIndex((d) => !d.decidedAt)).toBe(RECENT_DECISIONS + 5);
+    // Newest first all the way down, with every undated one last
+    const dates = seen.map((d) => d.decidedAt ?? "");
+    expect(dates).toEqual([...dates].sort().reverse());
+    expect(dates.indexOf("")).toBe(2 * (RECENT_DECISIONS + 5));
   });
 
   it.each([[`2030-01-01T00:00:00.000Z_${"f".repeat(24)}`], [`undated_${"f".repeat(24)}`]])(

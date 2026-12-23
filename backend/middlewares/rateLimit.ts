@@ -187,9 +187,9 @@ export const refresherRateLimit = rateLimit({
 
 // How many times one signed-in user may load or use the Teacher page's
 // "Recent decisions" (GET /Admin/decisions, PATCH /Admin/undo) in a minute:
-// a teacher opens the list and takes back a few decisions, never dozens a
-// minute. Counted per user from the login cookie, before auth's database
-// lookup, like the tips above.
+// a teacher opens the list, goes back a few pages ("Show older") and takes
+// back a few decisions, never dozens a minute. Counted per user from the
+// login cookie, before auth's database lookup, like the tips above.
 export const DECISION_REQUESTS_PER_MINUTE = 30;
 export const decisionsRateLimitStore = new MemoryStore();
 

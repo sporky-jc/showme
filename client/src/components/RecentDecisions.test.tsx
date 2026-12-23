@@ -100,6 +100,7 @@ describe("Recent decisions, with Scribbles' own", () => {
     fireEvent.click(screen.getByRole("button", { name: "Only Scribbles' decisions" }));
     await screen.findByRole("list", { name: "Scribbles' decisions" });
     const older = await screen.findByRole("button", { name: "Show older" });
+    expect(screen.getByText("Showing Scribbles' newest ones first. Press Show older for more.")).toBeInTheDocument();
     older.focus();
     fireEvent.click(older);
     const list = screen.getByRole("list", { name: "Scribbles' decisions" });
@@ -267,15 +268,32 @@ describe("Recent decisions, with Scribbles' own", () => {
     expect(screen.queryAllByRole("button", { name: "Show older" })).toHaveLength(more ? 1 : 0);
   });
 
-  it("drops older ones that arrive after a fresh list, so none is skipped", async () => {
+  it("an undo that's out of date goes back to the newest, with Show older there", async () => {
+    renderList((config) =>
+      config.method === "patch"
+        ? { status: 409, data: { message: "changed" } }
+        : { status: 200, data: config.params?.before ? everyone(50, 52) : everyone(0, 50) }
+    );
+    const list = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+    await within(list).findByText("Sentence 51 sparkled.");
+    expect(screen.queryByRole("button", { name: "Show older" })).not.toBeInTheDocument();
+    fireEvent.click(within(list).getAllByRole("button", { name: /Take out of gallery/ })[3]);
+    expect(await screen.findByText(/already taken back. Here's the latest/)).toBeInTheDocument();
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(50));
+    expect(screen.getByRole("button", { name: "Show older" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a fresh list, so none is skipped", true],
+    ["the fresh list failed, and says nothing of them", false],
+  ])("drops older ones that arrive after %s", async (_what, works) => {
     // A decision in the queue asks for the list again; Show older is pressed
     // before that arrives, so it asks from the old list's last one
     let fresh: (outcome: Outcome) => void = () => {};
     let late: (outcome: Outcome) => void = () => {};
     let asked = 0;
-    const list = (refresh: number) => (
-      <RecentDecisions refresh={refresh} onQueue={() => {}} onSaid={() => {}} saving={null} onSaving={() => {}} />
-    );
+    const onSaid = vi.fn();
     const Page = () => {
       const [refresh, setRefresh] = useState(0);
       return (
@@ -283,7 +301,7 @@ describe("Recent decisions, with Scribbles' own", () => {
           <button type="button" onClick={() => setRefresh(1)}>
             Decide
           </button>
-          {list(refresh)}
+          <RecentDecisions refresh={refresh} onQueue={() => {}} onSaid={onSaid} saving={null} onSaving={() => {}} />
         </>
       );
     };
@@ -299,10 +317,13 @@ describe("Recent decisions, with Scribbles' own", () => {
     await waitFor(() => expect(asked).toBe(2));
     fireEvent.click(screen.getByRole("button", { name: "Show older" }));
     await screen.findByText("Loading older ones…");
-    fresh({ status: 200, data: everyone(0, 50) });
-    expect(await within(shown).findByText("Sentence 0 sparkled.")).toBeInTheDocument();
+    fresh(works ? { status: 200, data: everyone(0, 50) } : 500);
+    expect(await screen.findByText(works ? "Sentence 0 sparkled." : /couldn't load the recent decisions/)).toBeInTheDocument();
     late({ status: 200, data: everyone(51, 53) });
-    await waitFor(() => expect(screen.queryByText("Loading older ones…")).not.toBeInTheDocument());
+    // (the filters wait while older ones load)
+    await waitFor(() => expect(screen.getByRole("button", { name: "All decisions" })).toBeEnabled());
+    expect(onSaid).not.toHaveBeenCalled();
+    if (!works) return;
     // Not 51 and 52 with 50 missing between: press it again for them all
     expect(within(shown).getAllByRole("listitem")).toHaveLength(50);
     expect(screen.getByRole("button", { name: "Show older" })).toBeEnabled();
