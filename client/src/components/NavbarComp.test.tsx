@@ -716,8 +716,13 @@ describe("the account button", () => {
       await userEvent.click(screen.getByRole("button", { name: "Account: Maya Rivera" }));
       await userEvent.click(screen.getByRole("button", { name: "Log out" }));
       await waitFor(() => expect(status()).toHaveTextContent(/^You're logged out\.$/));
-      const wait = set.mock.calls.findIndex(([, ms]) => ms === 10_000);
-      expect(wait).toBeGreaterThan(-1);
+      // The wait starts a moment after the words show (an effect), so on a
+      // slow machine it may not be there yet
+      const wait = await waitFor(() => {
+        const at = set.mock.calls.findIndex(([, ms]) => ms === 10_000);
+        expect(at).toBeGreaterThan(-1);
+        return at;
+      });
 
       unmount();
       expect(clear).toHaveBeenCalledWith(set.mock.results[wait].value);
