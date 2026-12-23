@@ -65,19 +65,21 @@ function PausedFamilies({
   const checkIn = families.reduce((sum, family) => sum + family.checkIn, 0);
   return (
     <section className="paper-review__recent">
-      <button
-        type="button"
-        ref={toggle}
-        className="paper-btn paper-review__cancel paper-review__recent-toggle"
-        aria-expanded={open}
-        disabled={saving !== null}
-        onClick={() => {
-          setOpen(!open);
-          setFailed(false);
-        }}
-      >
-        Paused families ({families.length})
-      </button>
+      <h2 className="paper-review__recent-title">
+        <button
+          type="button"
+          ref={toggle}
+          className="paper-btn paper-review__cancel paper-review__recent-toggle"
+          aria-expanded={open}
+          disabled={saving !== null}
+          onClick={() => {
+            setOpen(!open);
+            setFailed(false);
+          }}
+        >
+          Paused families ({families.length})
+        </button>
+      </h2>
       {open ? (
         <>
           <p>Their kids can&apos;t sign in or write. Their sentences wait here, out of sight.</p>

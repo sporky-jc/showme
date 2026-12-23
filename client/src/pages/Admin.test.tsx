@@ -952,10 +952,14 @@ describe("Admin: pause a family", () => {
     renderAdmin({ paused: [family, other] });
     const toggle = await screen.findByRole("button", { name: "Paused families (2)" });
     expect(screen.queryByRole("list", { name: "Paused families" })).not.toBeInTheDocument();
+    // A screen reader user can jump to it by heading, shut or open
+    const heading = screen.getByRole("heading", { level: 2, name: "Paused families (2)" });
+    expect(within(heading).getByRole("button")).toBe(toggle);
 
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(within(heading).getByRole("button")).toBe(toggle);
     const rows = within(screen.getByRole("list", { name: "Paused families" })).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Family QX7M");
     expect(rows[0]).toHaveTextContent("Brave Otter and Sunny Fox");
@@ -985,10 +989,12 @@ describe("Admin: pause a family", () => {
   it("after the last unpause the list is gone, and the keyboard goes to the heading", async () => {
     renderAdmin({ paused: [other], unpause: () => ({ status: 200, data: { queue: waiting, paused: [] } }) });
     fireEvent.click(await screen.findByRole("button", { name: "Paused families (1)" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Paused families (1)" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Unpause Family 8KD2: Quiet Owl" }));
 
     await waitFor(() => expect(screen.queryByRole("button", { name: /Paused families/ })).not.toBeInTheDocument());
+    expect(screen.queryByRole("heading", { name: /Paused families/ })).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Unpaused Family 8KD2.");
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
