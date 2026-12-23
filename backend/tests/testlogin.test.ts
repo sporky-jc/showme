@@ -324,6 +324,7 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
         ["student-sort", "test-student-sort"],
         ["student-double-submit", "test-student-double-submit"],
         ["student-mobile", "test-student-mobile"],
+        ["student-phone-write", "test-student-phone-write"],
         ["student-likes", "test-student-likes"],
         ["student-likes-own", "test-student-likes-own"],
         ["student-retry", "test-student-retry"],

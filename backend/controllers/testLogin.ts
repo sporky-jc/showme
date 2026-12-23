@@ -91,6 +91,9 @@ const TEST_ACCOUNTS: Record<string, TestAccount> = {
   "student-sort": testStudent("student-sort"),
   "student-double-submit": testStudent("student-double-submit"),
   "student-mobile": testStudent("student-mobile"),
+  // Starts Write with nothing written, on a phone. As student-mobile it could
+  // meet the sentence another phone test had just saved.
+  "student-phone-write": testStudent("student-phone-write"),
   "student-likes": testStudent("student-likes"),
   // Writes a sentence and has it approved, so it needs its own account: a
   // fresh login as student-likes (the like-and-unlike test) would delete it
