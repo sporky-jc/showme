@@ -257,8 +257,14 @@ describe("Write", () => {
     expect(count()).toHaveTextContent("1 word · Keep going, add a detail!");
     expect(sendButton()).toBeEnabled();
 
+    // "My fingers" sets the harm check off, which says yes too often on
+    // purpose: calm words, not praise
     await user.type(await box(), ", my fingers froze to the icy gate today");
-    expect(count()).toHaveTextContent("9 words · Nice and vivid!");
+    expect(count()).toHaveTextContent("9 words · You can send it any time.");
+
+    await user.clear(await box());
+    await user.type(await box(), "The red leaves crunched and the loud wind howled past the gate");
+    expect(count()).toHaveTextContent("12 words · Nice and vivid!");
     expect(count()).not.toHaveTextContent("left");
   });
 
@@ -315,7 +321,10 @@ describe("Write", () => {
       const canvas = () => document.querySelector<HTMLCanvasElement>(".scribbles canvas")!;
       await user.type(await box(), "The red leaves crunched and the loud wind howled past the gate");
       await waitFor(() => expect(canvas().dataset.mood).toBe("happy"), { timeout: 4000 });
+      expect(document.querySelector(".paper-bubble")).toHaveTextContent("I can picture it!");
       await user.type(await box(), " and he hit me");
+      expect(document.querySelector(".paper-bubble")).toHaveTextContent("Thank you for writing this.");
+      expect(document.getElementById("show-count")).toHaveTextContent("You can send it any time.");
       expect(canvas().dataset.state).toBe("typing");
       expect(canvas().dataset.mood).toBe("idle");
 
@@ -326,6 +335,11 @@ describe("Write", () => {
       await waitFor(() => expect(canvas().dataset.state).toBeUndefined(), { timeout: 4000 });
       await user.type(await box(), "{Backspace}");
       expect(canvas().dataset.mood).toBe("idle");
+      // And none after a pause, in his face or in the words
+      await waitFor(() => expect(canvas().dataset.state).toBeUndefined(), { timeout: 4000 });
+      expect(canvas().dataset.mood).toBe("idle");
+      expect(document.querySelector(".paper-bubble")).not.toHaveTextContent("I can picture it!");
+      expect(document.getElementById("show-count")).toHaveTextContent("You can send it any time.");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -380,7 +394,11 @@ describe("Write", () => {
     expect(screen.queryByRole("group", { name: "Senses" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hear" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Tap a sense/)).not.toBeInTheDocument();
+    // "My salty cheek" sets the harm check off: calm words, and no senses
+    expect(bubble()).toHaveTextContent("Thank you for writing this. Press Ask Scribbles when you're ready.");
     // Scribbles praises a full sentence without counting senses
+    await user.clear(field);
+    await user.type(field, "The red leaves crunched and the loud wind howled past the gate");
     expect(bubble()).toHaveTextContent("I can picture it!");
     expect(bubble()).not.toHaveTextContent("senses");
     // Sending still works the same
@@ -415,7 +433,12 @@ describe("Write", () => {
 
     // No stickers on the picture
     expect(document.querySelector(".paper-sticker")).toBeNull();
-    expect(bubble()).toHaveTextContent("I can picture it! You used 3 senses.");
+    // "My salty cheek" sets the harm check off, so his words are calm
+    expect(bubble()).toHaveTextContent("Thank you for writing this. Press Ask Scribbles when you're ready.");
+
+    await user.clear(await box());
+    await user.type(await box(), "The red leaves crunched and the loud wind howled past the gate");
+    expect(bubble()).toHaveTextContent("I can picture it! You used 2 senses.");
   });
 
   it("doesn't praise a sentence that only tells, even when sense words hide inside other words", async () => {
@@ -427,6 +450,11 @@ describe("Write", () => {
     for (const name of ["See", "Hear", "Feel", "Smell", "Taste"]) {
       expect(screen.getByRole("button", { name })).not.toHaveAccessibleDescription();
     }
+    // "Bored" and "tired" set the harm check off: calm, and still no praise
+    expect(bubble()).toHaveTextContent("You can add what you see or hear, or press Ask Scribbles.");
+
+    await user.clear(await box());
+    await user.type(await box(), "The day was boring and the class was boring too");
     expect(bubble()).toHaveTextContent("I see shapes, but no details yet. What would you see or hear?");
   });
 
@@ -438,7 +466,7 @@ describe("Write", () => {
     const input = await box();
 
     await user.clear(input);
-    await user.type(input, "His tail thumped the floor again and again and again");
+    await user.type(input, "The cake had seven candles and pink frosting on it");
     expect(bubble()).toHaveTextContent("Ooh, getting there! Can you add a second sense?");
 
     await user.type(input, " because he was happy");
@@ -453,7 +481,7 @@ describe("Write", () => {
     await user.click(screen.getByRole("button", { name: "Smell" }));
     expect(bubble()).toHaveTextContent(/sniff/);
 
-    await user.type(input, "Smoke");
+    await user.type(input, "The red leaves");
     expect(bubble()).toHaveTextContent("It's getting clearer! Add a detail.");
     // The sense stays pressed, so pressing it again asks its next question
     expect(screen.getByRole("button", { name: "Smell" })).toHaveAttribute("aria-pressed", "true");
@@ -1116,6 +1144,14 @@ describe("Write, for a kid", () => {
     await typeAndSend(" More.");
     await screen.findByRole("heading", { name: "Scribbles is checking!" });
     expect(bodyOf(second.saves()[0])).toMatchObject({ from: "kid-1", title: "day1" });
+  });
+
+  it("is calm from the start when kept words may tell of harm", async () => {
+    window.localStorage.setItem(DRAFT, "My dad hit me and I hid in the dark closet");
+    renderWrite({ student: otter });
+    expect(await box()).toHaveValue("My dad hit me and I hid in the dark closet");
+    expect(document.querySelector(".paper-bubble")).toHaveTextContent("Thank you for writing this.");
+    expect(document.getElementById("show-count")).toHaveTextContent("11 words · You can send it any time.");
   });
 
   it("doesn't say who a Google student's save is from", async () => {
