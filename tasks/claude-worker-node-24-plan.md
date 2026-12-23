@@ -71,6 +71,7 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| C2 | code-reviewer, fixes only | 0 / 0 / 0 | Approved. |
 | C1 | code-reviewer, medium | 1 / 5 / 0 | I1: a test that the check never uses the real sign's name. Nits: the same test counts the take-down (2); the refusal tests can't reach a network (3); "Update Node" in separate blocks, with what may be removed (4); production's worker is started only if it's enabled, here and in the gate's step 6 (5); the section's right name (6). |
 | A1 | code-reviewer, plan | 2 / 6 / 1 | I1: workers on different Nodes can't see each other's sign, so the how-to stops both and restarts all. I2: a CI test for the refusal itself. Nits: remove `OLLAMA_URL`, not only look for it (1); no Ubuntu Node if NodeSource fails (2); "on any Node that passes" (3); check `/usr/bin/node` (4); production stops loudly, said above (5); a line on updating Node (6). Older: `stepped-aside` doesn't log which error it saw; left for a follow-up. |
 
