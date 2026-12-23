@@ -97,6 +97,13 @@ describe("Privacy", () => {
     for (const company of ["Google", "MongoDB Atlas", "Netlify", "Cloudflare", "Groq", "Grafana", "Google Fonts", "GitHub"]) expect(words).toContain(company);
   });
 
+  // The "Are you Mia?" check (gate.ts), and accounts My kids can't delete
+  it("tells of the tab's mark, and who has no delete button", () => {
+    const { container } = renderPrivacy();
+    expect(container).toHaveTextContent("a mark in that tab with their account id");
+    expect(container).toHaveTextContent("have no button to delete their account");
+  });
+
   it("opens at the top, with its name in focus", () => {
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     renderPrivacy();
