@@ -3597,6 +3597,14 @@ summary,
   align-self: flex-start;
 }
 
+/* The heading around "Recent decisions" is there to jump to: its button
+   looks as it does with no heading around it */
+.paper-review__recent-title {
+  display: flex;
+  margin: 0;
+  line-height: inherit;
+}
+
 .paper-review__decisions {
   list-style: none;
   margin: 0;
