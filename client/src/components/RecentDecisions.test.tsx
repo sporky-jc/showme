@@ -42,6 +42,18 @@ const open = async () => {
   return screen.findByRole("list", { name: /decisions/ });
 };
 
+// A screen reader user can jump to it by heading, as to "Have a look"
+it("is a level-2 heading with its button in it, shut or open", async () => {
+  renderList(() => ({ status: 200, data: [row(1)] }));
+  const heading = screen.getByRole("heading", { level: 2, name: "Recent decisions" });
+  const button = within(heading).getByRole("button", { name: "Recent decisions" });
+  expect(button).toHaveAttribute("aria-expanded", "false");
+
+  await open();
+  expect(screen.getByRole("heading", { level: 2, name: "Recent decisions" })).toBe(heading);
+  expect(button).toHaveAttribute("aria-expanded", "true");
+});
+
 describe("Recent decisions, with Scribbles' own", () => {
   it("tags each of his decisions, not a teacher's", async () => {
     renderList(() => ({ status: 200, data: [row(1, "scribbles"), row(2, "teacher"), row(3)] }));

@@ -199,27 +199,29 @@ function RecentDecisions({
 
   return (
     <section className="paper-review__recent">
-      <button
-        type="button"
-        ref={toggle}
-        className="paper-btn paper-review__cancel paper-review__recent-toggle"
-        aria-expanded={open}
-        disabled={saving !== null}
-        onClick={() => {
-          // Opening it shows "Loading" until the latest list arrives
-          if (!open) setDecisions(null);
-          if (open) {
-            setOnly(false);
-            setMore(false);
-          }
-          asked.current += 1;
-          setOpen(!open);
-          setFailed(false);
-          setOlderFailed(false);
-        }}
-      >
-        Recent decisions
-      </button>
+      <h2 className="paper-review__recent-title">
+        <button
+          type="button"
+          ref={toggle}
+          className="paper-btn paper-review__cancel paper-review__recent-toggle"
+          aria-expanded={open}
+          disabled={saving !== null}
+          onClick={() => {
+            // Opening it shows "Loading" until the latest list arrives
+            if (!open) setDecisions(null);
+            if (open) {
+              setOnly(false);
+              setMore(false);
+            }
+            asked.current += 1;
+            setOpen(!open);
+            setFailed(false);
+            setOlderFailed(false);
+          }}
+        >
+          Recent decisions
+        </button>
+      </h2>
       {open && (
         <>
           <div className="paper-review__filters" role="group" aria-label="Show">
