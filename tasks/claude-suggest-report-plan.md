@@ -30,44 +30,94 @@ made-up kids are in "left out", not in the numbers.
 
 ## What changes
 
-1. **What Scribbles said** comes from the line's settled step for the exact
-   words the teacher decided on (`ReviewLine`, matched by the sentence and
-   the hash of its words). A small pure function turns a settled step into
-   the report's row:
+### 1. Which step is compared
 
-   | The line's step | In the report |
-   |---|---|
-   | approve or send-back, no note, or a "have a look" note | Scribbles' own call: approve or redo, with its tip |
-   | approve or send-back with a "worry" or "review" note | Held for a teacher: "decide" never applies these (`reviewer/apply.ts`) |
-   | teacher | Held, by its reason |
-   | a writing tie settled with no hosted answer (`writingTieAt` set, no hosted checklist) | Held, reason "writing-tie": "decide" would wait for the hosted model, then a teacher |
-   | undone | Left out: it's a teacher's undo, not Scribbles' view |
+- The line's settled step for the exact words the teacher decided on
+  (`ReviewLine`: the sentence and the hash of its words), and **only if it
+  settled before the teacher decided** (`state` "decided", `decidedAt` not
+  after the decision). Otherwise the row counts as **"the teacher was
+  first"**. (The same words can come back later and settle then.)
+- One step is compared once: with the first decision made after it that
+  wasn't taken back.
 
-   Its own calls after a "have a look" worry are also counted apart, since a
-   worry was raised on them.
-2. **Not settled when the teacher decided** (the line then has no step) is
-   its own count: "the teacher was first". It says how often Scribbles was
-   too slow to matter.
-3. **Left out:** class-week kids (`classweek-`) and line-test kids
-   (`linetest-`), as well as the test and sample accounts left out today.
-4. **Taken out:** reading `ReviewSuggestion`, and guessing older decisions
-   from a sentence's state. Every decision since the line began has its own
-   record. The old reviewer itself is not touched.
-5. **The reading moves into a function** (`backend/reviewer/agreementRows.ts`)
-   so tests can run it on a test database. The script calls it and prints.
-6. **The report says two limits in plain words:** the teacher could see
-   Scribbles' suggestion on the card, so agreement may read high; and a
-   small number of sentences proves little (it shows the counts, never only
-   a percent).
-7. The comments in `shadow-report.yml` and the script say what it reads now.
-   No change to what the workflow runs, its secrets or its approval.
+### 2. What the step counts as
+
+Own calls are an allow-list, as in `reviewer/apply.ts`. Everything else is
+held.
+
+| The line's step | In the report |
+|---|---|
+| approve or send-back, no note or a "look" note, with a real tip | Scribbles' **own call** (the "look" ones also counted apart) |
+| approve or send-back with a "worry" note | Held: worrying |
+| approve or send-back with a "review" note | Held: review |
+| teacher: `worry`, `worrying-words`, `worry-not-checked`, `model-failed` | Held: worrying |
+| teacher: `put-down-report`, `writing-not-checked`, or any other | Held, by that name |
+| a writing tie settled with no hosted answer since `writingTieAt` | Held: writing-tie ("decide" would wait, then ask a teacher). Not when both local models said the grammar needs work: "decide" sends that back too |
+| a send-back after two earlier send-backs not taken back | Held: send-back limit |
+| any step, when a worry mark was kept (`seenMark` "worry") | Held: worry mark |
+
+### 3. Whose sentences
+
+Left out and counted: test, sample, class-week (`classweek-`) and line-test
+(`linetest-`) writers, the removed kid's stand-in, **teachers' own
+sentences** (`isAdmin`), and deleted sentences.
+
+### 4. What the report leads with
+
+1. **Of N sentences Scribbles would have put in the gallery by himself, the
+   teacher sent back X.** The mistake that matters most.
+2. Beside it, how much he'd decide at all: own calls, held, teacher first.
+3. Send-backs apart: the teacher also sent it back, with the same tip or
+   another; and the ones the teacher approved.
+4. Rows where the teacher chose the kind-words or private-details tip and
+   Scribbles' own call didn't.
+5. Own calls after a cleared worry ("look").
+6. Decisions taken back; apart, the approvals taken back that Scribbles
+   would also have approved.
+7. Held, by reason. By week.
+
+There is **no single "agreed" percent**: many easy send-backs would hide bad
+approvals.
+
+### 5. Limits, printed in the report
+
+- **It can't show a worry Scribbles missed.** A teacher's record says only
+  approve or send back. Ask the teacher: "Did any sentence worry you that
+  Scribbles didn't flag?" (This question is added to item 14.)
+- The teacher could see Scribbles' suggestion, so agreement may read high.
+- "The teacher was first" holds more of the hard sentences: worries and
+  ties take longest. So the compared ones are the easier ones.
+- A small number of sentences proves little.
+
+### 6. What a public run shows
+
+The repository's run pages can be read by anyone. On GitHub the report
+shows no words (as today), **no date for a single sentence**, and "fewer
+than 5" for any worry count from 1 to 4. A run on a computer shows it all,
+with the words of the approvals the teacher sent back and of the "look"
+ones.
+
+### 7. In the code
+
+- The reading moves to `backend/reviewer/agreementRows.ts`, so tests can run
+  it on a test database. The script calls it and prints.
+- Taken out: reading `ReviewSuggestion`, and guessing older decisions from a
+  sentence's state (`decidedByATeacher` goes with it). Nearly every decision
+  since the line began has its own record; a rare failed one is missed. The
+  old reviewer itself isn't touched.
+- Tests that read the script's text move with it
+  (`decideModeGuards.test.ts`, `shadowReport.test.ts`). Comments in
+  `agreement.ts`, `reviewDecisions.ts` and `shadow-report.yml` say what is
+  read now. The workflow's steps, secrets and approval don't change.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
 | Read-only: no write, no index or collection made | The script's connection options unchanged; a test: the same records before and after | |
-| On GitHub, no kid's words, name, email or id is printed | The existing `wordsShown` tests, and a new one on the whole report | |
+| On GitHub, no kid's words, name, email or id, no single sentence's date, and no small worry count | The `wordsShown` tests, and new ones on the whole report | |
+| A step that settled after the decision is never compared | A test with the same words coming back (Audit A's case) | |
+| Each row of the step table | One test each |  |
 | Scribbles' own decisions never count as a teacher's | `TEACHERS_DECISIONS` still used; its test | |
 | Decisions the teacher took back are left out | Existing test | |
 | What Scribbles decides, suggests or tells a teacher | `decide.ts`, `line.ts`, `apply.ts` untouched | |
@@ -93,17 +143,17 @@ made-up kids are in "left out", not in the numbers.
 
 ## Known, left
 
-- "Decide" also skips a sentence for reasons only known at that moment (a
-  paused family, a kept worry mark, too many send-backs). The report can't
-  see those, so it may count a few calls Scribbles would have left to a
-  teacher.
-- A deleted sentence can't be checked for who wrote it, so it's left out,
-  as today.
+- "Decide" also skips a paused family, and a worry mark dropped by a later
+  edit. The report can't see those, so it may count a few calls Scribbles
+  would have left to a teacher.
+- On staging nearly every writer is made up, so the staging run proves the
+  report works, not how good Scribbles is.
 
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| A1 | code-reviewer, plan | 6 / 8 / 1 | All six fixed: only steps settled before the decision (I1); the report says it can't show a missed worry, and item 14 asks the teacher (I2); leads with wrong approvals, no single percent (I3); the send-back limit and kept worry marks are held (I4); reasons mapped, so worries never read 0 by mistake (I5); teachers' own sentences left out (I6). All nits taken (the "undone" row removed: it never happens). Older, taken: a public run hides small worry counts and dates. |
 
 ## The owner's OKs
 
