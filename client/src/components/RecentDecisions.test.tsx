@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { InternalAxiosRequestConfig } from "axios";
@@ -200,9 +201,110 @@ describe("Recent decisions, with Scribbles' own", () => {
     expect(screen.getByRole("button", { name: "All decisions" })).toBeEnabled();
   });
 
-  it("no Show older in the whole list", async () => {
-    renderList(() => ({ status: 200, data: Array.from({ length: 50 }, (_, i) => row(i, "teacher")) }));
+  // The whole list goes back as far as his does
+  // (tasks/claude-recent-decisions-older-plan.md)
+  const everyone = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => row(from + i, "teacher"));
+
+  it("the whole list has Show older too, and says these are the newest", async () => {
+    const { onSaid, gets } = renderList((config) => ({ status: 200, data: config.params?.before ? everyone(50, 52) : everyone(0, 50) }));
+    const list = await open();
+    expect(screen.getByText("Showing the newest ones first. Press Show older for more.")).toBeInTheDocument();
+    const older = screen.getByRole("button", { name: "Show older" });
+    older.focus();
+    fireEvent.click(older);
+    expect(await within(list).findByText("Sentence 51 sparkled.")).toBeInTheDocument();
+    expect(within(list).getAllByRole("listitem")).toHaveLength(52);
+    expect(gets().at(-1)).toEqual({ before: `${row(49).decidedAt}_${row(49)._id}` });
+    expect(onSaid).toHaveBeenLastCalledWith("Showing 2 more.");
+    expect(screen.queryByRole("button", { name: "Show older" })).not.toBeInTheDocument();
+    await waitFor(() => expect(within(within(list).getAllByRole("listitem")[50]).getByRole("button")).toHaveFocus());
+  });
+
+  it("no Show older when the whole list fits on a page", async () => {
+    renderList(() => ({ status: 200, data: everyone(0, 49) }));
     await open();
     expect(screen.queryByRole("button", { name: "Show older" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/newest ones first/)).not.toBeInTheDocument();
+  });
+
+  it("goes on past a last one with no date", async () => {
+    const { decidedAt: _none, ...undated } = row(49);
+    const { gets } = renderList((config) => ({ status: 200, data: config.params?.before ? everyone(50, 51) : [...everyone(0, 49), undated] }));
+    const list = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+    expect(await within(list).findByText("Sentence 50 sparkled.")).toBeInTheDocument();
+    expect(gets().at(-1)).toEqual({ before: `undated_${row(49)._id}` });
+  });
+
+  it("an undo in the whole list keeps the older ones shown", async () => {
+    renderList((config) =>
+      config.method === "patch"
+        ? { status: 200, data: { queue: [], decisions: everyone(0, 50) } }
+        : { status: 200, data: config.params?.before ? everyone(50, 52) : everyone(0, 50) }
+    );
+    const list = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+    await within(list).findByText("Sentence 51 sparkled.");
+    fireEvent.click(within(list).getAllByRole("button", { name: /Take out of gallery/ })[3]);
+    await waitFor(() => expect(within(list).queryByText("Sentence 3 sparkled.")).not.toBeInTheDocument());
+    expect(within(list).getAllByRole("listitem")).toHaveLength(51);
+    expect(within(list).getByText("Sentence 51 sparkled.")).toBeInTheDocument();
+  });
+
+  it.each([
+    [49, false],
+    [50, true],
+  ])("with one page shown, an undo that leaves %i shows the server's list", async (left, more) => {
+    renderList((config) =>
+      config.method === "patch"
+        ? { status: 200, data: { queue: [], decisions: everyone(1, left + 1) } }
+        : { status: 200, data: everyone(0, 50) }
+    );
+    const list = await open();
+    fireEvent.click(within(list).getAllByRole("button", { name: /Take out of gallery/ })[0]);
+    await waitFor(() => expect(within(list).queryByText("Sentence 0 sparkled.")).not.toBeInTheDocument());
+    expect(within(list).getAllByRole("listitem")).toHaveLength(left);
+    expect(screen.queryAllByRole("button", { name: "Show older" })).toHaveLength(more ? 1 : 0);
+  });
+
+  it("drops older ones that arrive after a fresh list, so none is skipped", async () => {
+    // A decision in the queue asks for the list again; Show older is pressed
+    // before that arrives, so it asks from the old list's last one
+    let fresh: (outcome: Outcome) => void = () => {};
+    let late: (outcome: Outcome) => void = () => {};
+    let asked = 0;
+    const list = (refresh: number) => (
+      <RecentDecisions refresh={refresh} onQueue={() => {}} onSaid={() => {}} saving={null} onSaving={() => {}} />
+    );
+    const Page = () => {
+      const [refresh, setRefresh] = useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => setRefresh(1)}>
+            Decide
+          </button>
+          {list(refresh)}
+        </>
+      );
+    };
+    renderWithApp(<Page />, {
+      respond: (config) => {
+        if (config.params?.before) return new Promise<Outcome>((resolve) => (late = resolve));
+        asked += 1;
+        return asked === 1 ? { status: 200, data: everyone(1, 51) } : new Promise<Outcome>((resolve) => (fresh = resolve));
+      },
+    });
+    const shown = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Decide" }));
+    await waitFor(() => expect(asked).toBe(2));
+    fireEvent.click(screen.getByRole("button", { name: "Show older" }));
+    await screen.findByText("Loading older ones…");
+    fresh({ status: 200, data: everyone(0, 50) });
+    expect(await within(shown).findByText("Sentence 0 sparkled.")).toBeInTheDocument();
+    late({ status: 200, data: everyone(51, 53) });
+    await waitFor(() => expect(screen.queryByText("Loading older ones…")).not.toBeInTheDocument());
+    // Not 51 and 52 with 50 missing between: press it again for them all
+    expect(within(shown).getAllByRole("listitem")).toHaveLength(50);
+    expect(screen.getByRole("button", { name: "Show older" })).toBeEnabled();
   });
 });

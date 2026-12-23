@@ -677,8 +677,8 @@ export const fetchApprovedSentences = async (req: Request, res: Response) => {
   }
 };
 
-// How many decisions the Teacher page lists to take back: a few days of a
-// class's sentences. Older ones can't be taken back from the page.
+// How many decisions the Teacher page lists to take back at a time: a few
+// days of a class's sentences. "Show older" asks for the next ones.
 export const RECENT_DECISIONS = 50;
 
 // The sentences teachers approved or sent back most recently, newest
@@ -686,24 +686,27 @@ export const RECENT_DECISIONS = 50;
 // queue). The same test-account rule as the queue (see reviewQueue): the
 // test admin sees only test accounts' decisions, a real teacher everyone's
 // but theirs. Sentences decided before decisions were dated have no
-// decidedAt; the database puts those after every dated one, newest written
-// first among themselves. Never a sentence under the stand-in author
+// decidedAt; the database puts those after every dated one. Never a sentence under the stand-in author
 // (models/removedKid.ts): it has no decision to take back.
 // With `by: "scribbles"`, only Scribbles' own decisions (decide mode,
-// tasks/decide-mode-plan.md, PR 5), newest first, with their own 50; with
-// `before` too, only those decided before it ("Show older"), paged on the
+// tasks/decide-mode-plan.md, PR 5), newest first, with their own 50. With
+// `before`, only those after it in the list ("Show older"), paged on the
 // date and the id together, so two decided in the same moment at a page's
-// edge are both reached.
+// edge are both reached; the undated ones come after the last dated one.
 const recentDecisionsFor = (adminId: string | undefined, { by, before }: DecisionsQueryType = {}) => {
   const [beforeAt, beforeId] = before ? before.split("_") : [];
-  const earlier = before
-    ? {
-        $or: [
-          { decidedAt: { $lt: new Date(beforeAt) } },
-          { decidedAt: new Date(beforeAt), _id: { $lt: new Types.ObjectId(beforeId) } },
-        ],
-      }
-    : {};
+  // (null finds the undated ones: those with no decidedAt at all)
+  const earlier = !before
+    ? {}
+    : beforeAt === "undated"
+      ? { decidedAt: null, _id: { $lt: new Types.ObjectId(beforeId) } }
+      : {
+          $or: [
+            { decidedAt: { $lt: new Date(beforeAt) } },
+            { decidedAt: new Date(beforeAt), _id: { $lt: new Types.ObjectId(beforeId) } },
+            { decidedAt: null },
+          ],
+        };
   return Sentence.find(
     {
       $and: [
@@ -715,7 +718,7 @@ const recentDecisionsFor = (adminId: string | undefined, { by, before }: Decisio
     },
     "-GID -likedBy"
   )
-    .sort(by === "scribbles" ? { decidedAt: -1, _id: -1 } : { decidedAt: -1, createdAt: -1 })
+    .sort({ decidedAt: -1, _id: -1 })
     .limit(RECENT_DECISIONS)
     .populate("author", "firstName lastName -_id");
 };

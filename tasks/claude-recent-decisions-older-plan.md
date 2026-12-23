@@ -24,18 +24,29 @@ true, but the older decisions would still be out of reach.
 - `backend/contract/api.ts` (`DecisionsQuery`): `before` no longer needs
   `by=scribbles`. Its first part may also be the word `undated`, for a
   decision made before decisions were dated: `before=undated_<id>`.
-  Anything else is refused, as today.
+  Anything else is refused, as today. (The check that the date is a real
+  one lets the word through.)
 - `backend/controllers/routes.ts` (`recentDecisionsFor`): one order for
   both lists, date then id, newest first, with undated ones last. After a
   dated one come the older dated ones, then every undated one; after an
-  undated one, the undated ones with a lower id. (Today the whole list
+  undated one, the undated ones with a lower id. Undated means
+  `decidedAt: null`, which finds a missing date and an empty one. (Today the whole list
   breaks ties on when the sentence was written; paging needs a key that
   never repeats, so ties go by id, as in Scribbles' list.)
 - `client/src/components/RecentDecisions.tsx`: "Show older" shows in both
   lists when a page came back full. Its line reads "Showing the newest ones
   first. Press Show older for more." in the whole list. An undo with older
   ones shown takes that one out where it is, so they stay; with one page
-  shown, the list comes from the server's answer, as today.
+  shown, the list comes from the server's answer, as today, and "Show
+  older" stays only if that answer is a full page. The button also works
+  when the last one shown has no date.
+- The same file, for both lists: when the list is asked for afresh (after a
+  decision in the queue) and that answer arrives, older ones still on their
+  way are dropped. Today, pressing "Show older" before the fresh list
+  arrives can skip one decision without a word; Scribbles' list has this
+  already.
+- The comments that say older ones can't be reached, or that paging is only
+  for Scribbles' list.
 - Tests, written first, for each of these, on the server and the page. The
   two tests that say the whole list has no paging are turned around, as
   that's what this changes.
@@ -51,6 +62,7 @@ true, but the older decisions would still be out of reach.
 | Addresses of another shape are refused | Today's tests, plus wrong shapes of `undated` | |
 | An undo: what it saves, where the keyboard goes, what's read out | Today's tests, unchanged | |
 | With 49 decisions or fewer the page looks as it does today | A test, and a look at the page | |
+| A decision in the queue, and an undo that's out of date, put the list back to its newest 50 | As Scribbles' list today; said in the pull request | |
 | QA Wolf names: "Recent decisions", "All decisions", "Only Scribbles' decisions", "Show older", the undo buttons | None renamed; "Show older" is new in the whole list, and the pull request says so | |
 
 ## Tools
@@ -68,6 +80,7 @@ list. A look at the built page at 1280 and 320 wide.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A (code-reviewer) | 1 / 4 / 0 | All taken. Important: "Show older" pressed while a fresh list is on its way could skip a decision; the late older page is now dropped, with a test. Nits: "Show older" after an undo; the three places that would block `undated`; `decidedAt: null`; the comments. Not changed: a date stored as an empty value would fail the whole answer, as today; no code stores one. |
 
 ## The owner's OKs
 

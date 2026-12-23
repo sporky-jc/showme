@@ -86,8 +86,12 @@ describe("GET /Admin/decisions and who decided", () => {
     // (the right shape, but no such day)
     [`?by=scribbles&before=${encodeURIComponent(`2026-13-45T10:00:00.000Z_${"a".repeat(24)}`)}`],
     [`?by=scribbles&before=${encodeURIComponent(`2026-02-30T10:00:00.000Z_${"a".repeat(24)}`)}`],
-    // (paging is only for his list)
-    [`?before=${encodeURIComponent(`2026-12-18T10:00:00.000Z_${"a".repeat(24)}`)}`],
+    // (undated is a word of its own, with an id after it)
+    ["?before=undated"],
+    ["?before=undated_nope"],
+    [`?before=UNDATED_${"a".repeat(24)}`],
+    [`?before=_${"a".repeat(24)}`],
+    [`?before[$gt]=undated_${"a".repeat(24)}`],
   ])(
     "refuses %s",
     async (query) => {
@@ -117,6 +121,53 @@ describe("GET /Admin/decisions and who decided", () => {
     const res = await decisions(admin, "?by=scribbles");
     expect(res.body.map((d: { _id: string }) => d._id)).toEqual([String(shown._id)]);
   });
+
+  // The whole list goes back as far as his does
+  // (tasks/claude-recent-decisions-older-plan.md)
+  it("the whole list pages to every decision once: ties, then the undated ones", async () => {
+    const admin = await createAdmin();
+    const writer = (await createUser()) as never;
+    const same = new Date("2026-12-18T10:00:00Z");
+    const made: string[] = [];
+    // The first page ends among ties, the second on an undated one
+    for (let i = 0; i < RECENT_DECISIONS + 5; i++) made.push(String((await decided(writer, i % 2 ? "scribbles" : "teacher", same))._id));
+    for (let i = 0; i < RECENT_DECISIONS; i++) made.push(String((await createSentence(writer, { approved: true, title: `old${i}` }))._id));
+    const seen: { _id: string; decidedAt?: string }[] = [];
+    const sizes: number[] = [];
+    let before = "";
+    for (let page = 0; page < 5; page++) {
+      const res = await decisions(admin, before && `?before=${encodeURIComponent(before)}`);
+      expect(res.status).toBe(200);
+      sizes.push(res.body.length);
+      seen.push(...res.body);
+      if (res.body.length < RECENT_DECISIONS) break;
+      const last = seen.at(-1)!;
+      before = `${last.decidedAt ?? "undated"}_${last._id}`;
+    }
+    expect(sizes).toEqual([RECENT_DECISIONS, RECENT_DECISIONS, 5]);
+    expect(seen.map((d) => d._id).sort()).toEqual([...made].sort());
+    // Every dated one comes before every undated one
+    expect(seen.findIndex((d) => !d.decidedAt)).toBe(RECENT_DECISIONS + 5);
+  });
+
+  it.each([[`2030-01-01T00:00:00.000Z_${"f".repeat(24)}`], [`undated_${"f".repeat(24)}`]])(
+    "older pages (%s) keep to the same accounts, and have only decided sentences",
+    async (before) => {
+      const admin = await createAdmin();
+      const tester = await createAdmin({ id: `${TEST_ACCOUNT_PREFIX}admin2`, email: "tester2@example.com" });
+      const real = (await createUser()) as never;
+      const testKid = (await createUser({ id: `${TEST_ACCOUNT_PREFIX}kid3`, email: "testkid3@example.com" })) as never;
+      const shown = await createSentence(real, { approved: true });
+      const test = await createSentence(testKid, { toRedo: true });
+      await createSentence(real, { title: "day2" });
+      const gone = await createSentence(real, { approved: true, title: "day3" });
+      await Sentence.updateOne({ _id: gone._id }, { $set: { GID: REMOVED_KID_ID } });
+      const ids = async (who: Parameters<typeof decisions>[0]) =>
+        (await decisions(who, `?before=${encodeURIComponent(before)}`)).body.map((d: { _id: string }) => d._id);
+      expect(await ids(admin)).toEqual([String(shown._id)]);
+      expect(await ids(tester)).toEqual([String(test._id)]);
+    }
+  );
 
   it("an undo still answers with the whole list", async () => {
     const admin = await createAdmin();

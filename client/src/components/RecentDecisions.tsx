@@ -4,7 +4,7 @@ import * as api from "../api";
 import type { QueueSentence, RecentDecision, SentenceWithAuthor } from "../api/types";
 
 // How many the server sends at a time (RECENT_DECISIONS on the server): a
-// full page of Scribbles' own means there may be older ones
+// full page means there may be older ones
 const PAGE = 50;
 
 // Some accounts have no last name. The teacher sees the whole name, as on
@@ -22,8 +22,8 @@ const nameOf = ({ author }: SentenceWithAuthor) =>
 // made above (`refresh` changes), so it never offers an out-of-date one.
 // Each decision Scribbles made by himself (decide mode,
 // tasks/decide-mode-plan.md) says "Scribbles decided", and "Only Scribbles'
-// decisions" lists his alone, with "Show older" to go back further, so a
-// teacher can check every one and take it back.
+// decisions" lists his alone. "Show older" goes back further in either
+// list, so a teacher can check every one and take it back.
 function RecentDecisions({
   refresh,
   onQueue,
@@ -44,16 +44,17 @@ function RecentDecisions({
   const [open, setOpen] = useState(false);
   // null while it's being asked for
   const [decisions, setDecisions] = useState<RecentDecision[] | "failed" | null>(null);
-  // Only Scribbles' own decisions; whether there may be older ones of his;
-  // and whether those are being asked for
+  // Only Scribbles' own decisions; whether there may be older ones than
+  // those shown; and whether those are being asked for
   const [only, setOnly] = useState(false);
   const [more, setMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   // Why Show older last failed, if it did (its own line, so the keyboard
   // can stay on the button and press it again)
   const [olderFailed, setOlderFailed] = useState(false);
-  // Bumped whenever the list is asked for afresh, so an older page that
-  // arrives after the view changed is dropped, not added to the new list
+  // Bumped whenever the list is asked for afresh, and when that arrives, so
+  // an older page asked for from the list before it is dropped, not added to
+  // the new one (which would skip any between the two)
   const asked = useRef(0);
   // Say what the list now shows, once it arrives after a press on Show
   const announce = useRef(false);
@@ -93,9 +94,10 @@ function RecentDecisions({
     fetchList()
       .then(({ data }) => {
         if (!current) return;
+        asked.current += 1;
         const rows = Array.isArray(data) ? data : null;
         setDecisions(rows ?? "failed");
-        setMore(only && rows !== null && rows.length >= PAGE);
+        setMore(rows !== null && rows.length >= PAGE);
         if (announce.current && rows) {
           onSaid(only ? `Showing Scribbles' decisions: ${rows.length}.` : `Showing all recent decisions: ${rows.length}.`);
         }
@@ -125,17 +127,20 @@ function RecentDecisions({
     setOnly(scribblesOnly);
   };
 
-  // The next page of Scribbles' decisions, after the last one shown (its
-  // date and id together, so none decided in the same moment is skipped)
+  // The next page, after the last one shown (its date and id together, so
+  // none decided in the same moment is skipped; a decision made before they
+  // were dated has only its id)
   async function showOlder() {
     if (busy || !Array.isArray(decisions) || decisions.length === 0) return;
     const last = decisions[decisions.length - 1];
-    if (!last.decidedAt) return;
     const ask = asked.current;
     setLoadingOlder(true);
     setOlderFailed(false);
     try {
-      const { data } = await api.fetchRecentDecisions({ by: "scribbles", before: `${last.decidedAt}_${last._id}` });
+      const { data } = await api.fetchRecentDecisions({
+        ...(only ? { by: "scribbles" as const } : {}),
+        before: `${last.decidedAt ?? "undated"}_${last._id}`,
+      });
       if (ask !== asked.current) return;
       if (!Array.isArray(data)) throw new Error("not a list");
       setDecisions((prev) => (Array.isArray(prev) ? [...prev, ...data] : prev));
@@ -170,11 +175,15 @@ function RecentDecisions({
       // Its button is gone: the keyboard goes back to the list's button,
       // once the buttons are turned back on (see below)
       focusToggle.current = true;
-      // (The undo answers with the whole list; with only his shown, take the
-      // undone one out where it is, so the older ones already shown stay)
-      setDecisions((prev) =>
-        only ? (Array.isArray(prev) ? prev.filter((s) => s._id !== sentence._id) : prev) : data.decisions
-      );
+      // (The undo answers with the newest of the whole list; with only his
+      // shown, or older ones too, take the undone one out where it is, so
+      // what's already shown stays)
+      if (only || (Array.isArray(decisions) && decisions.length > PAGE)) {
+        setDecisions((prev) => (Array.isArray(prev) ? prev.filter((s) => s._id !== sentence._id) : prev));
+      } else {
+        setDecisions(data.decisions);
+        setMore(data.decisions.length >= PAGE);
+      }
     } catch (error) {
       const response = (error as AxiosError<{ message?: string; paused?: boolean }>).response;
       const pausedLine =
@@ -187,7 +196,7 @@ function RecentDecisions({
           const { data } = await fetchList();
           if (Array.isArray(data)) {
             setDecisions(data);
-            setMore(only && data.length >= PAGE);
+            setMore(data.length >= PAGE);
           }
         } catch {
           // keep the list shown
@@ -290,9 +299,9 @@ function RecentDecisions({
               })}
             </ol>
           )}
-          {only && more && Array.isArray(decisions) && decisions.length > 0 && (
+          {more && Array.isArray(decisions) && decisions.length > 0 && (
             <>
-              <p className="paper-review__waited">Showing Scribbles&apos; newest ones first. Press Show older for more.</p>
+              <p className="paper-review__waited">Showing {only ? "Scribbles' newest" : "the newest"} ones first. Press Show older for more.</p>
               {olderFailed && (
                 <p className="paper-review__failed" role="alert">
                   We couldn&apos;t load the older ones. Press Show older to try again.
