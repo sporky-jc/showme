@@ -16,6 +16,8 @@ const INK = 0x20304a;
 // 5 s, so no motion runs longer than WCAG 2.2.2 allows
 const FADE_AT = 3.4;
 const SETTLED = 5;
+// Acts that start when he is first seen, and settle as soon as they end
+const SEEN = ['cheer', 'wake'];
 const R = 0.5; // hexagon corner radius
 const A = R * Math.sqrt(3) / 2; // across-flats half width
 const H = 1.9; // painted body height
@@ -158,6 +160,8 @@ export class Scribbles3D {
   topY = 0;
   face!: THREE.Group;
   eyes!: { eye: THREE.Group; pupil: THREE.Group }[];
+  // His closed eyes, for a nap: two curved lines
+  lids!: THREE.Group;
   brows!: THREE.Group;
   mouth!: THREE.Group;
   inkMat!: THREE.MeshPhysicalMaterial;
@@ -349,6 +353,13 @@ export class Scribbles3D {
     this.mouth.position.set(0, -0.27, 0.005);
     face.add(this.mouth);
     this.inkMat = ink;
+    this.lids = new THREE.Group();
+    [-0.165, 0.165].forEach((x) => {
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x - 0.11, 0.02, 0.02), new THREE.Vector3(x, -0.12, 0.05), new THREE.Vector3(x + 0.11, 0.02, 0.02));
+      this.lids.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.022, 8), this.inkMat));
+    });
+    this.lids.visible = false;
+    face.add(this.lids);
 
     // Cheeks on the two sides next to the face
     const blush = new THREE.MeshBasicMaterial({ map: radialTexture('rgba(255,120,150,0.75)', 'rgba(255,120,150,0)'), transparent: true, depthWrite: false });
@@ -603,8 +614,9 @@ export class Scribbles3D {
     const s = this.state;
     s.acts = s.acts.filter((a) => { if (a.face) this.setFace(s.mood); return false; });
     s.pokeAt = -10;
-    // Confetti plays once for each approval, so it waits until he is seen
-    s.acts.push({ name, t0: name === 'cheer' ? Infinity : t, dur: DUR[name] });
+    // Confetti plays once for each approval, and he may wake off screen, so
+    // these wait until he is seen
+    s.acts.push({ name, t0: SEEN.includes(name) ? Infinity : t, dur: DUR[name] });
   }
 
   now() { return (performance.now() - this.t0) / 1000; }
@@ -675,12 +687,12 @@ export class Scribbles3D {
       s.gx = s.gy = 0;
     }
     const P: Pose = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false };
-    const cheering = s.acts.some((a) => a.name === 'cheer');
+    const seen = s.acts.some((a) => SEEN.includes(a.name));
     if (!still) applyActs(this, t, P);
     else { this.fx.stickers.children.forEach((m) => m.scale.setScalar(1)); if (s.st === 'sleep') { P.eyesShut = true; P.rz += 0.16; } }
-    // After the confetti he eases straight to a stop: his jump on the page
-    // and the confetti together stay within 5 s (FADE_AT)
-    if (cheering && !s.acts.length) s.wakeAt = t - FADE_AT;
+    // After the confetti or a stretch he eases straight to a stop, so it all
+    // stays within 5 s, his jump on the page before the confetti too (FADE_AT)
+    if (seen && !s.acts.length) s.wakeAt = t - FADE_AT;
     if (P.noSway) sway = 0;
     const turn = (Number(this.canvas.dataset.turn) || 0) * Math.PI / 180;
     this.rig.rotation.set(P.rx, sway + spin + turn + s.gx * 0.35 + P.ry, -tilt + P.rz);
@@ -691,7 +703,9 @@ export class Scribbles3D {
     this.shadow.scale.setScalar(1 - Math.min(hop, 1) * 0.45);
     this.shadow.material.opacity = 1 - Math.min(hop, 1) * 0.6;
     const look = P.look || (s.mood === 'thinking' ? [0.4, 0.5] : s.mood === 'worried' ? [-0.2, -0.1] : [s.gx, -s.gy]);
+    this.lids.visible = P.eyesShut && (s.st === 'sleep' || s.acts.some((a) => a.name === 'wake'));
     this.eyes.forEach(({ eye, pupil }) => {
+      eye.visible = !this.lids.visible;
       pupil.position.x = look[0] * 0.04;
       pupil.position.y = look[1] * 0.04;
       const blink = !still && t >= s.blinkAt && t < s.blinkAt + 0.14;

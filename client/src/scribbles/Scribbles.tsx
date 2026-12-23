@@ -14,6 +14,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import ScribblesLive from "./ScribblesLive";
 import type { SenseKey } from "../senses";
+import { useNap } from "./useNap";
 import type { ScribblesMoves } from "./useScribblesCoach";
 import "./scribbles.css";
 
@@ -83,6 +84,7 @@ function Scribbles({
   hintId,
   moves,
   stickers,
+  naps = false,
 }: {
   mood?: ScribblesMood;
   prop?: ScribblesProp;
@@ -109,11 +111,16 @@ function Scribbles({
   // The sense stickers he has earned. Only his live view wears them, so the
   // page says them in words too.
   stickers?: readonly SenseKey[];
+  // Nap when the student has been away for a while, and stretch when they
+  // come back. Only his live view does, and only with nothing else to do
+  // (the "idle" mood).
+  naps?: boolean;
 }) {
   const [playing, setPlaying] = useState(reaction);
   const motionAllowed = useMotionAllowed();
   const [failed, setFailed] = useState(false);
   const showLive = live && motionAllowed && !failed && canDraw3D();
+  const asleep = useNap(naps && showLive && mood === "idle");
   // His cheer is over: the live view throws confetti. If he turns into his
   // picture, that's it: he doesn't throw it again when he moves again.
   const [confetti, setConfetti] = useState(false);
@@ -170,6 +177,7 @@ function Scribbles({
             moves={moves}
             stickers={stickers}
             confetti={confetti}
+            asleep={asleep}
             onFail={() => setFailed(true)}
           />
         ) : (

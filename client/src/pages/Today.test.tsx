@@ -436,6 +436,49 @@ describe("Today", () => {
     });
   });
 
+  describe("Scribbles' nap", () => {
+    beforeEach(() => {
+      vi.stubGlobal("WebGL2RenderingContext", class {});
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      window.localStorage.clear();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+    // The student is away for 2 minutes, long enough for a nap, then comes back
+    const comeBack = () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 60_000 });
+      fireEvent.pointerMove(window);
+      return document.querySelector("canvas")!.dataset.state;
+    };
+
+    it("is there while there's a Tell to write", async () => {
+      renderToday({ mine: shows(1, { approved: true }) });
+      await screen.findByText("“Tell 2”");
+      expect(comeBack()).toBe("sleep");
+    });
+
+    it("never comes while a sentence is being checked", async () => {
+      renderToday({ mine: shows(1) });
+      await screen.findByText("“Tell 2”");
+      expect(comeBack()).toBeUndefined();
+    });
+
+    it("never comes over a celebration", async () => {
+      window.localStorage.setItem("showme:seen-approved:g1", "[]");
+      renderToday({ who: { id: "g1", firstName: "Maya", isAdmin: false }, mine: shows(1, { approved: true }) });
+      await screen.findByText("Yay! Your sentence is in the gallery!");
+      expect(comeBack()).toBeUndefined();
+    });
+
+    it("never comes once every Tell is written for", async () => {
+      renderToday({ tellCount: 1, mine: shows(1, { approved: true }) });
+      await screen.findByText("You showed every sentence!");
+      expect(comeBack()).toBeUndefined();
+    });
+  });
+
   it("tips the student to try the sense they haven't used yet", async () => {
     const mine = shows(4, { approved: true });
     mine[0] = { ...mine[0], show: "His tail thumped like a drum and he licked my salty cheek." };

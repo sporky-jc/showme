@@ -121,7 +121,8 @@ export function buildFx(self: Scribbles3D) {
     p.add(new THREE.LineCurve3(v(-0.1, 0.1), v(0.1, 0.1)));
     p.add(new THREE.LineCurve3(v(0.1, 0.1), v(-0.1, -0.1)));
     p.add(new THREE.LineCurve3(v(-0.1, -0.1), v(0.1, -0.1)));
-    fx.zzz.add(new THREE.Mesh(new THREE.TubeGeometry(p, 30, 0.025, 8), zMat));
+    // Each fades by itself, so there is always one to see
+    fx.zzz.add(new THREE.Mesh(new THREE.TubeGeometry(p, 30, 0.025, 8), zMat.clone()));
   }
   body.add(fx.zzz);
   // A question mark over his head
@@ -239,8 +240,9 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
     f.zzz.visible = true;
     f.zzz.children.forEach((z, i) => {
       const k = ((t * 0.35 + i / 3) % 1);
-      z.position.set(0.45 + k * 0.55, 2.75 + k * 0.9, 0.2);
-      z.scale.setScalar(0.6 + k * 0.9);
+      // Beside his eraser: any higher and his canvas cuts them off
+      z.position.set(0.72 + k * 0.5, 2.1 + k * 0.75, 0.2);
+      z.scale.setScalar(0.7 + k * 0.7);
       mesh(z).material.opacity = Math.sin(k * Math.PI);
     });
   }
@@ -250,8 +252,9 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
     if (kk >= 0 && kk < 1) P.rx += 0.07 * bell(kk);
   }
   s.acts = s.acts.filter((a) => {
-    // The cheer waits for the first frame he really draws, so it isn't over
-    // before he scrolls into view or the tab comes back (startAct)
+    // The cheer and the stretch wait for the first frame he really draws, so
+    // they aren't over before he scrolls into view or the tab comes back
+    // (startAct)
     if (a.t0 === Infinity) { if (!self.running) return true; a.t0 = t; }
     const k = (t - a.t0) / a.dur;
     if (k >= 1) { if (a.face) self.setFace(s.mood); return false; }

@@ -18,6 +18,7 @@ function ScribblesLive({
   moves,
   stickers,
   confetti = false,
+  asleep = false,
   onFail,
 }: {
   mood: ScribblesMood;
@@ -33,6 +34,8 @@ function ScribblesLive({
   stickers?: readonly SenseKey[];
   // Cheer with confetti, once, as soon as he's ready
   confetti?: boolean;
+  // Nap; when it ends he stretches
+  asleep?: boolean;
   onFail: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -81,7 +84,7 @@ function ScribblesLive({
         // until it's ready
         data-act={moves?.act || (confetti && ready ? "cheer" : undefined)}
         data-stickers={stickers?.join(",") || undefined}
-        data-state={moves?.state || undefined}
+        data-state={moves?.state || (asleep ? "sleep" : undefined)}
         data-key={moves ? moves.key : undefined}
         data-follow={moves ? "0" : undefined}
         aria-hidden="true"

@@ -19,25 +19,27 @@ it("tells the page once, from his canvas, that he can't draw", () => {
 
 // The confetti plays once for each approval, so time off screen or in a
 // hidden tab must not use it up
-it("starts the confetti at the first frame he draws, not before", () => {
+// The stretch waits too: on a phone he may be off screen when he wakes
+it.each([["cheer", 2.6], ["wake", 2.4]])("starts the %s at the first frame he draws, not before", (name, lasts) => {
   const started = { state: { acts: [] as Act[], pokeAt: 0 } };
-  Scribbles3D.prototype.startAct.call(started as unknown as Scribbles3D, "cheer", 1);
-  const [cheer] = started.state.acts;
+  Scribbles3D.prototype.startAct.call(started as unknown as Scribbles3D, name, 1);
+  const [move] = started.state.acts;
   const group = () => ({ visible: false, children: [] });
   const view = {
     running: false,
-    state: { acts: [cheer], st: "", mood: "happy" },
+    setFace: () => {},
+    state: { acts: [move], st: "", mood: "happy" },
     fx: new Proxy({} as Record<string, unknown>, { get: (all, name: string) => (all[name] ??= group()) }),
   };
   const pose = { px: 0, py: 0, aZ: [0, 0], aX: [0, 0] } as unknown as Pose;
   const at = (t: number) => applyActs(view as unknown as Scribbles3D, t, pose);
   at(1);
-  expect(cheer.t0).toBe(Infinity);
+  expect(move.t0).toBe(Infinity);
   view.running = true;
   at(60);
-  expect(cheer.t0).toBe(60);
+  expect(move.t0).toBe(60);
   at(62);
   expect(view.state.acts).toHaveLength(1);
-  at(62.7);
+  at(60.1 + lasts);
   expect(view.state.acts).toHaveLength(0);
 });

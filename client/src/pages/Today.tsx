@@ -170,6 +170,7 @@ function Today() {
             onPoke={today ? () => setPokes((now) => now + 1) : undefined}
             hintId={stickers.length > 0 ? "today-poke today-stickers" : "today-poke"}
             stickers={stickers}
+            naps
           />
           {/* Beside him: the tip once he's pressed, over "Press him for a
               tip." while there's a Tell to write, and his stickers in words */}
