@@ -856,6 +856,30 @@ built page gets the accessibility auditor.
 | The stretch plays after a nap, and when the device slept and stopped the timer | tests that watch the canvas as the model does (MutationObserver): "sleep", then none |
 | The Zs aren't cut off by his canvas at 120 and 76 px | a look at the page |
 
+## Fix: Scribbles can stand still after a scroll (Dec 22)
+
+**Size:** Normal (behavior), one line and a test. The owner asked for it.
+
+**What happens:** rarely, live Scribbles shows but never moves until he is
+scrolled away and back. Seen once in 4 phone runs on staging, then not in 16
+more. Older than step 7: it came with live 3D (#537).
+
+**Cause:** a browser may hand the on-screen watcher (IntersectionObserver)
+several reports at once, oldest first. `model.ts` reads only the first, so
+"off, then on" together leaves him thinking nobody sees him. Forcing that on
+staging gave the same freeze (0 frames); reading the last report cured it.
+
+**Change:** `model/model.ts` reads the newest report, in a small method
+`watched(entries)` so a test can call it without 3D (as with `startAct`).
+Test: "off, on" together leaves him on screen and wakes him; "on, off" leaves
+him off.
+
+| Must not change | How it's checked |
+|---|---|
+| Nothing is drawn while he is off screen or the tab is hidden | frame counts in Chromium |
+| He moves when on screen, also after a forced "off, on" | frame counts above 0 in Chromium |
+| His moves, timing and look; names and words | no diff there; the existing tests, unedited |
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
@@ -911,6 +935,7 @@ built page gets the accessibility auditor.
 | A13 | A: step 7 plan (fresh agent) | 2 important (a nap and a wake set together reach the model as nothing, so no stretch after a tablet slept; the planned tests couldn't see that) / 4 nits (which clock; check it at every sign; a click with no pointer event; say that turning naps off wakes him) / 0 older | Both fixed in the plan: the "waking" step, and tests that watch the canvas as the model does. All nits taken. Building with Claude's recommended answers (standing permission). |
 | C20 | C: step 7 code (fresh agent, medium) | 0 important / 1 nit (the "nothing left behind" test didn't notice a tab listener left on) / 0 older | Fixed: the test now shows the tab again after he leaves; it fails without the cleanup. |
 | B14 | B: step 7, the built page | 0 important / 0 nits / 0 older | Measured: with the real wait he naps after 2 minutes; the nap's motion ends at 5.0 s, the stretch's at 4.0 s; none under reduced motion, also when turned on mid-nap. Same accessibility tree before, during and after. Still to do by hand: NVDA. |
+| A15 | A: the freeze fix (fresh agent) | 0 important / 1 nit (no check that he really moves on the page) / 0 older | Taken: a new row in its list. The owner asked for the fix. |
 
 ## The owner's OKs
 

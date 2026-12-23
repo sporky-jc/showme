@@ -224,7 +224,7 @@ export class Scribbles3D {
       this.onLost = (e: Event) => { e.preventDefault(); this.fail(); };
       canvas.addEventListener('webglcontextlost', this.onLost);
       // No drawing while he is off screen or the tab is hidden
-      this.io = new IntersectionObserver(([entry]) => { this.onScreen = entry.isIntersecting; this.wake(); });
+      this.io = new IntersectionObserver((entries) => this.watched(entries));
       this.io.observe(canvas);
       this.onVis = () => this.wake();
       document.addEventListener('visibilitychange', this.onVis);
@@ -247,6 +247,12 @@ export class Scribbles3D {
   // Draw one frame; a drawing error shows the picture instead
   paint(t: number, still: boolean) {
     try { this.draw(t, still); } catch { this.fail(); }
+  }
+
+  // Reports can come several at once, oldest first: only the newest counts
+  watched(entries: IntersectionObserverEntry[]) {
+    this.onScreen = entries[entries.length - 1].isIntersecting;
+    this.wake();
   }
 
   // Start asking for frames, if he may move and isn't already
