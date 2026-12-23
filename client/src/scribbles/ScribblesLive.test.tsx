@@ -352,6 +352,8 @@ describe("Scribbles live", () => {
       const { unmount } = await napper();
       const off = vi.spyOn(window, "removeEventListener");
       unmount();
+      // Nor does the tab showing again start one
+      show(true);
       expect(vi.getTimerCount()).toBe(0);
       expect(off.mock.calls.map(([name]) => name)).toEqual(expect.arrayContaining(["pointermove", "pointerdown", "click", "keydown", "scroll"]));
     });
