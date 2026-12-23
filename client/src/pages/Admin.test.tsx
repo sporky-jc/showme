@@ -107,7 +107,12 @@ const admin = { firstName: "Test", isAdmin: true };
 
 // The cards, in the order shown
 const cards = () => screen.queryAllByRole("listitem");
-const names = () => screen.queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+// (The queue's cards only: other parts of the page have level-2 headings too)
+const names = () =>
+  screen
+    .queryAllByRole("heading", { level: 2 })
+    .filter((h) => h.closest("li[data-sentence]"))
+    .map((h) => h.textContent);
 const approve = (name: string) => screen.getByRole("button", { name: `Approve: ${name}'s sentence` });
 const tryAgain = (name: string) => screen.getByRole("button", { name: `Try again: ${name}'s sentence` });
 
@@ -1037,7 +1042,6 @@ describe("Admin: Scribbles' switch", () => {
     const heading = screen.getByRole("heading", { level: 1, name: "Needs your eyes" });
     expect(heading.compareDocumentPosition(pause) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pause.compareDocumentPosition(approve("Mia Torres")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The cards' own headings are still the only level-2 ones
     expect(names()).toEqual(["Mia Torres", "Leo Chen"]);
   });
 
