@@ -936,6 +936,7 @@ him off.
 | C20 | C: step 7 code (fresh agent, medium) | 0 important / 1 nit (the "nothing left behind" test didn't notice a tab listener left on) / 0 older | Fixed: the test now shows the tab again after he leaves; it fails without the cleanup. |
 | B14 | B: step 7, the built page | 0 important / 0 nits / 0 older | Measured: with the real wait he naps after 2 minutes; the nap's motion ends at 5.0 s, the stretch's at 4.0 s; none under reduced motion, also when turned on mid-nap. Same accessibility tree before, during and after. Still to do by hand: NVDA. |
 | A15 | A: the freeze fix (fresh agent) | 0 important / 1 nit (no check that he really moves on the page) / 0 older | Taken: a new row in its list. The owner asked for the fix. |
+| C21 | C: the freeze fix (fresh agent, medium) | 0 important / 0 nits / 0 older | In Chromium with "off, on" forced together: 0 frames before, 300 (nap) and 241 (stretch) after; 0 off screen. |
 
 ## The owner's OKs
 
