@@ -43,3 +43,16 @@ it.each([["cheer", 2.6], ["wake", 2.4]])("starts the %s at the first frame he dr
   at(60.1 + lasts);
   expect(view.state.acts).toHaveLength(0);
 });
+
+// A browser can hand over several reports at once, oldest first: a quick
+// scroll to him as he loads used to leave him standing still
+it.each([
+  ["off, then on", [false, true], true],
+  ["on, then off", [true, false], false],
+])("goes by the newest report of whether he is on screen: %s", (_, reports, onScreen) => {
+  const view = { onScreen: !onScreen, woken: 0, wake() { this.woken++; } };
+  const entries = reports.map((isIntersecting) => ({ isIntersecting }) as IntersectionObserverEntry);
+  Scribbles3D.prototype.watched.call(view as unknown as Scribbles3D, entries);
+  expect(view.onScreen).toBe(onScreen);
+  expect(view.woken).toBe(1);
+});
