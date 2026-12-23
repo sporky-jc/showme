@@ -1,9 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import Today from "./Today";
 import { renderWithApp } from "../test/testUtils";
 import type { Outcome, Respond } from "../test/testUtils";
 import type { Sentence, TellSentence } from "../api/types";
+
+// jsdom can't draw 3D: a stand-in for Scribbles' model
+vi.mock("../scribbles/model/model", () => ({ Scribbles3D: class { dispose() {} } }));
 
 // Today: a signed-in student's home. The next Tell sentence is the one after
 // their last sentence, with the way to start writing and where their latest
@@ -388,6 +391,49 @@ describe("Today", () => {
     await screen.findByText("“Tell 2”");
     expect(screen.queryByRole("region", { name: "Sticker book" })).not.toBeInTheDocument();
     expect(document.querySelector(".paper-sticker")).toBeNull();
+  });
+
+  describe("Scribbles' stickers", () => {
+    const line = () => screen.queryByText(/^Stickers you earned/);
+    const senses = "Snow crunched and the bright window fogged up.";
+
+    it("are named beside him, for the senses in approved sentences", async () => {
+      renderToday({ mine: shows(1, { approved: true, show: senses }) });
+      expect(await screen.findByText("Stickers you earned: See, Hear.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Scribbles the pencil" })).toHaveAccessibleDescription(
+        "Press him for a tip. Stickers you earned: See, Hear."
+      );
+      expect(line()!.closest("[aria-live]")).toBeNull();
+    });
+
+    it("are the ones he wears in 3D", async () => {
+      vi.stubGlobal("WebGL2RenderingContext", class {});
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      renderToday({ mine: shows(1, { approved: true, show: senses }) });
+      await screen.findByText("Stickers you earned: See, Hear.");
+      expect(document.querySelector("canvas")!.dataset.stickers).toBe("see,hear");
+      vi.unstubAllGlobals();
+    });
+
+    it("don't come from a sentence that is waiting or was sent back", async () => {
+      const [waiting, back] = shows(2, { show: senses });
+      renderToday({ mine: [waiting, { ...back, toRedo: true }] });
+      await screen.findByText("“Tell 3”");
+      expect(line()).not.toBeInTheDocument();
+    });
+
+    it("need the sense coach", async () => {
+      renderToday({ coach: false, mine: shows(1, { approved: true, show: senses }) });
+      await screen.findByText("“Tell 2”");
+      expect(line()).not.toBeInTheDocument();
+    });
+
+    it("stay once every Tell is written for, with nothing to press", async () => {
+      renderToday({ tellCount: 1, mine: shows(1, { approved: true, show: senses }) });
+      expect(await screen.findByText("Stickers you earned: See, Hear.")).toBeInTheDocument();
+      expect(screen.queryByText("Press him for a tip.")).not.toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "Scribbles the pencil" })).toBeInTheDocument();
+    });
   });
 
   it("tips the student to try the sense they haven't used yet", async () => {

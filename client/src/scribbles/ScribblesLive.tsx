@@ -6,6 +6,7 @@
 // onFail, and Scribbles goes back to the picture for good.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ScribblesMood, ScribblesProp } from "./Scribbles";
+import type { SenseKey } from "../senses";
 import type { ScribblesMoves } from "./useScribblesCoach";
 
 function ScribblesLive({
@@ -15,6 +16,8 @@ function ScribblesLive({
   height,
   picture,
   moves,
+  stickers,
+  confetti = false,
   onFail,
 }: {
   mood: ScribblesMood;
@@ -26,6 +29,10 @@ function ScribblesLive({
   // What to play (data-act, data-state, data-key: model/model.ts); with
   // moves his eyes don't follow the pointer
   moves?: ScribblesMoves;
+  // The sense stickers he wears
+  stickers?: readonly SenseKey[];
+  // Cheer with confetti, once, as soon as he's ready
+  confetti?: boolean;
   onFail: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -70,7 +77,10 @@ function ScribblesLive({
         data-mood={mood}
         data-prop={prop}
         data-held={prop === "none" ? undefined : prop}
-        data-act={moves?.act || undefined}
+        // The model ignores the act it starts with, so the confetti waits
+        // until it's ready
+        data-act={moves?.act || (confetti && ready ? "cheer" : undefined)}
+        data-stickers={stickers?.join(",") || undefined}
         data-state={moves?.state || undefined}
         data-key={moves ? moves.key : undefined}
         data-follow={moves ? "0" : undefined}

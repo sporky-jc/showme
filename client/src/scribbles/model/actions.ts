@@ -39,6 +39,9 @@ function stickerTexture(sense: string) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d')!;
+  // Safari before 16 has no roundRect: square corners there
+  const roundRect = (x: number, y: number, w: number, h: number, r: number) =>
+    'roundRect' in CanvasRenderingContext2D.prototype ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h);
   const col = '#' + SENSE_COLORS[sense].toString(16).padStart(6, '0');
   g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.fill();
   g.fillStyle = col; g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.fill();
@@ -56,9 +59,9 @@ function stickerTexture(sense: string) {
     g.fillStyle = '#ff6b7d'; g.beginPath(); g.ellipse(128, 176, 30, 26, 0, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.moveTo(128, 160); g.lineTo(128, 192); g.stroke();
   } else {
-    g.beginPath(); g.roundRect(86, 118, 88, 82, 30); g.fill();
-    [92, 116, 140, 164].forEach((x, i) => { g.beginPath(); g.roundRect(x - 2, 56 + Math.abs(i - 1.5) * 12, 22, 80, 11); g.fill(); });
-    g.beginPath(); g.roundRect(56, 120, 46, 22, 11); g.fill();
+    g.beginPath(); roundRect(86, 118, 88, 82, 30); g.fill();
+    [92, 116, 140, 164].forEach((x, i) => { g.beginPath(); roundRect(x - 2, 56 + Math.abs(i - 1.5) * 12, 22, 80, 11); g.fill(); });
+    g.beginPath(); roundRect(56, 120, 46, 22, 11); g.fill();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -196,7 +199,8 @@ export function hideFx(self: Scribbles3D) {
 }
 
 const SLOTS = [
-  { ang: 0, y: 0.6 }, { ang: -60, y: 0.48 }, { ang: 60, y: 0.48 }, { ang: 0, y: 0.26 }, { ang: 60, y: 0.16 },
+  // The first two on his front, where they show best; the rest on his sides
+  { ang: 0, y: 0.6 }, { ang: 0, y: 0.26 }, { ang: -60, y: 0.48 }, { ang: 60, y: 0.48 }, { ang: 60, y: 0.16 },
 ];
 export function setStickers(self: Scribbles3D, list: string[], t: number) {
   const have = new Set(self.fx.stickers.children.map((m) => m.userData.sense));
@@ -246,6 +250,9 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
     if (kk >= 0 && kk < 1) P.rx += 0.07 * bell(kk);
   }
   s.acts = s.acts.filter((a) => {
+    // The cheer waits for the first frame he really draws, so it isn't over
+    // before he scrolls into view or the tab comes back (startAct)
+    if (a.t0 === Infinity) { if (!self.running) return true; a.t0 = t; }
     const k = (t - a.t0) / a.dur;
     if (k >= 1) { if (a.face) self.setFace(s.mood); return false; }
     const e = env(k);

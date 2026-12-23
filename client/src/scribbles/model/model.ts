@@ -139,7 +139,8 @@ export class Scribbles3D {
   onLost: (e: Event) => void;
   io: IntersectionObserver;
   onVis: () => void;
-  onScreen = true;
+  // Until the browser says he is on the screen, he draws no moving frame
+  onScreen = false;
   running = false;
   dead = false;
   still = false;
@@ -602,7 +603,8 @@ export class Scribbles3D {
     const s = this.state;
     s.acts = s.acts.filter((a) => { if (a.face) this.setFace(s.mood); return false; });
     s.pokeAt = -10;
-    s.acts.push({ name, t0: t, dur: DUR[name] });
+    // Confetti plays once for each approval, so it waits until he is seen
+    s.acts.push({ name, t0: name === 'cheer' ? Infinity : t, dur: DUR[name] });
   }
 
   now() { return (performance.now() - this.t0) / 1000; }
@@ -673,8 +675,12 @@ export class Scribbles3D {
       s.gx = s.gy = 0;
     }
     const P: Pose = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false };
+    const cheering = s.acts.some((a) => a.name === 'cheer');
     if (!still) applyActs(this, t, P);
     else { this.fx.stickers.children.forEach((m) => m.scale.setScalar(1)); if (s.st === 'sleep') { P.eyesShut = true; P.rz += 0.16; } }
+    // After the confetti he eases straight to a stop: his jump on the page
+    // and the confetti together stay within 5 s (FADE_AT)
+    if (cheering && !s.acts.length) s.wakeAt = t - FADE_AT;
     if (P.noSway) sway = 0;
     const turn = (Number(this.canvas.dataset.turn) || 0) * Math.PI / 180;
     this.rig.rotation.set(P.rx, sway + spin + turn + s.gx * 0.35 + P.ry, -tilt + P.rz);

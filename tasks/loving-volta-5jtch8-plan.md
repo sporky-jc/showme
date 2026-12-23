@@ -77,7 +77,9 @@ the Teacher page, and the QA Wolf flows pass after quiet hours.
   4. No shrug at any feeling word: the telling list has none.
   5. Stickers and confetti only for a sentence a teacher has approved
      (`sentence.approved`, seen through `useNewApprovals`' `fresh` set on
-     Today) **and** with no hard word in `sentence.show`.
+     Today) ~~and with no hard word in `sentence.show`~~. **The owner, Dec
+     23: "Build on approval"**: approval alone is enough (see "Step 6 in
+     detail").
   6. No sharpen move.
   7. The review itself does not change, so he is no less strict.
 - Dec 21: the owner said "Start building". Step 1 (stills) built: the
@@ -192,7 +194,7 @@ redesign changes that folder and not the pages.
    the nod per word, no feeling words on the telling list. Then the moves
    on Write, silent, with the coach bubble as the only voice.
 6. **Stickers and confetti on Today.** Nothing new is stored: stickers
-   come from the kid's approved sentences with no hard word, with the
+   come from the kid's approved sentences (approval alone, the owner, Dec 23), with the
    existing `senseCounts`/`senseWords`. So no student data changes and no
    backend change.
 7. **Nap and stretch** when a kid comes back (Today).
@@ -624,7 +626,7 @@ A allows.
 | The worried look on teacher cards is as clear as today | a look at the Teacher page; NoteBody tests | |
 | QA Wolf names: headings, "Start showing", "Ask Scribbles", sense buttons, labels | journeys tests; QA Wolf after quiet hours | |
 | A poke never sends, saves or changes a sentence | a Write test that presses the poke inside the send form and sees no `createSentence`/`editSentences` call (step 4) | |
-| No playful move, sticker or confetti on a sentence with a hard word, or before a teacher approves it | `scribbles/moves.test.ts`: the calm rule, the hard-word match (stems, misspellings, emoji), and every `unsafe`/`worrying`/`sensitive` case in `samples.ts` and `eval/hurtSplitSet.ts` staying calm | |
+| No playful move on Write for a sentence with a hard word; no sticker or confetti before a sentence is approved | `scribbles/moves.test.ts`: the calm rule, the hard-word match (stems, misspellings, emoji), and every `unsafe`/`worrying`/`sensitive` case in `samples.ts` and `eval/hurtSplitSet.ts` staying calm | |
 | The review and its worry lists are unchanged | no diff in `backend/reviewer` | |
 | No motion under `prefers-reduced-motion: reduce` | a `matchMedia`-stubbed test that the live view's dynamic import is never called and the still shows, and that turning it on mid-page swaps to the still; a CSS test for the still's catch/cheer; a look with reduced motion on | |
 | Real buttons, 44px targets, a visible focus ring | the accessibility auditor on the built screens | |
@@ -724,6 +726,73 @@ old one stays as a calm example. The rule isn't loosened for them.
 after a pause; praise is back once it's gone and the next word is done; a loaded
 harm draft is calm at once. Then a look at the page.
 
+## Step 6 in detail: stickers and confetti on Today (Dec 23)
+
+**Size:** Big (what kids see beside their own writing; kids' safety), about
+100 changed lines without tests.
+
+**The owner's choice, Dec 23 (in the chat): "Build on approval".** The plan
+asked for approval and no hard word. Measured on our samples: with the word
+check as built, 1 of 23 good sentences would earn anything ("the icy wind
+hit me like a wall" would not); with approval alone, 19 of 23 (the other 4
+use no sense word). The owner was told that a harm sentence approved by
+mistake would get them too, that Scribbles can approve by himself in decide
+mode, and that #204 (Nov 24) took the old sticker book away for competing
+with the sentence. The word check stays as it is on Write.
+
+**What a kid sees**
+- **Stickers:** live Scribbles on Today wears one round sticker for each
+  sense used in the kid's approved sentences (five at most, in the order
+  See, Hear, Feel, Smell, Taste). No counts, no scores, no empty slots.
+- **In words:** one line in his bubble: "Stickers you earned: See, Hear."
+  It is true for the picture too, which wears none (reduced motion, no 3D).
+  It is there with or without a Tell to write; with no sticker and no Tell
+  there is no bubble, as today. Tied to his button with `aria-describedby`,
+  after "Press him for a tip." Not in a live region.
+- **Confetti:** when a sentence is new to the gallery (`fresh`), he cheers
+  once as today (jump and sparks), and then, once the 3D model is ready and
+  that jump is over, the model's own cheer plays once with confetti (2.6 s),
+  inside his canvas. It waits until he is on the screen and the tab is
+  showing, so an approval's confetti isn't used up unseen. Then he eases
+  straight to a stop: all of it is within 5 s. A kid who opens My sentences
+  first gets that page's cheer, and no confetti on Today later: each
+  approval is celebrated once.
+- Nothing is stored and nothing is sent: no backend change, no student data.
+
+**How**
+- `Scribbles.tsx`: a new prop `stickers?: readonly SenseKey[]`. A live
+  "cheer" reaction ends in the confetti: no new prop. Only Today has a live
+  cheer (My sentences' is a picture).
+- `ScribblesLive.tsx`: `data-stickers` (joined with commas) and
+  `data-act="cheer"` for the confetti. The act is set only after the model is
+  ready, as the model ignores the act it starts with. Once set it stays, so
+  a press or a redraw can't play it twice.
+- `Today.tsx`: `SENSE_KEYS.filter((sense) => used[sense] > 0)`, from the
+  `used` counts it already has. Stickers and their line only with the
+  `senseCoach` feature, like his sense tip (off in production). Confetti
+  doesn't depend on it.
+- The model (`model/`) already draws both. Changes: the cheer's clock starts
+  at the first frame really drawn, and he settles as soon as it ends. If he
+  turns into his picture (less motion, no 3D), the confetti is over for good.
+
+**Mockup:** none new. The round 3 page the owner picked from (Dec 21)
+showed stickers on him and confetti on approval, and Audit B checked it
+twice. The built page gets the accessibility auditor.
+
+**Must not change (step 6)**
+
+| Must not change | How it's checked |
+|---|---|
+| Nothing before approval: waiting and sent-back sentences give no sticker and no confetti | Today tests |
+| Each approval is celebrated once: no confetti on the next visit, on a press, or on a redraw | Today and ScribblesLive tests |
+| Write, Welcome and every other page: same moves, same calm rule | no diff in `moves.ts`, `useScribblesCoach.ts`, `Write.tsx`; their tests unedited |
+| Reduced motion: the still picture, no confetti, the line still there | a ScribblesLive test; a look |
+| The names "Scribbles the pencil", "Press him for a tip.", "Start showing", the headings | existing Today tests unedited, except a description that now has the sticker line after it |
+| No sticker book, no sticker on the picture or notes (#204) | the existing "has no sticker book" test |
+| All motion ends within 5 s, then he stops drawing; confetti still plays if he starts off screen | a frame count and a scroll test in Chromium |
+| The stickers can be told apart at 120 and 76 px | a look at the page |
+| No sideways scroll, nothing covered, at 1200, 375 and 320 | a look at the page |
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
@@ -772,6 +841,10 @@ harm draft is calm at once. Then a look at the page.
 | C17 | C: calm words code (fresh agent, high) | 0 important / 4 nits (calm can stay on a clean sentence after a mid-text retype, until the child adds at the end; praise can come back beside a half-fixed harm word after cut and paste, a reload, or a space at the end; his bubble changes more often, 8 times at worst; "Ready when you are." is an idiom) / 2 older (the Tell word line in a harm sentence doesn't say how to send; what A10 lists) | The idiom is now "You can send it any time." The rest are left: the first errs safe, the second needs the check to miss the broken word. |
 | Browser | Calm words, in Chromium at 1200 and 375 (sense coach on) and 320 (off), Dec 22 | 0: calm on harm at each stage, still calm 2.8 s after "hurt" became "hur", praise back once it was "howled past the gate."; no sideways scroll, no page errors | |
 | QA Wolf | calm words, #553 on `20c9861` | 3 of 4 flows passed; "Write lights up the senses a sentence uses" failed, as it typed two ordinary sentences the strict check flags and expected the old words | QA Wolf's investigator found no app bug and swapped only those two sentences (and their cue words) in #553's own environment; the exact-words checks stayed; 4 of 4 pass |
+| A12 | A: step 6 plan (fresh agent) | 3 important (confetti used up unseen while he is off screen or the tab is hidden; replays when less motion goes on and off; he moves about 8.4 s) / 4 nits (a nod can stack on the confetti; stickers may be tiny; My sentences uses the confetti up; the all-done page needs its own bubble rule) / 1 older (the CSS jump can play off screen) | All 3 fixed in the plan; the all-done rule and the sizes check added; My sentences accepted and said. The nod can still stack for 0.6 s: listed. |
+| Access | Built Today page, step 6 (accessibility-auditor) | 1 important (at 200% text the all-done page's bubble covered the top of "See all") / 1 nit (side stickers are slivers on a phone; the words cover it) / 1 older (no bubble border in forced colors) | Fixed: the bubble sits 40px higher there. Motion measured 4.4 to 4.9 s from the jump. |
+| C18 | C: step 6 code (fresh agent, high) | 1 important (he moved up to 36px when pressed, as the bubble grew) / 6 nits (no test for the confetti's clock or his stickers; `onScreen` started true; one visible pixel counts as on screen; Tells added mid-visit could replay confetti; no `roundRect` before Safari 16) / 1 older (an approval counts as seen when Today draws, not when he cheers) | Fixed: he stays put at 1200, 768, 375 and 320 (measured over 4 presses). Taken: both tests, `onScreen` starts false, square corners where `roundRect` is missing. Listed: one pixel, Tells added mid-visit, the older one. |
+| C19 | C: round 2, step 6 (same agent, the fixes only) | 0 important / 2 new nits (at 200% text on the all-done page the bubble's point lands by his eraser; no test for `onScreen` starting false) / 0 older | All fixes hold. The settle after the confetti is guarded only by the frame count in Chromium. Nits listed. |
 
 ## The owner's OKs
 
