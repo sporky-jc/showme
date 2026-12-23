@@ -49,13 +49,13 @@ How we'll know after merge: staging's worker, updated on the VM, logs
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Reading, stepping aside, the real sign's name | `worker.mjs` untouched; existing tests unchanged | |
-| The settings checks and their messages | They run first; existing tests unchanged | |
-| The start-up check never touches the real sign, on any Node that passes it | A made-up name each time; a test holds a sign during the check | |
-| A dropped start-up check fails CI | A test starts `main.mjs` with sockets that fail as on the bad Node, and expects the refusal | |
-| The gate and the lock | Not touched, and they run from their own checkout | |
+| Reading, stepping aside, the real sign's name | `worker.mjs` untouched; existing tests unchanged | Yes |
+| The settings checks and their messages | They run first; existing tests unchanged | Yes |
+| The start-up check never touches the real sign, on any Node that passes it | A made-up name each time; a test records every name the check uses | Yes |
+| A dropped start-up check fails CI | A test starts `main.mjs` with sockets that fail as on the bad Node, and expects the refusal | Yes |
+| The gate and the lock | Not touched, and they run from their own checkout | Yes |
 
-Also run on Ubuntu's Node 18.19.1: the worker must refuse.
+Also run on Ubuntu's Node 18.19.1: the worker refuses, exit 1.
 
 ## Not doing
 
@@ -71,6 +71,7 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| C1 | code-reviewer, medium | 1 / 5 / 0 | I1: a test that the check never uses the real sign's name. Nits: the same test counts the take-down (2); the refusal tests can't reach a network (3); "Update Node" in separate blocks, with what may be removed (4); production's worker is started only if it's enabled, here and in the gate's step 6 (5); the section's right name (6). |
 | A1 | code-reviewer, plan | 2 / 6 / 1 | I1: workers on different Nodes can't see each other's sign, so the how-to stops both and restarts all. I2: a CI test for the refusal itself. Nits: remove `OLLAMA_URL`, not only look for it (1); no Ubuntu Node if NodeSource fails (2); "on any Node that passes" (3); check `/usr/bin/node` (4); production stops loudly, said above (5); a line on updating Node (6). Older: `stepped-aside` doesn't log which error it saw; left for a follow-up. |
 
 ## The owner's OKs

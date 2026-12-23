@@ -40,12 +40,15 @@ describe("main.mjs refuses unsafe settings", () => {
 
 // Ubuntu 24.04's own Node 18 can't use the sign (sign.mjs): listening on
 // an abstract socket fails with EINVAL. This makes it fail the same way here.
+// No fetch either: if the check ever broke, the worker would start, and a
+// test must never call a real backend.
 const badNode = `data:text/javascript,${encodeURIComponent(`
   import net from "node:net";
   net.Server.prototype.listen = function () {
     process.nextTick(() => this.emit("error", Object.assign(new Error("listen EINVAL"), { code: "EINVAL" })));
     return this;
   };
+  globalThis.fetch = async () => { throw new Error("no network in this test"); };
 `)}`;
 
 describe("main.mjs needs a Node that can use the sign", { skip: process.platform !== "linux" && "the sign is Linux only" }, () => {

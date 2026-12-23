@@ -125,17 +125,26 @@ start them after: a worker keeps its old Node until it restarts, and
 workers on different Nodes may not see each other's sign.
 
 On an older Node (such as Ubuntu's own 18), first add NodeSource's key and
-list: the lines for them in step 1 of "Set it up". Check that nothing else
-on the VM uses Node.
+list: the `curl … gpg` and `echo … tee` lines in step 1 of "Set up" (not the
+rest of that step). Check that nothing else on the VM uses Node.
 
 ```sh
 sudo systemctl stop scribbles-worker
 systemctl cat scribbles-worker-production >/dev/null 2>&1 && sudo systemctl stop scribbles-worker-production
 sudo apt-get update && sudo apt-get install nodejs
-/usr/bin/node --version   # v24 or newer
+```
+
+It asks before it removes anything: only `node-…`, `libnode…` and
+`nodejs-doc` packages should go. Then go on only if this says v24 or newer:
+
+```sh
+/usr/bin/node --version
+```
+
+```sh
 sudo systemctl restart scribbles-ollama-gate
 sudo systemctl start scribbles-worker
-systemctl cat scribbles-worker-production >/dev/null 2>&1 && sudo systemctl start scribbles-worker-production
+systemctl is-enabled --quiet scribbles-worker-production 2>/dev/null && sudo systemctl start scribbles-worker-production
 ```
 
 Each worker's log should then say `started`.
@@ -419,7 +428,7 @@ sudo systemctl daemon-reload
 
 ```sh
 sudo systemctl start scribbles-worker
-systemctl cat scribbles-worker-production >/dev/null 2>&1 && sudo systemctl start scribbles-worker-production
+systemctl is-enabled --quiet scribbles-worker-production 2>/dev/null && sudo systemctl start scribbles-worker-production
 sleep 20 && sudo journalctl -u scribbles-worker -n 20   # "ollama-blocked", "started", then reading as before
 ```
 

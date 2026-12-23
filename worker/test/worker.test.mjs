@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import net from "node:net";
-import { isUp, putUp, works } from "../sign.mjs";
+import { SIGN_NAME, isUp, putUp, works } from "../sign.mjs";
 import { BackendError, CANARY, IDLE_MS, MAX_BACKOFF_MS, backoff, createWorker, readStartCommit, runForever } from "../worker.mjs";
 
 const KEY = "k".repeat(40);
@@ -521,6 +521,20 @@ describe("the sign itself (a Linux abstract socket)", { skip: !linux && "abstrac
     assert.equal(await works(), true);
     assert.equal(await isUp(name), true);
     sign.down();
+  });
+
+  it("the check never uses the real sign's name, uses a new one each time, and takes it down", async () => {
+    const names = [];
+    let downs = 0;
+    const sign = {
+      putUp: async (name) => (names.push(name), { down: () => downs++ }),
+      isUp: async (name) => (names.push(name), !name.endsWith("-other")),
+    };
+    assert.equal(await works(sign), true);
+    assert.equal(await works(sign), true);
+    assert.equal(downs, 2);
+    assert.ok(names.every((name) => typeof name === "string" && name.startsWith("\0") && name !== SIGN_NAME));
+    assert.notEqual(names[0], names[3]);
   });
 
   it("doesn't work when it can't be put up, isn't seen, or every name looks the same", async () => {
