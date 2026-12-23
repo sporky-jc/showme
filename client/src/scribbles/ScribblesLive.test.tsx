@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import Scribbles from "./index";
+import { NAP_AFTER } from "./useNap";
 
 const model = vi.hoisted(() => ({
   made: [] as HTMLCanvasElement[],
@@ -216,6 +217,143 @@ describe("Scribbles live", () => {
       await waitFor(() => expect(picture(container)).not.toBeInTheDocument());
       animationEnd(container, "scribbles-gotit");
       expect(canvas(container)!.dataset.act).toBeUndefined();
+    });
+  });
+
+  describe("nap", () => {
+    // What the model sees: his canvas's data-state at each change, read the
+    // way the model reads it (a MutationObserver)
+    const watch = (el: HTMLElement) => {
+      const seen: string[] = [];
+      new MutationObserver(() => seen.push(el.dataset.state ?? "")).observe(el, { attributeFilter: ["data-state"] });
+      return seen;
+    };
+    let hidden = false;
+    const show = (on: boolean) => {
+      hidden = !on;
+      fireEvent(document, new Event("visibilitychange"));
+    };
+    const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const napper = async (more = {}) => {
+      const view = render(<Scribbles live naps {...more} />);
+      await waitFor(() => expect(picture(view.container)).not.toBeInTheDocument());
+      const el = canvas(view.container)!;
+      // From here the clock only moves when a test moves it
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      fireEvent.pointerMove(window);
+      return { ...view, el, seen: watch(el) };
+    };
+    beforeEach(() => {
+      hidden = false;
+      vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it("starts after 2 minutes with no sign of the student, and ends at the next one", async () => {
+      const { el, seen } = await napper();
+      await later(NAP_AFTER - 1);
+      expect(el.dataset.state).toBeUndefined();
+      await later(1);
+      expect(el.dataset.state).toBe("sleep");
+      fireEvent.pointerMove(window);
+      await later(0);
+      expect(seen).toEqual(["sleep", ""]);
+    });
+
+    it.each(["pointerMove", "pointerDown", "click", "keyDown", "scroll"] as const)("is put off by a %s", async (sign) => {
+      const { el } = await napper();
+      await later(NAP_AFTER - 1);
+      fireEvent[sign](window);
+      await later(NAP_AFTER - 1);
+      expect(el.dataset.state).toBeUndefined();
+      await later(1);
+      expect(el.dataset.state).toBe("sleep");
+    });
+
+    it("goes on in a hidden tab, until it shows again", async () => {
+      const { el, seen } = await napper();
+      show(false);
+      await later(NAP_AFTER);
+      fireEvent.scroll(window);
+      await later(0);
+      expect(el.dataset.state).toBe("sleep");
+      show(true);
+      await later(0);
+      expect(seen).toEqual(["sleep", ""]);
+    });
+
+    it("still ends in a stretch when the device slept and stopped the timer", async () => {
+      const { seen } = await napper();
+      show(false);
+      vi.setSystemTime(Date.now() + NAP_AFTER);
+      show(true);
+      await later(0);
+      expect(seen).toEqual(["sleep", ""]);
+      // and doesn't fall asleep again with the student there
+      await later(NAP_AFTER - 1);
+      expect(seen).toHaveLength(2);
+    });
+
+    it("still ends in a stretch when the late timer and the student come together", async () => {
+      const { seen } = await napper();
+      act(() => {
+        vi.advanceTimersByTime(NAP_AFTER);
+        window.dispatchEvent(new Event("pointermove"));
+      });
+      await later(0);
+      expect(seen).toEqual(["sleep", ""]);
+    });
+
+    it("comes again the next time the student goes", async () => {
+      const { seen } = await napper();
+      for (const _ of [1, 2]) {
+        await later(NAP_AFTER);
+        fireEvent.keyDown(window);
+        await later(0);
+      }
+      expect(seen).toEqual(["sleep", "", "sleep", ""]);
+    });
+
+    it("doesn't keep a press from giving its tip", async () => {
+      const onPoke = vi.fn();
+      const { container, el } = await napper({ onPoke });
+      await later(NAP_AFTER);
+      fireEvent.click(root(container));
+      expect(onPoke).toHaveBeenCalledOnce();
+      await later(0);
+      expect(el.dataset.state).toBeUndefined();
+    });
+
+    it("ends when he gets something to do, and doesn't start while he has it", async () => {
+      const { el, rerender } = await napper();
+      await later(NAP_AFTER);
+      rerender(<Scribbles live naps mood="thinking" />);
+      expect(el.dataset.state).toBeUndefined();
+      await later(NAP_AFTER * 2);
+      expect(el.dataset.state).toBeUndefined();
+    });
+
+    it("isn't for pages that don't ask, and is over when less motion is turned on and off", async () => {
+      const { container, rerender } = await napper();
+      await later(NAP_AFTER);
+      setLessMotion(true);
+      expect(canvas(container)).toBeNull();
+      setLessMotion(false);
+      expect(canvas(container)!.dataset.state).toBeUndefined();
+      rerender(<Scribbles live />);
+      await later(NAP_AFTER * 2);
+      expect(canvas(container)!.dataset.state).toBeUndefined();
+    });
+
+    it("leaves no timer when he leaves the page", async () => {
+      const { unmount } = await napper();
+      const off = vi.spyOn(window, "removeEventListener");
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(off.mock.calls.map(([name]) => name)).toEqual(expect.arrayContaining(["pointermove", "pointerdown", "click", "keydown", "scroll"]));
     });
   });
 

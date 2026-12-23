@@ -793,6 +793,69 @@ twice. The built page gets the accessibility auditor.
 | The stickers can be told apart at 120 and 76 px | a look at the page |
 | No sideways scroll, nothing covered, at 1200, 375 and 320 | a look at the page |
 
+## Step 7 in detail: nap and stretch on Today (Dec 22)
+
+**Size:** Normal (new behavior on one page; no words, no data, no backend),
+under 100 changed lines without tests.
+
+**What a kid sees**
+- **Nap:** on Today, after 2 minutes with no key, press, scroll or pointer
+  move, live Scribbles shuts his eyes, leans, and purple Zs float up. Within
+  5 s he freezes like that and stops drawing.
+- **Stretch:** at the kid's next key, press, scroll or pointer move, or when
+  the tab shows again, he wakes: a big stretch and two small hops (2.4 s),
+  then he settles. All of it is within 5 s. If he is off the screen (a phone),
+  the stretch waits until he is first seen.
+- **Only when he has nothing else to do:** a Tell to write, nothing being
+  checked, nothing newly approved. He never naps while the page says
+  "Come back later! Once Scribbles approves it...", and never over a
+  celebration. So on Today that is exactly the "idle" mood.
+- Not when the page is opened fresh, however long since the last visit:
+  that would need something stored. Offered to the owner, not built.
+- Silent and for show only: no words, nothing for a screen reader, no
+  scolding. Pressing him still gives the tip at once, asleep or not.
+
+**How**
+- `scribbles/useNap.ts` (new): `useNap(on)` gives whether he is asleep. He is
+  "awake", "asleep" or "waking". Signs of the kid: pointer move or down,
+  click, key, scroll, the tab showing; none count while the tab is hidden. One
+  timer, started again at each sign. A sleeping laptop or tablet stops timers,
+  so every sign also looks at the clock (`Date.now()`): 2 minutes gone with no
+  nap counts as one.
+- Every wake goes through "waking", which still shows the model "sleep"; only
+  once that is on the page does a later task make him awake. The model plays
+  the stretch only if it has seen "sleep" end (Audit A).
+- Turning `on` off makes him awake.
+- `Scribbles.tsx`: a new prop `naps`. On only for the live view, in the idle
+  mood. `ScribblesLive.tsx`: `data-state="sleep"` while asleep. The model
+  already plays "wake" by itself when that state ends.
+- The model: "wake" starts at the first frame really drawn and settles
+  straight after, as the confetti does (step 6).
+- `Today.tsx`: `naps` on his line. No other page.
+- From the look at the page: the Zs were cut off by his canvas (now beside
+  his eraser) and all faded at once (now one by one), and his shut eyes were
+  his open eyes squashed flat (now two curved lines, for the nap and the
+  stretch only, so his moves on Write look the same).
+
+**Mockup:** none new. The round 3 page the owner picked from (Dec 21) had
+"a nap until you come back, then a stretch", and Audit B checked it. The
+built page gets the accessibility auditor.
+
+**Must not change (step 7)**
+
+| Must not change | How it's checked |
+|---|---|
+| Stickers, confetti and the cheer on Today | their tests unedited; no nap with a new approval (a Today test) |
+| He is never asleep while something is being checked | a Today test |
+| Write, Welcome and every other page | no diff in them, `moves.ts` or `useScribblesCoach.ts`; no `naps` there |
+| Pressing him gives the tip, also when asleep | a test |
+| Reduced motion or no 3D: his picture, which never changes | a test |
+| Names: "Scribbles the pencil", "Press him for a tip.", headings, "Start showing" | existing Today tests unedited |
+| All motion ends within 5 s of falling asleep, and of waking | a frame count in Chromium |
+| No timer or listener left when he leaves the page | a test |
+| The stretch plays after a nap, and when the device slept and stopped the timer | tests that watch the canvas as the model does (MutationObserver): "sleep", then none |
+| The Zs aren't cut off by his canvas at 120 and 76 px | a look at the page |
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
@@ -845,6 +908,7 @@ twice. The built page gets the accessibility auditor.
 | Access | Built Today page, step 6 (accessibility-auditor) | 1 important (at 200% text the all-done page's bubble covered the top of "See all") / 1 nit (side stickers are slivers on a phone; the words cover it) / 1 older (no bubble border in forced colors) | Fixed: the bubble sits 40px higher there. Motion measured 4.4 to 4.9 s from the jump. |
 | C18 | C: step 6 code (fresh agent, high) | 1 important (he moved up to 36px when pressed, as the bubble grew) / 6 nits (no test for the confetti's clock or his stickers; `onScreen` started true; one visible pixel counts as on screen; Tells added mid-visit could replay confetti; no `roundRect` before Safari 16) / 1 older (an approval counts as seen when Today draws, not when he cheers) | Fixed: he stays put at 1200, 768, 375 and 320 (measured over 4 presses). Taken: both tests, `onScreen` starts false, square corners where `roundRect` is missing. Listed: one pixel, Tells added mid-visit, the older one. |
 | C19 | C: round 2, step 6 (same agent, the fixes only) | 0 important / 2 new nits (at 200% text on the all-done page the bubble's point lands by his eraser; no test for `onScreen` starting false) / 0 older | All fixes hold. The settle after the confetti is guarded only by the frame count in Chromium. Nits listed. |
+| A13 | A: step 7 plan (fresh agent) | 2 important (a nap and a wake set together reach the model as nothing, so no stretch after a tablet slept; the planned tests couldn't see that) / 4 nits (which clock; check it at every sign; a click with no pointer event; say that turning naps off wakes him) / 0 older | Both fixed in the plan: the "waking" step, and tests that watch the canvas as the model does. All nits taken. Building with Claude's recommended answers (standing permission). |
 
 ## The owner's OKs
 
