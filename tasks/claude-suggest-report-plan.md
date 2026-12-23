@@ -38,12 +38,13 @@ made-up kids are in "left out", not in the numbers.
   after the decision). Otherwise the row counts as **"the teacher was
   first"**. (The same words can come back later and settle then.)
 - One step is compared once: with the first decision made after it that
-  wasn't taken back.
+  wasn't taken back. Repeats are counted as left out, so the totals add up.
 
 ### 2. What the step counts as
 
 Own calls are an allow-list, as in `reviewer/apply.ts`. Everything else is
-held.
+held. When a row fits two lines, worrying wins, then the worry mark, then the
+rest, so the worry count never reads low.
 
 | The line's step | In the report |
 |---|---|
@@ -52,9 +53,9 @@ held.
 | approve or send-back with a "review" note | Held: review |
 | teacher: `worry`, `worrying-words`, `worry-not-checked`, `model-failed` | Held: worrying |
 | teacher: `put-down-report`, `writing-not-checked`, or any other | Held, by that name |
-| a writing tie settled with no hosted answer since `writingTieAt` | Held: writing-tie ("decide" would wait, then ask a teacher). Not when both local models said the grammar needs work: "decide" sends that back too |
-| a send-back after two earlier send-backs not taken back | Held: send-back limit |
-| any step, when a worry mark was kept (`seenMark` "worry") | Held: worry mark |
+| a writing tie settled with no hosted **checklist** since `writingTieAt` | Held: writing-tie ("decide" would wait, then ask a teacher). Not when both local models said the grammar needs work: "decide" sends that back too |
+| a send-back after two earlier ones (by a teacher or Scribbles, made before this decision, not taken back) | Held: send-back limit |
+| any step, when a worry mark was kept (`seenMark` "worry"): only for the sentence's latest decision, on the words it has now | Held: worry mark |
 
 ### 3. Whose sentences
 
@@ -92,10 +93,11 @@ approvals.
 ### 6. What a public run shows
 
 The repository's run pages can be read by anyone. On GitHub the report
-shows no words (as today), **no date for a single sentence**, and "fewer
-than 5" for any worry count from 1 to 4. A run on a computer shows it all,
-with the words of the approvals the teacher sent back and of the "look"
-ones.
+shows no words (as today), **no date for a single sentence**, and held
+sentences **only as one total**: no reasons, no worry count, and no "look"
+count, so none can be worked out by subtraction. It says to run it on a
+computer for those. A run on a computer shows it all, with the words of the
+approvals the teacher sent back and of the "look" ones.
 
 ### 7. In the code
 
@@ -115,7 +117,7 @@ ones.
 | Must not change | How it's checked | Done |
 |---|---|---|
 | Read-only: no write, no index or collection made | The script's connection options unchanged; a test: the same records before and after | |
-| On GitHub, no kid's words, name, email or id, no single sentence's date, and no small worry count | The `wordsShown` tests, and new ones on the whole report | |
+| On GitHub, no kid's words, name, email or id, no single sentence's date, and no worry or "look" count | The `wordsShown` tests, and new ones on the whole report | |
 | A step that settled after the decision is never compared | A test with the same words coming back (Audit A's case) | |
 | Each row of the step table | One test each |  |
 | Scribbles' own decisions never count as a teacher's | `TEACHERS_DECISIONS` still used; its test | |
@@ -153,7 +155,8 @@ ones.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| A1 | code-reviewer, plan | 6 / 8 / 1 | All six fixed: only steps settled before the decision (I1); the report says it can't show a missed worry, and item 14 asks the teacher (I2); leads with wrong approvals, no single percent (I3); the send-back limit and kept worry marks are held (I4); reasons mapped, so worries never read 0 by mistake (I5); teachers' own sentences left out (I6). All nits taken (the "undone" row removed: it never happens). Older, taken: a public run hides small worry counts and dates. |
+| A2 | same agent, fixes only | 0 / 4 / 0 | Approved. All four taken: the worry mark counts only for the latest decision (1); the send-back count covers both deciders, before the decision (2); a public run shows one held total, no reasons (3, simpler than hiding small counts); worrying wins, and repeats are counted (4). |
+| A1 | code-reviewer, plan | 6 / 8 / 1 | All six fixed: only steps settled before the decision (I1); the report says it can't show a missed worry, and item 14 asks the teacher (I2); leads with wrong approvals, no single percent (I3); the send-back limit and kept worry marks are held (I4); reasons mapped, so worries never read 0 by mistake (I5); teachers' own sentences left out (I6). All nits taken (the "undone" row removed: it never happens). Older, taken: a public run hides worry counts and single dates. |
 
 ## The owner's OKs
 
