@@ -49,6 +49,7 @@ No mockup: nothing on the screen looks different.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 2 | C (code-reviewer, medium) | 0 / 0 / 0 | Approved. |
 | 1 | A (accessibility-auditor) | 0 / 3 / 0 | All taken: the "no heading" check comes after one was there, so it proves something; the new heading is named in the pull request; the look is measured in both states, and staging's check uses a test family. |
 
 ## The owner's OKs
