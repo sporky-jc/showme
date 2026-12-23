@@ -390,6 +390,40 @@ describe("Today", () => {
     expect(document.querySelector(".paper-sticker")).toBeNull();
   });
 
+  describe("Scribbles' stickers", () => {
+    const line = () => screen.queryByText(/^Stickers you earned/);
+    const senses = "Snow crunched and the bright window fogged up.";
+
+    it("are named beside him, for the senses in approved sentences", async () => {
+      renderToday({ mine: shows(1, { approved: true, show: senses }) });
+      expect(await screen.findByText("Stickers you earned: See, Hear.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Scribbles the pencil" })).toHaveAccessibleDescription(
+        "Press him for a tip. Stickers you earned: See, Hear."
+      );
+      expect(line()!.closest("[aria-live]")).toBeNull();
+    });
+
+    it("don't come from a sentence that is waiting or was sent back", async () => {
+      const [waiting, back] = shows(2, { show: senses });
+      renderToday({ mine: [waiting, { ...back, toRedo: true }] });
+      await screen.findByText("“Tell 3”");
+      expect(line()).not.toBeInTheDocument();
+    });
+
+    it("need the sense coach", async () => {
+      renderToday({ coach: false, mine: shows(1, { approved: true, show: senses }) });
+      await screen.findByText("“Tell 2”");
+      expect(line()).not.toBeInTheDocument();
+    });
+
+    it("stay once every Tell is written for, with nothing to press", async () => {
+      renderToday({ tellCount: 1, mine: shows(1, { approved: true, show: senses }) });
+      expect(await screen.findByText("Stickers you earned: See, Hear.")).toBeInTheDocument();
+      expect(screen.queryByText("Press him for a tip.")).not.toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "Scribbles the pencil" })).toBeInTheDocument();
+    });
+  });
+
   it("tips the student to try the sense they haven't used yet", async () => {
     const mine = shows(4, { approved: true });
     mine[0] = { ...mine[0], show: "His tail thumped like a drum and he licked my salty cheek." };

@@ -13,6 +13,7 @@
 // for a tip (`onPoke`), he is a real button that nods once per press.
 import { useEffect, useState, type CSSProperties } from "react";
 import ScribblesLive from "./ScribblesLive";
+import type { SenseKey } from "../senses";
 import type { ScribblesMoves } from "./useScribblesCoach";
 import "./scribbles.css";
 
@@ -20,7 +21,7 @@ export type ScribblesMood = "idle" | "happy" | "thinking" | "worried";
 export type ScribblesProp = "none" | "note" | "check" | "tape";
 // "catch": he nods, he got it (a sentence was just sent). "cheer": one big
 // jump, with sparks by his head (a sentence was just approved). Each plays
-// once, for about a second.
+// once, for about a second. His live view then cheers again with confetti.
 export type ScribblesReaction = "catch" | "cheer";
 
 // Written out in full: the production build keeps only the CSS class names
@@ -81,6 +82,7 @@ function Scribbles({
   onPoke,
   hintId,
   moves,
+  stickers,
 }: {
   mood?: ScribblesMood;
   prop?: ScribblesProp;
@@ -104,11 +106,18 @@ function Scribbles({
   // Moves for his live view, from useScribblesCoach (the Write page). Only
   // the live view plays them; his picture stays as it is.
   moves?: ScribblesMoves;
+  // The sense stickers he has earned. Only his live view wears them, so the
+  // page says them in words too.
+  stickers?: readonly SenseKey[];
 }) {
   const [playing, setPlaying] = useState(reaction);
   const motionAllowed = useMotionAllowed();
   const [failed, setFailed] = useState(false);
   const showLive = live && motionAllowed && !failed && canDraw3D();
+  // His cheer is over: the live view throws confetti. If he turns into his
+  // picture, that's it: he doesn't throw it again when he moves again.
+  const [confetti, setConfetti] = useState(false);
+  if (confetti && !showLive) setConfetti(false);
   const label = decorative ? {} : { role: "img", "aria-label": "Scribbles the pencil" };
   const file = `${import.meta.env.BASE_URL}scribbles/${mood}-${prop}`;
   const height = Math.round((size * TALL) / WIDE);
@@ -143,7 +152,9 @@ function Scribbles({
       // His size, unless the page's own CSS sets a width for him
       style={{ "--scribbles-size": `${size}px` } as CSSProperties}
       onAnimationEnd={(event) => {
-        if (REACTION_END.includes(event.animationName)) setPlaying(undefined);
+        if (!REACTION_END.includes(event.animationName)) return;
+        if (playing === "cheer" && showLive) setConfetti(true);
+        setPlaying(undefined);
       }}
       onClick={onPoke && poke}
       {...role}
@@ -157,6 +168,8 @@ function Scribbles({
             height={height}
             picture={picture}
             moves={moves}
+            stickers={stickers}
+            confetti={confetti}
             onFail={() => setFailed(true)}
           />
         ) : (

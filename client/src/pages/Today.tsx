@@ -11,7 +11,7 @@ import type { RootState } from "../reducers/types";
 import { nextDay } from "../days";
 import { askOf, classicId, hintFor, tellById, withoutAsk } from "../tells";
 import { useFeature } from "../features";
-import { SENSE_NAMES, SENSE_TIPS, leastUsedSense, senseCounts } from "../senses";
+import { SENSE_KEYS, SENSE_NAMES, SENSE_TIPS, leastUsedSense, senseCounts } from "../senses";
 
 // How many of the student's latest sentences to show under their next Tell
 const LATEST = 3;
@@ -70,6 +70,9 @@ function Today() {
   const tipName = SENSE_NAMES[tipSense];
   const tips = SENSE_TIPS[tipSense];
   const tip = tips[(next ?? 0) % tips.length];
+  // The stickers Scribbles wears: the senses in the student's approved
+  // sentences. Only an approval counts, so nothing waiting or sent back does.
+  const stickers = senseCoach ? SENSE_KEYS.filter((sense) => used[sense] > 0) : [];
   // What Scribbles says when pressed: with the sense coach, more of the
   // same sense's questions, starting after the one on the card; else
   // general show tips. Nothing until the first press.
@@ -165,18 +168,28 @@ function Today() {
             size={120}
             live
             onPoke={today ? () => setPokes((now) => now + 1) : undefined}
-            hintId="today-poke"
+            hintId={stickers.length > 0 ? "today-poke today-stickers" : "today-poke"}
+            stickers={stickers}
           />
           {/* Beside him: the tip once he's pressed, over "Press him for a
-              tip." Only while there's a Tell to write */}
-          {today && (
+              tip." while there's a Tell to write, and his stickers in words */}
+          {(today || stickers.length > 0) && (
             <div className="paper-bubble paper-today__talk">
-              <p className="paper-today__say" aria-live="polite">
-                {said}
-              </p>
-              <p className="paper-poke-hint" id="today-poke">
-                Press him for a tip.
-              </p>
+              {today && (
+                <>
+                  <p className="paper-today__say" aria-live="polite">
+                    {said}
+                  </p>
+                  <p className="paper-poke-hint" id="today-poke">
+                    Press him for a tip.
+                  </p>
+                </>
+              )}
+              {stickers.length > 0 && (
+                <p className="paper-poke-hint" id="today-stickers">
+                  Stickers you earned: {stickers.map((sense) => SENSE_NAMES[sense]).join(", ")}.
+                </p>
+              )}
             </div>
           )}
         </div>

@@ -2,6 +2,7 @@
 // failed: ScribblesLive listens for this event on his canvas.
 import { expect, it } from "vitest";
 import { Scribbles3D } from "./model";
+import { applyActs, type Act, type Pose } from "./actions";
 
 it("tells the page once, from his canvas, that he can't draw", () => {
   const canvas = document.createElement("canvas");
@@ -14,4 +15,27 @@ it("tells the page once, from his canvas, that he can't draw", () => {
   expect(heard).toBe(1);
   expect(view.dead).toBe(true);
   canvas.remove();
+});
+
+// The confetti plays once for each approval, so time off screen or in a
+// hidden tab must not use it up
+it("starts the confetti at the first frame he draws, not before", () => {
+  const cheer = { name: "cheer", t0: Infinity, dur: 2.6 } as Act;
+  const group = () => ({ visible: false, children: [] });
+  const view = {
+    running: false,
+    state: { acts: [cheer], st: "", mood: "happy" },
+    fx: new Proxy({} as Record<string, unknown>, { get: (all, name: string) => (all[name] ??= group()) }),
+  };
+  const pose = { px: 0, py: 0, aZ: [0, 0], aX: [0, 0] } as unknown as Pose;
+  const at = (t: number) => applyActs(view as unknown as Scribbles3D, t, pose);
+  at(1);
+  expect(cheer.t0).toBe(Infinity);
+  view.running = true;
+  at(60);
+  expect(cheer.t0).toBe(60);
+  at(62);
+  expect(view.state.acts).toHaveLength(1);
+  at(62.7);
+  expect(view.state.acts).toHaveLength(0);
 });

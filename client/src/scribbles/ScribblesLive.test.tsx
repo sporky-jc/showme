@@ -2,7 +2,7 @@
 // draw it, his picture everywhere else. jsdom can't draw 3D, so the model is
 // a stand-in here that records what happens to it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import Scribbles from "./index";
 
 const model = vi.hoisted(() => ({
@@ -161,6 +161,62 @@ describe("Scribbles live", () => {
     rerender(<Scribbles live size={110} />);
     expect(el.dataset.act).toBeUndefined();
     expect(el.dataset.follow).toBeUndefined();
+  });
+
+  it("wears his stickers in 3D, not on his picture", async () => {
+    const { container } = render(<Scribbles live stickers={["see", "hear"]} />);
+    await waitFor(() => expect(model.made).toHaveLength(1));
+    expect(canvas(container)!.dataset.stickers).toBe("see,hear");
+    setLessMotion(true);
+    expect(container.querySelector("[data-stickers]")).toBeNull();
+  });
+
+  describe("confetti", () => {
+    // jsdom has no AnimationEvent (see Scribbles.test.tsx)
+    const animationEnd = (container: HTMLElement, animationName: string) =>
+      act(() => {
+        for (const type of ["animationend", "webkitAnimationEnd"]) {
+          const event = new Event(type, { bubbles: true });
+          Object.defineProperty(event, "animationName", { value: animationName });
+          root(container).dispatchEvent(event);
+        }
+      });
+    const endJump = (container: HTMLElement) => animationEnd(container, "scribbles-cheer");
+
+    it("comes after his cheer, once the model is ready, and a press doesn't take it away", async () => {
+      const { container } = render(<Scribbles live mood="happy" reaction="cheer" onPoke={() => {}} />);
+      await waitFor(() => expect(picture(container)).not.toBeInTheDocument());
+      expect(canvas(container)!.dataset.act).toBeUndefined();
+      endJump(container);
+      expect(canvas(container)!.dataset.act).toBe("cheer");
+      fireEvent.click(root(container));
+      expect(canvas(container)!.dataset.act).toBe("cheer");
+    });
+
+    it("waits for a slow model", async () => {
+      const { container } = render(<Scribbles live reaction="cheer" />);
+      endJump(container);
+      expect(canvas(container)!.dataset.act).toBeUndefined();
+      await waitFor(() => expect(canvas(container)!.dataset.act).toBe("cheer"));
+    });
+
+    it("doesn't come back after less motion is turned on and off", async () => {
+      const { container } = render(<Scribbles live reaction="cheer" />);
+      endJump(container);
+      await waitFor(() => expect(canvas(container)!.dataset.act).toBe("cheer"));
+      setLessMotion(true);
+      expect(canvas(container)).toBeNull();
+      setLessMotion(false);
+      await waitFor(() => expect(picture(container)).not.toBeInTheDocument());
+      expect(canvas(container)!.dataset.act).toBeUndefined();
+    });
+
+    it("never comes after a nod, or without a cheer", async () => {
+      const { container } = render(<Scribbles live reaction="catch" />);
+      await waitFor(() => expect(picture(container)).not.toBeInTheDocument());
+      animationEnd(container, "scribbles-gotit");
+      expect(canvas(container)!.dataset.act).toBeUndefined();
+    });
   });
 
   it("plays no moves on his picture", () => {

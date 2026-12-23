@@ -196,7 +196,8 @@ export function hideFx(self: Scribbles3D) {
 }
 
 const SLOTS = [
-  { ang: 0, y: 0.6 }, { ang: -60, y: 0.48 }, { ang: 60, y: 0.48 }, { ang: 0, y: 0.26 }, { ang: 60, y: 0.16 },
+  // The first two on his front, where they show best; the rest on his sides
+  { ang: 0, y: 0.6 }, { ang: 0, y: 0.26 }, { ang: -60, y: 0.48 }, { ang: 60, y: 0.48 }, { ang: 60, y: 0.16 },
 ];
 export function setStickers(self: Scribbles3D, list: string[], t: number) {
   const have = new Set(self.fx.stickers.children.map((m) => m.userData.sense));
@@ -246,6 +247,9 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
     if (kk >= 0 && kk < 1) P.rx += 0.07 * bell(kk);
   }
   s.acts = s.acts.filter((a) => {
+    // The cheer waits for the first frame he really draws, so it isn't over
+    // before he scrolls into view or the tab comes back (startAct)
+    if (a.t0 === Infinity) { if (!self.running) return true; a.t0 = t; }
     const k = (t - a.t0) / a.dur;
     if (k >= 1) { if (a.face) self.setFace(s.mood); return false; }
     const e = env(k);
