@@ -20,7 +20,9 @@ it("tells the page once, from his canvas, that he can't draw", () => {
 // The confetti plays once for each approval, so time off screen or in a
 // hidden tab must not use it up
 it("starts the confetti at the first frame he draws, not before", () => {
-  const cheer = { name: "cheer", t0: Infinity, dur: 2.6 } as Act;
+  const started = { state: { acts: [] as Act[], pokeAt: 0 } };
+  Scribbles3D.prototype.startAct.call(started as unknown as Scribbles3D, "cheer", 1);
+  const [cheer] = started.state.acts;
   const group = () => ({ visible: false, children: [] });
   const view = {
     running: false,

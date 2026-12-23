@@ -39,6 +39,9 @@ function stickerTexture(sense: string) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d')!;
+  // Safari before 16 has no roundRect: square corners there
+  const roundRect = (x: number, y: number, w: number, h: number, r: number) =>
+    'roundRect' in CanvasRenderingContext2D.prototype ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h);
   const col = '#' + SENSE_COLORS[sense].toString(16).padStart(6, '0');
   g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.fill();
   g.fillStyle = col; g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.fill();
@@ -56,9 +59,9 @@ function stickerTexture(sense: string) {
     g.fillStyle = '#ff6b7d'; g.beginPath(); g.ellipse(128, 176, 30, 26, 0, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.moveTo(128, 160); g.lineTo(128, 192); g.stroke();
   } else {
-    g.beginPath(); g.roundRect(86, 118, 88, 82, 30); g.fill();
-    [92, 116, 140, 164].forEach((x, i) => { g.beginPath(); g.roundRect(x - 2, 56 + Math.abs(i - 1.5) * 12, 22, 80, 11); g.fill(); });
-    g.beginPath(); g.roundRect(56, 120, 46, 22, 11); g.fill();
+    g.beginPath(); roundRect(86, 118, 88, 82, 30); g.fill();
+    [92, 116, 140, 164].forEach((x, i) => { g.beginPath(); roundRect(x - 2, 56 + Math.abs(i - 1.5) * 12, 22, 80, 11); g.fill(); });
+    g.beginPath(); roundRect(56, 120, 46, 22, 11); g.fill();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

@@ -1670,7 +1670,8 @@ summary,
   pointer-events: none;
   display: flex;
   flex-direction: row-reverse;
-  align-items: center;
+  /* From the top, so he stays put when a press makes the bubble taller */
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -1703,6 +1704,7 @@ summary,
 
 /* The bubble's point is on its right, at him */
 .paper-today__talk::before {
+  top: 30px;
   left: auto;
   right: -8px;
 }
@@ -1861,19 +1863,27 @@ summary,
     right: -6px;
     bottom: -16px;
     margin-top: 0;
-    align-items: flex-start;
   }
 
   .paper-today__hero--done .paper-today__scribbles {
     bottom: -40px;
   }
 
-  .paper-today__talk::before {
-    top: 30px;
+  /* Scribbles hangs lower here: with big text, his bubble must not reach
+     down over "See all" */
+  .paper-today__hero--done .paper-today__talk {
+    margin-bottom: 40px;
   }
 
+  /* His feet stay put (this box grows up from its bottom), and a bubble
+     taller than he is (156px) still points at his face */
   .paper-today__scribbles .scribbles {
     width: 120px;
+    align-self: flex-end;
+  }
+
+  .paper-today__talk::before {
+    top: max(30px, calc(100% - 126px));
   }
 
   /* The last column stays clear for Scribbles' feet */

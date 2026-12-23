@@ -139,7 +139,8 @@ export class Scribbles3D {
   onLost: (e: Event) => void;
   io: IntersectionObserver;
   onVis: () => void;
-  onScreen = true;
+  // Until the browser says he is on the screen, he draws no moving frame
+  onScreen = false;
   running = false;
   dead = false;
   still = false;
