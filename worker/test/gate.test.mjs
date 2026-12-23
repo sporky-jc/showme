@@ -15,6 +15,7 @@ const later = (ms) => new Promise((done) => setTimeout(done, ms));
 const fakeOllama = () => {
   const seen = [];
   let hold = null;
+  let given = null;
   const server = http.createServer((req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
@@ -32,7 +33,12 @@ const fakeOllama = () => {
   return {
     seen,
     release: () => hold?.answer(),
-    held: () => hold,
+    // Waits for a slow call to reach here, and gives it. The last one stays
+    // in `hold` after it ends, so each is given once only.
+    nextHeld: async () => {
+      for (const until = Date.now() + 3000; !hold || hold === given; await later(5)) assert.ok(Date.now() < until, "no slow call reached Ollama");
+      return (given = hold);
+    },
     listen: () => new Promise((done) => server.listen(0, "127.0.0.1", () => done(`http://127.0.0.1:${server.address().port}`))),
     close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
   };
@@ -170,7 +176,7 @@ describe("the gate", () => {
   it("one call at a time: a second one gets 429 and never reaches Ollama; then the next passes", async () => {
     const before = reached();
     const first = post("/api/generate", { model: "gemma4:e4b", slow: true });
-    await later(50);
+    await ollama.nextHeld();
     const second = await fetch(url + "/api/tags");
     assert.equal(second.status, 429); // after waiting its second
     assert.equal(reached(), before + 1);
@@ -183,13 +189,13 @@ describe("the gate", () => {
   it("a hang-up stops the call to Ollama, and frees the gate", async () => {
     const controller = new AbortController();
     const call = post("/api/generate", { model: "gemma4:e4b", slow: true });
+    await ollama.nextHeld(); // so this one has the gate, and the next one waits
     const abortable = fetch(url + "/api/generate", { method: "POST", body: JSON.stringify({ model: "gemma4:e4b", slow: true }), signal: controller.signal }).catch(() => null);
     void abortable;
     await later(50);
     ollama.release(); // the first one ends; the second now reaches Ollama
     await (await call).text();
-    await later(100);
-    const upstream = ollama.held().req;
+    const upstream = (await ollama.nextHeld()).req;
     let closed = false;
     upstream.socket.on("close", () => (closed = true));
     controller.abort();
@@ -200,7 +206,7 @@ describe("the gate", () => {
 
   it("a caller that hangs up while waiting doesn't leave the gate busy", async () => {
     const first = post("/api/generate", { model: "gemma4:e4b", slow: true });
-    await later(50);
+    await ollama.nextHeld();
     const socket = net.connect(port, "127.0.0.1", () => socket.write("GET /api/tags HTTP/1.1\r\nHost: x\r\n\r\n"));
     socket.on("error", () => {});
     await later(50);
