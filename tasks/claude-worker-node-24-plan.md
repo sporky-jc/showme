@@ -31,15 +31,19 @@ How we'll know after merge: staging's worker, updated on the VM, logs
    checks that it's seen and that another name isn't, and takes it down.
    On a Mac, where there's no sign, it says yes.
 2. **`worker/main.mjs`:** after the settings checks, if `works()` says no,
-   say why (this Node's version, "install Node 24, see README.md") and exit
-   with 1. For both workers. systemd tries again every 30 seconds and logs
-   the message each time.
+   say why ("this Node can't use the sign", its version, "install Node 24,
+   see README.md") and exit with 1. For both workers. systemd tries again
+   every 30 seconds and logs the message each time. So production's worker
+   stops with a loud message on such a Node, instead of reading with no
+   sign: its sentences wait until Node is fixed.
 3. **`worker/package.json`:** `engines` says 24 or newer.
-4. **`worker/README.md`:** step 1 installs Node 24 from NodeSource; step 3
-   says 24; a short "from an older Node" how-to; the new message explained;
-   and the gate's step 1 checks that staging's settings have no
-   `OLLAMA_URL` (systemd lets the settings file win over the lock's line,
-   so staging would look for Ollama where it's blocked).
+4. **`worker/README.md`:** step 1 installs Node 24 from NodeSource (and
+   stops if its list can't be added); step 3 checks `/usr/bin/node`, the one
+   the services run; a short how-to for updating Node that stops both workers
+   and restarts the gate; the new message explained; and the gate's step 1
+   removes any `OLLAMA_URL` from staging's settings (systemd lets the
+   settings file win over the lock's line, so staging would look for Ollama
+   where it's blocked).
 
 ## Must not change
 
@@ -47,7 +51,8 @@ How we'll know after merge: staging's worker, updated on the VM, logs
 |---|---|---|
 | Reading, stepping aside, the real sign's name | `worker.mjs` untouched; existing tests unchanged | |
 | The settings checks and their messages | They run first; existing tests unchanged | |
-| The start-up check never touches the real sign | A made-up name each time; a test | |
+| The start-up check never touches the real sign, on any Node that passes it | A made-up name each time; a test holds a sign during the check | |
+| A dropped start-up check fails CI | A test starts `main.mjs` with sockets that fail as on the bad Node, and expects the refusal | |
 | The gate and the lock | Not touched, and they run from their own checkout | |
 
 Also run on Ubuntu's Node 18.19.1: the worker must refuse.
@@ -66,6 +71,7 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| A1 | code-reviewer, plan | 2 / 6 / 1 | I1: workers on different Nodes can't see each other's sign, so the how-to stops both and restarts all. I2: a CI test for the refusal itself. Nits: remove `OLLAMA_URL`, not only look for it (1); no Ubuntu Node if NodeSource fails (2); "on any Node that passes" (3); check `/usr/bin/node` (4); production stops loudly, said above (5); a line on updating Node (6). Older: `stepped-aside` doesn't log which error it saw; left for a follow-up. |
 
 ## The owner's OKs
 

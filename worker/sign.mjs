@@ -5,6 +5,7 @@
 // worker, never production's. The kernel takes it down the moment its holder stops or dies,
 // so nothing can leave it stuck. Nothing is read from it or sent over it:
 // every connection is closed at once. It isn't a network port.
+import { randomUUID } from "node:crypto";
 import net from "node:net";
 
 export const SIGN_NAME = "\0showme-scribbles-production-reading";
@@ -43,3 +44,19 @@ export const isUp = (name = SIGN_NAME) =>
     socket.once("connect", () => finish(true));
     socket.once("error", (error) => finish(error?.code !== "ECONNREFUSED"));
   });
+
+// Can this Node use the sign at all? Some builds can't (Ubuntu 24.04's own
+// Node 18), and then staging would step aside forever and production's sign
+// would never go up. Tried at start-up with a made-up name: it must go up
+// and be seen, and another name must not be (some old builds see every name
+// as the same one).
+export const works = async (sign = { putUp, isUp }) => {
+  if (process.platform !== "linux") return true;
+  const name = `\0showme-scribbles-start-check-${randomUUID()}`;
+  const held = await sign.putUp(name);
+  if (!held) return false;
+  const seen = await sign.isUp(name);
+  const otherSeen = await sign.isUp(`${name}-other`);
+  held.down();
+  return seen && !otherSeen;
+};

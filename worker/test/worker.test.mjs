@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import net from "node:net";
-import { isUp, putUp } from "../sign.mjs";
+import { isUp, putUp, works } from "../sign.mjs";
 import { BackendError, CANARY, IDLE_MS, MAX_BACKOFF_MS, backoff, createWorker, readStartCommit, runForever } from "../worker.mjs";
 
 const KEY = "k".repeat(40);
@@ -513,6 +513,21 @@ describe("the sign itself (a Linux abstract socket)", { skip: !linux && "abstrac
     await later(20);
     assert.equal(await isUp(name), false);
     client.destroy();
+  });
+
+  it("works on this Node, and checking doesn't touch a sign that's up", async () => {
+    const name = signName();
+    const sign = await putUp(name);
+    assert.equal(await works(), true);
+    assert.equal(await isUp(name), true);
+    sign.down();
+  });
+
+  it("doesn't work when it can't be put up, isn't seen, or every name looks the same", async () => {
+    const up = async () => ({ down: () => {} });
+    assert.equal(await works({ putUp: async () => null, isUp }), false);
+    assert.equal(await works({ putUp: up, isUp: async () => false }), false);
+    assert.equal(await works({ putUp: up, isUp: async () => true }), false);
   });
 
   it("anything but 'nobody there' counts as up", async () => {
