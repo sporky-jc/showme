@@ -488,18 +488,20 @@ export const RecentDecision = SentenceWithAuthor.extend({
 export const RecentDecisions = z.array(RecentDecision);
 
 // GET /Admin/decisions: only Scribbles' decisions (by=scribbles), and only
-// those decided before a point (before=<decidedAt>_<id>, the last one shown),
-// for "Show older". Both are optional; a value of another shape is refused.
+// those after the last one shown (before=<decidedAt>_<id>, or undated_<id>
+// for one with no date), for "Show older". Both are optional; a value of
+// another shape is refused.
 export const DecisionsQuery = z
   .object({
     by: z.literal("scribbles", { error: "by must be scribbles" }).optional(),
     before: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z_[0-9a-f]{24}$/, { error: "before must be a decision's date and id" })
+      .regex(/^(undated|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z)_[0-9a-f]{24}$/, { error: "before must be a decision's date and id" })
       // (a date that matches the shape but can't be, like month 13, or Feb 30)
       .refine(
         (value) => {
           const date = value.slice(0, value.indexOf("_"));
+          if (date === "undated") return true;
           const time = Date.parse(date);
           return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 19) === date.slice(0, 19);
         },
@@ -507,11 +509,7 @@ export const DecisionsQuery = z
       )
       .optional(),
   })
-  .strict()
-  // Paging is only offered for Scribbles' own list
-  .refine((query) => query.before === undefined || query.by === "scribbles", {
-    error: "before needs by=scribbles",
-  });
+  .strict();
 export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisions });
 
 // GET /Admin/looks: the sentences Scribbles decided after the big helper
