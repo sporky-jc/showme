@@ -8,7 +8,9 @@ Before real kids, also read `tasks/claude-before-real-kids-plan.md`.
 ## …you want to put staging's version on production (promote)
 
 1. Pick a time outside class hours.
-2. Take a snapshot of production's database first (see "Backups" below).
+2. Check that production's database has a snapshot from today or yesterday
+   (see "Backups" below). The first time, do "Before the first promote"
+   there.
 3. GitHub → **Actions** → **Promote to production** → **Run workflow**, with
    **staging** picked under "Use workflow from". Leave "commit" empty.
 4. It checks that QA Wolf passed that exact version on staging, then asks
@@ -35,8 +37,8 @@ More: the comments at the top of `.github/workflows/promote-production.yml`.
 4. Approve it, then try production by hand as above, and update
    production's worker the same way.
 
-The database is not rolled back. If the promote changed data, restore the
-snapshot you took first (see "Backups").
+The database is not rolled back. If the promote damaged data, restore the
+newest snapshot from before it (see "Backups").
 
 ## …Scribbles must stop now
 
@@ -87,19 +89,55 @@ sentences, and `/api/health` on the site says `{"database":"down"}`.
 
 ## Backups
 
-Production's database is on MongoDB Atlas. Check this **before real kids**,
-and once a term after that.
+Production's database is on MongoDB Atlas. **On December 23, 2026 it was on
+the Free plan, with no automatic backups.** The owner's choice: no copy for
+now, and the Flex plan just before the first promote.
 
-1. In Atlas, open production's cluster → **Backup**. Make sure backups are
-   on, and note how often and how long they are kept. (Some plans need a
-   paid tier for backups. That's the owner's call.)
-2. **Snapshot before a promote:** **Backup** → **Take snapshot now**.
-3. **Try a restore once:** restore the newest snapshot to a spare cluster,
-   never over production. Open it and check that sentences and profiles
-   are there. Then delete the spare cluster.
-4. **A real restore:** only if production's data is wrong or lost. Restore
-   the last good snapshot. Anything written after it is lost, so pick the
-   newest one from before the problem.
+| Plan | Backups | Rough cost (Dec 2026) |
+|---|---|---|
+| Free | None included | $0 |
+| Flex | One a day by itself, the last 8 kept. You can't take one yourself. | $8 to $30 a month |
+| M10 | Several a day, kept longer, and one whenever you ask | About $57 a month, plus storage |
+
+On Flex, a restore can lose up to a day of writing. Moving from Flex to M10
+later takes the site down again and deletes Flex's snapshots, and M10 can't
+go back down.
+
+### Before the first promote
+
+Start two days or so before, when no class is using the site.
+
+1. In Atlas, upgrade production's cluster to **Flex**. The site is down
+   while it runs, and MongoDB gives no fixed time.
+2. Under **Connect**, is the address (`….mongodb.net`) the same as before?
+   If not, put the new connection string in the GitHub secret
+   `DATABASE_ACCESS`, then promote the version production already runs: the
+   "roll back" steps above, with the commit `main` points to now.
+3. Wait 20 minutes, then try production by hand: sign in and open your
+   sentences. If they don't load, restart the app: Google Cloud → **Cloud
+   Run** → `apiv2` → **Edit & deploy new revision** → **Deploy**.
+4. The next day, check that **Backup** lists a snapshot, and try a restore
+   (below).
+5. Then promote.
+
+### Try a restore (before real kids, then once a term)
+
+1. Make a new Atlas project, `restore-practice`, with an **M10** cluster on
+   the same MongoDB version as production (about $0.08 an hour). It will
+   hold kids' writing, so never open it to the whole internet
+   (`0.0.0.0/0`).
+2. In production's project: **Backup** → the cluster → the newest snapshot →
+   **Restore**. Pick `restore-practice`, **never production**: a restore
+   deletes everything in the cluster it goes into.
+3. Compare the number of profiles and sentences with production's, and open
+   one or two sentences.
+4. Delete the practice cluster, then its project.
+
+### A real restore
+
+Only if production's data is wrong or lost. Restore the newest snapshot
+from before the problem. Anything written after it is lost, and the site is
+down while it runs.
 
 ## Where things are
 

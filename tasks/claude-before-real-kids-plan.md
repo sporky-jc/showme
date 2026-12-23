@@ -51,11 +51,11 @@ snapshot (a saved copy of the database) taken first.
 | 8b | Before Scribbles is on in production: the two workers take turns with the models, production first, and production's safety reading trusts only the models it expects (pinned, or its own Ollama). Split from 8 by its audits | Claude | Big | 8 |
 | 8c | Before Scribbles is on in production: staging's worker can't change Ollama's models or take its port (a firewall rule by user and a small local gate that only lets it read and ask). From 8b's security check; the owner said yes Dec 22 | Claude, then the owner on the VM (plan: `tasks/claude-ollama-gate-plan.md`) | Big | 8b |
 | 9 | Teachers hear about a waiting worry without opening the page (Q2) | Claude builds; owner makes the mail account and adds its secret | Big, a screen changes | Q2 |
-| 10 | The "suggest" report compares teachers with the new reviewer's choices, and leaves out test kids (readiness plan, step 3) | Claude | Big | — |
+| 10 | The "suggest" report compares teachers with the new reviewer's choices, and leaves out test kids (readiness plan, step 3) **Parked Dec 23 until real students are planned**; the plan is ready: `tasks/claude-suggest-report-plan.md` | Claude | Big | A planned class week with real students |
 | 11 | Owner-only screens say what is true: a worry waits for a teacher, except one the hosted check cleared, which Scribbles may decide with a "have a look" note | Claude | Normal | — |
 | 12 | The owner checks production's settings by name: the owner's email is set (or the stop switch can't be reached), the worker key is set, the reviewer mode is "off" or "suggest" and sits behind the production approval (OK'd Dec 17), and no helper whose terms forbid kids under 13 is turned on | Owner | — | 8 |
 | 13 | Promote staging to production, outside class hours, with a snapshot first, then a by-hand try (sign in, write, approve, Gallery) | Owner | — | 1–12 |
-| 14 | A first real class week in production with Scribbles on "suggest" only (readiness plan, step 6.1) | Owner turns it on | — | 13, 8b, 8c |
+| 14 | A first real class week in production with Scribbles on "suggest" only (readiness plan, step 6.1). After it, ask the teacher: "Did any sentence worry you that Scribbles didn't flag?" The report can't show that | Owner turns it on | — | 13, 8b, 8c |
 | 15 | Only after 14's numbers: the owner decides about "decide" | Owner | — | 14 |
 
 Claude builds 4, 11, 6, 7 (the how-to), 3, 8, 8b, 8c, 10 and 9, one pull request
@@ -149,4 +149,7 @@ code, it is built as part of item 3.
 
 - Plan: "Build the no-email items", Dec 20 PT (Google-only sign-in for now; teacher notes last).
 - Q3: no email yet (Dec 20); item 2 waits.
+- Item 5: "Skip the copy, Flex later", Dec 23: production is on Atlas's Free
+  plan with no backups; the owner moves it to Flex and tries a restore just
+  before the promote (13). Steps: `docs/what-to-do-when.md`, "Backups".
 - Q1, Q2, Q4:
