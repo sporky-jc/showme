@@ -1,5 +1,11 @@
 # Plan: the report compares teachers with today's Scribbles (item 10)
 
+**Parked by the owner, Dec 23, 2026**, until a class week with real students
+is planned. With only made-up kids this report would show almost nothing (it
+leaves them out); the line test and the class week's report cover those.
+Audit A is done. Before building: check that the code it names hasn't
+changed, then get the owner's OK and answers to Q1 and Q2.
+
 From `tasks/claude-before-real-kids-plan.md`, item 10, and
 `tasks/production-readiness-plan.md`, step 3.
 
@@ -160,3 +166,4 @@ approvals the teacher sent back and of the "look" ones.
 
 ## The owner's OKs
 
+- "Park item 10, save the plan", Dec 23. Not OK'd to build yet.
