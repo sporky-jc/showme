@@ -50,6 +50,7 @@ No mockup: nothing on the screen looks different.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 2 | C (code-reviewer, medium) | 0 / 1 / 1 | Nit, taken: one test again checks that Scribbles' switch adds no level-2 heading. Older: the same "Paused families" note. |
 | 1 | A (accessibility-auditor) | 1 / 3 / 1 | Important, taken: the test helper. Nits, all taken: the exact style; "Paused families" on the list; the new heading named in the pull request. Older, left for the owner: "Paused families" is a bare button too. |
 
 ## The owner's OKs

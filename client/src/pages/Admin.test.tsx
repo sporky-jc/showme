@@ -1043,6 +1043,8 @@ describe("Admin: Scribbles' switch", () => {
     expect(heading.compareDocumentPosition(pause) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pause.compareDocumentPosition(approve("Mia Torres")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(names()).toEqual(["Mia Torres", "Leo Chen"]);
+    // The switch adds no level-2 heading of its own
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Mia Torres", "Leo Chen", "Recent decisions"]);
   });
 
   it("leaves the page as it was when the server has no switch (a preview on the staging backend)", async () => {
