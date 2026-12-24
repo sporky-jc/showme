@@ -38,7 +38,8 @@ addresses gives a file whose hash (its fingerprint) matches the repo's.
   look smudged. (The files they replace are 36,564 and 10,070 bytes; the
   middle of all 35 is 44 KB.)
 - The important part sits in the middle 28% of the height and the middle
-  55% of the width, because the frames cut the rest.
+  55% of the width, because the frames cut the rest. Day 10's clock sits a
+  little right of that; it still reads in every frame.
 - Made the same way as the last three: an open AI picture model whose
   license lets us use them (SDXL with SDXL-Lightning, OpenRAIL++), run on
   our own machine. No real person's photo and no character goes in. How
@@ -59,13 +60,13 @@ addresses gives a file whose hash (its fingerprint) matches the repo's.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every Tell's id, order, words and picture address | `backend/public/tellList.ts` not in the diff; `tellList.test.ts` | |
-| Every day has a picture file | `client/src/dayPictures.test.ts` | |
-| The other 31 pictures | The four are the only files changed under `sentenceimages` | |
-| The important part shows in every frame: Today, Write big, Write small (84px square), gallery cards | A look at 320, 390, 767 and 1280 wide | |
-| Pages load as fast, except Days 18 and 21, which may grow by up to 24 and 50 KB | The sizes above | |
-| Screen readers: pictures stay unread extras, since the Tell is in words | `alt=""` untouched | |
-| Kind and fit for a 9-year-old: nobody hurt or mocked, not scary (Day 10: calm, nobody else in the room, no shadow or open door), no stray text or logos, no odd hands or faces | Audit B, and the owner looks at the mockup | |
+| Every Tell's id, order, words and picture address | `backend/public/tellList.ts` not in the diff; `tellList.test.ts` | Yes: not in the diff, 23 tests pass |
+| Every day has a picture file | `client/src/dayPictures.test.ts` | Yes: passes |
+| The other 31 pictures | The four are the only files changed under `sentenceimages` | Yes |
+| The important part shows in every frame: Today, Write big, Write small (84px square), gallery cards | A look at 320, 390, 767 and 1280 wide | Yes: looked at all four widths |
+| Pages load as fast, except Days 18 and 21, which may grow by up to 24 and 50 KB | The sizes above | Yes: 58,796 and 59,971 bytes; Days 10 and 12 are 39,435 and 75,705 |
+| Screen readers: pictures stay unread extras, since the Tell is in words | `alt=""` untouched | Yes: not in the diff |
+| Kind and fit for a 9-year-old: nobody hurt or mocked, not scary (Day 10: calm, nobody else in the room, no shadow or open door), no stray text or logos, no odd hands or faces | Audit B, and the owner looks at the mockup | Yes: Audit B, and the owner picked |
 
 ## Tools
 
@@ -77,6 +78,7 @@ addresses gives a file whose hash (its fingerprint) matches the repo's.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| C1 | Fresh agent, medium | 0 / 3 / 1 | All three wording nits taken. Older: the tablet strip, noted before. |
 | B2 | Same agent, the three remade ones | 0 / 7 / 0 | All three fixed. Nits left: 10 A doesn't say night, and the child in 12 B looks younger than 9. The owner was told. |
 | B1 | Fresh agent, on the mockup | 3 / 10 / 0 | 10 A (looked sad), 12 A (an odd hand) and 12 B (not loud) made again. The table above now says what each picture shows. Small oddities seen only zoomed in are left. |
 | A1 | Fresh agent | 1 / 7 / 1 | All taken: each idea names what must show in the strip; Day 10 B is a new idea; Day 12 A shows shouting; Day 10 is a girl and calm; four wording fixes. Older: the tablet strip crops hard, noted before. |
@@ -84,4 +86,4 @@ addresses gives a file whose hash (its fingerprint) matches the repo's.
 ## The owner's OKs
 
 - Plan: "Make new ones" (Dec 24)
-- Mockup:
+- Mockup: "Build 10B 12B 18B 21A" (Dec 24)
