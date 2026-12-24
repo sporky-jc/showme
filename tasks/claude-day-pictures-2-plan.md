@@ -24,25 +24,26 @@ addresses gives a file whose hash (its fingerprint) matches the repo's.
 
 | Day | Tell (stays) | A | B |
 |---|---|---|---|
-| 10 | I can't fall asleep. | A girl awake in bed in the moonlight. **In the strip:** her open eyes | A girl's open eyes over the blanket, a round clock with no numbers glowing beside her. **In the strip:** eyes and clock, side by side |
-| 12 | The students were very loud, and the teacher couldn't do anything about it. | Kids shouting with their arms up, paper airplanes, a small teacher at the front. **In the strip:** the arms and airplanes | A teacher covering their ears, noisy kids at the same height. **In the strip:** hands on ears |
-| 18 | It rained a lot this weekend. | Heavy rain running down a window. **In the strip:** the drops | Rain boots splashing in a big puddle. **In the strip:** boots and splash |
-| 21 | Our lunch was gross. | A school lunch tray of gray, lumpy food. **In the strip:** the food | A kid pushing the plate away. **In the strip:** the plate and the hand; the face is a bonus |
+| 10 | I can't fall asleep. | A boy wide awake on his pillow. **In the strip:** his open eyes | An alarm clock in sharp focus, a kid awake in bed behind it. **In the strip:** the clock and the kid's face, side by side |
+| 12 | The students were very loud, and the teacher couldn't do anything about it. | Two kids yelling, papers in the air. **In the strip:** their open mouths | A kid shouting into a red megaphone, a noisy class behind. **In the strip:** the mouth and the megaphone |
+| 18 | It rained a lot this weekend. | Rain running down a window. **In the strip:** the drops | Yellow rain boots on a wet road. **In the strip:** the boots |
+| 21 | Our lunch was gross. | A school lunch tray of green, lumpy food. **In the strip:** the food | A bowl of lumpy green mush. **In the strip:** the mush |
 
 "In the strip" is what must show in Today's tablet crop, about 695 x 132.
 
 - Day 18 is not a flooded town: another day already shows one.
-- Size: 1000 x 667 JPG. Days 10, 12 and 18 are no heavier than the files
-  they replace (40,408, 75,712 and
-  36,564 bytes). Day 21's old file is tiny (350 x 340,
-  10 KB), so its new one may be up to 45 KB, about the middle of the others.
+- Size: 1000 x 667 JPG. Days 10 and 12 are no heavier than the files they
+  replace (40,408 and 75,712 bytes). Days 18 and 21 may be up to 60 KB,
+  because rain and lumpy food have so much fine detail that smaller files
+  look smudged. (The files they replace are 36,564 and 10,070 bytes; the
+  middle of all 35 is 44 KB.)
 - The important part sits in the middle 28% of the height and the middle
   55% of the width, because the frames cut the rest.
 - Made the same way as the last three: an open AI picture model whose
   license lets us use them (SDXL with SDXL-Lightning, OpenRAIL++), run on
   our own machine. No real person's photo and no character goes in. How
   each was made goes in `tasks/day-pictures/README.md`, and its "no heavier" line gets
-  Day 21's exception.
+  the exception for Days 18 and 21.
 
 ## Not in this change
 
@@ -62,7 +63,7 @@ addresses gives a file whose hash (its fingerprint) matches the repo's.
 | Every day has a picture file | `client/src/dayPictures.test.ts` | |
 | The other 31 pictures | The four are the only files changed under `sentenceimages` | |
 | The important part shows in every frame: Today, Write big, Write small (84px square), gallery cards | A look at 320, 390, 767 and 1280 wide | |
-| Pages load as fast, except Day 21, which may grow by up to 35 KB | The sizes above | |
+| Pages load as fast, except Days 18 and 21, which may grow by up to 24 and 50 KB | The sizes above | |
 | Screen readers: pictures stay unread extras, since the Tell is in words | `alt=""` untouched | |
 | Kind and fit for a 9-year-old: nobody hurt or mocked, not scary (Day 10: calm, nobody else in the room, no shadow or open door), no stray text or logos, no odd hands or faces | Audit B, and the owner looks at the mockup | |
 
@@ -76,6 +77,8 @@ addresses gives a file whose hash (its fingerprint) matches the repo's.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| B2 | Same agent, the three remade ones | 0 / 7 / 0 | All three fixed. Nits left: 10 A doesn't say night, and the child in 12 B looks younger than 9. The owner was told. |
+| B1 | Fresh agent, on the mockup | 3 / 10 / 0 | 10 A (looked sad), 12 A (an odd hand) and 12 B (not loud) made again. The table above now says what each picture shows. Small oddities seen only zoomed in are left. |
 | A1 | Fresh agent | 1 / 7 / 1 | All taken: each idea names what must show in the strip; Day 10 B is a new idea; Day 12 A shows shouting; Day 10 is a girl and calm; four wording fixes. Older: the tablet strip crops hard, noted before. |
 
 ## The owner's OKs
