@@ -34,13 +34,13 @@ How we'll know it worked after merge: the new tests, and QA Wolf's staging run
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A refresher opens by itself only once, and the profile the server answers with is still taken up | New test; the refresher tests in `Write.test.tsx`; "stays after a refresher is seen" in `Leaving.test.tsx` | |
-| After a save, fresh details of the same student still arrive | New test | |
-| Opening the page, and signing in (also over a remembered student), still show who the server says | `checkSession.test.ts`; a new test for signing in over a remembered student | |
-| A sign-in whose check is crossed by a log-out from an older request still shows the new student | New test | |
-| A kept page that comes back still shows whoever is signed in now, asked "Are you ...?" first | `AreYou.test.tsx`; a new test | |
-| Logging out: only once the server has said so | `logoutUser.test.ts` | |
-| No words, names, looks or server code change | The diff | |
+| A refresher opens by itself only once, and the profile the server answers with is still taken up | New test; the refresher tests in `Write.test.tsx`; "stays after a refresher is seen" in `Leaving.test.tsx` | Yes |
+| After a save, fresh details of the same student still arrive | New test | Yes |
+| Opening the page, and signing in (also over a remembered student), still show who the server says | `checkSession.test.ts`; a new test for signing in over a remembered student | Yes |
+| A sign-in whose check is crossed by a log-out from an older request still shows the new student | New test | Yes |
+| A kept page that comes back still shows whoever is signed in now, asked "Are you ...?" first | `AreYou.test.tsx`; a new test | Yes |
+| Logging out: only once the server has said so | `logoutUser.test.ts` | Yes |
+| No words, names, looks or server code change | The diff | Yes |
 
 ## Tools
 
@@ -51,10 +51,14 @@ CLAUDE.md's scan list is touched).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | C: the code, high (fresh agent) | 0 important. 1 nit: with nobody remembered, one check outlasting a whole sign-in and log-out could still count. 1 older: the test sign-in page, preview and staging only | Left, for the owner to choose |
+| 1 | Security (`security-auditor`) | 0 important. 1 older: a kid's save that is renewing their login while they log out | Older: listed for the owner, its own PR |
 | 1 | A: the plan (fresh agent) | 1 important: the check as the page opens has the same bug, and could let the student back in without the question. 2 older: a late save answer isn't tied to who is on the screen (`actions/usersentences.ts`); a late 401 logs out whoever is there now (fails safe) | Important: the goal now covers it, sign-ins stay as they are, two tests added. Older: listed for the owner |
 
 ## The owner's OKs
 
 - Plan: the owner asked for this fix (Dec 25); the standing permission of
   Dec 17 covers building after Audit A.
+- Checks: types, lint, all 1,490 client tests and the build pass. The six tests
+  of the bug failed before the fix.
 - Mockup: none, no screen changes.
