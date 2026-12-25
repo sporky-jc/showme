@@ -22,10 +22,16 @@ the same wait `.github/dependabot.yml` sets.
 1. **Backend:** `mongoose` 9.12.1 to 9.13.6, with its `mongodb` driver 7.8.0
    to 7.9.1; `mongodb-memory-server` 11.3.0 to 12.0.0 (tests only); and,
    inside other libraries, `websocket-driver`, `fast-xml-parser` and `semver`.
+   Small helpers of these move with them: `tslib`, `websocket-extensions`,
+   `fast-xml-builder`, `xml-naming`, and, for tests only, `tar-stream`, `b4a`
+   and the `bare-*` set (`bare-buffer` is new). The tests' own MongoDB moves
+   from 8.2.6 to 8.3.16, so the tests also run once on 8.2.6: staging and
+   production may be on an older one.
    One test gets a type note, because the new types are too deep for
    TypeScript there.
 2. **Website:** `axios` 1.21.1 to 1.22.0, and, in the build and lint tools
-   only, `cross-spawn`, `minimatch` and `semver`.
+   only, `cross-spawn`, `minimatch` (with its helper
+   `@isaacs/nonrecursive-glob-match`) and `semver`. `proxy-from-env` goes away.
 
 Not in these: every other waiting update. `compromise` (it helps find names)
 stays pinned: a new version could change what the safety check catches, so it
@@ -35,7 +41,7 @@ needs its own scores.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every read, save and rule of the database works the same | All backend tests, against a real MongoDB | |
+| Every read, save and rule of the database works the same | All backend tests, against a real MongoDB, 8.3.16 and 8.2.6 | |
 | Fields marked `select: false` stay out of answers | The backend tests on what each page's answer holds | |
 | What Scribbles catches: `compromise` and the word lists stay the same | The diff of `package-lock.json` | |
 | The website sends and reads its requests the same way | All client tests; QA Wolf on the preview | |
@@ -49,6 +55,7 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A: the plan (fresh agent) | 0 important. 3 nits: the tests' MongoDB version, the small helpers and the website branch's plan weren't named | All three fixed |
 
 ## The owner's OKs
 
