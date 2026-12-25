@@ -252,10 +252,10 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
     if (kk >= 0 && kk < 1) P.rx += 0.07 * bell(kk);
   }
   s.acts = s.acts.filter((a) => {
-    // The cheer and the stretch wait for the first frame he really draws, so
-    // they aren't over before he scrolls into view or the tab comes back
-    // (startAct)
-    if (a.t0 === Infinity) { if (!self.running) return true; a.t0 = t; }
+    // The cheer and the stretch wait for the first frame he really draws with
+    // half of him in view, so they aren't over before he scrolls into view or
+    // the tab comes back (startAct)
+    if (a.t0 === Infinity) { if (!self.running || !self.seen) return true; a.t0 = t; }
     const k = (t - a.t0) / a.dur;
     if (k >= 1) { if (a.face) self.setFace(s.mood); return false; }
     const e = env(k);

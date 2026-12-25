@@ -68,14 +68,14 @@ real iPhone first).
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Opening a page whose file is gone after a deploy still reloads, once in 10 seconds, never offline | tests; the built app with the file blocked | |
-| A page that still can't load shows the "couldn't load" message | test; the built app | |
-| Confetti plays once for each approval, and waits until he is seen | model tests; the probe | |
-| He still moves where no bar covers him: tablet, computer, Write, Welcome | the probe on each | |
-| He never freezes mid-move while part of him can be seen | the probe, scrolled to 40% of him mid-confetti | |
-| Drawing stops when he is still, off screen or in a hidden tab | model tests; the probe's frame count | |
+| Opening a page whose file is gone after a deploy still reloads, once in 10 seconds, never offline | tests; the built app with the file blocked | Yes |
+| A page that still can't load shows the "couldn't load" message | test; the built app | Yes |
+| Confetti plays once for each approval, and waits until he is seen | model tests; the probe | Yes |
+| He still moves where no bar covers him: tablet, computer, Write, Welcome | the probe on each | Yes |
+| He never freezes mid-move while part of him can be seen | the probe, scrolled to 40% of him mid-confetti | Yes |
+| Drawing stops when he is still, off screen or in a hidden tab | model tests; the probe's frame count | Yes |
 | His moves in the everyday face look as they did (the scribble's lean aside) | contact sheets before and after | |
-| Reduced motion: no moving frames, right still picture | the probe | |
+| Reduced motion: no moving frames, right still picture | the probe | Yes |
 | Which move plays, and that none plays for a worrying sentence | `moves.ts` isn't touched; its tests | |
 | "Are you ...?" keeps the keyboard's start on the heading, and shows nothing of the student's | `AreYou.test.tsx`; a look | |
 | The sign-in box starts the keyboard on its greeting | `Login.test.tsx` | |
@@ -90,6 +90,7 @@ Defaults. Checks also use the review's probe (kept outside the repo).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | the plan | 1 / 5 / 1 | Important: "half of him shows" as the rule for drawing froze him mid-move in plain sight. Now half only starts the confetti and the stretch; any part keeps him moving. Nits, all taken: `auto` isn't a number; go by how much shows, not `isIntersecting`; look at the bar's room again when he wakes; a mood that came up during a move plays in full; nothing more shows once a reload has begun. Older, left: after a page truly can't load, its link shows the same message until Refresh. |
+| C1 | the code of all four parts (three reviewers, each checked by another agent) | 0 / 3 / 0 | Fixed: a test that CI's type check would refuse; standing still with up to half of him showing if a scroll stopped exactly on his edge. Accepted: a move that starts while he still moves from typing can make one stretch over 5 s (about 6 to 8 s, was 11 s or more); a move by itself stays within 5 s, and the comment now says that. |
 
 ## The owner's OKs
 
