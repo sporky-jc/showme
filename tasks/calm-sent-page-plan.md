@@ -56,16 +56,17 @@ frame page's own line for a waiting sentence (`Frame.tsx:78`, older).
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| What the review flags, holds or tells a teacher | no diff in `backend/` | |
-| The heading "Scribbles is checking!", "Scribbles is checking…", "Back home", "My sentences" (QA Wolf uses names) | existing tests: only the old gallery line in them changes | |
-| The words for a sentence already approved or sent back | existing tests: only the two that check the old line is absent change, to look for the new one (A2) | |
-| Focus moves to the heading after sending | same test: only the old gallery line changes | |
-| Nothing hints that a sentence was picked out | new tests, Write and Today: everything but the sentence itself is the same for both | |
-| No promise that isn't true (no "your teacher", no time) | Audit A; the Write and Today tests check the old line is gone | |
-| Layout on a phone, a wide screen and 200% text | a look at the page | |
+| What the review flags, holds or tells a teacher | no diff in `backend/` | Dec 24 |
+| The heading "Scribbles is checking!", "Scribbles is checking…", "Back home", "My sentences" (QA Wolf uses names) | existing tests: only the old gallery line in them changes | Dec 24 |
+| The words for a sentence already approved or sent back | existing tests: only the two that check the old line is absent change, to look for the new one (A2) | Dec 24 |
+| Focus moves to the heading after sending | same test: only the old gallery line changes | Dec 24 |
+| Nothing hints that a sentence was picked out | new tests, Write and Today: everything but the sentence itself is the same for both | Dec 24 |
+| No promise that isn't true (no "your teacher", no time) | Audit A; the Write and Today tests check the old line is gone | Dec 24 |
+| Layout on a phone, a wide screen and 200% text | a look at the page | Dec 24 |
 
 QA Wolf: flows may look for the old line. Ask QA Wolf's agent which do before
 the merge, and list the change in the pull request.
+Its answer, Dec 24: no flow or shared file looks for the old line.
 
 ## Tools
 
@@ -81,6 +82,8 @@ the merge, and list the change in the pull request.
 | A1 | A: the plan (fresh agent) | 1 important ("see what Scribbles says" may never come true for a hurt sentence) / 4 nits (two "unedited" claims; what `wording.test.ts` covers; "very same page"; the lost notice) / 1 older (`Frame.tsx:78`) | Important fixed: new words. All nits taken. Older listed for the owner. |
 | A2 | A, fixes only | 0 important / 1 nit (two tests check the old line is absent) / 0 older | Taken. |
 | B1 | B: the mockup (accessibility auditor) | 0 important / 1 nit (B's two lines need a gap) / 1 older (Tab after the heading skips the words) | Both taken. After the build: look at 200% text to the end of the page, and Today at 200%. |
+| C1 | C: the code (fresh agent, high) | 0 / 0 / 0 | Nothing to fix. |
+| C1 | The built pages (accessibility auditor) | 0 / 0 / 0 | Not tried with a real screen reader. |
 
 ## The owner's OKs
 
