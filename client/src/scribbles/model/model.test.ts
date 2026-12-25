@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Scribbles3D } from "./model";
 import * as THREE from "three";
+import { MOVE_LENGTH } from "../moves";
 import { DUR, applyActs, type Act, type Pose } from "./actions";
 
 afterEach(() => {
@@ -401,4 +402,31 @@ it("keeps the stickers he wears when he earns one more, and lets go of one he lo
   expect(gone).not.toHaveBeenCalled();
   expect(wear("hear").map((m) => m.userData.sense)).toEqual(["hear"]);
   expect(gone).toHaveBeenCalledOnce();
+});
+
+it.each(["idle", "happy", "thinking", "worried"])("pats a soft cloud for a feel word (%s), and only then", (mood) => {
+  const he = standing(mood, "note");
+  he.run(6);
+  expect(he.model.fx.cloud.visible).toBe(false);
+  he.model.canvas.dataset.act = "feel:1";
+  he.model.sync();
+  let flattest = 1;
+  let nearest = Infinity;
+  const at = new THREE.Vector3();
+  he.run(2.2, () => {
+    const { cloud } = he.model.fx;
+    if (cloud.visible && cloud.scale.x > 0.9) flattest = Math.min(flattest, cloud.scale.y);
+    // His free hand comes down to the cloud's top
+    he.model.rig.updateMatrixWorld(true);
+    const hand = he.model.arms[0].handMesh!.getWorldPosition(at).clone();
+    nearest = Math.min(nearest, hand.distanceTo(cloud.getWorldPosition(at).add(new THREE.Vector3(0, 0.6, 0))));
+  });
+  expect(flattest).toBeLessThan(0.8);
+  expect(nearest).toBeLessThan(0.5);
+  he.run(3);
+  expect(he.model.fx.cloud.visible).toBe(false);
+});
+
+it("knows how long each move plays", () => {
+  for (const [name, seconds] of Object.entries(MOVE_LENGTH)) expect(DUR[name], name).toBe(seconds);
 });

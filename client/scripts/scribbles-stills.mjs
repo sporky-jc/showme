@@ -1,5 +1,5 @@
 // Renders still pictures of 3D Scribbles into public/scribbles/, one per
-// mood and prop, at 1x and 2x. Run it by hand from client/ when the model
+// mood and prop and one of his shadow, at 1x and 2x. Run it by hand from client/ when the model
 // changes, then commit the pictures. It needs Playwright and its Chromium
 // (WebGL runs in software), so it is not part of the build or CI. With them
 // installed globally (`npm i -g playwright && npx playwright install
@@ -42,13 +42,17 @@ for (const scale of [1, 2]) {
     `<html><body style="margin:0;background:transparent"><canvas data-s3d data-still="1" data-mood="idle" data-prop="none" style="display:block;width:${WIDTH}px;height:${HEIGHT}px"></canvas></body></html>`,
   );
   await page.addScriptTag({ content: code });
-  await page.evaluate(() => new window.Scribbles3DModel.Scribbles3D(document.querySelector("canvas")));
-  for (const mood of MOODS) {
-    for (const prop of PROPS) {
+  await page.evaluate(() => (window.view = new window.Scribbles3DModel.Scribbles3D(document.querySelector("canvas"))));
+  // One more picture: his shadow alone, which stays on the floor while he hops
+  for (const mood of [...MOODS, "shadow"]) {
+    for (const prop of mood === "shadow" ? ["only"] : PROPS) {
       await page.evaluate(([m, p]) => {
         const c = document.querySelector("canvas");
-        c.dataset.mood = m;
-        c.dataset.prop = p;
+        const alone = m === "shadow";
+        window.view.rig.visible = !alone;
+        c.dataset.shadow = alone ? "1" : "0";
+        c.dataset.mood = alone ? "idle" : m;
+        c.dataset.prop = alone ? "none" : p;
       }, [mood, prop]);
       await page.waitForTimeout(150);
       // The canvas must draw every pixel of the picture, not stretch a smaller one
@@ -66,7 +70,7 @@ for (const scale of [1, 2]) {
         c.getContext("2d").drawImage(img, 0, 0);
         return c.toDataURL("image/webp", 0.9).split(",")[1];
       }, png.toString("base64"));
-      const name = `${mood}-${prop}@${scale}x.webp`;
+      const name = `${mood === "shadow" ? mood : `${mood}-${prop}`}@${scale}x.webp`;
       writeFileSync(resolve(out, name), Buffer.from(webp, "base64"));
       console.log("wrote", name);
     }

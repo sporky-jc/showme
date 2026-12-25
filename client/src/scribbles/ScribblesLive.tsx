@@ -18,7 +18,9 @@ function ScribblesLive({
   moves,
   stickers,
   confetti = false,
+  jumping = false,
   asleep = false,
+  onReady,
   onFail,
 }: {
   mood: ScribblesMood;
@@ -34,16 +36,23 @@ function ScribblesLive({
   stickers?: readonly SenseKey[];
   // Cheer with confetti, once, as soon as he's ready
   confetti?: boolean;
+  // His whole view jumps (the cheer in scribbles.css), so his shadow is the
+  // page's, which stays on the floor
+  jumping?: boolean;
   // Nap; when it ends he stretches
   asleep?: boolean;
+  // The model draws him now, not his picture
+  onReady: () => void;
   onFail: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   // The latest onFail, so a new one from the page doesn't restart the model
   const fail = useRef(onFail);
+  const drawn = useRef(onReady);
   useEffect(() => {
     fail.current = onFail;
+    drawn.current = onReady;
   });
 
   useEffect(() => {
@@ -59,6 +68,7 @@ function ScribblesLive({
       try {
         view = new Scribbles3D(el);
         setReady(true);
+        drawn.current();
       } catch {
         failed();
       }
@@ -86,6 +96,7 @@ function ScribblesLive({
         data-stickers={stickers?.join(",") || undefined}
         data-state={moves?.state || (asleep ? "sleep" : undefined)}
         data-key={moves ? moves.key : undefined}
+        data-shadow={jumping ? "0" : undefined}
         data-follow={moves ? "0" : undefined}
         aria-hidden="true"
         // Until he's ready, his canvas waits unseen behind the picture, at
