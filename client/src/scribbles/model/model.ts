@@ -8,7 +8,7 @@
 //   data-turn  degrees to turn him (still frames)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { DUR, buildFx, applyActs, hideFx, setStickers, type Act, type Fx, type Pose } from './actions';
+import { DUR, applyActs, buildFx, empty, hideFx, setStickers, smooth, type Act, type Fx, type Pose } from './actions';
 
 const INK = 0x20304a;
 // After each change he moves, then eases to a stop from FADE_AT seconds
@@ -129,6 +129,17 @@ type State = {
   key: string | null; keyAt?: number; stickers: string | null; moodAt?: number; wakeAt?: number;
 };
 
+// His turn, his leans and how high he is
+type BodyPose = { ry: number; rz: number; rx: number; hop: number };
+// How he stands in his pictures
+const STILL = {
+  turn: (mood: string) => (mood === 'thinking' ? -0.25 : -0.32),
+  lean: (mood: string) => (mood === 'thinking' ? 0.12 : 0),
+};
+const BLEND = 0.25;
+// A turn the short way round: a full spin ends where it began
+const short = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+
 export class Scribbles3D {
   canvas: HTMLCanvasElement;
   renderer: THREE.WebGLRenderer;
@@ -162,6 +173,15 @@ export class Scribbles3D {
   drawn = 99;
   armT?: number;
   lastHop?: number;
+  // The pose last drawn, what he was doing then, and what is left to blend
+  // away of the jump from it to a new one (carry)
+  pose?: BodyPose;
+  doing = '';
+  wasLive = 0;
+  stopped = false;
+  gap?: BodyPose & { at: number };
+  // The last frame before he stops is drawn at the screen's full sharpness
+  sharp = false;
   root!: THREE.Group;
   rig!: THREE.Group;
   body!: THREE.Group;
@@ -544,8 +564,8 @@ export class Scribbles3D {
 
   setFace(mood: string) {
     const tube = (pts: number[][], r = 0.02) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z || 0))), 20, r, 8), this.inkMat);
-    this.mouth.clear();
-    this.brows.clear();
+    empty(this.mouth, this.inkMat);
+    empty(this.brows, this.inkMat);
     if (mood === 'happy') {
       const s = new THREE.Shape();
       s.moveTo(-0.13, 0.03);
@@ -572,7 +592,7 @@ export class Scribbles3D {
   }
 
   setHeld(prop: string) {
-    this.held.clear();
+    empty(this.held);
     const hand = this.arms[1].end;
     if (!hand || prop === 'none') return;
     const g = new THREE.Group();
@@ -607,6 +627,8 @@ export class Scribbles3D {
     const look = d.look || 'toy';
     if (look !== s.look) { this.build(look); s.look = look; }
     const mood = d.mood || 'idle', prop = d.prop || 'none';
+    // He takes over from his picture: his first frame starts in its pose
+    if (!s.mood) this.pose = { ry: STILL.turn(mood), rz: -STILL.lean(mood), rx: 0, hop: 0 };
     if (mood !== s.mood || prop !== s.prop) {
       s.mood = mood; s.prop = prop;
       this.setArms(mood, prop); this.setFace(mood); this.setHeld(prop);
@@ -663,15 +685,35 @@ export class Scribbles3D {
 
   resize() {
     const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 400;
-    // A moving view is capped at 1.5x to stay light; a still picture is drawn
-    // at the screen's full sharpness
+    // A moving view is capped at 1.5x to stay light; a still picture, or the
+    // frame he stops on, is drawn at the screen's full sharpness
     const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(this.still ? dpr : Math.min(dpr, 1.5));
+    this.renderer.setPixelRatio(this.still || this.sharp ? dpr : Math.min(dpr, 1.5));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     if (this.still) this.paint(0, true);
     else if (!this.running) this.paint(this.now(), false);
+  }
+
+  // A new mood, move or state starts from the pose he was in, not in one
+  // jump: the difference fades out over BLEND seconds
+  carry(t: number, now: BodyPose, still: boolean): BodyPose {
+    const s = this.state;
+    const doing = [s.mood, s.prop, s.st, ...s.acts.filter((a) => !waiting(a)).map((a) => a.name)].join();
+    // (moving again after a stop, or while coming to one, counts as new too)
+    const again = this.stopped || this.live - this.wasLive > 0.05;
+    if (this.running) this.stopped = false;
+    this.wasLive = this.live;
+    if (this.pose && !still && (doing !== this.doing || again)) {
+      const p = this.pose;
+      this.gap = { ry: short(p.ry - now.ry), rz: short(p.rz - now.rz), rx: p.rx - now.rx, hop: p.hop - now.hop, at: t };
+    }
+    this.doing = doing;
+    const g = this.gap ?? { ry: 0, rz: 0, rx: 0, hop: 0, at: t - BLEND };
+    const left = still ? 0 : 1 - smooth((t - g.at) / BLEND);
+    this.pose = { ry: now.ry + g.ry * left, rz: now.rz + g.rz * left, rx: now.rx + g.rx * left, hop: Math.max(0, now.hop + g.hop * left) };
+    return this.pose;
   }
 
   draw(t: number, still: boolean) {
@@ -686,7 +728,7 @@ export class Scribbles3D {
       const settle = Math.max(0.25, 1 - Math.max(0, since - 10) / 6);
       if (s.mood === 'idle') { sway = Math.sin(t * 1.4) * 0.38 * settle * live; hop = Math.max(0, Math.sin(t * 2.8)) * 0.03 * live; }
       if (s.mood === 'happy') {
-        const ph = (t * 1.6) % 1;
+        const ph = (since * 1.6) % 1; // from the floor
         hop = Math.sin(ph * Math.PI) * 0.35 * live;
         sq = (ph < 0.08 ? 0.12 * (1 - ph / 0.08) : ph > 0.92 ? 0.12 * ((ph - 0.92) / 0.08) : -0.04 * Math.sin(ph * Math.PI)) * live;
         sway = Math.sin(t * 1.2) * 0.2 * live;
@@ -722,8 +764,8 @@ export class Scribbles3D {
       s.pokeAt = -10;
       this.sparks.visible = false;
       hideFx(this);
-      sway = s.mood === 'thinking' ? -0.25 : -0.32;
-      tilt = s.mood === 'thinking' ? 0.12 : 0;
+      sway = STILL.turn(s.mood);
+      tilt = STILL.lean(s.mood);
       s.gx = s.gy = 0;
     }
     const P: Pose = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false, rest: 0, flat: 0 };
@@ -740,9 +782,10 @@ export class Scribbles3D {
     sq *= 1 - P.flat;
     if (P.noSway) sway = 0;
     const turn = (Number(this.canvas.dataset.turn) || 0) * Math.PI / 180;
-    this.rig.rotation.set(P.rx, sway + spin + turn + s.gx * 0.35 + P.ry, -tilt + P.rz);
-    this.rig.position.set(P.px, hop + P.py, P.pz);
-    hop += P.py;
+    const at = this.carry(t, { ry: sway + P.ry, rz: -tilt + P.rz, rx: P.rx, hop: hop + P.py }, still);
+    this.rig.rotation.set(at.rx, at.ry + spin + turn + s.gx * 0.35, at.rz);
+    hop = at.hop;
+    this.rig.position.set(P.px, hop, P.pz);
     sq += P.sq;
     this.rig.scale.set(1 + sq * 0.6, 1 - sq, 1 + sq * 0.6);
     this.shadow.scale.setScalar(1 - Math.min(hop, 1) * 0.45);
@@ -757,6 +800,8 @@ export class Scribbles3D {
       const blink = !still && this.live > 0.5 && t >= s.blinkAt && t < s.blinkAt + 0.14;
       eye.scale.set(P.eyeS, (blink || P.eyesShut ? 0.12 : 1) * P.eyeS, 1);
     });
+    // (not in a dance: he swings them out of his canvas)
+    this.dots.visible = s.mood === 'thinking' && !s.acts.some((a) => a.name === 'dance');
     if (!still && this.dots.visible) this.dots.children.forEach((d, i) => { d.position.y = [2.72, 2.93, 3.16][i] + Math.sin(t * 3 + i) * 0.04 * this.live; });
     if (!still && this.drop.visible) this.drop.position.y = 1.62 - ((t * 0.35) % 1) * 0.12 * this.live;
     const wave = s.mood === 'happy' && !still && !s.acts.length;
@@ -782,9 +827,20 @@ export class Scribbles3D {
     // frames until something happens (wake)
     const settled = t - (s.wakeAt ?? 0) > SETTLED;
     if (this.dead || this.still || !this.onScreen || document.hidden || settled) {
-      if (settled) this.drawn = 99;
       this.running = false;
+      this.stopped = true;
+      if (settled) {
+        this.drawn = 99;
+        if (!this.dead && !this.still && !this.sharp && window.devicePixelRatio > 1.5) {
+          this.sharp = true;
+          this.resize();
+        }
+      }
       return;
+    }
+    if (this.sharp) {
+      this.sharp = false;
+      this.resize();
     }
     this.paint(t, false);
     this.drawn = t - (this.state.wakeAt ?? 0);
