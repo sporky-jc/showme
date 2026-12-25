@@ -2,7 +2,15 @@ import * as api from "../api";
 import { isAxiosError } from "axios";
 import { kidSaveProblemOf } from "../api/interceptors";
 import type { EditSentenceBody, Frame, NewSentenceBody, OwnSentence } from "../api/types";
-import type { AppThunk } from "../reducers/types";
+import type { AppThunk, RootState } from "../reducers/types";
+
+// Whether the student signed in now is still there when an answer comes. If
+// they left, it stays out of the list on the screen: that is the next
+// student's.
+const stillHere = (getState: () => RootState) => {
+  const { id } = getState().user;
+  return () => getState().user.id === id;
+};
 
 // Retrieve user sentences. Answers whether they arrived, for pages that
 // can't show the right thing without them (Today). If someone else has
@@ -68,10 +76,11 @@ const failureOf = (error: unknown): SaveResult => {
 // Update an edited sentence
 export const editSentences =
   (editedSentence: EditSentenceBody): AppThunk<Promise<SaveResult>> =>
-  async (dispatch) => {
+  async (dispatch, getState) => {
+    const here = stillHere(getState);
     try {
       const { data } = await api.editUserSentences(editedSentence);
-      dispatch({ type: "EDIT", payload: data });
+      if (here()) dispatch({ type: "EDIT", payload: data });
       return { kind: "saved", sentence: data };
     } catch (error) {
       return failureOf(error);
@@ -81,10 +90,11 @@ export const editSentences =
 // Pick the frame an approved sentence has in the gallery
 export const pickFrame =
   (id: string, frame: Frame): AppThunk<Promise<SaveResult>> =>
-  async (dispatch) => {
+  async (dispatch, getState) => {
+    const here = stillHere(getState);
     try {
       const { data } = await api.setSentenceLook(id, { frame });
-      dispatch({ type: "EDIT", payload: data });
+      if (here()) dispatch({ type: "EDIT", payload: data });
       return { kind: "saved", sentence: data };
     } catch (error) {
       return failureOf(error);
@@ -96,17 +106,19 @@ export const pickFrame =
 // carries their sentence for that day.
 export const createSentence =
   (newSentence: NewSentenceBody): AppThunk<Promise<SaveResult>> =>
-  async (dispatch) => {
+  async (dispatch, getState) => {
+    const here = stillHere(getState);
     try {
       const { data } = await api.createSentence(newSentence);
 
-      dispatch({ type: "CREATE", payload: data });
+      if (here()) dispatch({ type: "CREATE", payload: data });
       return { kind: "saved", sentence: data };
     } catch (error) {
       const failure = failureOf(error);
-      if (failure.kind !== "already-sent") return failure;
+      if (failure.kind !== "already-sent" || !here()) return failure;
       try {
         const { data } = await api.fetchUserSentences();
+        if (!here()) return failure;
         dispatch({ type: "FETCH_ALL", payload: data });
         const sentence = data.find(({ title }) => title === newSentence.title);
         return { kind: "already-sent", sentence };

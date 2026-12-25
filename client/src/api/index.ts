@@ -89,7 +89,7 @@ export const tapKid = (kidId: string, secret?: string) =>
   API.post("/auth/tap", (secret === undefined ? { kidId } : { kidId, secret }) satisfies TapBody);
 // "Forget me on this computer": this device stops knowing the signed-in
 // kid, and their session here ends. No other device is touched.
-export const forgetDevice = () => API.post("/auth/device/forget", {});
+export const forgetDevice = () => whileLeaving(() => API.post("/auth/device/forget", {}));
 // "Yes, it's ours": this device knows the signed-in kid from now on
 export const rememberDevice = () => API.post("/auth/device", {});
 // "I have a number": the number from the grown-up, and the family's code
@@ -142,7 +142,22 @@ export const editUserSentences = (editedSentence: EditSentenceBody) =>
   API.patch<OwnSentence>("/MyPage", editedSentence);
 
 // logout User
-export const logoutUser = () => API.post("/Logout");
+export const logoutUser = () => whileLeaving(endSession);
+// Ends whatever session this browser has. For a login that came back after
+// its kid left; someone who asks to log out goes through logoutUser.
+export const endSession = () => API.post("/Logout");
+// Whether someone has asked to log out and the server hasn't answered yet.
+// They still show as signed in then, but nothing may sign them back in.
+let leaving = 0;
+export const isLeaving = () => leaving > 0;
+async function whileLeaving<T>(ask: () => Promise<T>) {
+  leaving += 1;
+  try {
+    return await ask();
+  } finally {
+    leaving -= 1;
+  }
+}
 
 // The student has seen a refresher, so it won't open by itself again
 export const markRefresherSeen = (technique: Technique) =>

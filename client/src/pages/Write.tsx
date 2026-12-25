@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import Scribbles, { SHOW_TIPS, useScribblesCoach, type ScribblesMood, type ScribblesProp } from "../scribbles";
 import PageLoading from "../components/PageLoading";
 import SignInPrompt from "../components/SignInPrompt";
 import { useStudentData } from "../components/useStudentData";
 import { createSentence, editSentences, type SaveResult } from "../actions/usersentences";
 import { fetchUser } from "../actions/user";
-import { fetchDeviceKids, kidSignIn, slipCodeFor, tapKid } from "../api";
+import { endSession, fetchDeviceKids, isLeaving, kidSignIn, slipCodeFor, tapKid } from "../api";
 import { useOpenLogin } from "../components/loginPopup";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { dayOf, nextDay } from "../days";
@@ -133,6 +133,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // The sense buttons, their tips and the sense hints (see features.ts)
   const senseCoach = useFeature("senseCoach");
   const dispatch = useDispatch<AppDispatch>();
+  const store = useStore<RootState>();
   const signedIn = Object.keys(user).length !== 0;
 
   const { loaded, retry } = useStudentData();
@@ -479,6 +480,12 @@ function WriteSentence({ id }: { id: string | undefined }) {
     }
     setSaving(false);
     setSecret("");
+    // They left while the words were checked: that login ends again, and
+    // nothing is sent. What they typed stays in their draft.
+    if (isLeaving() || store.getState().user.id !== user.id) {
+      await endSession().catch(() => {});
+      return;
+    }
     await send();
   }
 

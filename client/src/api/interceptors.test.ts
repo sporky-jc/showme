@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import axios from "axios";
+import { API, logoutUser } from "./index";
 import { setupInterceptors } from "./interceptors";
 import { fakeNetwork } from "../test/testUtils";
 import type { Outcome, Respond } from "../test/testUtils";
 
 // A fresh axios copy per test, wired to the pretend network, plus a fake
-// store that just records which actions were sent.
+// store that just records which actions were sent. `screen`: who is on it.
 const setup = (respond: Respond) => {
   const api = axios.create({ baseURL: "/api", adapter: fakeNetwork(respond) });
-  const store = { dispatch: vi.fn() };
+  const screen: { id?: string } = { id: "kid-1" };
+  const store = { dispatch: vi.fn(), getState: () => ({ user: screen }) };
   setupInterceptors(store, api);
-  return { api, store };
+  return { api, store, screen };
 };
 
 describe("the 401 rule", () => {
@@ -129,6 +131,63 @@ describe("a kid's save that comes back 401", () => {
       return tapped ? 201 : { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
     });
 
+    await expect(save(api)).resolves.toMatchObject({ status: 201 });
+  });
+
+  // Mia's save is refused only after she left: starting a session for her now
+  // would sign her back in, under the next kid
+  it.each([
+    ["the next kid is on the screen", "kid-2"],
+    ["nobody is signed in", undefined],
+  ])("never signs a kid who left back in: %s", async (_, next) => {
+    const { respond, seen } = server(known);
+    const { api, store, screen } = setup(respond);
+
+    const saving = save(api);
+    screen.id = next;
+
+    await expect(saving).rejects.toMatchObject({ kidSave: { kind: "words", known: true } });
+    expect(seen).not.toContain("post /auth/tap");
+    expect(seen.filter((line) => line === "post /MyPage")).toHaveLength(1);
+    expect(store.dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Outcome]>([
+    ["", 200],
+    [", even if the server can't be told", "offline"],
+  ])("ends the new session again when the kid leaves while it starts%s", async (_, logout) => {
+    const { respond, seen } = server(known);
+    const { api, screen } = setup((config) => {
+      const outcome = respond(config);
+      if (config.url === "/auth/tap") screen.id = "kid-2";
+      return config.url === "/Logout" ? logout : outcome;
+    });
+
+    await expect(save(api)).rejects.toMatchObject({ kidSave: { kind: "words", known: true } });
+    expect(seen).toEqual(["post /MyPage", "get /auth/device", "post /auth/tap", "post /Logout"]);
+  });
+
+  // Their old cookie ran out, so the log-out they pressed brought none and
+  // cleared nothing: the tap's new one must go too
+  it("ends the new session again when the tap comes back while the kid is logging out", async () => {
+    let loggedOut: (outcome: Outcome) => void = () => {};
+    const adapter = API.defaults.adapter;
+    API.defaults.adapter = fakeNetwork(() => new Promise((resolve) => (loggedOut = resolve)));
+    let leaving: Promise<unknown> = Promise.resolve();
+    const { respond, seen } = server(known);
+    const { api } = setup((config) => {
+      const outcome = respond(config);
+      if (config.url === "/auth/tap") leaving = logoutUser();
+      return outcome;
+    });
+
+    await expect(save(api)).rejects.toMatchObject({ kidSave: { kind: "words", known: true } });
+    expect(seen).toEqual(["post /MyPage", "get /auth/device", "post /auth/tap", "post /Logout"]);
+
+    // The log-out didn't work: they're still here, and can save again
+    loggedOut("offline");
+    await expect(leaving).rejects.toThrow();
+    API.defaults.adapter = adapter;
     await expect(save(api)).resolves.toMatchObject({ status: 201 });
   });
 
