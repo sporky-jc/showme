@@ -408,11 +408,13 @@ describe("Collection", () => {
     const { unmount } = renderCollection({ server: () => new Promise<Outcome>((done) => (answer = done)) });
     expect(screen.queryByRole("button", { name: "Scribbles the pencil", hidden: true })).not.toBeInTheDocument();
     expect(screen.queryByText("Press him for a tip.")).not.toBeInTheDocument();
+    expect(screen.getByText("Look what everyone made!")).toBeInTheDocument();
     answer({ status: 200, data: fromServer(0) });
     unmount();
 
     renderCollection({ server: [] });
     await screen.findByText(/No sentences have been approved yet/);
+    expect(screen.getByText("Yours could be first!")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Scribbles the pencil" })).not.toBeInTheDocument();
     expect(screen.queryByText("Press him for a tip.")).not.toBeInTheDocument();
   });

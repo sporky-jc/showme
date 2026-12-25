@@ -24,7 +24,6 @@ import type { Film } from "../films";
 // others.
 interface Props {
   film: Film;
-  onStart?: () => void;
   about?: string;
 }
 
@@ -36,7 +35,7 @@ const onAPhone = () => window.matchMedia?.("(max-width: 640px), (max-height: 500
 // film goes to the phone's own player. Only Safari has this property.
 const ownPlayer = () => "webkitSupportsPresentationMode" in HTMLVideoElement.prototype;
 
-function FilmPlayer({ film, onStart, about }: Props) {
+function FilmPlayer({ film, about }: Props) {
   const [started, setStarted] = useState(false);
   const [broken, setBroken] = useState(false);
   const [big, setBig] = useState(false);
@@ -73,7 +72,6 @@ function FilmPlayer({ film, onStart, about }: Props) {
     void player?.play()?.catch(() => undefined);
     setStarted(true);
     grow();
-    onStart?.();
     player?.focus();
   };
 

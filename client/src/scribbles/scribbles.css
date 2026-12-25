@@ -21,28 +21,32 @@
   forced-color-adjust: none;
 }
 
-/* Where you can press him for a tip: a real button that looks like just
+/* Where you can press him for a tip: a real button over him that shows just
    him, with room enough to press and a ring when it has focus */
 .scribbles--poke {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.scribbles__press {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   margin: 0;
   padding: 0;
   border: 0;
   background: none;
-  font: inherit;
-  color: inherit;
-  min-width: 44px;
-  min-height: 44px;
   cursor: pointer;
 }
 
-.scribbles--poke:focus-visible {
+.scribbles__press:focus-visible {
   outline: 3px solid var(--paper-ink);
   outline-offset: 3px;
   border-radius: 12px;
 }
 
 @media (forced-colors: active) {
-  .scribbles--poke:focus-visible {
+  .scribbles__press:focus-visible {
     outline: 3px double Highlight;
   }
 }
@@ -140,8 +144,10 @@
   }
 }
 
-/* The live 3D view moves by itself; only the reactions below play on it */
-.scribbles--live .scribbles__body {
+/* The live 3D view moves by itself; only the reactions below play on it.
+   Once pressed, his picture only nods: its mood doesn't play again */
+.scribbles--live .scribbles__body,
+.scribbles--pressed .scribbles__body {
   animation: none;
 }
 
@@ -239,6 +245,12 @@
     opacity: 0;
     transform: scale(0.9) translateY(-10px);
   }
+}
+
+/* Not seen yet: his motion, a reaction's too, starts when he is */
+.scribbles--unseen .scribbles__body,
+.scribbles--unseen .scribbles__spark {
+  animation: none;
 }
 
 /* Less motion: he just stands there, in his mood */

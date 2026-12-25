@@ -355,8 +355,9 @@ describe("Today", () => {
     // The sentence may tell of being hurt: no promise of the gallery
     expect(screen.queryByText(/appear in the Show ME gallery/)).not.toBeInTheDocument();
     const scribbles = screen.getByRole("button", { name: "Scribbles the pencil" });
-    expect(scribbles).toHaveClass("scribbles--thinking");
-    expect(scribbles.querySelector('[data-held="note"]')).not.toBeNull();
+    const him = scribbles.closest(".scribbles")!;
+    expect(him).toHaveClass("scribbles--thinking");
+    expect(him.querySelector('[data-held="note"]')).not.toBeNull();
   });
 
   it("looks the same for a waiting sentence about being hurt as for any other", async () => {
@@ -376,7 +377,7 @@ describe("Today", () => {
     await screen.findByText("“Tell 3”");
 
     expect(screen.queryByText(/come back later/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Scribbles the pencil" })).toHaveClass("scribbles--idle");
+    expect(screen.getByRole("button", { name: "Scribbles the pencil" }).closest(".scribbles")).toHaveClass("scribbles--idle");
   });
 
   it("has no sense tip when the sense coach is off", async () => {

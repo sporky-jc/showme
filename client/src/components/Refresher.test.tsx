@@ -47,6 +47,25 @@ describe("Refresher", () => {
     expect(next()).toBeEnabled();
   });
 
+  it("leaves the small Scribbles out beside a film, and draws a new one on the last step", async () => {
+    const him = () => document.querySelector(".scribbles");
+    const { unmount } = render(<Refresher words={simile} film={FILMS.simile} onClose={() => {}} />);
+    expect(him()).toBeNull();
+    unmount();
+
+    const { user } = renderRefresher();
+    expect(him()).not.toBeNull();
+    let last = him();
+    for (const step of ["spot", "finish", "check"] as const) {
+      await user.click(next());
+      await user.click(screen.getByRole("button", { name: simile[step].choices[simile[step].answer] }));
+      last = him();
+    }
+    await user.click(next());
+    expect(him()).toHaveClass("scribbles--happy");
+    expect(him()).not.toBe(last);
+  });
+
   it("goes through every step to the end, and Start writing closes it", async () => {
     const { user, onClose } = renderRefresher();
     await user.click(next());

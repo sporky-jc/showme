@@ -190,7 +190,7 @@ describe("Scribbles live", () => {
       expect(canvas(container)!.dataset.act).toBeUndefined();
       endJump(container);
       expect(canvas(container)!.dataset.act).toBe("cheer");
-      fireEvent.click(root(container));
+      fireEvent.click(container.querySelector("button")!);
       expect(canvas(container)!.dataset.act).toBe("cheer");
     });
 
@@ -321,7 +321,7 @@ describe("Scribbles live", () => {
       const onPoke = vi.fn();
       const { container, el } = await napper({ onPoke });
       await later(NAP_AFTER);
-      fireEvent.click(root(container));
+      fireEvent.click(container.querySelector("button")!);
       expect(onPoke).toHaveBeenCalledOnce();
       await later(0);
       expect(el.dataset.state).toBeUndefined();
