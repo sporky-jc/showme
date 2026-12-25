@@ -244,6 +244,10 @@ export const removeKid = (kidId: string) => API.post<Family>(`/Family/kids/${kid
 export const keepKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/keep`, {});
 export const deleteMyAccount = () => API.post<Family[]>("/Family/delete", {});
 export const keepMyAccount = () => API.post<Family[]>("/Family/keep", {});
+// The same two for a student who signs in with Google: only ever their own
+// account, and the answer is the student as they are now
+export const deleteStudentAccount = () => API.post<User>("/MyAccount/delete", {});
+export const keepStudentAccount = () => API.post<User>("/MyAccount/keep", {});
 // "Get a number for your kid": one number at a time for the family, shown
 // only in this answer
 export const makeNumber = (familyId: string, body: NumberRequestBody) =>

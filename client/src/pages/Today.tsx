@@ -1,9 +1,11 @@
-import React, { useState, type CSSProperties } from "react";
+import React, { useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { useSelector } from "react-redux";
 import Scribbles, { SHOW_TIPS } from "../scribbles";
 import { JoinedLine, JoinedStamp } from "../components/GalleryJoined";
 import { useNewApprovals } from "../components/useNewApprovals";
+import { LeavingNote } from "../components/Leaving";
+import { useLeaving } from "../components/useLeaving";
 import PageLoading from "../components/PageLoading";
 import { standing } from "../components/standing";
 import { useStudentData } from "../components/useStudentData";
@@ -32,11 +34,15 @@ function Today() {
   const { loaded, retry } = useStudentData();
   // Sentences approved since the student last looked: celebrated once
   const fresh = useNewApprovals(user.id, userSentences, loaded === "ready");
+  // The note for a student whose account is about to be deleted
+  const heading = useRef<HTMLHeadingElement>(null);
+  const leaving = useLeaving(heading);
 
   if (loaded === "loading") return <PageLoading />;
   if (loaded === "failed") {
     return (
       <div className="paper-today">
+        <LeavingNote leaving={leaving} />
         <div className="page-message" role="alert">
           <p>
             We couldn&apos;t load your next sentence. Check your internet
@@ -90,13 +96,15 @@ function Today() {
   return (
     <div className="paper-today">
       <div className="paper-today__hello">
-        <h1>Hi {user.firstName}!</h1>
+        <h1 ref={heading} tabIndex={-1}>Hi {user.firstName}!</h1>
         {shown > 0 && (
           <span className="paper-status paper-status--done">
             {shown} {shown === 1 ? "sentence" : "sentences"} shown
           </span>
         )}
       </div>
+
+      <LeavingNote leaving={leaving} />
 
       {/* The card, and Scribbles: beside it on a wide screen, under it on a phone */}
       <div className={today ? "paper-today__hero" : "paper-today__hero paper-today__hero--done"}>

@@ -122,10 +122,10 @@ teachers' accounts; a grown-up with sentences of their own.
 | A sentence that could reach a teacher today still can | Tests: waiting and unread; waiting and worrying; no marks at all (and it shows on the Teacher page after); saved between steps 1 and 2; "Have a look" not seen yet. With an id that isn't a test account's | Yes, but for the gap accepted in C1 |
 | Other people's sentences, and likes from others, stay | The same test, with a second student | Yes |
 | A Google student who presses nothing sees and does all as today | Existing tests; the answer has no `deleteAt` | Yes: only `canDelete` is new |
-| The old site works with the new server, and the new site with the old server | Both fields are optional; a site test with no `canDelete` shows no button | Server half; the site test is PR 2 |
-| The note with the date stays after a refresher is seen | A site test and a server test | Server half; the site test is PR 2 |
+| The old site works with the new server, and the new site with the old server | Both fields are optional; a site test with no `canDelete` shows no button | Yes, on both halves |
+| The note with the date stays after a refresher is seen | A site test and a server test | Yes, on both halves |
 | A grown-up's and a kid's sign-in answer is the same as today | A test | Yes |
-| QA Wolf's names: headings, "Start showing", "Ask Scribbles", sense buttons, labels | Not in the diff | Yes for PR 1: no site file |
+| QA Wolf's names: headings, "Start showing", "Ask Scribbles", sense buttons, labels | Not in the diff | Yes: PR 1 has no site file, PR 2 only adds names ("Delete my account", "Yes, delete it", "Keep my account", "Leaving Show ME") |
 
 ## Questions for the owner, each with a recommended answer
 
@@ -165,4 +165,4 @@ Defaults. A low "scan changes" on PR 1 (`backend/controllers`).
 ## The owner's OKs
 
 - Plan: "Plan OK, wait for the sentence, student presses it" (Dec 24): A for both questions.
-- Mockup:
+- Mockup: "Build design B" (Dec 25).
