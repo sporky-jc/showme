@@ -4693,6 +4693,7 @@ summary,
   border: 0 !important;
 }
 
+.paper-signin h1:focus,
 .paper-signin h2:focus {
   outline: none; /* it only holds the keyboard's starting point */
 }
@@ -6752,6 +6753,10 @@ html.paper-film-open {
 
 .paper-areyou {
   margin: 0 auto;
+  /* part of the page, not a pop-up over it: the page scrolls, never the card
+     inside it, so no answer is cut off on a phone on its side */
+  max-height: none;
+  overflow: visible;
 }
 
 .paper-areyou .paper-signin__card {
