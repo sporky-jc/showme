@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import Cards from "../components/Cards";
@@ -27,7 +27,7 @@ const problemWith = (result: SaveResult) => {
 
 // After a sentence is approved, its author picks the color of its picture's
 // frame in the gallery, seeing the card as everyone will (see frames.ts).
-function Frame() {
+function FramePage() {
   const { id } = useParams();
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
@@ -43,6 +43,15 @@ function Frame() {
   const [problem, setProblem] = useState<string | null>(null);
   // Which of Scribbles' lines a press has shown (-1: none yet)
   const [tip, setTip] = useState(-1);
+  // Whether the student is still here when a save's answer comes. If they've
+  // left, it must not take them (or the next student) to the gallery
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   if (!signedIn) {
     return (
@@ -98,6 +107,7 @@ function Frame() {
     setSaving(true);
     setProblem(null);
     const result = await dispatch(pickFrame(sentence._id, frame));
+    if (!here.current) return;
     setSaving(false);
     if (result.kind === "saved") navigate("/Gallery");
     else setProblem(problemWith(result));
@@ -178,6 +188,14 @@ function Frame() {
       </div>
     </div>
   );
+}
+
+// A fresh page for each student and sentence, so a color, a message or a save
+// never carries over to the next one (as on Write)
+function Frame() {
+  const { id } = useParams();
+  const userId = useSelector((state: RootState) => state.user.id);
+  return <FramePage key={`${userId}/${id}`} />;
 }
 
 export default Frame;

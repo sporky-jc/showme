@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Link, Route, Routes } from "react-router";
 import type { InternalAxiosRequestConfig } from "axios";
 import Frame from "./Frame";
 import { renderWithApp } from "../test/testUtils";
@@ -214,5 +214,113 @@ describe("Pick a frame", () => {
 
     await waitFor(() => expect(screen.queryByRole("group", { name: "Frame color" })).not.toBeInTheDocument());
     expect(screen.getByRole("heading", { name: "Pick a frame" })).toBeInTheDocument();
+  });
+});
+
+// A save that ends after the student has gone somewhere else
+describe("A slow save", () => {
+  const second: OwnSentence = { ...approved, _id: "s3", title: "day2" };
+  const bo = { id: "g-bo", firstName: "Bo", lastName: "Diaz" };
+
+  // Presses "Hang it in the gallery" on s1's page, with the answer held back
+  const press = async () => {
+    const user = userEvent.setup();
+    let answer!: (outcome: Outcome) => void;
+    const { store } = renderWithApp(
+      <>
+        <Link to="/Write">Write</Link>
+        <Link to="/Frame/s1">First frame</Link>
+        <Link to="/Frame/s3">Second frame</Link>
+        <Routes>
+          <Route path="/Frame/:id" element={<Frame />} />
+          <Route path="/Gallery" element={<p>The gallery</p>} />
+          <Route path="/Write" element={<textarea aria-label="My sentence" />} />
+        </Routes>
+      </>,
+      {
+        state: { user: ada, tellsentences: tells, usersentences: [] },
+        route: "/Frame/s1",
+        respond: (config) => {
+          if (config.url === "/MyPage") return { status: 200, data: [approved, second] };
+          if (config.url?.endsWith("/look")) return new Promise((resolve) => (answer = resolve));
+          return 200;
+        },
+      }
+    );
+    await user.click(within(await colors()).getByRole("radio", { name: "Ocean" }));
+    await user.click(screen.getByRole("button", { name: "Hang it in the gallery" }));
+    // Lets the answer in, and everything it sets off
+    const finish = (outcome: Outcome) =>
+      act(async () => {
+        answer(outcome);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    return { user, store, finish };
+  };
+  const saved: Outcome = { status: 200, data: { ...approved, look: { frame: "teal" } } };
+  const noGallery = () => expect(screen.queryByText("The gallery")).not.toBeInTheDocument();
+
+  it("opens the gallery for a student who waits", async () => {
+    const { finish } = await press();
+    noGallery();
+    await finish(saved);
+
+    expect(screen.getByText("The gallery")).toBeInTheDocument();
+  });
+
+  it("leaves a student who went to Write there, with their words and their new frame", async () => {
+    const { user, store, finish } = await press();
+    await user.click(screen.getByRole("link", { name: "Write" }));
+    await user.type(screen.getByLabelText("My sentence"), "Rain ticked");
+    await finish(saved);
+
+    noGallery();
+    expect(screen.getByLabelText("My sentence")).toHaveValue("Rain ticked");
+    expect(store.getState().usersentences.find(({ _id }) => _id === "s1")?.look).toEqual({ frame: "teal" });
+  });
+
+  it("leaves the next student where they are", async () => {
+    const { user, store, finish } = await press();
+    await user.click(screen.getByRole("link", { name: "Write" }));
+    act(() => void store.dispatch({ type: "FIND_USER", payload: bo }));
+    await finish(saved);
+
+    noGallery();
+  });
+
+  it("leaves the next student alone on the same frame page too", async () => {
+    const { store, finish } = await press();
+    act(() => void store.dispatch({ type: "FIND_USER", payload: bo }));
+    await finish(saved);
+
+    noGallery();
+  });
+
+  it("leaves a student who came back to the same page there", async () => {
+    const { user, finish } = await press();
+    await user.click(screen.getByRole("link", { name: "Write" }));
+    await user.click(screen.getByRole("link", { name: "First frame" }));
+    await colors();
+    await finish(saved);
+
+    noGallery();
+    expect(within(await colors()).getByRole("radio", { name: "Ocean" })).toBeChecked();
+  });
+
+  it.each([
+    ["saved", saved],
+    ["not saved", 500],
+  ])("says and does nothing on another sentence's frame page (%s)", async (_, outcome) => {
+    const { user, finish } = await press();
+    await user.click(screen.getByRole("link", { name: "Second frame" }));
+
+    // Its own frame, not the color tried for the first sentence
+    expect(within(await colors()).getByRole("radio", { name: "Grape" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Hang it in the gallery" })).toBeEnabled();
+    await finish(outcome);
+
+    noGallery();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(await colors()).toBeInTheDocument();
   });
 });
