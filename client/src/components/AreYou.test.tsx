@@ -377,3 +377,70 @@ describe("Are you ...?", () => {
     expect(screen.queryByRole("heading", { name: /Are you/ })).not.toBeInTheDocument();
   });
 });
+
+// Two people signed in from two tabs of one browser share its one login.
+// Ada's tab is open on About; Ben (or a grown-up) has signed in in the other.
+describe("a page whose student isn't the one signed in any more", () => {
+  const ada = { id: "111", firstName: "Ada", lastName: "Lovelace", isAdmin: false, role: "googleStudent" as const };
+  const ben = { ...ada, id: "222", firstName: "Ben", lastName: "Hale" };
+  const bens = { ...sentence, _id: "b1", show: "Ben's own words." };
+
+  const goToMySentences = async (now: { id: string }, login: Outcome, asking: object = ada) => {
+    const asked: string[] = [];
+    const view = renderWithApp(<NavbarComp />, {
+      route: "/about",
+      state: {
+        user: asking,
+        usersentences: [],
+        tellsentences: tells,
+        session: { checked: true, featuresAnswered: true, letIn: (asking as { id: string }).id },
+        features: { senseHighlights: false, senseCoach: false, classCodes: true },
+      },
+      respond: (config) => {
+        const pageOf = config.headers.get("X-Page-Of");
+        asked.push(`${config.method} ${config.url}`);
+        if (config.url === "/Login") return login;
+        if (config.url !== "/MyPage") return { status: 200, data: [] };
+        // As the server answers: only the list of whoever is signed in
+        if (pageOf && pageOf !== now.id) return { status: 403, data: { message: "no", wrongWriter: true } };
+        return { status: 200, data: [bens] };
+      },
+    });
+    await userEvent.click((await screen.findAllByRole("link", { name: "My sentences" }))[0]);
+    return { ...view, asked };
+  };
+
+  it.each([
+    ["a Google student's", ada],
+    ["a kid's", { ...ada, id: "kid-ada", role: "kid" as const }],
+  ])("%s asks 'Are you Ben?', even seconds after Ben signed in, and shows nothing of Ben's first", async (_, asking) => {
+    const { asked, store } = await goToMySentences(ben, { status: 200, data: { ...ben, loginAge: 5 } }, asking);
+
+    expect(await question("Ben")).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain("Ben's own words");
+    expect(asked.filter((each) => each === "get /MyPage")).toHaveLength(1);
+    expect(asked.filter((each) => each === "get /Login")).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "I'm Ben" }));
+    expect(await screen.findByText(/Ben's own words/)).toBeInTheDocument();
+    expect(store.getState().user.id).toBe(ben.id);
+  });
+
+  it.each([
+    ["a teacher", { ...ben, isAdmin: true }],
+    ["a grown-up", { id: "222", email: "g@example.com", isAdmin: false, role: "grownUp" }],
+  ])("becomes %s's page without asking, as any page does", async (_, grown) => {
+    const { store } = await goToMySentences(grown, { status: 200, data: { ...grown, loginAge: 5 } });
+
+    await waitFor(() => expect(store.getState().user.id).toBe("222"));
+    expect(screen.queryByRole("heading", { name: /Are you/ })).not.toBeInTheDocument();
+  });
+
+  it("offers Try again if the server can't say who is signed in", async () => {
+    const { asked } = await goToMySentences(ben, 500);
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(asked.filter((each) => each === "get /Login")).toHaveLength(1);
+    expect(document.body.innerHTML).not.toContain("Ben's own words");
+  });
+});

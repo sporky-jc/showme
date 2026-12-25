@@ -33,6 +33,31 @@ describe("getUserSentences", () => {
   });
 });
 
+// index.html may have asked for the list before the app's code was here: a
+// refusal it got counts just the same
+it("a refused early request asks who is signed in, without asking for the list again", async () => {
+  const refused = { message: "Someone else is signed in here now.", wrongWriter: true };
+  window.earlyRequests = { "/MyPage": Promise.resolve(new Response(JSON.stringify(refused), { status: 403 })) };
+  window.earlyRequestsFor = { "/MyPage": "ada-1" };
+  const before = API.defaults.adapter;
+  const asked: (string | undefined)[] = [];
+  API.defaults.adapter = fakeNetwork((config) => {
+    asked.push(config.url);
+    return { status: 200, data: { id: "ben-1", firstName: "Ben", isAdmin: false, loginAge: 5 } };
+  });
+  const store = configureStore({
+    reducer: reducers,
+    preloadedState: { user: { id: "ada-1", firstName: "Ada", isAdmin: false } },
+  });
+
+  expect(await store.dispatch(getUserSentences())).toBe(false);
+
+  expect(asked).toEqual(["/Login"]);
+  expect(store.getState().user.id).toBe("ben-1");
+  expect(store.getState().session.letIn).not.toBe("ben-1");
+  API.defaults.adapter = before;
+});
+
 // A save whose answer comes late: it goes in the list on the screen only if
 // its student is still the one there
 describe("a late save", () => {
@@ -95,6 +120,20 @@ describe("a late save", () => {
     const store = start((config) => (config.method === "post" ? 409 : { status: 200, data: [adas] }));
     expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "already-sent", sentence: adas });
     expect(store.getState().usersentences).toEqual([adas]);
+  });
+
+  // Someone signed in from another tab between the two requests: the page
+  // mustn't turn into theirs, or the student's words would be gone
+  it("a day already sent stays the student's page when someone else is signed in by then", async () => {
+    const asked: string[] = [];
+    const store = start((config) => {
+      asked.push(`${config.method} ${config.url} ${config.headers.get("X-Page-Of") ?? ""}`.trim());
+      if (config.method === "post") return 409;
+      return { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
+    });
+    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "already-sent" });
+    expect(asked).toEqual(["post /MyPage", "get /MyPage ada-1"]);
+    expect(store.getState().user).toEqual(ada);
   });
 
   it.each(["post", "get"])("a day already sent shows the next student nothing (they came during the %s)", async (when) => {

@@ -1,4 +1,5 @@
 import axios, { AxiosError } from "axios";
+import type { AxiosRequestConfig } from "axios";
 import type {
   DeviceKids,
   Family,
@@ -106,8 +107,11 @@ export const numberSignIn = (number: string, code?: string) =>
 // (with how old the login is: see gate.ts)
 export const fetchUser = () => API.get<UserInfo>("/Login");
 
+// Whose page is asking: if someone else has signed in since, in another tab,
+// the server refuses (403 `wrongWriter`) rather than send their sentences
+const pageOf = (student: string) => (student ? { headers: { "X-Page-Of": student } } : undefined);
 // retrieve/create/update user sentences on mypage
-export const fetchUserSentences = () => API.get<OwnSentence[]>("/MyPage");
+export const fetchUserSentences = (student: string) => API.get<OwnSentence[]>("/MyPage", pageOf(student));
 // The same, when a student's page first loads: index.html may have asked
 // already (see earlyOrAsk and earlyStart.ts). It is used only for the
 // student whose login started it, so another student who signs in later on
@@ -116,7 +120,7 @@ export const fetchOwnSentencesAtStart = (student: string) => {
   const askedFor = window.earlyRequestsFor?.["/MyPage"];
   if (askedFor !== undefined) delete window.earlyRequestsFor?.["/MyPage"];
   if (askedFor !== student) takeEarlyRequest("/MyPage");
-  return earlyOrAsk<OwnSentence[]>("/MyPage");
+  return earlyOrAsk<OwnSentence[]>("/MyPage", pageOf(student));
 };
 // And when the student signs out, one no page used is thrown away, so it
 // doesn't stay on the page for whoever comes next. (A fresh page has nobody
@@ -291,19 +295,20 @@ const takeEarlyRequest = (path: string) => {
 // as if axios had asked, so a failure (a server error, an old login) is
 // reported and handled just as usual, without asking a second time. Only
 // when there was no answer at all (e.g. offline) is the server asked again.
-async function earlyOrAsk<T>(path: string): Promise<{ data: T }> {
+async function earlyOrAsk<T>(path: string, options?: AxiosRequestConfig): Promise<{ data: T }> {
   const early = takeEarlyRequest(path);
-  if (!early) return API.get<T>(path);
+  if (!early) return API.get<T>(path, options);
   let got: Response;
   let body: string;
   try {
     got = await early;
     body = await got.text();
   } catch {
-    return API.get<T>(path);
+    return API.get<T>(path, options);
   }
   let used = false;
   return API.get<T>(path, {
+    ...options,
     adapter: (config) => {
       // If anything sends this request again, really ask
       if (used) return axios.getAdapter(API.defaults.adapter, config)(config);

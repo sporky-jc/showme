@@ -100,6 +100,20 @@ describe("fetchOwnSentencesAtStart", () => {
     expect(adapter).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["when index.html didn't ask", () => {}],
+    ["when index.html's got no answer", () => startedFor("kid-1", Promise.reject(new Error("offline")))],
+    ["when index.html's was for another kid", () => startedFor("kid-2", Promise.resolve(answer(200, mine)))],
+  ])("says whose page is asking, %s", async (_, begin) => {
+    begin();
+    const adapter = network(() => ({ status: 200, data: [] }));
+
+    await fetchOwnSentencesAtStart("kid-1");
+
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(adapter.mock.calls[0][0].headers.get("X-Page-Of")).toBe("kid-1");
+  });
+
   it("never uses one asked for another kid, and throws it away", async () => {
     startedFor("kid-1", Promise.resolve(answer(200, mine)));
     const adapter = network(() => ({ status: 200, data: [] }));
@@ -158,7 +172,7 @@ describe("fetchOwnSentencesAtStart", () => {
     startedFor("kid-1", Promise.resolve(answer(200, mine)));
     const adapter = network(() => ({ status: 200, data: [] }));
 
-    const { data } = await fetchUserSentences();
+    const { data } = await fetchUserSentences("kid-1");
 
     expect(data).toEqual([]);
     expect(adapter).toHaveBeenCalledTimes(1);
