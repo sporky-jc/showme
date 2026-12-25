@@ -583,7 +583,7 @@ describe("a number for a paused family", () => {
     const find = Profile.find.bind(Profile);
     const spy = vi
       .spyOn(Profile, "find")
-      .mockImplementationOnce((...args: Parameters<typeof Profile.find>) => find(...args))
+      .mockImplementationOnce((...args: Parameters<typeof Profile.find>) => find(...args) as never)
       .mockImplementationOnce((...args: Parameters<typeof Profile.find>) => {
         const found = find(...args).lean();
         const then = (resolve: (value: unknown) => void, reject: (reason: unknown) => void) =>
