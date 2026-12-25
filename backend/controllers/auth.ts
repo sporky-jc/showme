@@ -57,6 +57,11 @@ export const startSession = (
 export const looksDeletable = (who: { id?: string; role?: string | null; email?: string | null; isAdmin?: boolean | null }) =>
   who.role === "googleStudent" && who.isAdmin !== true && (isTestAccount(who.id) || !isOwnerEmail(who.email ?? undefined));
 
+// What a new Google account's login tokens start from: the time, not 0. The
+// same person may have had an account that was deleted within the hour, and
+// a token from then must not match the new one.
+const firstTokenVersion = () => Math.floor(Date.now() / 1000);
+
 // A profile as its own user may be sent it: a grown-up's email is in no
 // answer at all. It is kept only so the owner can reach a parent. When the
 // account is to be deleted goes only to a student it is for (a grown-up
@@ -162,7 +167,7 @@ export const googleAuth = async (req: Request, res: Response) => {
       }
       // Their Google account id and email, and no name
       try {
-        user = await Profile.create({ id: sub, email, role: "grownUp" });
+        user = await Profile.create({ id: sub, email, role: "grownUp", tokenVersion: firstTokenVersion() });
       } catch (error) {
         // The account wasn't made here: its place goes back
         // (if that fails, the place stays taken until midnight, and the
@@ -193,6 +198,7 @@ export const googleAuth = async (req: Request, res: Response) => {
           firstName: fName,
           lastName: lName,
           email,
+          tokenVersion: firstTokenVersion(),
         }).save();
       } catch (error) {
         // Two first sign-ins at once: the other one saved the profile, and

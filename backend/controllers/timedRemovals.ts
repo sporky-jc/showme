@@ -1,3 +1,4 @@
+import type { Types } from "mongoose";
 import { carryOutAccount, claimDueAccount } from "./deleteAccount.js";
 import { carryOutStudent, claimDueStudent, heldStudents } from "./deleteStudent.js";
 import { carryOutKid, claimDueKid, finishRemovals, sweepStandIn } from "./removeKid.js";
@@ -81,10 +82,11 @@ export const runRemovals = async (budgetMs = REMOVALS_BUDGET_MS, clock = () => n
     if (none) break;
   }
   // The same for students who sign in with Google, one step a run each
+  const seen: Types.ObjectId[] = [];
   for (let n = 0; n < MOST_ACCOUNTS && !timeIsUp(); n++) {
     let none = false;
     await part(async () => {
-      const { account, refused } = await claimDueStudent(clock());
+      const { account, refused } = await claimDueStudent(clock(), { seen, stop: timeIsUp });
       counts.refused += refused;
       if (!account) return void (none = true);
       const outcome = await carryOutStudent(account, clock());

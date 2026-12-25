@@ -111,12 +111,15 @@ export const heldStudents = async (due: Date, now: Date) => {
 // deleted this way (they became a teacher, say) every mark is cleared and
 // nothing else changes ("refused" counts those). Taking it up ends the
 // student's sign-ins in the same write.
-export const claimDueStudent = async (now = new Date()): Promise<{ account: Student | null; refused: number }> => {
+//
+// For the timed step: `seen` is the same list for a whole run, so nobody is
+// looked at twice in it, and `stop` is asked before each one.
+type Claiming = { seen?: Types.ObjectId[]; stop?: () => boolean };
+export const claimDueStudent = async (now = new Date(), { seen = [], stop }: Claiming = {}): Promise<{ account: Student | null; refused: number }> => {
   const free = { $or: [{ deletingSince: { $exists: false } }, { deletingSince: { $lt: new Date(now.getTime() - DELETION_CLAIM_MS) } }] };
   let refused = 0;
-  // Nobody is looked at twice in one call, so it always ends
-  const seen: Types.ObjectId[] = [];
   for (;;) {
+    if (stop?.()) return { account: null, refused };
     const due = await Profile.findOne(
       { _id: { $nin: seen }, role: "googleStudent", deleteAt: { $lte: now }, ...free },
       { ...WHO, deleteAt: 1, deletingSince: 1 }
@@ -131,7 +134,9 @@ export const claimDueStudent = async (now = new Date()): Promise<{ account: Stud
     if (await isHeld(due, now)) continue;
     const was = await Profile.findOneAndUpdate(
       { _id: due._id, role: "googleStudent", isAdmin: { $ne: true }, deleteAt: { $lte: now }, ...free },
-      { $set: { deletingSince: now }, $inc: { tokenVersion: 1 } },
+      // (The date moves to now the first time, so a wait for a sentence
+      // isn't counted as this being late)
+      { $set: { deletingSince: now, ...(due.deletingSince ? {} : { deleteAt: now }) }, $inc: { tokenVersion: 1 } },
       { returnDocument: "before", projection: { id: 1, deletingSince: 1 } }
     ).lean();
     // (Another run took it, or they pressed "Keep": look for the next one)
@@ -161,7 +166,11 @@ export const carryOutStudent = async (account: Student, now = new Date()): Promi
   if (account.first) return "waiting";
 
   await clearSentences(account, {
-    note: async (sentences) => void (await Profile.updateOne(mine, { $addToSet: { deleteNotes: { $each: sentences } } })),
+    note: async (sentences) => {
+      const noted = await Profile.updateOne(mine, { $addToSet: { deleteNotes: { $each: sentences } } });
+      // Not this run's any more: nothing goes that isn't written down
+      if (noted.matchedCount === 0) throw new Error("A newer run has taken this deletion up");
+    },
     keep: "waiting",
   });
   // (Read after the clean-up, which may have added to them)

@@ -12,7 +12,7 @@ import Class from "../models/class.js";
 import DeletedAccount from "../models/deletedAccount.js";
 import { HostedUsage, kidHash } from "../models/hostedUsage.js";
 import Profile from "../models/profile.js";
-import { REMOVED_KID_ID } from "../models/removedKid.js";
+import { REMOVED_KID_ID, removedKid } from "../models/removedKid.js";
 import { ReviewDecision } from "../models/reviewDecisions.js";
 import { hashShow, ReviewLine } from "../models/reviewLine.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
@@ -85,6 +85,7 @@ describe("who can press Delete my account and Keep", () => {
       await Profile.create({ id: "kid-11111111-1111-1111-1111-111111111111", firstName: "Brave Otter", role: "kid", classId: family._id }),
       await createUser({ id: "google-parent", email: "p@example.com", role: "grownUp" }),
       await createAdmin({ id: "google-teacher", email: "t@example.com" }),
+      await removedKid(),
       await createUser({ id: "google-owner", email: OWNER }),
     ];
     const homes = await createUser({ id: "google-homes", email: "h@example.com" });
@@ -102,7 +103,7 @@ describe("who can press Delete my account and Keep", () => {
         expect(res.body.message).toBe(CANT_BE_DELETED);
       }
       // (The owner's own Keep would only take off a date they can't have)
-      for (const who of refused.slice(0, 3)) expect((await as(who).post("/MyAccount/keep")).status).toBe(403);
+      for (const who of refused.slice(0, 4)) expect((await as(who).post("/MyAccount/keep")).status).toBe(403);
     }
     expect(await Profile.countDocuments({ deleteAt: { $exists: true } })).toBe(0);
     expect((await as(student).post("/MyAccount/delete")).status).toBe(200);
@@ -273,6 +274,76 @@ describe("carrying it out", () => {
     for (const text of [student.id, String(student._id), String(approved._id), "mia approved words"]) expect(await holding(text)).toEqual([]);
   });
 
+  it.each([
+    ["the note of the ids", "deleteNotes"],
+    ["the first clean-up's mark", "deleteCleanedAt"],
+  ])("a stop at %s is finished by a later run", async (_where, field) => {
+    const student = await mia({ deleteAt: DUE });
+    await createSentence(student, { show: "mia approved words", approved: true });
+    await run(at(0));
+    const updateOne = Profile.updateOne.bind(Profile);
+    let once = false;
+    vi.spyOn(Profile, "updateOne").mockImplementation(((...args: Parameters<typeof updateOne>) => {
+      if (!once && JSON.stringify(args[1]).includes(field)) {
+        once = true;
+        throw new Error("stop");
+      }
+      return updateOne(...args);
+    }) as never);
+    expect((await run(at(5))).faults).toBe(1);
+    // Nothing goes before it is written down
+    expect(await Sentence.countDocuments({ GID: student.id })).toBe(field === "deleteNotes" ? 1 : 0);
+    expect((await run(at(10))).waiting).toBe(1);
+    expect((await run(at(15))).accounts).toBe(1);
+    expect(await holding(student.id)).toEqual([]);
+  });
+
+  it("a stop at the move to Removed kid is finished by a later run, and the sentence is kept", async () => {
+    const student = await mia({ deleteAt: DUE });
+    await run(at(0));
+    const late = await createSentence(student, { show: "late waiting words" });
+    vi.spyOn(Sentence.collection, "updateOne").mockImplementationOnce((() => {
+      throw new Error("stop");
+    }) as never);
+    expect((await run(at(5))).faults).toBe(1);
+    expect((await Sentence.findById(late._id))?.GID).toBe(student.id);
+    expect((await run(at(10))).waiting).toBe(1);
+    expect((await run(at(15))).accounts).toBe(1);
+    expect((await Sentence.findById(late._id))?.GID).toBe(REMOVED_KID_ID);
+  });
+
+  it("a run whose claim was lost deletes nothing it can't write down", async () => {
+    const student = await mia({ deleteAt: DUE });
+    await createSentence(student, { show: "mia approved words", approved: true });
+    const { account } = await claimDueStudent(NOW);
+    const find = Sentence.find.bind(Sentence);
+    vi.spyOn(Sentence, "find").mockImplementationOnce(((...args: Parameters<typeof find>) => ({
+      lean: async () => {
+        await claimDueStudent(at(5)());
+        return find(...args).lean();
+      },
+    })) as never);
+    await expect(carryOutStudent({ ...account!, first: false }, NOW)).rejects.toThrow("newer run");
+    expect(await Sentence.countDocuments({ GID: student.id })).toBe(1);
+  });
+
+  it("a login from before the deletion doesn't work on the account they make afterwards", async () => {
+    verifyIdToken.mockResolvedValue({ getPayload: () => ({ sub: "google-mia", email: "mia@example.com", given_name: "Mia" }) });
+    const signIn = async () => (await request(app).post("/auth").send({ token: "t" })).get("Set-Cookie")!.find((c) => c.startsWith("session="))!.split(";")[0];
+    const works = async (cookie: string) => (await request(app).get("/Login").set("Cookie", cookie)).status;
+    // One account from before this rule (it starts from 0), one from after
+    const student = await mia();
+    const before = await signIn();
+    expect(await works(before)).toBe(200);
+    await Profile.deleteOne({ _id: student._id });
+    const second = await signIn();
+    expect([await works(before), await works(second)]).toEqual([401, 200]);
+    await Profile.deleteOne({ id: "google-mia" });
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 10 * MINUTE);
+    const third = await signIn();
+    expect([await works(second), await works(third)]).toEqual([401, 200]);
+  });
+
   it("a stop right after the ids are noted still finds a record that lands later", async () => {
     const student = await mia({ deleteAt: DUE });
     const approved = await createSentence(student, { show: "mia approved words", approved: true });
@@ -318,11 +389,42 @@ describe("carrying it out", () => {
     // (A teacher is nobody's to delete here: every mark goes)
     const now = await stored(student);
     for (const field of ["deleteAt", "deletingSince", "deleteNotes", "deleteCleanedAt"]) expect(Object.keys(now)).not.toContain(field);
+
+    await Profile.updateOne({ _id: student._id }, { $set: { isAdmin: false, deleteAt: at(12)() } });
+    const again = await createSentence(student, { title: "day2", show: "newer words", approved: true });
+    expect((await run(at(15))).waiting).toBe(1);
+    expect(await Sentence.findById(again._id)).not.toBeNull();
+    expect((await run(at(20))).waiting).toBe(1);
+    expect((await run(at(25))).accounts).toBe(1);
   });
 
-  it("a teacher's flag added during the 7 days clears the date before anything is taken up", async () => {
+  it("the timed step never takes up a kid, a grown-up, the stand-in or a student who owns a family", async () => {
+    const date = { deleteAt: DUE };
+    const homes = await createUser({ id: "google-homes", email: "h@example.com", ...date });
+    await Class.create({ code: "BCDF2343", owner: homes._id, main: true, kidCount: 0 });
+    await createUser({ id: "google-parent", email: "p@example.com", role: "grownUp", ...date });
+    await Profile.create({ id: "kid-11111111-1111-1111-1111-111111111111", firstName: "Brave Otter", role: "kid", classId: new Types.ObjectId(), ...date });
+    await Profile.updateOne({ _id: (await removedKid())._id }, { $set: date });
+    expect(await claimDueStudent(NOW)).toEqual({ account: null, refused: 1 });
+    expect(await Profile.countDocuments({ deletingSince: { $exists: true } })).toBe(0);
+    expect(await Profile.countDocuments()).toBe(4);
+  });
+
+  it("looks at each account once a run, however many are held", async () => {
+    for (const n of [1, 2, 3, 4]) await createSentence(await mia({ id: `google-held-${n}`, email: `h${n}@example.com`, deleteAt: DUE }), { show: "waiting" });
+    for (const n of [1, 2]) await mia({ id: `google-ready-${n}`, email: `r${n}@example.com`, deleteAt: DUE });
+    const looks = vi.spyOn(Class, "exists");
+    expect((await run(at(0))).waiting).toBe(2);
+    // One each when it's looked at, and one more for each that is carried out
+    expect(looks.mock.calls.length).toBe(6 + 2);
+  });
+
+  it.each([
+    ["a teacher's flag", { isAdmin: true }],
+    ["the owner's email", { email: OWNER }],
+  ])("%s added during the 7 days clears the date before anything is taken up", async (_what, change) => {
     const student = await mia({ deleteAt: DUE });
-    await Profile.updateOne({ _id: student._id }, { $set: { email: OWNER } });
+    await Profile.updateOne({ _id: student._id }, { $set: change });
     expect(await run(at(0))).toEqual({ ...NOTHING, refused: 1 });
     expect((await stored(student)).deleteAt).toBeUndefined();
     expect((await stored(student)).tokenVersion).toBe(student.tokenVersion);
@@ -350,7 +452,10 @@ describe("a sentence that is still waiting", () => {
     expect((await Sentence.findById(waiting._id))?.GID).toBe(student.id);
 
     await Sentence.updateOne({ _id: waiting._id }, { $set: { approved: true } });
-    expect((await run(daysOn(29))).waiting).toBe(1);
+    // Nor while its steps go on, minutes apart
+    const from = (minutes: number) => () => new Date(daysOn(29)().getTime() + minutes * MINUTE);
+    for (const minutes of [0, 5]) expect(await run(from(minutes))).toEqual({ ...NOTHING, waiting: 1 });
+    expect(await run(from(10))).toEqual({ ...NOTHING, accounts: 1 });
   });
 
   it("holds nobody else: the next student's still goes", async () => {

@@ -232,6 +232,10 @@ export const finishRemovals = async (now = new Date(), { stop, onFault }: OneByO
         if (await Profile.exists({ _id: entry.profile })) continue;
         const kid = { _id: entry.profile, id: entry.id, classId: family._id };
         await clearKid(kid);
+        // One that changed as it was read is left for the next sweep, so the
+        // kid stays on the list: once off it, nothing would clear it, and a
+        // page that shows a sentence needs its author
+        if (await Sentence.exists({ $or: [{ GID: kid.id }, { author: kid._id }] })) continue;
         // Read again: the sweep above may have added to it
         const listed = await Class.findOne({ _id: family._id }, { toFinish: 1 }).lean();
         await forgetReviewOfGone(listed?.toFinish?.find((e) => e.id === entry.id)?.sentences ?? []);
