@@ -42,9 +42,11 @@ afterEach(() => {
 });
 
 // Ada's Write page, with `now` the one signed in on the server
-const open = ({ route = "/write", now = ada }: { route?: string; now?: typeof ada } = {}) => {
+// (`hold`: a refusal waits for it)
+const open = ({ route = "/write", now = ada, hold }: { route?: string; now?: typeof ada; hold?: Promise<void> } = {}) => {
   const server = { now, lists: { [ada.id]: [adas], [ben.id]: [] } as Record<string, OwnSentence[]> };
   const saves: { from?: string; title: string; show: string; method?: string }[] = [];
+  const down = { yes: false }; // the server can't be reached
   const wrong = { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
   const view = renderWithApp(<NavbarComp />, {
     route,
@@ -66,14 +68,15 @@ const open = ({ route = "/write", now = ada }: { route?: string; now?: typeof ad
       if (config.method === "get") {
         return config.headers.get("X-Page-Of") === server.now.id ? { status: 200, data: server.lists[server.now.id] } : wrong;
       }
+      if (down.yes) return "offline";
       const body = JSON.parse(String(config.data));
-      if (body.from !== server.now.id) return wrong;
+      if (body.from !== server.now.id) return hold ? hold.then(() => wrong) : wrong;
       saves.push({ ...body, method: config.method });
       return { status: 201, data: { ...adas, _id: "new", title: body.title, show: body.show } };
     },
   });
   rule = setupInterceptors(view.store);
-  return { ...view, server, saves };
+  return { ...view, server, saves, down };
 };
 const box = () => screen.findByLabelText("Now show it");
 const ask = () => screen.queryByRole("button", { name: "Ask Scribbles" });
@@ -132,6 +135,56 @@ describe("a sentence refused because someone else signed in", () => {
     expect(view.saves).toEqual([expect.objectContaining({ ...sent, from: ada.id, show: WORDS })]);
   });
 
+  // Google's button is in a frame: the keyboard goes into it from the page
+  it("gives Ask Scribbles the keyboard after Google's own frame had it", async () => {
+    google.renderButton.mockImplementation((place: HTMLElement) => {
+      const frame = document.createElement("iframe");
+      frame.tabIndex = 0;
+      place.replaceChildren(frame);
+    });
+    await refusedFor(open());
+    await userEvent.keyboard("{Enter}");
+    const frame = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(".paper-signin iframe");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    // As in a browser: the page sees the keyboard leave, and nothing arrive
+    await act(async () => {
+      frame.addEventListener("focusin", (event) => event.stopPropagation());
+      frame.focus();
+      await new Promise((later) => setTimeout(later));
+    });
+    expect(frame).toHaveFocus();
+    await googleSignsIn("ada");
+
+    await waitFor(() => expect(ask()).toHaveFocus());
+  });
+
+  it("goes to the box instead when it was emptied meanwhile", async () => {
+    await refusedFor(open());
+    await userEvent.clear(await box());
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ada");
+
+    await waitFor(async () => expect(await box()).toHaveFocus());
+    expect(screen.getByText("You're signed in!")).toBeInTheDocument();
+  });
+
+  it("leaves the keyboard with a student who is typing, and tells a screen reader", async () => {
+    let answer!: () => void;
+    const view = open({ hold: new Promise((resolve) => (answer = resolve)) });
+    await userEvent.type(await box(), WORDS);
+    view.server.now = ben;
+    await userEvent.click(ask()!);
+    await userEvent.type(await box(), " Then");
+    answer();
+    await screen.findByText("Someone else is using Show ME here now.");
+
+    expect(await box()).toHaveFocus();
+    expect(document.getElementById("show-said")).toHaveTextContent("Your sentence wasn't sent.");
+  });
+
   it("goes back to Sign in when the pop-up is closed", async () => {
     await refusedFor(open());
     await userEvent.keyboard("{Enter}");
@@ -151,6 +204,19 @@ describe("a sentence refused because someone else signed in", () => {
     expect(await box()).toHaveValue("");
     expect(document.body.innerHTML).not.toContain("tin roof");
     expect(screen.queryByText(/You're signed in!/)).not.toBeInTheDocument();
+  });
+
+  it("says only what went wrong when the next press fails another way", async () => {
+    const view = open();
+    await refusedFor(view);
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ada");
+    view.down.yes = true;
+    await userEvent.click(ask()!);
+
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/You're signed in!/)).not.toBeInTheDocument();
+    expect(await box()).toHaveValue(WORDS);
   });
 
   it("asks again if someone else is signed in once more", async () => {

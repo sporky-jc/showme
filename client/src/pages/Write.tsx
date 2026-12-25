@@ -177,18 +177,21 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const openLogin = useOpenLogin();
   // A Google student whose sentence was refused because someone else signed
   // in since: "Sign in" takes the place of "Ask Scribbles". It holds the
-  // student as the page had them then. The server's answer after a sign-in
-  // puts a fresh one there, so a new one means they're back (anyone else
-  // gets a page of their own: see Write below).
-  const [askedToSignIn, setAskedToSignIn] = useState<typeof user | null>(null);
-  const signInAgain = askedToSignIn === user;
+  // student as the page had them then (`was`). The server's answer after a
+  // sign-in puts a fresh one there, so a new one means they're back (anyone
+  // else gets a page of their own: see Write below). `busy`: they were
+  // already on something else, such as typing in the box.
+  const [askedToSignIn, setAskedToSignIn] = useState<{ was: typeof user; busy: boolean } | null>(null);
+  const signInAgain = askedToSignIn?.was === user;
+  const busyElsewhere = signInAgain && askedToSignIn.busy;
   const backIn = askedToSignIn !== null && !signInAgain;
   const signInButton = useRef<HTMLButtonElement>(null);
   // "Ask Scribbles" had the keyboard, and it's gone: "Sign in" gets it (not
-  // from someone typing in the box, whose next space would press it)
+  // from someone typing in the box, whose next space would press it: a
+  // screen reader is told instead, see "show-said")
   useEffect(() => {
-    if (signInAgain && document.activeElement !== showBox.current) signInButton.current?.focus();
-  }, [signInAgain]);
+    if (signInAgain && !busyElsewhere) signInButton.current?.focus();
+  }, [signInAgain, busyElsewhere]);
   const isKid = user.role === "kid" && typeof user.id === "string";
   // Whether this is the kid's family's own device: it knows them, and their
   // notebook isn't kept private. Only there are their unsaved words kept
@@ -429,7 +432,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
     setAskedToSignIn(null);
     setUnsent(result.kind === "saved" ? null : text);
     if (result.kind === "sign-in-needed") {
-      setAskedToSignIn(user);
+      const on = document.activeElement;
+      setAskedToSignIn({ was: user, busy: !!on && on !== document.body && !on.matches(".paper-write__send") });
       return;
     }
     if (result.kind === "words-needed") {
@@ -581,6 +585,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
             )}
             <p id="show-said" className="visually-hidden" role="status">
               {leftWords === "kept" ? "These words stay." : leftWords === "saved" ? "Your saved sentence is in the box." : ""}
+              {busyElsewhere && "Your sentence wasn't sent. Someone else is using Show ME here now. Sign in again to send it."}
             </p>
             <label className="paper-write__label" htmlFor="show-sentence">
               Now show it
@@ -594,6 +599,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
               placeholder="Don't just tell me, instead SHOW ME!"
               aria-describedby={openedOnLeftWords ? "show-left show-count" : "show-count"}
               maxLength={MAX_LENGTH}
+              data-after-sign-in={(backIn && text.trim() === "") || undefined}
               onChange={(event) => {
                 setTyped(event.target.value);
                 setLeftWords(null);
@@ -619,7 +625,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
           <div className={backIn ? "paper-write__foot paper-write__foot--back" : "paper-write__foot"}>
             {signInAgain ? (
               <div className="paper-write__words">
-                <div id="write-sign-in" className="paper-write__sign-in" role="status">
+                <div id="write-sign-in" className="paper-write__sign-in">
                   <p className="paper-write__words-title">Someone else is using Show ME here now.</p>{" "}
                   <p>Your words are safe. Keep this page open and sign in again. Then you can send them.</p>
                 </div>
@@ -639,15 +645,16 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 className="paper-btn paper-btn--action paper-write__send"
                 disabled={saving || text.trim() === ""}
                 aria-describedby={backIn ? "write-back-in" : undefined}
-                // Where the keyboard goes as the pop-up closes (NavbarComp)
-                data-after-sign-in={backIn || undefined}
+                // Where the keyboard goes as the pop-up closes (NavbarComp):
+                // here, or to the box if it's empty
+                data-after-sign-in={(backIn && text.trim() !== "") || undefined}
               >
                 {saving ? "Sending…" : "Ask Scribbles"}
               </button>
             )}
             {backIn && (
               <p id="write-back-in" className="paper-write__words-title">
-                You&apos;re signed in! Press Ask Scribbles to send your sentence.
+                You&apos;re signed in!{text.trim() !== "" && " Press Ask Scribbles to send your sentence."}
               </p>
             )}
             {problem && (
