@@ -60,7 +60,7 @@ export const looksDeletable = (who: { id?: string; role?: string | null; email?:
 // What a new Google account's login tokens start from: the time, not 0. The
 // same person may have had an account that was deleted within the hour, and
 // a token from then must not match the new one.
-export const firstTokenVersion = () => Math.floor(Date.now() / 1000);
+const firstTokenVersion = () => Math.floor(Date.now() / 1000);
 
 // A profile as its own user may be sent it: a grown-up's email is in no
 // answer at all. It is kept only so the owner can reach a parent. When the

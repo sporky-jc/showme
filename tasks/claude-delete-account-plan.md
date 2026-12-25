@@ -155,7 +155,7 @@ Defaults. A low "scan changes" on PR 1 (`backend/controllers`).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| C2 (PR 1) | Same agent, the fixes only | 0 / 3 / 0 | All fixed ones hold. One nit taken (a re-made test account starts its logins afresh too). Two left: the late count asks about each held account once, and a rare stop in a kid's removal mends itself on a later run. |
+| C2 (PR 1) | Same agent, the fixes only | 0 / 3 / 0 | All fixed ones hold. Three nits left: a re-made test account's logins start from 0 again (staging only; older tests count on it), the late count asks about each held account once, and a rare stop in a kid's removal mends itself on a later run. |
 | Scan (PR 1) | Claude Security, "scan changes" at low | 0 / 1 / 0 (one low finding) | Fixed: a new Google account's logins start from their own number, so a login from before a deletion never matches. |
 | C1 (PR 1) | Fresh agent, high | 1 / 5 / 0 | The important one fixed, with a test: a family's last sweep keeps a kid on its list while a sentence of theirs is left. Four nits fixed (late warnings, held accounts looked at once a run, nothing deleted that isn't noted, more tests). One accepted: a sentence saved in the same moment as step 1, then decided and marked "Have a look" by Scribbles in the few minutes before step 2, is deleted unseen. |
 | A2 | Same agent, the fixes only | 4 / 3 / 0 | 7 of 8 fixed, 1 partly. All seven new ones taken: test accounts don't wait, words for the longer wait, very old sentences show on the Teacher page, "Have a look" waits too, marks cleared with the date, the 30 days never restart, families' rule unchanged. |
