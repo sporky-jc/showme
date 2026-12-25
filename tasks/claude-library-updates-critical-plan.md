@@ -41,11 +41,11 @@ needs its own scores.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every read, save and rule of the database works the same | All backend tests, against a real MongoDB, 8.3.16 and 8.2.6 | |
-| Fields marked `select: false` stay out of answers | The backend tests on what each page's answer holds | |
-| What Scribbles catches: `compromise` and the word lists stay the same | The diff of `package-lock.json` | |
-| The website sends and reads its requests the same way | All client tests; QA Wolf on the preview | |
-| No library is added that isn't needed, or that runs a script at install | The diff of both `package-lock.json` files | |
+| Every read, save and rule of the database works the same | All backend tests, against a real MongoDB, 8.3.16 and 8.2.6 | Yes |
+| Fields marked `select: false` stay out of answers | The backend tests on what each page's answer holds | Yes |
+| What Scribbles catches: `compromise` and the word lists stay the same | The diff of `package-lock.json` | Yes |
+| The website sends and reads its requests the same way | All client tests pass; QA Wolf on the website pull request's preview | In that pull request |
+| No library is added that isn't needed, or that runs a script at install | The diff of both `package-lock.json` files | Yes |
 
 ## Tools
 
@@ -56,6 +56,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A: the plan (fresh agent) | 0 important. 3 nits: the tests' MongoDB version, the small helpers and the website branch's plan weren't named | All three fixed |
+| 1 | C: both halves (fresh agent, medium) | None | Nothing to do |
 
 ## The owner's OKs
 
