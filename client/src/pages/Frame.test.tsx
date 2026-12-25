@@ -191,7 +191,13 @@ describe("Pick a frame", () => {
   it("has nothing to pick for a sentence that isn't in the gallery yet", async () => {
     const { picks } = renderFrame({ route: "/Frame/s2" });
 
-    expect(await screen.findByText(/isn't in the gallery yet/)).toBeInTheDocument();
+    // It may tell of being hurt: no promise of the gallery (see Write.tsx)
+    expect(
+      await screen.findByText(
+        "There's no frame to pick for this sentence right now. You can come back later and look in My sentences."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/in the gallery|approves/)).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Frame color" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to My sentences" })).toHaveAttribute("href", "/MySentences");
     expect(picks()).toHaveLength(0);
@@ -200,7 +206,7 @@ describe("Pick a frame", () => {
   it("or for a sentence that isn't theirs", async () => {
     renderFrame({ route: "/Frame/someone-else" });
 
-    expect(await screen.findByText(/isn't in the gallery yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/no frame to pick for this sentence/)).toBeInTheDocument();
   });
 
   it("asks a signed-out visitor to sign in", async () => {
