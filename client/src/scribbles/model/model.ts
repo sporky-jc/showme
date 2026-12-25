@@ -18,7 +18,7 @@ const FADE_AT = 3.4;
 const SETTLED = 5;
 // How much of him must show for the confetti and the stretch to start
 const HALF = 0.5;
-// Acts that start when he is first seen, and settle as soon as they end
+// Acts that start when he is first seen
 const SEEN = ['cheer', 'wake'];
 const waiting = (a: Act) => a.t0 === Infinity;
 const R = 0.5; // hexagon corner radius
@@ -497,9 +497,12 @@ export class Scribbles3D {
     this.arms.forEach((a, i) => {
       if (!a.shoulder || !a.elbow || !a.pose) return;
       const { side, pose } = a;
+      // An arm already up (happy) comes down to rest while a move raises it:
+      // on top of the raised pose it would swing on into his body
+      const base = P.aZ[i] ? pose.a + Math.min(0, IDLE.a - pose.a) * P.rest : pose.a;
       const lift = Math.min(Math.abs(P.aZ[i]) / 2.2, 1);
       const tgt: Record<string, number> = {
-        z: side * pose.a + P.aZ[i],
+        z: side * base + P.aZ[i],
         y: side * P.aX[i],
         x: -pose.f,
         e: pose.e + lift * 0.35,
@@ -723,13 +726,18 @@ export class Scribbles3D {
       tilt = s.mood === 'thinking' ? 0.12 : 0;
       s.gx = s.gy = 0;
     }
-    const P: Pose = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false };
-    const seen = s.acts.some((a) => SEEN.includes(a.name));
+    const P: Pose = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false, rest: 0, flat: 0 };
+    // (a move that ran out while he was away is over: not one he was making)
+    const moving = t - (this.armT ?? t) < 1 ? s.acts[0] : undefined;
     if (!still) applyActs(this, t, P);
     else { this.fx.stickers.children.forEach((m) => m.scale.setScalar(1)); if (s.st === 'sleep') { P.eyesShut = true; P.rz += 0.16; } }
-    // After the confetti or a stretch he eases straight to a stop, so it all
-    // stays within 5 s, his jump on the page before the confetti too (FADE_AT)
-    if (seen && !s.acts.length) s.wakeAt = t - FADE_AT;
+    // After a move he eases straight to a stop, so a move stays within 5 s,
+    // his jump on the page before the confetti too (FADE_AT). A mood that
+    // came up during the move still plays in full
+    if (moving && !s.acts.length) s.wakeAt = Math.max(t - FADE_AT, (s.moodAt ?? 0) > moving.t0 ? s.moodAt! : 0);
+    // A move with jumps of its own, or his tip on the floor, has no happy hop
+    hop *= 1 - P.flat;
+    sq *= 1 - P.flat;
     if (P.noSway) sway = 0;
     const turn = (Number(this.canvas.dataset.turn) || 0) * Math.PI / 180;
     this.rig.rotation.set(P.rx, sway + spin + turn + s.gx * 0.35 + P.ry, -tilt + P.rz);
@@ -745,7 +753,8 @@ export class Scribbles3D {
       eye.visible = !this.lids.visible;
       pupil.position.x = look[0] * 0.04;
       pupil.position.y = look[1] * 0.04;
-      const blink = !still && t >= s.blinkAt && t < s.blinkAt + 0.14;
+      // (not while he comes to a stop: he would stay with his eyes shut)
+      const blink = !still && this.live > 0.5 && t >= s.blinkAt && t < s.blinkAt + 0.14;
       eye.scale.set(P.eyeS, (blink || P.eyesShut ? 0.12 : 1) * P.eyeS, 1);
     });
     if (!still && this.dots.visible) this.dots.children.forEach((d, i) => { d.position.y = [2.72, 2.93, 3.16][i] + Math.sin(t * 3 + i) * 0.04 * this.live; });

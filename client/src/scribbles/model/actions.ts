@@ -7,6 +7,9 @@ import type { Scribbles3D } from './model';
 export type Pose = {
   px: number; py: number; pz: number; rx: number; ry: number; rz: number; sq: number;
   aZ: number[]; aX: number[]; eyeS: number; eyesShut: boolean; look: number[] | null; noSway: boolean;
+  // 0 to 1: how far a raised arm that this move lifts comes down to rest
+  // first, and how much of the happy hop is held back
+  rest: number; flat: number;
 };
 export type Act = { name: string; t0: number; dur: number; face?: boolean | 'done'; slap?: number };
 export type Fx = {
@@ -26,6 +29,8 @@ export const DUR: Record<string, number> = {
 };
 export const SENSE_COLORS: Record<string, number> = { see: 0xffc93c, hear: 0x7fd3ff, feel: 0xff9fb0, smell: 0x6fe0d3, taste: 0xffb36b };
 const PALETTE = [0xffc93c, 0x7fd3ff, 0xff9fb0, 0x6fe0d3, 0xffb36b, 0x7a5cff, 0xff6b5b];
+// Moves that raise an arm
+const LIFTS = ['hear', 'see', 'idea', 'plane', 'cheer', 'dance', 'highfive'];
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const bell = (k: number) => Math.sin(clamp(k) * Math.PI);
 const ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
@@ -170,7 +175,7 @@ export function buildFx(self: Scribbles3D) {
   root.add(fx.crumbs);
   // Scribble: the line he draws on the floor with his own tip
   const pts = [];
-  for (let i = 0; i <= 60; i++) { const x = 0.05 + (i / 60) * 1.15; pts.push(new THREE.Vector3(x, 0.02, 0.6 + Math.sin(x * 11) * 0.12)); }
+  for (let i = 0; i <= 60; i++) { const x = 0.15 + (i / 60) * 0.85; pts.push(new THREE.Vector3(x, 0.02, 0.6 + Math.sin(x * 11) * 0.12)); }
   fx.trailCurve = new THREE.CatmullRomCurve3(pts);
   fx.trail = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>(new THREE.TubeGeometry(fx.trailCurve, 120, 0.028, 8), phys({ color: 0x20304a, roughness: 0.4, transparent: true }));
   fx.trailCount = fx.trail.geometry.index!.count;
@@ -259,6 +264,7 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
     const k = (t - a.t0) / a.dur;
     if (k >= 1) { if (a.face) self.setFace(s.mood); return false; }
     const e = env(k);
+    if (LIFTS.includes(a.name)) P.rest = Math.max(P.rest, e);
     switch (a.name) {
       case 'smell': {
         P.py += 0.14 * bell(k); P.rz += 0.1 * bell(k); P.eyesShut = k > 0.3 && k < 0.75; P.look = [-0.6, 0.2];
@@ -328,7 +334,7 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
         const start = f.trailCurve.getPoint(0);
         P.px += k < 0.15 ? start.x * tin : k > 0.85 ? p.x * tout : p.x;
         P.pz += (k < 0.15 ? start.z * tin : k > 0.85 ? p.z * tout : p.z);
-        P.rz += 0.55 * lean; P.rx += 0.2 * lean; P.look = [0.5, -0.9]; P.noSway = true;
+        P.rz += 0.32 * lean; P.rx += 0.2 * lean; P.look = [0.5, -0.9]; P.noSway = true; P.flat = lean;
         f.trail.visible = true;
         f.trail.geometry.setDrawRange(0, Math.floor((f.trailCount / 3) * w) * 3);
         f.trail.material.opacity = k > 0.85 ? tout : 1;
@@ -347,7 +353,7 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
         break;
       }
       case 'cheer': {
-        P.py += Math.abs(Math.sin(k * Math.PI * 3)) * 0.4 * e; P.aZ[0] -= 2.5 * e; P.aZ[1] += 2.5 * e;
+        P.py += Math.abs(Math.sin(k * Math.PI * 3)) * 0.4 * e; P.aZ[0] -= 2.5 * e; P.aZ[1] += 2.5 * e; P.flat = e;
         f.confetti.visible = true;
         f.confetti.children.forEach((m) => {
           const u = m.userData;
@@ -400,7 +406,7 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
         if (!a.face) { self.setFace('thinking'); a.face = true; }
         if (k > 0.5 && a.face === true) { self.setFace(s.mood); a.face = 'done'; }
         const st = bell(Math.min(1, k * 2));
-        P.sq -= 0.13 * st; P.aZ[0] -= 2.6 * st; P.aZ[1] += 2.6 * st; P.eyesShut = k < 0.35;
+        P.rest = st; P.sq -= 0.13 * st; P.aZ[0] -= 2.6 * st; P.aZ[1] += 2.6 * st; P.eyesShut = k < 0.35;
         if (k > 0.5) { P.py += Math.abs(Math.sin((k - 0.5) * Math.PI * 4)) * 0.3; }
         break;
       }
