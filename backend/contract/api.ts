@@ -328,7 +328,15 @@ export const User = z.object({
   // it (older profiles: none), but a login saved by the website before it
   // existed has none, so it's optional to the website.
   seenRefreshers: z.array(z.enum(TECHNIQUES)).optional(),
+  // Only for a student who signs in with Google: this server has "Delete my
+  // account" for them (POST /MyAccount/delete), and, once pressed, when it is
+  // due. A server from before it sends neither, and the site shows no button.
+  canDelete: z.literal(true).optional(),
+  deleteAt: z.iso.datetime().optional(),
 });
+// Past that date, such an account still waits for a sentence that hasn't
+// been decided, for this many days at most
+export const LONGEST_DELETE_WAIT_DAYS = 30;
 export const LoginAnswer = z.object({ user: User });
 // GET /Login only: the user, and how many whole seconds ago this login
 // started (by the server's clock). A student's page asks "Are you ...?"

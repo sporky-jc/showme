@@ -160,5 +160,5 @@ Defaults. A low "scan changes" on PR 1 (`backend/controllers`).
 
 ## The owner's OKs
 
-- Plan:
+- Plan: "Plan OK, wait for the sentence, student presses it" (Dec 24): A for both questions.
 - Mockup:

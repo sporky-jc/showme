@@ -1,4 +1,5 @@
 import { carryOutAccount, claimDueAccount } from "./deleteAccount.js";
+import { carryOutStudent, claimDueStudent, heldStudents } from "./deleteStudent.js";
 import { carryOutKid, claimDueKid, finishRemovals, sweepStandIn } from "./removeKid.js";
 import Profile from "../models/profile.js";
 
@@ -9,7 +10,8 @@ import Profile from "../models/profile.js";
 //
 // Each part and each item is on its own: a fault in one is counted and the
 // rest go on (a kid's last sweep and a stand-in sentence are items too). Whatever didn't finish is taken up again by a later run
-// (controllers/removeKid.ts, controllers/deleteAccount.ts).
+// (controllers/removeKid.ts, controllers/deleteAccount.ts,
+// controllers/deleteStudent.ts).
 
 // The most it starts in one run, and it starts nothing new once its time
 // is up, so the reviewer keeps the rest of the run
@@ -78,12 +80,27 @@ export const runRemovals = async (budgetMs = REMOVALS_BUDGET_MS, clock = () => n
     });
     if (none) break;
   }
+  // The same for students who sign in with Google, one step a run each
+  for (let n = 0; n < MOST_ACCOUNTS && !timeIsUp(); n++) {
+    let none = false;
+    await part(async () => {
+      const { account, refused } = await claimDueStudent(clock());
+      counts.refused += refused;
+      if (!account) return void (none = true);
+      const outcome = await carryOutStudent(account, clock());
+      if (outcome === "done") counts.accounts++;
+      if (outcome === "waiting") counts.waiting++;
+    });
+    if (none) break;
+  }
   await part(async () => {
     counts.swept = await sweepStandIn(oneByOne);
   });
   await part(async () => {
     const late = new Date(clock().getTime() - LATE_AFTER_MS);
     counts.late = await Profile.countDocuments({ $or: [{ removeAt: { $lte: late } }, { deleteAt: { $lte: late } }] });
+    // (A student's account that waits for a sentence to be decided isn't stuck)
+    if (counts.late > 0) counts.late -= await heldStudents(late, clock());
   });
   return counts;
 };
