@@ -125,6 +125,7 @@ and `backend/middlewares`). The `security-auditor` agent looks at pull request 3
 | 1 | B: the mockup (`accessibility-auditor`) | Picks B. 4 important: where the keyboard goes (B and C), a note that may not be read out (C), and someone else signing in at the box. 3 nits, all wording. 1 older: the words lost today | Keyboard rules in the plan. Someone else gets their own page, with a test. Words changed. C's are listed on the mockup page |
 | 1 | C: pull request 1 (`code-reviewer`, high) | No important. 2 nits: an out-of-date refusal, a refused early request untested. 1 older: a quick reload | Test added; the other two are under "Left out" |
 | 1 | C: pull request 2 (`code-reviewer`, high) | 1 important: the keyboard was lost after signing in through Google's own button, which is in a frame. 5 nits: an emptied box, the keyboard taken from someone doing something else, a screen reader not told, three lines no test protected, and a rare "You're signed in!" too early (the next press is refused again; the words stay). 1 older: a late refresher answer could turn the page into the other student's | All fixed, with a test each, but the last nit: left, very rare and nothing is lost |
+| 2 | C: the fixes | Approved. 1 nit: on a phone the emptied box may open the on-screen keyboard | Fine: they type next |
 
 ## The owner's OKs
 
