@@ -45,6 +45,14 @@ updates:
       # on each. Remove together with the client's rule.
       - dependency-name: "typescript"
         versions: [">=6.1.0"]
+      # compromise finds names for Scribbles' safety checks. Each new version
+      # needs its own before-and-after scores, so we update it by hand.
+      # Security fixes still come.
+      - dependency-name: "compromise"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
 
   # The client's npm libraries (client/package.json / package-lock.json),
   # with the same rules
