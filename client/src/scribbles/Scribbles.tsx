@@ -10,8 +10,9 @@
 // Where a page asks for it (`live`), he is the 3D model itself, moving on a
 // canvas (ScribblesLive.tsx), unless the device asks for less motion or
 // can't draw him: then he is the picture. Where a page lets kids press him
-// for a tip (`onPoke`), he is a real button that nods once per press.
-import { useEffect, useState, type CSSProperties } from "react";
+// for a tip (`onPoke`), a real button lies over him, and he nods once per
+// press. His motion waits until he is first seen.
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import ScribblesLive from "./ScribblesLive";
 import type { SenseKey } from "../senses";
 import { useNap } from "./useNap";
@@ -47,6 +48,10 @@ const LIVE_CLASS = " scribbles--live";
 
 // A button you can press (written out in full, as above)
 const POKE_CLASS = " scribbles--poke";
+// Pressed: from now on he only nods, until his mood changes
+const PRESSED_CLASS = " scribbles--pressed";
+// Not seen yet: his motion waits
+const UNSEEN_CLASS = " scribbles--unseen";
 
 // The animation of each reaction: when it ends, the reaction is over
 const REACTION_END = ["scribbles-gotit", "scribbles-cheer"];
@@ -68,6 +73,26 @@ function useMotionAllowed() {
     return () => query.removeEventListener?.("change", update);
   }, []);
   return allowed;
+}
+
+// Whether at least half of him has been in the window, above the room a page
+// keeps for a bar at its foot (as model/model.ts does). Once seen, he stays
+// seen. A browser that can't say counts him as seen.
+function useSeen(root: RefObject<HTMLElement | null>) {
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (seen || !root.current) return;
+    const foot = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+    const watch = new IntersectionObserver(
+      (reports) => {
+        if (reports.some((report) => report.intersectionRatio >= 0.5)) setSeen(true);
+      },
+      { rootMargin: `0px 0px ${-foot}px 0px`, threshold: 0.5 }
+    );
+    watch.observe(root.current);
+    return () => watch.disconnect();
+  }, [seen, root]);
+  return seen;
 }
 
 // The 3D model needs WebGL 2
@@ -117,6 +142,10 @@ function Scribbles({
   naps?: boolean;
 }) {
   const [playing, setPlaying] = useState(reaction);
+  const [pressed, setPressed] = useState<ScribblesMood | null>(null);
+  if (pressed && pressed !== mood) setPressed(null);
+  const root = useRef<HTMLSpanElement>(null);
+  const seen = useSeen(root);
   const motionAllowed = useMotionAllowed();
   const [failed, setFailed] = useState(false);
   const showLive = live && motionAllowed && !failed && canDraw3D();
@@ -139,20 +168,26 @@ function Scribbles({
       data-held={prop === "none" ? undefined : prop}
     />
   );
-  const Root = onPoke ? "button" : "span";
-  const role = onPoke
-    ? { type: "button" as const, "aria-label": "Scribbles the pencil", "aria-describedby": hintId }
-    : { "aria-hidden": decorative || undefined, ...label };
+  // With a button over him, only the button has a name
+  const role = onPoke ? {} : { "aria-hidden": decorative || undefined, ...label };
   const poke = () => {
-    if (!playing && motionAllowed) setPlaying("catch");
+    if (!playing && motionAllowed) {
+      setPlaying("catch");
+      setPressed(mood);
+    }
     onPoke?.();
   };
   return (
-    <Root
+    // Always the same element, so he doesn't start again when he can or
+    // can't be pressed any more
+    <span
+      ref={root}
       className={
         MOOD_CLASS[mood] +
         (showLive || (live && failed) ? LIVE_CLASS : "") +
         (onPoke ? POKE_CLASS : "") +
+        (pressed === mood ? PRESSED_CLASS : "") +
+        (seen ? "" : UNSEEN_CLASS) +
         (playing ? REACTION_CLASS[playing] : "")
       }
       data-mood={mood}
@@ -163,7 +198,6 @@ function Scribbles({
         if (playing === "cheer" && showLive) setConfetti(true);
         setPlaying(undefined);
       }}
-      onClick={onPoke && poke}
       {...role}
     >
       <span className="scribbles__body">
@@ -191,7 +225,16 @@ function Scribbles({
           <path className="scribbles__spark" d="M184 84 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z" fill="#ff9fb0" />
         </svg>
       )}
-    </Root>
+      {onPoke && (
+        <button
+          type="button"
+          className="scribbles__press"
+          aria-label="Scribbles the pencil"
+          aria-describedby={hintId}
+          onClick={poke}
+        />
+      )}
+    </span>
   );
 }
 

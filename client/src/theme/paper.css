@@ -5505,10 +5505,6 @@ html.paper-film-open {
     flex-direction: column;
     gap: 6px;
   }
-
-  .paper-refresher__body--film .scribbles {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

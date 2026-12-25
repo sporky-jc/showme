@@ -181,7 +181,13 @@ function Collection() {
               />
               {/* His first line changes by itself, so only a press's tip speaks */}
               <div className="paper-bubble">
-                <p>{mineIsUp ? `I taped yours up, ${firstName}!` : "Look what everyone made!"}</p>
+                <p>
+                  {mineIsUp
+                    ? `I taped yours up, ${firstName}!`
+                    : !loading && sentences.length === 0
+                      ? "Yours could be first!"
+                      : "Look what everyone made!"}
+                </p>
                 <p className="paper-bubble__tip" aria-live="polite">
                   {tip < 0 ? "" : GALLERY_LINES[tip]}
                 </p>

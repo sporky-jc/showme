@@ -29,9 +29,6 @@ const HEADINGS: Record<Exclude<Kind, "meet">, string> = {
 };
 
 function Refresher({ words, film, onClose }: { words: RefresherWords; film?: Film; onClose: () => void }) {
-  // Once the film is playing, the small Scribbles beside it steps aside
-  // (he's in the film)
-  const [watching, setWatching] = useState(false);
   const [step, setStep] = useState(0);
   // The choice picked on this step, if any
   const [picked, setPicked] = useState<number | null>(null);
@@ -53,7 +50,6 @@ function Refresher({ words, film, onClose }: { words: RefresherWords; film?: Fil
   const goTo = (next: number) => {
     setStep(next);
     setPicked(null);
-    setWatching(false);
   };
 
   // Esc shuts it; Tab and Shift+Tab go round inside it
@@ -102,15 +98,12 @@ function Refresher({ words, film, onClose }: { words: RefresherWords; film?: Fil
           </button>
         </div>
 
-        {/* With a film on this step, phones have no room for the small
-            Scribbles too (he's in the film's picture) */}
-        <div
-          className={
-            film && kind === "meet" ? "paper-refresher__body paper-refresher__body--film" : "paper-refresher__body"
-          }
-        >
-          {!watching && (
+        <div className="paper-refresher__body">
+          {/* No small Scribbles beside a film: he's in its picture. A new
+              one on the last step, so he hops there too */}
+          {!(film && kind === "meet") && (
             <Scribbles
+              key={kind === "done" ? "done" : "going"}
               mood={wrong ? "thinking" : right || kind === "done" ? "happy" : "idle"}
               size={84}
               decorative
@@ -124,7 +117,7 @@ function Refresher({ words, film, onClose }: { words: RefresherWords; film?: Fil
             {kind === "meet" && (
               <>
                 <p className="paper-refresher__meaning">{words.meaning}</p>
-                {film ? <FilmPlayer film={film} onStart={() => setWatching(true)} /> : example}
+                {film ? <FilmPlayer film={film} /> : example}
                 <p className="paper-refresher__clue">Clue: {words.clue}</p>
               </>
             )}
