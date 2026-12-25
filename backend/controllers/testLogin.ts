@@ -115,6 +115,9 @@ const TEST_ACCOUNTS: Record<string, TestAccount> = {
   // one opened again from its button
   "student-refresher-new": testStudent("student-refresher-new"),
   "student-refresher-again": testStudent("student-refresher-again"),
+  // "Delete my account" (controllers/deleteStudent.ts): on staging the wait
+  // is a minute, and then the account and its sentences go
+  "student-delete": testStudent("student-delete"),
   admin: testAdmin("admin"),
   // Logs out, which ends every session of its account (see logout in
   // routes.ts), so it needs its own: logging out as "admin" would sign out
@@ -206,7 +209,7 @@ export const testLogin = async (req: Request, res: Response) => {
         // (No "Delete my account" is left from a run before, pressed or
         // taken up: a run of the timed step that had it stops at its next
         // write to this profile)
-        { $set: { ownSentences: [] }, $unset: { deleteAt: 1, deletingSince: 1 } },
+        { $set: { ownSentences: [] }, $unset: { deleteAt: 1, deletingSince: 1, deleteNotes: 1, deleteCleanedAt: 1 } },
         { projection: "_id" }
       );
       if (existing) {

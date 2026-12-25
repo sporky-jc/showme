@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { OAuth2Client, type LoginTicket } from "google-auth-library";
 import { LoginAnswer, LoginBody } from "../contract/api.js";
 import { features } from "../config/features.js";
+import { isTestAccount } from "../config/testAccounts.js";
 import { logger } from "firebase-functions/logger";
 import DeletedAccount, { hashOfAccount } from "../models/deletedAccount.js";
 import { readOwnerSettings } from "../models/ownerSettings.js";
@@ -11,6 +12,7 @@ import { familiesOf } from "./classes.js";
 import { CHECK_FAILED, CHECK_LATER, SIGN_UP_SHUT, checkPerson } from "./turnstile.js";
 import Profile from "../models/profile.js";
 import { BEING_DELETED } from "../middlewares/grownUp.js";
+import { isOwnerEmail } from "../middlewares/owner.js";
 import {
   SESSION_COOKIE,
   SESSION_SECONDS,
@@ -49,13 +51,28 @@ export const startSession = (
   answer(res, 200, LoginAnswer, { user: forSelf(user) });
 };
 
+// Whether this could be a student's own "Delete my account"
+// (controllers/deleteStudent.ts, which also checks that they own no family):
+// a student who signs in with Google, not a teacher or the site's owner
+export const looksDeletable = (who: { id?: string; role?: string | null; email?: string | null; isAdmin?: boolean | null }) =>
+  who.role === "googleStudent" && who.isAdmin !== true && (isTestAccount(who.id) || !isOwnerEmail(who.email ?? undefined));
+
+// What a new Google account's login tokens start from: the time, not 0. The
+// same person may have had an account that was deleted within the hour, and
+// a token from then must not match the new one.
+const firstTokenVersion = () => Math.floor(Date.now() / 1000);
+
 // A profile as its own user may be sent it: a grown-up's email is in no
-// answer at all. It is kept only so the owner can reach a parent.
+// answer at all. It is kept only so the owner can reach a parent. When the
+// account is to be deleted goes only to a student it is for (a grown-up
+// reads theirs on My kids).
 export const forSelf = <T extends object>(user: T): T => {
   const plain = "toObject" in user && typeof user.toObject === "function" ? (user.toObject() as T) : user;
-  if ((plain as { role?: string }).role !== "grownUp") return plain;
-  const { email: _email, ...rest } = plain as T & { email?: unknown };
-  return rest as T;
+  if (looksDeletable(plain as Parameters<typeof looksDeletable>[0])) return { ...plain, canDelete: true };
+  const { deleteAt: _deleteAt, ...rest } = plain as T & { deleteAt?: unknown };
+  if ((plain as { role?: string }).role !== "grownUp") return rest as T;
+  const { email: _email, ...noEmail } = rest as { email?: unknown };
+  return noEmail as T;
 };
 
 export const NO_ACCOUNT = "No account yet. Grown-ups can sign up. Kids with a badge: tap 'I'm a kid', then 'I have my badge'.";
@@ -150,7 +167,7 @@ export const googleAuth = async (req: Request, res: Response) => {
       }
       // Their Google account id and email, and no name
       try {
-        user = await Profile.create({ id: sub, email, role: "grownUp" });
+        user = await Profile.create({ id: sub, email, role: "grownUp", tokenVersion: firstTokenVersion() });
       } catch (error) {
         // The account wasn't made here: its place goes back
         // (if that fails, the place stays taken until midnight, and the
@@ -181,6 +198,7 @@ export const googleAuth = async (req: Request, res: Response) => {
           firstName: fName,
           lastName: lName,
           email,
+          tokenVersion: firstTokenVersion(),
         }).save();
       } catch (error) {
         // Two first sign-ins at once: the other one saved the profile, and

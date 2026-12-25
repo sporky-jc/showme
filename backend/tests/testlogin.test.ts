@@ -331,6 +331,7 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
         ["student-today", "test-student-today"],
         ["student-tablet-a", "test-student-tablet-a"],
         ["student-tablet-b", "test-student-tablet-b"],
+        ["student-delete", "test-student-delete"],
         ["student-senses", "test-student-senses"],
         ["student-stale-approval", "test-student-stale-approval"],
         ["student-refresher-new", "test-student-refresher-new"],
@@ -348,6 +349,7 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
           isAdmin: false,
           role: "googleStudent",
           seenRefreshers: [...TECHNIQUES],
+          canDelete: true,
         });
       }
     });
