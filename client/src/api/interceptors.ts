@@ -2,7 +2,7 @@ import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from "axio
 import type { Dispatch } from "@reduxjs/toolkit";
 import type { AppAction } from "../reducers/types";
 import type { DeviceKids, SaveRefused } from "./types";
-import { API } from "./index";
+import { API, isLeaving } from "./index";
 
 // A kid's save that was refused because nobody, or somebody else, was signed
 // in: what the Write page should do about it (see the rule below)
@@ -46,9 +46,11 @@ const kidOf = (config: InternalAxiosRequestConfig | undefined): string | undefin
 // - a login ended on purpose says so ("ended"), and so does a paused
 //   family: the kid asks their grown-up, and isn't asked for words.
 // The kid is not signed out of the page meanwhile, so their words stay.
+// All this only while that kid is here: one who left, or is leaving ("Let
+// someone else write"), is never signed back in by a late answer to their save.
 // Returns the interceptor's id so tests can remove it again.
 export const setupInterceptors = (
-  store: { dispatch: Dispatch<AppAction> },
+  store: { dispatch: Dispatch<AppAction>; getState: () => { user: { id?: string } } },
   api: AxiosInstance = API
 ) => {
   // One renewal at a time for each kid
@@ -56,6 +58,7 @@ export const setupInterceptors = (
   const renew = (kidId: string) => {
     const running = renewing.get(kidId);
     if (running) return running;
+    const left = () => isLeaving() || store.getState().user.id !== kidId;
     const started = (async (): Promise<KidSaveProblem | "renewed"> => {
       let known = false;
       try {
@@ -67,8 +70,14 @@ export const setupInterceptors = (
         if (kid?.paused) return { kind: "ended" };
         // Never a tap without words for a private kid: it would count as a
         // wrong try
-        if (!kid || kid.private) return { kind: "words", known };
+        if (!kid || kid.private || left()) return { kind: "words", known };
         await api.post("/auth/tap", { kidId });
+        // They left while it was on its way, and their log-out may have come
+        // too early to end it: end the new session again
+        if (left()) {
+          await api.post("/Logout");
+          return { kind: "words", known };
+        }
         return "renewed";
       } catch (error) {
         if ((error as AxiosError<SaveRefused>).response?.data?.paused === true) return { kind: "ended" };

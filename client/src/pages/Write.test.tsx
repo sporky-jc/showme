@@ -1382,6 +1382,34 @@ describe("Write, for a kid", () => {
     expect(bodyOf(saves()[1]).show).toBe("Leaves crunched under my boots.");
   });
 
+  it("sends nothing for a kid who left while their secret words were checked, and ends that session", async () => {
+    const calm = { id: "kid-2", firstName: "Calm Heron", lastName: "", role: "kid" as const };
+    const page: { store?: ReturnType<typeof renderWrite>["store"] } = {};
+    const outcome = ranOut([{ id: "kid-1", name: "Brave Otter", private: true }]);
+    const view = withRule(
+      renderWrite({
+        student: otter,
+        extra: (config) => {
+          if (config.url === "/auth/tap") {
+            page.store?.dispatch({ type: "LOGOUT" });
+            page.store?.dispatch({ type: "FIND_USER", payload: calm });
+          }
+          return outcome(config);
+        },
+      })
+    );
+    page.store = view.store;
+    await typeAndSend();
+    await userEvent.type(await screen.findByLabelText("Secret words"), "red kite river");
+    await userEvent.click(screen.getByRole("button", { name: "Keep going" }));
+
+    await waitFor(() => expect(view.requests.some((config) => config.url === "/Logout")).toBe(true));
+    expect(view.saves()).toHaveLength(1);
+    expect(view.store.getState().user.id).toBe("kid-2");
+    // The next kid's list, as the server has it
+    expect(view.store.getState().usersentences.map(({ show }) => show)).not.toContain("Leaves crunched under my boots.");
+  });
+
   it("says why wrong secret words were refused, and keeps the sentence", async () => {
     const line = "Those aren't the right words. Try again, or ask your grown-up.";
     withRule(
