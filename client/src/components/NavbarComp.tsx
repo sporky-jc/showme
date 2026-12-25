@@ -19,6 +19,7 @@ import usePhoneBar from "./usePhoneBar";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { isAxiosError } from "axios";
 import { forgetDevice } from "../api";
+import { openPage } from "../newVersion";
 import type { LoginStart } from "../pages/Login";
 import { logoutUser } from "../actions/user";
 import { clearAllSentences } from "../actions/usersentences";
@@ -37,27 +38,28 @@ const loadFilms = () => import("../pages/Films");
 const loadMyKids = () => import("../pages/MyKids");
 const loadPrivacy = () => import("../pages/Privacy");
 
-const About = lazy(loadAbout);
-const Login = lazy(loadLogin);
-const MyPage = lazy(loadMyPage);
-const Write = lazy(loadWrite);
-const Admin = lazy(loadAdmin);
-const Collection = lazy(loadCollection);
-const Frame = lazy(loadFrame);
-const Films = lazy(loadFilms);
-const MyKids = lazy(loadMyKids);
-const Privacy = lazy(loadPrivacy);
+const About = lazy(() => openPage(loadAbout));
+const Login = lazy(() => openPage(loadLogin));
+const MyPage = lazy(() => openPage(loadMyPage));
+const Write = lazy(() => openPage(loadWrite));
+const Admin = lazy(() => openPage(loadAdmin));
+const Collection = lazy(() => openPage(loadCollection));
+const Frame = lazy(() => openPage(loadFrame));
+const Films = lazy(() => openPage(loadFilms));
+const MyKids = lazy(() => openPage(loadMyKids));
+const Privacy = lazy(() => openPage(loadPrivacy));
 // The tester sign-in (tasks/tester-login-plan.md): only builds for previews
 // and the staging site set VITE_TESTER_LOGIN (netlify.toml), so production's
 // build leaves this page out entirely. No link leads to it.
-const TesterLogin = import.meta.env.VITE_TESTER_LOGIN === "on" ? lazy(() => import("../pages/TesterLogin")) : null;
+const TesterLogin = import.meta.env.VITE_TESTER_LOGIN === "on" ? lazy(() => openPage(() => import("../pages/TesterLogin"))) : null;
 
 // Once the first page is showing and the browser has nothing else to do,
 // download the other pages' files in the background, so opening them later
 // is instant instead of waiting for the download at the moment of the click.
 const prefetchPages = () => {
   [loadAbout, loadLogin, loadMyPage, loadWrite, loadAdmin, loadCollection, loadFrame, loadFilms].forEach(
-    (load) => load().catch(() => {}) // a failure here is retried on the click
+    // a failure here is retried on the click, and never reloads the page
+    (load) => load().catch(() => {})
   );
 };
 // Returns a function that cancels the wait, for when the nav bar goes away first
