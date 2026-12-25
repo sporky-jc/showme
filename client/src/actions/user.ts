@@ -10,14 +10,19 @@ import { letIn, reloadedBy, YOUNG_LOGIN } from "../gate";
 // (gate.ts). Never from a check in the background (after a save, or when a
 // kept page comes back): another tab may have just signed someone in. How old it is goes no further: never into the
 // store, so never saved. An answer to a request sent before the page asked
-// again (back from the back/forward cache) is ignored.
+// again (back from the back/forward cache) is ignored. So is one that comes
+// when the person on the screen is no longer who it was: they logged out
+// meanwhile, and it would bring them back. Only right after a sign-in is the
+// person meant to change (`opening`: this is the page starting, not that).
 export const fetchUser =
-  (signedInHere = false): AppThunk =>
+  (signedInHere = false, opening = false): AppThunk =>
   async (dispatch, getState) => {
   const round = getState().session.round;
+  const { id } = getState().user;
   try {
     const { data } = await api.fetchUser();
     if (getState().session.round !== round) return;
+    if ((!signedInHere || opening) && getState().user.id !== id) return;
     const { loginAge, ...user } = data;
     dispatch({ type: "FIND_USER", payload: user });
     if (signedInHere && typeof loginAge === "number" && loginAge >= 0 && loginAge < YOUNG_LOGIN) {
@@ -46,7 +51,7 @@ export const checkSession = (): AppThunk => async (dispatch, getState) => {
   const { id } = getState().user;
   if (id && reloadedBy(id)) dispatch({ type: "LET_IN", payload: id });
   try {
-    await dispatch(fetchUser(true));
+    await dispatch(fetchUser(true, true));
   } finally {
     dispatch({ type: "SESSION_CHECKED" });
   }
@@ -57,10 +62,13 @@ export const checkSession = (): AppThunk => async (dispatch, getState) => {
 // told, it may open by itself once more next time; nothing else is lost.
 export const markRefresherSeen =
   (technique: Technique): AppThunk =>
-  async (dispatch) => {
+  async (dispatch, getState) => {
+    const { id } = getState().user;
     dispatch({ type: "SAW_REFRESHER", payload: technique });
     try {
       const { data } = await api.markRefresherSeen(technique);
+      // They logged out meanwhile: the answer mustn't bring them back
+      if (getState().user.id !== id) return;
       // The student as the server has them now (an older server may answer
       // with nothing: then the screen keeps what it has)
       if (data && typeof data.id === "string") dispatch({ type: "FIND_USER", payload: data });
