@@ -440,7 +440,8 @@ describe("taking turns", () => {
     expect(await seen()).toBe(400);
     expect((await keepLine()).stepped).toBe(STEP_PER_RUN);
     expect(await seen()).toBe(450);
-  });
+    // (It looks at 600 versions one by one: over 5 seconds on a slow machine)
+  }, 20_000);
 
   it("starts a version's turn again when it comes back to wait", async () => {
     const sentence = await sentenceSaying();

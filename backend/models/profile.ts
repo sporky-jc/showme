@@ -131,6 +131,11 @@ const profileSchema = new mongoose.Schema({
   // step took it up. Once taken up it only goes forward.
   deleteAt: { type: Date, index: { sparse: true } },
   deletingSince: { type: Date },
+  // The same press for a student who signs in with Google
+  // (controllers/deleteStudent.ts) uses both, and while it is carried out:
+  // the ids of their deleted sentences, and when the first clean-up was done
+  deleteNotes: { type: [mongoose.Schema.Types.ObjectId], default: undefined },
+  deleteCleanedAt: { type: Date },
   // Written into every login token. Logging out adds 1, so every token
   // issued before that (including stolen copies) stops matching.
   tokenVersion: {

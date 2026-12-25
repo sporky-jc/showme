@@ -67,41 +67,57 @@ export const claimKidOf = async (family: Types.ObjectId, kid: Types.ObjectId, no
   return claimed ? { _id: claimed._id, id: claimed.id, classId: family, claimedAt: now } : null;
 };
 
-type Ids = Pick<Kid, "_id" | "id" | "classId">;
+type Ids = Pick<Kid, "_id" | "id">;
+// `note`: writes down the ids of sentences about to be deleted, so a
+// reviewer's record that lands late can still be found.
+// `keep`: which waiting sentences move to the stand-in author: a kid's
+// worrying ones, or all of them (a student who signs in with Google,
+// controllers/deleteStudent.ts).
+type How = { note: (sentences: Types.ObjectId[]) => Promise<void>; keep: "worrying" | "waiting" };
+
+// A kid's are noted on the family's "to finish" entry
+const clearKid = (kid: Ids & Pick<Kid, "classId">) =>
+  clearSentences(kid, {
+    note: async (sentences) =>
+      void (await Class.updateOne({ _id: kid.classId, "toFinish.id": kid.id }, { $addToSet: { "toFinish.$.sentences": { $each: sentences } } })),
+    keep: "worrying",
+  });
 
 // Everything of the kid's that hangs on a sentence, by the kid's two ids
 // (so it also works once the profile is gone):
 // - a waiting sentence held as worrying moves to the stand-in author;
 // - every other sentence goes, with the reviewer's records of it;
 // - the kid's likes come off every sentence.
-// The ids of sentences about to be deleted are noted on the family's "to
-// finish" entry first, so a reviewer's record that lands late can still be
-// found.
-const clearSentences = async (kid: Ids) => {
+// The ids of sentences about to be deleted are noted first.
+export const clearSentences = async (kid: Ids, { note, keep }: How) => {
   const theirs = { $or: [{ GID: kid.id }, { author: kid._id }] };
   const read = await Sentence.find(theirs, { _id: 1, tell: 1, show: 1, approved: 1, toRedo: 1 }).lean<
     { _id: Types.ObjectId; tell: string; show: string; approved?: boolean; toRedo?: boolean }[]
   >();
   const waiting = read.filter((sentence) => !sentence.approved && !sentence.toRedo);
-  const moved = new Set<string>();
+  const kept = new Set<string>();
   // A test kid's sentence is never kept: under the stand-in it would land in
   // the real teachers' queue, where the test teacher can't see it
   if (!isTestAccount(kid.id) && waiting.length > 0) {
     // Worrying by either source, whichever the Teacher page shows now
-    const worrying = new Set([...(await worryingAmong(waiting, true)), ...(await worryingAmong(waiting, false))]);
-    const kept = waiting.filter((sentence) => worrying.has(String(sentence._id)));
-    const standIn = kept.length > 0 ? await removedKid() : null;
-    for (const sentence of kept) {
+    const ids =
+      keep === "waiting"
+        ? waiting.map((sentence) => String(sentence._id))
+        : [...(await worryingAmong(waiting, true)), ...(await worryingAmong(waiting, false))];
+    for (const id of ids) kept.add(id);
+    const standIn = kept.size > 0 ? await removedKid() : null;
+    for (const sentence of waiting.filter((one) => kept.has(String(one._id)))) {
       // One write: the author and the id together, and only if it is still
       // waiting with the same words. The day key goes (not set to nothing:
       // the one-a-day index would count that). Nothing else changes, so the
-      // reviewer has no reason to read it again.
+      // reviewer has no reason to read it again. (A very old one may have no
+      // marks: it gets them here, or the Teacher page wouldn't list it.)
       const move = await Sentence.collection.updateOne(
-        { _id: sentence._id, ...theirs, approved: false, toRedo: false, show: sentence.show },
-        { $set: { author: standIn!._id, GID: REMOVED_KID_ID }, $unset: { dayKey: "" } }
+        { _id: sentence._id, ...theirs, approved: { $ne: true }, toRedo: { $ne: true }, show: sentence.show },
+        { $set: { author: standIn!._id, GID: REMOVED_KID_ID, approved: false, toRedo: false }, $unset: { dayKey: "" } }
       );
+      // (It changed since it was read: the next pass judges it afresh)
       if (move.matchedCount === 0) continue;
-      moved.add(String(sentence._id));
       // Records about its older words go; those for these words stay
       await ReviewSuggestion.deleteMany({ sentence: sentence._id, show: { $ne: sentence.show } });
       await ReviewDecision.deleteMany({ sentence: sentence._id });
@@ -109,15 +125,15 @@ const clearSentences = async (kid: Ids) => {
     }
   }
 
-  const rest = read.filter((sentence) => !moved.has(String(sentence._id))).map((sentence) => sentence._id);
+  const rest = read.filter((sentence) => !kept.has(String(sentence._id))).map((sentence) => sentence._id);
   if (rest.length > 0) {
-    await Class.updateOne({ _id: kid.classId, "toFinish.id": kid.id }, { $addToSet: { "toFinish.$.sentences": { $each: rest } } });
+    await note(rest);
     // Each goes only as it was read: decided, or waiting and not worrying.
     // One that has changed since (a teacher took a decision back, say) is
     // left for the next pass to judge afresh, with its records.
     await Sentence.deleteMany({
       _id: { $in: rest },
-      $and: [theirs, { $or: [{ approved: true }, { toRedo: true }, { _id: { $in: waiting.map((sentence) => sentence._id) } }] }],
+      $and: [theirs, { $or: [{ approved: true }, { toRedo: true }, { _id: { $in: waiting.filter((sentence) => !kept.has(String(sentence._id))).map((sentence) => sentence._id) } }] }],
     });
     await forgetReviewOfGone(rest);
   }
@@ -126,7 +142,7 @@ const clearSentences = async (kid: Ids) => {
 };
 
 // The reviewer's records of those of these sentences that are gone
-const forgetReviewOfGone = async (sentences: Types.ObjectId[]) => {
+export const forgetReviewOfGone = async (sentences: Types.ObjectId[]) => {
   if (sentences.length === 0) return;
   const still = new Set((await Sentence.find({ _id: { $in: sentences } }, { _id: 1 }).lean()).map((sentence) => String(sentence._id)));
   for (const sentence of sentences) if (!still.has(String(sentence))) await forgetReviewOf(sentence);
@@ -138,7 +154,7 @@ export const carryOutKid = async (kid: Kid, clock = () => new Date()) => {
   const profile = await Profile.findOne({ _id: kid._id }, { role: 1, classId: 1, removingSince: 1 }).lean();
   // The profile is gone: the place has been freed (freeing it again would
   // lose count), and what is left is the sweep alone
-  if (!profile) return clearSentences(kid);
+  if (!profile) return clearKid(kid);
   // Only ever a kid in this family, under this run's own claim. Anyone
   // else is left exactly as they are: a Google student, a grown-up, a kid
   // nobody is removing, or one a newer run has taken up.
@@ -179,7 +195,7 @@ export const carryOutKid = async (kid: Kid, clock = () => new Date()) => {
   if (!(await Class.exists({ _id: kid.classId, "toFinish.id": kid.id }))) return;
 
   // 4. Their sentences, the reviewer's records and their likes
-  await clearSentences(kid);
+  await clearKid(kid);
   // 5. Their count of hosted helper use (it holds a scrambled id)
   await HostedUsage.deleteMany({ kid: kidHash(kid.id) });
   // 6. The profile, under this run's own claim, and the time it went: the
@@ -191,7 +207,7 @@ export const carryOutKid = async (kid: Kid, clock = () => new Date()) => {
   // 7. Once more: a save or a like that was already under way when the kid
   //    was signed out may have landed since step 4. finishRemovals does it
   //    a last time on a later run.
-  await clearSentences(kid);
+  await clearKid(kid);
 };
 
 // The last sweep for every removed kid still on a family's "to finish"
@@ -215,7 +231,11 @@ export const finishRemovals = async (now = new Date(), { stop, onFault }: OneByO
       try {
         if (await Profile.exists({ _id: entry.profile })) continue;
         const kid = { _id: entry.profile, id: entry.id, classId: family._id };
-        await clearSentences(kid);
+        await clearKid(kid);
+        // One that changed as it was read is left for the next sweep, so the
+        // kid stays on the list: once off it, nothing would clear it, and a
+        // page that shows a sentence needs its author
+        if (await Sentence.exists({ $or: [{ GID: kid.id }, { author: kid._id }] })) continue;
         // Read again: the sweep above may have added to it
         const listed = await Class.findOne({ _id: family._id }, { toFinish: 1 }).lean();
         await forgetReviewOfGone(listed?.toFinish?.find((e) => e.id === entry.id)?.sentences ?? []);

@@ -23,6 +23,7 @@ import {
   logoutUser,
 } from "../controllers/routes.js";
 import { googleAuth } from "../controllers/auth.js";
+import { deleteStudentAccount, keepStudentAccount } from "../controllers/deleteStudent.js";
 import { getReviewerStatus, updateReviewerSwitch } from "../controllers/reviewerSwitch.js";
 import { getOwnerSettings, updateOwnerSettings } from "../controllers/ownerSettings.js";
 import { getPausedFamilies, pauseFamily, unpauseFamily } from "../controllers/pauseFamily.js";
@@ -195,6 +196,12 @@ router.post("/Family/kids/:id/remove", fromSite, classesRateLimit, auth, grownUp
 router.post("/Family/kids/:id/keep", fromSite, classesRateLimit, auth, grownUp, keepKid);
 router.post("/Family/delete", fromSite, classesRateLimit, auth, grownUp, deleteMyAccount);
 router.post("/Family/keep", fromSite, classesRateLimit, auth, grownUp, keepMyAccount);
+
+// "Delete my account" and "Keep" for a student who signs in with Google
+// (controllers/deleteStudent.ts): only from the site's own pages, and
+// whether the classCodes feature is on or off
+router.post("/MyAccount/delete", fromSite, classesRateLimit, auth, deleteStudentAccount);
+router.post("/MyAccount/keep", fromSite, classesRateLimit, auth, keepStudentAccount);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the

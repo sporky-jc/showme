@@ -352,7 +352,7 @@ export const REMOVAL_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
 // For the test login's grown-ups on the staging server only, so a browser
 // test can see a removal through
 export const TEST_WAIT_MS = 60 * 1000;
-const dueDate = (req: Request) =>
+export const dueDate = (req: Request) =>
   new Date(Date.now() + (isTestAccount(req.userId) && isStagingServer() ? TEST_WAIT_MS : REMOVAL_WAIT_MS));
 
 export const CANT_BE_DELETED = "This account can't be deleted here.";

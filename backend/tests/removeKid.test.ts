@@ -527,6 +527,25 @@ describe("what lands late", () => {
     expect(await holding(kidHash(kid.id))).toEqual([]);
   });
 
+  it("never drops a kid from the list while a sentence of theirs is left: one decided during the last sweep goes on the next", async () => {
+    const { mine, kid } = await fullKid();
+    await remove();
+    const late = await createSentence(kid, { show: "late worrying words" });
+    await worrying(late);
+    const updateOne = Sentence.collection.updateOne.bind(Sentence.collection);
+    vi.spyOn(Sentence.collection, "updateOne").mockImplementationOnce((async (...args: Parameters<typeof updateOne>) => {
+      await Sentence.updateOne({ _id: late._id }, { $set: { approved: true } });
+      return updateOne(...args);
+    }) as typeof updateOne);
+
+    expect(await finishRemovals(LATER)).toBe(0);
+    expect((await Class.findById(mine.family._id).lean())?.toFinish).toHaveLength(1);
+
+    expect(await finishRemovals(LATER)).toBe(1);
+    expect(await Sentence.findById(late._id)).toBeNull();
+    expect((await request(app).get("/Collections")).status).toBe(200);
+  });
+
   it("leaves a kid whose removal is still under way to the removal itself", async () => {
     const { kid, mine } = await fullKid();
     vi.spyOn(Profile, "deleteOne").mockImplementationOnce(() => {
