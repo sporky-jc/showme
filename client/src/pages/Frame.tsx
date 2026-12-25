@@ -69,14 +69,15 @@ function Frame() {
       </div>
     );
   }
-  // Only a sentence in the gallery has a frame to pick
+  // Only a sentence in the gallery has a frame to pick. One that isn't may tell
+  // of being hurt, so no promise of the gallery (as on the sent page, Write.tsx)
   if (!sentence?.approved) {
     return (
       <div className="paper-frame">
         <h1>Pick a frame</h1>
         <p className="page-message">
-          This sentence isn&apos;t in the gallery yet. Once Scribbles approves
-          it, you can pick its frame.
+          There&apos;s no frame to pick for this sentence right now. You can
+          come back later and look in My sentences.
         </p>
         <Link to="/MySentences" className="paper-btn paper-btn--action">
           Back to My sentences
