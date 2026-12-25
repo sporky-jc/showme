@@ -6262,6 +6262,28 @@ html.paper-film-open {
   box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
 }
 
+/* "Sign in" in place of "Ask Scribbles", and the line once they're back */
+.paper-write__words .paper-btn--action {
+  box-shadow: 0 5px 0 var(--paper-action-shadow);
+}
+
+.paper-write__sign-in {
+  display: grid;
+  gap: 4px;
+}
+
+.paper-write__sign-in p {
+  margin: 0;
+}
+
+.paper-write__foot--back {
+  flex-wrap: wrap;
+}
+
+.paper-write__foot--back > p {
+  width: 100%;
+}
+
 /* A kid's menu: "You will need your slip to get back in." before the
    device forgets them */
 .paper-account__ask {

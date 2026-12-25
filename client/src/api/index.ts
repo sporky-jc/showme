@@ -140,10 +140,12 @@ export const forgetOwnSentencesOnSignOut = (store: {
     delete window.earlyRequestsFor?.["/MyPage"];
   });
 };
-export const createSentence = (newSentence: NewSentenceBody) =>
-  API.post<OwnSentence>("/MyPage", newSentence);
-export const editUserSentences = (editedSentence: EditSentenceBody) =>
-  API.patch<OwnSentence>("/MyPage", editedSentence);
+// `kid`: whether it's a kid's save (see the 401 rule in interceptors.ts)
+const NOT_KID = { notKid: true } as object;
+export const createSentence = (newSentence: NewSentenceBody, kid: boolean) =>
+  API.post<OwnSentence>("/MyPage", newSentence, kid ? undefined : NOT_KID);
+export const editUserSentences = (editedSentence: EditSentenceBody, kid: boolean) =>
+  API.patch<OwnSentence>("/MyPage", editedSentence, kid ? undefined : NOT_KID);
 
 // logout User
 export const logoutUser = () => whileLeaving(endSession);

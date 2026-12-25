@@ -55,8 +55,7 @@ their own. Nothing has to be loaded again before a send.
   to it if the pop-up is closed; and to "Ask Scribbles" once they are signed in, not to
   the account button in the top bar.
 - `client/src/actions/usersentences.ts`: a new answer for this, `sign-in-needed`.
-  When a day was already sent (409), the list is loaded again: if that is refused,
-  or the login has just ended, the words stay too. A test for each.
+  Also when a day was already sent (409) and the list, loaded again, is refused.
 - `client/src/api/interceptors.ts` and `index.ts`: a save that isn't a kid's is
   marked so in the request itself, when it is sent. Unmarked, it is a kid's, as
   today. The mark never comes from the shape of an id, or from who is on the
@@ -72,7 +71,8 @@ their own. Nothing has to be loaded again before a send.
 
 - `client/src/api/interceptors.ts`: a Google student's refused save (401) doesn't
   sign them out of the page. It gives the same `sign-in-needed`, also when they
-  were logged out on another device. Any other request's 401 still signs them out.
+  were logged out on another device. So does the list loaded again after a 409. Any
+  other request's 401 still signs them out.
 
 ## Must not change
 

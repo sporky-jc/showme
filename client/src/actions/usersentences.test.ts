@@ -131,7 +131,7 @@ describe("a late save", () => {
       if (config.method === "post") return 409;
       return { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
     });
-    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "already-sent" });
+    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "sign-in-needed" });
     expect(asked).toEqual(["post /MyPage", "get /MyPage ada-1"]);
     expect(store.getState().user).toEqual(ada);
   });

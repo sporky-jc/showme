@@ -106,6 +106,20 @@ describe("a grown-up signing up", () => {
     expect((await request(app).get("/Admin").set("Cookie", sessionCookie(teacher))).status).toBe(200);
   });
 
+  // A student's page is open in one tab, and a grown-up signs in in another:
+  // the refusal says it isn't about the student, so their page can ask them
+  // to sign in again
+  it("says so when the sentence is from someone else's page", async () => {
+    const cookie = `session=${tokenFromLogin(await signUp())}`;
+    const grownUp = await Profile.findOne({ role: "grownUp" }).orFail();
+    const save = (from: string) =>
+      request(app).post("/MyPage").set("Cookie", cookie).send({ from, title: "day1", show: "Frost bit my fingers." });
+
+    expect((await save("a-student")).body).toEqual({ message: GROWN_UPS_DONT_WRITE, otherWriter: true });
+    expect((await save(grownUp.id)).body).toEqual({ message: GROWN_UPS_DONT_WRITE });
+    expect(await Sentence.countDocuments()).toBe(0);
+  });
+
   // A teacher who signed up as a grown-up has no name either. One sentence
   // under a profile with no name would fail the Teacher page and the
   // gallery for everyone.

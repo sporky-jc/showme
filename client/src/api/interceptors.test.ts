@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import axios from "axios";
 import { API, logoutUser } from "./index";
-import { setupInterceptors } from "./interceptors";
+import { kidSaveProblemOf, setupInterceptors, signInNeeded } from "./interceptors";
 import { fakeNetwork } from "../test/testUtils";
 import type { Outcome, Respond } from "../test/testUtils";
 
@@ -14,6 +14,42 @@ const setup = (respond: Respond) => {
   setupInterceptors(store, api);
   return { api, store, screen };
 };
+
+// A save that isn't a kid's (api/index.ts marks it as it is sent), refused
+// because someone else has signed in since: the Write page asks the student
+// to sign in again. Never the kids' way back in, whatever the id looks like.
+describe("a Google student's save when someone else is signed in", () => {
+  const save = { from: "kid-1", title: "day1", show: "Frost bit my nose." };
+  const marked = { notKid: true } as object;
+
+  it.each(["wrongWriter", "otherWriter"])("says to sign in (%s), asks nothing else and signs nobody out", async (why) => {
+    const asked: (string | undefined)[] = [];
+    const { api, store } = setup((config) => {
+      asked.push(config.url);
+      return { status: 403, data: { message: "no", [why]: true } };
+    });
+
+    const refused = await api.post("/MyPage", save, marked).catch((error: unknown) => error);
+
+    expect(signInNeeded(refused)).toBe(true);
+    expect(kidSaveProblemOf(refused)).toBeUndefined();
+    expect(asked).toEqual(["/MyPage"]);
+    expect(store.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("says nothing of the sort for another refusal", async () => {
+    const { api } = setup(() => ({ status: 403, data: { message: "Grown-ups can't save a sentence." } }));
+    const refused = await api.patch("/MyPage", save, marked).catch((error: unknown) => error);
+    expect(signInNeeded(refused)).toBe(false);
+  });
+
+  it("isn't told to a kid's page", async () => {
+    const { api } = setup(() => ({ status: 403, data: { message: "no", otherWriter: true } }));
+    const refused = await api.post("/MyPage", save).catch((error: unknown) => error);
+    expect(signInNeeded(refused)).toBe(false);
+    expect(kidSaveProblemOf(refused)).toBeUndefined();
+  });
+});
 
 describe("the 401 rule", () => {
   it("logs out when any request comes back 401", async () => {

@@ -460,8 +460,9 @@ function NavbarComp() {
     if (showLoginModal || document.activeElement !== document.body || !last?.inBar || last.on.isConnected) return;
     // After a sign-out the keyboard was lost anyway: the page needn't scroll.
     // A sign-in can open another page (home), left part way down: the
-    // account button is scrolled into sight.
-    if (signedIn) accountButton.current?.focus();
+    // account button is scrolled into sight. A page may have a better place
+    // (Write, once a student is back to send their sentence).
+    if (signedIn) (document.querySelector<HTMLElement>("[data-after-sign-in]") ?? accountButton.current)?.focus();
     else signInButton.current?.focus({ preventScroll: true });
   }, [signedIn, showLoginModal]);
 
