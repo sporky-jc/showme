@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { prepareShow } from "../reviewer/hostedSend.js";
+import { libraryFindsFullName } from "../reviewer/libraries.js";
 import { checkRules, hasPersonalDetails, isUnsafe, isWorrying } from "../reviewer/rules.js";
 import { reviewSentence, type ReviewProvider, type SafetyCheck, type WelfareCheck } from "../reviewer/reviewer.js";
 import { ProviderAnswer, WelfareAnswer } from "../reviewer/contract.js";
@@ -318,8 +320,37 @@ describe("the rule checks: the libraries asked as well", () => {
     expect(checkRules(COLD, show)).toMatchObject({ outcome: "hold", reasons: ["personal-details"] });
   });
 
+  // The same in and around quotes (names only the library knows)
+  it.each([
+    '"Harry Smith. Mia was shivering. We ran. Mom came," I said.',
+    "“Look! Harry Smith fell. Running is fun,” I said.",
+    '"Harry Smith" shivered.',
+    'My friend is "Harry Smith".',
+    'Harry "Speedy" Smith slid down the hill.',
+    "Harry “Speedy” Smith slid down the hill.",
+    'Harry "Big Mac" Smith slid down the hill.',
+    '"Harry" Smith slid down the hill.',
+    'Harry "Smith slid down the hill.',
+    '"Harry\nSmith" slid down the hill.',
+    'I yelled"Harry Smith"and ran.',
+  ])("holds a full name in or around quotes: %s", (show) => {
+    expect(libraryFindsFullName(show)).toBe(true);
+    expect(checkRules(COLD, show)).toMatchObject({ outcome: "hold", reasons: ["personal-details"] });
+    expect(prepareShow(show)).toBe("held");
+  });
+
   // And neither holds what children ordinarily write
   it.each([
+    // Two kids talking isn't a first and last name
+    "“Hurry up! My toes are frozen! Run!” Max yelled.",
+    '"Go, Max!" Lily yelled as the snow fell.',
+    '"Run, Max," Lily whispered through chattering teeth.',
+    '"Go, Max..." Lily shivered.',
+    'Max grinned. "Lily, look!" The snowball flew.',
+    '"Go, Max!"\nLily yelled as the snow fell.',
+    '"Look at Max"\nLily yelled as the snow fell.',
+    'I slid past Max\n"Lily is here" I yelled.',
+    '"Poor Lily slipped on the icy steps. Her mittens flew off. We giggled," I said.',
     "The cock crowed as frost sparkled on the barn roof.",
     "A blue tit fluffed its feathers on the icy branch.",
     "I felt the prick of the cold like tiny needles.",

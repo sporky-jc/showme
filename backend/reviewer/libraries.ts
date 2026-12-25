@@ -53,13 +53,34 @@ const TITLES = new Set([
 
 const SMALL_WORDS = new Set(["is", "was", "are", "were", "and", "the", "so", "a", "an", "my", "has", "had"]);
 
+// Double quote marks, straight and curly
+const QUOTE_MARKS = /["\u201C-\u201F\u00AB\u00BB]/;
+// Where one person stops talking and the next words begin: a quote mark after
+// punctuation ('"Go, Max!" Lily yelled', 'Max grinned. "Lily, look!"') or next
+// to a line break
+const SPEECH_EDGE = new RegExp(
+  `(?<=[.,!?;:…–—-]\\s{0,3}|\\n[ \\t]{0,3})${QUOTE_MARKS.source}|${QUOTE_MARKS.source}(?=[ \\t]{0,3}\\r?\\n)`
+);
+const MARKS_AND_SPACES = new RegExp(`(?:${QUOTE_MARKS.source}|\\s)+`, "g");
+
+// The text in the parts the library should read by itself. It reads straight
+// across a quote mark, so "Max" and "Lily" above would be one full name. Any
+// other quote mark is only dropped, and the part's lines are joined, so a name
+// in quotes, or with a nickname in it, stays whole. Text with no quote marks
+// is read as it is.
+const spokenParts = (text: string) =>
+  QUOTE_MARKS.test(text)
+    ? text.split(SPEECH_EDGE).map((part) => part.replace(MARKS_AND_SPACES, " "))
+    : [text];
+
 // A first and last name compromise finds ("Harry Smith", "Sofia Ramirez").
 // Given the text with made-up names already taken out, and capitals as the
 // child wrote them (names are found by their capitals).
 export const libraryFindsFullName = (text: string) => {
   // Shouting in capitals is read as ordinary capitals ("HARRY SMITH")
   const titled = text.replace(/\b[A-Z]{2,}\b/g, (word) => word[0] + word.slice(1).toLowerCase());
-  for (const person of nlp(titled).people().out("array") as string[]) {
+  const people = spokenParts(titled).flatMap((part) => nlp(part).people().out("array") as string[]);
+  for (const person of people) {
     const names = person
       .split(/\s+/)
       .map((word) => word.replace(/[^\p{L}'-]/gu, ""))
