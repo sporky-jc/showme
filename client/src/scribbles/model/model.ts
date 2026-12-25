@@ -16,8 +16,11 @@ const INK = 0x20304a;
 // 5 s, so no motion runs longer than WCAG 2.2.2 allows
 const FADE_AT = 3.4;
 const SETTLED = 5;
+// How much of him must show for the confetti and the stretch to start
+const HALF = 0.5;
 // Acts that start when he is first seen, and settle as soon as they end
 const SEEN = ['cheer', 'wake'];
+const waiting = (a: Act) => a.t0 === Infinity;
 const R = 0.5; // hexagon corner radius
 const A = R * Math.sqrt(3) / 2; // across-flats half width
 const H = 1.9; // painted body height
@@ -139,10 +142,15 @@ export class Scribbles3D {
   mq: MediaQueryList | null;
   onMq: () => void;
   onLost: (e: Event) => void;
-  io: IntersectionObserver;
+  io?: IntersectionObserver;
+  // Pixels at the window's foot where he can't be seen
+  foot = 0;
+  onWindow: () => void;
   onVis: () => void;
   // Until the browser says he is on the screen, he draws no moving frame
   onScreen = false;
+  // At least half of him shows
+  seen = false;
   running = false;
   dead = false;
   still = false;
@@ -224,8 +232,9 @@ export class Scribbles3D {
       this.onLost = (e: Event) => { e.preventDefault(); this.fail(); };
       canvas.addEventListener('webglcontextlost', this.onLost);
       // No drawing while he is off screen or the tab is hidden
-      this.io = new IntersectionObserver((entries) => this.watched(entries));
-      this.io.observe(canvas);
+      // (a frame later, when the page has settled its bar)
+      this.onWindow = () => requestAnimationFrame(() => this.watch());
+      window.addEventListener('resize', this.onWindow);
       this.onVis = () => this.wake();
       document.addEventListener('visibilitychange', this.onVis);
       this.wake();
@@ -249,14 +258,36 @@ export class Scribbles3D {
     try { this.draw(t, still); } catch { this.fail(); }
   }
 
-  // Reports can come several at once, oldest first: only the newest counts
+  // Watch whether he is on the screen. The part of the window that a page
+  // keeps clear for a bar at its foot (scroll-padding-bottom, paper.css)
+  // doesn't count: behind the phone's bar nobody sees him. The bar can come,
+  // go or grow when the window changes size.
+  watch() {
+    if (this.dead) return;
+    const foot = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+    if (this.io && foot === this.foot) return;
+    this.foot = foot;
+    this.io?.disconnect();
+    this.io = new IntersectionObserver((entries) => this.watched(entries), { rootMargin: `0px 0px ${-foot}px 0px`, threshold: [0, HALF] });
+    this.io.observe(this.canvas);
+  }
+
+  // He moves while any of him shows, so he never freezes in sight. A move
+  // that waits to be seen starts once half of him does. Reports can come
+  // several at once, oldest first: only the newest counts
   watched(entries: IntersectionObserverEntry[]) {
-    this.onScreen = entries[entries.length - 1].isIntersecting;
+    const { isIntersecting, intersectionRatio } = entries[entries.length - 1];
+    // (touching the edge counts: the next report comes only at half)
+    this.onScreen = isIntersecting;
+    this.seen = intersectionRatio >= HALF;
+    // He may have settled while it waited
+    if (this.seen && this.state.acts.some(waiting)) this.state.wakeAt = this.now();
     this.wake();
   }
 
   // Start asking for frames, if he may move and isn't already
   wake() {
+    this.watch(); // the page's bar may have changed since
     if (this.running || this.dead || this.still || !this.onScreen || document.hidden) return;
     this.running = true;
     requestAnimationFrame(this.loop);
@@ -646,7 +677,7 @@ export class Scribbles3D {
     let sway = 0, hop = 0, tilt = 0, sq = 0, spin = 0;
     if (!still) {
       // He moves for a few seconds after something happens, then settles and stops.
-      if (s.acts.length || t - s.pokeAt < 1.1) s.wakeAt = t;
+      if (!s.acts.every(waiting) || t - s.pokeAt < 1.1) s.wakeAt = t;
       const live = (this.live = Math.min(1, Math.max(0, 1 - (t - (s.wakeAt ?? 0) - FADE_AT) / 1.2)));
       const since = t - (s.moodAt || 0);
       const settle = Math.max(0.25, 1 - Math.max(0, since - 10) / 6);
@@ -758,6 +789,7 @@ export class Scribbles3D {
     if (this.mq && this.mq.removeEventListener) this.mq.removeEventListener('change', this.onMq);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     document.removeEventListener('visibilitychange', this.onVis);
+    window.removeEventListener('resize', this.onWindow);
     this.ro?.disconnect();
     this.mo?.disconnect();
     this.io?.disconnect();
