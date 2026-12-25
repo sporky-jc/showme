@@ -1,6 +1,6 @@
 // jsdom can't draw 3D, so this checks only how the model tells the page it
 // failed: ScribblesLive listens for this event on his canvas.
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Scribbles3D } from "./model";
 import * as THREE from "three";
 import { DUR, applyActs, type Act, type Pose } from "./actions";
@@ -106,9 +106,10 @@ it("doesn't count the room a page keeps for a bar at its foot, and looks again w
 });
 
 // The real model, drawn on a clock this steps, with nothing to draw on
-const standing = (mood: string, prop = "none") => {
+const standing = (mood: string, prop = "none", still = false) => {
   const canvas = document.createElement("canvas");
-  Object.assign(canvas.dataset, { mood, prop });
+  Object.assign(canvas.dataset, { mood, prop, still: still ? "1" : "0" });
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
   // jsdom has no 2D drawing either (the wood's grain)
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
     new Proxy({}, { get: () => () => ({ addColorStop: () => {} }), set: () => true }) as never
@@ -148,19 +149,27 @@ const standing = (mood: string, prop = "none") => {
       canvas.dataset.mood = now;
       model.sync();
     },
+    state: (now: string) => {
+      canvas.dataset.state = now;
+      model.sync();
+    },
+    still: (now: boolean) => {
+      canvas.dataset.still = now ? "1" : "0";
+      model.sync();
+    },
     shows: (part: number) => model.watched([{ intersectionRatio: part, isIntersecting: part > 0 } as IntersectionObserverEntry]),
     // Steps until he stops asking for frames, or for this long
-    run: (seconds: number, each = () => {}) => {
+    run: (seconds: number, each = () => {}, fps = 60) => {
       const end = clock + seconds;
       let moved = 0;
       while (clock < end) {
-        clock += 1 / 60;
+        clock += 1 / fps;
         const frame = next;
         next = undefined;
         if (!frame) continue;
         frame();
         if (!model.running) continue;
-        moved += 1 / 60;
+        moved += 1 / fps;
         each();
       }
       return moved;
@@ -261,4 +270,135 @@ it.each(["cheer", "wake"])("holds the %s until half of him shows, and doesn't ke
   he.run(10);
   expect(he.model.state.acts).toHaveLength(0);
   expect(he.model.running).toBe(false);
+});
+
+// A change used to show in one frame: he jumped to the new turn, lean and
+// height
+describe("eases from one pose into the next", () => {
+  // The biggest step from one frame to the next in what he does
+  const biggest = (he: ReturnType<typeof standing>, seconds: number) => {
+    const at = () => [he.model.rig.rotation.y, he.model.rig.rotation.z, he.model.rig.rotation.x, he.model.rig.position.y];
+    let was = at();
+    let most = 0;
+    he.run(seconds, () => {
+      const now = at();
+      now.forEach((v, i) => {
+        // (a full turn is where it began)
+        const step = Math.abs(v - was[i]);
+        most = Math.max(most, Math.min(step, Math.abs(step - 2 * Math.PI)));
+      });
+      was = now;
+    });
+    return most;
+  };
+
+  it.each(["happy", "thinking", "worried"])("when his mood turns %s", (mood) => {
+    const he = standing("idle");
+    he.run(1.1); // turned well to one side
+    he.mood(mood);
+    expect(biggest(he, 1)).toBeLessThan(0.08);
+  });
+
+  it.each(["typing", "sleep"])("into and out of %s", (state) => {
+    const he = standing("idle");
+    he.run(1.1);
+    he.state(state);
+    expect(biggest(he, 1)).toBeLessThan(0.08);
+    he.run(10);
+    he.state("");
+    expect(biggest(he, 0.5)).toBeLessThan(0.08);
+  });
+
+  it("into and out of a scribble", () => {
+    const he = standing("idle");
+    he.run(1.1);
+    he.play("scribble");
+    expect(biggest(he, 4)).toBeLessThan(0.08);
+  });
+
+  it("when he moves again after a stop", () => {
+    const he = standing("idle");
+    he.run(10.4);
+    he.model.state.wakeAt = he.model.now();
+    he.model.wake();
+    expect(biggest(he, 0.5)).toBeLessThan(0.08);
+  });
+
+  it("from his picture, without his feet going under the floor", () => {
+    const he = standing("happy", "none", true);
+    expect(he.model.rig.rotation.y).toBeCloseTo(-0.32);
+    he.still(false);
+    let lowest = 0;
+    expect(biggest(he, 1)).toBeLessThan(0.08);
+    he.run(4, () => (lowest = Math.min(lowest, he.model.rig.position.y)));
+    expect(lowest).toBe(0);
+  });
+});
+
+it("shows no thought dots while he dances: they would leave his canvas", () => {
+  const he = standing("thinking");
+  he.run(1);
+  expect(he.model.dots.visible).toBe(true);
+  he.play("dance");
+  he.run(1);
+  expect(he.model.dots.visible).toBe(false);
+  he.run(3);
+  expect(he.model.dots.visible).toBe(true);
+});
+
+it("draws the frame he stops on at the screen's full sharpness, and moving ones at 1.5x", () => {
+  vi.stubGlobal("devicePixelRatio", 3);
+  const he = standing("idle");
+  const ratio = vi.spyOn(he.model.renderer, "setPixelRatio");
+  he.run(10);
+  expect(he.model.running).toBe(false);
+  expect(ratio).toHaveBeenLastCalledWith(3);
+  he.mood("happy");
+  he.run(0.1);
+  expect(ratio).toHaveBeenLastCalledWith(1.5);
+});
+
+it("lets go of an old face, prop and stickers, but not the ink they share", () => {
+  const he = standing("happy", "check");
+  const gone: string[] = [];
+  const watch = (part: string, group: THREE.Group) =>
+    group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.geometry.addEventListener("dispose", () => gone.push(part));
+    });
+  const ink = vi.fn();
+  he.model.inkMat.addEventListener("dispose", ink);
+  watch("mouth", he.model.mouth);
+  watch("held", he.model.held);
+  he.mood("thinking");
+  expect(new Set(gone)).toEqual(new Set(["mouth", "held"]));
+  he.mood("worried");
+  expect(ink).not.toHaveBeenCalled();
+});
+
+it("still hops and lands on a very slow device", () => {
+  const he = standing("idle");
+  he.run(6);
+  he.mood("happy");
+  let highest = 0;
+  he.run(8, () => (highest = Math.max(highest, he.model.rig.position.y)), 4);
+  expect(highest).toBeGreaterThan(0.1);
+  expect(he.model.running).toBe(false);
+  expect(he.model.rig.position.y).toBeLessThan(0.02);
+});
+
+it("keeps the stickers he wears when he earns one more, and lets go of one he loses", () => {
+  const he = standing("idle");
+  const wear = (stickers: string) => {
+    he.model.canvas.dataset.stickers = stickers;
+    he.model.sync();
+    return [...he.model.fx.stickers.children] as THREE.Mesh[];
+  };
+  const [see] = wear("see");
+  const gone = vi.fn();
+  see.geometry.addEventListener("dispose", gone);
+  expect(wear("see,hear")[0]).toBe(see);
+  expect(gone).not.toHaveBeenCalled();
+  expect(wear("hear").map((m) => m.userData.sense)).toEqual(["hear"]);
+  expect(gone).toHaveBeenCalledOnce();
 });

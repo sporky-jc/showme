@@ -34,6 +34,8 @@ const LIFTS = ['hear', 'see', 'idea', 'plane', 'cheer', 'dance', 'highfive'];
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const bell = (k: number) => Math.sin(clamp(k) * Math.PI);
 const ease = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
+// Slow at both ends
+export const smooth = (x: number) => { const c = clamp(x); return c * c * (3 - 2 * c); };
 // Up in the first part, held, down in the last part
 const env = (k: number, a = 0.2, b = 0.8) => (k < a ? ease(k / a) : k > b ? ease((1 - k) / (1 - b)) : 1);
 const elastic = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1);
@@ -49,7 +51,7 @@ function stickerTexture(sense: string) {
     'roundRect' in CanvasRenderingContext2D.prototype ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h);
   const col = '#' + SENSE_COLORS[sense].toString(16).padStart(6, '0');
   g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.fill();
-  g.fillStyle = col; g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.fill();
+  g.fillStyle = col; g.beginPath(); g.arc(128, 128, 92, 0, Math.PI * 2); g.fill();
   g.strokeStyle = '#20304a'; g.fillStyle = '#20304a'; g.lineWidth = 14; g.lineCap = 'round'; g.lineJoin = 'round';
   if (sense === 'see') {
     g.beginPath(); g.moveTo(52, 128); g.quadraticCurveTo(128, 50, 204, 128); g.quadraticCurveTo(128, 206, 52, 128); g.stroke();
@@ -79,8 +81,8 @@ export function buildFx(self: Scribbles3D) {
   const body = self.body, root = self.root, rig = self.rig;
   // Smell: scent puffs drifting toward his face
   fx.wisps = new THREE.Group();
-  const teal = phys({ color: SENSE_COLORS.smell, roughness: 0.3, clearcoat: 1, transparent: true });
-  for (let i = 0; i < 7; i++) fx.wisps.add(new THREE.Mesh(new THREE.SphereGeometry(0.05 + (i % 3) * 0.02, 16, 12), teal));
+  // Each fades by itself
+  for (let i = 0; i < 5; i++) fx.wisps.add(new THREE.Mesh(new THREE.SphereGeometry(0.06 + (i % 3) * 0.02, 16, 12), phys({ color: SENSE_COLORS.smell, roughness: 0.3, clearcoat: 1, transparent: true })));
   body.add(fx.wisps);
   // Hear: sound rings at his side
   fx.arcs = new THREE.Group();
@@ -114,7 +116,7 @@ export function buildFx(self: Scribbles3D) {
     ray.rotation.z = a - Math.PI / 2;
     fx.bulb.add(ray);
   }
-  fx.bulb.position.set(-0.15, 2.92, 0.2);
+  fx.bulb.position.set(-0.15, 2.83, 0.2);
   fx.bulbMat = bulbMat;
   body.add(fx.bulb);
   // Sleep: Z Z Z
@@ -199,6 +201,21 @@ export function buildFx(self: Scribbles3D) {
   hideFx(self);
 }
 
+// Takes out what was drawn there and lets go of its memory (all but `keep`,
+// which other parts share)
+export function empty(group: THREE.Group, keep?: THREE.Material) {
+  group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.geometry.dispose();
+    const mat = m.material as THREE.MeshPhysicalMaterial;
+    if (mat === keep) return;
+    mat.map?.dispose();
+    mat.dispose();
+  });
+  group.clear();
+}
+
 export function hideFx(self: Scribbles3D) {
   const f = self.fx;
   [f.wisps, f.arcs, f.mag, f.bulb, f.ask, f.zzz, f.plane, f.confetti, f.shavings, f.crumbs, f.trail, f.burst].forEach((g) => { g.visible = false; });
@@ -209,18 +226,27 @@ const SLOTS = [
   { ang: 0, y: 0.6 }, { ang: 0, y: 0.26 }, { ang: -60, y: 0.48 }, { ang: 60, y: 0.48 }, { ang: 60, y: 0.16 },
 ];
 export function setStickers(self: Scribbles3D, list: string[], t: number) {
-  const have = new Set(self.fx.stickers.children.map((m) => m.userData.sense));
-  self.fx.stickers.clear();
+  const all = self.fx.stickers;
+  // The ones he wears stay the same objects: only new ones are made
+  const worn = new Map(all.children.map((m) => [m.userData.sense as string, m]));
   const A = self.A + 0.035;
   list.filter((s) => SENSE_COLORS[s]).slice(0, 5).forEach((sense, i) => {
     const slot = SLOTS[i];
     const ang = (slot.ang * Math.PI) / 180;
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.17, 40), phys({ map: stickerTexture(sense), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true }));
+    let m = worn.get(sense);
+    worn.delete(sense);
+    if (!m) {
+      m = new THREE.Mesh(new THREE.CircleGeometry(0.17, 40), phys({ map: stickerTexture(sense), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true }));
+      m.userData = { sense, popAt: t };
+      all.add(m);
+    }
     m.position.set(Math.sin(ang) * A, slot.y, Math.cos(ang) * A);
     m.rotation.set(0, ang, (i % 2 ? -1 : 1) * 0.18);
-    m.userData = { sense, popAt: have.has(sense) ? -10 : t };
-    self.fx.stickers.add(m);
   });
+  // The rest are gone
+  const off = new THREE.Group();
+  off.add(...worn.values());
+  empty(off);
 }
 
 function burst(f: Fx, color: number, k: number) {
@@ -270,9 +296,10 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
         P.py += 0.14 * bell(k); P.rz += 0.1 * bell(k); P.eyesShut = k > 0.3 && k < 0.75; P.look = [-0.6, 0.2];
         f.wisps.visible = true;
         f.wisps.children.forEach((m, i) => {
-          const q = clamp(k * 1.5 - i * 0.08);
-          m.position.set(-1.25 + q * 1.15, 0.75 + q * 0.6 + Math.sin(q * 9 + i) * 0.06, 0.75 - q * 0.1);
-          mesh(m).material.opacity = bell(q);
+          // One after another, up to his mouth
+          const q = clamp(k * 1.9 - i * 0.2);
+          m.position.set(-1.2 + q * 1.15, 0.45 + q * 0.55 + Math.sin(q * 7) * 0.12, 0.95 - q * 0.25);
+          mesh(m).material.opacity = clamp(q * 5) * clamp((1 - q) * 5);
         });
         burst(f, SENSE_COLORS.smell, (k - 0.55) / 0.45);
         break;
@@ -318,16 +345,17 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
       }
       case 'idea': {
         f.bulb.visible = true;
-        const sc = k < 0.3 ? elastic(k / 0.3) : k > 0.85 ? ease((1 - k) / 0.15) : 1;
+        // (small enough for its rays to fit his canvas)
+        const sc = 0.82 * (k < 0.3 ? elastic(k / 0.3) : k > 0.85 ? ease((1 - k) / 0.15) : 1);
         f.bulb.scale.setScalar(Math.max(0.001, sc));
         f.bulb.rotation.z = Math.sin(t * 4) * 0.08;
         f.bulbMat.emissiveIntensity = 0.6 + 0.6 * Math.abs(Math.sin(t * 6));
-        P.py += 0.16 * bell(Math.min(k * 2.5, 1)); P.eyeS *= 1 + 0.15 * e; P.look = [0, 1];
+        P.py += 0.08 * bell(Math.min(k * 2.5, 1)); P.eyeS *= 1 + 0.15 * e; P.look = [0, 1]; P.flat = e;
         P.aZ[1] += 2.4 * e;
         break;
       }
       case 'scribble': {
-        const tin = ease(k / 0.15), tout = ease((1 - k) / 0.15);
+        const tin = smooth(k / 0.15), tout = smooth((1 - k) / 0.15);
         const lean = Math.min(tin, tout);
         const w = clamp((k - 0.15) / 0.7);
         const p = f.trailCurve.getPoint(w);
