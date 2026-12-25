@@ -219,7 +219,15 @@ describe("The note with the date", () => {
     await userEvent.click(button("Keep my account"));
     await waitFor(() => expect(screen.queryByText(/will be deleted on/)).not.toBeInTheDocument());
     expect(screen.getByRole("status")).toHaveTextContent("Your account will not be deleted.");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    // Today has no heading then: its message takes the keyboard
+    const place = page === "Today" ? screen.getByText(/We couldn't load/) : screen.getByRole("heading", { level: 1 });
+    expect(place).toHaveFocus();
+  });
+
+  it("Today: no new heading when the sentences didn't load", async () => {
+    await draw("Today", mia, { mine: 500 });
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Hi Mia!" })).not.toBeInTheDocument();
   });
 
   it.each(["MyPage", "Today"] as const)("%s: after the date, gives the last day it can be", async (page) => {

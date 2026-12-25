@@ -42,10 +42,9 @@ function Today() {
   if (loaded === "failed") {
     return (
       <div className="paper-today">
-        <h1 ref={heading} tabIndex={-1} className="visually-hidden">Hi {user.firstName}!</h1>
         <LeavingNote leaving={leaving} />
         <div className="page-message" role="alert">
-          <p>
+          <p ref={heading} tabIndex={-1}>
             We couldn&apos;t load your next sentence. Check your internet
             connection, then try again.
           </p>
