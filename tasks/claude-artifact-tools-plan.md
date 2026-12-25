@@ -35,10 +35,10 @@ What's new in them that could matter to us:
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The workflows' tokens and permissions, and what starts them | The diff: only the five version lines | |
-| The answer files land where the scoring reads them | "Score the decider" on this pull request. A pass isn't enough: it only warns when answers are missing. Its log must show four uploads (safety-1, first-1, second-1, second-2), "Total of 4 artifact(s) downloaded", no "No answers from the ... reader", and a report with answers from all three readers | |
-| Answers from an earlier run, uploaded by the old tool, can still be read | The new tool unzips only files that look like zips. Two real old files' download links both end in `.zip` and ask for `application/zip`, so it will (Audit A). The same code path runs on this pull request; then the owner's next run by hand | |
-| The sense words file lands where the check reads it | The same `name` and `path` rules, in the tool's code or notes (Audit C); the job stops if the file is missing | |
+| The workflows' tokens and permissions, and what starts them | The diff: only the five version lines | Yes |
+| The answer files land where the scoring reads them | "Score the decider" on this pull request. A pass isn't enough: it only warns when answers are missing. Its log must show four uploads (safety-1, first-1, second-1, second-2), "Total of 4 artifact(s) downloaded", no "No answers from the ... reader", and the report line "Every local reader answered every sentence" | In the pull request, once its run ends |
+| Answers from an earlier run, uploaded by the old tool, can still be read | Dependabot's run 50242941329 (Dec 18) saved four files with the old tool and got them with the new one: 4 downloaded, every reader answered | Yes |
+| The sense words file lands where the check reads it | The tools' code: the same file layout and the same folder (Audit C). The job stops if the file is missing. Its next run by hand is the first live test | Yes, from the code |
 
 ## Tools
 
@@ -49,6 +49,8 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A: the plan (fresh agent) | 1 important: a passing "Score the decider" doesn't prove the files arrived. 2 nits: one machine type missing, firmer proof for old files. 1 older: that run can pass with answers missing, by design | Important and nits fixed in the plan; Audit C checks the fixes. Older: left, it's meant to |
+| 1 | C: the change (fresh agent, high) | 0 important. 3 nits: a stronger report line to check, proof from an earlier run for old files, and no pushes while the scoring run is going (a push restarts it). 1 older: a comment in `dependabot.yml` leaves these tools out | Nits fixed here before the first push. Older: left |
+| 1 | Low "scan changes" | No findings | Nothing to do |
 
 ## The owner's OKs
 
