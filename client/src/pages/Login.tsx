@@ -1280,6 +1280,9 @@ function Login({
     // The keyboard starts on the greeting (read out first), not with a ring
     // on the close button, which the dialog would pick
     box.querySelector<HTMLElement>("#signin-title")?.focus();
+    // On a short screen, focus while the card is still sliding up leaves the
+    // box scrolled to its end: start it at the greeting
+    box.scrollTop = 0;
     return () => {
       if (typeof box.close === "function") box.close();
       else box.removeAttribute("open");

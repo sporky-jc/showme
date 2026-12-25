@@ -210,6 +210,17 @@ describe("Login", () => {
     expect(box).toBeVisible();
   });
 
+  it("opens at its top, though the focus scrolled it while it slid up", async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement) {
+      const box = this.closest("dialog");
+      if (box) box.scrollTop = 207;
+    });
+    renderLogin();
+    expect((await screen.findByRole("dialog", { name: "Hi! Ready to write?" })).scrollTop).toBe(0);
+    expect(focus).toHaveBeenCalled();
+    focus.mockRestore();
+  });
+
   it("gives the keyboard back to what opened it when it closes", async () => {
     const opener = document.createElement("button");
     document.body.append(opener);

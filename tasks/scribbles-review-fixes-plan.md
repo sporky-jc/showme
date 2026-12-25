@@ -77,9 +77,9 @@ real iPhone first).
 | His moves in the everyday face look as they did (the scribble's lean aside) | contact sheets before and after | Yes |
 | Reduced motion: no moving frames, right still picture | the probe | Yes |
 | Which move plays, and that none plays for a worrying sentence | `moves.ts` isn't touched; its tests | Yes |
-| "Are you ...?" keeps the keyboard's start on the heading, and shows nothing of the student's | `AreYou.test.tsx`; a look | |
-| The sign-in box starts the keyboard on its greeting | `Login.test.tsx` | |
-| Names QA Wolf uses | no heading, button or label is touched | |
+| "Are you ...?" keeps the keyboard's start on the heading, and shows nothing of the student's | `AreYou.test.tsx`; a look | Yes |
+| The sign-in box starts the keyboard on its greeting | `Login.test.tsx` | Yes |
+| Names QA Wolf uses | no heading, button or label is touched | Yes |
 
 ## Tools
 
