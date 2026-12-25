@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Link } from "react-router";
 import { useSelector } from "react-redux";
 import PageLoading from "../components/PageLoading";
 import Scribbles from "../scribbles";
 import { JoinedLine, JoinedStamp } from "../components/GalleryJoined";
 import { useNewApprovals } from "../components/useNewApprovals";
+import { LeavingFoot, LeavingNote } from "../components/Leaving";
+import { useLeaving } from "../components/useLeaving";
 import SignInPrompt from "../components/SignInPrompt";
 import { standing } from "../components/standing";
 import { useStudentData } from "../components/useStudentData";
@@ -26,6 +28,9 @@ function MyPage() {
   const [activePage, setActivePage] = useState(1);
   // Sentences approved since the student last looked: celebrated once
   const fresh = useNewApprovals(user.id, userSentences, loaded === "ready");
+  // "Delete my account", for a student who signs in with Google
+  const heading = useRef<HTMLHeadingElement>(null);
+  const leaving = useLeaving(heading);
 
   if (!signedIn) {
     return (
@@ -40,7 +45,8 @@ function MyPage() {
   if (loaded === "failed") {
     return (
       <div className="paper-mine">
-        <h1 className="visually-hidden">My sentences</h1>
+        <h1 ref={heading} tabIndex={-1} className="visually-hidden">My sentences</h1>
+        <LeavingNote leaving={leaving} />
         <div className="page-message" role="alert">
           <p>
             We couldn&apos;t load your sentences. Check your internet
@@ -77,6 +83,8 @@ function MyPage() {
           </Link>
         )}
       </div>
+
+      <LeavingNote leaving={leaving} />
 
       {fresh.size > 0 && <JoinedLine count={fresh.size} />}
 
@@ -168,6 +176,8 @@ function MyPage() {
           ))}
         </nav>
       )}
+
+      <LeavingFoot leaving={leaving} />
     </div>
   );
 }

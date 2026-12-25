@@ -122,10 +122,10 @@ teachers' accounts; a grown-up with sentences of their own.
 | A sentence that could reach a teacher today still can | Tests: waiting and unread; waiting and worrying; no marks at all (and it shows on the Teacher page after); saved between steps 1 and 2; "Have a look" not seen yet. With an id that isn't a test account's | Yes, but for the gap accepted in C1 |
 | Other people's sentences, and likes from others, stay | The same test, with a second student | Yes |
 | A Google student who presses nothing sees and does all as today | Existing tests; the answer has no `deleteAt` | Yes: only `canDelete` is new |
-| The old site works with the new server, and the new site with the old server | Both fields are optional; a site test with no `canDelete` shows no button | Server half; the site test is PR 2 |
-| The note with the date stays after a refresher is seen | A site test and a server test | Server half; the site test is PR 2 |
+| The old site works with the new server, and the new site with the old server | Both fields are optional; a site test with no `canDelete` shows no button | Yes, on both halves |
+| The note with the date stays after a refresher is seen | A site test and a server test | Yes, on both halves |
 | A grown-up's and a kid's sign-in answer is the same as today | A test | Yes |
-| QA Wolf's names: headings, "Start showing", "Ask Scribbles", sense buttons, labels | Not in the diff | Yes for PR 1: no site file |
+| QA Wolf's names: headings, "Start showing", "Ask Scribbles", sense buttons, labels | Not in the diff | Yes: PR 1 has no site file, PR 2 only adds names ("Delete my account", "Yes, delete it", "Keep my account", "Leaving Show ME") |
 
 ## Questions for the owner, each with a recommended answer
 
@@ -155,6 +155,10 @@ Defaults. A low "scan changes" on PR 1 (`backend/controllers`).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| QA Wolf (PR 2) | The preview, 42 flows | 41 passed, 1 failed | The nit fixed in C1 had given Today a hidden "Hi" heading when the sentences don't load, for every student. Taken out: that page's message takes the keyboard instead. A test holds it. |
+| C2 (PR 2) | Same agent, the fixes only | 0 / 0 / 0 | All hold, and each test fails without its fix. |
+| C1 (PR 2) | Fresh agent, high | 2 / 5 / 1 | Both important ones fixed, with tests: "Keep" asks who is signed in first, as "Delete" does; what a press led to is shown only to the student who pressed. Four nits fixed: an answer that comes after a log-out is dropped, the keyboard's place on Today when the sentences didn't load, a waiting button looks it, the date isn't saved in the browser. One accepted: a page left open past the date shows the new words once it's drawn afresh. Older, left: the refresher's answer has the same log-out gap. |
+| B1 (PR 2) | Fresh agent, on three mockups | Shared 1 / 3 / 0, A 2 / 2 / 0, B 0 / 4 / 0, C 3 / 3 / 0 | Taken: the warning says a sentence never checked is kept with no name; "Keep my account" is the bright button in every design; B gets A's heading and button. The build also needs: focus moves, one spoken status line, the server's 403 words, the note when sentences don't load, the button for a student with no sentences and after the page numbers, dates with the weekday. A's and C's note still pushes "Start showing" down on a phone. |
 | C2 (PR 1) | Same agent, the fixes only | 0 / 3 / 0 | All fixed ones hold. Three nits left: a re-made test account's logins start from 0 again (staging only; older tests count on it), the late count asks about each held account once, and a rare stop in a kid's removal mends itself on a later run. |
 | Scan (PR 1) | Claude Security, "scan changes" at low | 0 / 1 / 0 (one low finding) | Fixed: a new Google account's logins start from their own number, so a login from before a deletion never matches. |
 | C1 (PR 1) | Fresh agent, high | 1 / 5 / 0 | The important one fixed, with a test: a family's last sweep keeps a kid on its list while a sentence of theirs is left. Four nits fixed (late warnings, held accounts looked at once a run, nothing deleted that isn't noted, more tests). One accepted: a sentence saved in the same moment as step 1, then decided and marked "Have a look" by Scribbles in the few minutes before step 2, is deleted unseen. |
@@ -164,4 +168,4 @@ Defaults. A low "scan changes" on PR 1 (`backend/controllers`).
 ## The owner's OKs
 
 - Plan: "Plan OK, wait for the sentence, student presses it" (Dec 24): A for both questions.
-- Mockup:
+- Mockup: "Build design B" (Dec 25).

@@ -5664,6 +5664,8 @@ html.paper-film-open {
 }
 
 .paper-kids .paper-btn:disabled,
+.paper-leaving .paper-btn[aria-disabled="true"],
+.paper-leaving__bar .paper-btn[aria-disabled="true"],
 .paper-kids .paper-btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
@@ -5852,6 +5854,80 @@ html.paper-film-open {
 
 .paper-kids__leaving p {
   margin: 0;
+}
+
+/* "Delete my account" for a student who signs in with Google
+   (components/Leaving.tsx): the slim note with the date, and the part at the
+   end of My sentences */
+.paper-leaving__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 14px 14px 16px;
+  border-radius: 14px;
+  background: var(--paper-turn-bg);
+  color: var(--paper-turn-ink);
+  box-shadow: inset 0 0 0 2px var(--paper-turn-edge);
+}
+
+.paper-leaving__bar p {
+  flex: 1 1 220px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.paper-leaving__bar .paper-review__failed {
+  flex: 1 1 100%;
+}
+
+.paper-leaving {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 18px;
+  border-top: 2px dashed var(--paper-control-edge);
+}
+
+.paper-leaving h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.paper-leaving p {
+  margin: 0;
+}
+
+.paper-leaving__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.paper-leaving__ask > div,
+.paper-leaving__ask > p {
+  flex: 1 1 100%;
+}
+
+.paper-leaving__ask p + p {
+  margin-top: 6px;
+}
+
+/* White buttons on a pale page or note get an outline, as on My kids */
+.paper-leaving .paper-btn,
+.paper-leaving__bar .paper-btn {
+  min-height: 44px;
+  font-size: 1rem;
+  box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
+}
+
+.paper-leaving .paper-btn--action {
+  font-size: 1.2rem;
+  box-shadow: 0 5px 0 var(--paper-action-shadow);
 }
 
 .paper-kids__honest {

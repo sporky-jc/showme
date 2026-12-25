@@ -22,7 +22,7 @@ const PARTS: Part[] = [
           <li>The sentences they write, and which sentences they liked.</li>
           <li>
             Earlier versions of a sentence that were looked at, and what was said about each. They stay until the kid
-            is removed.
+            is removed, or their account is deleted.
           </li>
           <li>For each device that knows them, a scrambled key and the day it stops working.</li>
           <li>
@@ -191,13 +191,19 @@ const PARTS: Part[] = [
           holds nothing else.
         </li>
         <li>
+          <strong>Delete my account</strong> on My sentences, for students who sign in with Google. Nothing changes for
+          7 days, and they can press &quot;Keep my account&quot;. If we haven&apos;t finished checking a sentence of
+          theirs by then, the account waits for it, up to 30 more days. Then their account, their sentences and their
+          likes are deleted, and their sentences leave the Gallery. We keep no scrambled copy.
+        </li>
+        <li>
           One thing is kept: a waiting sentence our checks held back. It stays with no name on it until it is decided,
-          then it is deleted.
+          then it is deleted. For a student who signs in with Google, that is any sentence still waiting when their
+          account is deleted.
         </li>
         <li>The server&apos;s logs still hold account ids until they run out.</li>
         <li>Short pieces and single words already saved on GitHub also stay.</li>
         <li>There is no button to delete one sentence.</li>
-        <li>Students who sign in with Google have no button to delete their account.</li>
       </ul>
     ),
   },
@@ -208,14 +214,15 @@ const PARTS: Part[] = [
       <p>
         Some students signed in with Google before families could sign up. For them we keep the first name, last name,
         email and account id that Google gives us. The Gallery shows their first name and the first letter of their
-        last name. A few people who help run Show ME can see the whole name.
+        last name. A few people who help run Show ME can see the whole name. We keep all of this until they delete their
+        account on My sentences. That takes 7 days, and up to 30 days more if a sentence is still being checked.
       </p>
     ),
   },
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 22, 2026.</p>,
+    body: <p>This page was last changed on December 25, 2026.</p>,
   },
 ];
 
@@ -252,6 +259,7 @@ const Privacy = () => {
           <li>An approved sentence shows in the Gallery with a picked name. Anyone can open the Gallery.</li>
           <li>Show ME has no ads, and uses no tracking tools of its own.</li>
           <li>You can remove a kid or delete your account on My kids.</li>
+          <li>A student who signs in with Google can delete their account on My sentences.</li>
         </ul>
         <p>The parts below say the rest. Press a part to open it.</p>
       </section>

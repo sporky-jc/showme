@@ -97,11 +97,14 @@ describe("Privacy", () => {
     for (const company of ["Google", "MongoDB Atlas", "Netlify", "Cloudflare", "Groq", "Grafana", "Google Fonts", "GitHub"]) expect(words).toContain(company);
   });
 
-  // The "Are you Mia?" check (gate.ts), and accounts My kids can't delete
-  it("tells of the tab's mark, and who has no delete button", () => {
+  // The "Are you Mia?" check (gate.ts), and the students My kids is not for
+  it("tells of the tab's mark, and how a student who signs in with Google deletes their account", () => {
     const { container } = renderPrivacy();
     expect(container).toHaveTextContent("a mark in that tab with their account id");
-    expect(container).toHaveTextContent("have no button to delete their account");
+    expect(container).not.toHaveTextContent("have no button to delete their account");
+    expect(container).toHaveTextContent("A student who signs in with Google can delete their account on My sentences.");
+    expect(container).toHaveTextContent("the account waits for it, up to 30 more days");
+    expect(container).toHaveTextContent("any sentence still waiting when their account is deleted");
   });
 
   it("opens at the top, with its name in focus", () => {
