@@ -864,10 +864,12 @@ summary,
   max-width: 190px;
   background: var(--paper-white);
   border-radius: 22px;
-  padding: 12px 16px;
+  padding: 10px 14px;
   font-weight: 800;
   font-size: 1rem;
   line-height: 1.4;
+  /* An edge of its own, so it shows on a white card too */
+  border: 2px solid var(--paper-edge);
   box-shadow: 4px 5px 0 var(--paper-edge);
 }
 
@@ -906,13 +908,23 @@ summary,
 .paper-bubble::before {
   content: "";
   position: absolute;
-  left: -8px;
+  left: -10px;
   top: 50%;
   width: 18px;
   height: 18px;
   margin-top: -9px;
   background: var(--paper-white);
+  border: solid var(--paper-edge);
+  border-width: 0 0 2px 2px;
   transform: rotate(45deg);
+}
+
+/* Where he and the bubble line up at the top, so he stays put when a tip
+   makes it longer: its point stays at his face */
+.paper-about__scribbles .paper-bubble::before,
+.paper-gallery__title .paper-bubble::before,
+.paper-write__talk .paper-bubble::before {
+  top: 30px;
 }
 
 /* Two or more choices in one pill; the chosen one is coral */
@@ -1386,6 +1398,11 @@ summary,
     right: 6px;
     bottom: auto;
   }
+
+  /* Smaller beside the switch once big text makes it wide */
+  .paper-welcome__scribbles .scribbles {
+    width: clamp(0px, 100vw - 137px - 4.6rem, 56px);
+  }
 }
 
 /* ... where Pause goes, for someone who asked for less motion: on a phone
@@ -1511,6 +1528,16 @@ summary,
     padding: 6px 4px 2px;
     font-weight: 800;
     font-size: 0.85rem;
+  }
+}
+
+/* He stands on the card's corner here: the sentence's last line ends before
+   him, or goes on to one more */
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .paper-welcome__sentence::after {
+    content: "";
+    display: inline-block;
+    width: 64px;
   }
 }
 
@@ -1689,7 +1716,7 @@ summary,
 
 .paper-today__talk {
   max-width: 200px;
-  padding: 8px 12px;
+  padding: 6px 10px;
 }
 
 .paper-today__say {
@@ -1706,7 +1733,8 @@ summary,
 .paper-today__talk::before {
   top: 30px;
   left: auto;
-  right: -8px;
+  right: -10px;
+  border-width: 2px 2px 0 0;
 }
 
 /* Home's box: the tilted "Your next Tell" card's shadow can't widen the page */
@@ -2087,11 +2115,13 @@ summary,
 .paper-gallery__title {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px 12px;
 }
 
+/* On a phone he and his bubble share the line under it */
 .paper-gallery__title h1 {
+  flex: 1 0 100%;
   margin: 0;
   font-size: clamp(1.75rem, 5vw, 2.5rem);
 }
@@ -2102,10 +2132,12 @@ summary,
   height: auto;
 }
 
-/* Smaller on a phone, where it may sit on a line of its own */
+/* Smaller on a phone. Beside him while it has room (8rem grows with the
+   text size) */
 .paper-gallery__title .paper-bubble {
+  flex: 1 1 8rem;
   max-width: none;
-  padding: 8px 14px;
+  padding: 6px 12px;
   font-size: 0.9rem;
 }
 
@@ -2538,9 +2570,15 @@ summary,
     width: 80px;
   }
 
+  .paper-gallery__title h1 {
+    flex: 0 1 auto;
+    margin-top: 22px;
+  }
+
   .paper-gallery__title .paper-bubble {
+    flex: 0 1 190px;
     max-width: 190px;
-    padding: 12px 16px;
+    padding: 10px 14px;
     font-size: 1rem;
   }
 
@@ -2907,7 +2945,7 @@ summary,
 
 .paper-write__talk {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
 }
 
@@ -2925,6 +2963,7 @@ summary,
 }
 
 .paper-write__talk .paper-bubble {
+  max-width: 360px;
   min-height: 3.6em;
   display: flex;
   flex-direction: column;
@@ -4328,8 +4367,10 @@ summary,
 .paper-about__scribbles {
   display: flex;
   flex-wrap: wrap; /* big text on a small phone: the bubble goes under him */
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
+  /* As wide as his longest tip needs, from the start */
+  flex: 0 1 342px;
 }
 
 .paper-about__scribbles .paper-bubble {
@@ -5158,6 +5199,25 @@ summary,
 .paper-film__time {
   color: var(--paper-muted);
   font-weight: 700;
+}
+
+/* A phone's picture is small: leave more of it to see */
+@media (max-width: 575.98px) {
+  .paper-film__play {
+    width: 52px;
+    height: 52px;
+    margin: -26px 0 0 -26px;
+  }
+
+  .paper-film__play::after {
+    width: 19px;
+    height: 22px;
+  }
+
+  .paper-film__label {
+    padding: 4px 10px;
+    font-size: 0.875rem;
+  }
 }
 
 /* With big text on a narrow phone, "Watch the film" can be taller than the
