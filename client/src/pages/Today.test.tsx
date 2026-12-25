@@ -350,18 +350,32 @@ describe("Today", () => {
     await screen.findByText("“Tell 2”");
 
     expect(
-      screen.getByText("Come back later! Once Scribbles approves it, it will appear in the Show ME gallery.")
+      screen.getByText("You can come back later and look again.")
     ).toBeInTheDocument();
+    // The sentence may tell of being hurt: no promise of the gallery
+    expect(screen.queryByText(/appear in the Show ME gallery/)).not.toBeInTheDocument();
     const scribbles = screen.getByRole("button", { name: "Scribbles the pencil" });
     expect(scribbles).toHaveClass("scribbles--thinking");
     expect(scribbles.querySelector('[data-held="note"]')).not.toBeNull();
+  });
+
+  it("looks the same for a waiting sentence about being hurt as for any other", async () => {
+    const today = async (show: string) => {
+      const { container, unmount } = renderToday({ mine: shows(1, { show }) });
+      await screen.findByText("“Tell 2”");
+      const page = container.innerHTML.replaceAll(show, "");
+      unmount();
+      return page.replace(/_r_\w+_/g, "id");
+    };
+
+    expect(await today("My arm still hurts where he grabbed me.")).toBe(await today("Bright snow sparkled."));
   });
 
   it("doesn't say 'come back later' when nothing is being checked", async () => {
     renderToday({ mine: [...shows(1, { approved: true }), { ...shows(2)[1], toRedo: true }] });
     await screen.findByText("“Tell 3”");
 
-    expect(screen.queryByText(/Come back later/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/come back later/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Scribbles the pencil" })).toHaveClass("scribbles--idle");
   });
 
