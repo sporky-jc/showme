@@ -34,6 +34,7 @@ export function coachFor({
   usedSenses,
   senseCoach,
   calm,
+  unsent = false,
 }: {
   // The sense tip the student just asked for, if it is still showing
   tip: string | null;
@@ -49,10 +50,13 @@ export function coachFor({
   // The sentence may tell of harm (see staysCalm): then he keeps his
   // everyday face, doesn't praise or push, and says how to send it
   calm: boolean;
+  // These very words couldn't be sent: no cheering beside the red note
+  unsent?: boolean;
 }): { text: string; mood: ScribblesMood; prop: ScribblesProp } {
   const clear = words >= WORD_GOAL && (!senseCoach || usedSenses >= 2) && !tellWord && !calm;
-  const mood: ScribblesMood = tellWord ? "worried" : clear ? "happy" : tip !== null ? "thinking" : "idle";
-  const prop: ScribblesProp = clear ? "none" : "note";
+  const cheers = clear && !unsent;
+  const mood: ScribblesMood = tellWord ? "worried" : cheers ? "happy" : tip !== null ? "thinking" : "idle";
+  const prop: ScribblesProp = cheers ? "none" : "note";
   return { text: textFor(), mood, prop };
 
   function textFor() {

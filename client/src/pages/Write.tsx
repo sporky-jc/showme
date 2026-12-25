@@ -159,6 +159,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // (A problem may come with the student's sentence to open: the one the
   // server already has for this day.)
   const [problem, setProblem] = useState<{ message: string; open?: string } | null>(null);
+  // The words that couldn't be sent: he doesn't cheer until they change
+  const [unsent, setUnsent] = useState<string | null>(null);
   const [sent, setSent] = useState<{ sentence: Sent; again: boolean } | null>(null);
   // The day a new sentence was sent for, held from the first press on. When
   // the server says that day was already sent, the list loads again, and
@@ -374,6 +376,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
     usedSenses: used.length,
     senseCoach,
     calm,
+    unsent: unsent === text,
   });
 
   // The Tell's photo: small beside the Tell on a phone, in a frame of its
@@ -409,6 +412,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
         await dispatch(createSentence({ from, title: tellEntry?.id ?? "", show: text, tell: storedTell }));
     setSaving(false);
     setWordsNeeded(null);
+    setUnsent(result.kind === "saved" ? null : text);
     if (result.kind === "words-needed") {
       setSecret("");
       setSecretProblem(null);
