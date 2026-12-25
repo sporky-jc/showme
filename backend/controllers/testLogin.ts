@@ -4,7 +4,7 @@ import Profile, { type Role } from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import Class from "../models/class.js";
 import { messageOf } from "../utils/errors.js";
-import { startSession } from "./auth.js";
+import { firstTokenVersion, startSession } from "./auth.js";
 import { isValidTestPass } from "../utils/testPass.js";
 import { TEST_ACCOUNT_PREFIX } from "../config/testAccounts.js";
 
@@ -255,7 +255,7 @@ export const testLogin = async (req: Request, res: Response) => {
       Profile.findOneAndUpdate(
         { id: account.id },
         {
-          $setOnInsert: account,
+          $setOnInsert: { ...account, tokenVersion: firstTokenVersion() },
           $set: { seenRefreshers: refreshers === "new" ? [] : [...TECHNIQUES] },
         },
         { upsert: true, returnDocument: "after" }

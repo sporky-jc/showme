@@ -109,23 +109,23 @@ teachers' accounts; a grown-up with sentences of their own.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Removing a kid and a grown-up's "Delete my account" work as today | Their tests pass with no edits | |
-| A kid with a badge, a grown-up, a teacher, the owner and the stand-in can't be deleted by the new routes, whatever they send | A test for each, on the route and on the timed step | |
-| Nobody can delete or keep someone else's account | The routes take no id: only the signed-in person. A test | |
-| "Keep" and the timed step can't both win | A test: "Keep" after run 1 is refused | |
-| "Keep" still works after the date, until it's taken up | A test | |
-| A run that stops halfway is finished by a later one | A test that stops after each write, noting the ids included; one for a student with no sentences | |
-| One call of the timed step never does two of these steps for one student | A test | |
-| No sentence is left with an author who is gone (it would break the Teacher page and the Gallery) | A test: a teacher's "Undo" between steps 2 and 3 | |
-| A teacher's flag added during the 7 days stops it | A test | |
-| Nothing of the student's is left in the database, but a waiting sentence with no name | A test that searches Sentence, ReviewSuggestion, ReviewDecision, ReviewLine, HostedUsage, Class and Profile for their ids, name, email and words. (The server's logs run out by themselves; GitHub's pieces stay. The Privacy page says both.) | |
-| A sentence that could reach a teacher today still can | Tests: waiting and unread; waiting and worrying; no marks at all (and it shows on the Teacher page after); saved between steps 1 and 2; "Have a look" not seen yet. With an id that isn't a test account's | |
-| Other people's sentences, and likes from others, stay | The same test, with a second student | |
-| A Google student who presses nothing sees and does all as today | Existing tests; the answer has no `deleteAt` | |
-| The old site works with the new server, and the new site with the old server | Both fields are optional; a site test with no `canDelete` shows no button | |
-| The note with the date stays after a refresher is seen | A site test and a server test | |
-| A grown-up's and a kid's sign-in answer is the same as today | A test | |
-| QA Wolf's names: headings, "Start showing", "Ask Scribbles", sense buttons, labels | Not in the diff | |
+| Removing a kid and a grown-up's "Delete my account" work as today | Their tests pass with no edits | Yes: `deleteAccount` and `removeKid` tests, no old test edited |
+| A kid with a badge, a grown-up, a teacher, the owner and the stand-in can't be deleted by the new routes, whatever they send | A test for each, on the route and on the timed step | Yes, on the route and the timed step |
+| Nobody can delete or keep someone else's account | The routes take no id: only the signed-in person. A test | Yes |
+| "Keep" and the timed step can't both win | A test: "Keep" after run 1 is refused | Yes |
+| "Keep" still works after the date, until it's taken up | A test | Yes |
+| A run that stops halfway is finished by a later one | A test that stops after each write, noting the ids included; one for a student with no sentences | Yes: eight stops |
+| One call of the timed step never does two of these steps for one student | A test | Yes |
+| No sentence is left with an author who is gone (it would break the Teacher page and the Gallery) | A test: a teacher's "Undo" between steps 2 and 3 | Yes, for families too |
+| A teacher's flag added during the 7 days stops it | A test | Yes |
+| Nothing of the student's is left in the database, but a waiting sentence with no name | A test that searches Sentence, ReviewSuggestion, ReviewDecision, ReviewLine, HostedUsage, Class and Profile for their ids, name, email and words. (The server's logs run out by themselves; GitHub's pieces stay. The Privacy page says both.) | Yes: searches every collection |
+| A sentence that could reach a teacher today still can | Tests: waiting and unread; waiting and worrying; no marks at all (and it shows on the Teacher page after); saved between steps 1 and 2; "Have a look" not seen yet. With an id that isn't a test account's | Yes, but for the gap accepted in C1 |
+| Other people's sentences, and likes from others, stay | The same test, with a second student | Yes |
+| A Google student who presses nothing sees and does all as today | Existing tests; the answer has no `deleteAt` | Yes: only `canDelete` is new |
+| The old site works with the new server, and the new site with the old server | Both fields are optional; a site test with no `canDelete` shows no button | Server half; the site test is PR 2 |
+| The note with the date stays after a refresher is seen | A site test and a server test | Server half; the site test is PR 2 |
+| A grown-up's and a kid's sign-in answer is the same as today | A test | Yes |
+| QA Wolf's names: headings, "Start showing", "Ask Scribbles", sense buttons, labels | Not in the diff | Yes for PR 1: no site file |
 
 ## Questions for the owner, each with a recommended answer
 
@@ -155,6 +155,7 @@ Defaults. A low "scan changes" on PR 1 (`backend/controllers`).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| C2 (PR 1) | Same agent, the fixes only | 0 / 3 / 0 | All fixed ones hold. One nit taken (a re-made test account starts its logins afresh too). Two left: the late count asks about each held account once, and a rare stop in a kid's removal mends itself on a later run. |
 | Scan (PR 1) | Claude Security, "scan changes" at low | 0 / 1 / 0 (one low finding) | Fixed: a new Google account's logins start from their own number, so a login from before a deletion never matches. |
 | C1 (PR 1) | Fresh agent, high | 1 / 5 / 0 | The important one fixed, with a test: a family's last sweep keeps a kid on its list while a sentence of theirs is left. Four nits fixed (late warnings, held accounts looked at once a run, nothing deleted that isn't noted, more tests). One accepted: a sentence saved in the same moment as step 1, then decided and marked "Have a look" by Scribbles in the few minutes before step 2, is deleted unseen. |
 | A2 | Same agent, the fixes only | 4 / 3 / 0 | 7 of 8 fixed, 1 partly. All seven new ones taken: test accounts don't wait, words for the longer wait, very old sentences show on the Teacher page, "Have a look" waits too, marks cleared with the date, the 30 days never restart, families' rule unchanged. |
