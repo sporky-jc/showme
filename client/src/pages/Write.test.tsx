@@ -587,10 +587,32 @@ describe("Write", () => {
     });
     expect(screen.getByText("Brr, my fingers froze.")).toBeInTheDocument();
     expect(screen.getByText("Tell 3")).toBeInTheDocument();
-    expect(screen.getByText(/Once Scribbles approves it, it will appear in the Show ME gallery/)).toBeInTheDocument();
+    // No promise of the gallery, or of an answer from Scribbles: the sentence
+    // may tell of being hurt. The heading reads the words out with it.
+    expect(heading).toHaveAccessibleDescription(
+      "Thank you for writing this. You can come back later and look in My sentences. " +
+        "Need to talk about something? Find a grown-up you trust."
+    );
+    expect(screen.queryByText(/gallery/i)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back home" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "My sentences" })).toHaveAttribute("href", "/MySentences");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("shows the same page after a sentence about being hurt as after any other", async () => {
+    const user = userEvent.setup();
+    const sentPage = async (show: string) => {
+      const { unmount } = renderWrite();
+      await user.type(await box(), show);
+      await user.click(sendButton());
+      await screen.findByRole("heading", { name: "Scribbles is checking!" });
+      const page = document.querySelector(".paper-write--sent")!.outerHTML.replace(show, "");
+      unmount();
+      // React numbers its ids anew for each page
+      return page.replace(/_r_\w+_/g, "id");
+    };
+
+    expect(await sentPage("My arm still hurts where he grabbed me.")).toBe(await sentPage("Bright snow sparkled."));
   });
 
   it("ignores a sentence of only spaces and line breaks, so no day is used up", async () => {
@@ -882,7 +904,7 @@ describe("Write", () => {
 
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
     expect(document.querySelector(".paper-write__sent-card .paper-status")).toHaveTextContent(badge);
-    expect(screen.queryByText(/Come back later/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/come back later/i)).not.toBeInTheDocument();
   });
 
   it("when the sentence being edited is gone (404), says so", async () => {

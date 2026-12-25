@@ -206,10 +206,8 @@ function Today() {
           </div>
           {fresh.size > 0 && <JoinedLine count={fresh.size} />}
           {checking && (
-            <p className="paper-today__later">
-              Come back later! Once Scribbles approves it, it will appear in
-              the Show ME gallery.
-            </p>
+            // No promise of the gallery (see the sent page in Write.tsx)
+            <p className="paper-today__later">You can come back later and look again.</p>
           )}
           <ul>
             {latest.map(({ sentence, tell }) => {

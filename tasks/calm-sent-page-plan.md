@@ -85,4 +85,4 @@ the merge, and list the change in the pull request.
 ## The owner's OKs
 
 - Asked for: Dec 24, "Do you want me to start on the calmer reply for sentences about being hurt? yes"
-- Mockup (https://claude.ai/artifact/5AftKR6umC6x7JR7FwWU9Y): waiting for the owner's pick
+- Mockup (https://claude.ai/artifact/5AftKR6umC6x7JR7FwWU9Y): B, Dec 24
