@@ -74,9 +74,9 @@ real iPhone first).
 | He still moves where no bar covers him: tablet, computer, Write, Welcome | the probe on each | Yes |
 | He never freezes mid-move while part of him can be seen | the probe, scrolled to 40% of him mid-confetti | Yes |
 | Drawing stops when he is still, off screen or in a hidden tab | model tests; the probe's frame count | Yes |
-| His moves in the everyday face look as they did (the scribble's lean aside) | contact sheets before and after | |
+| His moves in the everyday face look as they did (the scribble's lean aside) | contact sheets before and after | Yes |
 | Reduced motion: no moving frames, right still picture | the probe | Yes |
-| Which move plays, and that none plays for a worrying sentence | `moves.ts` isn't touched; its tests | |
+| Which move plays, and that none plays for a worrying sentence | `moves.ts` isn't touched; its tests | Yes |
 | "Are you ...?" keeps the keyboard's start on the heading, and shows nothing of the student's | `AreYou.test.tsx`; a look | |
 | The sign-in box starts the keyboard on its greeting | `Login.test.tsx` | |
 | Names QA Wolf uses | no heading, button or label is touched | |

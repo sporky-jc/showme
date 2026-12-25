@@ -3,7 +3,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { Scribbles3D } from "./model";
 import * as THREE from "three";
-import { applyActs, type Act, type Pose } from "./actions";
+import { DUR, applyActs, type Act, type Pose } from "./actions";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -167,6 +167,84 @@ const standing = (mood: string, prop = "none") => {
     },
   };
 };
+// How far a hand is from the middle of his body, whose half is about 0.43
+const hand = (model: Scribbles3D, i: number) => {
+  model.rig.updateMatrixWorld(true);
+  return Math.abs(model.body.worldToLocal(model.arms[i].handMesh!.getWorldPosition(new THREE.Vector3())).x);
+};
+
+// Every move, in every mood, ends within the 5 seconds of WCAG 2.2.2
+it.each(Object.keys(DUR).filter((name) => name !== "nod").flatMap((name) => ["idle", "happy", "worried"].map((mood) => [name, mood])))(
+  "stops within 5 seconds of starting the %s (%s)",
+  (name, mood) => {
+    const he = standing(mood);
+    he.run(6);
+    he.play(name);
+    const moved = he.run(10);
+    expect(moved).toBeGreaterThan(DUR[name]);
+    expect(moved).toBeLessThan(5);
+  }
+);
+
+// Happy, his arms are up already: raised once more they went into his body
+it.each([["cheer", [0, 1]], ["highfive", [1]], ["hear", [1]], ["idea", [1]], ["dance", [0, 1]], ["wake", [0, 1]]] as const)(
+  "keeps his hands clear of his body in a happy %s",
+  (name, hands) => {
+    const he = standing("happy");
+    he.run(6);
+    he.play(name);
+    let nearest = 9;
+    he.run(8, () => hands.forEach((i) => (nearest = Math.min(nearest, hand(he.model, i)))));
+    expect(nearest).toBeGreaterThan(0.43);
+  }
+);
+
+it("keeps his tip on the line he scribbles, with no happy hop", () => {
+  const he = standing("happy");
+  he.run(6);
+  he.play("scribble");
+  he.run(0.6);
+  let highest = 0;
+  he.run(1.8, () => (highest = Math.max(highest, he.model.rig.position.y)));
+  expect(highest).toBeLessThan(0.01);
+});
+
+it("never stops with his eyes shut", () => {
+  const he = standing("idle");
+  // A blink due at every moment around his stop
+  for (let due = 4; due < 5; due += 0.02) {
+    he.mood(he.model.state.mood === "idle" ? "happy" : "idle");
+    const from = he.model.now();
+    he.run(1.5);
+    he.model.state.blinkAt = from + due;
+    he.run(6);
+    expect(he.model.running).toBe(false);
+    expect(he.model.eyes[0].eye.scale.y).toBe(1);
+  }
+});
+
+it("plays a new mood in full after a move that ran out while he was away", () => {
+  const he = standing("idle");
+  he.run(6);
+  he.play("dance");
+  he.run(0.5);
+  he.model.onScreen = false;
+  he.run(0.1);
+  he.mood("happy");
+  he.run(30);
+  he.model.onScreen = true;
+  he.model.wake();
+  expect(he.run(10)).toBeGreaterThan(4);
+});
+
+it("plays a mood that came up during a move in full", () => {
+  const he = standing("idle");
+  he.run(6);
+  he.play("hear");
+  he.run(1.9);
+  he.mood("worried");
+  expect(he.run(10)).toBeGreaterThan(4);
+});
 
 it.each(["cheer", "wake"])("holds the %s until half of him shows, and doesn't keep moving meanwhile", (name) => {
   const he = standing("happy");
