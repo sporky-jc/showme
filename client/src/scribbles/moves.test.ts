@@ -273,6 +273,13 @@ describe("picking a move", () => {
     expect(pickMove(twelve, null, played)?.move).toBe("highfive");
   });
 
+  it("keeps the dance and the high five back while the Tell word is there, for a later sentence", () => {
+    const text = "It was cold. The snow sparkled on every branch of the tree in the park.";
+    const played = { ...playedFor("It was cold. The snow sparkled.", "cold"), shrugged: "cold" };
+    expect(pickMove(text, "cold", played)).toBeNull();
+    expect(pickMove(text.replace("cold", "icy"), null, played)?.move).toBe("highfive");
+  });
+
   it("plays nothing on a loaded sentence", () => {
     const text = "The snow sparkled on every branch of the tall tree in the park.";
     expect(pickMove(text, null, playedFor(text, null))).toBeNull();

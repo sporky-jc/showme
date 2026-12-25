@@ -600,6 +600,9 @@ export function pickMove(text: string, tellWord: string | null, played: Played):
   }
   const sense = harmlessWords(text).find(({ sense }) => !played.senses.has(sense))?.sense;
   if (sense) return { move: sense, played: { ...played, senses: new Set([...played.senses, sense]) } };
+  // A cheerful move would mix him up with his bubble, which asks for the Tell
+  // word to go. They aren't used up: a later sentence can still play them
+  if (tellWord) return null;
   if (words >= HIGH_FIVE_AT && !played.highFived) {
     return { move: "highfive", played: { ...played, highFived: true, danced: true } };
   }

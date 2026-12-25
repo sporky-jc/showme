@@ -949,6 +949,21 @@ describe("Write", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't send your sentence.*internet/i);
   });
 
+  it("stops cheering when the sentence can't be sent, until its words change", async () => {
+    const user = userEvent.setup();
+    const answers = [500, 500];
+    renderWrite({ save: () => answers.shift() ?? 500 });
+    const him = () => document.querySelector(".paper-write__talk .scribbles")!;
+    await user.type(await box(), "The bright snow crunched loudly under my warm red boots. ");
+    await waitFor(() => expect(him()).toHaveAttribute("data-mood", "happy"), { timeout: 4000 });
+
+    await user.click(sendButton());
+    await screen.findByRole("alert");
+    await waitFor(() => expect(him()).toHaveAttribute("data-mood", "idle"));
+    await user.type(await box(), "It glittered.");
+    await waitFor(() => expect(him()).toHaveAttribute("data-mood", "happy"), { timeout: 4000 });
+  });
+
   it("shows the sentence as the server saved it (trimmed)", async () => {
     const user = userEvent.setup();
     renderWrite({

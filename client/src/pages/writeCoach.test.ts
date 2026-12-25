@@ -57,6 +57,13 @@ describe("coachFor", () => {
     expect(at({ redoUntouched: true, senseCoach: false }).text).toBe("Let's make it even better!");
   });
 
+  it("doesn't cheer while these words couldn't be sent, and says the same", () => {
+    const clear = { words: WORD_GOAL, usedSenses: 2 };
+    expect(at(clear).mood).toBe("happy");
+    expect(at({ ...clear, unsent: true })).toEqual({ text: at(clear).text, mood: "idle", prop: "note" });
+    expect(at({ ...clear, unsent: true, tellWord: "cold" }).mood).toBe("worried");
+  });
+
   it("stays calm at a sentence that may tell of harm: no happy face, no praise, and how to send it", () => {
     expect(at({ words: 12, usedSenses: 2 }).mood).toBe("happy");
     expect(at({ words: 12, usedSenses: 2, calm: true })).toEqual({
