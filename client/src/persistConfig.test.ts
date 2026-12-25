@@ -124,6 +124,15 @@ describe("what the browser remembers between visits", () => {
       expect(store.getState().user).toMatchObject({ lastName: "Torres", email: "mia@example.com" });
     });
 
+    it("keeps nothing about an account that is about to be deleted", async () => {
+      const { store, persistor } = await openApp();
+      const deleteAt = "2027-01-01T10:00:00.000Z";
+      store.dispatch({ type: "FIND_USER", payload: { ...mia, canDelete: true, deleteAt } } as unknown as AppAction);
+      await persistor.flush();
+      expect(Object.keys(JSON.parse(saved().user)).sort()).toEqual(["firstName", "id", "isAdmin", "lastName", "role", "seenRefreshers"]);
+      expect(store.getState().user).toMatchObject({ canDelete: true, deleteAt });
+    });
+
     it("cuts the last name the way the Gallery does, and leaves no last name or nobody as they are", async () => {
       const { store, persistor } = await openApp();
       store.dispatch({ type: "FIND_USER", payload: { ...mia, lastName: "  Ébert" } } as unknown as AppAction);

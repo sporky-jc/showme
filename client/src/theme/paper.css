@@ -5657,6 +5657,8 @@ html.paper-film-open {
 }
 
 .paper-kids .paper-btn:disabled,
+.paper-leaving .paper-btn[aria-disabled="true"],
+.paper-leaving__bar .paper-btn[aria-disabled="true"],
 .paper-kids .paper-btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;

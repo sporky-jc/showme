@@ -147,6 +147,50 @@ describe("Delete my account, on My sentences", () => {
     expect(asked).not.toContain("post /MyAccount/delete");
   });
 
+  it("never keeps the account of someone else who signed in meanwhile", async () => {
+    const sam = { ...leaving, id: "g-sam", firstName: "Sam" };
+    const { asked, store } = await draw("MyPage", leaving, { login: { status: 200, data: sam } });
+    await userEvent.click(button("Keep my account"));
+    await waitFor(() => expect(store.getState().user.id).toBe("g-sam"));
+    expect(asked).not.toContain("post /MyAccount/keep");
+    expect(store.getState().user.deleteAt).toBe(SOON);
+  });
+
+  it("tells the next student who signs in on this page nothing about the last one", async () => {
+    let answer: Outcome = 500;
+    const { store } = await draw("MyPage", mia, { delete: () => answer });
+    const sam = { ...mia, id: "g-sam", firstName: "Sam" };
+    const signIn = (payload: User) => act(async () => {
+      store.dispatch({ type: "LOGOUT" });
+      store.dispatch({ type: "FIND_USER", payload });
+    });
+    await userEvent.click(button("Delete my account"));
+    await userEvent.click(button("Yes, delete it"));
+    await screen.findByRole("alert");
+    await signIn(sam);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete my account" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await signIn(mia);
+    answer = { status: 200, data: leaving };
+    await userEvent.click(await screen.findByRole("button", { name: "Delete my account" }));
+    await userEvent.click(button("Yes, delete it"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("will be deleted on"));
+    await signIn(sam);
+    expect(await screen.findByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("doesn't bring a student back who logged out while the answer was on its way", async () => {
+    let answer!: (o: Outcome) => void;
+    const { asked, store } = await draw("MyPage", mia, { delete: () => new Promise((r) => (answer = r)) });
+    await userEvent.click(button("Delete my account"));
+    await userEvent.click(button("Yes, delete it"));
+    await waitFor(() => expect(asked).toContain("post /MyAccount/delete"));
+    act(() => void store.dispatch({ type: "LOGOUT" }));
+    await act(async () => answer({ status: 200, data: leaving }));
+    expect(store.getState().user).toEqual({});
+  });
+
   it("signs out when the login has ended", async () => {
     const { store } = await draw("MyPage", mia, { login: 401 });
     const rule = setupInterceptors(store);
@@ -175,6 +219,7 @@ describe("The note with the date", () => {
     await userEvent.click(button("Keep my account"));
     await waitFor(() => expect(screen.queryByText(/will be deleted on/)).not.toBeInTheDocument());
     expect(screen.getByRole("status")).toHaveTextContent("Your account will not be deleted.");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 
   it.each(["MyPage", "Today"] as const)("%s: after the date, gives the last day it can be", async (page) => {

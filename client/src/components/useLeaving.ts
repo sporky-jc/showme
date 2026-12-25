@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import * as api from "../api";
 import type { User } from "../api/types";
 import type { AppDispatch, RootState } from "../reducers/types";
@@ -25,9 +25,12 @@ export const dayOf = (at: Date) =>
 export const useLeaving = (heading: RefObject<HTMLElement | null>) => {
   const { id, canDelete, deleteAt } = useSelector((state: RootState) => state.user);
   const dispatch = useDispatch<AppDispatch>();
+  const store = useStore<RootState>();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState("");
-  const [said, setSaid] = useState("");
+  // What the last press led to, and whose press it was: the next student to
+  // sign in on this page isn't told about it
+  const [last, setLast] = useState<{ id?: string; said?: string; failed?: string }>({});
+  const { said = "", failed = "" } = last.id === id ? last : {};
   const note = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLElement>(null);
 
@@ -43,23 +46,34 @@ export const useLeaving = (heading: RefObject<HTMLElement | null>) => {
     if (deleteAt) note.current?.scrollIntoView?.({ block: "center" });
   }, [deleteAt, heading]);
 
-  const press = async (ask: () => Promise<{ data: User } | undefined>) => {
+  const press = async (send: () => Promise<{ data: User }>) => {
     if (busy) return;
     setBusy(true);
-    setFailed("");
+    setLast({});
+    // Signed out, or somebody else, while an answer was on its way
+    const gone = () => store.getState().user.id !== id;
     try {
-      const data = (await ask())?.data;
-      if (data) {
-        if (typeof data.id !== "string") throw new Error("Unexpected answer");
-        pressed.current = true;
-        dispatch({ type: "FIND_USER", payload: data });
-        setSaid(data.deleteAt ? `Your account will be deleted on ${dayOf(new Date(data.deleteAt))}.` : "Your account will not be deleted.");
+      // Another tab may have signed someone else in since: a press is never
+      // about their account
+      const { loginAge: _age, ...now } = (await api.fetchUser()).data;
+      if (!gone() && now.id !== id) dispatch({ type: "FIND_USER", payload: now });
+      else if (!gone()) {
+        const { data } = await send();
+        if (typeof data?.id !== "string") throw new Error("Unexpected answer");
+        if (!gone()) {
+          pressed.current = true;
+          dispatch({ type: "FIND_USER", payload: data });
+          setLast({ id, said: data.deleteAt ? `Your account will be deleted on ${dayOf(new Date(data.deleteAt))}.` : "Your account will not be deleted." });
+        }
       }
     } catch (error) {
       // The server's own words when it says no
       const response = (error as { response?: { status?: number; data?: { message?: unknown } } } | null)?.response;
       // (401: the login ended, and the page asks to sign in again)
-      if (response?.status !== 401) setFailed(response?.status === 403 && typeof response.data?.message === "string" ? response.data.message : FAILED);
+      if (response?.status !== 401) {
+        const ownWords = response?.status === 403 && typeof response.data?.message === "string";
+        setLast({ id, failed: ownWords ? (response.data!.message as string) : FAILED });
+      }
     }
     setBusy(false);
   };
@@ -72,15 +86,9 @@ export const useLeaving = (heading: RefObject<HTMLElement | null>) => {
     said,
     note,
     foot,
-    forget: () => setFailed(""),
+    forget: () => setLast({}),
     keep: () => press(api.keepStudentAccount),
-    remove: () =>
-      press(async () => {
-        // Another tab may have signed someone else in since: never theirs
-        const { loginAge: _age, ...now } = (await api.fetchUser()).data;
-        if (now.id === id) return api.deleteStudentAccount();
-        dispatch({ type: "FIND_USER", payload: now });
-      }),
+    remove: () => press(api.deleteStudentAccount),
   };
 };
 export type Leaving = ReturnType<typeof useLeaving>;
