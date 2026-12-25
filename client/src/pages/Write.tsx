@@ -235,14 +235,17 @@ function WriteSentence({ id }: { id: string | undefined }) {
             reaction={waiting && !sent.again ? "catch" : undefined}
           />
           <div>
-            <h1 ref={sentHeading} tabIndex={-1}>
+            <h1 ref={sentHeading} tabIndex={-1} aria-describedby={waiting ? "sent-later" : undefined}>
               {heading}
             </h1>
+            {/* The sentence may tell of being hurt: no promise of the gallery,
+                or of an answer from Scribbles. The same words for every
+                sentence, so nothing hints that one was picked out. */}
             {waiting && (
-              <p className="paper-write__later">
-                Come back later! Once Scribbles approves it, it will appear in
-                the Show ME gallery.
-              </p>
+              <div className="paper-write__later" id="sent-later">
+                <p>Thank you for writing this. You can come back later and look in My sentences.</p>
+                <p>Need to talk about something? Find a grown-up you trust.</p>
+              </div>
             )}
           </div>
         </div>

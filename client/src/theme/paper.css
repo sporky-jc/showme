@@ -2968,9 +2968,16 @@ summary,
 }
 
 .paper-write__later {
-  margin: 0;
   font-size: 1.1rem;
   font-weight: 700;
+}
+
+.paper-write__later p {
+  margin: 0;
+}
+
+.paper-write__later p + p {
+  margin-top: 8px;
 }
 
 .paper-write__sent-card {
