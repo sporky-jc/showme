@@ -32,13 +32,13 @@ the same wait `.github/dependabot.yml` sets.
 
 Not in these: `three` (17 versions at once, so by itself, with a close look
 at Scribbles), `compromise` (it helps find names, so it needs its own scores),
-and the major updates.
+and the major updates of libraries we list ourselves.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every page looks the same | Seven addresses, wide and phone, on the old and new built site: the pictures match exactly | Yes |
+| The pages look the same | Home, About, Films and Write, signed out, wide and phone, on the old and new built site: the pictures match exactly. Signed-in pages: the same built CSS, and QA Wolf on the preview | Pictures yes; QA Wolf in the pull request |
 | The styles | The built CSS file is the same, byte for byte | Yes |
 | The oldest browsers the site works on | The browser list inside `vite` is the same before and after | Yes |
 | Each page's code still starts early, and no file is missing | The built `index.html` differs only in four files now folded into the main one; no failed requests when opening the pages | Yes |
@@ -53,6 +53,8 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A: the plan (fresh agent) | 0 important. 2 nits: the picture check named too many pages, and "major updates" was too broad | Both fixed |
+| 1 | C: the change (fresh agent, medium) | 0 important. 1 nit: `vite` now warns that three imports in `vite.config.ts` need file endings before a later major version | Left for that update |
 
 ## The owner's OKs
 
