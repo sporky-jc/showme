@@ -342,6 +342,7 @@ describe("Welcome", () => {
   });
 
   it("on a phone, keeps Scribbles a picture hidden from screen readers: his bubble has no room there", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
     render(<Welcome />);
 
     expect(screen.queryByRole("button", { name: "Scribbles the pencil" })).not.toBeInTheDocument();
