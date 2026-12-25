@@ -681,8 +681,8 @@ export const DeviceKids = z.object({
   kids: z.array(FamilyKid.extend({ private: z.boolean(), paused: z.literal(true).optional() })),
   oneFamily: z.literal(true).optional(),
 });
-// A refused save (POST or PATCH /MyPage) or login check. `wrongWriter`: the
-// save was from one kid's page while another is signed in. `ended`: the
+// A refused save (POST or PATCH /MyPage), list (GET /MyPage) or login check.
+// `wrongWriter`: it was from one student's page while another is signed in. `ended`: the
 // login was ended on purpose (logged out, "New secret", "Sign out on every
 // device"), not just run out. `paused`: the kid's family is paused.
 export const SaveRefused = z.object({

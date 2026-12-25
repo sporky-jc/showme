@@ -40,15 +40,15 @@ export const pageScript = (byAddress: Record<string, PageStart>) => `(function (
         for (var name in attributes) link.setAttribute(name, attributes[name]);
         document.head.appendChild(link);
       });
-      function start(path) {
-        var request = fetch("/api" + path);
+      function start(path, options) {
+        var request = fetch("/api" + path, options);
         request.catch(function () {}); // the app deals with failures
         (window.earlyRequests = window.earlyRequests || {})[path] = request;
       }
-      (page.requests || []).forEach(start);
+      (page.requests || []).forEach(function (path) { start(path); });
       if (typeof user.id === "string" && user.id && user.role !== "grownUp") {
         (page.studentRequests || []).forEach(function (path) {
-          start(path);
+          start(path, { headers: { "X-Page-Of": user.id } }); // see pageOf in api/index.ts
           (window.earlyRequestsFor = window.earlyRequestsFor || {})[path] = user.id;
         });
       }

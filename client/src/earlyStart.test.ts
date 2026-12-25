@@ -16,10 +16,13 @@ const kid = { id: "kid-1", firstName: "Ada", role: "kid", isAdmin: false };
 const pages = { "/write": { links: [], studentRequests: ["/MyPage"] } };
 
 let fetched: string[];
+let said: (HeadersInit | undefined)[];
 beforeEach(() => {
   fetched = [];
-  vi.stubGlobal("fetch", (path: string) => {
+  said = [];
+  vi.stubGlobal("fetch", (path: string, options?: RequestInit) => {
     fetched.push(path);
+    said.push(options?.headers);
     return Promise.resolve(new Response("[]"));
   });
 });
@@ -38,6 +41,7 @@ describe("the script at the top of index.html", () => {
 
     expect(fetched).toEqual(["/api/Collections", "/api/features"]);
     expect(Object.keys(window.earlyRequests!)).toEqual(["/Collections", "/features"]);
+    expect(said).toEqual([undefined, undefined]);
   });
 
   it("starts a kid's own requests when this browser remembers a kid, noting for whom", () => {
@@ -47,6 +51,8 @@ describe("the script at the top of index.html", () => {
     expect(fetched).toEqual(["/api/MyPage"]);
     expect(window.earlyRequests!["/MyPage"]).toBeDefined();
     expect(window.earlyRequestsFor).toEqual({ "/MyPage": "kid-1" });
+    // And saying for whom, so the server never answers with another's
+    expect(said).toEqual([{ "X-Page-Of": "kid-1" }]);
   });
 
   it.each([

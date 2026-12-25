@@ -113,6 +113,30 @@ describe("GET /MyPage", () => {
     expect(showsIn(res)).toEqual(["Ada's sentence"]);
   });
 
+  // Two students in two tabs of one browser share its login: the first
+  // one's page mustn't be given the second one's list
+  it("refuses a page whose student isn't the one signed in, sending nothing of theirs", async () => {
+    const ada = await createUser();
+    const alan = await otherUser();
+    await createSentence(alan, { show: "Alan's sentence" });
+
+    const res = await request(app).get("/MyPage").set("Cookie", sessionCookie(alan)).set("X-Page-Of", ada.id);
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ message: WRONG_WRITER, wrongWriter: true });
+  });
+
+  it("answers the page of the student signed in, and an older page that doesn't say whose it is", async () => {
+    const ada = await createUser();
+    await createSentence(ada, { show: "Ada's sentence" });
+    const list = () => request(app).get("/MyPage").set("Cookie", sessionCookie(ada));
+
+    for (const res of [await list().set("X-Page-Of", ada.id), await list()]) {
+      expect(res.status).toBe(200);
+      expect(showsIn(res)).toEqual(["Ada's sentence"]);
+    }
+  });
+
   // Exactly the contract's fields: not the GID, hideedit, likedBy or
   // database bookkeeping (__v) a stored sentence also has
   it("sends each sentence as the contract lists it, and nothing else", async () => {

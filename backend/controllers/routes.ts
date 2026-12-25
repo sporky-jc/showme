@@ -76,8 +76,16 @@ export const getTellSentences = (req: Request, res: Response) => {
   answer(res, 200, TellSentences, tellList);
 };
 
+// The page says whose it is (X-Page-Of, a header, so it stays out of the
+// address and the logs). Two tabs of one browser share one login, so the
+// student on the page may not be the one signed in: then they get nobody
+// else's sentences. An older page doesn't say, and is answered as before.
 export const getUserSentences = async (req: Request, res: Response) => {
   try {
+    const pageOf = req.get("X-Page-Of");
+    if (pageOf && pageOf !== req.userId) {
+      return res.status(403).json({ message: WRONG_WRITER, wrongWriter: true });
+    }
     const userSentences = await Sentence.find({ GID: req.userId });
 
     answer(res, 200, OwnSentences.transform((list) => list.map(withNamedTip)), userSentences);
@@ -111,8 +119,8 @@ const sentencesWithAuthorNames = async (filter: {
 const isDuplicateKey = (error: unknown) =>
   typeof error === "object" && error !== null && (error as { code?: unknown }).code === 11000;
 
-// What a save is told when the page it came from belongs to someone other
-// than who is signed in (POST and PATCH /MyPage)
+// What a save, or a page asking for its student's list, is told when the page
+// belongs to someone other than who is signed in (/MyPage)
 export const WRONG_WRITER = "Someone else is signed in here now.";
 // Whether a save may go ahead: it says who it is from, and that is who is
 // signed in. A kid's save must say it; anyone else's may.

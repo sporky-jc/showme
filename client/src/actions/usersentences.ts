@@ -1,8 +1,9 @@
 import * as api from "../api";
 import { isAxiosError } from "axios";
 import { kidSaveProblemOf } from "../api/interceptors";
-import type { EditSentenceBody, Frame, NewSentenceBody, OwnSentence } from "../api/types";
+import type { EditSentenceBody, Frame, NewSentenceBody, OwnSentence, SaveRefused } from "../api/types";
 import type { AppThunk, RootState } from "../reducers/types";
+import { fetchUser } from "./user";
 
 // Whether the student signed in now is still there when an answer comes. If
 // they left, it stays out of the list on the screen: that is the next
@@ -15,9 +16,12 @@ const stillHere = (getState: () => RootState) => {
 // Retrieve user sentences. Answers whether they arrived, for pages that
 // can't show the right thing without them (Today). If someone else has
 // signed in on this page while they were on their way, they're dropped.
+// If someone else has signed in in another tab, the server sends nothing: the
+// page asks who that is and becomes theirs (a student is asked "Are you ...?"
+// first, however new their login is: they didn't sign in on this page).
 export const getUserSentences = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+  const student = String(getState().user.id ?? "");
   try {
-    const student = String(getState().user.id ?? "");
     const { data } = await api.fetchOwnSentencesAtStart(student);
     if (String(getState().user.id ?? "") !== student) return false;
 
@@ -25,6 +29,8 @@ export const getUserSentences = (): AppThunk<Promise<boolean>> => async (dispatc
     return true;
   } catch (error) {
     console.log((error as Error).message);
+    const notTheirs = isAxiosError<Partial<SaveRefused>>(error) && error.response?.data?.wrongWriter === true;
+    if (notTheirs && String(getState().user.id ?? "") === student) await dispatch(fetchUser());
     return false;
   }
 };
@@ -117,7 +123,9 @@ export const createSentence =
       const failure = failureOf(error);
       if (failure.kind !== "already-sent" || !here()) return failure;
       try {
-        const { data } = await api.fetchUserSentences();
+        // (Refused if someone else has signed in by now: the page stays this
+        // student's, with their words)
+        const { data } = await api.fetchUserSentences(String(getState().user.id ?? ""));
         if (!here()) return failure;
         dispatch({ type: "FETCH_ALL", payload: data });
         const sentence = data.find(({ title }) => title === newSentence.title);
