@@ -842,12 +842,6 @@
 "prompt": "photograph of a school hallway full of kids and backpacks, realistic, natural detail"
 },
 {
-"name": "t-brave-1",
-"seed": 1,
-"prompt": "photograph of a ten year old Latina girl in a long sleeved swim shirt and long swim shorts standing at the end of a high diving board, seen from far below, crowd watching, realistic, natural detail",
-"v": 1
-},
-{
 "name": "t-hidden-anger-1",
 "seed": 1,
 "prompt": "photograph of an angry ten year old East Asian boy with a tight jaw, lips pressed together, arms folded, looking away, realistic, natural detail",
@@ -1193,5 +1187,177 @@
 "seed": 8,
 "v": 1,
 "prompt": "photograph of a glowing bright white full moon lighting up dark hills and a calm river at night, realistic, natural detail"
+},
+{
+"name": "t-brave-2",
+"seed": 2,
+"v": 1,
+"prompt": "photograph of a brave ten year old Latina girl in a yellow sweater and jeans standing at a microphone on a big theater stage, seen from the side, a full audience watching, realistic, natural detail"
+},
+{
+"name": "d24A-3",
+"seed": 12,
+"v": 1,
+"prompt": "photograph of a ten year old Black boy in a hoodie and long pants sitting on a park path, eyes squeezed shut in pain, hugging his knee, a kick scooter lying behind him, realistic, natural detail"
+},
+{
+"name": "d24B-3",
+"seed": 13,
+"v": 1,
+"prompt": "photograph of a pair of crutches leaning on a couch next to a leg in a white plaster cast covered with colorful marker drawings, resting on a cushion, close up, realistic, natural detail"
+},
+{
+"name": "d34A-3",
+"seed": 14,
+"v": 1,
+"prompt": "photograph of an empty bike rack on a sunny school sidewalk with one broken bike lock hanging from it, no bikes, realistic, natural detail"
+},
+{
+"name": "d02A-3",
+"seed": 15,
+"v": 1,
+"prompt": "photograph of an orange ice pop melting into a puddle on a hot sidewalk, one single wooden stick, bright sun, realistic, natural detail"
+},
+{
+"name": "d06B-3",
+"seed": 16,
+"v": 1,
+"prompt": "photograph of a tiny dollhouse sized cottage on green grass, a huge sunflower standing beside it three times taller than the roof, a real cat sitting next to the cottage, realistic, natural detail"
+},
+{
+"name": "d33A-3",
+"seed": 17,
+"v": 1,
+"prompt": "photograph of tulips bent over sideways by a strong wind, loose petals flying through the air, stormy sky, motion blur, realistic, natural detail"
+},
+{
+"name": "d33B-3",
+"seed": 18,
+"v": 1,
+"prompt": "photograph of daisies in a field bending sideways in a strong storm wind, petals torn off and flying, dark clouds, low angle, realistic, natural detail"
+},
+{
+"name": "W4A-3",
+"seed": 19,
+"v": 1,
+"prompt": "photograph of a neatly made bed in a clean bright bedroom, perfectly flat blue bedspread without a single wrinkle, two rows of straight pillows, front view, hotel, tidy, realistic, natural detail",
+"w": 1216,
+"h": 832
+},
+{
+"name": "W4B-3",
+"seed": 20,
+"v": 1,
+"prompt": "photograph of a tidy kid's bedroom, small wooden bed made neatly with a flat white bedspread and one row of pillows standing upright, sunlight, side view, realistic, natural detail",
+"w": 1216,
+"h": 832
+},
+{
+"name": "t-hail-2",
+"seed": 2,
+"v": 1,
+"prompt": "photograph of many round white hail stones bouncing on a corrugated tin roof, storm, close up, realistic, natural detail"
+},
+{
+"name": "t-bike-chain-2",
+"seed": 3,
+"v": 1,
+"prompt": "photograph of a blue bicycle turned upside down resting on its seat and handlebars on a driveway, tools on the ground, a loose chain, realistic, natural detail"
+},
+{
+"name": "t-many-questions-2",
+"seed": 4,
+"v": 1,
+"prompt": "photograph of a curious small boy pointing up at the sky and talking, his teenage sister beside him rolling her eyes and smiling, park, realistic, natural detail"
+},
+{
+"name": "t-magic-trick-2",
+"seed": 5,
+"v": 1,
+"prompt": "photograph of an amazed ten year old boy in a t-shirt with wide eyes in the front row, a magician's hands holding a black top hat in front of him, realistic, natural detail"
+},
+{
+"name": "t-burned-toast-2",
+"seed": 6,
+"v": 1,
+"prompt": "photograph of a silver toaster with two slices of very dark burnt black toast popping up, thin smoke, kitchen counter, realistic, natural detail"
+},
+{
+"name": "t-friend-moved-2",
+"seed": 7,
+"v": 1,
+"prompt": "photograph of a sad ten year old Latina girl in a hoodie and jeans sitting on the porch steps of a house, warm evening light, a moving truck far down the street, realistic, natural detail"
+},
+{
+"name": "t-before-speech-2",
+"seed": 8,
+"v": 1,
+"prompt": "photograph of a nervous ten year old East Asian boy in a white shirt peeking through a red theater curtain, holding a small stack of note cards, realistic, natural detail"
+},
+{
+"name": "t-lost-game-2",
+"seed": 9,
+"v": 1,
+"prompt": "photograph of a kids soccer team in muddy jerseys standing in a circle huddle with arms around each other on a wet field, seen from outside, realistic, natural detail"
+},
+{
+"name": "t-secret-door-2",
+"seed": 10,
+"v": 1,
+"prompt": "photograph of a wooden bookcase in an old library swung open like a door, showing a glowing secret passage behind it, realistic, natural detail"
+},
+{
+"name": "t-bright-moon-3",
+"seed": 12,
+"v": 1,
+"prompt": "photograph of one single big bright full moon in a clear night sky above a quiet snowy field, realistic, natural detail"
+},
+{
+"name": "t-loud-snore-2",
+"seed": 13,
+"v": 1,
+"prompt": "photograph of an old man asleep in an armchair with his head tipped back and mouth slightly open, a blanket on his lap, cozy living room, realistic, natural detail"
+},
+{
+"name": "t-blacksmith-2",
+"seed": 14,
+"v": 1,
+"prompt": "photograph of a blacksmith in a leather apron hammering a glowing orange horseshoe on an anvil, sparks flying, dark workshop, realistic, natural detail"
+},
+{
+"name": "t-broken-robot-2",
+"seed": 15,
+"v": 1,
+"prompt": "photograph of a cute round old rusty toy robot sitting on a workbench with loose wires and springs coming out, a little smoke, realistic, natural detail"
+},
+{
+"name": "t-strong-robot-3",
+"seed": 17,
+"v": 1,
+"prompt": "photograph of a big friendly silver robot lifting a small car high above its head with both arms, city park, realistic, natural detail"
+},
+{
+"name": "t-leaky-faucet-3",
+"seed": 18,
+"v": 1,
+"prompt": "photograph of a kitchen sink faucet with one drop of water falling into a full sink, ripples, side view, realistic, natural detail"
+},
+{
+"name": "t-far-from-home-2",
+"seed": 19,
+"v": 1,
+"prompt": "photograph of an astronaut without helmet inside a space station looking out of a round window at the small distant Earth, seen from behind, realistic, natural detail"
+},
+{
+"name": "t-jealous-3",
+"seed": 20,
+"v": 1,
+"prompt": "photograph of a pouting ten year old white girl with crossed arms sitting alone, blurred behind her a cheering boy lifting a gold trophy, realistic, natural detail"
+},
+{
+"name": "t-sour-lemonade-3",
+"seed": 21,
+"v": 1,
+"prompt": "photograph of close up of a ten year old Latino boy with a scrunched up face, eyes squeezed shut and lips puckered, holding a cut lemon, realistic, natural detail"
 }
 ]
