@@ -56,14 +56,14 @@ other person's, with "Are you ...?" first.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Delete and Keep work for the person signed in, student and grown-up | The tests there today; QA Wolf | |
-| A page opened before this change (it doesn't say who) is answered as today | The server tests there today, unedited | |
-| Who can never be deleted (teacher, owner, kid) is still refused | `deleteStudent.test.ts`, `removeRoutes.test.ts` (the new family tests go there too) | |
-| With the family feature off, the family routes answer 404 | A test with the feature off, with the wrong id too | |
-| A student who signs in meanwhile gets their own page, asked first | `Leaving.test.tsx`, unedited | |
-| A refused press signs nobody out | New test with the real 401 rule | |
-| The id stays out of the address and the logs | It is a header; the diff | |
-| Names QA Wolf uses ("Delete my account", "Yes, delete it", "Keep my account") | The diff | |
+| Delete and Keep work for the person signed in, student and grown-up | The tests there today; QA Wolf | Yes: the tests there and new ones; QA Wolf on the pull request |
+| A page opened before this change (it doesn't say who) is answered as today | The server tests there today, unedited | Yes, unedited |
+| Who can never be deleted (teacher, owner, kid) is still refused | `deleteStudent.test.ts`, `removeRoutes.test.ts` (the new family tests go there too) | Yes |
+| With the family feature off, the family routes answer 404 | A test with the feature off, with the wrong id too | Yes: a new test, and 401 first when signed out |
+| A student who signs in meanwhile gets their own page, asked first | `Leaving.test.tsx`, unedited | Yes, those tests unedited |
+| A refused press signs nobody out | New test with the real 401 rule | Yes, for both pages |
+| The id stays out of the address and the logs | It is a header; the diff | Yes |
+| Names QA Wolf uses ("Delete my account", "Yes, delete it", "Keep my account") | The diff | Yes, none changed |
 
 ## Left out
 
@@ -87,6 +87,8 @@ Defaults, and a low "scan changes" (`backend/controllers` and `backend/middlewar
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A: the plan (fresh agent) | 1 important: with the family feature off, a wrong id would get 403, not 404. 7 nits: Keep with nobody known, My kids' tests, the keyboard, a test file's name, kids and the date, a check on staging, a second copy of the check. 1 older: "Try again" | The important one is fixed the way the auditor said, with a test. The nits are in the plan; Keep and the older one are under "Left out" |
+| 1 | C: the code (`code-reviewer`, high) | Approved. 3 nits: two comments, the keyboard after a refusal on My kids untested, Keep with nobody known untested. 2 older, both under "Left out" | All three fixed |
+| 1 | Security: Claude Security "scan changes", low | 0 findings | |
 
 ## The owner's OKs
 

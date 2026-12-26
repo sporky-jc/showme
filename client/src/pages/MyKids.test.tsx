@@ -762,9 +762,12 @@ describe("My kids", () => {
       const rule = setupInterceptors(store);
       await card("Brave Otter");
       if (press === "delete") fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
-      fireEvent.click(screen.getByRole("button", { name: press === "delete" ? "Yes, delete it" : "Keep my account" }));
+      const button = screen.getByRole("button", { name: press === "delete" ? "Yes, delete it" : "Keep my account" });
+      button.focus();
+      fireEvent.click(button);
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Someone else is signed in here now.");
+      expect(screen.getByRole("button", { name: press === "delete" ? "Delete my account" : "Keep my account" })).toHaveFocus();
       const presses = requests.filter((r) => r.method === "post");
       expect(presses.map((r) => [r.url, r.headers.get("X-Page-Of")])).toEqual([[`/Family/${press}`, "g-parent"]]);
       expect(store.getState().user).toEqual(parent);
@@ -776,6 +779,19 @@ describe("My kids", () => {
       await card("Brave Otter");
 
       expect(screen.queryByRole("region", { name: "Leaving Show ME" })).not.toBeInTheDocument();
+    });
+
+    it("but Keep still works then, so nobody loses an account they want", async () => {
+      const { requests } = renderKids(
+        (config) => (config.url === "/Family/keep" ? { status: 200, data: [family()] } : undefined),
+        { status: 200, data: [{ ...family(), deleteAt: DAY }] },
+        { state: { user: {} } }
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Keep my account" }));
+
+      await waitFor(() => expect(screen.queryByText(/will be deleted on/)).not.toBeInTheDocument());
+      const press = requests.find((r) => r.method === "post")!;
+      expect([press.url, press.headers.get("X-Page-Of") ?? null]).toEqual(["/Family/keep", null]);
     });
 
     it("says so when a press fails, where the button is", async () => {

@@ -76,7 +76,7 @@ export const getTellSentences = (req: Request, res: Response) => {
   answer(res, 200, TellSentences, tellList);
 };
 
-// (Only for a page of the signed-in student's own: middlewares/pageOf.ts)
+// (Not for another student's page: middlewares/pageOf.ts)
 export const getUserSentences = async (req: Request, res: Response) => {
   try {
     const userSentences = await Sentence.find({ GID: req.userId });
