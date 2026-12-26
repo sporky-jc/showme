@@ -8,11 +8,11 @@
 // don't wipe each other's sentences. Only GitHub's secrets and the staging
 // backend hold TEST_LOGIN_KEY; QA Wolf only ever gets passes, which expire.
 // So a pass that leaks soon stops working, and no one can make a new one
-// without the key. And one does leak: QA Wolf's pull request comments carry a "run
-// tests" link holding the run's variables, all of them (a deployment's and
-// the environment's), and this repository is public. A deployment's pass
-// takes the place of the environment's in that link, so the deployment
-// pass is kept as short as a run allows: 1 hour.
+// without the key. And one does leak: QA Wolf's pull request comments carry
+// a "run tests" link holding the run's variables, all of them (a
+// deployment's and the environment's), and this repository is public. A
+// deployment's pass takes the place of the environment's in that link, so
+// the deployment pass is kept as short as a run allows: 1 hour.
 //
 // Two ways to hand QA Wolf a pass, both as the flows' TEST_LOGIN_SECRET:
 //

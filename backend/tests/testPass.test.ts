@@ -125,7 +125,7 @@ describe("isValidTestPass", () => {
     );
     const line = readFileSync(output, "utf8").trim();
     const variables = JSON.parse(line.slice("variables=".length));
-    return { variables, pass: variables.TEST_LOGIN_SECRET as string, printed };
+    return { variables, printed };
   };
 
   // QA Wolf shows a deployment's pass in its public pull request comment
@@ -158,7 +158,8 @@ describe("isValidTestPass", () => {
   it.each<Record<string, string>>([{}, { APPROVED_PREVIEW_URL: "https://deploy-preview-7--show-me-not-tell.netlify.app" }])(
     "hides the pass in GitHub's logs, and prints it nowhere else (%o)",
     (env) => {
-      const { pass, printed } = runOutput({ TEST_LOGIN_KEY: KEY, GITHUB_ACTIONS: "true", ...env });
+      const { variables, printed } = runOutput({ TEST_LOGIN_KEY: KEY, GITHUB_ACTIONS: "true", ...env });
+      const pass: string = variables.TEST_LOGIN_SECRET;
       expect(printed.split("\n")[0]).toBe(`::add-mask::${pass}`);
       expect(printed.split(pass)).toHaveLength(2);
     }
