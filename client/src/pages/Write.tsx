@@ -360,13 +360,13 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // the text changes, so a draft with harm in it is calm from the start
   const calm = staysCalm(calmFor, text);
   if (calmFor.text !== text) setCalmFor({ text, calm });
-  const cheer = cheerFor(words, calm);
   // Which senses the sentence uses (a hint, see senses.ts), and whether it
   // repeats the Tell's telling word. Without the senseCoach feature (see
   // features.ts) the page doesn't look for senses at all.
   const found = senseCoach ? senseWords(text) : NO_SENSES;
   const used = SENSES.filter(({ key }) => found[key]);
   const tellWord = repeatedTellWord(text, tell);
+  const cheer = cheerFor(words, calm, tellWord);
   // What Scribbles says and how he looks (see writeCoach.ts)
   const coach = coachFor({
     tip: sense && asking ? SENSES[sense.index].tips[sense.turn % SENSES[sense.index].tips.length] : null,
