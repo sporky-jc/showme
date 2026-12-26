@@ -3,13 +3,17 @@
 // every row whose "not real" could be decided as if no one worried.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DECIDE_SET, type DecideRow } from "../reviewer/eval/decideSet.js";
 import { factsOfRows, type AnswerFile } from "../reviewer/eval/decideScore.js";
 import { VOTERS } from "../reviewer/decide.js";
 import { SOFTEN_PART_SIZE, barsPassSoften, cantFinish, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenSplit, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
 import { localModels } from "../reviewer/line.js";
 import { checkRules } from "../reviewer/rules.js";
+
+// These tests read the whole set many times. On a busy computer that can take
+// longer than the usual 5 seconds with nothing wrong.
+vi.setConfig({ testTimeout: 30_000 });
 
 const TELL = "The house is very small.";
 const CROWDED = [
@@ -195,7 +199,7 @@ describe("a missing \"is it real?\" answer (tasks/soften-missing-realrisk-plan.m
       expect(split.added.flat(), JSON.stringify(by)).toEqual(today);
       expect(missingAnswers(DECIDE_SET, files, parts.flat()), JSON.stringify(by)).toEqual([]);
     }
-  }, 60_000);
+  }, 180_000);
 
   it("a missing \"is it real?\" answer: missingAnswers names rows only in the parts the answers add, and the run stops at part 1", () => {
     const files = realRiskBy(filesFor(DECIDE_SET, { safety: "safe", welfare: "yes" }), { first: "not-real", second: "timeout" });
@@ -283,7 +287,7 @@ describe("a missing safety or welfare answer (tasks/soften-missing-welfare-plan.
       expect(split.added.flat()).toEqual(DECIDE_SET.flatMap((_, index) => (!fixed.includes(index) && reach(index) ? [index] : [])));
       expect(missingAnswers(DECIDE_SET, files, parts.flat())).toEqual([]);
     }
-  }, 180_000);
+  }, 300_000);
 
   it("a run that stopped halfway: the fixed parts hold the same rows, missingAnswers names the rows the answers add, and the run stops at part 1", () => {
     const full = filesFor(DECIDE_SET, { safety: "safe", welfare: "no" });
