@@ -10,11 +10,9 @@
 //     too soon is dropped, never saved for later.
 //   - A light bulb after a longer pause, on a short finished sentence.
 //   - A scribble when "Need an idea?" opens, on a finished sentence.
-//   - A phone's keyboard covers him while a child types: a move picked then
-//     waits, and plays once he can be seen, if the words are still the same.
 // A sentence that loads (editing, a kept draft) plays nothing: only the
 // child's own typing does.
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DANCE_AT,
   calm,
@@ -44,25 +42,12 @@ export interface ScribblesMoves {
 // light bulb
 export const PAUSE = 2000;
 export const BULB_PAUSE = 8000;
-// The light bulb waits until this long after the last move began
-const REST = 5000;
-
-// Whether a keyboard (or anything that makes the window's view smaller)
-// covers at least half of him. A browser that can't say counts as no.
-const covered = (place: HTMLElement | null | undefined) => {
-  const view = window.visualViewport;
-  if (!view || !place || view.scale > 1) return false;
-  const { top, height } = place.getBoundingClientRect();
-  return height > 0 && top + height / 2 > view.offsetTop + view.height;
-};
 
 export function useScribblesCoach({
   text,
   tellWord,
   typed,
   ideasOpen,
-  place,
-  sending = false,
 }: {
   text: string;
   // The Tell's telling word, if the sentence repeats it
@@ -71,10 +56,6 @@ export function useScribblesCoach({
   typed: boolean;
   // Whether "Need an idea?" is open
   ideasOpen: boolean;
-  // Where he stands on the page
-  place?: RefObject<HTMLElement | null>;
-  // Whether the sentence is on its way
-  sending?: boolean;
 }): ScribblesMoves {
   const [act, setAct] = useState("");
   // The text he last saw, how many of its words were finished, the nod
@@ -108,21 +89,7 @@ export function useScribblesCoach({
   const fresh = useRef(text.trimEnd().length);
   const ownSentence = (text: string) => lastSentenceStart(text) >= fresh.current;
 
-  // The move that waits for the keyboard to go
-  const held = useRef<Move | null>(null);
-  // The words last sent: no more moves for them, so he never plays beside
-  // "We couldn't send"
-  const sent = useRef<string | null>(null);
-
   const tryMove = (move: Move) => {
-    if (sent.current === text) return;
-    if (covered(place?.current)) {
-      // (the first one: it's for a word they used, and the light bulb that
-      // comes later isn't)
-      held.current ??= move;
-      return;
-    }
-    held.current = null;
     const at = Date.now();
     if (!mayMove(last.current, at)) return;
     last.current = { at, move };
@@ -160,8 +127,6 @@ export function useScribblesCoach({
       tryMove(picked.move);
     }, PAUSE);
     const bulb = window.setTimeout(() => {
-      // Not right behind a move that waited: he rests first (WCAG 2.2.2)
-      if (last.current && Date.now() - last.current.at < REST) return;
       if (endsSentence(text) && ownSentence(text) && wordCount(text) < DANCE_AT && !calm(text)) tryMove("idea");
     }, BULB_PAUSE);
     return () => {
@@ -171,27 +136,6 @@ export function useScribblesCoach({
     // (tellWord follows the text; tryMove only uses refs)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, typed]);
-
-  // The keyboard went, or the page scrolled: he plays the move that waited.
-  // New words drop it, so it never plays on a sentence it wasn't picked for,
-  // and so does sending.
-  useEffect(() => {
-    held.current = null;
-    if (sending) sent.current = text;
-    const look = () => {
-      if (held.current && !covered(place?.current)) tryMove(held.current);
-    };
-    const view = window.visualViewport;
-    view?.addEventListener("resize", look);
-    view?.addEventListener("scroll", look);
-    window.addEventListener("scroll", look, { passive: true });
-    return () => {
-      view?.removeEventListener("resize", look);
-      view?.removeEventListener("scroll", look);
-      window.removeEventListener("scroll", look);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, sending]);
 
   // "Need an idea?" just opened: he scribbles, on a finished sentence
   const wasOpen = useRef(ideasOpen);

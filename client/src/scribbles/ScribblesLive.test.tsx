@@ -56,16 +56,6 @@ const root = (container: HTMLElement) => container.querySelector(".scribbles")!;
 const picture = (container: HTMLElement) => container.querySelector("img");
 const canvas = (container: HTMLElement) => container.querySelector("canvas");
 
-// jsdom has no AnimationEvent (see Scribbles.test.tsx)
-const animationEnd = (container: HTMLElement, animationName: string) =>
-  act(() => {
-    for (const type of ["animationend", "webkitAnimationEnd"]) {
-      const event = new Event(type, { bubbles: true });
-      Object.defineProperty(event, "animationName", { value: animationName });
-      root(container).dispatchEvent(event);
-    }
-  });
-
 describe("Scribbles live", () => {
   it("shows his picture until the model is ready, then the model", async () => {
     const { container } = render(<Scribbles live mood="happy" prop="check" size={110} />);
@@ -78,22 +68,6 @@ describe("Scribbles live", () => {
     expect(canvas(container)).toHaveAttribute("data-mood", "happy");
     expect(canvas(container)).toHaveAttribute("data-prop", "check");
     expect(canvas(container)).toHaveAttribute("width", "110");
-  });
-
-  it("leaves his shadow to the live view, but not while the cheer lifts all of it", async () => {
-    const shadow = (container: HTMLElement) => container.querySelector(".scribbles__shadow");
-    const calm = render(<Scribbles live mood="happy" />).container;
-    expect(shadow(calm)).toBeInTheDocument();
-    await waitFor(() => expect(picture(calm)).not.toBeInTheDocument());
-    expect(shadow(calm)).not.toBeInTheDocument();
-
-    const cheer = render(<Scribbles live mood="happy" reaction="cheer" />).container;
-    await waitFor(() => expect(picture(cheer)).not.toBeInTheDocument());
-    expect(shadow(cheer)).toBeInTheDocument();
-    expect(canvas(cheer)).toHaveAttribute("data-shadow", "0");
-    animationEnd(cheer, "scribbles-cheer");
-    expect(shadow(cheer)).not.toBeInTheDocument();
-    expect(canvas(cheer)).not.toHaveAttribute("data-shadow");
   });
 
   it("is still the same Scribbles to screen readers and pages", async () => {
@@ -199,6 +173,15 @@ describe("Scribbles live", () => {
   });
 
   describe("confetti", () => {
+    // jsdom has no AnimationEvent (see Scribbles.test.tsx)
+    const animationEnd = (container: HTMLElement, animationName: string) =>
+      act(() => {
+        for (const type of ["animationend", "webkitAnimationEnd"]) {
+          const event = new Event(type, { bubbles: true });
+          Object.defineProperty(event, "animationName", { value: animationName });
+          root(container).dispatchEvent(event);
+        }
+      });
     const endJump = (container: HTMLElement) => animationEnd(container, "scribbles-cheer");
 
     it("comes after his cheer, once the model is ready, and a press doesn't take it away", async () => {

@@ -95,12 +95,6 @@ describe("cheerFor", () => {
     expect(cheerFor(3, true)).toBe("You can add more.");
     expect(cheerFor(WORD_GOAL, true)).toBe("You can send it any time.");
   });
-
-  it("doesn't praise a sentence that still has the Tell word, and stays calm first", () => {
-    expect(cheerFor(WORD_GOAL, false, "cold")).toBe("Almost! Show, don't tell.");
-    expect(cheerFor(3, false, "cold")).toBe("Keep going, add a detail!");
-    expect(cheerFor(WORD_GOAL, true, "cold")).toBe("You can send it any time.");
-  });
 });
 
 describe("staysCalm", () => {

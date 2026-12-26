@@ -154,9 +154,6 @@ function Scribbles({
   // picture, that's it: he doesn't throw it again when he moves again.
   const [confetti, setConfetti] = useState(false);
   if (confetti && !showLive) setConfetti(false);
-  // His live view is on the page (not his picture)
-  const [drawn, setDrawn] = useState(false);
-  if (drawn && !showLive) setDrawn(false);
   const label = decorative ? {} : { role: "img", "aria-label": "Scribbles the pencil" };
   const file = `${import.meta.env.BASE_URL}scribbles/${mood}-${prop}`;
   const height = Math.round((size * TALL) / WIDE);
@@ -203,9 +200,6 @@ function Scribbles({
       }}
       {...role}
     >
-      {/* His shadow stays on the floor while he hops. His live view draws its
-          own, but the cheer lifts that whole view. */}
-      {(!drawn || playing === "cheer") && <span className="scribbles__shadow" aria-hidden="true" />}
       <span className="scribbles__body">
         {showLive ? (
           <ScribblesLive
@@ -217,9 +211,7 @@ function Scribbles({
             moves={moves}
             stickers={stickers}
             confetti={confetti}
-            jumping={playing === "cheer"}
             asleep={asleep}
-            onReady={() => setDrawn(true)}
             onFail={() => setFailed(true)}
           />
         ) : (

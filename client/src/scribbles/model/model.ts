@@ -811,7 +811,6 @@ export class Scribbles3D {
     const hopV = still ? 0 : (hop - (this.lastHop ?? hop)) / Math.max(t - (this.armT ?? t), 1 / 120);
     this.lastHop = hop;
     this.driveArms(t, P, still, wave, hopV, still ? 0 : this.live);
-    this.shadow.visible = this.canvas.dataset.shadow !== '0';
     this.shadow.position.x = P.px;
     this.shadow.position.z = P.pz;
     this.renderer.render(this.scene, this.camera);

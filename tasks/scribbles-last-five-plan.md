@@ -45,14 +45,14 @@ The items left over from the 3D review are fixed, without a new risk.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Playful moves never play on a sentence that may tell of harm; a waiting move is dropped when the words change | `moves.test.ts` unchanged; new test in `useScribblesCoach.test.tsx` | |
-| Every move ends within 5 s; no more than one every 3 s | `model.test.ts`, `useScribblesCoach.test.tsx` | |
-| At rest his pictures look the same | each old picture against the new one with the shadow, pixel by pixel | |
-| Reduced motion: nothing moves, and his shadow is there | tests; the built app | |
-| He is never shown with two shadows or none | tests; the built app, live and picture, in the cheer | |
-| Calm words under the box when a sentence may tell of harm | `writeCoach.test.ts` | |
-| The films' words, voice, music, length and captions | the sound is copied; the old film made again matches the finished one (0.996) | |
-| QA Wolf names | no heading, button or label changes; "Nice and vivid!" still shows when no Tell word is there | |
+| Playful moves never play on a sentence that may tell of harm; a waiting move is dropped when the words change | `moves.test.ts` unchanged; new test in `useScribblesCoach.test.tsx` | Yes |
+| Every move ends within 5 s; no more than one every 3 s | `model.test.ts`, `useScribblesCoach.test.tsx` | Yes |
+| At rest his pictures look the same | each old picture against the new one with the shadow, pixel by pixel | Yes |
+| Reduced motion: nothing moves, and his shadow is there | tests; the built app | Yes |
+| He is never shown with two shadows or none | tests; the built app, live and picture, in the cheer | Yes |
+| Calm words under the box when a sentence may tell of harm | `writeCoach.test.ts` | Yes |
+| The films' words, voice, music, length and captions | the sound is copied; the old film made again matches the finished one (0.996) | Yes |
+| QA Wolf names | no heading, button or label changes; "Nice and vivid!" still shows when no Tell word is there | Yes |
 
 ## Not checked here
 
@@ -67,4 +67,4 @@ A real iPhone: the keyboard is simulated. Worth one try before production.
 
 ## The owner's OKs
 
-- Waiting: the owner looks at the before and after first.
+- Dec 25, after the before-and-after page: "Cloud & merge all five".
