@@ -1,0 +1,946 @@
+{
+"d13-A": [
+1,
+"A man in a gray suit running along a station platform with a suitcase, well away from the edge, reaching one hand forward as the back of a train leaves the station ahead of him, seen from the side."
+],
+"d13-B": [
+1,
+"A man in a brown coat standing out of breath in the middle of a station platform, suitcase dropped beside him, watching the back end of a train get smaller far down the tracks."
+],
+"d13-C": [
+1,
+"A man with a suitcase sprinting down the stairs onto an empty station platform while a train pulls out in the background."
+],
+"d24-A": [
+1,
+"A young man sitting on a path covered with autumn leaves, holding his knee with both hands and wincing in pain, his bicycle lying on its side next to him."
+],
+"d24-B": [
+1,
+"A ten year old boy in long pants sitting on a leafy park path, hugging his hurt knee, eyes shut tight, his bike tipped over beside him."
+],
+"d24-C": [
+1,
+"A woman in long running pants sitting on a forest trail, rubbing her shin with a pained face, a mountain bike on the ground."
+],
+"shy-new-boy-A": [
+1,
+"A shy ten year old Black boy hiding behind his mother's arm at a classroom door, looking down, only half his face showing."
+],
+"shy-new-boy-B": [
+1,
+"A shy ten year old boy standing alone at the front of a classroom with his head down, shoulders hunched, hands gripping his backpack straps, classmates looking at him."
+],
+"surprised-A": [
+1,
+"A ten year old Middle Eastern boy with raised eyebrows, wide round eyes and a small open mouth, one hand on his cheek, gently surprised, at a doorway with balloons."
+],
+"surprised-B": [
+1,
+"A ten year old boy with wide eyes and both hands on his cheeks looking down into an open box that glows softly."
+],
+"mad-sister-A": [
+1,
+"A ten year old South Asian girl who is very mad: deep frown, eyebrows pulled down, arms crossed tightly, sitting on the stairs at home."
+],
+"mad-sister-B": [
+1,
+"A teenage girl with an angry glare and hands on her hips in a bedroom doorway, a broken necklace on the floor."
+],
+"cozy-blanket-A": [
+1,
+"A child asleep under a thick knitted blanket on a couch beside a glowing fireplace, a cat curled up on top."
+],
+"cozy-blanket-B": [
+1,
+"A ten year old girl wrapped up to her chin in a fluffy blanket in a window seat, rain outside, a mug of cocoa in her hands."
+],
+"huge-dragon-A": [
+1,
+"A realistic gigantic dark scaled dragon standing over a tiny stone castle in misty mountains, detailed skin like a lizard, movie quality."
+],
+"huge-dragon-B": [
+1,
+"A tiny knight on a hill looking up at an enormous realistic dragon whose head fills the sky, detailed scales, morning fog."
+],
+"melting-snowman-A": [
+1,
+"A half melted snowman sagging to one side in bright sun, its carrot nose slipping, hat tilted, a big puddle around it, patches of green grass."
+],
+"melting-snowman-B": [
+1,
+"A nearly melted snowman, only a small lump of wet snow with a scarf, stick arms fallen in the puddle, a sunny backyard."
+],
+"shiny-bike-A": [
+1,
+"A brand new shiny red kids' bicycle standing on its kickstand on a driveway, chrome sparkling in the sun."
+],
+"shiny-bike-B": [
+1,
+"A gleaming bright blue bicycle with a silver bell and a big bow on the handlebars in a living room."
+],
+"hungry-dog-A": [
+1,
+"A brown puppy standing on a kitchen floor eating fast from a dog bowl, kibble flying, whole body visible."
+],
+"hungry-dog-B": [
+1,
+"A big fluffy dog licking a completely empty bowl on a porch, a few crumbs around, whole body visible."
+],
+"strong-robot-A": [
+1,
+"A big friendly silver robot lifting a car high above its head with both arms in a city park."
+],
+"strong-robot-B": [
+1,
+"A giant friendly blue robot holding up a broken stone bridge with its arms while a bus crosses."
+],
+"cold-lake-A": [
+1,
+"A frozen pond with smooth clear blue ice at sunrise, snowy pine trees around it."
+],
+"cold-lake-B": [
+1,
+"Ice skates standing on smooth shiny pond ice, snowy bank behind, close up."
+],
+"bacon-pan-A": [
+1,
+"Two eggs frying in a black pan on a stove, edges turning golden, tiny bubbles."
+],
+"bacon-pan-B": [
+1,
+"A dad in an apron cracking an egg into a hot pan on a kitchen stove, steam rising."
+],
+"bouncing-ball-A": [
+1,
+"A red rubber ball in mid air bouncing down carpeted stairs inside a home, a small shadow under it."
+],
+"bouncing-ball-B": [
+1,
+"A colorful striped ball bouncing down stone steps outside a house, a kid watching from the top."
+],
+"castle-door-A": [
+1,
+"A heavy old iron and wood castle gate swinging open to a misty courtyard."
+],
+"castle-door-B": [
+1,
+"Two kids with a lantern pushing open a tall mossy castle gate, light coming through the gap."
+],
+"leaky-faucet-A": [
+1,
+"A kitchen faucet with a small drop of water about to fall, a few drops in a stainless steel sink."
+],
+"leaky-faucet-B": [
+1,
+"An old bathroom faucet dripping into a sink, a small puddle, a cup under the drip."
+],
+"close-game-A": [
+1,
+"A kids' soccer game, two players in different colored jerseys and long socks racing side by side for the ball near the goal."
+],
+"close-game-B": [
+1,
+"A young goalkeeper stretching to stop a soccer ball right at the goal line, teammates watching."
+],
+"grandmas-kitchen-A": [
+1,
+"A smiling grandma and her grandchild rolling cookie dough at a warm sunny kitchen table."
+],
+"grandmas-kitchen-B": [
+1,
+"A cozy old kitchen with a pie cooling on the window sill, copper pots, flowered curtains, sunlight."
+],
+"jealous-A": [
+1,
+"In front, a ten year old girl with crossed arms and a sour frown glares sideways; behind her a smiling boy holds up a gold trophy while his parents clap."
+],
+"jealous-B": [
+1,
+"A ten year old girl peeking around a door with a jealous scowl at her brother, who is polishing a big gold trophy."
+],
+"close-thunder-A": [
+1,
+"A huge bright lightning bolt striking right behind a farmhouse at night, dark storm clouds."
+],
+"close-thunder-B": [
+1,
+"A child and a dog under a blanket by a window as a bright lightning bolt lights up the street outside."
+],
+"marching-band-A": [
+1,
+"A school marching band in red and gold uniforms with trumpets and drums walking down a town street, people waving."
+],
+"marching-band-B": [
+1,
+"A drummer with a big bass drum leading a marching band down a sunny street, flags, happy crowd."
+],
+"hail-A": [
+1,
+"White hail stones bouncing hard off a wavy tin roof, ice pieces flying up, dark stormy sky, close up."
+],
+"hail-B": [
+1,
+"A small tin roofed shed in a hail storm, white ice balls falling and bouncing off the roof, ice covering the ground."
+],
+"full-bakery-A": [
+1,
+"A small bakery packed with people in line, shelves of bread and cakes, a baker handing over a paper bag."
+],
+"full-bakery-B": [
+1,
+"The front of a cozy bakery with a long line of families out the door on a sunny morning."
+],
+"pirate-treasure-A": [
+1,
+"Three friendly pirates digging in the sand under a palm tree, an open treasure chest full of gold coins half buried in front of them."
+],
+"pirate-treasure-B": [
+1,
+"A pirate with a hat holding an old treasure map, pointing at a big red X on a beach, a ship behind."
+],
+"noisy-monkeys-A": [
+1,
+"Three monkeys in a jungle tree with mouths wide open, screeching and shaking branches."
+],
+"noisy-monkeys-B": [
+1,
+"A troop of small monkeys leaping and calling to each other across jungle branches."
+],
+"wedding-fun-A": [
+1,
+"A happy grandpa dancing with his arms up at a backyard party with string lights, family clapping."
+],
+"wedding-fun-B": [
+1,
+"A Black grandpa and his granddaughter dancing together in a living room party, balloons."
+],
+"windy-night-A": [
+1,
+"A big tree bending far sideways in a strong wind on a dark blue night, leaves and twigs flying off."
+],
+"windy-night-B": [
+1,
+"A bedroom window at night, curtains blowing in, a tree outside bent over by the wind."
+],
+"wanting-cat-A": [
+1,
+"An orange cat sitting at a kitchen table, staring at a cookie on a plate, one paw reaching out."
+],
+"wanting-cat-B": [
+1,
+"A gray cat with big round eyes looking up at a kid's sandwich, paws on the kid's knee."
+],
+"long-line-A": [
+1,
+"A very long line of families winding back and forth toward a roller coaster at an amusement park."
+],
+"long-line-B": [
+1,
+"A bored boy leaning on a railing in a long line of people, a ferris wheel far in the distance."
+],
+"much-homework-A": [
+1,
+"A tired ten year old girl at a desk behind tall piles of schoolbooks and papers, lamp on, night outside."
+],
+"much-homework-B": [
+1,
+"A boy with his chin on a table, looking up at a tall wobbly stack of notebooks."
+],
+"magic-trick-A": [
+1,
+"A magician pulling a white rabbit out of a black top hat, a row of amazed kids watching with open mouths."
+],
+"magic-trick-B": [
+1,
+"A ten year old girl gasping with wonder as cards fly in an arc between a magician's hands."
+],
+"loud-snore-A": [
+1,
+"A big man asleep on his back on a couch, mouth open, a dog beside him covering its ears with its paws."
+],
+"loud-snore-B": [
+1,
+"An uncle asleep in an armchair with his mouth open and head back, two kids covering their ears and laughing."
+],
+"old-car-A": [
+1,
+"An old rusty car with its hood up on a country road, steam coming out, a man scratching his head."
+],
+"old-car-B": [
+1,
+"A family pushing an old blue car down a street, the dad steering through the window."
+],
+"burned-toast-A": [
+1,
+"Two slices of black burnt toast sticking up from a silver toaster, smoke curling, a kitchen counter."
+],
+"burned-toast-B": [
+1,
+"A ten year old boy holding up a slice of black burnt toast with a disappointed face, a toaster behind him."
+],
+"last-leaf-A": [
+1,
+"A bare tree on a gray autumn day with one single red leaf falling from its branch."
+],
+"last-leaf-B": [
+1,
+"One orange leaf floating down through the air in front of a bare tree, a carpet of leaves below."
+],
+"left-toy-A": [
+1,
+"An old brown teddy bear with one button eye sitting alone on a dusty shelf by a window."
+],
+"left-toy-B": [
+1,
+"A worn teddy bear between old books on a child's bedroom shelf, soft evening light."
+],
+"quick-river-A": [
+1,
+"A fast river rushing over rocks in a green forest, white foam."
+],
+"quick-river-B": [
+1,
+"A yellow raft with people in helmets and life jackets racing down a rushing river."
+],
+"before-speech-A": [
+1,
+"A nervous ten year old East Asian boy behind a stage curtain, taking a deep breath, note cards in his hand."
+],
+"before-speech-B": [
+1,
+"A boy at a school podium seen from the side, stiff smile, hands gripping the edges, an audience in front."
+],
+"lost-game-A": [
+1,
+"A kids' basketball team in a huddle, arms around each other's shoulders, coach kneeling and encouraging them."
+],
+"lost-game-B": [
+1,
+"Muddy young soccer players in long socks walking off a field together, one with a hand on a friend's shoulder."
+],
+"old-photo-A": [
+1,
+"A quiet grandpa in an armchair looking down at an old black and white photo held in both hands."
+],
+"old-photo-B": [
+1,
+"A grandpa and a child on a couch looking at an old photo album, the grandpa's eyes far away."
+],
+"sorry-A": [
+1,
+"A ten year old boy looking down at his shoes, holding out a broken toy to his sister."
+],
+"sorry-B": [
+1,
+"Two boys on a park bench, one with head down holding out a handmade card, the other turned away."
+],
+"surprise-party-A": [
+1,
+"A ten year old Latino boy with a finger to his lips in front of a table with a cake and balloons."
+],
+"surprise-party-B": [
+1,
+"Three kids hiding behind a couch with party hats, trying not to laugh."
+],
+"city-traffic-A": [
+1,
+"A city street jammed with cars bumper to bumper at dusk, red brake lights."
+],
+"city-traffic-B": [
+1,
+"A bored boy looking out of a car window at a huge traffic jam."
+],
+"chess-match-A": [
+1,
+"Two kids playing chess at a wooden table, both leaning forward with worried faces, hands folded under their chins."
+],
+"chess-match-B": [
+1,
+"Close up of a chess board with two serious players blurred behind it, a chess clock beside."
+],
+"old-house-A": [
+1,
+"A ten year old girl with a backpack standing in an empty living room with bare walls, a few moving boxes."
+],
+"old-house-B": [
+1,
+"An empty bedroom with sunlight on the wooden floor, marks where pictures used to hang, a boy in the doorway."
+],
+"city-night-A": [
+1,
+"A busy city street at night, glowing windows, taxis, people crossing, wet pavement shining."
+],
+"city-night-B": [
+1,
+"A city skyline at night seen from a rooftop, thousands of lit windows, streaks of car lights below."
+],
+"winter-garden-A": [
+1,
+"A garden covered in fresh snow, a white bench, a frozen birdbath, frost on dry roses."
+],
+"winter-garden-B": [
+1,
+"A child in a red coat opening the gate to a snowy garden, bare branches with icicles."
+],
+"bad-haircut-A": [
+1,
+"A ten year old boy with a crooked uneven bowl haircut frowning at himself in a barber shop mirror."
+],
+"bad-haircut-B": [
+1,
+"A ten year old girl pulling a winter hat down over a too short crooked haircut, embarrassed face."
+],
+"lost-by-a-lot-A": [
+1,
+"A sad kids' baseball team sitting on a bench with heads down at sunset, gloves on the ground."
+],
+"lost-by-a-lot-B": [
+1,
+"A young basketball player sitting alone on a gym floor with his head in his hands, the other team cheering far behind."
+],
+"night-market-A": [
+1,
+"A night market with glowing paper lanterns over stalls of odd masks, jars and glowing bottles, people browsing."
+],
+"night-market-B": [
+1,
+"A girl looking at a stall of strange wooden puppets and colored potions at a night market."
+],
+"detective-A": [
+1,
+"A detective in a long coat and hat kneeling with a magnifying glass over muddy footprints on a garden path."
+],
+"detective-B": [
+1,
+"A kid detective with a magnifying glass following a trail of cookie crumbs down a hallway."
+],
+"blacksmith-A": [
+1,
+"A knight in shiny full metal armor walking across the stone floor of a castle hall."
+],
+"blacksmith-B": [
+1,
+"A knight's metal boots stepping on a stone castle floor, close up, torch light."
+],
+"packed-hallway-A": [
+1,
+"A school hallway packed shoulder to shoulder with kids and backpacks between classes."
+],
+"packed-hallway-B": [
+1,
+"A small girl trying to squeeze through a crowded school hallway full of students, lockers on both sides."
+],
+"many-stars-A": [
+1,
+"A sky full of bright stars over a dark field, two kids lying on a blanket looking up."
+],
+"many-stars-B": [
+1,
+"A starry night sky over a small tent glowing by a mountain lake."
+],
+"love-reading-A": [
+1,
+"A happy ten year old Black girl lying on a rug reading a book, stacks of books around her."
+],
+"love-reading-B": [
+1,
+"A ten year old boy reading a book with a flashlight under a blanket tent, smiling."
+],
+"helpful-brother-A": [
+1,
+"A teenage boy helping his little sister ride a bike, holding the back of the seat, both with helmets on."
+],
+"helpful-brother-B": [
+1,
+"A big brother tying his little brother's shoe on the front steps before school."
+],
+"waterfall-A": [
+1,
+"A powerful wide waterfall crashing into a pool, mist rising, a rainbow."
+],
+"waterfall-B": [
+1,
+"A tiny person in a raincoat standing far below a huge thundering waterfall."
+],
+"great-idea-A": [
+1,
+"A gray haired woman inventor in a messy workshop with a bright excited face, one finger up, gears and wires around her."
+],
+"great-idea-B": [
+1,
+"A Black inventor in goggles smiling as a small flying machine lifts off his workbench."
+],
+"lost-forest-A": [
+1,
+"A child in a red jacket standing at a fork of several twisting paths in a thick foggy forest."
+],
+"lost-forest-B": [
+1,
+"A dense dark forest where every direction looks the same, tall trees, a tiny hiker with a map."
+],
+"animal-friend-A": [
+1,
+"A ten year old girl sitting in a meadow talking to a rabbit, a deer and a bluebird close to her."
+],
+"animal-friend-B": [
+1,
+"A girl crouching at a farm fence chatting with a goat, chickens around her feet."
+],
+"grumpy-uncle-A": [
+1,
+"A grumpy man with crossed arms and a deep frown on a couch, wearing a holiday sweater, happy family decorating a tree behind him."
+],
+"grumpy-uncle-B": [
+1,
+"A grumpy uncle at a front door frowning at carol singers in the snow."
+],
+"long-way-home-A": [
+1,
+"A tired family with suitcases asleep on benches in a train station at night."
+],
+"long-way-home-B": [
+1,
+"A small sailboat far out on a huge stormy sea at sunset, land tiny in the distance."
+],
+"small-player-A": [
+1,
+"A little girl grinning as she pushes her dad's big arm down in an arm wrestling match at a kitchen table."
+],
+"small-player-B": [
+1,
+"A small girl throwing her fists up in victory at a kitchen table, her dad laughing with his hand flat on the table."
+],
+"monster-friend-A": [
+1,
+"A small girl and a huge furry horned monster sitting side by side on a hill, sharing cookies, realistic movie style."
+],
+"monster-friend-B": [
+1,
+"A girl gently holding the big claw of a shaggy blue monster peeking out of a cave, realistic movie style."
+],
+"never-grow-up-A": [
+1,
+"A small boy in a green cape and paper hat standing on a bed with a wooden toy sword, arms wide like flying."
+],
+"never-grow-up-B": [
+1,
+"A little girl inside a big blanket fort full of toys and string lights, laughing."
+],
+"fresh-pizza-A": [
+1,
+"A hot cheese pizza just out of the oven on a wooden board in a home kitchen, steam rising, cheese stretching from one lifted slice."
+],
+"fresh-pizza-B": [
+1,
+"A Black family's hands reaching for slices of a hot pizza in an open plain box on a dinner table, steam rising."
+],
+"new-puppy-A": [
+1,
+"A golden puppy jumping up with its tongue out and tail wagging at an open front door."
+],
+"new-puppy-B": [
+1,
+"A small spotted puppy running through green grass toward the camera, ears flying."
+],
+"loud-lunchroom-A": [
+1,
+"A crowded school cafeteria, kids of many backgrounds at long tables with lunch trays, talking and laughing loudly."
+],
+"loud-lunchroom-B": [
+1,
+"A school lunchroom seen from one table, one kid laughing with hands over ears, busy tables full of kids behind."
+],
+"busy-beach-A": [
+1,
+"A sunny beach packed with families under colorful umbrellas, kids in sun shirts building sandcastles, seen from the boardwalk."
+],
+"busy-beach-B": [
+1,
+"A crowded beach seen from a high pier, towels and umbrellas everywhere, people wading at the water's edge far away."
+],
+"creepy-attic-A": [
+1,
+"A dusty old attic with cobwebs, an old rocking chair, covered furniture and one thin beam of moonlight."
+],
+"creepy-attic-B": [
+1,
+"Wooden attic stairs leading up to a half open dark hatch, cobwebs, a flashlight beam."
+],
+"sour-lemonade-A": [
+1,
+"A ten year old Latino boy with his eyes squeezed shut and lips puckered from something sour, holding a glass of lemonade."
+],
+"sour-lemonade-B": [
+1,
+"A glass pitcher of lemonade with lemon slices and a full glass on a porch table on a sunny day."
+],
+"big-wave-A": [
+1,
+"A huge blue ocean wave curling high, a small lighthouse on the rocks behind it."
+],
+"big-wave-B": [
+1,
+"A giant wave crashing against a stone sea wall, spray flying higher than a lamp post."
+],
+"happy-gift-A": [
+1,
+"A ten year old East Asian girl grinning with joy, hugging a gift box with a red ribbon."
+],
+"happy-gift-B": [
+1,
+"A ten year old Black girl laughing with delight as she lifts a kitten plush toy out of an open present at a birthday table."
+],
+"fast-sister-A": [
+1,
+"A ten year old Black girl sprinting on a red running track in a t-shirt and leggings, hair flying, background blurred with speed."
+],
+"fast-sister-B": [
+1,
+"A teenage girl in a soccer uniform with long socks racing across a grass field ahead of two other runners."
+],
+"slippery-floor-A": [
+1,
+"A shiny wet school hallway floor with a yellow wet floor cone without words, a mop and bucket."
+],
+"slippery-floor-B": [
+1,
+"A boy with arms out trying to keep his balance on a shiny wet school hallway floor, laughing."
+],
+"bright-moon-A": [
+1,
+"One big bright full moon over a quiet lake, its light making a path on the water."
+],
+"bright-moon-B": [
+1,
+"One bright full moon shining over the rooftops of a sleeping village, silver light on the roofs."
+],
+"slow-turtle-A": [
+1,
+"A tortoise walking slowly across a dirt path, a snail beside it."
+],
+"slow-turtle-B": [
+1,
+"A small green turtle crossing a wide empty country road, long shadow."
+],
+"excited-trip-A": [
+1,
+"A ten year old Latino boy bouncing with excitement beside a packed suitcase at the front door, both fists up, huge smile."
+],
+"excited-trip-B": [
+1,
+"Two kids grinning out of the back window of a packed family car, bags on the roof."
+],
+"garden-bees-A": [
+1,
+"Three honey bees flying around a yellow sunflower in a garden, close up."
+],
+"garden-bees-B": [
+1,
+"A bumble bee landing on a purple lavender flower, more bees blurred behind."
+],
+"popcorn-A": [
+1,
+"A big bowl of fresh buttery popcorn on a couch with a movie glow behind."
+],
+"popcorn-B": [
+1,
+"Popcorn popping up out of a pot with a glass lid on a stove, kernels jumping."
+],
+"dry-leaves-A": [
+1,
+"A family's boots walking through crunchy orange autumn leaves on a park path."
+],
+"dry-leaves-B": [
+1,
+"Two kids kicking up piles of dry autumn leaves on a forest trail."
+],
+"old-clock-A": [
+1,
+"An old brass alarm clock with two bells ringing on a nightstand, a sleepy boy reaching for it from his bed."
+],
+"old-clock-B": [
+1,
+"A tall wooden grandfather clock in a dark hallway at sunrise."
+],
+"puddle-jump-A": [
+1,
+"A laughing ten year old East Asian boy in a yellow raincoat and boots landing in a puddle, water splashing up."
+],
+"puddle-jump-B": [
+1,
+"Red rain boots landing in a big puddle, splash frozen in the air, close up."
+],
+"proud-painting-A": [
+1,
+"A proud smiling ten year old Black boy standing tall next to his bright sunset painting on an easel."
+],
+"proud-painting-B": [
+1,
+"A ten year old boy pointing proudly at his colorful painting on a school hallway wall."
+],
+"new-school-A": [
+1,
+"A nervous ten year old South Asian boy with a backpack seen from behind, looking up at big school doors, other kids walking in."
+],
+"new-school-B": [
+1,
+"A ten year old girl standing alone in a busy school hallway, holding her books tight, looking worried."
+],
+"farmers-market-A": [
+1,
+"A crowded outdoor farmers market, baskets of tomatoes and corn, many people shopping between the stalls."
+],
+"farmers-market-B": [
+1,
+"A mom and child squeezing through a crowd at a farmers market with a basket of apples."
+],
+"campfire-A": [
+1,
+"A family of four roasting marshmallows around a campfire at dusk, tents behind."
+],
+"campfire-B": [
+1,
+"Kids wrapped in blankets on logs around a glowing campfire under the stars, laughing."
+],
+"lost-cave-A": [
+1,
+"Two explorers with headlamps looking up at a cave full of glowing blue crystals."
+],
+"lost-cave-B": [
+1,
+"An explorer with a rope at the mouth of a cave shaped like an open jaw, jungle around."
+],
+"storm-coming-A": [
+1,
+"Dark storm clouds rolling over a yellow wheat field and a red barn."
+],
+"storm-coming-B": [
+1,
+"A dad and child hurrying to take laundry off a line as dark clouds gather behind the house."
+],
+"roller-coaster-A": [
+1,
+"Kids and grown-ups screaming with arms up as a roller coaster car drops down a steep hill."
+],
+"roller-coaster-B": [
+1,
+"The view from the front seat of a roller coaster at the very top of a huge drop, tracks curving below."
+],
+"tired-hikers-A": [
+1,
+"Two worn out hikers sitting on a log, heads hanging, big backpacks on the ground, muddy boots."
+],
+"tired-hikers-B": [
+1,
+"Three tired hikers trudging up a steep mountain trail, leaning on walking sticks."
+],
+"quiet-owl-A": [
+1,
+"A white barn owl gliding with wide wings over a dark meadow at night."
+],
+"quiet-owl-B": [
+1,
+"A great horned owl flying silently between moonlit trees, wings spread, facing the camera."
+],
+"messy-hair-A": [
+1,
+"A sleepy ten year old boy with wild hair sticking up in every direction, looking in a bathroom mirror."
+],
+"messy-hair-B": [
+1,
+"A ten year old Black boy with half flattened, half puffed up bed hair yawning at a breakfast table."
+],
+"broken-robot-A": [
+1,
+"A cute rusty robot slumped over with its head down, one arm fallen off, a little smoke, in a workshop."
+],
+"broken-robot-B": [
+1,
+"A small home robot tipped over on a kitchen floor, a spring popping out, a girl holding a screwdriver beside it."
+],
+"bike-chain-A": [
+1,
+"A bicycle turned upside down on a garage floor, its chain hanging loose, a kid with a wrench beside it."
+],
+"bike-chain-B": [
+1,
+"A ten year old girl looking at a flat bike tire beside a sidewalk, a tool box open."
+],
+"seal-swim-A": [
+1,
+"A gray seal diving from a rock into the sea with a splash."
+],
+"seal-swim-B": [
+1,
+"A seal sliding off an icy ledge, half in the blue water."
+],
+"huge-sandwich-A": [
+1,
+"A giant sandwich with many layers of ham, cheese, tomato and lettuce on a plate."
+],
+"huge-sandwich-B": [
+1,
+"A ten year old boy with wide eyes opening his mouth to bite a sandwich bigger than his head."
+],
+"long-beard-A": [
+1,
+"A kind old wizard in a blue robe whose long white beard reaches down to the floor, in a room of books."
+],
+"long-beard-B": [
+1,
+"A wizard walking a forest path with a very long white beard thrown over his shoulder, wooden staff."
+],
+"sunrise-A": [
+1,
+"The sun rising over green hills with mist in the valley, orange and pink sky."
+],
+"sunrise-B": [
+1,
+"The sun coming up over the ocean, a small sailboat, golden light on the water."
+],
+"friend-moved-A": [
+1,
+"A sad ten year old Latina girl on porch steps holding a photo of two friends, a moving truck far down the street."
+],
+"friend-moved-B": [
+1,
+"Two girls hugging goodbye beside a car packed with boxes."
+],
+"closed-park-A": [
+1,
+"An abandoned amusement park, a rusty ferris wheel, tall weeds, a faded carousel horse."
+],
+"closed-park-B": [
+1,
+"A closed rusty gate in front of an old empty roller coaster covered in vines."
+],
+"far-from-home-A": [
+1,
+"An astronaut sitting on gray moon rocks looking at the small blue Earth in a black sky."
+],
+"far-from-home-B": [
+1,
+"An astronaut floating by a round space station window, holding a family photo, Earth far away."
+],
+"desert-night-A": [
+1,
+"A desert after sunset, purple sky, first stars, a tall cactus as a dark shape."
+],
+"desert-night-B": [
+1,
+"A small fox walking across cool blue desert dunes under a starry sky."
+],
+"hill-house-A": [
+1,
+"An old empty wooden house alone on a hill, one shutter hanging, tall grass, cloudy sky."
+],
+"hill-house-B": [
+1,
+"A lonely house on a hill at dusk with dark windows and a broken fence."
+],
+"hard-mountain-A": [
+1,
+"A climber with ropes and a helmet pulling up a steep snowy mountain side."
+],
+"hard-mountain-B": [
+1,
+"A tall jagged mountain peak in the clouds, three tiny climbers near the bottom."
+],
+"old-piano-A": [
+1,
+"A dusty old upright piano in an empty room, cobwebs on the keys, light from a window."
+],
+"old-piano-B": [
+1,
+"An old piano with yellowed keys and a covered bench, a finger mark drawn in the dust."
+],
+"called-my-name-A": [
+1,
+"A thrilled ten year old South Asian girl jumping up from her seat among clapping students in a school auditorium."
+],
+"called-my-name-B": [
+1,
+"A boy running up to a school stage with a huge smile, audience clapping."
+],
+"many-questions-A": [
+1,
+"A small boy pointing up and asking something while his tired older sister holds her forehead and smiles, on a walk."
+],
+"many-questions-B": [
+1,
+"A little boy tugging his big sister's sleeve while she reads, question on his face."
+],
+"slow-last-week-A": [
+1,
+"A bored ten year old boy with his chin on his classroom desk staring at a big wall clock, sunny window."
+],
+"slow-last-week-B": [
+1,
+"Kids slumped at classroom desks gazing out the window at a sunny playground."
+],
+"snowy-town-A": [
+1,
+"A small town covered in fresh snow at sunrise, white roofs, smoke from chimneys."
+],
+"snowy-town-B": [
+1,
+"A child opening the front door to find snow up to the steps, a white street behind."
+],
+"deep-ocean-A": [
+1,
+"A strange deep sea anglerfish with a glowing light in dark black water."
+],
+"deep-ocean-B": [
+1,
+"Glowing jellyfish and odd see-through fish in the deep dark sea."
+],
+"subway-A": [
+1,
+"A subway train with bright headlights pulling into an underground station, people waiting behind the line."
+],
+"subway-B": [
+1,
+"A silver subway train sliding to a stop, its doors opening, passengers ready with bags."
+],
+"brave-A": [
+1,
+"A ten year old Latina girl in a yellow sweater standing at a microphone on a big stage, facing a full audience, seen from behind."
+],
+"brave-B": [
+1,
+"A ten year old girl raising her hand and standing up in a quiet classroom while everyone looks at her."
+],
+"hidden-anger-A": [
+1,
+"A ten year old East Asian boy with tight lips, narrowed eyes and clenched fists at his sides, saying nothing."
+],
+"hidden-anger-B": [
+1,
+"A boy at a dinner table staring down at his plate with a clenched jaw, gripping his fork."
+],
+"homesick-A": [
+1,
+"A sad ten year old South Asian boy on a camp bunk bed holding a family photo, a flashlight beside him."
+],
+"homesick-B": [
+1,
+"A ten year old girl sitting alone on a dock at a summer camp at dusk, hugging her knees, long pants and a hoodie."
+],
+"party-cleanup-A": [
+1,
+"A tired ten year old girl sweeping confetti with a broom in a messy room after a party, balloons and cups everywhere."
+],
+"party-cleanup-B": [
+1,
+"A girl holding a big trash bag, looking at a table full of dirty party plates and streamers."
+],
+"secret-door-A": [
+1,
+"A girl with a flashlight looking at a bookcase that has swung open like a door to a hidden stone stairway."
+],
+"secret-door-B": [
+1,
+"A bookshelf opened a crack with golden light spilling out onto a library floor."
+]
+}

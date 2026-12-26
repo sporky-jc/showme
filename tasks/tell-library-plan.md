@@ -82,3 +82,13 @@ What makes a level:
 - The pictures on it are in `tasks/tell-library/pictures/`. Every prompt and seed is in `tasks/tell-library/prompts.json`; the highest number of a name is the one used, except d24B, d33A, t-strong-robot and t-far-from-home (2) and t-many-questions (1).
 - Some ideas were simplified while drawing, because the tool can't draw busy scenes. The page's captions say what each picture really shows.
 - Next: the owner's picks. Nothing goes into the app before that.
+
+## The owner's read (Dec 26)
+
+- 8 sentences marked "change" got new words (`before` in `tells.json` keeps
+  the old ones). All pass `rules.ts` and `techniques.ts`.
+- New ask: two pictures for each sentence, with a recommendation, and a double
+  check of every picture, the kept ones too.
+- The tool changed: FLUX.2 klein 4B (Apache 2.0, free, run here with
+  `draw.py`), because the first one drew poor hands, bikes and action. Its
+  prompts are in `prompts-2.json`.

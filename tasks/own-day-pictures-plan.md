@@ -193,3 +193,6 @@ New tries for those five are at the top of the review page (`d08r` and so on in
 d13A-r61, d13B-r71b, d22A-r62, d22B-r62, d24A-r71a, d24B-r71a, d28A-r61, d28B:
 d28A-r62. When building Day 13, crop it so the runner's head shows in the
 tablet strip.
+
+Second answers (Dec 26): Day 8 **B**, Day 22 **A**, Day 28 **A** (from the new
+tries). Day 13 again: realistic, and not running into the train. Day 24 again.
