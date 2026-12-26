@@ -10,20 +10,23 @@ export type Pose = {
   // 0 to 1: how far a raised arm that this move lifts comes down to rest
   // first, and how much of the happy hop is held back
   rest: number; flat: number;
+  // 0 to 1: how far his free arm leaves his mood's pose (a hand on his chin)
+  // to hang by his side, so a move can use it
+  free: number;
 };
 export type Act = { name: string; t0: number; dur: number; face?: boolean | 'done'; slap?: number };
 export type Fx = {
   wisps: THREE.Group; arcs: THREE.Group; mag: THREE.Group; bulb: THREE.Group; bulbMat: THREE.MeshPhysicalMaterial;
   zzz: THREE.Group; ask: THREE.Group; plane: THREE.Mesh; confetti: THREE.Group; shavings: THREE.Group;
   crumbs: THREE.Group; trailCurve: THREE.CatmullRomCurve3; trail: PhysMesh; trailCount: number;
-  burst: THREE.Group; burstMat: THREE.MeshPhysicalMaterial; stickers: THREE.Group;
+  burst: THREE.Group; burstMat: THREE.MeshPhysicalMaterial; stickers: THREE.Group; cloud: THREE.Group;
 };
 type PhysMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
 // A part of an effect, which is always a mesh with its own material
 const mesh = (o: THREE.Object3D) => o as PhysMesh;
 
 export const DUR: Record<string, number> = {
-  smell: 2.0, hear: 2.0, see: 2.0, taste: 1.8, feel: 1.8, shrug: 2.2, idea: 2.6,
+  smell: 2.0, hear: 2.0, see: 2.0, taste: 1.8, feel: 2.4, shrug: 2.2, idea: 2.6,
   scribble: 3.0, plane: 2.0, cheer: 2.6, dance: 2.8, sharpen: 2.4, erase: 3.0,
   highfive: 3.2, wake: 2.4, nod: 0.35,
 };
@@ -102,6 +105,16 @@ export function buildFx(self: Scribbles3D) {
   fx.mag.add(ring, glass, handle);
   fx.mag.position.set(0.17, 1.32, 0.72);
   body.add(fx.mag);
+  // Feel: a soft little cloud he pats
+  fx.cloud = new THREE.Group();
+  const cloudMat = phys({ color: 0xffb3c1, roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.5 });
+  [[0, 0.02, 0, 0.27], [-0.26, -0.05, 0.02, 0.2], [0.25, -0.05, 0.02, 0.21], [-0.12, 0.12, 0.05, 0.2], [0.13, 0.1, 0.08, 0.2], [0, -0.1, 0.14, 0.2]].forEach(([x, y, z, r]) => {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), cloudMat);
+    puff.position.set(x, y + 0.3, z);
+    fx.cloud.add(puff);
+  });
+  fx.cloud.position.set(-0.98, 0.78, 0.3);
+  root.add(fx.cloud);
   // Idea: a light bulb
   fx.bulb = new THREE.Group();
   const bulbMat = phys({ color: 0xfff6b0, emissive: 0xffd23c, emissiveIntensity: 0.8, roughness: 0.1, clearcoat: 1 });
@@ -218,7 +231,7 @@ export function empty(group: THREE.Group, keep?: THREE.Material) {
 
 export function hideFx(self: Scribbles3D) {
   const f = self.fx;
-  [f.wisps, f.arcs, f.mag, f.bulb, f.ask, f.zzz, f.plane, f.confetti, f.shavings, f.crumbs, f.trail, f.burst].forEach((g) => { g.visible = false; });
+  [f.wisps, f.arcs, f.mag, f.bulb, f.ask, f.zzz, f.plane, f.confetti, f.shavings, f.crumbs, f.trail, f.burst, f.cloud].forEach((g) => { g.visible = false; });
 }
 
 const SLOTS = [
@@ -245,7 +258,7 @@ export function setStickers(self: Scribbles3D, list: string[], t: number) {
   });
   // The rest are gone
   const off = new THREE.Group();
-  off.add(...worn.values());
+  worn.forEach((m) => off.add(m));
   empty(off);
 }
 
@@ -328,8 +341,18 @@ export function applyActs(self: Scribbles3D, t: number, P: Pose) {
         break;
       }
       case 'feel': {
-        P.px += Math.sin(t * 55) * 0.03 * e; P.aX[0] -= 1.0 * e; P.aX[1] -= 1.0 * e; P.aZ[0] -= 0.3 * e; P.aZ[1] += 0.3 * e; P.eyeS *= 1 + 0.1 * e;
-        burst(f, SENSE_COLORS.feel, (k - 0.3) / 0.65);
+        // Pats a soft cloud beside him: it squashes under his hand
+        const pat = k > 0.18 && k < 0.82 ? Math.pow(Math.sin(((k - 0.18) / 0.64) * Math.PI * 3), 2) : 0;
+        if (!a.face) { self.setFace('happy'); a.face = true; }
+        P.flat = e; P.free = e;
+        P.px += 0.16 * e;
+        P.aZ[0] -= (0.9 - pat * 0.4) * e; P.aX[0] += 0.4 * e;
+        P.rz += (0.13 + pat * 0.03) * e; P.ry -= 0.12 * e; P.noSway = true;
+        P.look = [-0.8, -0.8]; P.eyesShut = k > 0.45 && k < 0.78;
+        f.cloud.visible = true;
+        const size = k < 0.18 ? elastic(k / 0.18) : k > 0.88 ? ease((1 - k) / 0.12) : 1;
+        f.cloud.scale.set(size * (1 + pat * 0.14), size * (1 - pat * 0.28), size * (1 + pat * 0.14));
+        burst(f, SENSE_COLORS.feel, (k - 0.35) / 0.6);
         break;
       }
       case 'shrug': {
