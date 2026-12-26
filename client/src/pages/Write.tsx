@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, type RefObject } from "react";
 import { Link, useParams } from "react-router";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import Scribbles, { SHOW_TIPS, useScribblesCoach, type ScribblesMood, type ScribblesProp } from "../scribbles";
@@ -149,6 +149,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // ("kept" or "saved"), said once to a screen reader. null: not picked.
   const [leftWords, setLeftWords] = useState<"kept" | "saved" | null>(null);
   const showBox = useRef<HTMLTextAreaElement>(null);
+  // Where Scribbles stands
+  const talk = useRef<HTMLDivElement>(null);
   const [sense, setSense] = useState<{ index: number; turn: number } | null>(null);
   // Whether Scribbles' bubble still shows that sense's question: typing
   // after asking brings back what he thinks of the sentence
@@ -377,13 +379,13 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // the text changes, so a draft with harm in it is calm from the start
   const calm = staysCalm(calmFor, text);
   if (calmFor.text !== text) setCalmFor({ text, calm });
-  const cheer = cheerFor(words, calm);
   // Which senses the sentence uses (a hint, see senses.ts), and whether it
   // repeats the Tell's telling word. Without the senseCoach feature (see
   // features.ts) the page doesn't look for senses at all.
   const found = senseCoach ? senseWords(text) : NO_SENSES;
   const used = SENSES.filter(({ key }) => found[key]);
   const tellWord = repeatedTellWord(text, tell);
+  const cheer = cheerFor(words, calm, tellWord);
   // What Scribbles says and how he looks (see writeCoach.ts)
   const coach = coachFor({
     tip: sense && asking ? SENSES[sense.index].tips[sense.turn % SENSES[sense.index].tips.length] : null,
@@ -732,8 +734,10 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 )}
               </div>
             </div>
-            <div className="paper-write__talk">
+            <div className="paper-write__talk" ref={talk}>
               <MovingScribbles
+                place={talk}
+                sending={saving}
                 text={text}
                 tellWord={tellWord}
                 typed={typed !== null}
@@ -828,6 +832,8 @@ function MovingScribbles({
   prop,
   onPoke,
   hintId,
+  place,
+  sending,
 }: {
   text: string;
   tellWord: string | null;
@@ -837,8 +843,10 @@ function MovingScribbles({
   prop: ScribblesProp;
   onPoke: () => void;
   hintId: string;
+  place: RefObject<HTMLElement | null>;
+  sending: boolean;
 }) {
-  const moves = useScribblesCoach({ text, tellWord, typed, ideasOpen });
+  const moves = useScribblesCoach({ text, tellWord, typed, ideasOpen, place, sending });
   // His face and prop wait for a pause too: each change wakes him, and he
   // holds still while the child types (WCAG 2.2.2). Only a happy face goes
   // at once: the sentence may have turned to harm.

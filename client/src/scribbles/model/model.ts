@@ -108,6 +108,7 @@ function hexShape(r: number, rc: number) {
 // Each pose is [left, right], each {a: out/up, f: forward, e: elbow bend}.
 const L1 = 0.29, L2 = 0.26, AR = 0.062;
 type ArmPose = { a: number; f: number; e: number };
+const { lerp } = THREE.MathUtils;
 const IDLE: ArmPose = { a: 0.55, f: 0.2, e: 0.45 };
 const ARMS: Record<string, ArmPose[]> = {
   idle: [IDLE, IDLE],
@@ -516,7 +517,9 @@ export class Scribbles3D {
     this.armT = t;
     this.arms.forEach((a, i) => {
       if (!a.shoulder || !a.elbow || !a.pose) return;
-      const { side, pose } = a;
+      const { side } = a;
+      const free = i ? 0 : P.free;
+      const pose = { a: lerp(a.pose.a, IDLE.a, free), f: lerp(a.pose.f, IDLE.f, free), e: lerp(a.pose.e, IDLE.e, free) };
       // An arm already up (happy) comes down to rest while a move raises it:
       // on top of the raised pose it would swing on into his body
       const base = P.aZ[i] ? pose.a + Math.min(0, IDLE.a - pose.a) * P.rest : pose.a;
@@ -768,7 +771,7 @@ export class Scribbles3D {
       tilt = STILL.lean(s.mood);
       s.gx = s.gy = 0;
     }
-    const P: Pose = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false, rest: 0, flat: 0 };
+    const P: Pose = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, sq: 0, aZ: [0, 0], aX: [0, 0], eyeS: 1, eyesShut: false, look: null, noSway: false, rest: 0, flat: 0, free: 0 };
     // (a move that ran out while he was away is over: not one he was making)
     const moving = t - (this.armT ?? t) < 1 ? s.acts[0] : undefined;
     if (!still) applyActs(this, t, P);
@@ -808,6 +811,7 @@ export class Scribbles3D {
     const hopV = still ? 0 : (hop - (this.lastHop ?? hop)) / Math.max(t - (this.armT ?? t), 1 / 120);
     this.lastHop = hop;
     this.driveArms(t, P, still, wave, hopV, still ? 0 : this.live);
+    this.shadow.visible = this.canvas.dataset.shadow !== '0';
     this.shadow.position.x = P.px;
     this.shadow.position.z = P.pz;
     this.renderer.render(this.scene, this.camera);

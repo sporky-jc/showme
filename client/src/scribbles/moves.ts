@@ -519,7 +519,7 @@ export type Move = "see" | "hear" | "feel" | "smell" | "taste" | "shrug" | "danc
 
 // How long each move plays (model/actions.ts), in seconds
 export const MOVE_LENGTH: Record<Move, number> = {
-  see: 2.0, hear: 2.0, feel: 1.8, smell: 2.0, taste: 1.8, shrug: 2.2, dance: 2.8, highfive: 3.2,
+  see: 2.0, hear: 2.0, feel: 2.4, smell: 2.0, taste: 1.8, shrug: 2.2, dance: 2.8, highfive: 3.2,
   idea: 2.6, scribble: 3.0,
 };
 
