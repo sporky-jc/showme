@@ -1178,9 +1178,9 @@ function Login({
 
   // navigate from react router
   const navigate = useNavigate();
-  // Signing in from a student page's own "Sign in" (My sentences, Write)
+  // Signing in from a student page's own "Sign in" (My sentences, Write, Pick a frame)
   // stays there; from anywhere else it opens Today, the student's home
-  const onMyPage = /^\/(mysentences|mypage|write)(\/|$)/i.test(useLocation().pathname);
+  const onMyPage = /^\/(mysentences|mypage|write|frame)(\/|$)/i.test(useLocation().pathname);
 
   const classCodes = useFeature("classCodes");
 

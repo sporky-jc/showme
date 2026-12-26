@@ -215,6 +215,33 @@ describe("Pick a frame", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: "Frame color" })).not.toBeInTheDocument());
     expect(screen.getByRole("heading", { name: "Pick a frame" })).toBeInTheDocument();
   });
+
+  // Signing in on this page stays here (Login.tsx)
+  it("offers the frames again once the same student signs back in", async () => {
+    const { store } = renderFrame();
+    await colors();
+    act(() => void store.dispatch({ type: "LOGOUT" }));
+    expect(screen.getByText("Sign in to pick a frame for your sentence.")).toBeInTheDocument();
+
+    act(() => void store.dispatch({ type: "FIND_USER", payload: ada }));
+
+    expect(await colors()).toBeInTheDocument();
+    expect(preview()).toHaveTextContent("Rain drummed on the roof.");
+  });
+
+  it("shows someone else who signs in there nothing of the first student's", async () => {
+    const mine = [approved, waiting];
+    const { store } = renderFrame({ mine });
+    await colors();
+    act(() => void store.dispatch({ type: "LOGOUT" }));
+    // The list the server sends now is the next student's own, still empty
+    mine.length = 0;
+    act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-bo", firstName: "Bo", lastName: "Diaz" } }));
+
+    expect(await screen.findByText(/no frame to pick for this sentence/)).toBeInTheDocument();
+    expect(screen.queryByText(/Rain drummed/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Frame color" })).not.toBeInTheDocument();
+  });
 });
 
 // A save that ends after the student has gone somewhere else
