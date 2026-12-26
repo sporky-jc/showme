@@ -34,8 +34,8 @@ number of documents in every collection as the copy's own list says.
   rollback: an older commit doesn't have it, and Firebase's deploy stops when
   asked to delete a function without a person there. It also stays inside the
   free schedules.
-- **When:** the first full tick from 10:00 UTC (2 or 3am Pacific) that finds
-  no good copy for today; at most 3 tries a night, until 12:00 UTC. After the
+- **When:** 10:00 UTC (2 or 3am Pacific), and again at 10:40 and 11:20 if
+  there's still no good copy made since 10:00. After the
   timed removals and in its own try/catch, before the `mode === "off"` return,
   since production's Scribbles may be off.
 - **That tick does nothing else after it** but the review line: no tagger,
@@ -54,7 +54,8 @@ number of documents in every collection as the copy's own list says.
   `backups/<date-time>`. Only files in `backups/` are "a good copy". A run
   that stops destroys its upload.
 - **Bounds:** 120 seconds in all, reading back included; streamed, so memory
-  stays small. PR 1 measures its memory against the function's 256 MiB.
+  stays small. Measured in PR 1: 6 MB more memory for 84 MB of data
+  (151 MB of the 256 MiB in all), and about 32 seconds at the timer's speed.
 - **Only with `BACKUP_BUCKET` set.** Unset, it does nothing.
 - **The library:** `@google-cloud/storage` goes in `dependencies` (today it
   is only an optional part of `firebase-admin`). It is imported inside the
@@ -76,8 +77,9 @@ number of documents in every collection as the copy's own list says.
   hours old, or none), `"failed"` or `"shrunk"` (profiles or sentences are
   under half of the most in any copy still kept, so it says so every night
   until the good copies are gone). No names, words, ids or addresses.
-- The same line has the database's size, and `databaseFull: true` over 400 MB
-  (the Free plan holds about 512 MB), and how long the copy took.
+- The same line has the database's size, and `databaseFull: true` over 300 MB
+  (the Free plan holds about 512 MB, and a copy much over 300 MB may not fit in
+  its 120 seconds), and how long the copy took.
 - Two alarms in `docs/production-alarms.md`: any `late`, `failed`,
   `shrunk` or `databaseFull`; and no `backup` line at all for 3 hours.
 - This matters most because files delete themselves: a week of unseen
@@ -172,7 +174,11 @@ Production has no Privacy page today, with or without a copy.
 |---|---|---|---|
 | A1 | Fresh agent | 10 / 5 / 0 | All 10 taken in: `shrunk` alarm and delete rule off first; `pending/` then `backups/`; the tick skips the hosted model; one moment for all collections; the library a real dependency, loaded safely; removals held 2 days; what a restore brings back; end dates for old databases; the commit to promote; indexes built and checked. Nits: canonical EJSON, times in names, 3 tries, narrow bucket access, the first copy's gap said plainly. |
 | A2 | Same agent, fixes only | 0 / 6 / 0 | All 10 fixed. The 6 nits taken in: what a backup tick skips and for how long; the hold as an exception; `shrunk` compares with every kept copy; a date to turn the delete rule back on; "Delete my account" in the restore list. |
+| C1 (PR 1) | Fresh agent, code | 0 / 7 / 0 | Fixed: a console-made folder counted as a copy; `oneMoment` now in the log and the save script; a slow bucket also skips the slow steps, so a run stays inside 300 seconds; a lost answer no longer reads as `failed`; a test that a late save is never kept. Left: collection options (none are used) and cursors open after a stopped copy (MongoDB closes them). |
+| Security (PR 1) | `security-auditor` agent | 0 / 5 / 0 | Fixed: errors never quote a document or a line; the empty check runs again just before writing; odd collection names. For PR 2's guide: wait for the question before pasting the address, and check a copy's date and counts before choosing it. For PR 4: take away the bucket's default "project editor" rights, and read the rights back. |
 
 ## The owner's OKs
 
 - Asked for on Dec 25 PT, in the chat: "Open PR & plan backup".
+- Dec 25 PT, in the chat: "Build the backup" (asked with "keeping copies for 7
+  days", Q1). Q2: Claude's recommended answer, told to the owner.
