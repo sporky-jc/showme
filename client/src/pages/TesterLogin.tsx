@@ -59,6 +59,7 @@ export default function TesterLogin() {
     try {
       await API.post("/auth/test", { secret: pass.trim(), role, ...(fresh ? { fresh: true } : {}) });
       if ((await dispatch(fetchUser(true))) !== "done") {
+        setBadPass(false);
         setBusy(false);
         return say(why(null));
       }

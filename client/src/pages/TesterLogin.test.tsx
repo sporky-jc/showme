@@ -64,6 +64,7 @@ describe("Tester sign-in", () => {
     fireEvent.click(parentButton());
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn't work. Try again.");
     expect(screen.getByLabelText("Tester pass")).toHaveValue(PASS);
+    expect(screen.getByLabelText("Tester pass")).not.toBeInvalid();
     fireEvent.click(parentButton());
     expect(await screen.findByText("The My kids page")).toBeInTheDocument();
   });

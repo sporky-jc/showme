@@ -3,7 +3,8 @@
 ## Size
 
 Normal: it changes what the sign-in box does and shows, in the client only.
-About 100 lines with tests. Nothing in `backend/`.
+About 110 lines of app code; tests and this plan bring it past 300.
+Nothing in `backend/`.
 
 ## The problem
 
@@ -97,6 +98,7 @@ Defaults.
 | 1 | A (plan) | 2 important: "nobody" left a kid's button stuck with no message; a test's types would break. 5 nits. 2 older | Both fixed in the plan. All 5 nits taken. The 2 older are listed as left |
 | 1 | B (mockups) | 1 important, option C only: it would send a one-time number twice. 4 nits | C is shown but not recommended. All 4 nits taken: new words, a late answer after closing moves nobody |
 | 2 | A (the fixes) | All 7 fixed, none breaks the list. 2 new nits | Both taken: the box keeps its name, and Sign in again keeps the keyboard |
+| 1 | C (code; accessibility) | No important ones. 5 nits. 3 older | All 5 taken: a Google answer that comes by itself keeps the keyboard; a second failure is read again in Safari; unneeded lines gone; the tester box isn't marked wrong; a test moved. Older, left: the keyboard has no place while a first try is slow; buttons have no edge in high contrast mode; "Yes, it's ours" then Close can finish the sign-in twice |
 
 ## The owner's OKs
 

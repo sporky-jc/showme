@@ -346,18 +346,35 @@ describe("Login", () => {
       expect(screen.getByTestId("where")).toHaveTextContent("/Collections");
     });
 
-    it("closed during the first try, a late failure isn't waiting in the box next time", async () => {
-      let answer: (value: Outcome) => void = () => {};
-      const slow = new Promise<Outcome>((resolve) => (answer = resolve));
-      renderLogin({ respond: (c) => (c.url === "/Login" ? slow : 200) });
+    it("another Google answer during a slow Try again takes over, and the keyboard isn't lost", async () => {
+      const answers: ((value: Outcome) => void)[] = [];
+      let asked = 0;
+      const { onHide } = renderLogin({
+        respond: (c) =>
+          c.url === "/Login" ? (++asked === 1 ? "offline" : new Promise<Outcome>((resolve) => answers.push(resolve))) : 200,
+      });
       await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
-      act(() => void google.accounts.id.initialize.mock.calls[0][0].callback!({ credential: "t", select_by: "btn" }));
-      await userEvent.click(screen.getByRole("button", { name: "Not now" }));
-      await act(async () => answer("offline"));
-      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      const { callback } = google.accounts.id.initialize.mock.calls[0][0];
+      await act(() => callback!({ credential: "t", select_by: "btn" }));
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      act(() => void callback!({ credential: "t2", select_by: "auto" }));
 
+      expect(screen.getByRole("heading", { name: "Hi! Ready to write?" })).toHaveFocus();
+      await waitFor(() => expect(answers).toHaveLength(2));
+      await act(async () => answers[0]("offline"));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
       expect(screen.queryByText(COULDNT_OPEN)).not.toBeInTheDocument();
-      expect(document.getElementById("signInDiv")).toBeVisible();
+      await act(async () => answers[1]({ status: 200, data: { firstName: "Ada" } }));
+      await waitFor(() => expect(onHide).toHaveBeenCalledTimes(1));
+    });
+
+    it("reads a second failure again even when the press doesn't move the keyboard (Safari)", async () => {
+      await signInWith(loginAnswers("offline"));
+      const line = screen.getByText(COULDNT_OPEN);
+      const read = vi.fn();
+      line.addEventListener("focus", read);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" })); // moves no focus
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
     });
 
     it("a sign-in that didn't hold: Sign in again brings back the same Google button, and the keyboard", async () => {
@@ -919,7 +936,6 @@ describe("Login, with the classCodes feature on", () => {
     expect(screen.getByRole("heading", { name: "Who's here?" })).toBeInTheDocument();
   });
 
-  // A kid's way in: the code on their slip, their picked name, their words
   it("a parent whose page couldn't open still lands on My kids after Try again", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const answers = loginAnswers(500, { status: 200, data: { role: "grownUp", isAdmin: false } });
@@ -933,6 +949,7 @@ describe("Login, with the classCodes feature on", () => {
     expect(screen.getByTestId("where").textContent).toBe("/MyKids");
   });
 
+  // A kid's way in: the code on their slip, their picked name, their words
   describe("I have my badge", () => {
     const KIDS = [
       { id: "kid-1", name: "Brave Otter" },

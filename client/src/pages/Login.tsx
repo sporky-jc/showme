@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { useDispatch } from "react-redux";
 import { fetchUser } from "../actions/user";
@@ -1205,35 +1205,39 @@ function Login({
   useEffect(() => {
     if (stuck) stuckLine.current?.focus();
   }, [stuck]);
-  // Counts the times the box closed: a late answer finds out it did
-  const closings = useRef(0);
+  // Counts the times the box closed or another sign-in began: a late answer
+  // to Try again then changes nothing
+  const moves = useRef(0);
   const hide = () => {
-    closings.current += 1;
-    setStuck(null);
-    setTrying(false);
+    moves.current += 1;
     onHide?.();
   };
   // Our backend said yes: ask who is signed in (which also proves the cookie
   // works end to end), close, and go where this sign-in goes (`land`)
   const enter = async (land: () => void, again = false) => {
-    const before = closings.current;
+    const before = moves.current;
     const answer = await dispatch(fetchUser(true));
-    const closed = closings.current !== before;
-    if (!closed) setTrying(false);
+    if (again && moves.current !== before) return;
+    setTrying(false);
     if (answer === "done") {
-      // Closed while trying again: they said not now
-      if (again && closed) return;
       hide();
       land();
-    } else if (!closed) setStuck({ why: answer, land });
+    } else setStuck({ why: answer, land });
   };
-  const tryAgain = () => {
+  const tryAgain = (event: MouseEvent<HTMLButtonElement>) => {
     if (trying || !stuck) return;
+    // Safari's press doesn't move the keyboard here: then the line would
+    // still have it, and the same words wouldn't be read out again
+    event.currentTarget.focus();
     setTrying(true);
     void enter(stuck.land, true);
   };
   const signInAgain = () => {
-    flushSync(() => setStuck(null));
+    moves.current += 1;
+    flushSync(() => {
+      setStuck(null);
+      setTrying(false);
+    });
     greeting.current?.focus();
   };
 
@@ -1242,7 +1246,8 @@ function Login({
   const signIn = async (token: string, signUp: boolean, check?: string) => {
     setLoading(true);
     setRefused(null);
-    setStuck(null);
+    // Google can answer by itself while the box says "One more try!"
+    if (stuck) signInAgain();
     try {
       const { data } = await loginUser(token, signUp, check);
       await enter(() => {
