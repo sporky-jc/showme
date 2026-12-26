@@ -5,6 +5,7 @@ import app from "../app.js";
 import { TEST_ACCOUNT_PREFIX } from "../config/testAccounts.js";
 import { CANT_BE_DELETED, REMOVAL_WAIT_MS, TEST_WAIT_MS } from "../controllers/classes.js";
 import { carryOutStudent, claimDueStudent } from "../controllers/deleteStudent.js";
+import { WRONG_WRITER } from "../controllers/routes.js";
 import { STAGING_PROJECT } from "../controllers/testLogin.js";
 import { runRemovals } from "../controllers/timedRemovals.js";
 import { BEING_DELETED } from "../middlewares/grownUp.js";
@@ -127,6 +128,34 @@ describe("who can press Delete my account and Keep", () => {
     expect((await stored(student)).deleteAt).toEqual(after.deleteAt);
     // They still read and write
     expect((await as(student).get("/MyPage")).status).toBe(200);
+  });
+
+  // Two tabs of one browser share one login: the page says whose it is
+  it("a press from one student's page while someone else is signed in is refused, and changes nobody's date", async () => {
+    const student = await mia();
+    const other = await leo();
+    const teacher = await createAdmin({ id: "google-teacher", email: "t@example.com" });
+    const press = (login: { id: string }, path: string) => as(login).post(path).set("X-Page-Of", student.id);
+    const date = new Date("2030-01-01");
+
+    for (const login of [other, teacher]) {
+      const res = await press(login, "/MyAccount/delete");
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ message: WRONG_WRITER, wrongWriter: true });
+    }
+    expect(await Profile.countDocuments({ deleteAt: { $exists: true } })).toBe(0);
+
+    await Profile.updateMany({ _id: { $in: [student._id, other._id] } }, { $set: { deleteAt: date } });
+    const res = await press(other, "/MyAccount/keep");
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ message: WRONG_WRITER, wrongWriter: true });
+    for (const who of [student, other]) expect((await stored(who)).deleteAt).toEqual(date);
+
+    // Their own page's presses work
+    expect((await press(student, "/MyAccount/keep")).status).toBe(200);
+    expect((await stored(student)).deleteAt).toBeUndefined();
+    expect((await press(student, "/MyAccount/delete")).status).toBe(200);
+    expect((await stored(student)).deleteAt).toBeDefined();
   });
 
   it("a test student on the staging server waits a minute", async () => {

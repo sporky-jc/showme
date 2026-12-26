@@ -108,6 +108,17 @@ describe("Login", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/MyPage");
   });
 
+  // So does a sentence's frame page, whichever way its address is typed
+  it.each(["/Frame/s1", "/frame/s1"])("stays on %s when the sign-in started there", async (route) => {
+    renderLogin({ route });
+    await waitFor(() => expect(google.accounts.id.initialize).toHaveBeenCalled());
+    const { callback } = google.accounts.id.initialize.mock.calls[0][0];
+
+    await act(() => callback!({ credential: "google-id-token", select_by: "btn" }));
+
+    expect(screen.getByTestId("where").textContent).toBe(route);
+  });
+
   it("stays put if our backend rejects the sign-in", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { onHide } = renderLogin({ respond: (c) => (c.url === "/auth" ? 401 : 200) });
@@ -732,6 +743,22 @@ describe("Login, with the classCodes feature on", () => {
     await googleSays();
 
     expect(screen.getByTestId("where").textContent).toBe(where);
+  });
+
+  // A frame page is a student's: a parent still goes to their own page
+  it("takes a parent who signs in on a frame page to My kids", async () => {
+    const user = { role: "grownUp", isAdmin: false };
+    renderWays(
+      (config) =>
+        config.url === "/auth" ? { status: 200, data: { user } } : config.url === "/Login" ? { status: 200, data: user } : undefined,
+      "/Frame/s1"
+    );
+
+    await toGoogle();
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    await googleSays();
+
+    expect(screen.getByTestId("where").textContent).toBe("/MyKids");
   });
 
   it("reads out the server's No account yet line when the account isn't known, and stays open", async () => {

@@ -3,6 +3,7 @@ import owner from "../middlewares/owner.js";
 import grownUp from "../middlewares/grownUp.js";
 import writer from "../middlewares/writer.js";
 import jsonOnly from "../middlewares/jsonOnly.js";
+import pageOf from "../middlewares/pageOf.js";
 import {
   getUserSentences,
   createNewUserSentence,
@@ -121,7 +122,7 @@ router.post("/auth/device", classCodesOn, fromSite, classesRateLimit, auth, kidO
 router.post("/auth/device/forget", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, forgetDevice);
 
 // Route for create/update/fetch user sentences
-router.get("/MyPage", signedInRateLimit, auth, getUserSentences);
+router.get("/MyPage", signedInRateLimit, auth, pageOf, getUserSentences);
 // Saving a sentence is limited per user (see middlewares/rateLimit.ts): each
 // save is sent to the AI reviewer. A grown-up who signed up can't save one
 // (middlewares/writer.ts).
@@ -191,17 +192,18 @@ router.put("/Family/kids/:id/private", classesRateLimit, auth, grownUp, setKidPr
 router.post("/Family/:id/code", classesRateLimit, auth, grownUp, renewFamilyCode);
 router.post("/Family/:id/number", classesRateLimit, auth, grownUp, makeNumber);
 // Remove a kid, delete my account, and "Keep" for each (task 18): only
-// from the site's own pages
+// from the site's own pages. The account's two are only for a page of the
+// signed-in grown-up's own (with the feature off, still 404 first).
 router.post("/Family/kids/:id/remove", fromSite, classesRateLimit, auth, grownUp, removeKid);
 router.post("/Family/kids/:id/keep", fromSite, classesRateLimit, auth, grownUp, keepKid);
-router.post("/Family/delete", fromSite, classesRateLimit, auth, grownUp, deleteMyAccount);
-router.post("/Family/keep", fromSite, classesRateLimit, auth, grownUp, keepMyAccount);
+router.post("/Family/delete", fromSite, classesRateLimit, auth, classCodesOn, pageOf, grownUp, deleteMyAccount);
+router.post("/Family/keep", fromSite, classesRateLimit, auth, classCodesOn, pageOf, grownUp, keepMyAccount);
 
 // "Delete my account" and "Keep" for a student who signs in with Google
-// (controllers/deleteStudent.ts): only from the site's own pages, and
-// whether the classCodes feature is on or off
-router.post("/MyAccount/delete", fromSite, classesRateLimit, auth, deleteStudentAccount);
-router.post("/MyAccount/keep", fromSite, classesRateLimit, auth, keepStudentAccount);
+// (controllers/deleteStudent.ts): only from the site's own pages, for a page
+// of the signed-in student's own, and whether the classCodes feature is on or off
+router.post("/MyAccount/delete", fromSite, classesRateLimit, auth, pageOf, deleteStudentAccount);
+router.post("/MyAccount/keep", fromSite, classesRateLimit, auth, pageOf, keepStudentAccount);
 
 // Route for getting approved sentences
 // Scribbles' worker on the VM: work to read, and its answers (behind the

@@ -1054,10 +1054,11 @@ describe("the keyboard, after signing in through the pop-up", () => {
   afterEach(() => watch?.disconnect());
   const accountButton = () => within(screen.getByRole("banner")).getByRole("button", { name: "Account: Brave Otter" });
 
-  it.each<[string, string, () => HTMLElement]>([
-    ["Sign in", "/MySentences", () => within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" })],
-    ["the Gallery's Write one too", "/Gallery", () => screen.getByRole("button", { name: "Write one too" })],
-  ])("goes to the account button after a kid signs in by keyboard, from %s", async (_name, route, opener) => {
+  it.each<[string, string, () => HTMLElement, string]>([
+    ["Sign in", "/MySentences", () => within(screen.getByRole("banner")).getByRole("button", { name: "Sign in" }), "/MySentences"],
+    ["the frame page's own Sign in", "/Frame/s1", () => within(screen.getByRole("main")).getByRole("button", { name: "Sign in" }), "/Frame/s1"],
+    ["the Gallery's Write one too", "/Gallery", () => screen.getByRole("button", { name: "Write one too" }), "/"],
+  ])("goes to the account button after a kid signs in by keyboard, from %s", async (_name, route, opener, lands) => {
     renderVisitor(route);
     const open = await waitFor(opener);
     watch = dropFocusWhenDisabled();
@@ -1069,6 +1070,9 @@ describe("the keyboard, after signing in through the pop-up", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(accountButton()).toHaveFocus());
+    // The next page can take a moment to open, so give a move time to show
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.getByTestId("where").textContent).toBe(lands);
   });
 
   it("scrolls the account button into sight, since a sign-in can open home part way down", async () => {

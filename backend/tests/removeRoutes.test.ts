@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import app from "../app.js";
 import { BEING_REMOVED, CANT_BE_DELETED, REMOVAL_WAIT_MS, TEST_WAIT_MS } from "../controllers/classes.js";
+import { WRONG_WRITER } from "../controllers/routes.js";
 import { STAGING_PROJECT } from "../controllers/testLogin.js";
 import { BEING_DELETED } from "../middlewares/grownUp.js";
 import Class from "../models/class.js";
@@ -146,6 +147,61 @@ describe("Remove a kid", () => {
 
     expect(res.status).toBe(409);
     expect((await stored(kid)).removeAt).toEqual(new Date("2026-01-01"));
+  });
+});
+
+// Two tabs of one browser share one login: the page says whose it is
+describe("a press from one grown-up's page while someone else is signed in", () => {
+  const press = (login: { id: string }, path: string, pageOf: string) => as(login).post(path).set("X-Page-Of", pageOf);
+
+  it("is refused, and changes nobody's date", async () => {
+    const mine = await setUp();
+    const theirs = await setUp(2);
+    const student = await createUser({ id: "google-student", email: "s@example.com" });
+    const date = new Date("2030-01-01");
+
+    for (const login of [theirs.parent, student]) {
+      const res = await press(login, "/Family/delete", mine.parent.id);
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ message: WRONG_WRITER, wrongWriter: true });
+    }
+    for (const who of [mine, theirs]) expect((await stored(who.parent)).deleteAt).toBeUndefined();
+
+    await Profile.updateMany({ role: "grownUp" }, { $set: { deleteAt: date } });
+    const res = await press(theirs.parent, "/Family/keep", mine.parent.id);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ message: WRONG_WRITER, wrongWriter: true });
+    for (const who of [mine, theirs]) expect((await stored(who.parent)).deleteAt).toEqual(date);
+  });
+
+  it("says nothing about the other account, not even that it is being deleted", async () => {
+    const mine = await setUp();
+    const theirs = await setUp(2);
+    await Profile.updateOne({ _id: theirs.parent._id }, { $set: { deleteAt: new Date("2026-01-01"), deletingSince: new Date("2026-01-02") } });
+
+    for (const path of ["/Family/delete", "/Family/keep"]) {
+      expect((await press(theirs.parent, path, mine.parent.id)).body.message).toBe(WRONG_WRITER);
+    }
+  });
+
+  it("works when the page is the signed-in grown-up's own", async () => {
+    const { parent } = await setUp();
+
+    expect((await press(parent, "/Family/delete", parent.id)).status).toBe(200);
+    expect((await stored(parent)).deleteAt).toBeDefined();
+    expect((await press(parent, "/Family/keep", parent.id)).status).toBe(200);
+    expect((await stored(parent)).deleteAt).toBeUndefined();
+  });
+
+  it("with the feature off, is answered as if the routes weren't there", async () => {
+    const mine = await setUp();
+    const theirs = await setUp(2);
+    vi.stubEnv("FEATURES", "");
+
+    for (const path of ["/Family/delete", "/Family/keep"]) {
+      expect((await press(theirs.parent, path, mine.parent.id)).status).toBe(404);
+      expect((await request(app).post(path).send({})).status).toBe(401);
+    }
   });
 });
 

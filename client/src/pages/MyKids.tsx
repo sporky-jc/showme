@@ -597,7 +597,8 @@ function Shell({ children, heading }: { children: ReactNode; heading?: Ref<HTMLH
 // never stays on the screen.
 function MyKids() {
   const userId = useSelector((state: RootState) => state.user.id);
-  // A teacher's account can't be deleted here, so the page doesn't offer it
+  // A teacher's account can't be deleted here, so the page doesn't offer it.
+  // Nor while it doesn't know who is signed in: the press says whose it is.
   const isAdmin = useSelector((state: RootState) => state.user.isAdmin === true);
   const [attempt, setAttempt] = useState(0);
   // Set by "Try again". After it, focus follows the answer: the heading
@@ -613,7 +614,8 @@ function MyKids() {
     <MyFamily
       key={`${userId ?? ""}:${attempt}`}
       focusAfter={again}
-      canLeave={!isAdmin}
+      person={userId ?? ""}
+      canLeave={!isAdmin && !!userId}
       onTryAgain={() => {
         setAgain(true);
         setAttempt(attempt + 1);
@@ -622,7 +624,9 @@ function MyKids() {
   );
 }
 
-function MyFamily({ focusAfter, canLeave, onTryAgain }: { focusAfter: boolean; canLeave: boolean; onTryAgain: () => void }) {
+// `person`: whose page this is
+type MyFamilyProps = { person: string; focusAfter: boolean; canLeave: boolean; onTryAgain: () => void };
+function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
   // undefined: still asking. null: the server said this isn't a signed-up
   // grown-up. "noAnswer": nothing says so (no connection, a server fault,
   // an answer that isn't a family), so the page offers to ask again.
@@ -742,11 +746,11 @@ function MyFamily({ focusAfter, canLeave, onTryAgain }: { focusAfter: boolean; c
 
   // "Delete my account" and its "Keep": the answer is every family, each
   // with the account's date or without it
-  const leave = async (ask: () => Promise<{ data: unknown }>, tell: (day: string | undefined) => string) => {
+  const leave = async (ask: (person: string) => Promise<{ data: unknown }>, tell: (day: string | undefined) => string) => {
     setBusy(true);
     setFailed(null);
     try {
-      const { data } = await ask();
+      const { data } = await ask(person);
       if (!Array.isArray(data) || !data.every(isFamily)) throw new Error("Unexpected answer");
       pressedLeaveOrKeep.current = true;
       setFamilies(data);

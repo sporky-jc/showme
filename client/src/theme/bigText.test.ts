@@ -46,6 +46,14 @@ const has = (selector: string, declaration: string, media = "") => {
 };
 
 describe("big text on a 320px phone", () => {
+  it("moves the Tell's picture above it when they don't fit side by side", () => {
+    expect(has(".paper-write__about", "flex-wrap: wrap")).toBe(true);
+    expect(has(".paper-write__about .paper-write__tell", "flex: 1 1 min-content")).toBe(true);
+    expect(has(".paper-write__sentence", "overflow-wrap: break-word")).toBe(true);
+    // "This Tell asks for personification"
+    expect(has(".paper-write__ask", "overflow-wrap: anywhere")).toBe(true);
+  });
+
   it("lets the Films cards get narrower than their longest word", () => {
     expect(
       has(".paper-films__list", "grid-template-columns: minmax(0, 1fr)"),
