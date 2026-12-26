@@ -1,5 +1,8 @@
 # Plan: day pictures load faster
 
+Done and merged (#615). The work now on this branch is in
+`tasks/own-day-pictures-plan.md`.
+
 It follows `tasks/photos-and-loading-plan.md`, which made the photos smaller
 once. This one gives each screen a copy of the right size.
 
