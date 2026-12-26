@@ -110,12 +110,12 @@ PR 2 still uses the main set: push, or take the label off and on, instead.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The door stays shut (404) on production and without a key | Today's tests, and one with a `v2` pass | |
-| A wrong, expired, too long or altered pass is refused (401), and so is a `v1` signature on a `v2` pass, or the other way round | New tests | |
-| A `v1` pass logs in to the same accounts as today | Today's tests, unchanged | |
-| `fresh: true` in one set never touches the other set's sentences, likes, kids or families | New test | |
-| Every preview id starts with `test-`, and no two accounts share an id or email | New test over every role | |
-| Wrong passes don't use up a limit; one set at its 60 doesn't stop the other | Today's test, and a new one | |
+| The door stays shut (404) on production and without a key | Today's tests, and one with a `v2` pass | PR 1: `testPass.test.ts`, `testlogin.test.ts` |
+| A wrong, expired, too long or altered pass is refused (401), and so is a `v1` signature on a `v2` pass, or the other way round | New tests | PR 1: `testPass.test.ts`, "a preview's pass" |
+| A `v1` pass logs in to the same accounts as today | Today's tests, unchanged | PR 1: today's login tests pass, not one changed |
+| `fresh: true` in one set never touches the other set's sentences, likes, kids or families | New test | PR 1: `testlogin.test.ts`, both ways round |
+| Every preview id starts with `test-`, and no two accounts share an id or email | New test over every role | PR 1: `testlogin.test.ts`, over every role |
+| Wrong passes don't use up a limit; one set at its 60 doesn't stop the other | Today's test, and a new one | PR 1: `testAccountLimits.test.ts` |
 | The pass stays hidden in GitHub's logs, and lasts 1 hour for previews | New tests: `output` (`v1` and `v2`) and `save` print the mask on GitHub (no test does today) | |
 | Staging's saved pass and its fallback pass stay `v1` | Script tests | |
 | Flow names, screens, production | No client change | |
@@ -134,6 +134,8 @@ PR 2 still uses the main set: push, or take the label off and on, instead.
 |---|---|---|---|
 | A1 | the plan (fresh agent, doubt-driven) | 2 / 6 / 1 | All taken but the re-run nit, which goes with the four sets. Importants: the goal promised too much (runs started by hand still use the main set); leftovers in four sets could pile up. Now one preview set, as a nit suggested, and the goal and "Left alone" say what stays. Rollout order, the version check, the limit's own test and the older-branches claim fixed. Older: test teachers can act on any test sentence; left |
 | A2 | the fixes (fresh agent) | 0 / 4 / 0 | All taken: tests for the hidden pass, how to undo and re-run, when leftovers go, `isValidTestPass` keeps its answer |
+| C1 | PR 1 (`code-reviewer`, high; broke the code nine ways, a test caught each) | 0 / 2 / 0 | Both taken: two comments (one had come loose from its tests, one said the limit is shared by all) |
+| Scan | PR 1 (Claude Security, scan changes, low) | 0 | Nothing to do |
 
 ## The owner's OKs
 

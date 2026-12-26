@@ -424,8 +424,6 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
       expect(await Sentence.countDocuments({ GID: "test-student" })).toBe(1);
     });
 
-    // People testing by hand (the /tester page on staging and previews):
-    // accounts of their own, which no QA Wolf flow uses or wipes
     // A pull request's preview and staging share one database, and their QA
     // Wolf runs can overlap: each has test accounts of its own
     describe("a preview's test accounts", () => {
@@ -492,6 +490,8 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
       });
     });
 
+    // People testing by hand (the /tester page on staging and previews):
+    // accounts of their own, which no QA Wolf flow uses or wipes
     describe("the testers", () => {
       const login = (role: string, fresh?: boolean) => request(app).post("/auth/test").send({ secret: pass(), role, fresh });
       const cookie = (res: request.Response) => `session=${tokenFromLogin(res)}`;
