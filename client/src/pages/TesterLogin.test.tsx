@@ -11,7 +11,11 @@ import type { Outcome } from "../test/testUtils";
 
 const PASS = "v1.1900000000.abc";
 
-const renderTester = (answer: (config: InternalAxiosRequestConfig) => Outcome | Promise<Outcome> = () => 200) => {
+const TESTER: Outcome = { status: 200, data: { id: "test-tester-parent", firstName: "Tester" } };
+const renderTester = (
+  answer: (config: InternalAxiosRequestConfig) => Outcome | Promise<Outcome> = () => 200,
+  who: () => Outcome = () => TESTER
+) => {
   const requests: InternalAxiosRequestConfig[] = [];
   const view = renderWithApp(
     <Routes>
@@ -24,7 +28,7 @@ const renderTester = (answer: (config: InternalAxiosRequestConfig) => Outcome | 
       respond: (config) => {
         requests.push(config);
         if (config.url === "/auth/test") return answer(config);
-        if (config.url === "/Login") return { status: 200, data: { id: "test-tester-parent", firstName: "Tester" } };
+        if (config.url === "/Login") return who();
         return 404;
       },
     }
@@ -50,6 +54,18 @@ describe("Tester sign-in", () => {
     expect(parentButton()).toBeInTheDocument();
     expect(studentButton()).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each<Outcome>(["offline", 401])("signed in, but the page can't tell (%s): says so, keeps the pass, and can try again", async (first) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let asked = 0;
+    renderTester(undefined, () => (++asked === 1 ? first : TESTER));
+    typePass();
+    fireEvent.click(parentButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("That didn't work. Try again.");
+    expect(screen.getByLabelText("Tester pass")).toHaveValue(PASS);
+    fireEvent.click(parentButton());
+    expect(await screen.findByText("The My kids page")).toBeInTheDocument();
   });
 
   it("Start clean is off at first, and its help line is read with it", () => {

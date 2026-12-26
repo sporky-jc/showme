@@ -74,17 +74,17 @@ it.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A good sign-in closes the box and lands where it does today (Today, My kids, or the page it started on) | Today's `Login.test.tsx`, unchanged | |
-| A refused sign-in says the server's own words, and wrong words or a paused family say theirs | Same | |
-| "Is this your family's computer or tablet?": closing it still lets the kid in | Same; new test: if that fails, the box stays with the new step | |
-| A one-time number is sent once | New test: Try again sends no second `/auth/number` | |
-| Someone who logs out, or a page that asks again, is never brought back by a late answer | `AreYou.test.tsx` unchanged; `lateAnswers.test.ts` with a types-only edit | |
-| The check when the page opens, after a save, and when a kept page comes back stay quiet | Their tests, unchanged | |
-| Names QA Wolf finds: "Sign in", "Not now", "Close", the greeting, the ways in | Not touched; QA Wolf on the preview | |
-| Google's button is still there after a failed try (feature off) | New test: failed, Try again, 401, Sign in again, and the button shows | |
-| No button is left stuck | New tests: `"nobody"` after a name tap, secret words, a number and the computer question, then Sign in again works | |
-| The keyboard is never lost | New tests: on the line after failures one and two; two quick presses ask once; never on the page itself; on the greeting after Sign in again | |
-| 320px wide with 200% text: no sideways scroll, nothing covered | A browser look | |
+| A good sign-in closes the box and lands where it does today (Today, My kids, or the page it started on) | Today's `Login.test.tsx`, unchanged | Yes: today's tests pass, none edited |
+| A refused sign-in says the server's own words, and wrong words or a paused family say theirs | Same | Yes |
+| "Is this your family's computer or tablet?": closing it still lets the kid in | Same; new test: if that fails, the box stays with the new step | Yes |
+| A one-time number is sent once | New test: Try again sends no second `/auth/number` | Yes |
+| Someone who logs out, or a page that asks again, is never brought back by a late answer | `AreYou.test.tsx` unchanged; `lateAnswers.test.ts` with a types-only edit | Yes |
+| The check when the page opens, after a save, and when a kept page comes back stay quiet | Their tests, unchanged | Yes |
+| Names QA Wolf finds: "Sign in", "Not now", "Close", the greeting, the ways in | Not touched; QA Wolf on the preview | Unchanged. New names only in the new step: "One more try!", "Sign in again". QA Wolf: to do |
+| Google's button is still there after a failed try (feature off) | New test: failed, Try again, 401, Sign in again, and the button shows | Yes |
+| No button is left stuck | New tests: `"nobody"` after a name tap, secret words, a number and the computer question, then Sign in again works | Yes |
+| The keyboard is never lost | New tests: on the line after failures one and two; two quick presses ask once; never on the page itself; on the greeting after Sign in again | Yes, and by keyboard in a browser |
+| 320px wide with 200% text: no sideways scroll, nothing covered | A browser look | Yes: nothing covered, no sideways scroll |
 
 ## Tools
 
@@ -100,5 +100,5 @@ Defaults.
 
 ## The owner's OKs
 
-- Plan:
-- Mockup: https://claude.ai/artifact/KouuQN8eSJXUjCGS5bAcTr (private). Pick:
+- Plan: Dec 25, in chat ("Plan OK, use B")
+- Mockup: https://claude.ai/artifact/KouuQN8eSJXUjCGS5bAcTr (private). Pick: B, Dec 25
