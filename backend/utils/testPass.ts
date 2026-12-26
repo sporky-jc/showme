@@ -13,8 +13,15 @@ import crypto from "node:crypto";
 // A pass is "v1.<expiry, in Unix seconds>.<HMAC-SHA256 of 'v1.<expiry>' with
 // the key, in hex>". test-login-pass.mjs builds it the same way as
 // mintTestPass, which the tests use (and check against that script).
+//
+// A pass also says which set of test accounts it opens. "v1" is the main set.
+// "v2", made the same way, is the preview set: a pull request's preview uses
+// staging's backend, so its QA Wolf run needs accounts of its own, or it and
+// staging's run would wipe each other's sentences. The version is part of
+// what is signed, so one kind can't be turned into the other.
 
-const VERSION = "v1";
+export type TestSet = "main" | "preview";
+const VERSIONS: Record<TestSet, string> = { main: "v1", preview: "v2" };
 
 // The longest a pass may still have to run. GitHub mints them for 1 hour
 // (handed to a deployment's runs) or 24 hours (saved in QA Wolf, because
@@ -23,11 +30,15 @@ const VERSION = "v1";
 // the key can't produce one that lasts for weeks.
 export const MAX_PASS_SECONDS = 26 * 60 * 60;
 
-const signature = (key: string, expiry: number) =>
-  crypto.createHmac("sha256", key).update(`${VERSION}.${expiry}`).digest("hex");
+const signature = (key: string, version: string, expiry: number) =>
+  crypto.createHmac("sha256", key).update(`${version}.${expiry}`).digest("hex");
 
-export const mintTestPass = (key: string, expiry: number) =>
-  `${VERSION}.${expiry}.${signature(key, expiry)}`;
+export const mintTestPass = (key: string, expiry: number, set: TestSet = "main") =>
+  `${VERSIONS[set]}.${expiry}.${signature(key, VERSIONS[set], expiry)}`;
+
+// Which set a pass opens. Only for a pass isValidTestPass has accepted.
+export const testPassSet = (pass: string): TestSet =>
+  pass.startsWith(`${VERSIONS.preview}.`) ? "preview" : "main";
 
 // Whether `given` is a pass signed with `key` that hasn't expired, at `now`
 // (Unix seconds)
@@ -37,13 +48,13 @@ export const isValidTestPass = (
   now = Math.floor(Date.now() / 1000)
 ) => {
   // One spelling per pass: no leading zeros in the expiry
-  const match = /^v1\.([1-9]\d{0,11})\.([0-9a-f]{64})$/.exec(given);
+  const match = /^(v[12])\.([1-9]\d{0,11})\.([0-9a-f]{64})$/.exec(given);
   if (!match) return false;
-  const expiry = Number(match[1]);
+  const expiry = Number(match[2]);
   if (expiry <= now || expiry > now + MAX_PASS_SECONDS) return false;
   // Compared in constant time, so the signature can't be guessed a character
   // at a time from how fast wrong ones are refused
-  const expected = Buffer.from(signature(key, expiry), "hex");
-  const actual = Buffer.from(match[2], "hex");
+  const expected = Buffer.from(signature(key, match[1], expiry), "hex");
+  const actual = Buffer.from(match[3], "hex");
   return crypto.timingSafeEqual(expected, actual);
 };

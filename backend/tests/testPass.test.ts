@@ -13,6 +13,7 @@ import {
   isValidTestPass,
   MAX_PASS_SECONDS,
   mintTestPass,
+  testPassSet,
 } from "../utils/testPass.js";
 
 // Short-lived passes for the staging test login (utils/testPass.ts)
@@ -63,6 +64,34 @@ describe("isValidTestPass", () => {
   it("refuses a second spelling of a pass (a leading zero in the expiry)", () => {
     const pass = mintTestPass(KEY, inAnHour());
     expect(isValidTestPass(pass.replace("v1.", "v1.0"), KEY)).toBe(false);
+  });
+
+  // A preview's pass (v2) opens the preview set of test accounts, never the
+  // main one, so nobody holding one kind may turn it into the other
+  describe("a preview's pass", () => {
+    it("is accepted, and says which set it is for", () => {
+      const preview = mintTestPass(KEY, inAnHour(), "preview");
+      expect(isValidTestPass(preview, KEY)).toBe(true);
+      expect(testPassSet(preview)).toBe("preview");
+      expect(testPassSet(mintTestPass(KEY, inAnHour()))).toBe("main");
+    });
+
+    it("is refused when expired, too long, altered, or signed with another key", () => {
+      const pass = mintTestPass(KEY, inAnHour(), "preview");
+      const signature = pass.split(".")[2];
+      expect(isValidTestPass(mintTestPass(KEY, now() - 1, "preview"), KEY)).toBe(false);
+      expect(isValidTestPass(mintTestPass(KEY, now() + MAX_PASS_SECONDS + 60, "preview"), KEY)).toBe(false);
+      expect(isValidTestPass(`v2.${inAnHour() + 60}.${signature}`, KEY)).toBe(false);
+      expect(isValidTestPass(mintTestPass(OTHER_KEY, inAnHour(), "preview"), KEY)).toBe(false);
+    });
+
+    it("can't be turned into a main pass, or the other way round", () => {
+      const main = mintTestPass(KEY, inAnHour());
+      const preview = mintTestPass(KEY, inAnHour(), "preview");
+      expect(isValidTestPass(main.replace("v1.", "v2."), KEY)).toBe(false);
+      expect(isValidTestPass(preview.replace("v2.", "v1."), KEY)).toBe(false);
+      expect(isValidTestPass(preview.replace("v2.", "v3."), KEY)).toBe(false);
+    });
   });
 
   // The passes QA Wolf gets are made by .github/scripts/test-login-pass.mjs,
@@ -224,6 +253,7 @@ describe("the test login with passes", () => {
     vi.stubEnv("GCLOUD_PROJECT", "showme-backend-789");
 
     expect((await login(mintTestPass(KEY, inAnHour()))).status).toBe(404);
+    expect((await login(mintTestPass(KEY, inAnHour(), "preview"))).status).toBe(404);
   });
 
   it("stays shut when the key is too short to be safe", async () => {
