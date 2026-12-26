@@ -14,11 +14,11 @@ Google Cloud console), so kids' writing never lands on your computer.
 Open the site's own Google Cloud project, then Cloud Shell. Paste these one
 block at a time.
 
-Pick the name (any name nobody else in the world has used; letters, digits and
-dashes):
+Pick the name (any name nobody else in the world has used; small letters, digits
+and dashes):
 
 ```bash
-BUCKET=showme-staging-backups-CHANGE-ME; PROJECT=$(gcloud config get-value project); echo "$PROJECT"
+BUCKET=showme-staging-backups-change-me; PROJECT=$(gcloud config get-value project); echo "$PROJECT"
 ```
 
 Check it printed the right project. Then the rule that deletes old copies:
@@ -69,7 +69,7 @@ Claude.
 GitHub → **Settings** → **Secrets and variables** → **Actions** →
 **Variables** → **New repository variable**. The name is
 `STAGING_BACKUP_BUCKET` or `PRODUCTION_BACKUP_BUCKET`, and the value is the
-bucket's name. It starts with that site's next deploy.
+bucket's name, without `gs://`. It starts with that site's next deploy.
 
 ## 3. Set up the two alarms
 
@@ -165,6 +165,13 @@ teachers the site is down for now.
 
    ```bash
    gcloud storage rm "gs://THE-BUCKET-NAME/keep/**"
+   ```
+
+   If you put a copy back in step 3, delete that one too. (Google counts its
+   7 days from when you put it back.)
+
+   ```bash
+   gcloud storage rm "gs://THE-BUCKET-NAME/backups/THE-COPY"
    ```
 
 ### What comes back
