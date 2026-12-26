@@ -94,8 +94,12 @@ it("saves, lists and puts back a copy, asking only for what the server may do", 
 
 it("a folder made in Google's console is no copy, and a file that's already kept is no fault", async () => {
   const before = (await store.kept()).length;
+  files.set("backups/notes.jsonl.gz", { data: Buffer.from("a"), timeCreated: new Date().toISOString() });
   files.set("backups/", { data: Buffer.alloc(0), timeCreated: new Date().toISOString() });
   expect(await store.kept()).toHaveLength(before);
+  // Put back by hand: as old as its name says
+  files.set("backups/2026-12-01T10-00-05Z.jsonl.gz", { data: Buffer.from("a"), timeCreated: new Date().toISOString() });
+  expect((await store.kept()).at(-1)!.at).toEqual(new Date("2026-12-01T10:00:05Z"));
   files.set("pending/twice.jsonl.gz", { data: Buffer.from("a"), timeCreated: new Date().toISOString() });
   await store.keep("twice.jsonl.gz", {});
   await expect(store.keep("twice.jsonl.gz", {})).resolves.toBeUndefined();

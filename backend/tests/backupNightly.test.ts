@@ -95,11 +95,11 @@ describe("a slow copy", () => {
     const { readPending } = memory.store;
     memory.store.readPending = (name) => {
       const slow = new PassThrough();
-      setTimeout(() => readPending(name).pipe(slow), 400);
+      setTimeout(() => readPending(name).pipe(slow), 2500);
       return slow;
     };
-    expect(await backupTick(at("10:00"), { store: async () => memory.store, saveLimitMs: 200 })).toMatchObject({ long: true, entry: { fields: { backup: "failed", why: "OutOfTime" } } });
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(await backupTick(at("10:00"), { store: async () => memory.store, saveLimitMs: 2000 })).toMatchObject({ long: true, entry: { fields: { backup: "failed", why: "OutOfTime" } } });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     expect(memory.pending.size).toBe(1);
     expect(memory.files.size).toBe(0);
     vi.unstubAllEnvs();

@@ -4,7 +4,14 @@ import type { Readable, Writable } from "node:stream";
 // written to pending/, and only one that was read back and checked goes to
 // backups/. The bucket itself deletes old files; the server can't.
 
-export const COPY_ENDING = ".jsonl.gz";
+const COPY_ENDING = ".jsonl.gz";
+// A copy is named after when it was made: 2026-12-26T10-00-05Z.jsonl.gz
+export const copyName = (at: Date) => `${at.toISOString().slice(0, 19).replaceAll(":", "-")}Z${COPY_ENDING}`;
+// (An invalid date for any other file)
+const madeAt = (name: string) => {
+  const [, day, h, m, s] = /^(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)Z\.jsonl\.gz$/.exec(name) ?? [];
+  return new Date(day ? `${day}T${h}:${m}:${s}Z` : NaN);
+};
 export type KeptCopy = { name: string; at: Date; counts: Record<string, number> };
 
 export interface Store {
@@ -35,11 +42,14 @@ export const bucketStore = async (bucketName: string, options: { apiEndpoint?: s
     async kept() {
       const [files] = await bucket.getFiles({ prefix: "backups/" });
       return files
+        .map((file) => ({ file, name: file.name.slice("backups/".length) }))
         // (A folder made in Google's console is a file too: an empty one)
-        .filter((file) => file.name.endsWith(COPY_ENDING))
-        .map((file) => ({
-          name: file.name.slice("backups/".length),
-          at: new Date(String(file.metadata.timeCreated)),
+        .filter(({ name }) => !Number.isNaN(madeAt(name).getTime()))
+        .map(({ file, name }) => ({
+          name,
+          // (By its name: a copy put back in the folder by hand is as old as
+          // it was)
+          at: madeAt(name),
           counts: countsIn(file.metadata.metadata?.counts),
         }))
         .sort((a, b) => b.at.getTime() - a.at.getTime());
