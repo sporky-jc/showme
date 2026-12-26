@@ -96,3 +96,19 @@ describe("the deploy script and the line test's account", () => {
     for (const value of Object.values(env as Record<string, string>)) expect(stderr).not.toContain(value);
   });
 });
+
+// Where the nightly copies of the database go (docs/backups.md)
+describe("the deploy script and the backup bucket", () => {
+  it("writes a plain bucket name, and nothing when there is none", () => {
+    expect(run({ BACKUP_BUCKET: "showme-staging-backups-7" }).stdout).toContain('BACKUP_BUCKET="showme-staging-backups-7"\n');
+    const { stdout, stderr } = run({ BACKUP_BUCKET: "" });
+    expect(stdout + stderr).not.toContain("BACKUP_BUCKET");
+  });
+
+  it.each(["gs://showme-backups", 'showme"; rm -rf /tmp/x', "showme\nFEATURES=x", "Showme-Backups", "$(id)"])("leaves out %j with a warning", (name) => {
+    const { status, stdout, stderr } = run({ BACKUP_BUCKET: name });
+    expect(status).toBe(0);
+    expect(stdout).not.toContain("BACKUP_BUCKET");
+    expect(stderr).toContain("::warning::BACKUP_BUCKET");
+  });
+});

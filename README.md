@@ -31,7 +31,7 @@ Exact versions are listed in each folder's `package.json`.
 ## Features
 
 - Login with school google account (every student has a school Google account)
-- A Write page where students show today's Tell sentence, with Scribbles the pencil asking questions for each sense, and a My sentences page to follow and edit them
+- A Write page where students show today's Tell sentence, with Scribbles the pencil cheering them on and giving tips, and a My sentences page to follow and edit them
 - Teachers approve each show sentence or send it back to try again, longest wait first
 - Approved sentences appear in the class gallery, where classmates can like them
 

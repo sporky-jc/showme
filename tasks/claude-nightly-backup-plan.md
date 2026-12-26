@@ -84,9 +84,9 @@ number of documents in every collection as the copy's own list says.
   `shrunk` or `databaseFull`; and no `backup` line at all for 3 hours.
 - This matters most because files delete themselves: a week of unseen
   trouble would leave no good copy. So the guide's **first step in any
-  database trouble is to turn off the bucket's delete rule**, and its last is
-  to turn it back on, within 7 days, so copies don't outlast what the Privacy
-  page says.
+  database trouble is to put every copy in a second folder**, `keep/`, that
+  no rule deletes from, and its last is to delete that folder, within 7 days.
+  (Turning the delete rule off can take Google 24 hours to act on.)
 
 ### Putting a copy back
 
@@ -176,6 +176,10 @@ Production has no Privacy page today, with or without a copy.
 | A2 | Same agent, fixes only | 0 / 6 / 0 | All 10 fixed. The 6 nits taken in: what a backup tick skips and for how long; the hold as an exception; `shrunk` compares with every kept copy; a date to turn the delete rule back on; "Delete my account" in the restore list. |
 | C1 (PR 1) | Fresh agent, code | 0 / 7 / 0 | Fixed: a console-made folder counted as a copy; `oneMoment` now in the log and the save script; a slow bucket also skips the slow steps, so a run stays inside 300 seconds; a lost answer no longer reads as `failed`; a test that a late save is never kept. Left: collection options (none are used) and cursors open after a stopped copy (MongoDB closes them). |
 | Security (PR 1) | `security-auditor` agent | 0 / 5 / 0 | Fixed: errors never quote a document or a line; the empty check runs again just before writing; odd collection names. For PR 2's guide: wait for the question before pasting the address, and check a copy's date and counts before choosing it. For PR 4: take away the bucket's default "project editor" rights, and read the rights back. |
+| C1 (PR 2) | Fresh agent | 5 / 4 / 1 | All five fixed: `backup:save` needs the database's name and refuses one with no people; the real restore shows where the name goes in the address; `keep/` instead of turning the rule off; the Privacy page says "usually up to 9 days, or longer while we fix a problem"; "What comes back" starts with Scribbles' switches and paused families. A copy's age now comes from its name, so one put back by hand isn't "new". Nits and the older one fixed. |
+| C2 (PR 2) | Same agent, fixes only | 0 / 1 / 0 | All five fixed. The nit (a copy put back by hand gets a new 7 days, so delete it too) went in with PR 3. |
+| C1 (PR 3) | Fresh agent | 0 / 2 / 0 | Both fixed: tests for the bucket's name in the deploy script, and "small letters" in the guide. |
+| Scan (PR 3) | Claude Security, "scan changes", low | 0 findings | Run on the workflow change, before the two nit fixes (a test and a word). |
 
 ## The owner's OKs
 
