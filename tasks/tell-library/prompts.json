@@ -1359,5 +1359,83 @@
 "seed": 21,
 "v": 1,
 "prompt": "photograph of close up of a ten year old Latino boy with a scrunched up face, eyes squeezed shut and lips puckered, holding a cut lemon, realistic, natural detail"
+},
+{
+"name": "t-jealous-4",
+"seed": 31,
+"v": 1,
+"prompt": "photograph of a pouting ten year old white girl in a green sweater with arms crossed, jealous sideways glance, plain wall, realistic, natural detail"
+},
+{
+"name": "t-brave-4",
+"seed": 32,
+"v": 1,
+"prompt": "photograph of a ten year old Latina girl in a yellow sweater speaking into a microphone on a stage, warm spotlight, dark audience blurred behind, real photo, realistic, natural detail"
+},
+{
+"name": "d34A-4",
+"seed": 33,
+"v": 1,
+"prompt": "photograph of an empty silver metal bike rack on a quiet sidewalk in front of a brick wall, realistic, natural detail"
+},
+{
+"name": "d02A-4",
+"seed": 34,
+"v": 1,
+"prompt": "photograph of an ice cream cone dropped upside down on hot gray pavement, melted pink ice cream puddle, bright sun, realistic, natural detail"
+},
+{
+"name": "t-hail-4",
+"seed": 35,
+"v": 1,
+"prompt": "photograph of small icy hail stones covering a rusty tin shed roof, dark storm sky behind, realistic, natural detail"
+},
+{
+"name": "t-secret-door-4",
+"seed": 36,
+"v": 1,
+"prompt": "photograph of a small old wooden door half open with golden light shining out, tall bookshelves on both sides, realistic, natural detail"
+},
+{
+"name": "t-before-speech-4",
+"seed": 37,
+"v": 1,
+"prompt": "photograph of an empty microphone stand on a school stage, red curtains, spotlight, rows of seats, realistic, natural detail"
+},
+{
+"name": "t-sour-lemonade-4",
+"seed": 38,
+"v": 1,
+"prompt": "photograph of a tall glass of lemonade with ice and lemon slices, cut lemons on a sunny picnic table, realistic, natural detail"
+},
+{
+"name": "t-leaky-faucet-4",
+"seed": 39,
+"v": 1,
+"prompt": "photograph of macro photo of one round water drop falling from a brass tap, dark background, realistic, natural detail"
+},
+{
+"name": "t-loud-snore-4",
+"seed": 40,
+"v": 1,
+"prompt": "photograph of a smiling grandpa in a straw hat napping in a hammock in a sunny garden, colorful blanket, realistic, natural detail"
+},
+{
+"name": "t-magic-trick-4",
+"seed": 41,
+"v": 1,
+"prompt": "photograph of a white rabbit peeking out of a black top hat on a red table, magic wand, stage light, realistic, natural detail"
+},
+{
+"name": "t-loud-snore-5",
+"seed": 51,
+"v": 1,
+"prompt": "photograph of a man fast asleep on a couch with a newspaper covering his whole face, feet up, sunny living room, realistic, natural detail"
+},
+{
+"name": "d34A-5",
+"seed": 52,
+"v": 1,
+"prompt": "photograph of a broken bicycle lock and a crumpled sheet of paper lying on a gray sidewalk, nothing else, close up, realistic, natural detail"
 }
 ]

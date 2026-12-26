@@ -75,3 +75,10 @@ What makes a level:
 - "work autonomously ... have them ready for review tomorrow": Dec 25, in chat
 - Words:
 - Pictures:
+
+## Where this stands (Dec 26)
+
+- Review page for the owner: "Tell sentence library", private, <https://claude.ai/artifact/Muo9n4YDwWL2P2t53ANGm7>. Picks are saved on the page, in its `picks` collection, one per item.
+- The pictures on it are in `tasks/tell-library/pictures/`. Every prompt and seed is in `tasks/tell-library/prompts.json`; the highest number of a name is the one used, except d24B, d33A, t-strong-robot and t-far-from-home (2) and t-many-questions (1).
+- Some ideas were simplified while drawing, because the tool can't draw busy scenes. The page's captions say what each picture really shows.
+- Next: the owner's picks. Nothing goes into the app before that.

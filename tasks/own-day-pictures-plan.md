@@ -173,3 +173,10 @@ sentence in the list. The README gets these steps in pull request 1.
   groups' mockups come at once
 - Day 27: the owner's own dog, keep it (Dec 25, in chat)
 - Mockups:
+
+## Where this stands (Dec 26)
+
+- Review page for the owner: "New picture ideas", private, <https://claude.ai/artifact/B8xMQvdAFCtmbN4aksaSZq>. Picks are saved on the page, in its `picks` collection, one per item.
+- The pictures on it are in `tasks/day-pictures/ideas/`. Every prompt and seed is in `tasks/tell-library/prompts.json`; the highest number of a name is the one used, except d24B, d33A, t-strong-robot and t-far-from-home (2) and t-many-questions (1).
+- Some ideas were simplified while drawing, because the tool can't draw busy scenes. The page's captions say what each picture really shows.
+- Next: the owner's picks. Nothing goes into the app before that.
