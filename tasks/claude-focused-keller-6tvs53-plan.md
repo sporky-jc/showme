@@ -143,4 +143,4 @@ Playbook defaults. No mockup or Audit B: no screen changes.
 ## The owner's OKs
 
 - Asked for: "Plan faster loading" (Dec 25, in chat)
-- Plan:
+- Plan: "Build it" (Dec 25, in chat)
