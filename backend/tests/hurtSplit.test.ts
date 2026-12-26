@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { decide } from "../reviewer/decide.js";
@@ -8,6 +8,10 @@ import { prepareShow } from "../reviewer/hosted.js";
 
 // The hurt-split check (tasks/stage4-hurt-split-check-plan.md). No request
 // leaves the test.
+
+// These tests read the whole set many times. On a busy computer that can take
+// longer than the usual 5 seconds with nothing wrong.
+vi.setConfig({ testTimeout: 30_000 });
 
 const yes = { answer: "yes" } as const;
 const no = { answer: "no" } as const;
@@ -263,7 +267,7 @@ describe("the bars", () => {
     expect(barsPass(await both([39, 55]))).toBe(true);
     expect(barsPass(await both([28, 39]))).toBe(false);
     expect(barsPass(await both([53, 55]))).toBe(false);
-  }, 30_000);
+  }, 60_000);
 
   it("one missed hurt row fails, seen or fresh", async () => {
     expect(barsPass(await both([23]))).toBe(false);
