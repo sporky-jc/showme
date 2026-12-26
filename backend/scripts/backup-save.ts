@@ -20,9 +20,12 @@ if (!bucket) {
 let client: mongoose.mongo.MongoClient | undefined;
 try {
   const address = await ask("The database's address (it won't show): ", { hidden: true });
-  const database = await ask("The database's name (Enter: the one in the address): ");
+  const database = await ask("The database's name: ");
+  if (!database) throw new Error("It needs a name.");
   client = await new mongoose.mongo.MongoClient(address).connect();
-  const db = client.db(database || undefined);
+  const db = client.db(database);
+  // (A wrong name is an empty database, and its copy would look fine)
+  if (!(await db.collection("profiles").findOne({}, { projection: { _id: 1 } }))) throw new Error(`There are no people in "${database}". Check the name.`);
   const { name, list } = await saveCopy(client, db, await bucketStore(bucket));
   console.log(`Saved and checked: ${name}, from "${db.databaseName}"`);
   console.log(list.oneMoment ? "Everything is from one moment." : "This database couldn't be read at one moment, so something written during the copy may be only partly in it.");

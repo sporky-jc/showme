@@ -22,7 +22,7 @@ Privacy page that is true for them, and an address grown-ups can write to.
 
 How we'll know it worked: every row in "The list" is ticked with its
 proof, and the owner's promote of staging to production lands with a
-snapshot (a saved copy of the database) taken first.
+copy of the database taken first.
 
 ## Where things stand (Dec 20)
 
@@ -54,7 +54,7 @@ snapshot (a saved copy of the database) taken first.
 | 10 | The "suggest" report compares teachers with the new reviewer's choices, and leaves out test kids (readiness plan, step 3) **Parked Dec 23 until real students are planned**; the plan is ready: `tasks/claude-suggest-report-plan.md` | Claude | Big | A planned class week with real students |
 | 11 | Owner-only screens say what is true: a worry waits for a teacher, except one the hosted check cleared, which Scribbles may decide with a "have a look" note | Claude | Normal | — |
 | 12 | The owner checks production's settings by name: the owner's email is set (or the stop switch can't be reached), the worker key is set, the reviewer mode is "off" or "suggest" and sits behind the production approval (OK'd Dec 17), and no helper whose terms forbid kids under 13 is turned on | Owner | — | 8 |
-| 13 | Promote staging to production, outside class hours, with a snapshot first, then a by-hand try (sign in, write, approve, Gallery) | Owner | — | 1–12 |
+| 13 | Promote staging to production, outside class hours, with a copy first, then a by-hand try (sign in, write, approve, Gallery) | Owner | — | 1–12 |
 | 14 | A first real class week in production with Scribbles on "suggest" only (readiness plan, step 6.1). After it, ask the teacher: "Did any sentence worry you that Scribbles didn't flag?" The report can't show that | Owner turns it on | — | 13, 8b, 8c |
 | 15 | Only after 14's numbers: the owner decides about "decide" | Owner | — | 14 |
 
@@ -151,5 +151,7 @@ code, it is built as part of item 3.
 - Q3: no email yet (Dec 20); item 2 waits.
 - Item 5: "Skip the copy, Flex later", Dec 23: production is on Atlas's Free
   plan with no backups; the owner moves it to Flex and tries a restore just
-  before the promote (13). Steps: `docs/what-to-do-when.md`, "Backups".
+  before the promote (13). Changed Dec 25: the owner wants the database free,
+  so the server saves its own nightly copies instead of Flex
+  (`tasks/claude-nightly-backup-plan.md`). Steps: `docs/backups.md`.
 - Q1, Q2, Q4:

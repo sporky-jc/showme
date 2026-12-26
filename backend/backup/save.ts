@@ -1,6 +1,6 @@
 import type { mongo } from "mongoose";
 import { type CopyList, countsOf, readCopy, writeCopy } from "./copy.js";
-import { COPY_ENDING, type Store } from "./store.js";
+import { copyName, type Store } from "./store.js";
 
 // The step a save was on, for the log: an error's own words can hold an
 // address, so they're never logged
@@ -13,7 +13,7 @@ export const saveCopy = async (
   store: Store,
   { signal, now = new Date(), onStep }: { signal?: AbortSignal; now?: Date; onStep?: (step: SaveStep) => void } = {}
 ): Promise<{ name: string; list: CopyList }> => {
-  const name = `${now.toISOString().slice(0, 19).replaceAll(":", "-")}Z${COPY_ENDING}`;
+  const name = copyName(now);
   onStep?.("save");
   const written = await writeCopy(client, db, store.write(name), signal);
   onStep?.("check");
