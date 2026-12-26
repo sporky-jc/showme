@@ -116,6 +116,9 @@ const bubble = () => document.querySelector(".paper-bubble")!;
 const ideasButton = () => screen.getByRole("button", { name: "Need an idea?" });
 const openIdeas = () => act(() => ideasButton().click());
 
+// Words typed and not sent are kept in the tab: each test starts without any
+beforeEach(() => window.sessionStorage.clear());
+
 describe("Write", () => {
   it("asks a visitor who isn't signed in to sign in, without asking the server", async () => {
     const openLogin = vi.fn();
@@ -1356,15 +1359,6 @@ describe("Write, for a kid", () => {
     });
   });
 
-  it("keeps nothing on the device for a Google student", async () => {
-    const { requests } = renderWrite({ save: () => "offline" });
-    await userEvent.type(await box(), "Half a thought");
-
-    expect(Object.keys(window.localStorage)).toEqual([]);
-    expect(Object.keys(window.sessionStorage)).toEqual([]);
-    expect(requests.some((config) => config.url === "/auth/device")).toBe(false);
-  });
-
   it("saves with nothing asked when the hour ran out on a device that knows the kid", async () => {
     const { requests } = withRule(
       renderWrite({ student: otter, extra: ranOut([{ id: "kid-1", name: "Brave Otter", private: false }]) })
@@ -1515,4 +1509,95 @@ describe("Write, for a kid", () => {
     expect(screen.queryByLabelText("Secret words")).not.toBeInTheDocument();
     expect(requests.some((config) => config.url === "/auth/tap")).toBe(false);
   });
+});
+
+// A student who signs in with Google (or a teacher): their unsent words stay
+// in the tab, never for good (drafts.ts)
+describe("Write, for a Google student", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it.each([
+    ["a new sentence", "/Write", "Half a thought"],
+    ["an edit", "/Write/s1", "Show 1, and more"],
+  ])("brings back the words of %s, kept only in this tab", async (_name, route, words) => {
+    const first = renderWrite({ route });
+    await userEvent.clear(await box());
+    await userEvent.type(await box(), words);
+    expect(Object.keys(window.localStorage)).toEqual([]);
+    expect(first.requests.some((config) => config.url === "/auth/device")).toBe(false);
+    first.unmount();
+
+    renderWrite({ route });
+    expect(await box()).toHaveValue(words);
+  });
+
+  it("says an edit opened on words not sent last time, and can go back to the saved sentence", async () => {
+    const first = renderWrite({ route: "/Write/s1" });
+    await userEvent.type(await box(), ", and more");
+    first.unmount();
+
+    renderWrite({ route: "/Write/s1" });
+    expect(await screen.findByRole("group", { name: "The box has words you didn't send last time." })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Start from my saved sentence" }));
+    expect(await box()).toHaveValue("Show 1");
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+  });
+
+  it("lets go of them once the sentence is saved", async () => {
+    renderWrite();
+    await userEvent.type(await box(), "Leaves crunched under my boots.");
+    await userEvent.click(sendButton());
+    await screen.findByRole("heading", { name: "Scribbles is checking!" });
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+  });
+
+  it("never shows them to another student", async () => {
+    const first = renderWrite();
+    await userEvent.type(await box(), "Half a thought");
+    first.unmount();
+
+    renderWrite({ student: { ...ada, id: "g-ben", firstName: "Ben" } });
+    expect(await box()).toHaveValue("");
+  });
+
+  it("is calm from the start when kept words may tell of harm", async () => {
+    const first = renderWrite();
+    await userEvent.type(await box(), "My dad hit me and I hid in the dark closet");
+    first.unmount();
+
+    renderWrite();
+    expect(await box()).toHaveValue("My dad hit me and I hid in the dark closet");
+    expect(bubble()).toHaveTextContent("Thank you for writing this.");
+  });
+
+  it("still writes and sends where the browser keeps nothing", async () => {
+    const blocked = vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    try {
+      const { saves } = renderWrite();
+      await userEvent.type(await box(), "Leaves crunched under my boots.");
+      await userEvent.click(sendButton());
+      await screen.findByRole("heading", { name: "Scribbles is checking!" });
+      expect(saves()).toHaveLength(1);
+    } finally {
+      blocked.mockRestore();
+    }
+  });
+});
+
+// An emptied edit has nothing worth bringing back: the saved sentence shows
+it.each([
+  ["a kid", { id: "kid-1", firstName: "Brave Otter", lastName: "", role: "kid" as const }],
+  ["a Google student", ada],
+])("opens %s's edit on the saved sentence after they emptied it and left", async (_name, student) => {
+  window.localStorage.clear();
+  const first = renderWrite({ route: "/Write/s1", student });
+  await userEvent.clear(await box());
+  expect(await box()).toHaveValue("");
+  first.unmount();
+
+  renderWrite({ route: "/Write/s1", student });
+  expect(await box()).toHaveValue("Show 1");
+  expect(screen.queryByText("The box has words you didn't send last time.")).not.toBeInTheDocument();
 });

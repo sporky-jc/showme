@@ -9,6 +9,7 @@
 // What this keeps in the browser (sessionStorage, so only this tab): whose
 // page this tab let in, and when the page was last left. Never who they are
 // beyond their id, and never how old the login is.
+import { forgetOthersTabDrafts } from "./drafts";
 import type { UserState } from "./reducers/user";
 
 const KEY = "showMeLetIn";
@@ -43,8 +44,12 @@ const write = (mark: Mark | null) => {
   }
 };
 
-// This tab let this student in ("I'm Mia", or a brand-new login)
-export const letIn = (id: string) => write({ id });
+// This tab let this student in ("I'm Mia", or a brand-new login). Words
+// someone else typed here and didn't send go (drafts.ts).
+export const letIn = (id: string) => {
+  forgetOthersTabDrafts(id);
+  write({ id });
+};
 
 // The question is up, or nobody is signed in: nobody is let in here any more
 export const forgetLetIn = () => write(null);

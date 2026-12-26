@@ -7,6 +7,7 @@ import { useFeature } from "../features";
 import { isParent } from "../grownUp";
 import PageLoading from "./PageLoading";
 import AreYou from "./AreYou";
+import { forgetKidDrafts } from "../drafts";
 import { forgetLetIn, isStudent, letIn } from "../gate";
 import { CoversProvider, useCoversCount } from "./sayLoading";
 import Footer from "./Footer";
@@ -123,21 +124,6 @@ function TeacherLink({ checkIn, waiting }: { checkIn: number; waiting: number })
     </span>
   );
 }
-
-// What a kid has typed and not saved on this device (pages/Write.tsx keeps
-// it): gone when the device forgets them
-const forgetDrafts = (kidId: string) => {
-  for (const store of ["localStorage", "sessionStorage"] as const) {
-    try {
-      const box = window[store];
-      Object.keys(box)
-        .filter((key) => key.startsWith(`showme.draft:${kidId}:`))
-        .forEach((key) => box.removeItem(key));
-    } catch {
-      // A device that keeps nothing has nothing to forget
-    }
-  }
-};
 
 // The account button (the signed-in person's initials) and its menu: who is
 // signed in, About, and Log out.
@@ -549,7 +535,7 @@ function NavbarComp() {
           dispatch({ type: "LOGOUT" });
           return true;
         }
-        if (user.id) forgetDrafts(user.id);
+        if (user.id) forgetKidDrafts(user.id);
         dispatch({ type: "LOGOUT" });
         return true;
       },
