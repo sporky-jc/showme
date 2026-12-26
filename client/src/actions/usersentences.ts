@@ -1,6 +1,7 @@
 import * as api from "../api";
 import { isAxiosError } from "axios";
 import { kidSaveProblemOf, signInNeeded } from "../api/interceptors";
+import type { SignInWhy } from "../api/interceptors";
 import type { EditSentenceBody, Frame, NewSentenceBody, OwnSentence, SaveRefused } from "../api/types";
 import type { AppThunk, RootState } from "../reducers/types";
 import { fetchUser } from "./user";
@@ -53,8 +54,9 @@ export const getUserSentences = (): AppThunk<Promise<boolean>> => async (dispatc
 //   secret words (`known`: this device knows them). See api/interceptors.ts.
 // - ended: the kid's login was ended on purpose; their grown-up gets them
 //   back in
-// - sign-in-needed: someone else is signed in here now, so a Google student
-//   signs in again before their sentence can be sent
+// - sign-in-needed: a Google student's hour ran out, or someone else is
+//   signed in here now (`why`): they sign in again before their sentence can
+//   be sent
 // - unreachable: no answer, or the server broke (5xx): worth trying again
 export type SaveResult =
   | { kind: "saved"; sentence: OwnSentence }
@@ -64,7 +66,7 @@ export type SaveResult =
   | { kind: "refused" }
   | { kind: "words-needed"; known: boolean }
   | { kind: "ended" }
-  | { kind: "sign-in-needed" }
+  | { kind: "sign-in-needed"; why: SignInWhy }
   | { kind: "unreachable" };
 
 const isKid = (getState: () => RootState) => getState().user.role === "kid";
@@ -73,7 +75,8 @@ const failureOf = (error: unknown): SaveResult => {
   console.log((error as Error).message);
   const kidSave = kidSaveProblemOf(error);
   if (kidSave) return kidSave.kind === "ended" ? { kind: "ended" } : { kind: "words-needed", known: kidSave.known };
-  if (signInNeeded(error)) return { kind: "sign-in-needed" };
+  const why = signInNeeded(error);
+  if (why) return { kind: "sign-in-needed", why };
   if (!isAxiosError<{ message?: unknown }>(error) || !error.response) {
     return { kind: "unreachable" };
   }
@@ -134,15 +137,16 @@ export const createSentence =
       try {
         // (Refused if someone else has signed in by now: the page stays this
         // student's, with their words)
-        const { data } = await api.fetchUserSentences(String(getState().user.id ?? ""));
+        const { data } = await api.fetchUserSentences(String(getState().user.id ?? ""), isKid(getState));
         if (!here()) return failure;
         dispatch({ type: "FETCH_ALL", payload: data });
         const sentence = data.find(({ title }) => title === newSentence.title);
         return { kind: "already-sent", sentence };
       } catch (listError) {
-        // Someone else signed in between the two (a kid's page finds out,
-        // and gets them back in, on the next press)
-        return !isKid(getState) && notTheirs(listError) ? { kind: "sign-in-needed" } : failure;
+        // The hour ran out, or someone else signed in, between the two (a
+        // kid's page finds out, and gets them back in, on the next press)
+        const why = signInNeeded(listError);
+        return why ? { kind: "sign-in-needed", why } : failure;
       }
     }
   };

@@ -110,8 +110,13 @@ export const fetchUser = () => API.get<UserInfo>("/Login");
 // Whose page is asking: if someone else has signed in since, in another tab,
 // the server refuses (403 `wrongWriter`) rather than send their sentences
 const pageOf = (student: string) => (student ? { headers: { "X-Page-Of": student } } : undefined);
+// The mark on a save that isn't a kid's, and on the list asked for after one
+// (see the 401 rule in interceptors.ts)
+const NOT_KID = { notKid: true } as object;
 // retrieve/create/update user sentences on mypage
-export const fetchUserSentences = (student: string) => API.get<OwnSentence[]>("/MyPage", pageOf(student));
+// (`kid`: whether it's a kid's page. This one is asked for after a save.)
+export const fetchUserSentences = (student: string, kid: boolean) =>
+  API.get<OwnSentence[]>("/MyPage", { ...pageOf(student), ...(kid ? undefined : NOT_KID) });
 // The same, when a student's page first loads: index.html may have asked
 // already (see earlyOrAsk and earlyStart.ts). It is used only for the
 // student whose login started it, so another student who signs in later on
@@ -140,8 +145,7 @@ export const forgetOwnSentencesOnSignOut = (store: {
     delete window.earlyRequestsFor?.["/MyPage"];
   });
 };
-// `kid`: whether it's a kid's save (see the 401 rule in interceptors.ts)
-const NOT_KID = { notKid: true } as object;
+// `kid`: whether it's a kid's save
 export const createSentence = (newSentence: NewSentenceBody, kid: boolean) =>
   API.post<OwnSentence>("/MyPage", newSentence, kid ? undefined : NOT_KID);
 export const editUserSentences = (editedSentence: EditSentenceBody, kid: boolean) =>

@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { configureStore } from "@reduxjs/toolkit";
 import reducers from "../reducers";
 import { API } from "../api";
+import { setupInterceptors } from "../api/interceptors";
 import type { OwnSentence } from "../api/types";
 import { fakeNetwork } from "../test/testUtils";
 import type { Outcome, Respond } from "../test/testUtils";
@@ -131,6 +132,16 @@ describe("a late save", () => {
     expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "already-sent" });
   });
 
+  // Only a Google student's page waits for a new sign-in here
+  it("a kid's day already sent signs them out when their hour runs out right then", async () => {
+    const store = start((config) => (config.method === "post" ? 409 : 401));
+    store.dispatch({ type: "FIND_USER", payload: { ...store.getState().user, role: "kid" } as never });
+    const rule = setupInterceptors(store);
+    onTestFinished(() => API.interceptors.response.eject(rule));
+    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "already-sent" });
+    expect(store.getState().user).toEqual({});
+  });
+
   // Someone signed in from another tab between the two requests: the page
   // mustn't turn into theirs, or the student's words would be gone
   it("a day already sent stays the student's page when someone else is signed in by then", async () => {
@@ -140,7 +151,9 @@ describe("a late save", () => {
       if (config.method === "post") return 409;
       return { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
     });
-    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "sign-in-needed" });
+    const rule = setupInterceptors(store);
+    onTestFinished(() => API.interceptors.response.eject(rule));
+    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "sign-in-needed", why: "other" });
     expect(asked).toEqual(["post /MyPage", "get /MyPage ada-1"]);
     expect(store.getState().user).toEqual(ada);
   });
