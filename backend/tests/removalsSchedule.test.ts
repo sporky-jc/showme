@@ -5,7 +5,7 @@ import { logger } from "firebase-functions/logger";
 // my account" (task 18): the step runs on every run whatever the reviewer
 // is doing, and neither can stop the other
 const calls: string[] = [];
-const state = { mode: "off", removals: "fine", tagger: "fine", features: "" };
+const state = { mode: "off", removals: "fine", tagger: "fine", features: "", tried: false };
 vi.mock("../controllers/timedRemovals.js", () => ({
   runRemovals: vi.fn(async () => {
     calls.push("removals");
@@ -13,6 +13,9 @@ vi.mock("../controllers/timedRemovals.js", () => ({
     return {};
   }),
   removalsLogLine: () => (state.removals === "busy" ? { level: "info", message: "Removals: counts" } : undefined),
+}));
+vi.mock("../backup/nightly.js", () => ({
+  backupTick: vi.fn(async () => (calls.push("backup"), { tried: state.tried, entry: state.tried ? { level: "warn", message: "Backup: failed", fields: { backup: "failed" } } : undefined })),
 }));
 vi.mock("../reviewer/watch.js", () => ({
   watchLine: vi.fn(async () => (calls.push("watch"), {})),
@@ -54,7 +57,7 @@ describe("the timed step in the scheduled job", () => {
     calls.length = 0;
     info.mockClear();
     warn.mockClear();
-    Object.assign(state, { mode: "off", removals: "fine", tagger: "fine" });
+    Object.assign(state, { mode: "off", removals: "fine", tagger: "fine", tried: false });
     vi.stubEnv("WORKER_KEY", "test");
     vi.stubEnv("FEATURES", "");
   });
@@ -62,7 +65,7 @@ describe("the timed step in the scheduled job", () => {
   it("runs on both kinds of run with the reviewer off and the family feature off", async () => {
     await runAt(FULL);
     await runAt(HALF);
-    expect(calls).toEqual(["removals", "tagger", "removals"]);
+    expect(calls).toEqual(["removals", "backup", "tagger", "removals"]);
   });
 
   it("runs with the reviewer on, before the reviewing", async () => {
@@ -74,14 +77,14 @@ describe("the timed step in the scheduled job", () => {
   it("still runs when the reviewing then fails", async () => {
     state.tagger = "throws";
     await expect(runAt(FULL)).rejects.toThrow("down");
-    expect(calls).toEqual(["removals", "tagger"]);
+    expect(calls).toEqual(["removals", "backup", "tagger"]);
   });
 
   it("a fault in it never stops the reviewing, and its words aren't logged", async () => {
     state.mode = "suggest";
     state.removals = "throws";
     await runAt(FULL);
-    expect(calls).toEqual(["watch", "removals", "tagger", "line", "old reviewer"]);
+    expect(calls).toEqual(["watch", "removals", "backup", "tagger", "line", "old reviewer"]);
     expect(warn).toHaveBeenCalledWith("Removals: the timed step couldn't run");
     expect(JSON.stringify([...warn.mock.calls, ...info.mock.calls])).not.toContain("Otter");
   });
@@ -92,5 +95,20 @@ describe("the timed step in the scheduled job", () => {
     state.removals = "busy";
     await runAt(HALF);
     expect(info).toHaveBeenCalledWith("Removals: counts");
+  });
+
+  // A copy can take 2 of the run's 5 minutes (backup/nightly.ts)
+  it("a run that tries the nightly copy moves the line, and leaves the slow steps to the next full run", async () => {
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "a");
+    vi.stubEnv("CLOUDFLARE_AI_TOKEN", "t");
+    state.mode = "suggest";
+    state.tried = true;
+    await runAt(FULL);
+    expect(calls).toEqual(["watch", "removals", "backup", "line"]);
+    expect(warn).toHaveBeenCalledWith("Backup: failed", { backup: "failed" });
+    calls.length = 0;
+    state.tried = false;
+    await runAt(FULL);
+    expect(calls).toEqual(["watch", "removals", "backup", "tagger", "line", "hosted", "old reviewer"]);
   });
 });

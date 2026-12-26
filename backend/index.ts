@@ -20,6 +20,7 @@ import { tagApprovedSentences } from "./tagger/queue.js";
 import { taggerSetup } from "./tagger/settings.js";
 import { readOwnerSettings } from "./models/ownerSettings.js";
 import { removalsLogLine, runRemovals } from "./controllers/timedRemovals.js";
+import { backupTick } from "./backup/nightly.js";
 
 mongoose.set("strictQuery", false);
 // Connect to mongodb via mongoose. DATABASE_NAME overrides the database in the
@@ -110,6 +111,17 @@ export const reviewer = onSchedule(
       logger.warn("Removals: the timed step couldn't run");
     }
 
+    // The nightly copy of the database (backup/nightly.ts), only with
+    // BACKUP_BUCKET set. After the removals, so what was due is already
+    // gone. A copy can take 120 seconds, so a run that tries one leaves the
+    // slow steps below (AI models) to the next full run.
+    let slowSteps = full;
+    if (full) {
+      const { tried, entry } = await backupTick(event.scheduleTime);
+      if (entry) logger[entry.level](entry.message, entry.fields);
+      slowSteps = !tried;
+    }
+
     // Then the sense tagger (tagger/queue.ts): highlights for approved
     // sentences, from two models that must agree. It runs whether or not
     // Scribbles is on, only while the owner's switch is on (Owner settings
@@ -117,7 +129,7 @@ export const reviewer = onSchedule(
     // senseHighlights feature is on (never in production), and starts no
     // new sentence after 45 seconds. Scribbles gets the rest of its 240.
     const tagger = taggerSetup();
-    if (full && tagger && (await readOwnerSettings()).senseTagger) {
+    if (slowSteps && tagger && (await readOwnerSettings()).senseTagger) {
       const { tagged, unreadable, gaveUp, stopped, detail } = await tagApprovedSentences(tagger);
       if (tagged > 0 || stopped) {
         logger.info(
@@ -154,7 +166,7 @@ export const reviewer = onSchedule(
       // What the line needs from the hosted model, within its allowance
       // (reviewer/hosted.ts): contact details hidden, worries first
       const { CLOUDFLARE_ACCOUNT_ID: accountId, CLOUDFLARE_AI_TOKEN: token } = process.env;
-      if (full && accountId && token) {
+      if (slowSteps && accountId && token) {
         // The line test's sentences on its own account, on staging only
         // (hosted.ts, lineTestAccount: the test account)
         const testAccount = lineTestAccount();
@@ -169,7 +181,7 @@ export const reviewer = onSchedule(
       }
     }
     // The old reviewer, every other run too, and only in "suggest"
-    if (!full || setup.mode !== "suggest") return;
+    if (!slowSteps || setup.mode !== "suggest") return;
     // No new review starts after 240 seconds (RUN_DEADLINE_MS), well inside
     // the 300 above
     const { reviewed, stopped } = await reviewWaitingSentences(setup, {
