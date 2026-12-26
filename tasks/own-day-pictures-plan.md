@@ -187,3 +187,9 @@ sentence in the list. The README gets these steps in pull request 1.
 - **B:** Days 1, 2, 5, 11, 17, 20, 25, 26, 32, 34.
 - **Try again:** Day 8 (like the original), Day 13 (running, the train taking off), Day 22 (fix the road), Day 24 (like the original), Day 28 (like the original).
 
+
+New tries for those five are at the top of the review page (`d08r` and so on in
+`tasks/day-pictures/ideas/`). In `prompts.json` they are: d08A-r62, d08B-r62,
+d13A-r61, d13B-r71b, d22A-r62, d22B-r62, d24A-r71a, d24B-r71a, d28A-r61, d28B:
+d28A-r62. When building Day 13, crop it so the runner's head shows in the
+tablet strip.

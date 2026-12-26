@@ -1437,5 +1437,173 @@
 "seed": 52,
 "v": 1,
 "prompt": "photograph of a broken bicycle lock and a crumpled sheet of paper lying on a gray sidewalk, nothing else, close up, realistic, natural detail"
+},
+{
+"name": "d08A-r61",
+"seed": 61,
+"prompt": "photograph of a bored ten year old boy asleep with his head down on his school desk, cheek on his folded arms, a cup of colored pencils and notebooks beside him, other kids blurred in the background, bright classroom, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d08A-r62",
+"seed": 62,
+"prompt": "photograph of a bored ten year old boy asleep with his head down on his school desk, cheek on his folded arms, a cup of colored pencils and notebooks beside him, other kids blurred in the background, bright classroom, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d08B-r61",
+"seed": 63,
+"prompt": "photograph of a ten year old girl in a school shirt slumped over her classroom desk, face resting on an open notebook, eyes closed, pencils beside her, classmates blurred behind, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d08B-r62",
+"seed": 64,
+"prompt": "photograph of a ten year old girl in a school shirt slumped over her classroom desk, face resting on an open notebook, eyes closed, pencils beside her, classmates blurred behind, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d13A-r61",
+"seed": 65,
+"prompt": "photograph of a man in a dark blue suit running fast along a station platform, side view, one arm reaching out, briefcase in hand, a red train pulling away beside him, motion blur, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d13A-r62",
+"seed": 66,
+"prompt": "photograph of a man in a dark blue suit running fast along a station platform, side view, one arm reaching out, briefcase in hand, a red train pulling away beside him, motion blur, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d13B-r61",
+"seed": 67,
+"prompt": "photograph of a businessman sprinting on a train platform seen from behind, coat flying, a green train leaving the station ahead of him, motion blur, morning light, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d13B-r62",
+"seed": 68,
+"prompt": "photograph of a businessman sprinting on a train platform seen from behind, coat flying, a green train leaving the station ahead of him, motion blur, morning light, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24A-r61",
+"seed": 69,
+"prompt": "photograph of a teenage boy in a gray sweatshirt sitting on a leafy park path holding his knee with both hands, pained face, a bicycle lying on the ground beside him, autumn, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24A-r62",
+"seed": 70,
+"prompt": "photograph of a teenage boy in a gray sweatshirt sitting on a leafy park path holding his knee with both hands, pained face, a bicycle lying on the ground beside him, autumn, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24B-r61",
+"seed": 71,
+"prompt": "photograph of a woman in jogging clothes with long pants sitting on a forest trail holding her shin with both hands, wincing, a mountain bike fallen next to her, autumn leaves, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24B-r62",
+"seed": 72,
+"prompt": "photograph of a woman in jogging clothes with long pants sitting on a forest trail holding her shin with both hands, wincing, a mountain bike fallen next to her, autumn leaves, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d22A-r61",
+"seed": 73,
+"prompt": "photograph of a wooden pier with a railing and old street lamps disappearing into thick white fog, empty, calm lake, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d22A-r62",
+"seed": 74,
+"prompt": "photograph of a wooden pier with a railing and old street lamps disappearing into thick white fog, empty, calm lake, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d22B-r61",
+"seed": 75,
+"prompt": "photograph of a straight country road with a white line down the middle and wooden fence posts vanishing into very thick fog, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d22B-r62",
+"seed": 76,
+"prompt": "photograph of a straight country road with a white line down the middle and wooden fence posts vanishing into very thick fog, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d28A-r61",
+"seed": 77,
+"prompt": "photograph of a flooded village street, brown water up to the windows of stone houses, a car half under water, gray sky, nobody around, seen from above, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d28A-r62",
+"seed": 78,
+"prompt": "photograph of a flooded village street, brown water up to the windows of stone houses, a car half under water, gray sky, nobody around, seen from above, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d28B-r61",
+"seed": 79,
+"prompt": "photograph of a flooded small town street with muddy brown water halfway up the front doors of wooden houses, street signs without words, bare trees, overcast, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d28B-r62",
+"seed": 80,
+"prompt": "photograph of a flooded small town street with muddy brown water halfway up the front doors of wooden houses, street signs without words, bare trees, overcast, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d13B-r71a",
+"seed": 71,
+"prompt": "photograph of a woman in a beige coat running fast along a train station platform with a suitcase, side view, a blue train leaving behind her, motion blur, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d13B-r71b",
+"seed": 81,
+"prompt": "photograph of a young man with a backpack running on a train platform chasing a departing yellow train, side view, motion blur, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24A-r71a",
+"seed": 71,
+"prompt": "photograph of a man crying out in pain, eyes squeezed shut, clutching his knee with both hands, sitting on autumn leaves, a fallen bicycle beside him, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24A-r72a",
+"seed": 72,
+"prompt": "photograph of a man crying out in pain, eyes squeezed shut, clutching his knee with both hands, sitting on autumn leaves, a fallen bicycle beside him, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24A-r71b",
+"seed": 81,
+"prompt": "photograph of a teenage boy grimacing in pain, teeth clenched, hugging his bent knee, sitting on a leafy path, bike lying next to him, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24A-r72b",
+"seed": 82,
+"prompt": "photograph of a teenage boy grimacing in pain, teeth clenched, hugging his bent knee, sitting on a leafy path, bike lying next to him, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24B-r71a",
+"seed": 71,
+"prompt": "photograph of close up of a person's hands holding their sore knee in long pants, sitting on autumn leaves, a fallen bicycle blurred behind, realistic, natural detail",
+"v": 1
+},
+{
+"name": "d24B-r72a",
+"seed": 72,
+"prompt": "photograph of close up of a person's hands holding their sore knee in long pants, sitting on autumn leaves, a fallen bicycle blurred behind, realistic, natural detail",
+"v": 1
 }
 ]
