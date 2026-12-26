@@ -9,8 +9,8 @@ import { renderWithApp } from "../test/testUtils";
 import type { OwnSentence, TellSentence } from "../api/types";
 
 // The way back in for a Google student whose sentence was refused because
-// someone else signed in since, in another tab (one browser, one login). The
-// whole app: the real page, pop-up and 401 rule, a pretend server that keeps
+// someone else signed in since, in another tab (one browser, one login), or
+// because their hour ran out. The whole app: the real page, pop-up and 401 rule, a pretend server that keeps
 // who is signed in, and a pretend Google button.
 
 beforeAll(() => Promise.all([import("./Write"), import("./Login")]));
@@ -44,7 +44,7 @@ afterEach(() => {
 // Ada's Write page, with `now` the one signed in on the server
 // (`hold`: a refusal waits for it)
 const open = ({ route = "/write", now = ada, hold }: { route?: string; now?: typeof ada; hold?: Promise<void> } = {}) => {
-  const server = { now, lists: { [ada.id]: [adas], [ben.id]: [] } as Record<string, OwnSentence[]> };
+  const server = { now: now as typeof ada | null, lists: { [ada.id]: [adas], [ben.id]: [] } as Record<string, OwnSentence[]>, full: { yes: false } };
   const saves: { from?: string; title: string; show: string; method?: string }[] = [];
   const down = { yes: false }; // the server can't be reached
   const wrong = { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
@@ -58,6 +58,11 @@ const open = ({ route = "/write", now = ada, hold }: { route?: string; now?: typ
       features: { senseHighlights: false, senseCoach: false, classCodes: false },
     },
     respond: (config: InternalAxiosRequestConfig) => {
+      // (Nobody is signed in: the hour is up)
+      if (server.now === null && !config.url?.startsWith("/auth")) {
+        const ranOut = { status: 401, data: { message: "Unauthorized" } };
+        return hold ? hold.then(() => ranOut) : ranOut;
+      }
       if (config.url === "/Login") return { status: 200, data: { ...server.now, loginAge: 1 } };
       if (config.url === "/auth") {
         // Google's token names who signed in
@@ -66,11 +71,15 @@ const open = ({ route = "/write", now = ada, hold }: { route?: string; now?: typ
       }
       if (config.url !== "/MyPage") return { status: 200, data: {} };
       if (config.method === "get") {
-        return config.headers.get("X-Page-Of") === server.now.id ? { status: 200, data: server.lists[server.now.id] } : wrong;
+        return config.headers.get("X-Page-Of") === server.now!.id ? { status: 200, data: server.lists[server.now!.id] } : wrong;
       }
       if (down.yes) return "offline";
       const body = JSON.parse(String(config.data));
-      if (body.from !== server.now.id) return hold ? hold.then(() => wrong) : wrong;
+      if (server.full.yes) {
+        server.now = null; // the hour runs out right after this answer
+        return 409;
+      }
+      if (body.from !== server.now!.id) return hold ? hold.then(() => wrong) : wrong;
       saves.push({ ...body, method: config.method });
       return { status: 201, data: { ...adas, _id: "new", title: body.title, show: body.show } };
     },
@@ -231,5 +240,98 @@ describe("a sentence refused because someone else signed in", () => {
     expect(screen.queryByText(/You're signed in!/)).not.toBeInTheDocument();
     expect(await box()).toHaveValue(WORDS);
     expect(view.saves).toEqual([]);
+  });
+});
+
+describe("a sentence refused because the hour ran out", () => {
+  const ranOut = async (view: ReturnType<typeof open>) => {
+    await userEvent.clear(await box());
+    await userEvent.type(await box(), WORDS);
+    view.server.now = null;
+    await userEvent.click(ask()!);
+    await screen.findByText("It's time to sign in again.");
+  };
+
+  it("keeps the words and the page, and has one button: Sign in", async () => {
+    const view = open();
+    await ranOut(view);
+
+    expect(await box()).toHaveValue(WORDS);
+    expect(ask()).not.toBeInTheDocument();
+    expect(signInHere()).toHaveFocus();
+    expect(signInHere()).toHaveAccessibleDescription(
+      "It's time to sign in again. Your words are safe. Keep this page open and sign in. Then you can send them."
+    );
+    expect(screen.queryByText(/Someone else/)).not.toBeInTheDocument();
+    expect(view.store.getState().user.id).toBe(ada.id);
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain("tin roof");
+  });
+
+  it.each([
+    ["a new sentence", "/write", { method: "post", title: "day2" }],
+    ["an edit", "/write/a1", { method: "patch", title: "day1" }],
+  ])("sends %s once the student is back", async (_, route, sent) => {
+    const view = open({ route });
+    await ranOut(view);
+    await userEvent.keyboard("{Enter}");
+    await googleSignsIn("ada");
+
+    await waitFor(() => expect(ask()).toHaveFocus());
+    expect(await box()).toHaveValue(WORDS);
+    expect(view.saves).toEqual([]);
+    await userEvent.click(ask()!);
+    expect(await screen.findByRole("heading", { name: "Scribbles is checking!" })).toBeInTheDocument();
+    expect(view.saves).toEqual([expect.objectContaining({ ...sent, from: ada.id, show: WORDS })]);
+  });
+
+  it("does the same when it runs out as the page asks what was already sent", async () => {
+    const view = open();
+    view.server.full.yes = true;
+    await userEvent.type(await box(), WORDS);
+    await userEvent.click(ask()!);
+
+    expect(await screen.findByText("It's time to sign in again.")).toBeInTheDocument();
+    expect(await box()).toHaveValue(WORDS);
+    expect(view.store.getState().user.id).toBe(ada.id);
+  });
+
+  it("tells a screen reader why, when the student is typing", async () => {
+    let answer!: () => void;
+    const view = open({ hold: new Promise((resolve) => (answer = resolve)) });
+    await userEvent.type(await box(), WORDS);
+    view.server.now = null;
+    await userEvent.click(ask()!);
+    await userEvent.type(await box(), " Then");
+    answer();
+    await screen.findByText("It's time to sign in again.");
+
+    expect(await box()).toHaveFocus();
+    expect(document.getElementById("show-said")).toHaveTextContent(
+      "Your sentence wasn't sent. It's time to sign in again."
+    );
+  });
+
+  it("never shows the words to someone else who signs in there", async () => {
+    const view = open();
+    await ranOut(view);
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ben");
+
+    await waitFor(() => expect(view.store.getState().user.id).toBe(ben.id));
+    expect(await box()).toHaveValue("");
+    expect(document.body.innerHTML).not.toContain("tin roof");
+  });
+
+  it("says who is here if someone else has signed in by the next press", async () => {
+    const view = open();
+    await ranOut(view);
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ada");
+    view.server.now = ben;
+    await userEvent.click(ask()!);
+
+    expect(await screen.findByText("Someone else is using Show ME here now.")).toBeInTheDocument();
+    expect(screen.queryByText("It's time to sign in again.")).not.toBeInTheDocument();
+    expect(await box()).toHaveValue(WORDS);
   });
 });

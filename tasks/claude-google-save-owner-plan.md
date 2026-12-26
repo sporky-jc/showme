@@ -73,19 +73,21 @@ their own. Nothing has to be loaded again before a send.
   sign them out of the page. It gives the same `sign-in-needed`, also when they
   were logged out on another device. So does the list loaded again after a 409. Any
   other request's 401 still signs them out.
+- The words: "It's time to sign in again." / "Your words are safe. Keep this page open
+  and sign in. Then you can send them." The way back in is pull request 2's.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
 | A save with the right student signed in works as before, new and edited | `Write.test.tsx`; QA Wolf's staging run | |
-| Everything a kid's page does when a save is refused | The kid tests in `Write.test.tsx` and `interceptors.test.ts`, unedited | |
-| A 401 on anything but a save signs the person out | `interceptors.test.ts` | |
+| Everything a kid's page does when a save is refused | The kid tests in `Write.test.tsx` and `interceptors.test.ts`, unedited | PR 2 and 3: yes |
+| A 401 on anything but a save signs the person out | `interceptors.test.ts` | PR 3: yes, those tests unedited |
 | A grown-up who writes, and a paused family's kid, get the same answers as today for their own saves | The writer tests there today | |
 | A page opened before this change can still save, and load its list (it doesn't say who) | `mypage.test.ts`, the tests there today | PR 1: yes, for its list |
 | Today, Write and My sentences open as fast as before (the early request is still used) | The early request tests; one list request per page | PR 1: yes, one list request in a real browser |
-| One student's words are never shown to the next | New test: someone else signs in on that page | |
-| Nothing a Google student typed is stored in the browser | The diff; a test that storage stays empty | |
+| One student's words are never shown to the next | New test: someone else signs in on that page | PR 2 and 3: yes, a test for each |
+| Nothing a Google student typed is stored in the browser | The diff; a test that storage stays empty | PR 2 and 3: yes, a test for each |
 | Names QA Wolf uses on Write | The diff | |
 
 One test there today says a Google student's save doesn't say who it is from. It

@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { configureStore } from "@reduxjs/toolkit";
 import reducers from "../reducers";
 import { API } from "../api";
+import { setupInterceptors } from "../api/interceptors";
 import type { OwnSentence } from "../api/types";
 import { fakeNetwork } from "../test/testUtils";
 import type { Outcome, Respond } from "../test/testUtils";
@@ -140,7 +141,9 @@ describe("a late save", () => {
       if (config.method === "post") return 409;
       return { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
     });
-    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "sign-in-needed" });
+    const rule = setupInterceptors(store);
+    onTestFinished(() => API.interceptors.response.eject(rule));
+    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "sign-in-needed", why: "other" });
     expect(asked).toEqual(["post /MyPage", "get /MyPage ada-1"]);
     expect(store.getState().user).toEqual(ada);
   });

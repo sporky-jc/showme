@@ -15,10 +15,13 @@ export const kidSaveProblemOf = (error: unknown): KidSaveProblem | undefined =>
   (error as { kidSave?: KidSaveProblem } | null)?.kidSave;
 
 // A save that isn't a kid's (a Google student's or a teacher's), marked as it
-// is sent (api/index.ts). Refused because someone else is signed in now, the
-// Write page keeps the words and asks its student to sign in again.
+// is sent (api/index.ts), and the list asked for after one. Refused because
+// nobody is signed in now ("hour": the hour is up, or they were logged out on
+// another device) or someone else is ("other"), nobody is signed out of the
+// page: Write keeps the words and asks its student to sign in again.
+export type SignInWhy = "hour" | "other";
 const notKid = (config: InternalAxiosRequestConfig | undefined) => (config as { notKid?: true } | undefined)?.notKid === true;
-export const signInNeeded = (error: unknown): boolean => (error as { signIn?: true } | null)?.signIn === true;
+export const signInNeeded = (error: unknown): SignInWhy | undefined => (error as { signIn?: SignInWhy } | null)?.signIn;
 
 // A kid's save, and who it is from: a POST or PATCH /MyPage whose body says
 // `from` and isn't marked as someone else's
@@ -37,7 +40,7 @@ const kidOf = (config: InternalAxiosRequestConfig | undefined): string | undefin
 // The 401 rule. Every response from the backend passes through here before the
 // rest of the app sees it. A 401 means "I don't know who you are": the login
 // expired, was logged out on another device, or was never there. So forget the
-// user everywhere with one LOGOUT action.
+// user everywhere with one LOGOUT action (but see `notKid` above).
 // The login requests themselves are skipped: a rejected login just means "try
 // again" (wrong secret words mustn't sign a kid out of the page they are on).
 //
@@ -118,9 +121,11 @@ export const setupInterceptors = (
         return Promise.reject(Object.assign(error, { kidSave: problem }));
       }
 
-      const refused = error.response?.data;
-      if (notKid(config) && status === 403 && (refused?.wrongWriter === true || refused?.otherWriter === true)) {
-        return Promise.reject(Object.assign(error, { signIn: true }));
+      if (notKid(config)) {
+        const refused = error.response?.data;
+        const other = status === 403 && (refused?.wrongWriter === true || refused?.otherWriter === true);
+        const signIn: SignInWhy | undefined = status === 401 ? "hour" : other ? "other" : undefined;
+        if (signIn) return Promise.reject(Object.assign(error, { signIn }));
       }
 
       // (Google's, and a kid's code, tap or secret words: all under /auth)

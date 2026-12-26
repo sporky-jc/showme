@@ -31,7 +31,7 @@ describe("a Google student's save when someone else is signed in", () => {
 
     const refused = await api.post("/MyPage", save, marked).catch((error: unknown) => error);
 
-    expect(signInNeeded(refused)).toBe(true);
+    expect(signInNeeded(refused)).toBe("other");
     expect(kidSaveProblemOf(refused)).toBeUndefined();
     expect(asked).toEqual(["/MyPage"]);
     expect(store.dispatch).not.toHaveBeenCalled();
@@ -40,13 +40,29 @@ describe("a Google student's save when someone else is signed in", () => {
   it("says nothing of the sort for another refusal", async () => {
     const { api } = setup(() => ({ status: 403, data: { message: "Grown-ups can't save a sentence." } }));
     const refused = await api.patch("/MyPage", save, marked).catch((error: unknown) => error);
-    expect(signInNeeded(refused)).toBe(false);
+    expect(signInNeeded(refused)).toBeUndefined();
+  });
+
+  // The hour is up, or they were logged out on another device: their words
+  // are on the page, so they aren't signed out of it
+  it.each([
+    ["a save", "post", { message: "Unauthorized" }],
+    ["a save, logged out on another device", "patch", { message: "Unauthorized", ended: true }],
+    ["the list asked for after a save", "get", { message: "Unauthorized" }],
+  ])("says to sign in when nobody is signed in now (%s)", async (_, method, data) => {
+    const { api, store } = setup(() => ({ status: 401, data }));
+    const refused = await api
+      .request({ url: "/MyPage", method, data: method === "get" ? undefined : save, ...marked })
+      .catch((error: unknown) => error);
+    expect(signInNeeded(refused)).toBe("hour");
+    expect(kidSaveProblemOf(refused)).toBeUndefined();
+    expect(store.dispatch).not.toHaveBeenCalled();
   });
 
   it("isn't told to a kid's page", async () => {
     const { api } = setup(() => ({ status: 403, data: { message: "no", otherWriter: true } }));
     const refused = await api.post("/MyPage", save).catch((error: unknown) => error);
-    expect(signInNeeded(refused)).toBe(false);
+    expect(signInNeeded(refused)).toBeUndefined();
     expect(kidSaveProblemOf(refused)).toBeUndefined();
   });
 });
