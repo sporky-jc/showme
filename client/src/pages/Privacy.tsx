@@ -170,8 +170,9 @@ const PARTS: Part[] = [
         </li>
         <li>
           Words your kid typed and hasn&apos;t sent yet. For a student who signs in with Google, they are kept for that
-          tab, not for good. They go when they are sent, or when the student logs out in that tab. Closing the tab
-          clears them too, unless the browser opens it again.
+          tab, not for good. They go when they are sent, or when the student presses Log out in that tab. If the hour runs
+          out first, they stay until someone else signs in there. Closing the tab clears them too, unless the browser
+          opens it again.
         </li>
         <li>
           Who is signed in, until Log out. For a student who signs in with Google, that&apos;s their first name and the
@@ -238,7 +239,7 @@ const PARTS: Part[] = [
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 25, 2026.</p>,
+    body: <p>This page was last changed on December 26, 2026.</p>,
   },
 ];
 

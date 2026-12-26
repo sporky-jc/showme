@@ -168,7 +168,8 @@ Sessions stay one hour for everyone, as today. What makes it easy is the
   - What a kid has typed and not yet saved is kept on the device until a
     save succeeds, so it survives a closed page or a sign-in that was
     ended on purpose ("New secret", pause). That kid reads: "Ask your
-    grown-up to get you back in. Your words are safe here."
+    grown-up to get you back in. Your words are safe here." (An edit left
+    with an empty box opens on the saved sentence again.)
   - Every save says which kid it is from, and the server refuses one that
     doesn't match who is signed in. So with two kids in two tabs, one
     kid's sentence can never land in the other's notebook.

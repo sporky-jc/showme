@@ -428,6 +428,32 @@ describe("words typed and not sent", () => {
     expect(kept()).toBe(false);
   });
 
+  it("stay when someone says I'm not Ben: only Ben's own go", async () => {
+    const view = await typed();
+    view.server.now = ben;
+    await act(async () => {
+      await view.store.dispatch(fetchUser());
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "I'm not Ben" }));
+
+    await waitFor(() => expect(view.store.getState().user).toEqual({}));
+    expect(kept()).toBe(true);
+  });
+
+  it("don't stop a log out where the browser keeps nothing", async () => {
+    const blocked = vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    try {
+      const view = open();
+      await userEvent.type(await box(), WORDS);
+      await logOut();
+      await waitFor(() => expect(view.store.getState().user).toEqual({}));
+    } finally {
+      blocked.mockRestore();
+    }
+  });
+
   // Never asked "Are you ...?", so nothing else would say they are here
   it("go when the server says a teacher is signed in", async () => {
     const view = await typed();

@@ -57,8 +57,9 @@ in again: the box is empty.
 - `pages/Privacy.tsx`, "On your device": the line "Words your kid typed and
   hasn't sent yet." gets: "For a student who signs in with Google, they are
   kept for that tab, not for good. They go when they are sent, or when the
-  student logs out in that tab. Closing the tab clears them too, unless the
-  browser opens it again."
+  student presses Log out in that tab. If the hour runs out first, they stay
+  until someone else signs in there. Closing the tab clears them too, unless
+  the browser opens it again."
 - Tests first: the three rows above for a Google student (new sentence and
   edit), never in `localStorage`, gone after a save, a log out, "I'm not Mia"
   and someone else let in, back after a 401 and the same student's sign-in,
@@ -74,14 +75,14 @@ in again: the box is empty.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| "Are you Mia?" still asks after Back, and none of her words are on the page before "I'm Mia" | `AreYou.test.tsx`; a new test with kept words | |
-| Another student never sees them | a new test; `WriteSignIn.test.tsx` | |
-| Kids' words: same keys, same places, kept through "Let someone else write", gone after "Forget me" | the kids' tests in `Write.test.tsx` and `NavbarComp.test.tsx`, unchanged | |
-| A refused save (hour up, or someone else signed in) keeps the words in the box and sends them after signing in | `WriteSignIn.test.tsx`, unchanged but for the two lines above | |
-| Words that may tell of harm get the calm page when they come back | a new test (the kid's one, for a Google student) | |
-| A failed log out keeps the words | a new test | |
-| Names QA Wolf uses (headings, buttons, labels) | the diff; QA Wolf on the PR | |
-| A browser that blocks storage still lets you write and send | a new test | |
+| "Are you Mia?" still asks after Back, and none of her words are on the page before "I'm Mia" | `AreYou.test.tsx`; a new test with kept words | Yes: new `AreYou.test.tsx` test; a real browser (Back with a fresh load; the kept page only in tests) |
+| Another student never sees them | a new test; `WriteSignIn.test.tsx` | Yes: tests for a sign-in, "I'm Ben" and a fresh page as another student |
+| Kids' words: same keys, same places, kept through "Let someone else write", gone after "Forget me" | the kids' tests in `Write.test.tsx` and `NavbarComp.test.tsx`, unchanged | Yes: no kid test edited; the kids' keys are the same |
+| A refused save (hour up, or someone else signed in) keeps the words in the box and sends them after signing in | `WriteSignIn.test.tsx`, unchanged but for the two lines above | Yes: only the two planned lines changed |
+| Words that may tell of harm get the calm page when they come back | a new test (the kid's one, for a Google student) | Yes: new test |
+| A failed log out keeps the words | a new test | Yes: new test |
+| Names QA Wolf uses (headings, buttons, labels) | the diff; QA Wolf on the PR | Diff: yes. QA Wolf: on the PR |
+| A browser that blocks storage still lets you write and send | a new test | Yes: new tests (write, send, log out) |
 
 ## Tools
 
@@ -117,11 +118,15 @@ Defaults. Security: the `security-auditor` agent (not a CLAUDE.md scan path).
 - Mia's hour ends and a teacher or a grown-up signs in in another tab: once
   the server names them to Mia's tab, her kept words go. (Only on the
   server's answer, never on who the browser remembered. It gets a test.)
+- If Ben signed in in another tab under a minute ago and Mia's tab loads
+  again, Ben is let in unasked, as today, and her words go.
 
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | C (high) | 0 / 5 / 0 | All taken: a teacher found by "Delete my account"; tests for "I'm not Ben" and a log out with storage blocked; the family spec; this file |
+| 1 | Security | 0 / 2 / 0 | Both taken: the Privacy line says what happens when the hour runs out; the same teacher case |
 | 2 | A (fixes) | 0 / 2 / 0 | All 9 fixed. Both nits taken: the teacher case under Accepted, with a test; Write left open |
 | 1 | A | 4 / 4 / 1 | All taken: the true cost in choice 1; an emptied edit shows the saved sentence (kids too, the older one); the three tests that change on purpose; a Privacy line that is true with two tabs; teachers and grown-ups; B's cost; "I'm not Mia"; a 401 on Log out |
 
