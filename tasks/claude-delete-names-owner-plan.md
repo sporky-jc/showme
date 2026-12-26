@@ -90,4 +90,4 @@ Defaults, and a low "scan changes" (`backend/controllers` and `backend/middlewar
 
 ## The owner's OKs
 
-- Plan:
+- Plan: OK, Dec 25, in chat ("Plan OK, build it").

@@ -108,8 +108,9 @@ export const numberSignIn = (number: string, code?: string) =>
 export const fetchUser = () => API.get<UserInfo>("/Login");
 
 // Whose page is asking: if someone else has signed in since, in another tab,
-// the server refuses (403 `wrongWriter`) rather than send their sentences
-const pageOf = (student: string) => (student ? { headers: { "X-Page-Of": student } } : undefined);
+// the server refuses (403 `wrongWriter`) rather than send their sentences or
+// change their account
+const pageOf = (person: string) => (person ? { headers: { "X-Page-Of": person } } : undefined);
 // The mark on a save that isn't a kid's, and on the list asked for after one
 // (see the 401 rule in interceptors.ts)
 const NOT_KID = { notKid: true } as object;
@@ -264,15 +265,16 @@ export const setKidPrivate = (kidId: string, keepPrivate: boolean) =>
 export const forgetKidDevices = (kidId: string) => API.delete<Family>(`/Family/kids/${kidId}/devices`);
 // "Remove" a kid and "Delete my account": each press sets a date 7 days on,
 // and "Keep" takes it off again. (The server only takes these with a JSON
-// body, so each sends an empty one.)
+// body, so each sends an empty one.) The account's two say whose page the
+// press is from.
 export const removeKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/remove`, {});
 export const keepKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/keep`, {});
-export const deleteMyAccount = () => API.post<Family[]>("/Family/delete", {});
-export const keepMyAccount = () => API.post<Family[]>("/Family/keep", {});
+export const deleteMyAccount = (person: string) => API.post<Family[]>("/Family/delete", {}, pageOf(person));
+export const keepMyAccount = (person: string) => API.post<Family[]>("/Family/keep", {}, pageOf(person));
 // The same two for a student who signs in with Google: only ever their own
 // account, and the answer is the student as they are now
-export const deleteStudentAccount = () => API.post<User>("/MyAccount/delete", {});
-export const keepStudentAccount = () => API.post<User>("/MyAccount/keep", {});
+export const deleteStudentAccount = (student: string) => API.post<User>("/MyAccount/delete", {}, pageOf(student));
+export const keepStudentAccount = (student: string) => API.post<User>("/MyAccount/keep", {}, pageOf(student));
 // "Get a number for your kid": one number at a time for the family, shown
 // only in this answer
 export const makeNumber = (familyId: string, body: NumberRequestBody) =>

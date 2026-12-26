@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { InternalAxiosRequestConfig } from "axios";
 import MyKids from "./MyKids";
+import { API } from "../api";
+import { setupInterceptors } from "../api/interceptors";
 import { renderWithApp } from "../test/testUtils";
 import type { Outcome } from "../test/testUtils";
 
@@ -15,6 +17,8 @@ const otter: Kid = { id: "kid-1", name: "Brave Otter", devices: 0, private: fals
 const fox: Kid = { id: "kid-2", name: "Quiet Fox", devices: 2, private: false, canRename: false };
 const family = (kids: Kid[] = [otter], code = "BCDF2345") => ({ _id: "f1", code, kids });
 
+const parent = { id: "g-parent", firstName: "Ana", role: "grownUp" as const };
+
 const renderKids = (
   respond: (config: InternalAxiosRequestConfig) => Outcome | undefined = () => undefined,
   families: Outcome = { status: 200, data: [family()] },
@@ -22,6 +26,7 @@ const renderKids = (
 ) => {
   const requests: InternalAxiosRequestConfig[] = [];
   const { store } = renderWithApp(<MyKids />, {
+    state: { user: parent },
     ...state,
     respond: (config) => {
       requests.push(config);
@@ -342,7 +347,7 @@ describe("My kids", () => {
 
   it("asks again when someone signs in on the page", async () => {
     let signedIn = false;
-    const { store } = renderKids((config) => (config.url === "/Family" && !signedIn ? 401 : undefined));
+    const { store } = renderKids((config) => (config.url === "/Family" && !signedIn ? 401 : undefined), undefined, { state: { user: {} } });
     expect(await screen.findByText(/My kids is for grown-ups who have signed up/)).toBeInTheDocument();
 
     signedIn = true;
@@ -743,6 +748,34 @@ describe("My kids", () => {
       expect(screen.queryByText(/will be deleted on/)).not.toBeInTheDocument();
       expect(said()).toContain("Your account will not be deleted.");
       expect(requests.filter((r) => r.method === "post").map((r) => [r.url, r.data])).toEqual([["/Family/keep", "{}"]]);
+    });
+
+    // Two tabs of one browser share one login
+    it.each(["delete", "keep"])("%s says whose page it is from, and a refusal is said and signs nobody out", async (press) => {
+      const { requests, store } = renderKids(
+        (config) =>
+          config.url === `/Family/${press}`
+            ? { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } }
+            : undefined,
+        { status: 200, data: [press === "delete" ? family() : { ...family(), deleteAt: DAY }] }
+      );
+      const rule = setupInterceptors(store);
+      await card("Brave Otter");
+      if (press === "delete") fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+      fireEvent.click(screen.getByRole("button", { name: press === "delete" ? "Yes, delete it" : "Keep my account" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Someone else is signed in here now.");
+      const presses = requests.filter((r) => r.method === "post");
+      expect(presses.map((r) => [r.url, r.headers.get("X-Page-Of")])).toEqual([[`/Family/${press}`, "g-parent"]]);
+      expect(store.getState().user).toEqual(parent);
+      API.interceptors.response.eject(rule);
+    });
+
+    it("isn't offered while the page doesn't know who is signed in", async () => {
+      renderKids(undefined, undefined, { state: { user: {} } });
+      await card("Brave Otter");
+
+      expect(screen.queryByRole("region", { name: "Leaving Show ME" })).not.toBeInTheDocument();
     });
 
     it("says so when a press fails, where the button is", async () => {

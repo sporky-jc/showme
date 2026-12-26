@@ -76,16 +76,9 @@ export const getTellSentences = (req: Request, res: Response) => {
   answer(res, 200, TellSentences, tellList);
 };
 
-// The page says whose it is (X-Page-Of, a header, so it stays out of the
-// address and the logs). Two tabs of one browser share one login, so the
-// student on the page may not be the one signed in: then they get nobody
-// else's sentences. An older page doesn't say, and is answered as before.
+// (Only for a page of the signed-in student's own: middlewares/pageOf.ts)
 export const getUserSentences = async (req: Request, res: Response) => {
   try {
-    const pageOf = req.get("X-Page-Of");
-    if (pageOf && pageOf !== req.userId) {
-      return res.status(403).json({ message: WRONG_WRITER, wrongWriter: true });
-    }
     const userSentences = await Sentence.find({ GID: req.userId });
 
     answer(res, 200, OwnSentences.transform((list) => list.map(withNamedTip)), userSentences);
