@@ -237,6 +237,8 @@ describe("Pick a frame", () => {
     // The list the server sends now is the next student's own, still empty
     mine.length = 0;
     act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-bo", firstName: "Bo", lastName: "Diaz" } }));
+    // Not even for a moment, while the new list is on its way
+    expect(screen.queryByText(/Rain drummed/)).not.toBeInTheDocument();
 
     expect(await screen.findByText(/no frame to pick for this sentence/)).toBeInTheDocument();
     expect(screen.queryByText(/Rain drummed/)).not.toBeInTheDocument();

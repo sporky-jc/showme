@@ -59,6 +59,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A: the plan (fresh agent) | No important. 4 nits: the keyboard test didn't start on a frame page, the someone-else test should run the real order, testers' sign-in not named, letter case untested. 1 older: a server lost right after sign-in | Nits all taken. The older one is under "Left out" |
+| 1 | C: the code (fresh agent, medium) | Approved. 1 nit: the someone-else test only looked at the last screen. 1 older: a signed-in parent who opens a frame address reads "no frame to pick" instead of going to My kids | Nit fixed. The older one is left as it is |
 
 ## The owner's OKs
 
