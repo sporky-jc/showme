@@ -28,14 +28,26 @@ const holdRemovals = async (db: mongo.Db, now: Date) => {
 // `open` opens the copy from its start: it's read twice, first to check all
 // of it before anything is written
 export const restoreCopy = async (db: mongo.Db, open: () => Readable, now = new Date()): Promise<Restored> => {
-  if ((await db.listCollections({}, { nameOnly: true }).toArray()).length > 0) {
-    throw new Error("This database isn't empty. A copy only goes into an empty one: nothing was changed.");
-  }
+  const mustBeEmpty = async () => {
+    if ((await db.listCollections({}, { nameOnly: true }).toArray()).length > 0) {
+      throw new Error("This database isn't empty. A copy only goes into an empty one: nothing was changed.");
+    }
+  };
+  await mustBeEmpty();
   await readCopy(open());
+  // (Reading it through takes a while)
+  await mustBeEmpty();
 
   let waiting: { name: string; docs: mongo.Document[]; size: number } = { name: "", docs: [], size: 0 };
   const flush = async () => {
-    if (waiting.docs.length) await db.collection(waiting.name).insertMany(waiting.docs);
+    if (waiting.docs.length) {
+      try {
+        await db.collection(waiting.name).insertMany(waiting.docs);
+      } catch {
+        // (The database's own error can quote a document)
+        throw new Error(`Couldn't write to "${waiting.name}". Don't use this database.`);
+      }
+    }
     waiting = { name: "", docs: [], size: 0 };
   };
   const list = await readCopy(open(), {

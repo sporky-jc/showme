@@ -24,7 +24,7 @@ describe("the nightly copy", () => {
   it("does nothing at all without a bucket", async () => {
     vi.stubEnv("BACKUP_BUCKET", "");
     const store = vi.fn();
-    expect(await backupTick(at("10:00"), { store })).toEqual({ tried: false });
+    expect(await backupTick(at("10:00"), { store })).toEqual({ long: false });
     expect(store).not.toHaveBeenCalled();
   });
 
@@ -32,9 +32,9 @@ describe("the nightly copy", () => {
     const memory = memoryStore(() => new Date(at("10:00")));
     const store = async () => memory.store;
     const first = await backupTick("2026-12-26T09:59:58Z", { store });
-    expect(first).toMatchObject({ tried: true, entry: { level: "info", message: "Backup: ok", fields: { backup: "ok", copies: 1, newestHoursOld: 0, databaseFull: false } } });
-    expect(await backupTick(at("10:40"), { store })).toEqual({ tried: false });
-    expect(await backupTick(at("11:00"), { store })).toMatchObject({ tried: false, entry: { fields: { backup: "ok" } } });
+    expect(first).toMatchObject({ long: true, entry: { level: "info", message: "Backup: ok", fields: { backup: "ok", copies: 1, newestHoursOld: 0, oneMoment: false, databaseFull: false } } });
+    expect(await backupTick(at("10:40"), { store })).toEqual({ long: false });
+    expect(await backupTick(at("11:00"), { store })).toMatchObject({ long: false, entry: { fields: { backup: "ok" } } });
     expect(memory.files.size).toBe(1);
   });
 
@@ -47,7 +47,7 @@ describe("the nightly copy", () => {
     const tries = [];
     for (let minute = 0; minute < 24 * 60; minute += 10) {
       const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-      if ((await backupTick(at(time), { store: async () => memory.store })).tried) tries.push(time);
+      if ((await backupTick(at(time), { store: async () => memory.store })).long) tries.push(time);
     }
     expect(tries).toEqual(["10:00", "10:40", "11:20"]);
   });
@@ -56,7 +56,7 @@ describe("the nightly copy", () => {
     const memory = memoryStore();
     const tick = (time: string) => backupTick(at(time), { store: async () => memory.store });
     expect(await tick("15:00")).toMatchObject({ entry: { level: "warn", fields: { backup: "late", newestHoursOld: null } } });
-    expect(await tick("15:10")).toEqual({ tried: false });
+    expect(await tick("15:10")).toEqual({ long: false });
     memory.copies.push(copy(27, "15:00"));
     expect(await tick("15:00")).toMatchObject({ entry: { fields: { backup: "late", newestHoursOld: 27 } } });
     memory.copies.push(copy(25, "15:00"));
@@ -69,9 +69,9 @@ describe("the nightly copy", () => {
       throw new Error("mongodb+srv://user:secret@host Brave Otter");
     };
     const result = await backupTick(at("10:00"), { store: async () => memory.store });
-    expect(result).toEqual({ tried: true, entry: { level: "warn", message: "Backup: failed", fields: { backup: "failed", step: "keep", why: "Error" } } });
+    expect(result).toEqual({ long: true, entry: { level: "warn", message: "Backup: failed", fields: { backup: "failed", step: "keep", why: "Error" } } });
     const noLibrary = await backupTick(at("15:00"), { store: () => Promise.reject(new Error("Cannot find package")) });
-    expect(noLibrary).toMatchObject({ tried: false, entry: { fields: { backup: "failed", step: "look" } } });
+    expect(noLibrary).toMatchObject({ long: false, entry: { fields: { backup: "failed", step: "look" } } });
   });
 
   it("one that hangs is stopped, and isn't kept", async () => {
@@ -79,10 +79,30 @@ describe("the nightly copy", () => {
     memory.store.write = () => new PassThrough({ highWaterMark: 1 });
     memory.store.readPending = () => new PassThrough();
     const result = await backupTick(at("10:00"), { store: async () => memory.store, saveLimitMs: 300 });
-    expect(result).toMatchObject({ tried: true, entry: { fields: { backup: "failed", why: "OutOfTime" } } });
+    expect(result).toMatchObject({ long: true, entry: { fields: { backup: "failed", why: "OutOfTime" } } });
     expect(memory.files.size).toBe(0);
     memory.store.kept = () => new Promise(() => {});
     expect(await backupTick(at("15:00"), { store: async () => memory.store, lookLimitMs: 100 })).toMatchObject({ entry: { fields: { why: "OutOfTime" } } });
+  });
+});
+
+// A save that would finish well after its time
+describe("a slow copy", () => {
+  it("is never kept once its time is up", async () => {
+    vi.stubEnv("BACKUP_BUCKET", "a-bucket");
+    await createUser();
+    const memory = memoryStore();
+    const { readPending } = memory.store;
+    memory.store.readPending = (name) => {
+      const slow = new PassThrough();
+      setTimeout(() => readPending(name).pipe(slow), 400);
+      return slow;
+    };
+    expect(await backupTick(at("10:00"), { store: async () => memory.store, saveLimitMs: 200 })).toMatchObject({ long: true, entry: { fields: { backup: "failed", why: "OutOfTime" } } });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(memory.pending.size).toBe(1);
+    expect(memory.files.size).toBe(0);
+    vi.unstubAllEnvs();
   });
 });
 

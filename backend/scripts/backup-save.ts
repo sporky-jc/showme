@@ -25,6 +25,7 @@ try {
   const db = client.db(database || undefined);
   const { name, list } = await saveCopy(client, db, await bucketStore(bucket));
   console.log(`Saved and checked: ${name}, from "${db.databaseName}"`);
+  console.log(list.oneMoment ? "Everything is from one moment." : "This database couldn't be read at one moment, so something written during the copy may be only partly in it.");
   console.table(list.collections.map((c) => ({ collection: c.name, documents: c.count })));
 } catch (error) {
   console.error(`No copy was saved: ${messageOf(error)}`);

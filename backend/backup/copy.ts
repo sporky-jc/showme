@@ -78,6 +78,15 @@ export const writeCopy = async (client: mongo.MongoClient, db: mongo.Db, to: Wri
   return list;
 };
 
+// (The parser's own error quotes the line, which can be a kid's words)
+const parsed = (line: string) => {
+  try {
+    return EJSON.parse(line, { relaxed: false });
+  } catch {
+    throw new Error("The copy has a line that can't be read");
+  }
+};
+
 // Split on "\n" only. (Node's readline also splits on characters that can
 // stand inside a kid's sentence.)
 const linesOf = async function* (chunks: AsyncIterable<Buffer>) {
@@ -105,7 +114,7 @@ export const readCopy = async (
     async (chunks: AsyncIterable<Buffer>) => {
       for await (const line of linesOf(chunks)) {
         if (list) throw new Error("The copy goes on after its list");
-        const said = EJSON.parse(line, { relaxed: false });
+        const said = parsed(line);
         if (said.list) {
           // (The list's own numbers are plain ones)
           list = EJSON.parse(line, { relaxed: true }).list as CopyList;
@@ -119,7 +128,7 @@ export const readCopy = async (
   );
   if (!list) throw new Error("The copy is cut off");
   const counts = countsOf(list);
-  const whole = [...seen.keys()].every((name) => name in counts) && Object.entries(counts).every(([name, count]) => (seen.get(name) ?? 0) === count);
+  const whole = [...seen.keys()].every((name) => Object.hasOwn(counts, name)) && Object.entries(counts).every(([name, count]) => (seen.get(name) ?? 0) === count);
   if (!whole) throw new Error("The copy doesn't match its own list");
   return list;
 };

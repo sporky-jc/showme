@@ -113,13 +113,14 @@ export const reviewer = onSchedule(
 
     // The nightly copy of the database (backup/nightly.ts), only with
     // BACKUP_BUCKET set. After the removals, so what was due is already
-    // gone. A copy can take 120 seconds, so a run that tries one leaves the
-    // slow steps below (AI models) to the next full run.
+    // gone. A copy can take 120 seconds, so a run that tries one (or waits
+    // on a slow bucket) leaves the slow steps below (AI models) to the next
+    // full run.
     let slowSteps = full;
     if (full) {
-      const { tried, entry } = await backupTick(event.scheduleTime);
+      const { long, entry } = await backupTick(event.scheduleTime);
       if (entry) logger[entry.level](entry.message, entry.fields);
-      slowSteps = !tried;
+      slowSteps = !long;
     }
 
     // Then the sense tagger (tagger/queue.ts): highlights for approved

@@ -15,7 +15,7 @@ vi.mock("../controllers/timedRemovals.js", () => ({
   removalsLogLine: () => (state.removals === "busy" ? { level: "info", message: "Removals: counts" } : undefined),
 }));
 vi.mock("../backup/nightly.js", () => ({
-  backupTick: vi.fn(async () => (calls.push("backup"), { tried: state.tried, entry: state.tried ? { level: "warn", message: "Backup: failed", fields: { backup: "failed" } } : undefined })),
+  backupTick: vi.fn(async () => (calls.push("backup"), { long: state.tried, entry: state.tried ? { level: "warn", message: "Backup: failed", fields: { backup: "failed" } } : undefined })),
 }));
 vi.mock("../reviewer/watch.js", () => ({
   watchLine: vi.fn(async () => (calls.push("watch"), {})),

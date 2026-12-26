@@ -56,6 +56,7 @@ beforeAll(async () => {
       if (put(name, body.subarray(second, body.lastIndexOf(`\r\n${mark}--`))) === true) say(200, answerOf(name));
     } else if (req.method === "POST" && copied) {
       const [from, to] = [copied[1], copied[2]].map(decodeURIComponent);
+      if (!files.has(from)) return say(404, { error: { code: 404, message: "no such file" } });
       if (put(to, files.get(from)!.data, JSON.parse(body.toString()).metadata) === true) say(200, { done: true, resource: answerOf(to) });
     } else if (req.method === "GET" && one && files.has(decodeURIComponent(one[1]))) {
       const { data } = files.get(decodeURIComponent(one[1]))!;
@@ -89,6 +90,16 @@ it("saves, lists and puts back a copy, asking only for what the server may do", 
   expect(await target.collection("sentences").countDocuments()).toBe(1);
   await target.dropDatabase();
   expect(refused).toEqual([]);
+});
+
+it("a folder made in Google's console is no copy, and a file that's already kept is no fault", async () => {
+  const before = (await store.kept()).length;
+  files.set("backups/", { data: Buffer.alloc(0), timeCreated: new Date().toISOString() });
+  expect(await store.kept()).toHaveLength(before);
+  files.set("pending/twice.jsonl.gz", { data: Buffer.from("a"), timeCreated: new Date().toISOString() });
+  await store.keep("twice.jsonl.gz", {});
+  await expect(store.keep("twice.jsonl.gz", {})).resolves.toBeUndefined();
+  await expect(store.keep("missing.jsonl.gz", {})).rejects.toThrow();
 });
 
 it("an upload stopped halfway leaves no file", async () => {

@@ -124,6 +124,19 @@ describe("putting a copy back", () => {
     expect(await collectionNames(empty())).toEqual([]);
   });
 
+  it("looks again that it's empty after reading the copy, and never quotes a line it can't read", async () => {
+    await createUser();
+    const { open } = await save();
+    const late = () => {
+      void empty().collection("mine").insertOne({ a: 1 });
+      return Readable.from((async function* () { await new Promise((r) => setTimeout(r, 100)); yield* open(); })());
+    };
+    await expect(restoreCopy(empty(), late)).rejects.toThrow("isn't empty");
+    expect(await collectionNames(empty())).toEqual(["mine"]);
+    await empty().dropDatabase();
+    await expect(restoreCopy(empty(), () => Readable.from([gzipSync('"My dog Rex\n')]))).rejects.toThrow(/^The copy has a line that can't be read$/);
+  });
+
   it("holds removals that haven't begun for 2 days, and no others", async () => {
     const now = new Date();
     const due = new Date(now.getTime() - 60_000);

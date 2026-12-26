@@ -4,6 +4,7 @@ import type { Readable, Writable } from "node:stream";
 // written to pending/, and only one that was read back and checked goes to
 // backups/. The bucket itself deletes old files; the server can't.
 
+export const COPY_ENDING = ".jsonl.gz";
 export type KeptCopy = { name: string; at: Date; counts: Record<string, number> };
 
 export interface Store {
@@ -34,6 +35,8 @@ export const bucketStore = async (bucketName: string, options: { apiEndpoint?: s
     async kept() {
       const [files] = await bucket.getFiles({ prefix: "backups/" });
       return files
+        // (A folder made in Google's console is a file too: an empty one)
+        .filter((file) => file.name.endsWith(COPY_ENDING))
         .map((file) => ({
           name: file.name.slice("backups/".length),
           at: new Date(String(file.metadata.timeCreated)),
@@ -46,11 +49,17 @@ export const bucketStore = async (bucketName: string, options: { apiEndpoint?: s
     readPending: (name) => bucket.file(`pending/${name}`).createReadStream(),
     readKept: (name) => bucket.file(`backups/${name}`).createReadStream(),
     async keep(name, counts) {
-      await bucket.file(`pending/${name}`).copy(bucket.file(`backups/${name}`), {
-        contentType: "application/gzip",
-        metadata: { counts: JSON.stringify(counts) },
-        preconditionOpts,
-      });
+      try {
+        await bucket.file(`pending/${name}`).copy(bucket.file(`backups/${name}`), {
+          contentType: "application/gzip",
+          metadata: { counts: JSON.stringify(counts) },
+          preconditionOpts,
+        });
+      } catch (error) {
+        // Already there: Google kept it, its answer was lost, and the
+        // library asked again
+        if ((error as { code?: unknown })?.code !== 412) throw error;
+      }
     },
   };
 };

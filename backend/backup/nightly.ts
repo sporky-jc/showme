@@ -72,8 +72,10 @@ const within = async <T>(ms: number, work: (signal: AbortSignal) => Promise<T>):
 
 export type BackupState = "ok" | "late" | "failed" | "shrunk";
 export type BackupEntry = { level: "info" | "warn"; message: string; fields: { backup: BackupState } & Record<string, unknown> };
-// `tried`: a copy was tried, so the run has no time for its slow steps
-export type BackupTick = { tried: boolean; entry?: BackupEntry };
+// `long`: a copy was tried, or the bucket was slow to answer, so the run may
+// not have time for its slow steps
+export type BackupTick = { long: boolean; entry?: BackupEntry };
+const LONG_MS = 5_000;
 
 const entryOf = (backup: BackupState, fields: Record<string, unknown>): BackupEntry => {
   const bad = backup !== "ok" || fields.databaseFull === true;
@@ -87,12 +89,13 @@ export const backupTick = async (scheduleTime: string | undefined, parts: Parts 
   const bucket = process.env.BACKUP_BUCKET;
   // To the nearest run, as tick.ts does: a time a moment early still counts
   const at = new Date(Math.round((Date.parse(scheduleTime ?? "") || Date.now()) / TICK_MS) * TICK_MS);
-  if (!bucket || !(isTryTime(at) || isLookTime(at))) return { tried: false };
+  if (!bucket || !(isTryTime(at) || isLookTime(at))) return { long: false };
   const { store: openStore = () => bucketStore(bucket), saveLimitMs = SAVE_LIMIT_MS, lookLimitMs = LOOK_LIMIT_MS } = parts;
 
   const started = Date.now();
   let step = "look";
   let tried = false;
+  const isLong = () => tried || Date.now() - started > LONG_MS;
   try {
     const { db } = mongoose.connection;
     if (!db) throw new Error("No database");
@@ -102,34 +105,35 @@ export const backupTick = async (scheduleTime: string | undefined, parts: Parts 
       return { store, kept: await store.kept() };
     });
     let { kept } = look;
-    let seconds: number | undefined;
+    let saved: { seconds: number; oneMoment: boolean } | undefined;
     if (isTryTime(at) && !(kept[0] && kept[0].at.getTime() >= nightStart(at))) {
       tried = true;
-      kept = await within(saveLimitMs, async (signal) => {
-        await saveCopy(client, db, look.store, { signal, onStep: (next) => (step = next) });
+      const { oneMoment, ...after } = await within(saveLimitMs, async (signal) => {
+        const { list } = await saveCopy(client, db, look.store, { signal, onStep: (next) => (step = next) });
         step = "look";
-        return look.store.kept();
+        return { oneMoment: list.oneMoment, kept: await look.store.kept() };
       });
-      seconds = Math.round((Date.now() - started) / 1000);
+      kept = after.kept;
+      saved = { seconds: Math.round((Date.now() - started) / 1000), oneMoment };
     } else if (!isLookTime(at)) {
-      return { tried };
+      return { long: isLong() };
     }
     step = "size";
     const mb = await within(lookLimitMs, () => databaseMb(client, db));
     const hours = kept[0] ? Math.round((at.getTime() - kept[0].at.getTime()) / HOUR) : null;
     const late = !kept[0] || at.getTime() - kept[0].at.getTime() > LATE_AFTER_MS;
     return {
-      tried,
+      long: isLong(),
       entry: entryOf(late ? "late" : hasShrunk(kept) ? "shrunk" : "ok", {
         copies: kept.length,
         newestHoursOld: hours,
         databaseMb: mb,
         databaseFull: mb > FULL_MB,
-        ...(seconds === undefined ? {} : { seconds }),
+        ...saved,
       }),
     };
   } catch (error) {
     const why = error instanceof Error ? error.name : typeof error;
-    return { tried, entry: entryOf("failed", { step, why }) };
+    return { long: isLong(), entry: entryOf("failed", { step, why }) };
   }
 };
