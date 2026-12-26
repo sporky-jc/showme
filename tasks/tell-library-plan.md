@@ -52,7 +52,7 @@ What makes a level:
 | The 35 Tells in the app: id, order, words, picture address | `backend/public/tellList.ts` not in the diff | |
 | Nothing reaches students yet | Only `tasks/` in the diff | |
 | New ids never name a place, and none repeats | A check in the script that writes the list | |
-| Plain telling: a new Tell never already uses its technique, or sets off Scribbles' worry, unkind or name checks | Each Tell run through `rules.ts` and `techniques.ts` | |
+| Plain telling: a new Tell never already uses its technique, or sets off Scribbles' worry, unkind or name checks | Each Tell run through `rules.ts` and `techniques.ts` | Yes: none of the 150 is flagged. (The first run missed one, because its output was cut off. The check now proves it can catch a known bad one.) |
 | Kind and fit for grades 4 to 7; no real person, brand or character | A fresh auditor, then the owner | |
 | American spelling, short plain words | The same | |
 
@@ -65,6 +65,7 @@ What makes a level:
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| A1 | Fresh agent | 18 / 10 / 2 | **Important, all fixed:** 6 Tells already used their technique or set off the worry check; 5 sat too close to a refresher's example; 4 could draw out a worrying answer; 2 didn't suit their technique; beginner had too few Feelings (now 6). **Nits:** all taken but one: a few crowd scenes repeat, so spread them out when the paths are made. **Older:** two topic labels fixed. Full names of characters ("a real Sherlock Holmes") can be held as a personal detail, which matters for allusions: its own task, before these go live. |
 
 ## The owner's OKs
 
