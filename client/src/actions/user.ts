@@ -2,7 +2,8 @@ import type { AxiosError } from "axios";
 import * as api from "../api";
 import type { Technique } from "../api/types";
 import type { AppThunk } from "../reducers/types";
-import { letIn, reloadedBy, YOUNG_LOGIN } from "../gate";
+import { forgetOthersTabDrafts, forgetTabDrafts } from "../drafts";
+import { isStudent, letIn, reloadedBy, YOUNG_LOGIN } from "../gate";
 
 // Retrieve user info. After a sign-in in this tab (`signedInHere`), or as the
 // page starts, a login the server says is brand new was just made by the
@@ -27,6 +28,10 @@ export const fetchUser =
     if ((!signedInHere || opening) && getState().user.id !== id) return "done";
     const { loginAge, ...user } = data;
     dispatch({ type: "FIND_USER", payload: user });
+    // A teacher or a grown-up is never asked "Are you ...?", so this is when
+    // they are let in: a student's unsent words go. (Not for another student:
+    // theirs go once that one says who they are, in `letIn`.)
+    if (!isStudent(user)) forgetOthersTabDrafts(user.id);
     if (signedInHere && typeof loginAge === "number" && loginAge >= 0 && loginAge < YOUNG_LOGIN) {
       letIn(user.id);
       dispatch({ type: "LET_IN", payload: user.id });
@@ -89,8 +94,11 @@ export const markRefresherSeen =
 // that looked logged out would sign the next person in as this user on the
 // next reload. A 401 means the server already counts nobody signed in (the
 // session ran out), so the cookie no longer works: that is logged out too.
+// Words they typed and didn't send go too, unless they are a kid (drafts.ts).
 // Answers whether the user is now logged out.
-export const logoutUser = (): AppThunk<Promise<boolean>> => async (dispatch) => {
+export const logoutUser = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+  // (Read first: a 401 has emptied the user by the time it gets here)
+  const { id } = getState().user;
   try {
     await api.logoutUser();
   } catch (error) {
@@ -99,6 +107,7 @@ export const logoutUser = (): AppThunk<Promise<boolean>> => async (dispatch) => 
       return false;
     }
   }
+  if (id) forgetTabDrafts(id);
   dispatch({ type: "LOGOUT" });
   return true;
 };

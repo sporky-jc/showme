@@ -5,6 +5,7 @@ import type { InternalAxiosRequestConfig } from "axios";
 import NavbarComp from "../components/NavbarComp";
 import { API } from "../api";
 import { setupInterceptors } from "../api/interceptors";
+import { fetchUser } from "../actions/user";
 import { renderWithApp } from "../test/testUtils";
 import type { OwnSentence, TellSentence } from "../api/types";
 
@@ -70,6 +71,7 @@ const open = ({ route = "/write", now = ada, hold }: { route?: string; now?: typ
         server.now = JSON.parse(String(config.data)).token === "ben" ? ben : ada;
         return { status: 200, data: { user: server.now } };
       }
+      if (config.url === "/Logout" && down.yes) return "offline";
       if (config.url !== "/MyPage") return { status: 200, data: {} };
       if (config.method === "get") {
         return config.headers.get("X-Page-Of") === server.now!.id ? { status: 200, data: server.lists[server.now!.id] } : wrong;
@@ -119,8 +121,8 @@ describe("a sentence refused because someone else signed in", () => {
     );
     expect(view.saves).toEqual([]);
     expect(view.store.getState().user.id).toBe(ada.id);
-    // Nothing is left on the computer for whoever is next
-    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain("tin roof");
+    // Never kept for good, only in this tab (drafts.ts)
+    expect(JSON.stringify({ ...localStorage })).not.toContain("tin roof");
   });
 
   it.each([
@@ -265,7 +267,7 @@ describe("a sentence refused because the hour ran out", () => {
     );
     expect(screen.queryByText(/Someone else/)).not.toBeInTheDocument();
     expect(view.store.getState().user.id).toBe(ada.id);
-    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain("tin roof");
+    expect(JSON.stringify({ ...localStorage })).not.toContain("tin roof");
   });
 
   it.each([
@@ -334,5 +336,106 @@ describe("a sentence refused because the hour ran out", () => {
     expect(await screen.findByText("Someone else is using Show ME here now.")).toBeInTheDocument();
     expect(screen.queryByText("It's time to sign in again.")).not.toBeInTheDocument();
     expect(await box()).toHaveValue(WORDS);
+  });
+});
+
+// Words typed and not sent stay in the tab for the student who typed them
+// (drafts.ts): what brings them back, and what makes them go
+describe("words typed and not sent", () => {
+  const kept = () => JSON.stringify({ ...sessionStorage }).includes("tin roof");
+  const typed = async (view = open()) => {
+    await userEvent.type(await box(), WORDS);
+    expect(kept()).toBe(true);
+    return view;
+  };
+  const logOut = async () => {
+    await userEvent.click(screen.getByRole("button", { name: /Ada/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Log out" }));
+  };
+
+  it("come back after Back home and in again", async () => {
+    await typed();
+    await userEvent.click(screen.getByRole("link", { name: /Back home/ }));
+    await userEvent.click((await screen.findAllByRole("link", { name: "Start showing" }))[0]);
+
+    expect(await box()).toHaveValue(WORDS);
+  });
+
+  it("go when the student logs out", async () => {
+    await typed();
+    await logOut();
+
+    await waitFor(() => expect(screen.queryByLabelText("Now show it")).not.toBeInTheDocument());
+    expect(kept()).toBe(false);
+  });
+
+  it("stay when logging out fails", async () => {
+    const view = await typed();
+    view.down.yes = true;
+    await logOut();
+
+    expect(await screen.findByText(/We couldn't log you out/)).toBeInTheDocument();
+    expect(kept()).toBe(true);
+    expect(await box()).toHaveValue(WORDS);
+  });
+
+  it("go on a log out the server answers with 401 too", async () => {
+    const view = await typed();
+    view.server.now = null;
+    await logOut();
+
+    await waitFor(() => expect(view.store.getState().user).toEqual({}));
+    await waitFor(() => expect(kept()).toBe(false));
+  });
+
+  it("come back when the hour ran out elsewhere and the same student signs in again", async () => {
+    const view = await typed();
+    act(() => {
+      view.store.dispatch({ type: "LOGOUT" }); // the 401 rule, on any other request
+    });
+    expect(kept()).toBe(true);
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ada");
+
+    expect(await box()).toHaveValue(WORDS);
+  });
+
+  it("go when someone else signs in here", async () => {
+    const view = await typed();
+    act(() => {
+      view.store.dispatch({ type: "LOGOUT" });
+    });
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ben");
+
+    expect(await box()).toHaveValue("");
+    expect(kept()).toBe(false);
+  });
+
+  // Another tab signed someone in: this tab only hears of it
+  it("stay when a check in the background names another student, until they say they are here", async () => {
+    const view = await typed();
+    view.server.now = ben;
+    await act(async () => {
+      await view.store.dispatch(fetchUser());
+    });
+    expect(await screen.findByRole("heading", { name: "Are you Ben?" })).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain("tin roof");
+    expect(kept()).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "I'm Ben" }));
+
+    expect(await box()).toHaveValue("");
+    expect(kept()).toBe(false);
+  });
+
+  // Never asked "Are you ...?", so nothing else would say they are here
+  it("go when the server says a teacher is signed in", async () => {
+    const view = await typed();
+    view.server.now = { ...ben, isAdmin: true, role: "grownUp" } as never;
+    await act(async () => {
+      await view.store.dispatch(fetchUser());
+    });
+
+    expect(kept()).toBe(false);
   });
 });
