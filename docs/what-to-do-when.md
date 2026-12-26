@@ -96,8 +96,8 @@ of its own. The server saves a copy every night and keeps each for 7 days
 (it needs a bucket first). A restore can lose up to a day of writing.
 
 Everything is in `docs/backups.md`: setting it up, trying a restore, and a
-real one. **In any database trouble, its first step comes first: stop the old
-copies from being deleted.**
+real one. **In any database trouble, the first step of "A real restore" comes
+first: keep the old copies safe.**
 
 ### Before the first promote
 

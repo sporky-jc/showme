@@ -111,14 +111,16 @@ didn't expect it, start "A real restore" in `docs/backups.md`.
 - **Uptime:** its page should show green from every place it checks from.
 - **Logs:** `jsonPayload.scribblesWatch="ok"` shows a line every run where
   Scribbles is on.
-- **Backups:** `jsonPayload.backup="ok"` shows a line every hour.
+- **Backups:** `jsonPayload.backup="ok"` shows a line every hour. Google may
+  not call a metric "absent" before its first line, so make `backups
+  stopped` after you've seen one.
 - **A test alarm:** each notification channel has **Send test
   notification**. Do it once, so you know the email arrives.
 
 ## When an alarm comes
 
-For backups, `docs/backups.md`. For the rest, `docs/what-to-do-when.md`: "the database is down", "Scribbles' worker
-is down", "Scribbles must stop now".
+For backups, `docs/backups.md`. For the rest, `docs/what-to-do-when.md`: "the
+database is down", "Scribbles' worker is down", "Scribbles must stop now".
 
 ## Cost
 

@@ -210,7 +210,8 @@ const PARTS: Part[] = [
           account is deleted.
         </li>
         <li>
-          What is deleted here stays in the nightly copies for up to 9 days. Then those copies are deleted too.
+          What is deleted here stays in the nightly copies, usually for up to 9 days, or longer while we fix a
+          problem. Then those copies are deleted too.
         </li>
         <li>The server&apos;s logs still hold account ids until they run out.</li>
         <li>Short pieces and single words already saved on GitHub also stay.</li>

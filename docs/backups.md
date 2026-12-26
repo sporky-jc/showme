@@ -88,12 +88,20 @@ git clone --depth 1 -b staging https://github.com/sporky-jc/showme.git && cd sho
 npm run backup:save -- THE-BUCKET-NAME
 ```
 
-**Wait for the question** before you paste the database's address (it's the
-GitHub secret `DATABASE_ACCESS`; copy it from MongoDB Atlas → **Connect**). It
-won't show as you paste. If npm says Node is too old, run `nvm install 24` and
-try again.
+**Wait for each question** before you paste or type.
 
-It should end with "Saved and checked", and a table of what's in the copy.
+1. **The database's address.** It's in the GitHub secret `DATABASE_ACCESS`,
+   which GitHub won't show again: copy it from MongoDB Atlas → **Connect** →
+   **Drivers**, and put the real password in place of `<db_password>`. It
+   won't show as you paste.
+2. **The database's name.** In Atlas, **Browse Collections** lists the
+   databases: it's production's one, with `profiles` and `sentences` in it
+   (`ShowME-dev` is staging's).
+
+If npm says Node is too old, run `nvm install 24` and try again.
+
+It should end with "Saved and checked", and a table of what's in the copy. Do
+the numbers of people (`profiles`) and `sentences` look right? If not, stop.
 
 ## Try a restore (before real kids, then once a term)
 
@@ -116,45 +124,67 @@ It should end with "Saved and checked", and a table of what's in the copy.
 
 ## A real restore
 
-Only when production's data is lost or wrong.
+Only when production's data is lost or wrong. Until step 5 is done, the site
+keeps writing to the damaged database, and that writing is lost. So tell
+teachers the site is down for now.
 
-1. **First, stop the old copies from being deleted.** The good one may be
-   days old:
+1. **First, keep the old copies safe.** The good one may be days old, and
+   Google deletes it at 7 days. This puts all of them in a second folder that
+   nothing deletes from:
 
    ```bash
-   gcloud storage buckets update "gs://THE-BUCKET-NAME" --clear-lifecycle
+   gcloud storage cp "gs://THE-BUCKET-NAME/backups/*" "gs://THE-BUCKET-NAME/keep/"
    ```
 
 2. In Atlas, make a new project with a new **Free** cluster. Under **Network
    Access**, use the same setting as production's.
 3. Restore into it, as in "Try a restore", but choose the newest copy from
-   **before** the trouble. It only goes into an empty database, so the damaged
-   one is never touched.
-4. Read "What comes back" below, and compare with the damaged database if you
-   can still open it.
-5. Put the new address, with the new database's name in it, in the GitHub
-   secret `DATABASE_ACCESS`. Then promote the version production already runs:
-   in "commit", type the commit `main` points to. (Left empty, it would put
-   staging's version on production.)
-6. Try the site by hand: sign in, and open some sentences.
-7. **Within 7 days**, delete the damaged database, and turn the delete rule
-   back on with the `rule.json` line from part 1 and:
+   **before** the trouble (its name says when it was made, in UTC time). Name
+   the new database `showme-restored`. If the copy you need is only in `keep`
+   now, put it back first:
 
    ```bash
-   gcloud storage buckets update "gs://THE-BUCKET-NAME" --lifecycle-file=rule.json
+   gcloud storage cp "gs://THE-BUCKET-NAME/keep/THE-COPY" "gs://THE-BUCKET-NAME/backups/"
    ```
 
-   The Privacy page promises this.
+4. Put the new address in the GitHub secret `DATABASE_ACCESS`. **The new
+   database's name must be in it**, after `.net/` and before the `?`, or the
+   site opens an empty database:
+
+   ```
+   mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/showme-restored?retryWrites=true
+   ```
+
+5. Promote the version production already runs: in "commit", type the commit
+   `main` points to. (Left empty, it would put staging's version on
+   production.) If it stops because QA Wolf has no pass for that commit, tick
+   **skip-qawolf-check**.
+6. Straight away, go through "What comes back" below. Then try the site by
+   hand: sign in, and open some sentences.
+7. **Within 7 days**, delete the damaged database, and the second folder:
+
+   ```bash
+   gcloud storage rm "gs://THE-BUCKET-NAME/keep/**"
+   ```
 
 ### What comes back
 
-Everything is as it was when the copy was made, so these need doing again:
+Everything is as it was when the copy was made. Check these first:
 
-- **"Remove" and "Delete my account" pressed after the copy.** If the damaged
-  database still opens, look for profiles with `removeAt` or `deleteAt`, and
-  for profiles in the restored database that are gone from the damaged one.
+- **Scribbles.** If he was paused, or "Scribbles decides" was turned off,
+  after the copy, he may be running again: Teacher page → **Pause Scribbles**,
+  and Owner settings.
+- **Families you paused** after the copy aren't paused.
+- **Sentences taken out of the Gallery** after the copy are back in it.
+
+Then these. If the damaged database still opens, compare the two:
+
+- **"Remove" and "Delete my account" pressed after the copy** need doing
+  again. Look in the damaged database for profiles with `removeAt` or
+  `deleteAt`, and in the restored one for profiles that are gone from the
+  damaged one.
 - **"Keep" pressed after the copy.** Removals that hadn't begun wait at least
   2 more days, so grown-ups can press it again. The restore says how many
   there are. If it's many, tell families.
-- **Sentences taken out of the Gallery** after the copy.
-- **Devices signed out, and family codes changed**, after the copy.
+- **Secret words and family codes changed, and devices signed out**, after
+  the copy: the old ones work again.
