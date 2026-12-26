@@ -180,3 +180,10 @@ sentence in the list. The README gets these steps in pull request 1.
 - The pictures on it are in `tasks/day-pictures/ideas/`. Every prompt and seed is in `tasks/tell-library/prompts.json`; the highest number of a name is the one used, except d24B, d33A, t-strong-robot and t-far-from-home (2) and t-many-questions (1).
 - Some ideas were simplified while drawing, because the tool can't draw busy scenes. The page's captions say what each picture really shows.
 - Next: the owner's picks. Nothing goes into the app before that.
+
+## The owner's picks (Dec 26)
+
+- **A:** Days 3, 4, 6, 7, 9, 14, 23, 29, 30, 31, 33, 35, and all four Welcome photos.
+- **B:** Days 1, 2, 5, 11, 17, 20, 25, 26, 32, 34.
+- **Try again:** Day 8 (like the original), Day 13 (running, the train taking off), Day 22 (fix the road), Day 24 (like the original), Day 28 (like the original).
+
