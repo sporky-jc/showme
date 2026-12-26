@@ -47,6 +47,19 @@ afterEach(() => {
 // Shows the current address, so tests can see where Login navigated to
 const Where = () => <div data-testid="where">{useLocation().pathname}</div>;
 
+// Our backend said yes, but the page couldn't then ask who is signed in
+// (tasks/claude-sign-in-message-plan.md)
+const COULDNT_OPEN =
+  "You're signed in, but we couldn't open your page. Try again. If it still won't open, check your internet connection.";
+const DIDNT_HOLD = "That didn't work. Sign in again.";
+// What GET /Login answers, one after the other; the last one stays
+const loginAnswers = (...answers: Outcome[]) => {
+  let next = 0;
+  return (config: InternalAxiosRequestConfig): Outcome | undefined =>
+    config.url === "/Login" ? answers[Math.min(next++, answers.length - 1)] : undefined;
+};
+const loginsOf = (requests: InternalAxiosRequestConfig[]) => requests.filter((r) => r.url === "/Login");
+
 const renderLogin = ({
   onHide = vi.fn(),
   respond,
@@ -260,6 +273,124 @@ describe("Login", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("Signing you in…");
     await act(async () => answer(200));
+  });
+
+  describe("when the page can't ask who is signed in", () => {
+    beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
+    const signInWith = async (answers: ReturnType<typeof loginAnswers>, onHide?: Mock<() => void>) => {
+      const view = renderLogin({ onHide, respond: (c) => answers(c) ?? 200 });
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      const { callback } = google.accounts.id.initialize.mock.calls[0][0];
+      await act(() => callback!({ credential: "google-id-token", select_by: "btn" }));
+      return view;
+    };
+
+    it.each<Outcome>(["offline", 500, 429, 403])("stays open and says so (%s), with the keyboard on the line", async (outcome) => {
+      const { onHide } = await signInWith(loginAnswers(outcome));
+
+      expect(screen.getByText(COULDNT_OPEN)).toHaveFocus();
+      expect(screen.getByRole("dialog", { name: "One more try!" })).toBeVisible();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(); // or it's read twice
+      expect(document.getElementById("signInDiv")).not.toBeVisible();
+      expect(onHide).not.toHaveBeenCalled();
+      expect(screen.getByTestId("where")).toHaveTextContent("/Collections");
+    });
+
+    it("Try again asks only who is signed in, then goes where the sign-in would have", async () => {
+      const { requests, onHide } = await signInWith(loginAnswers("offline", { status: 200, data: { firstName: "Ada" } }));
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+      await waitFor(() => expect(onHide).toHaveBeenCalledTimes(1));
+      expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+      expect(requests.filter((r) => r.url === "/auth")).toHaveLength(1);
+      expect(loginsOf(requests)).toHaveLength(2);
+    });
+
+    it("two presses ask once, the button keeps the keyboard meanwhile, and a second failure is read again", async () => {
+      let answer: (value: Outcome) => void = () => {};
+      const slow = new Promise<Outcome>((resolve) => (answer = resolve));
+      let asked = 0;
+      const { requests } = renderLogin({ respond: (c) => (c.url === "/Login" ? (++asked === 1 ? "offline" : slow) : 200) });
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      await act(() => google.accounts.id.initialize.mock.calls[0][0].callback!({ credential: "t", select_by: "btn" }));
+      const status = screen.getByRole("status");
+      expect(status).toBeEmptyDOMElement();
+
+      const button = screen.getByRole("button", { name: "Try again" });
+      await userEvent.dblClick(button);
+      expect(status).toHaveTextContent("Signing you in…");
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(button).toHaveFocus();
+
+      await act(async () => answer("offline"));
+      expect(loginsOf(requests)).toHaveLength(2);
+      await waitFor(() => expect(screen.getByText(COULDNT_OPEN)).toHaveFocus());
+      expect(status).toBeEmptyDOMElement();
+      expect(button).not.toHaveAttribute("aria-disabled");
+    });
+
+    it.each(["Not now", "Close"])("%s during another try: a late answer closes nothing and moves nobody", async (name) => {
+      let answer: (value: Outcome) => void = () => {};
+      const slow = new Promise<Outcome>((resolve) => (answer = resolve));
+      let asked = 0;
+      const { onHide } = renderLogin({ respond: (c) => (c.url === "/Login" ? (++asked === 1 ? "offline" : slow) : 200) });
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      await act(() => google.accounts.id.initialize.mock.calls[0][0].callback!({ credential: "t", select_by: "btn" }));
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await userEvent.click(screen.getByRole("button", { name }));
+      expect(onHide).toHaveBeenCalledTimes(1);
+
+      await act(async () => answer({ status: 200, data: { firstName: "Ada" } }));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(onHide).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("where")).toHaveTextContent("/Collections");
+    });
+
+    it("another Google answer during a slow Try again takes over, and the keyboard isn't lost", async () => {
+      const answers: ((value: Outcome) => void)[] = [];
+      let asked = 0;
+      const { onHide } = renderLogin({
+        respond: (c) =>
+          c.url === "/Login" ? (++asked === 1 ? "offline" : new Promise<Outcome>((resolve) => answers.push(resolve))) : 200,
+      });
+      await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+      const { callback } = google.accounts.id.initialize.mock.calls[0][0];
+      await act(() => callback!({ credential: "t", select_by: "btn" }));
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      act(() => void callback!({ credential: "t2", select_by: "auto" }));
+
+      expect(screen.getByRole("heading", { name: "Hi! Ready to write?" })).toHaveFocus();
+      await waitFor(() => expect(answers).toHaveLength(2));
+      await act(async () => answers[0]("offline"));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(screen.queryByText(COULDNT_OPEN)).not.toBeInTheDocument();
+      await act(async () => answers[1]({ status: 200, data: { firstName: "Ada" } }));
+      await waitFor(() => expect(onHide).toHaveBeenCalledTimes(1));
+    });
+
+    it("reads a second failure again even when the press doesn't move the keyboard (Safari)", async () => {
+      await signInWith(loginAnswers("offline"));
+      const line = screen.getByText(COULDNT_OPEN);
+      const read = vi.fn();
+      line.addEventListener("focus", read);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" })); // moves no focus
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    });
+
+    it("a sign-in that didn't hold: Sign in again brings back the same Google button, and the keyboard", async () => {
+      const { onHide } = await signInWith(loginAnswers("offline", 401));
+      const box = document.getElementById("signInDiv");
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+      await waitFor(() => expect(screen.getByText(DIDNT_HOLD)).toHaveFocus());
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Sign in again" }));
+
+      expect(screen.getByRole("heading", { name: "Hi! Ready to write?" })).toHaveFocus();
+      expect(document.getElementById("signInDiv")).toBe(box);
+      expect(box).toBeVisible();
+      expect(onHide).not.toHaveBeenCalled();
+    });
   });
 
   it("doesn't set up Google's button if the popup closes within 300ms", () => {
@@ -805,6 +936,19 @@ describe("Login, with the classCodes feature on", () => {
     expect(screen.getByRole("heading", { name: "Who's here?" })).toBeInTheDocument();
   });
 
+  it("a parent whose page couldn't open still lands on My kids after Try again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const answers = loginAnswers(500, { status: 200, data: { role: "grownUp", isAdmin: false } });
+    const { onHide } = renderWays((config) => answers(config));
+    await toGoogle();
+    await waitFor(() => expect(google.accounts.id.renderButton).toHaveBeenCalled());
+    await googleSays();
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(onHide).toHaveBeenCalled());
+    expect(screen.getByTestId("where").textContent).toBe("/MyKids");
+  });
+
   // A kid's way in: the code on their slip, their picked name, their words
   describe("I have my badge", () => {
     const KIDS = [
@@ -1031,6 +1175,29 @@ describe("Login, with the classCodes feature on", () => {
         expect(requests.some((config) => config.url === "/Login")).toBe(true);
       });
 
+      it.each(["Yes, it's ours", "Close"])("%s, but the page can't open: says so, and Try again lets the kid in", async (name) => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const answers = loginAnswers("offline", { status: 200, data: { firstName: "Brave Otter", role: "kid" } });
+        const { requests, onHide } = renderWays((config) => answers(config) ?? family(config));
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name }));
+
+        await waitFor(() => expect(screen.getByText(COULDNT_OPEN)).toHaveFocus());
+        expect(onHide).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+        await waitFor(() => expect(onHide).toHaveBeenCalledTimes(1));
+        expect(sent(requests, "/auth/kid")).toHaveLength(1);
+      });
+
+      it("a sign-in that didn't hold starts afresh, with no button stuck", async () => {
+        renderWays((config) => loginAnswers(401)(config) ?? family(config));
+        await slipIn();
+        await userEvent.click(screen.getByRole("button", { name: "Yes, it's ours" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Sign in again" }));
+
+        expect(await slipIn()).toHaveFocus();
+      });
+
       it("lets the kid in even when \"Yes\" can't reach us", async () => {
         const { onHide } = renderWays((config) =>
           config.url === "/auth/device" && config.method === "post" ? "offline" : family(config)
@@ -1182,6 +1349,23 @@ describe("Login, with the classCodes feature on", () => {
         expect(screen.queryByText("Is this your family's computer or tablet?")).not.toBeInTheDocument();
       });
 
+      it("a sign-in that didn't hold: Sign in again, and every name works", async () => {
+        const answers = loginAnswers(401, 401, { status: 200, data: { firstName: "Calm Heron", role: "kid" } });
+        const { onHide } = renderWays((config) => answers(config) ?? device(config));
+        await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+        await waitFor(() => expect(screen.getByText(DIDNT_HOLD)).toHaveFocus());
+        await userEvent.click(screen.getByRole("button", { name: "Sign in again" }));
+        expect(screen.getByRole("heading", { name: "Hi! Ready to write?" })).toHaveFocus();
+
+        for (const last of [false, true]) {
+          await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
+          await userEvent.type(screen.getByLabelText("Hi, Calm Heron! Type your secret words"), "red kite river");
+          await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+          if (!last) await userEvent.click(await screen.findByRole("button", { name: "Sign in again" }));
+        }
+        await waitFor(() => expect(onHide).toHaveBeenCalledTimes(1));
+      });
+
       it("a kid whose notebook is kept private types their secret words first", async () => {
         const { requests, onHide } = renderWays(device);
         await userEvent.click(await screen.findByRole("button", { name: "Calm Heron" }));
@@ -1308,6 +1492,23 @@ describe("Login, with the classCodes feature on", () => {
       expect(numbersOf(requests)).toEqual([{ number: "482 913", code: "abcd 2345" }]);
       expect(requests.some((config) => config.url === "/Login")).toBe(true);
       expect(screen.queryByText("Is this your family's computer or tablet?")).not.toBeInTheDocument();
+    });
+
+    it("sends the number once: Try again asks only who is signed in", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const answers = loginAnswers("offline", 401);
+      const { requests, onHide } = renderWays(oneFamily((config) => answers(config) ?? signedIn(config)));
+      await screen.findByText("Who's writing?");
+      await toNumber();
+      await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482913");
+      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+      expect(await screen.findByText(DIDNT_HOLD)).toHaveFocus();
+      expect(numbersOf(requests)).toHaveLength(1);
+      expect(onHide).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Sign in again" }));
+      expect(await screen.findByRole("button", { name: "Brave Otter" })).toBeEnabled();
     });
 
     it("asks for what's missing and sends nothing", async () => {

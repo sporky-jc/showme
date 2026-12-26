@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { useDispatch } from "react-redux";
 import { fetchUser } from "../actions/user";
 import { useLocation, useNavigate } from "react-router";
@@ -35,6 +36,8 @@ const rememberToAskAGrownUp = () => {
 };
 
 const FAILED = "That didn't work. Check your internet connection, then try again.";
+const COULDNT_OPEN =
+  "You're signed in, but we couldn't open your page. Try again. If it still won't open, check your internet connection.";
 // Whether it refused because the kid's family is paused: nothing the kid
 // typed was wrong
 const refusedAsPaused = (error: unknown) =>
@@ -1190,20 +1193,69 @@ function Login({
   // it; the Google-only one just says it didn't work)
   const [refused, setRefused] = useState<string | null>(null);
 
+  // Our backend said yes, but the page couldn't then ask who is signed in:
+  // the box stays open and says so. "failed": Try again asks only that, so
+  // nothing is typed or sent twice (a number works once). "nobody": the
+  // sign-in didn't hold, so they sign in again. A new object each time, so
+  // the same words twice are read out twice.
+  const [stuck, setStuck] = useState<{ why: "failed" | "nobody"; land: () => void } | null>(null);
+  const [trying, setTrying] = useState(false);
+  const greeting = useRef<HTMLHeadingElement>(null);
+  const stuckLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (stuck) stuckLine.current?.focus();
+  }, [stuck]);
+  // Counts the times the box closed or another sign-in began: a late answer
+  // to Try again then changes nothing
+  const moves = useRef(0);
+  const hide = () => {
+    moves.current += 1;
+    onHide?.();
+  };
+  // Our backend said yes: ask who is signed in (which also proves the cookie
+  // works end to end), close, and go where this sign-in goes (`land`)
+  const enter = async (land: () => void, again = false) => {
+    const before = moves.current;
+    const answer = await dispatch(fetchUser(true));
+    if (again && moves.current !== before) return;
+    setTrying(false);
+    if (answer === "done") {
+      hide();
+      land();
+    } else setStuck({ why: answer, land });
+  };
+  const tryAgain = (event: MouseEvent<HTMLButtonElement>) => {
+    if (trying || !stuck) return;
+    // Safari's press doesn't move the keyboard here: then the line would
+    // still have it, and the same words wouldn't be read out again
+    event.currentTarget.focus();
+    setTrying(true);
+    void enter(stuck.land, true);
+  };
+  const signInAgain = () => {
+    moves.current += 1;
+    flushSync(() => {
+      setStuck(null);
+      setTrying(false);
+    });
+    greeting.current?.focus();
+  };
+
   // Finish a sign-in Google has answered. If our backend takes the token,
   // its reply sets the httpOnly login cookie; the browser stores it for us.
   const signIn = async (token: string, signUp: boolean, check?: string) => {
     setLoading(true);
     setRefused(null);
+    // Google can answer by itself while the box says "One more try!"
+    if (stuck) signInAgain();
     try {
       const { data } = await loginUser(token, signUp, check);
-      // Fetching the user also proves the cookie works end to end.
-      await dispatch(fetchUser(true));
-      onHide?.();
+      await enter(() => {
+        // A grown-up who signed up for their kids lands on My kids
+        if (isParent(data?.user, classCodes)) navigate("/MyKids");
+        else if (!onMyPage) navigate("/");
+      });
       setLoading(false);
-      // A grown-up who signed up for their kids lands on My kids
-      if (isParent(data?.user, classCodes)) navigate("/MyKids");
-      else if (!onMyPage) navigate("/");
     } catch (error) {
       console.error("Authentication error", error);
       setRefused(whyRefused(error));
@@ -1214,16 +1266,16 @@ function Login({
   const kidWaiting = useRef(false);
   const kidIn = async () => {
     kidWaiting.current = false;
-    await dispatch(fetchUser(true));
-    onHide?.();
-    if (!onMyPage) navigate("/");
+    await enter(() => {
+      if (!onMyPage) navigate("/");
+    });
   };
   // Closing the pop-up. A kid who is signed in already, and was still being
   // asked "Is this your family's computer or tablet?", goes on signed in:
   // closing is their "No".
   const close = () => {
     if (kidWaiting.current) void kidIn();
-    else onHide?.();
+    else hide();
   };
   // Google is handed one function for good; it always calls the newest signIn
   const latestSignIn = useRef(signIn);
@@ -1330,24 +1382,51 @@ function Login({
             <path d="M4 4 L14 14 M14 4 L4 14" />
           </svg>
         </button>
-        <h2 id="signin-title" tabIndex={-1}>
-          Hi! Ready to write?
+        <h2 ref={greeting} id="signin-title" tabIndex={-1}>
+          {stuck ? "One more try!" : "Hi! Ready to write?"}
         </h2>
-        <p>Sign in to save your Show sentences and get them into the gallery.</p>
+        {stuck ? (
+          // The keyboard goes to the line, which reads it out: no alert too,
+          // or it would be read twice
+          <>
+            <p ref={stuckLine} className="paper-signin__stuck" tabIndex={-1}>
+              {stuck.why === "failed" ? COULDNT_OPEN : "That didn't work. Sign in again."}
+            </p>
+            <div className="paper-signin__step">
+              <div role="status">{trying && <p>Signing you in…</p>}</div>
+              <button
+                type="button"
+                className="paper-btn paper-btn--action"
+                aria-disabled={trying || undefined}
+                onClick={stuck.why === "failed" ? tryAgain : signInAgain}
+              >
+                {stuck.why === "failed" ? "Try again" : "Sign in again"}
+              </button>
+              <button type="button" className="paper-signin__later" onClick={hide}>
+                Not now
+              </button>
+            </div>
+          </>
+        ) : (
+          <p>Sign in to save your Show sentences and get them into the gallery.</p>
+        )}
         {classCodes ? (
-          <WaysIn start={start} forgetId={forgetId} loading={loading} refused={refused} onToken={signIn} onKid={kidIn}
-            onKidWaiting={() => {
-              kidWaiting.current = true;
-            }}
-            onHide={onHide}
-          />
+          // Drawn afresh after "Sign in again": no button left waiting
+          !stuck && (
+            <WaysIn start={start} forgetId={forgetId} loading={loading} refused={refused} onToken={signIn} onKid={kidIn}
+              onKidWaiting={() => {
+                kidWaiting.current = true;
+              }}
+              onHide={hide}
+            />
+          )
         ) : (
           <>
             {/* Google draws its own button in here (it can't be restyled).
                 Hidden, not removed, while signing in: Google draws it once, so
                 it must still be there if the sign-in fails */}
-            <div id="signInDiv" className="paper-signin__google" hidden={loading}></div>
-            {loading && (
+            <div id="signInDiv" className="paper-signin__google" hidden={loading || stuck !== null}></div>
+            {loading && !stuck && (
               <p className="paper-signin__busy" role="status">
                 Signing you in…
               </p>
@@ -1359,9 +1438,11 @@ function Login({
                 {FAILED}
               </p>
             )}
-            <button type="button" className="paper-signin__later" onClick={onHide}>
-              Not now
-            </button>
+            {!stuck && (
+              <button type="button" className="paper-signin__later" onClick={hide}>
+                Not now
+              </button>
+            )}
           </>
         )}
       </div>

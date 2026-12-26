@@ -5,6 +5,7 @@ import reducers from "../reducers";
 import { API } from "../api";
 import { forgetLetIn } from "../gate";
 import type { UserState } from "../reducers/user";
+import type { AppThunk } from "../reducers/types";
 import { checkSession, fetchUser, logoutUser, markRefresherSeen } from "./user";
 
 // An answer the page was still waiting for when the student logged out never
@@ -40,7 +41,7 @@ afterEach(() => {
 });
 
 const SEEN = "/Login/refreshers/senses";
-const waits: [string, string, () => ReturnType<typeof fetchUser>, object][] = [
+const waits: [string, string, () => AppThunk<Promise<unknown>>, object][] = [
   ["a refresher was seen", SEEN, () => markRefresherSeen("senses"), { ...mia, seenRefreshers: ["senses"] }],
   ["the check after a save", "/Login", () => fetchUser(), { ...mia, loginAge: 5 }],
   ["the check as the page opens", "/Login", () => checkSession(), { ...mia, loginAge: 5 }],
@@ -81,7 +82,7 @@ describe.each(waits)("%s", (_, url, ask, late) => {
 });
 
 // Another tab may have signed someone else in: the page follows
-it.each([
+it.each<[string, () => AppThunk<Promise<unknown>>]>([
   ["a kept page that comes back", () => fetchUser()],
   ["the page as it opens", () => checkSession()],
 ])("%s shows whoever is signed in now", async (_, ask) => {

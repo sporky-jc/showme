@@ -14,25 +14,30 @@ import { letIn, reloadedBy, YOUNG_LOGIN } from "../gate";
 // when the person on the screen is no longer who it was: they logged out
 // meanwhile, and it would bring them back. Only right after a sign-in is the
 // person meant to change (`opening`: this is the page starting, not that).
+// Answers how it went, for a sign-in to say so: "nobody" is signed in,
+// "failed" (no answer, or a server fault), or "done" (an ignored answer too).
 export const fetchUser =
-  (signedInHere = false, opening = false): AppThunk =>
+  (signedInHere = false, opening = false): AppThunk<Promise<"done" | "nobody" | "failed">> =>
   async (dispatch, getState) => {
   const round = getState().session.round;
   const { id } = getState().user;
   try {
     const { data } = await api.fetchUser();
-    if (getState().session.round !== round) return;
-    if ((!signedInHere || opening) && getState().user.id !== id) return;
+    if (getState().session.round !== round) return "done";
+    if ((!signedInHere || opening) && getState().user.id !== id) return "done";
     const { loginAge, ...user } = data;
     dispatch({ type: "FIND_USER", payload: user });
     if (signedInHere && typeof loginAge === "number" && loginAge >= 0 && loginAge < YOUNG_LOGIN) {
       letIn(user.id);
       dispatch({ type: "LET_IN", payload: user.id });
     }
+    return "done";
   } catch (error) {
     // 401 just means "nobody is logged in", which is normal for visitors
     const { response, message } = error as AxiosError;
-    if (response?.status !== 401) console.error(message);
+    if (response?.status === 401) return "nobody";
+    console.error(message);
+    return "failed";
   }
 };
 
