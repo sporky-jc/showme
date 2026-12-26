@@ -17,12 +17,15 @@
     "check:contract:production": "npm run build && node --env-file=.env lib/scripts/check-contract.js",
     "measure:reviewer": "npm run build && node --env-file-if-exists=.env.local lib/scripts/measure-reviewer.js",
     "score:rules": "npm run build && node lib/scripts/score-rules.js",
+    "backup:save": "npm run build && node lib/scripts/backup-save.js",
+    "backup:restore": "npm run build && node lib/scripts/backup-restore.js",
     "shadow:report": "npm run build && node --env-file=.env --env-file-if-exists=.env.local lib/scripts/shadow-report.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@google-cloud/storage": "^8.4.0",
     "compromise": "14.20.0",
     "cookie-parser": "^1.4.7",
     "dictionary-en": "4.0.0",
