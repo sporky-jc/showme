@@ -172,7 +172,7 @@ describe("fetchOwnSentencesAtStart", () => {
     startedFor("kid-1", Promise.resolve(answer(200, mine)));
     const adapter = network(() => ({ status: 200, data: [] }));
 
-    const { data } = await fetchUserSentences("kid-1");
+    const { data } = await fetchUserSentences("kid-1", true);
 
     expect(data).toEqual([]);
     expect(adapter).toHaveBeenCalledTimes(1);

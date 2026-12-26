@@ -73,19 +73,21 @@ their own. Nothing has to be loaded again before a send.
   sign them out of the page. It gives the same `sign-in-needed`, also when they
   were logged out on another device. So does the list loaded again after a 409. Any
   other request's 401 still signs them out.
+- The words: "It's time to sign in again." / "Your words are safe. Keep this page open
+  and sign in. Then you can send them." The way back in is pull request 2's.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
 | A save with the right student signed in works as before, new and edited | `Write.test.tsx`; QA Wolf's staging run | |
-| Everything a kid's page does when a save is refused | The kid tests in `Write.test.tsx` and `interceptors.test.ts`, unedited | |
-| A 401 on anything but a save signs the person out | `interceptors.test.ts` | |
+| Everything a kid's page does when a save is refused | The kid tests in `Write.test.tsx` and `interceptors.test.ts`, unedited | PR 2 and 3: yes |
+| A 401 on anything but a save signs the person out | `interceptors.test.ts` | PR 3: yes, those tests unedited |
 | A grown-up who writes, and a paused family's kid, get the same answers as today for their own saves | The writer tests there today | |
 | A page opened before this change can still save, and load its list (it doesn't say who) | `mypage.test.ts`, the tests there today | PR 1: yes, for its list |
 | Today, Write and My sentences open as fast as before (the early request is still used) | The early request tests; one list request per page | PR 1: yes, one list request in a real browser |
-| One student's words are never shown to the next | New test: someone else signs in on that page | |
-| Nothing a Google student typed is stored in the browser | The diff; a test that storage stays empty | |
+| One student's words are never shown to the next | New test: someone else signs in on that page | PR 2 and 3: yes, a test for each |
+| Nothing a Google student typed is stored in the browser | The diff; a test that storage stays empty | PR 2 and 3: yes, a test for each |
 | Names QA Wolf uses on Write | The diff | |
 
 One test there today says a Google student's save doesn't say who it is from. It
@@ -100,7 +102,11 @@ was written when only kids' pages did; it changes to say that it does.
 - "Delete my account" checks who is signed in just before it asks, but the request
   itself doesn't say whose account it means (older): its own small fix, next.
 - A teacher who is writing when the hour runs out: their page asks for its badge
-  every few minutes, and that 401 signs them out. Students' pages don't ask.
+  every few minutes, and that 401 signs them out, even if the page has just said
+  their words are safe. Students' pages don't ask.
+- Words left on the screen of a shared computer: a student who walks away leaves
+  their unsent sentence there until someone leaves or closes the page. The same was
+  true before, until someone pressed "Ask Scribbles". Nobody else can send it.
 - My sentences says "You haven't written a sentence yet" for a moment when the same
   student signs back in there, until the list comes (older).
 - Ada's tab reloaded within 15 seconds of being left, while Ben's login is under a
@@ -126,6 +132,8 @@ and `backend/middlewares`). The `security-auditor` agent looks at pull request 3
 | 1 | C: pull request 1 (`code-reviewer`, high) | No important. 2 nits: an out-of-date refusal, a refused early request untested. 1 older: a quick reload | Test added; the other two are under "Left out" |
 | 1 | C: pull request 2 (`code-reviewer`, high) | 1 important: the keyboard was lost after signing in through Google's own button, which is in a frame. 5 nits: an emptied box, the keyboard taken from someone doing something else, a screen reader not told, three lines no test protected, and a rare "You're signed in!" too early (the next press is refused again; the words stay). 1 older: a late refresher answer could turn the page into the other student's | All fixed, with a test each, but the last nit: left, very rare and nothing is lost |
 | 2 | C: the fixes | Approved. 1 nit: on a phone the emptied box may open the on-screen keyboard | Fine: they type next |
+| 1 | C: pull request 3 (`code-reviewer`, high) | Approved. 4 nits: no test for a kid's list refused right after a 409, a teacher's words, the rare "You're signed in!" too early (as in pull request 2), two comments. 1 older: logging out drops the words, on purpose | Test added, comments fixed. The teacher's is under "Left out" |
+| 1 | Security: pull request 3 (`security-auditor`) | Approved: no way to save under the wrong student, nothing stored. 2 nits: words left on the screen, and the old list in memory until the next student's comes (no page draws it). 1 older: Google itself may remember a student | The first is under "Left out". The other two are left: nothing is shown, and Google's is the same on every page |
 
 ## The owner's OKs
 

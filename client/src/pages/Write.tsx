@@ -8,6 +8,7 @@ import { useStudentData } from "../components/useStudentData";
 import { createSentence, editSentences, type SaveResult } from "../actions/usersentences";
 import { fetchUser } from "../actions/user";
 import { endSession, fetchDeviceKids, isLeaving, kidSignIn, slipCodeFor, tapKid } from "../api";
+import type { SignInWhy } from "../api/interceptors";
 import { useOpenLogin } from "../components/loginPopup";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { dayOf, nextDay } from "../days";
@@ -82,6 +83,22 @@ function problemFor(result: SaveResult, text: string): string {
       return "We couldn't send your sentence. Check your internet connection, then press Ask Scribbles again.";
   }
 }
+
+// Why a Google student is asked to sign in again before their sentence can be
+// sent, and what the page says. `said`: for a screen reader, when the student
+// is busy in the box.
+const WHY_SIGN_IN: Record<SignInWhy, { title: string; body: string; said: string }> = {
+  hour: {
+    title: "It's time to sign in again.",
+    body: "Your words are safe. Keep this page open and sign in. Then you can send them.",
+    said: "Your sentence wasn't sent. It's time to sign in again.",
+  },
+  other: {
+    title: "Someone else is using Show ME here now.",
+    body: "Your words are safe. Keep this page open and sign in again. Then you can send them.",
+    said: "Your sentence wasn't sent. Someone else is using Show ME here now. Sign in again to send it.",
+  },
+};
 
 // What a kid has typed and not yet saved is kept until a save succeeds, so
 // it survives a reload, an hour that ran out, or a login that was ended on
@@ -177,14 +194,16 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const [secret, setSecret] = useState("");
   const [secretProblem, setSecretProblem] = useState<string | null>(null);
   const openLogin = useOpenLogin();
-  // A Google student whose sentence was refused because someone else signed
-  // in since: "Sign in" takes the place of "Ask Scribbles". It holds the
-  // student as the page had them then (`was`). The server's answer after a
-  // sign-in puts a fresh one there, so a new one means they're back (anyone
-  // else gets a page of their own: see Write below). `busy`: they were
-  // already on something else, such as typing in the box.
-  const [askedToSignIn, setAskedToSignIn] = useState<{ was: typeof user; busy: boolean } | null>(null);
+  // A Google student whose sentence was refused because their hour ran out,
+  // or someone else signed in since (`why`): "Sign in" takes the place of
+  // "Ask Scribbles". It holds the student as the page had them then (`was`).
+  // The server's answer after a sign-in puts a fresh one there, so a new one
+  // means they're back (anyone else gets a page of their own: see Write
+  // below). `busy`: they were already on something else, such as typing in
+  // the box.
+  const [askedToSignIn, setAskedToSignIn] = useState<{ was: typeof user; why: SignInWhy; busy: boolean } | null>(null);
   const signInAgain = askedToSignIn?.was === user;
+  const whySignIn = askedToSignIn && WHY_SIGN_IN[askedToSignIn.why];
   const busyElsewhere = signInAgain && askedToSignIn.busy;
   const backIn = askedToSignIn !== null && !signInAgain;
   const signInButton = useRef<HTMLButtonElement>(null);
@@ -435,7 +454,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
     setUnsent(result.kind === "saved" ? null : text);
     if (result.kind === "sign-in-needed") {
       const on = document.activeElement;
-      setAskedToSignIn({ was: user, busy: !!on && on !== document.body && !on.matches(".paper-write__send") });
+      setAskedToSignIn({ was: user, why: result.why, busy: !!on && on !== document.body && !on.matches(".paper-write__send") });
       return;
     }
     if (result.kind === "words-needed") {
@@ -587,7 +606,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
             )}
             <p id="show-said" className="visually-hidden" role="status">
               {leftWords === "kept" ? "These words stay." : leftWords === "saved" ? "Your saved sentence is in the box." : ""}
-              {busyElsewhere && "Your sentence wasn't sent. Someone else is using Show ME here now. Sign in again to send it."}
+              {busyElsewhere && whySignIn?.said}
             </p>
             <label className="paper-write__label" htmlFor="show-sentence">
               Now show it
@@ -628,8 +647,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
             {signInAgain ? (
               <div className="paper-write__words">
                 <div id="write-sign-in" className="paper-write__sign-in">
-                  <p className="paper-write__words-title">Someone else is using Show ME here now.</p>{" "}
-                  <p>Your words are safe. Keep this page open and sign in again. Then you can send them.</p>
+                  <p className="paper-write__words-title">{whySignIn?.title}</p>{" "}
+                  <p>{whySignIn?.body}</p>
                 </div>
                 <button
                   type="button"
