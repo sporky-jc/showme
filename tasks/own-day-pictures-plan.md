@@ -11,7 +11,7 @@ change.
 
 ## Goal
 
-Every picture that goes with a sentence is made for Show ME: the 28 day
+Every picture that goes with a sentence is made for Show ME: the 27 day
 pictures still to do, then Welcome's 4. New sentences get theirs the same way.
 
 How we'll know it worked after merge: on staging, each changed address gives a
@@ -20,14 +20,14 @@ new fingerprints. Then a look at the changed days on Write.
 
 ## Why these first
 
-Nothing in the repo says where the 28 came from or what we may do with them.
+Nothing in the repo says where they came from or what we may do with them.
 A look at them sets the order:
 
 - **Day 13** looks like a frame from a movie (its wide shape, a black edge).
 - **Day 17** shows a real maker's sports car.
 - **Days 8, 9, 24, 26 and 34** show real people's faces (26 only the lower
   half). Day 8's are children.
-- **Day 27** looks like a snapshot of someone's own dog. See the question.
+- **Day 27** is the owner's own dog. It stays.
 
 ## What changes: four pull requests
 
@@ -35,7 +35,7 @@ A look at them sets the order:
 |---|---|---|
 | 1 | Days 8, 9, 13, 17, 24, 26, 34 | Faces, a likely movie frame and a real car |
 | 2 | Days 1, 2, 5, 6, 11, 22, 25, 28, 29 | Places and weather |
-| 3 | Days 3, 4, 7, 14, 20, 23, 27, 30, 31, 32, 33, 35 | Rooms, food, things and animals |
+| 3 | Days 3, 4, 7, 14, 20, 23, 30, 31, 32, 33, 35 | Rooms, food, things and animals |
 | 4 | Welcome's 4, wide and phone copies | Its Show sentences describe the photos, and they are bigger |
 
 Each one: make the pictures, a mockup in the real pages, Audit B, the owner
@@ -85,7 +85,6 @@ the width.
 | 20 | The meal was delicious. | A steaming plate of spaghetti and meatballs | A stack of pancakes, syrup running down | The food |
 | 23 | The plants were colorful. | A garden bed in every color | A flower stall with rows of bright pots | The flowers |
 | 26 | This test is hard. | A pencil with a chewed end on a blurry paper, eraser crumbs around | A kid tapping a pencil on their lips, eyes on the ceiling | The pencil / the face |
-| 27 | Describe your perfect pet. | A puppy, a kitten and a rabbit side by side | A fluffy puppy looking up, a ball in its mouth | The animals / the puppy |
 | 30 | Describe your favorite pastime. | A soccer ball, paints and a guitar on the grass | A half-finished jigsaw puzzle on a table | The things |
 | 31 | He dodged all the traps with ease. | A mouse trotting past empty, set-aside traps with cheese in its mouth | A stone hall with swinging ropes and gaps in the floor | The mouse / the ropes |
 | 32 | The hot soup burned my mouth. | A steaming bowl of tomato soup, a spoon lifted | A pot on a stove, steam curling up | The steam and bowl |
@@ -125,7 +124,7 @@ sentence in the list. The README gets these steps in pull request 1.
 ## Not in this change
 
 - Any Tell's words, id, order or picture address. They are frozen.
-- The 7 already made.
+- The 7 already made, and Day 27.
 - AI pictures of students' own sentences: its own plan.
 - Production. It changes only at the owner's next promote, so it shows the
   old pictures until then.
@@ -169,11 +168,7 @@ sentence in the list. The README gets these steps in pull request 1.
 ## The owner's OKs
 
 - Asked for: "Plan our own pictures" (Dec 25, in chat)
-- Plan:
+- Plan: "Make them all and show me the mock ups" (Dec 25, in chat), so all four
+  groups' mockups come at once
+- Day 27: the owner's own dog, keep it (Dec 25, in chat)
 - Mockups:
-
-## The question for the owner
-
-Day 27: is the dog yours? If so, it is already our own picture, and the
-recommended answer is to keep it. With no answer, Day 27 is left out of pull
-request 3 and nothing is replaced.

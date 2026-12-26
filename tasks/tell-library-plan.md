@@ -1,0 +1,75 @@
+# Plan: a library of about 150 Tell sentences
+
+It does the content half of `tasks/todo.md`, Task 9 (new paths), and follows
+`tasks/own-day-pictures-plan.md` for the pictures.
+
+## Size
+
+Normal for now: words and pictures in `tasks/`, which no kid sees. Putting
+them in the app is a later pull request with its own check.
+
+## Goal
+
+A library of Tells for grades 4 to 7, in three levels (beginner, intermediate,
+advanced), that covers every technique and the owner's four topics, each with
+its own picture. The quiz that picks a level comes later.
+
+How we'll know it worked: the owner has read every sentence and picture and
+marked each one keep, change or drop.
+
+## What changes
+
+- `tasks/tell-library/tells.json`: all 150, the 35 already in the app and 115
+  new. Each has an id, a level, a technique, a topic, its words and what its
+  picture shows. `alsoIn` names a second level that shares it.
+- `tasks/tell-library/pictures/`: a picture for each new one.
+- Two review pages for the owner: the sentences, and the old pictures' new
+  ideas.
+
+| | Beginner | Intermediate | Advanced | All |
+|---|---|---|---|---|
+| Senses | 32 | 18 | 10 | 60 |
+| Simile | 9 | 6 | 4 | 19 |
+| Sound words | 9 | 5 | 2 | 16 |
+| Alliteration | | 7 | 4 | 11 |
+| Hyperbole | | 7 | 5 | 12 |
+| Personification | | 7 | 5 | 12 |
+| Metaphor | | | 11 | 11 |
+| Allusion | | | 9 | 9 |
+| **All** | 50 | 50 | 50 | 150 |
+| With shared ones | 50 | 60 | 60 | |
+
+What makes a level:
+- **Beginner** (about grade 4): one thing you can see, in a short sentence.
+- **Intermediate** (about grades 5 and 6): a person, a moment or a reason.
+- **Advanced** (about grade 7): a feeling under the surface, a change, or an
+  idea with no one right picture.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| The 35 Tells in the app: id, order, words, picture address | `backend/public/tellList.ts` not in the diff | |
+| Nothing reaches students yet | Only `tasks/` in the diff | |
+| New ids never name a place, and none repeats | A check in the script that writes the list | |
+| Plain telling: a new Tell never already uses its technique, or sets off Scribbles' worry, unkind or name checks | Each Tell run through `rules.ts` and `techniques.ts` | |
+| Kind and fit for grades 4 to 7; no real person, brand or character | A fresh auditor, then the owner | |
+| American spelling, short plain words | The same | |
+
+## Not in this change
+
+- The quiz, the paths and showing any of this to students (Tasks 7, 8 and 10).
+- `(Use a Simile)` in the stored words: added when they go in the app.
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+
+## The owner's OKs
+
+- Asked for, with answers on size, technique mix, topics and pictures: Dec 25,
+  in chat
+- "work autonomously ... have them ready for review tomorrow": Dec 25, in chat
+- Words:
+- Pictures:
