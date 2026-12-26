@@ -18,9 +18,12 @@ const PARTS = [
   "Changes",
 ];
 
-const renderPrivacy = () => {
+// `lit`: the senseHighlights feature (see features.ts), off in production
+// and on for staging
+const renderPrivacy = (lit = false) => {
   const respond = vi.fn(() => 200 as const);
-  const view = renderWithApp(<Privacy />, { state: { user: {} }, route: "/privacy", respond });
+  const features = { senseHighlights: lit, senseCoach: false, classCodes: false };
+  const view = renderWithApp(<Privacy />, { state: { user: {}, features }, route: "/privacy", respond });
   return { respond, ...view };
 };
 
@@ -51,8 +54,8 @@ describe("Privacy", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("is words only: no request, no picture, no script, no link out", () => {
-    const { respond, container } = renderPrivacy();
+  it.each([false, true])("is words only: no request, no picture, no script, no link out (sense highlights: %s)", (lit) => {
+    const { respond, container } = renderPrivacy(lit);
     expect(respond).not.toHaveBeenCalled();
     expect(container.querySelectorAll("img, picture, video, iframe, script, a")).toHaveLength(0);
   });
@@ -116,9 +119,25 @@ describe("Privacy", () => {
 
   // Every word on the page is a promise. A change to any of them shows up
   // here, to be made on purpose (and read by the owner).
+  // With sense highlights on, so every line is here; the test below says
+  // what goes without them.
   it("says exactly the words that were agreed", () => {
-    const { container } = renderPrivacy();
+    const { container } = renderPrivacy(true);
     expect(container.textContent).toMatchSnapshot();
+  });
+
+  // Where sense highlights are off (production), no model picks sense words,
+  // so the page doesn't say so. Nothing else on it differs.
+  it("speaks of sense words lighting up only where sense highlights are on", () => {
+    const line =
+      "For sentences already in the Gallery, computer models may also pick out the sense words that light up there. Those picks are not checked.";
+    const off = renderPrivacy();
+    const wordsOff = off.container.textContent!;
+    off.unmount();
+    const wordsOn = renderPrivacy(true).container.textContent!;
+    expect(wordsOff).not.toContain("light up");
+    expect(wordsOn).toContain(line);
+    expect(wordsOn.replace(line, "")).toBe(wordsOff);
   });
 
   // The page can't go to families in production with no way to write to

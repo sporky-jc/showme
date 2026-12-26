@@ -1,7 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useFeature } from "../features";
 
 // One part of the page: its name, and what it says
 type Part = { id: string; title: string; body: React.ReactNode };
+
+// Models pick out sense words only where sense highlights are on (never in
+// production, see features.ts), so the page says so only there
+const SensePicks = () =>
+  useFeature("senseHighlights") ? (
+    <p>
+      For sentences already in the Gallery, computer models may also pick out the sense words that light up there.
+      Those picks are not checked.
+    </p>
+  ) : null;
 
 // The Privacy page's words. Every line has to be true of the code on the day
 // it ships: a change to what is kept, logged, sent to another company or left
@@ -107,10 +118,7 @@ const PARTS: Part[] = [
           get the sentence your kid typed and the sentence it answers. We don&apos;t tell them who wrote it. If your kid
           types a name in a sentence, the model sees it.
         </p>
-        <p>
-          For sentences already in the Gallery, computer models may also pick out the sense words that light up there.
-          Those picks are not checked.
-        </p>
+        <SensePicks />
       </>
     ),
   },
