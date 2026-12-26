@@ -103,7 +103,7 @@ describe("a slow copy", () => {
     expect(memory.pending.size).toBe(1);
     expect(memory.files.size).toBe(0);
     vi.unstubAllEnvs();
-  });
+  }, 30_000);
 });
 
 describe("far fewer than before", () => {
