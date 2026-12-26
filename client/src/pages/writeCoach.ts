@@ -16,10 +16,12 @@ export function staysCalm(was: { text: string; calm: boolean }, text: string): b
 }
 
 // The line under the box, after the word count
-export function cheerFor(words: number, calm: boolean): string {
+export function cheerFor(words: number, calm: boolean, tellWord: string | null = null): string {
   if (words === 0) return "Don't just tell me. Show me!";
   if (words < WORD_GOAL) return calm ? "You can add more." : "Keep going, add a detail!";
-  return calm ? "You can send it any time." : "Nice and vivid!";
+  if (calm) return "You can send it any time.";
+  // (no praise while Scribbles asks for the Tell word to go)
+  return tellWord ? "Almost! Show, don't tell." : "Nice and vivid!";
 }
 
 // What Scribbles says on the Write page, and how he looks while he says it,
