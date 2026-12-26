@@ -151,5 +151,7 @@ code, it is built as part of item 3.
 - Q3: no email yet (Dec 20); item 2 waits.
 - Item 5: "Skip the copy, Flex later", Dec 23: production is on Atlas's Free
   plan with no backups; the owner moves it to Flex and tries a restore just
-  before the promote (13). Steps: `docs/what-to-do-when.md`, "Backups".
+  before the promote (13). Changed Dec 25: the owner wants the database free,
+  so the server saves its own nightly copies instead of Flex
+  (`tasks/claude-nightly-backup-plan.md`). Steps: `docs/backups.md`.
 - Q1, Q2, Q4:

@@ -133,7 +133,7 @@ const PARTS: Part[] = [
             Google: &quot;Sign in with Google&quot;, the server, and the server&apos;s logs. The server is in the
             United States. The logs keep account ids for a while, then Google deletes them.
           </li>
-          <li>MongoDB Atlas: the database.</li>
+          <li>MongoDB Atlas: the database. Each night a copy of it is saved with Google, in case something breaks.</li>
           <li>Netlify: the website. Everything your browser sends to the server passes through it.</li>
           <li>
             Cloudflare: computer models may run there. The sign-up page asks Cloudflare to check that you are a
@@ -208,6 +208,9 @@ const PARTS: Part[] = [
           One thing is kept: a waiting sentence our checks held back. It stays with no name on it until it is decided,
           then it is deleted. For a student who signs in with Google, that is any sentence still waiting when their
           account is deleted.
+        </li>
+        <li>
+          What is deleted here stays in the nightly copies for up to 9 days. Then those copies are deleted too.
         </li>
         <li>The server&apos;s logs still hold account ids until they run out.</li>
         <li>Short pieces and single words already saved on GitHub also stay.</li>

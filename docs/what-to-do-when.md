@@ -8,8 +8,8 @@ Before real kids, also read `tasks/claude-before-real-kids-plan.md`.
 ## …you want to put staging's version on production (promote)
 
 1. Pick a time outside class hours.
-2. Check that production's database has a snapshot from today or yesterday
-   (see "Backups" below). The first time, do "Before the first promote"
+2. Check that production's bucket has a copy from last night (see "Backups"
+   below). The first time, do "Before the first promote"
    there.
 3. GitHub → **Actions** → **Promote to production** → **Run workflow**, with
    **staging** picked under "Use workflow from". Leave "commit" empty.
@@ -38,7 +38,8 @@ More: the comments at the top of `.github/workflows/promote-production.yml`.
    production's worker the same way.
 
 The database is not rolled back. If the promote damaged data, restore the
-newest snapshot from before it (see "Backups").
+newest copy from before it (see "Backups"). A commit from before the nightly
+copies saves none while it runs.
 
 ## …Scribbles must stop now
 
@@ -81,7 +82,8 @@ sentences, and `/api/health` on the site says `{"database":"down"}`.
    and alerts.
 2. If Atlas has an outage, wait for it; there is nothing to change in Show
    ME.
-3. If the database was changed or lost data, restore a backup (below).
+3. If the database was changed or lost data: `docs/backups.md`, "A real
+   restore", starting with its first step.
 4. Tell teachers the site is down for now. Kids' saved sentences are in the
    database, so they come back with it.
 5. When it's back, `/api/health` says `{"database":"ok"}` again (it can
@@ -89,55 +91,20 @@ sentences, and `/api/health` on the site says `{"database":"down"}`.
 
 ## Backups
 
-Production's database is on MongoDB Atlas. **On December 23, 2026 it was on
-the Free plan, with no automatic backups.** The owner's choice: no copy for
-now, and the Flex plan just before the first promote.
+Production's database is on MongoDB Atlas's Free plan, which has no backups
+of its own. The server saves a copy every night and keeps each for 7 days
+(it needs a bucket first). A restore can lose up to a day of writing.
 
-| Plan | Backups | Rough cost (Dec 2026) |
-|---|---|---|
-| Free | None included | $0 |
-| Flex | One a day by itself, the last 8 kept. You can't take one yourself. | $8 to $30 a month |
-| M10 | Several a day, kept longer, and one whenever you ask | About $57 a month, plus storage |
-
-On Flex, a restore can lose up to a day of writing. Moving from Flex to M10
-later takes the site down again and deletes Flex's snapshots, and M10 can't
-go back down.
+Everything is in `docs/backups.md`: setting it up, trying a restore, and a
+real one. **In any database trouble, its first step comes first: stop the old
+copies from being deleted.**
 
 ### Before the first promote
 
-Start two days or so before, when no class is using the site.
-
-1. In Atlas, upgrade production's cluster to **Flex**. The site is down
-   while it runs, and MongoDB gives no fixed time.
-2. Under **Connect**, is the address (`….mongodb.net`) the same as before?
-   If not, put the new connection string in the GitHub secret
-   `DATABASE_ACCESS`, then promote the version production already runs: the
-   "roll back" steps above, with the commit `main` points to now.
-3. Wait 20 minutes, then try production by hand: sign in and open your
-   sentences. If they don't load, restart the app: Google Cloud → **Cloud
-   Run** → `apiv2` → **Edit & deploy new revision** → **Deploy**.
-4. The next day, check that **Backup** lists a snapshot, and try a restore
-   (below).
-5. Then promote.
-
-### Try a restore (before real kids, then once a term)
-
-1. Make a new Atlas project, `restore-practice`, with an **M10** cluster on
-   the same MongoDB version as production (about $0.08 an hour). It will
-   hold kids' writing, so never open it to the whole internet
-   (`0.0.0.0/0`).
-2. In production's project: **Backup** → the cluster → the newest snapshot →
-   **Restore**. Pick `restore-practice`, **never production**: a restore
-   deletes everything in the cluster it goes into.
-3. Compare the number of profiles and sentences with production's, and open
-   one or two sentences.
-4. Delete the practice cluster, then its project.
-
-### A real restore
-
-Only if production's data is wrong or lost. Restore the newest snapshot
-from before the problem. Anything written after it is lost, and the site is
-down while it runs.
+1. Set up production's bucket (`docs/backups.md`, part 1).
+2. Save the first copy by hand, and try a restore of it.
+3. Set the variable `PRODUCTION_BACKUP_BUCKET`, then promote.
+4. The next morning, look for a copy from that night in the bucket.
 
 ## Where things are
 
@@ -150,3 +117,4 @@ down while it runs.
 | Is the database answering? | `/api/health` on the site |
 | Alerts | Google Cloud Monitoring; `docs/production-alarms.md`, `docs/scribbles-watch-alerts.md` |
 | The database | MongoDB Atlas |
+| The nightly copies | Google Cloud Storage, the site's own project; `docs/backups.md` |

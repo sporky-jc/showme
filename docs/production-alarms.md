@@ -83,22 +83,46 @@ Only where Scribbles runs: production's `PRODUCTION_REVIEWER_MODE` is
   - `jsonPayload.scribblesApplyStopped:*` (any value): a run couldn't apply
     his decisions; he decides nothing until it works.
 
-## 6. Check they work
+## 6. Backups
+
+Once the site has its bucket (`docs/backups.md`). Staging's go in staging's
+project, the same way.
+
+1. A log alert, as in part 3, on this query. Name it `Show ME: backup
+   trouble`. **Time between notifications** 12 hr.
+
+   ```
+   jsonPayload.backup=("late" OR "failed" OR "shrunk") OR (jsonPayload.backup:* AND jsonPayload.databaseFull=true)
+   ```
+
+2. The copies stopped without a word: a **Counter** metric, as in part 4,
+   named `backup_lines`, filter `jsonPayload.backup:*`. Then a policy with
+   the condition type **Metric absence**, for 3 hours. Name it `Show ME:
+   backups stopped`.
+
+What the words mean: `late`: no good copy in 26 hours. `failed`: one try
+didn't work; there are three a night, so wait for the next morning unless it
+comes again. `shrunk`: far fewer people or sentences than before; if you
+didn't expect it, start "A real restore" in `docs/backups.md`.
+`databaseFull`: over 300 MB of the Free plan's 512.
+
+## 7. Check they work
 
 - **Uptime:** its page should show green from every place it checks from.
 - **Logs:** `jsonPayload.scribblesWatch="ok"` shows a line every run where
   Scribbles is on.
+- **Backups:** `jsonPayload.backup="ok"` shows a line every hour.
 - **A test alarm:** each notification channel has **Send test
   notification**. Do it once, so you know the email arrives.
 
 ## When an alarm comes
 
-See `docs/what-to-do-when.md`: "the database is down", "Scribbles' worker
+For backups, `docs/backups.md`. For the rest, `docs/what-to-do-when.md`: "the database is down", "Scribbles' worker
 is down", "Scribbles must stop now".
 
 ## Cost
 
-A few log lines, one uptime check, one log-based metric and a few alert
+A few log lines, one uptime check, two log-based metrics and a few alert
 policies. Check the current Cloud Monitoring and Cloud Logging pricing pages
 before you start; small use like this has usually been inside the free
 allowance, but prices change. Any cost is the owner's call.
