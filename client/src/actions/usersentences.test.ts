@@ -132,6 +132,16 @@ describe("a late save", () => {
     expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "already-sent" });
   });
 
+  // Only a Google student's page waits for a new sign-in here
+  it("a kid's day already sent signs them out when their hour runs out right then", async () => {
+    const store = start((config) => (config.method === "post" ? 409 : 401));
+    store.dispatch({ type: "FIND_USER", payload: { ...store.getState().user, role: "kid" } as never });
+    const rule = setupInterceptors(store);
+    onTestFinished(() => API.interceptors.response.eject(rule));
+    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "already-sent" });
+    expect(store.getState().user).toEqual({});
+  });
+
   // Someone signed in from another tab between the two requests: the page
   // mustn't turn into theirs, or the student's words would be gone
   it("a day already sent stays the student's page when someone else is signed in by then", async () => {

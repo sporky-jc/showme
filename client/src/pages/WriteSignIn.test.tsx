@@ -10,8 +10,9 @@ import type { OwnSentence, TellSentence } from "../api/types";
 
 // The way back in for a Google student whose sentence was refused because
 // someone else signed in since, in another tab (one browser, one login), or
-// because their hour ran out. The whole app: the real page, pop-up and 401 rule, a pretend server that keeps
-// who is signed in, and a pretend Google button.
+// because their hour ran out. The whole app: the real page, pop-up and 401
+// rule, a pretend server that keeps who is signed in, and a pretend Google
+// button.
 
 beforeAll(() => Promise.all([import("./Write"), import("./Login")]));
 

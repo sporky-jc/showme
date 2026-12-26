@@ -196,11 +196,11 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const openLogin = useOpenLogin();
   // A Google student whose sentence was refused because their hour ran out,
   // or someone else signed in since (`why`): "Sign in" takes the place of
-  // "Ask Scribbles". It holds the
-  // student as the page had them then (`was`). The server's answer after a
-  // sign-in puts a fresh one there, so a new one means they're back (anyone
-  // else gets a page of their own: see Write below). `busy`: they were
-  // already on something else, such as typing in the box.
+  // "Ask Scribbles". It holds the student as the page had them then (`was`).
+  // The server's answer after a sign-in puts a fresh one there, so a new one
+  // means they're back (anyone else gets a page of their own: see Write
+  // below). `busy`: they were already on something else, such as typing in
+  // the box.
   const [askedToSignIn, setAskedToSignIn] = useState<{ was: typeof user; why: SignInWhy; busy: boolean } | null>(null);
   const signInAgain = askedToSignIn?.was === user;
   const whySignIn = askedToSignIn && WHY_SIGN_IN[askedToSignIn.why];
