@@ -39,11 +39,14 @@ const shows = (n: number) =>
 type Answers = { mine?: Outcome; login?: Outcome; delete?: () => Outcome | Promise<Outcome>; keep?: () => Outcome | Promise<Outcome> };
 const draw = async (page: "MyPage" | "Today", user: User, answers: Answers = {}) => {
   const asked: string[] = [];
+  // Whose page each press said it was from
+  const pageOf: unknown[] = [];
   const view = renderWithApp(page === "MyPage" ? <MyPage /> : <Today />, {
     state: { user, tellsentences: tells, usersentences: [], features: { senseHighlights: false, senseCoach: false, classCodes: false } },
     route: page === "MyPage" ? "/MySentences" : "/",
     respond: (config: InternalAxiosRequestConfig) => {
       asked.push(`${config.method} ${config.url}`);
+      if (config.url?.startsWith("/MyAccount")) pageOf.push(config.headers.get("X-Page-Of"));
       if (config.url === "/MyPage") return answers.mine ?? { status: 200, data: shows(2) };
       if (config.url === "/") return { status: 200, data: tells };
       if (config.url === "/Login") return answers.login ?? { status: 200, data: user };
@@ -54,7 +57,7 @@ const draw = async (page: "MyPage" | "Today", user: User, answers: Answers = {})
     },
   });
   await screen.findByText(answers.mine ? /couldn.t load|haven.t written/ : "Show 2");
-  return { asked, ...view };
+  return { asked, pageOf, ...view };
 };
 const button = (name: string) => screen.getByRole("button", { name });
 const noButton = (name: string) => expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
@@ -154,6 +157,25 @@ describe("Delete my account, on My sentences", () => {
     await waitFor(() => expect(store.getState().user.id).toBe("g-sam"));
     expect(asked).not.toContain("post /MyAccount/keep");
     expect(store.getState().user.deleteAt).toBe(SOON);
+  });
+
+  // ...even in the moment between the page asking and the press arriving:
+  // each press says whose page it is from, and the server refuses it
+  it.each([
+    ["delete", mia, "Yes, delete it"],
+    ["keep", leaving, "Keep my account"],
+  ] as const)("%s says whose page it is from, and a refusal is said and signs nobody out", async (press, user, name) => {
+    const view = await draw("MyPage", user as User, {
+      [press]: () => ({ status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } }),
+    });
+    const rule = setupInterceptors(view.store);
+    if (press === "delete") await userEvent.click(button("Delete my account"));
+    await userEvent.click(button(name));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Someone else is signed in here now.");
+    expect(button(name)).toHaveFocus();
+    expect(view.pageOf).toEqual(["g-mia"]);
+    expect(view.store.getState().user).toEqual(user);
+    API.interceptors.response.eject(rule);
   });
 
   it("tells the next student who signs in on this page nothing about the last one", async () => {

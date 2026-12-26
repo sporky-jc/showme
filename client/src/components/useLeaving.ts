@@ -46,7 +46,7 @@ export const useLeaving = (heading: RefObject<HTMLElement | null>) => {
     if (deleteAt) note.current?.scrollIntoView?.({ block: "center" });
   }, [deleteAt, heading]);
 
-  const press = async (send: () => Promise<{ data: User }>) => {
+  const press = async (send: (student: string) => Promise<{ data: User }>) => {
     if (busy) return;
     setBusy(true);
     setLast({});
@@ -54,11 +54,12 @@ export const useLeaving = (heading: RefObject<HTMLElement | null>) => {
     const gone = () => store.getState().user.id !== id;
     try {
       // Another tab may have signed someone else in since: a press is never
-      // about their account
+      // about their account. (The press says whose it is too, and the server
+      // refuses it if someone signs in right after this.)
       const { loginAge: _age, ...now } = (await api.fetchUser()).data;
       if (!gone() && now.id !== id) dispatch({ type: "FIND_USER", payload: now });
       else if (!gone()) {
-        const { data } = await send();
+        const { data } = await send(String(id ?? ""));
         if (typeof data?.id !== "string") throw new Error("Unexpected answer");
         if (!gone()) {
           pressed.current = true;
