@@ -5,7 +5,7 @@ import { Sentence } from "../models/sentences.js";
 import Class from "../models/class.js";
 import { messageOf } from "../utils/errors.js";
 import { startSession } from "./auth.js";
-import { isValidTestPass } from "../utils/testPass.js";
+import { isValidTestPass, testPassSet, type TestSet } from "../utils/testPass.js";
 import { TEST_ACCOUNT_PREFIX } from "../config/testAccounts.js";
 
 // A login door for automated browser tests (QA Wolf) on the STAGING backend.
@@ -138,6 +138,16 @@ const TEST_ACCOUNTS: Record<string, TestAccount> = {
   "tester-student": testStudent("tester-student", "Tester"),
 };
 
+// A preview's run gets accounts of its own (see utils/testPass.ts): the same
+// ones, with "pr-" in the id and email ("test-pr-student"). They still start
+// with TEST_ACCOUNT_PREFIX, so every rule about test accounts holds.
+const accountFor = (role: string, set: TestSet): TestAccount => {
+  const account = TEST_ACCOUNTS[role];
+  if (set === "main") return account;
+  const id = `${TEST_ACCOUNT_PREFIX}pr-${role}`;
+  return { ...account, id, email: `${id}@showme.test` };
+};
+
 // Firebase tells the code which project it's running in
 const currentProject = () => {
   if (process.env.GCLOUD_PROJECT) return process.env.GCLOUD_PROJECT;
@@ -182,6 +192,8 @@ export const testLoginDoor = (req: Request, res: Response, next: NextFunction) =
   if (!secret.success || !opensTheDoor(secret.data)) {
     return res.status(401).json({ message: "Invalid test login secret" });
   }
+  // For the rate limit and the login itself
+  res.locals.testSet = testPassSet(secret.data);
   next();
 };
 
@@ -196,7 +208,7 @@ export const testLogin = async (req: Request, res: Response) => {
       .json({ message: `role must be one of: ${Object.keys(TEST_ACCOUNTS).join(", ")}` });
   }
   const { role, fresh, refreshers } = body.data;
-  const account = TEST_ACCOUNTS[role];
+  const account = accountFor(role, res.locals.testSet);
 
   try {
     // Only ever the test account's own sentences (matched by its fixed id),

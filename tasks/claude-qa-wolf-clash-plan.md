@@ -137,5 +137,5 @@ PR 2 still uses the main set: push, or take the label off and on, instead.
 
 ## The owner's OKs
 
-- Plan:
+- Plan: Dec 26, in the chat ("Plan OK, scan OK")
 - Mockup: none, no screen changes

@@ -426,6 +426,72 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
 
     // People testing by hand (the /tester page on staging and previews):
     // accounts of their own, which no QA Wolf flow uses or wipes
+    // A pull request's preview and staging share one database, and their QA
+    // Wolf runs can overlap: each has test accounts of its own
+    describe("a preview's test accounts", () => {
+      const login = (role: string, set: "main" | "preview", fresh?: boolean) =>
+        request(app)
+          .post("/auth/test")
+          .send({ secret: mintTestPass(KEY, Math.floor(Date.now() / 1000) + 60 * 60, set), role, fresh });
+      const allRoles = async () => {
+        const res = await login("nobody", "main");
+        return (res.body.message as string).replace("role must be one of: ", "").split(", ");
+      };
+
+      it("are a second set of every role: test accounts, alike but for the id and email", async () => {
+        const roles = await allRoles();
+        expect(roles.length).toBeGreaterThan(20);
+        for (const role of roles) {
+          for (const set of ["main", "preview"] as const) expect((await login(role, set)).status).toBe(200);
+          const [main, preview] = await Promise.all(
+            [`test-${role}`, `test-pr-${role}`].map((id) => Profile.findOne({ id }).lean().orFail())
+          );
+          expect(isTestAccount(preview.id)).toBe(true);
+          expect(main.email).toBe(`test-${role}@showme.test`);
+          expect(preview.email).toBe(`test-pr-${role}@showme.test`);
+          for (const field of ["role", "isAdmin", "firstName", "lastName"] as const) expect(preview[field]).toBe(main[field]);
+        }
+        const everyone = await Profile.find().lean();
+        expect(new Set(everyone.map((one) => one.id)).size).toBe(roles.length * 2);
+        expect(new Set(everyone.map((one) => one.email)).size).toBe(roles.length * 2);
+      });
+
+      it.each([
+        ["preview", "main"],
+        ["main", "preview"],
+      ] as const)("a fresh %s login never touches the %s set's sentences, likes, kids or family", async (asks, other) => {
+        vi.stubEnv("FEATURES", "classCodes");
+        const idOf = (set: string, role: string) => (set === "main" ? `test-${role}` : `test-pr-${role}`);
+        const classmate = await createUser({ id: "google-writer", email: "w@example.com" });
+        for (const set of [asks, other]) {
+          await login("student", set);
+          const student = await Profile.findOne({ id: idOf(set, "student") }).orFail();
+          await createSentence(student, { show: `by ${set}` });
+          const liked = await createSentence(classmate, { show: `liked by ${set}`, approved: true });
+          await Sentence.updateOne({ _id: liked._id }, { $set: { likedBy: [student._id] } });
+          const parent = await login("parent", set);
+          const cookie = `session=${tokenFromLogin(parent)}`;
+          await request(app).get("/Family").set("Cookie", cookie);
+          const owner = await Profile.findOne({ id: idOf(set, "parent") }).orFail();
+          const family = await Class.findOne({ owner: owner._id }).orFail();
+          await Profile.create({ id: `test-kid-of-${set}`, firstName: "Brave Otter", role: "kid", classId: family._id });
+          await Class.updateOne({ _id: family._id }, { $set: { kidCount: 1, paused: true } });
+        }
+
+        await login("student", asks, true);
+        await login("parent", asks, true);
+
+        expect(await Sentence.countDocuments({ show: `by ${asks}` })).toBe(0);
+        expect(await Sentence.countDocuments({ show: `by ${other}` })).toBe(1);
+        expect((await Sentence.findOne({ show: `liked by ${asks}` }).orFail()).likedBy).toHaveLength(0);
+        expect((await Sentence.findOne({ show: `liked by ${other}` }).orFail()).likedBy).toHaveLength(1);
+        expect(await Profile.exists({ id: `test-kid-of-${asks}` })).toBeNull();
+        expect(await Profile.exists({ id: `test-kid-of-${other}` })).not.toBeNull();
+        const otherParent = await Profile.findOne({ id: idOf(other, "parent") }).orFail();
+        expect(await Class.findOne({ owner: otherParent._id }).lean()).toMatchObject({ kidCount: 1, paused: true });
+      });
+    });
+
     describe("the testers", () => {
       const login = (role: string, fresh?: boolean) => request(app).post("/auth/test").send({ secret: pass(), role, fresh });
       const cookie = (res: request.Response) => `session=${tokenFromLogin(res)}`;
