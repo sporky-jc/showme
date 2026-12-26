@@ -16,8 +16,8 @@ sentences. Twenty seconds later staging's run signs in as the same student
 and asks for a clean start, which deletes them. The first run looks for its
 sentence and fails.
 
-What the runs from Dec 16 to 26 show (every staging run, and every preview
-still listed, 38 of them):
+What the runs from Dec 18 to 26 show (staging's runs, and the newest 40 pull
+request previews):
 
 - Three times a preview run overlapped staging's run (Dec 19, 21 and 26).
 - Dec 19 and 26 had 21 failed tries between them. The ten from Dec 26 were
@@ -28,6 +28,8 @@ still listed, 38 of them):
   clash can turn a good change red.
 - Three times a pull request also overlapped itself (two pushes, or a push
   and the label, seconds apart). QA Wolf lets the older run finish.
+- Once two different pull requests overlapped (Dec 18, 40 seconds): one
+  failed try, not looked into.
 - Bigger failures on other days (Dec 20, 21 and 23) had no overlap. This
   plan doesn't fix those.
 
@@ -79,8 +81,8 @@ PR 2 still uses the main set: push, or take the label off and on, instead.
 ## Left alone, on purpose
 
 - Two previews at once, or a pull request overlapping itself, share the
-  preview set, as they share everything today. In these ten days no two
-  different pull requests overlapped. More sets would cover it, but each one
+  preview set, as they share everything today. In these nine days two
+  different pull requests overlapped once, with one failed try. More sets would cover it, but each one
   leaves more old test sentences behind.
 - A preview run without the workflow's pass (started by hand or by the QA
   Wolf AI, or if the key is missing) uses the pass copied from staging: the
