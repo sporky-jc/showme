@@ -31,16 +31,23 @@ in again: the box is empty.
 - `client/src/drafts.ts` (new, small): `draftKey`, `readDraft`, `keepDraft`
   move here from `pages/Write.tsx`, and `forgetDrafts` from
   `components/NavbarComp.tsx`, so what is kept and what is forgotten sit
-  together. Kids' keys and rules stay exactly as they are.
+  together. Kids' keys and rules stay as they are, but for the next line.
+- For an edit, a kept box that is blank counts as nothing kept: the saved
+  sentence shows. (Today a kid who empties an edit, leaves and comes back
+  finds an empty box and no note. One fix for both.)
 - Anyone else who can write gets a box of their own kind:
   `showme.tab-draft:<id>:<sentence>`, **only** in `sessionStorage` (this tab),
   never `localStorage`. Only that person, signed in, is shown it.
 - It goes when:
   - the sentence is saved (as for kids);
-  - they log out, or press "I'm not Mia" (`logoutUser`, once the server has
-    said yes, only their own; not for a kid, whose rule stays);
+  - "Log out" or "I'm not Mia" is pressed and works (`logoutUser`: a yes from
+    the server, or a 401; whose words is read before asking; only their own;
+    not for a kid, whose rule stays);
   - somebody else is let in in that tab (`letIn` in `gate.ts`: a sign-in here,
-    or "I'm Ben"): every other person's tab words go;
+    or "I'm Ben"), or the page turns out to be a teacher's or a grown-up's
+    (they are never asked): every other person's tab words go. Not on just
+    any change of user: an answer in the background that names Ben mustn't
+    cost Mia her words before anyone has said "I'm Ben";
   - the tab is closed (the browser does this).
 - It does **not** go when the hour runs out (a 401): signing back in as the
   same student brings the words back.
@@ -48,13 +55,20 @@ in again: the box is empty.
   words you didn't send last time.", with its two buttons. No new words or
   looks, so no mockup.
 - `pages/Privacy.tsx`, "On your device": the line "Words your kid typed and
-  hasn't sent yet." gets: "For a student who signs in with Google, they stay
-  only in that tab. They go when they are sent, when the student logs out, or
-  when the tab is closed."
+  hasn't sent yet." gets: "For a student who signs in with Google, they are
+  kept for that tab, not for good. They go when they are sent, or when the
+  student logs out in that tab. Closing the tab clears them too, unless the
+  browser opens it again."
 - Tests first: the three rows above for a Google student (new sentence and
   edit), never in `localStorage`, gone after a save, a log out, "I'm not Mia"
   and someone else let in, back after a 401 and the same student's sign-in,
-  not shown to another student, a browser that blocks storage.
+  not shown to another student, a browser that blocks storage, an emptied
+  edit.
+- Three tests say today's rule and change on purpose: `WriteSignIn.test.tsx`
+  (two: nothing in `sessionStorage` after a refused save) and
+  `Write.test.tsx` ("keeps nothing on the device for a Google student"). They
+  become: never in `localStorage`, and gone after Log out or once someone else
+  is let in. `Write.test.tsx` also empties `sessionStorage` before each test.
 
 ## Must not change
 
@@ -62,8 +76,8 @@ in again: the box is empty.
 |---|---|---|
 | "Are you Mia?" still asks after Back, and none of her words are on the page before "I'm Mia" | `AreYou.test.tsx`; a new test with kept words | |
 | Another student never sees them | a new test; `WriteSignIn.test.tsx` | |
-| Kids' words: same keys, same places, kept through "Let someone else write", gone after "Forget me" | `Write.test.tsx`, `NavbarComp.test.tsx`, unchanged | |
-| A refused save (hour up, or someone else signed in) keeps the words in the box and sends them after signing in | `WriteSignIn.test.tsx`, unchanged | |
+| Kids' words: same keys, same places, kept through "Let someone else write", gone after "Forget me" | the kids' tests in `Write.test.tsx` and `NavbarComp.test.tsx`, unchanged | |
+| A refused save (hour up, or someone else signed in) keeps the words in the box and sends them after signing in | `WriteSignIn.test.tsx`, unchanged but for the two lines above | |
 | Words that may tell of harm get the calm page when they come back | a new test (the kid's one, for a Google student) | |
 | A failed log out keeps the words | a new test | |
 | Names QA Wolf uses (headings, buttons, labels) | the diff; QA Wolf on the PR | |
@@ -75,27 +89,36 @@ Defaults. Security: the `security-auditor` agent (not a CLAUDE.md scan path).
 
 ## Choices for the owner
 
-1. **Where to keep the words.** Recommended **A**: in the tab
-   (`sessionStorage`), as kids' words are on a school computer. Survives Back,
-   links and a reload. Cost: if Mia walks away without logging out, her unsent
-   words sit in that open tab. The site shows them only to her, but somebody
-   who knows the browser's developer tools could find them until the tab is
-   closed or someone else signs in there. **B**: only in the page's memory.
-   Nothing is written in the browser, but a reload still loses them.
-2. **Log out clears them.** Recommended yes: it's how a student says "I'm done
-   here" on a shared computer.
+1. **Keep a Google student's unsent words?**
+   - **A, in the tab** (`sessionStorage`; recommended): survives Back, links
+     and a reload. The cost: if Mia walks away without logging out, anyone at
+     that computer who opens Show ME in that tab can read her unsent words
+     while she is still signed in (up to an hour), after tapping "I'm Mia" if
+     they are asked. Unsent words can be private ones. The same person can
+     already read all her sent sentences that way. After the hour only
+     somebody who knows the browser's developer tools could find them, until
+     the tab is closed or someone else signs in there.
+   - **B, in the page's memory**: nothing is written in the browser. It fixes
+     links, but a reload loses the words, and so does Back whenever the
+     browser loads the page again, which is often. While the page is open the
+     cost is the same as A's.
+   - **C, leave it**: her words go as soon as she leaves Write.
+2. **Log out clears them?** Recommended yes: it's how a student says "I'm done
+   here". "I'm not Mia" logs her out, so it clears them too, even when
+   somebody else presses it.
 
 ## Accepted
 
 - "Reopen closed tab" can bring the tab's words back, behind "Are you Mia?".
   The same is true of kids' words today.
-- Logging out in one tab doesn't clear words in another tab still open.
+- Logging out in one tab doesn't clear words in another tab still open, and
+  a duplicated tab has its own copy.
 
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| 1 | A | 4 / 4 / 1 | All taken: the true cost in choice 1; an emptied edit shows the saved sentence (kids too, the older one); the three tests that change on purpose; a Privacy line that is true with two tabs; teachers and grown-ups; B's cost; "I'm not Mia"; a 401 on Log out |
 
 ## The owner's OKs
 
