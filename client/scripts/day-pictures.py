@@ -9,8 +9,9 @@ not part of the build or CI:
     python3 scripts/day-pictures.py
 
 For each day in backend/public/tellList.ts it writes into src/dayPictures/:
-  day15-480.webp, day15-840.webp  the copies
-  sources.json                    each original's address, fingerprint and size
+  day15-<print>-480.webp  the copies, 480 and 840 wide, named with their
+  day15-<print>-840.webp  original's fingerprint, so old ones never pass for new
+  sources.json            each original's address, fingerprint and size
 """
 import hashlib
 import io
@@ -52,7 +53,7 @@ for day, image in days:
         picture.resize((width, height), Image.LANCZOS).save(copy, "WEBP", quality=75, method=6)
         if copy.tell() >= len(original):
             continue  # it would save nothing
-        (OUT / f"{day}-{width}.webp").write_bytes(copy.getvalue())
+        (OUT / f"{day}-{sources[day]['print']}-{width}.webp").write_bytes(copy.getvalue())
         sources[day]["copies"].append(width)
 
 (OUT / "sources.json").write_text(json.dumps(sources, indent=2) + "\n", encoding="utf-8")

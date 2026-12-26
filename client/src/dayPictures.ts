@@ -49,7 +49,7 @@ export const dayPicture = (
   return {
     sizes: SIZES[place]((height) => Math.ceil((height * source.width) / source.height)),
     srcSet: [
-      ...source.copies.map((width) => `${copies[`./dayPictures/${tell.id}-${width}.webp`]} ${width}w`),
+      ...source.copies.map((width) => `${copies[`./dayPictures/${tell.id}-${source.print}-${width}.webp`]} ${width}w`),
       `${original} ${source.width}w`,
     ].join(", "),
     src: original,

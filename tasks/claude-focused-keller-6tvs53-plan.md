@@ -31,8 +31,8 @@ page and "200", so "it loads" proves nothing.) Then a look at the four pages.
 
 ## What changes
 
-- **`client/src/dayPictures/`** (new): for each day, `day15-480.webp` and
-  `day15-840.webp` (WebP, quality 75). Never enlarged, and a copy that isn't
+- **`client/src/dayPictures/`** (new): for each day, a 480px and an
+  840px copy (WebP, quality 75), named with the original's fingerprint. Never enlarged, and a copy that isn't
   smaller than its original is left out (Day 27's 840). They are imported, so
   the build puts a fingerprint in each name and they land in `/assets/`, which
   browsers already keep for a year (`netlify.toml`).
@@ -139,6 +139,7 @@ Playbook defaults. No mockup or Audit B: no screen changes.
 |---|---|---|---|
 | A1 | Fresh agent | 2 / 4 / 0 | **Important, both fixed:** Write uses Today's sizes, so going from Today to Write downloads nothing new; Pick a frame's 348px box is counted, with a 600px check. **Nits, all taken:** 840 instead of 800, and the 3x phone limit is written down; Days 7 and 13 named in the after-merge check; the address goes in `sources.json`; the exact copies are gone (`?v=` instead), and the other ways are listed. |
 | A2 | Same agent, fixes only | 0 / 2 / 0 | All six fixed. Both nits taken: the wide row is 360px, for Write's box; the byte check says which visits it measures. |
+| C1 | Fresh code reviewer, medium | 0 / 1 / 0 | Taken: the copies' names hold their original's fingerprint, so a commit that leaves out the new copies fails the test. |
 
 ## The owner's OKs
 

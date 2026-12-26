@@ -30,7 +30,7 @@ describe("the smaller copies", () => {
   });
 
   it("are all there, with none left over", () => {
-    const listed = Object.entries(sources).flatMap(([id, { copies }]) => copies.map((width) => `${id}-${width}.webp`));
+    const listed = Object.entries(sources).flatMap(([id, { copies, print }]) => copies.map((width) => `${id}-${print}-${width}.webp`));
     const files = readdirSync(inClient("src/dayPictures")).filter((file) => file.endsWith(".webp"));
     expect(files.sort()).toEqual(listed.sort());
     expect(Object.keys(sources)).toEqual(tellList.map(({ id }) => id));
@@ -46,8 +46,8 @@ describe("dayPicture", () => {
     expect(src).toBe(original);
     const choices = srcSet!.split(", ");
     expect(choices).toHaveLength(3);
-    expect(choices[0]).toMatch(/day15-480.*\.webp\S* 480w$/);
-    expect(choices[1]).toMatch(/day15-840.*\.webp\S* 840w$/);
+    expect(choices[0]).toMatch(/day15-\w+-480\S*\.webp\S* 480w$/);
+    expect(choices[1]).toMatch(/day15-\w+-840\S*\.webp\S* 840w$/);
     expect(choices[2]).toBe(`${original} 1000w`);
   });
 
