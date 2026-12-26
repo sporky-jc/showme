@@ -99,6 +99,7 @@ Defaults.
 | 1 | B (mockups) | 1 important, option C only: it would send a one-time number twice. 4 nits | C is shown but not recommended. All 4 nits taken: new words, a late answer after closing moves nobody |
 | 2 | A (the fixes) | All 7 fixed, none breaks the list. 2 new nits | Both taken: the box keeps its name, and Sign in again keeps the keyboard |
 | 1 | C (code; accessibility) | No important ones. 5 nits. 3 older | All 5 taken: a Google answer that comes by itself keeps the keyboard; a second failure is read again in Safari; unneeded lines gone; the tester box isn't marked wrong; a test moved. Older, left: the keyboard has no place while a first try is slow; buttons have no edge in high contrast mode; "Yes, it's ours" then Close can finish the sign-in twice |
+| 2 | C (the fixes) | All 5 fixed, none breaks the list. 2 new nits | Left: both need Google to answer twice in one sign-in |
 
 ## The owner's OKs
 
