@@ -10,6 +10,7 @@ import PageLoading from "../components/PageLoading";
 import { standing } from "../components/standing";
 import { useStudentData } from "../components/useStudentData";
 import type { RootState } from "../reducers/types";
+import { dayPicture } from "../dayPictures";
 import { nextDay } from "../days";
 import { askOf, classicId, hintFor, tellById, withoutAsk } from "../tells";
 import { useFeature } from "../features";
@@ -150,7 +151,7 @@ function Today() {
               </div>
               {/* Scenery for the sentence beside it, which says it all. The
                   biggest thing on the page, so it is fetched first. */}
-              <img className="paper-today__photo" src={today.image} alt="" fetchPriority="high" />
+              <img className="paper-today__photo" {...dayPicture(today, "today")} alt="" fetchPriority="high" />
             </div>
           ) : (
             // Every Tell sentence there is has been written for

@@ -9,6 +9,9 @@ Each was cropped and saved at 1000 x 667, no heavier than the file it
 replaced. Days 18 and 21 are the exception: up to 60 KB, because rain and
 lumpy food have fine detail that smudges in smaller files.
 
+After changing a picture, make its smaller copies again: from `client/`, run
+`python3 scripts/day-pictures.py`.
+
 | Day | Picture | How |
 |---|---|---|
 | 10 | An alarm clock, a kid awake in bed behind it | Straight from the model (seed 2): "photograph of a round analog alarm clock on a nightstand in sharp focus, behind it a little girl lying in bed with her head on a pillow, eyes open, looking at the clock, dark blue night bedroom, warm lamp glow, realistic". The girl is not a real person. |

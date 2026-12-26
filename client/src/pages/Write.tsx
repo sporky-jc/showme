@@ -11,6 +11,7 @@ import { endSession, fetchDeviceKids, isLeaving, kidSignIn, slipCodeFor, tapKid 
 import type { SignInWhy } from "../api/interceptors";
 import { useOpenLogin } from "../components/loginPopup";
 import type { AppDispatch, RootState } from "../reducers/types";
+import { dayPicture } from "../dayPictures";
 import { dayOf, nextDay } from "../days";
 import { askOf, classicId, tellById, withoutAsk } from "../tells";
 import RefresherButton from "../components/RefresherButton";
@@ -419,7 +420,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
 
   // The Tell's photo: small beside the Tell on a phone, in a frame of its
   // own on a wide screen (paper.css shows one of the two)
-  const image = tellEntry?.image;
+  const picture = dayPicture(tellEntry, "today");
 
   const askAbout = (index: number) => {
     setSense((now) => ({ index, turn: now?.index === index ? now.turn + 1 : 0 }));
@@ -549,7 +550,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
         <form className="paper-stack__card paper-write__card" onSubmit={send}>
           <div className="paper-write__head">
             <div className="paper-write__about">
-              {image && <img className="paper-write__thumb" src={image} alt="" width={84} height={84} />}
+              {picture && <img className="paper-write__thumb" {...picture} alt="" width={84} height={84} />}
               <h1 className="paper-write__tell">
                 <span className="paper-status paper-status--retry">
                   {editing ? (day ? `Sentence ${day} · Tell` : "Sentence · Tell") : "Your next Tell"}
@@ -742,10 +743,10 @@ function WriteSentence({ id }: { id: string | undefined }) {
           <div className="paper-write__coach">
             <div className="paper-write__frame">
               <div className="paper-write__window">
-                {image && (
+                {picture && (
                   <img
                     className="paper-write__photo"
-                    src={image}
+                    {...picture}
                     alt=""
                     width={800}
                     height={500}

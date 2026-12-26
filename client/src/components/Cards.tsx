@@ -5,6 +5,7 @@ import LikeButton from "./LikeButton";
 import type { LikesById } from "./useLikes";
 import type { GallerySentence } from "../api/types";
 import type { RootState } from "../reducers/types";
+import { dayPicture } from "../dayPictures";
 import { frameStyle } from "../frames";
 import { tellById, withoutAsk } from "../tells";
 import { SENSE_KEYS, sensePieces } from "../senses";
@@ -54,7 +55,7 @@ function Cards(props: {
                 <div className="paper-gallery__window">
                   <img
                     className="paper-gallery__photo"
-                    src={tellById(tellSentences, sentence.title)?.image}
+                    {...dayPicture(tellById(tellSentences, sentence.title), "gallery")}
                     alt=""
                     loading="lazy"
                   />
