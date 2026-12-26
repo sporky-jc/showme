@@ -131,6 +131,7 @@ describe("Scribbles' motion", () => {
     expect(after.trim()).toBe("");
     // Named inside .scribbles, so it beats .scribbles--happy .scribbles__body
     expect(block).toMatch(/\.scribbles \.scribbles__body \{\s*animation: none;/);
+    expect(block).toMatch(/\.scribbles \.scribbles__shadow,/);
     expect(block).toMatch(/\.scribbles__sparks[\s\S]*display: none/);
   });
 });
