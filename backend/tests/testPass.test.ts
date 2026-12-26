@@ -113,17 +113,19 @@ describe("isValidTestPass", () => {
   });
 
   // Runs the script's output mode and returns the variables it hands QA Wolf
-  const outputVariables = (env: Record<string, string>) => {
+  const outputVariables = (env: Record<string, string>) => runOutput(env).variables;
+  const runOutput = (env: Record<string, string>) => {
     const dir = mkdtempSync(join(tmpdir(), "test-pass-"));
     const output = join(dir, "github_output");
     writeFileSync(output, "");
-    execFileSync(
+    const printed = execFileSync(
       process.execPath,
       [fileURLToPath(new URL("../../.github/scripts/test-login-pass.mjs", import.meta.url)), "output"],
-      { env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, ...env } }
+      { env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, ...env }, encoding: "utf8" }
     );
     const line = readFileSync(output, "utf8").trim();
-    return JSON.parse(line.slice("variables=".length));
+    const variables = JSON.parse(line.slice("variables=".length));
+    return { variables, pass: variables.TEST_LOGIN_SECRET as string, printed };
   };
 
   // QA Wolf shows a deployment's pass in its public pull request comment
@@ -133,6 +135,34 @@ describe("isValidTestPass", () => {
     expect(hours).toBeGreaterThan(0.99);
     expect(hours).toBeLessThanOrEqual(1);
   });
+
+  it("makes a preview's pass for the preview set, and it too lasts only an hour", () => {
+    const pass = outputVariables({
+      TEST_LOGIN_KEY: KEY,
+      APPROVED_PREVIEW_URL: "https://deploy-preview-7--show-me-not-tell.netlify.app",
+    }).TEST_LOGIN_SECRET;
+    expect(isValidTestPass(pass, KEY)).toBe(true);
+    expect(testPassSet(pass)).toBe("preview");
+    const hours = (Number(pass.split(".")[1]) - now()) / 3600;
+    expect(hours).toBeGreaterThan(0.99);
+    expect(hours).toBeLessThanOrEqual(1);
+  });
+
+  // Staging's own runs stay on the main set, or they'd meet the previews'
+  it.each<Record<string, string>>([{}, { APPROVED_PREVIEW_URL: "" }])("makes a main-set pass when no preview is named (%o)", (env) => {
+    const pass = outputVariables({ TEST_LOGIN_KEY: KEY, ...env }).TEST_LOGIN_SECRET;
+    expect(testPassSet(pass)).toBe("main");
+  });
+
+  // This repository's logs are public
+  it.each<Record<string, string>>([{}, { APPROVED_PREVIEW_URL: "https://deploy-preview-7--show-me-not-tell.netlify.app" }])(
+    "hides the pass in GitHub's logs, and prints it nowhere else (%o)",
+    (env) => {
+      const { pass, printed } = runOutput({ TEST_LOGIN_KEY: KEY, GITHUB_ACTIONS: "true", ...env });
+      expect(printed.split("\n")[0]).toBe(`::add-mask::${pass}`);
+      expect(printed.split(pass)).toHaveLength(2);
+    }
+  );
 
   it("sends the preview's address with the pass, for flows that check it", () => {
     const url = "https://deploy-preview-7--show-me-not-tell.netlify.app";
@@ -156,7 +186,7 @@ describe("isValidTestPass", () => {
 describe("the workflows' script, saving a pass in QA Wolf", () => {
   // Runs the script's save mode against a stand-in for QA Wolf's API and
   // returns the request it sent
-  it("saves a 24-hour pass the backend accepts", async () => {
+  it("saves a 24-hour main-set pass the backend accepts, hidden in GitHub's logs", async () => {
     const received: { url?: string; auth?: string; body?: string }[] = [];
     const server = createServer((req, res) => {
       let body = "";
@@ -169,8 +199,9 @@ describe("the workflows' script, saving a pass in QA Wolf", () => {
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
+    let printed = "";
     try {
-      await promisify(execFile)(
+      ({ stdout: printed } = await promisify(execFile)(
         process.execPath,
         [fileURLToPath(new URL("../../.github/scripts/test-login-pass.mjs", import.meta.url)), "save"],
         {
@@ -179,9 +210,10 @@ describe("the workflows' script, saving a pass in QA Wolf", () => {
             TEST_LOGIN_KEY: KEY,
             QAWOLF_API_KEY: "qawolf-api-key",
             QAWOLF_HOST_URL: `http://127.0.0.1:${port}`,
+            GITHUB_ACTIONS: "true",
           },
         }
-      );
+      ));
     } finally {
       server.close();
     }
@@ -192,6 +224,9 @@ describe("the workflows' script, saving a pass in QA Wolf", () => {
     const { json } = JSON.parse(received[0].body ?? "{}");
     expect(json).toMatchObject({ environmentId: "staging", name: "TEST_LOGIN_SECRET" });
     expect(isValidTestPass(json.value, KEY)).toBe(true);
+    expect(testPassSet(json.value)).toBe("main");
+    expect(printed.split("\n")[0]).toBe(`::add-mask::${json.value}`);
+    expect(printed.split(json.value)).toHaveLength(2);
     const hours = (Number(json.value.split(".")[1]) - now()) / 3600;
     expect(hours).toBeGreaterThan(23.9);
     expect(hours).toBeLessThanOrEqual(24);

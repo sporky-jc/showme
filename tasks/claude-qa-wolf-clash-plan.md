@@ -116,9 +116,9 @@ PR 2 still uses the main set: push, or take the label off and on, instead.
 | `fresh: true` in one set never touches the other set's sentences, likes, kids or families | New test | PR 1: `testlogin.test.ts`, both ways round |
 | Every preview id starts with `test-`, and no two accounts share an id or email | New test over every role | PR 1: `testlogin.test.ts`, over every role |
 | Wrong passes don't use up a limit; one set at its 60 doesn't stop the other | Today's test, and a new one | PR 1: `testAccountLimits.test.ts` |
-| The pass stays hidden in GitHub's logs, and lasts 1 hour for previews | New tests: `output` (`v1` and `v2`) and `save` print the mask on GitHub (no test does today) | |
-| Staging's saved pass and its fallback pass stay `v1` | Script tests | |
-| Flow names, screens, production | No client change | |
+| The pass stays hidden in GitHub's logs, and lasts 1 hour for previews | New tests: `output` (`v1` and `v2`) and `save` print the mask on GitHub (no test does today) | PR 2: `testPass.test.ts`, both modes, both sets |
+| Staging's saved pass and its fallback pass stay `v1` | Script tests | PR 2: `testPass.test.ts` |
+| Flow names, screens, production | No client change | PR 1 and 2: no file in `client/` changed |
 | All preview flows pass with the preview set | PR 2's own QA Wolf run, every flow tagged "PR preview" | |
 
 ## Tools
