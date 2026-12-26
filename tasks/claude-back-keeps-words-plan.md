@@ -97,7 +97,8 @@ Defaults. Security: the `security-auditor` agent (not a CLAUDE.md scan path).
      they are asked. Unsent words can be private ones. The same person can
      already read all her sent sentences that way. After the hour only
      somebody who knows the browser's developer tools could find them, until
-     the tab is closed or someone else signs in there.
+     the tab is closed or someone else signs in there. (If Write was left
+     open, they are on the screen, as today.)
    - **B, in the page's memory**: nothing is written in the browser. It fixes
      links, but a reload loses the words, and so does Back whenever the
      browser loads the page again, which is often. While the page is open the
@@ -113,11 +114,15 @@ Defaults. Security: the `security-auditor` agent (not a CLAUDE.md scan path).
   The same is true of kids' words today.
 - Logging out in one tab doesn't clear words in another tab still open, and
   a duplicated tab has its own copy.
+- Mia's hour ends and a teacher or a grown-up signs in in another tab: once
+  the server names them to Mia's tab, her kept words go. (Only on the
+  server's answer, never on who the browser remembered. It gets a test.)
 
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 2 | A (fixes) | 0 / 2 / 0 | All 9 fixed. Both nits taken: the teacher case under Accepted, with a test; Write left open |
 | 1 | A | 4 / 4 / 1 | All taken: the true cost in choice 1; an emptied edit shows the saved sentence (kids too, the older one); the three tests that change on purpose; a Privacy line that is true with two tabs; teachers and grown-ups; B's cost; "I'm not Mia"; a 401 on Log out |
 
 ## The owner's OKs
