@@ -58,8 +58,12 @@ export default function TesterLogin() {
     setProblem(null);
     try {
       await API.post("/auth/test", { secret: pass.trim(), role, ...(fresh ? { fresh: true } : {}) });
+      if ((await dispatch(fetchUser(true))) !== "done") {
+        setBadPass(false);
+        setBusy(false);
+        return say(why(null));
+      }
       setPass("");
-      await dispatch(fetchUser(true));
       navigate(role === "tester-parent" ? "/MyKids" : "/");
     } catch (error) {
       setBadPass(isAxiosError(error) && error.response?.status === 401);
