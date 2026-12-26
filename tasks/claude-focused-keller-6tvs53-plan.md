@@ -17,7 +17,7 @@ a changed picture shows right after a deploy. Nothing looks different.
 Today every screen gets the same file, about 1000px wide (51 KB on average).
 A phone's Gallery card shows it in an 84px square.
 
-| Gallery, 12 different days | Today | After (worked out, not yet measured) |
+| Gallery, 12 different days | Today | After (worked out; measured below) |
 |---|---|---|
 | Phone (2x), and a laptop with an ordinary screen | 595 KB | about 181 KB |
 | Phone (3x) | 595 KB | about 205 KB |
@@ -64,7 +64,7 @@ picture's shape `a` (width / height).
 |---|---|---|---|
 | Gallery, Pick a frame | up to 575.98px | 84 x 84 | max(84, 84a) px |
 | | up to 899.98px | Gallery up to 385 x 160, Pick a frame 348 x 160 | max(43vw, 348px, 160a px) |
-| | wider | up to 337 x 160 | max(337, 160a) px |
+| | wider | Gallery up to 337 x 160, Pick a frame 348 x 160 | max(348, 160a) px |
 | Today | up to 767.98px | 91% wide x 132 | max(91vw, 132a px) |
 | | wider | 340 x 270 (Write's is 360 wide) | max(360, 270a) px |
 | Write (both pictures) | all | 84 x 84, or 360 x 225 from 900px | the same as Today |
@@ -108,18 +108,18 @@ picture's shape `a` (width / height).
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| How every picture looks and is cropped, in every frame | Screenshots before and after at 320, 390, 600, 767, 768, 900 and 1280, at 1x to 3x; all 35 in the Gallery side by side | |
-| No picture is blurry: the file is at least as wide as the box needs, up to 1000px | A browser check of each `currentSrc` against the table, with Days 13 (very wide) and 32 (tall), and Pick a frame at 600 wide, 1.5x | |
-| One download per picture on Today and Write, and none on Write for a picture Today just showed | The same browser check counts requests, on each page alone and on Today, then Write, in one browser | |
-| No page downloads more picture bytes than today | The same check, before and after, each page with an empty cache, and Today then Write in one browser | |
-| A Tell with no copies, or whose server address changed, still shows the server's picture | New tests | |
-| Copies always match their original | New test: each original's fingerprint and address match `sources.json` and `tellList.ts`, and the files it lists are there. It fails if a picture is swapped and the script isn't run | |
-| No picture is packed inside the code (Vite does that to files under 4 KB) | Imported with `no-inline`; the build has every picture file, and the main code file grows by under 5 KB zipped | |
-| Every day has its original | `dayPictures.test.ts` as it is | |
-| Tells' ids, order, words and addresses | `tellList.ts` not in the diff | |
-| Screen readers: pictures stay unread | `alt=""` untouched; existing tests | |
-| Today's picture is still fetched first, and Gallery ones only when near | `fetchPriority` and `loading` untouched; existing tests | |
-| QA Wolf names | No text changes | |
+| How every picture looks and is cropped, in every frame | Screenshots before and after at 320, 390, 600, 767, 768, 900 and 1280, at 1x to 3x; all 35 in the Gallery side by side | Yes: same boxes at 9 screen sizes; all 69 copies compared with their originals by script, and the most changed ones by eye |
+| No picture is blurry: the file is at least as wide as the box needs, up to 1000px | A browser check of each `currentSrc` against the table, with Days 13 (very wide) and 32 (tall), and Pick a frame at 600 wide, 1.5x | Yes, at 9 screen sizes (the first run found Pick a frame 7px short at 1.4x: its wide row is now 348) |
+| One download per picture on Today and Write, and none on Write for a picture Today just showed | The same browser check counts requests, on each page alone and on Today, then Write, in one browser | Yes |
+| No page downloads more picture bytes than today | The same check, before and after, each page with an empty cache, and Today then Write in one browser | Yes: Gallery 595 KB to 182 (laptop), 206 (3x phone), 446 (sharp laptop) |
+| A Tell with no copies, or whose server address changed, still shows the server's picture | New tests | Yes: `dayPictures.test.ts` |
+| Copies always match their original | New test: each original's fingerprint and address match `sources.json` and `tellList.ts`, and the files it lists are there. It fails if a picture is swapped and the script isn't run | Yes: `dayPictures.test.ts` |
+| No picture is packed inside the code (Vite does that to files under 4 KB) | Imported with `no-inline`; the build has every picture file, and the main code file grows by under 5 KB zipped | Yes: 69 files, main code file 2.6 KB bigger zipped |
+| Every day has its original | `dayPictures.test.ts` as it is | Yes |
+| Tells' ids, order, words and addresses | `tellList.ts` not in the diff | Yes |
+| Screen readers: pictures stay unread | `alt=""` untouched; existing tests | Yes |
+| Today's picture is still fetched first, and Gallery ones only when near | `fetchPriority` and `loading` untouched; existing tests | Yes |
+| QA Wolf names | No text changes | Yes |
 
 ## Tools
 
