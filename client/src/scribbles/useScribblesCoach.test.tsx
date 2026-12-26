@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { BULB_PAUSE, PAUSE, useScribblesCoach } from "./useScribblesCoach";
 
-type Props = { text: string; tellWord: string | null; typed: boolean; ideasOpen: boolean };
+type Props = { text: string; tellWord: string | null; typed: boolean; ideasOpen: boolean; sending?: boolean };
 const start = (props: Partial<Props> = {}) =>
   renderHook((p: Props) => useScribblesCoach(p), {
     initialProps: { text: "", tellWord: null, typed: false, ideasOpen: false, ...props },
@@ -160,5 +160,109 @@ describe("useScribblesCoach", () => {
     states.length = 0;
     hook.rerender({ text: "T", tellWord: null, typed: true, ideasOpen: false });
     expect(new Set(states)).toEqual(new Set(["typing"]));
+  });
+
+  describe("while a phone's keyboard covers him", () => {
+    // He stands at 500 to 640 px; the keyboard leaves 380 px of the window
+    const view = Object.assign(new EventTarget(), { offsetTop: 0, height: 380, scale: 1 });
+    const him = { current: { getBoundingClientRect: () => ({ top: 500, height: 140 }) } as HTMLElement };
+    const at = (text: string) => ({ text, tellWord: null, typed: true, ideasOpen: false });
+    const setup = () => {
+      const hook = renderHook((p: Props) => useScribblesCoach({ ...p, place: him }), {
+        initialProps: { ...at(""), typed: false } as Props,
+      });
+      return { hook, act: () => hook.result.current.act };
+    };
+    const keyboard = (height: number) =>
+      act(() => {
+        view.height = height;
+        view.dispatchEvent(new Event("resize"));
+      });
+    beforeEach(() => {
+      view.height = 380;
+      vi.stubGlobal("visualViewport", view);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("his move waits, then plays once when the keyboard goes", () => {
+      const { hook, act } = setup();
+      hook.rerender(at("The cocoa was yummy."));
+      wait(PAUSE);
+      expect(act()).toBe("");
+      keyboard(700);
+      expect(act()).toBe("taste:1");
+      // (after the 3 s between two moves, before the light bulb)
+      wait(4000);
+      keyboard(690);
+      expect(act()).toBe("taste:1");
+    });
+
+    it("keeps the move he earned when the light bulb comes while he's covered", () => {
+      const { hook, act } = setup();
+      hook.rerender(at("The cocoa was yummy."));
+      wait(BULB_PAUSE + 1000);
+      expect(act()).toBe("");
+      keyboard(700);
+      expect(act()).toBe("taste:1");
+    });
+
+    it("rests before the light bulb when a move played late", () => {
+      const { hook, act } = setup();
+      hook.rerender(at("The cocoa was yummy."));
+      wait(4500);
+      keyboard(700);
+      expect(act()).toBe("taste:1");
+      wait(BULB_PAUSE);
+      expect(act()).toBe("taste:1");
+    });
+
+    it("plays when the page moves up to show him", () => {
+      const { hook, act: played } = setup();
+      hook.rerender(at("The cocoa was yummy."));
+      wait(PAUSE);
+      act(() => {
+        view.offsetTop = 300;
+        view.dispatchEvent(new Event("scroll"));
+      });
+      expect(played()).toBe("taste:1");
+      view.offsetTop = 0;
+    });
+
+    it("sending drops the move that waited", () => {
+      const { hook, act } = setup();
+      const props = at("The cocoa was yummy.");
+      hook.rerender(props);
+      wait(PAUSE);
+      hook.rerender({ ...props, sending: true });
+      hook.rerender({ ...props, sending: false });
+      keyboard(700);
+      expect(act()).toBe("");
+    });
+
+    it.each([300, PAUSE + 1500])("plays nothing for words that couldn't be sent (sent after %i ms)", (ms) => {
+      const { hook, act } = setup();
+      const props = at("The cocoa was yummy.");
+      hook.rerender(props);
+      wait(ms);
+      hook.rerender({ ...props, sending: true });
+      hook.rerender({ ...props, sending: false });
+      wait(BULB_PAUSE);
+      keyboard(700);
+      expect(act()).toBe("");
+      // New words play again
+      hook.rerender(at("The cocoa was yummy. Icicles twinkled."));
+      wait(PAUSE);
+      expect(act()).toBe("see:1");
+    });
+
+    it("new words drop the move that waited", () => {
+      const { hook, act } = setup();
+      hook.rerender(at("The cocoa was yummy."));
+      wait(PAUSE);
+      hook.rerender(at("The cocoa was yummy. I want to hurt myself"));
+      keyboard(700);
+      wait(BULB_PAUSE);
+      expect(act()).toBe("");
+    });
   });
 });
