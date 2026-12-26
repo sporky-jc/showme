@@ -127,4 +127,4 @@ Defaults. Security: the `security-auditor` agent (not a CLAUDE.md scan path).
 
 ## The owner's OKs
 
-- Plan: waiting
+- Plan: OK in chat, Dec 25, 2026 PT: choice A ("keep the words in the tab"), and Log out clears them
