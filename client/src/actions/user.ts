@@ -70,8 +70,9 @@ export const markRefresherSeen =
       // They logged out meanwhile: the answer mustn't bring them back
       if (getState().user.id !== id) return;
       // The student as the server has them now (an older server may answer
-      // with nothing: then the screen keeps what it has)
-      if (data && typeof data.id === "string") dispatch({ type: "FIND_USER", payload: data });
+      // with nothing: then the screen keeps what it has). Never someone else
+      // who signed in in another tab: this page, and its words, aren't theirs
+      if (data && data.id === id) dispatch({ type: "FIND_USER", payload: data });
     } catch (error) {
       console.log((error as Error).message);
     }

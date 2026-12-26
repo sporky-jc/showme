@@ -14,9 +14,16 @@ export type KidSaveProblem = { kind: "words"; known: boolean } | { kind: "ended"
 export const kidSaveProblemOf = (error: unknown): KidSaveProblem | undefined =>
   (error as { kidSave?: KidSaveProblem } | null)?.kidSave;
 
+// A save that isn't a kid's (a Google student's or a teacher's), marked as it
+// is sent (api/index.ts). Refused because someone else is signed in now, the
+// Write page keeps the words and asks its student to sign in again.
+const notKid = (config: InternalAxiosRequestConfig | undefined) => (config as { notKid?: true } | undefined)?.notKid === true;
+export const signInNeeded = (error: unknown): boolean => (error as { signIn?: true } | null)?.signIn === true;
+
 // A kid's save, and who it is from: a POST or PATCH /MyPage whose body says
-// `from` (only a kid's page does: pages/Write.tsx)
+// `from` and isn't marked as someone else's
 const kidOf = (config: InternalAxiosRequestConfig | undefined): string | undefined => {
+  if (notKid(config)) return undefined;
   if (config?.url !== "/MyPage" || !["post", "patch"].includes(config.method ?? "")) return undefined;
   try {
     const body: unknown = typeof config.data === "string" ? JSON.parse(config.data) : config.data;
@@ -109,6 +116,11 @@ export const setupInterceptors = (
           problem = renewed;
         }
         return Promise.reject(Object.assign(error, { kidSave: problem }));
+      }
+
+      const refused = error.response?.data;
+      if (notKid(config) && status === 403 && (refused?.wrongWriter === true || refused?.otherWriter === true)) {
+        return Promise.reject(Object.assign(error, { signIn: true }));
       }
 
       // (Google's, and a kid's code, tap or secret words: all under /auth)

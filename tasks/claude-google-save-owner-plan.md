@@ -55,8 +55,7 @@ their own. Nothing has to be loaded again before a send.
   to it if the pop-up is closed; and to "Ask Scribbles" once they are signed in, not to
   the account button in the top bar.
 - `client/src/actions/usersentences.ts`: a new answer for this, `sign-in-needed`.
-  When a day was already sent (409), the list is loaded again: if that is refused,
-  or the login has just ended, the words stay too. A test for each.
+  Also when a day was already sent (409) and the list, loaded again, is refused.
 - `client/src/api/interceptors.ts` and `index.ts`: a save that isn't a kid's is
   marked so in the request itself, when it is sent. Unmarked, it is a kid's, as
   today. The mark never comes from the shape of an id, or from who is on the
@@ -72,7 +71,8 @@ their own. Nothing has to be loaded again before a send.
 
 - `client/src/api/interceptors.ts`: a Google student's refused save (401) doesn't
   sign them out of the page. It gives the same `sign-in-needed`, also when they
-  were logged out on another device. Any other request's 401 still signs them out.
+  were logged out on another device. So does the list loaded again after a 409. Any
+  other request's 401 still signs them out.
 
 ## Must not change
 
@@ -124,6 +124,8 @@ and `backend/middlewares`). The `security-auditor` agent looks at pull request 3
 | 3 | A: the simpler plan (a second fresh agent) | No important. 5 nits: which check asks "Are you ...?", the reload after a 409, teachers aren't asked, the keyboard, three ways the list is asked for. 1 older | All five in the plan, with tests. The older one is under "Left out" |
 | 1 | B: the mockup (`accessibility-auditor`) | Picks B. 4 important: where the keyboard goes (B and C), a note that may not be read out (C), and someone else signing in at the box. 3 nits, all wording. 1 older: the words lost today | Keyboard rules in the plan. Someone else gets their own page, with a test. Words changed. C's are listed on the mockup page |
 | 1 | C: pull request 1 (`code-reviewer`, high) | No important. 2 nits: an out-of-date refusal, a refused early request untested. 1 older: a quick reload | Test added; the other two are under "Left out" |
+| 1 | C: pull request 2 (`code-reviewer`, high) | 1 important: the keyboard was lost after signing in through Google's own button, which is in a frame. 5 nits: an emptied box, the keyboard taken from someone doing something else, a screen reader not told, three lines no test protected, and a rare "You're signed in!" too early (the next press is refused again; the words stay). 1 older: a late refresher answer could turn the page into the other student's | All fixed, with a test each, but the last nit: left, very rare and nothing is lost |
+| 2 | C: the fixes | Approved. 1 nit: on a phone the emptied box may open the on-screen keyboard | Fine: they type next |
 
 ## The owner's OKs
 

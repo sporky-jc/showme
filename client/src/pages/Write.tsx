@@ -177,6 +177,23 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const [secret, setSecret] = useState("");
   const [secretProblem, setSecretProblem] = useState<string | null>(null);
   const openLogin = useOpenLogin();
+  // A Google student whose sentence was refused because someone else signed
+  // in since: "Sign in" takes the place of "Ask Scribbles". It holds the
+  // student as the page had them then (`was`). The server's answer after a
+  // sign-in puts a fresh one there, so a new one means they're back (anyone
+  // else gets a page of their own: see Write below). `busy`: they were
+  // already on something else, such as typing in the box.
+  const [askedToSignIn, setAskedToSignIn] = useState<{ was: typeof user; busy: boolean } | null>(null);
+  const signInAgain = askedToSignIn?.was === user;
+  const busyElsewhere = signInAgain && askedToSignIn.busy;
+  const backIn = askedToSignIn !== null && !signInAgain;
+  const signInButton = useRef<HTMLButtonElement>(null);
+  // "Ask Scribbles" had the keyboard, and it's gone: "Sign in" gets it (not
+  // from someone typing in the box, whose next space would press it: a
+  // screen reader is told instead, see "show-said")
+  useEffect(() => {
+    if (signInAgain && !busyElsewhere) signInButton.current?.focus();
+  }, [signInAgain, busyElsewhere]);
   const isKid = user.role === "kid" && typeof user.id === "string";
   // Whether this is the kid's family's own device: it knows them, and their
   // notebook isn't kept private. Only there are their unsaved words kept
@@ -405,16 +422,22 @@ function WriteSentence({ id }: { id: string | undefined }) {
     if (!editing) setHeldDay(day ?? null);
     // The server sets the rest itself: the day's Tell (from the same list),
     // and an edit goes back to waiting to be checked, with a new date
-    // A kid's save says which kid it is from: the server refuses it if
-    // someone else is signed in by now (another kid, in another tab)
-    const from = isKid ? user.id : undefined;
+    // A save says which student it is from: the server refuses it if
+    // someone else is signed in by now (in another tab)
+    const from = user.id;
     const result = editing
       ? await dispatch(editSentences({ from, title: editing.title, show: text }))
       : // The Tell goes along only for an older backend; the server looks it up itself
         await dispatch(createSentence({ from, title: tellEntry?.id ?? "", show: text, tell: storedTell }));
     setSaving(false);
     setWordsNeeded(null);
+    setAskedToSignIn(null);
     setUnsent(result.kind === "saved" ? null : text);
+    if (result.kind === "sign-in-needed") {
+      const on = document.activeElement;
+      setAskedToSignIn({ was: user, busy: !!on && on !== document.body && !on.matches(".paper-write__send") });
+      return;
+    }
     if (result.kind === "words-needed") {
       setSecret("");
       setSecretProblem(null);
@@ -564,6 +587,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
             )}
             <p id="show-said" className="visually-hidden" role="status">
               {leftWords === "kept" ? "These words stay." : leftWords === "saved" ? "Your saved sentence is in the box." : ""}
+              {busyElsewhere && "Your sentence wasn't sent. Someone else is using Show ME here now. Sign in again to send it."}
             </p>
             <label className="paper-write__label" htmlFor="show-sentence">
               Now show it
@@ -577,6 +601,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
               placeholder="Don't just tell me, instead SHOW ME!"
               aria-describedby={openedOnLeftWords ? "show-left show-count" : "show-count"}
               maxLength={MAX_LENGTH}
+              data-after-sign-in={(backIn && text.trim() === "") || undefined}
               onChange={(event) => {
                 setTyped(event.target.value);
                 setLeftWords(null);
@@ -599,14 +624,41 @@ function WriteSentence({ id }: { id: string | undefined }) {
 
           {/* Right after the box, in the page's order too, so the keyboard
               reaches the button before Scribbles' help */}
-          <div className="paper-write__foot">
-            <button
-              type="submit"
-              className="paper-btn paper-btn--action paper-write__send"
-              disabled={saving || text.trim() === ""}
-            >
-              {saving ? "Sending…" : "Ask Scribbles"}
-            </button>
+          <div className={backIn ? "paper-write__foot paper-write__foot--back" : "paper-write__foot"}>
+            {signInAgain ? (
+              <div className="paper-write__words">
+                <div id="write-sign-in" className="paper-write__sign-in">
+                  <p className="paper-write__words-title">Someone else is using Show ME here now.</p>{" "}
+                  <p>Your words are safe. Keep this page open and sign in again. Then you can send them.</p>
+                </div>
+                <button
+                  type="button"
+                  ref={signInButton}
+                  className="paper-btn paper-btn--action"
+                  aria-describedby="write-sign-in"
+                  onClick={() => openLogin()}
+                >
+                  Sign in
+                </button>
+              </div>
+            ) : (
+              <button
+                type="submit"
+                className="paper-btn paper-btn--action paper-write__send"
+                disabled={saving || text.trim() === ""}
+                aria-describedby={backIn ? "write-back-in" : undefined}
+                // Where the keyboard goes as the pop-up closes (NavbarComp):
+                // here, or to the box if it's empty
+                data-after-sign-in={(backIn && text.trim() !== "") || undefined}
+              >
+                {saving ? "Sending…" : "Ask Scribbles"}
+              </button>
+            )}
+            {backIn && (
+              <p id="write-back-in" className="paper-write__words-title">
+                You&apos;re signed in!{text.trim() !== "" && " Press Ask Scribbles to send your sentence."}
+              </p>
+            )}
             {problem && (
               <p className="paper-write__failed" role="alert">
                 {problem.message}

@@ -457,7 +457,13 @@ function NavbarComp() {
   // gives the keyboard back to what opened it, when that's still here)
   useEffect(() => {
     const last = lastFocus.current;
-    if (showLoginModal || document.activeElement !== document.body || !last?.inBar || last.on.isConnected) return;
+    if (showLoginModal || document.activeElement !== document.body) return;
+    // A page may have a better place after a sign-in (Write, once a student
+    // is back to send their sentence). Asked first: Google's button is in a
+    // frame, and the keyboard going into it leaves nothing in `lastFocus`.
+    const place = signedIn && document.querySelector<HTMLElement>("[data-after-sign-in]");
+    if (place) return place.focus();
+    if (!last?.inBar || last.on.isConnected) return;
     // After a sign-out the keyboard was lost anyway: the page needn't scroll.
     // A sign-in can open another page (home), left part way down: the
     // account button is scrolled into sight.

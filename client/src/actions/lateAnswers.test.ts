@@ -105,3 +105,13 @@ it("a sign-in shows the new student, even when a log-out crosses it", async () =
   expect(store.getState().user).toEqual(ben);
   expect(store.getState().session.letIn).toBe("ben-1");
 });
+
+// In another tab: one browser, one login
+it("a refresher seen never turns the page into someone else's who signed in meanwhile", async () => {
+  const store = startApp(mia);
+  const waiting = store.dispatch(markRefresherSeen("senses"));
+  await asked(SEEN);
+  answer[SEEN]({ ...ben, seenRefreshers: ["senses"] });
+  await waiting;
+  expect(store.getState().user).toEqual({ ...mia, seenRefreshers: ["senses"] });
+});

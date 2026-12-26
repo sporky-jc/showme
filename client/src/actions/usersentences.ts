@@ -1,6 +1,6 @@
 import * as api from "../api";
 import { isAxiosError } from "axios";
-import { kidSaveProblemOf } from "../api/interceptors";
+import { kidSaveProblemOf, signInNeeded } from "../api/interceptors";
 import type { EditSentenceBody, Frame, NewSentenceBody, OwnSentence, SaveRefused } from "../api/types";
 import type { AppThunk, RootState } from "../reducers/types";
 import { fetchUser } from "./user";
@@ -12,6 +12,10 @@ const stillHere = (getState: () => RootState) => {
   const { id } = getState().user;
   return () => getState().user.id === id;
 };
+
+// The server refused a page's request because someone else is signed in now
+const notTheirs = (error: unknown) =>
+  isAxiosError<Partial<SaveRefused>>(error) && error.response?.data?.wrongWriter === true;
 
 // Retrieve user sentences. Answers whether they arrived, for pages that
 // can't show the right thing without them (Today). If someone else has
@@ -29,8 +33,7 @@ export const getUserSentences = (): AppThunk<Promise<boolean>> => async (dispatc
     return true;
   } catch (error) {
     console.log((error as Error).message);
-    const notTheirs = isAxiosError<Partial<SaveRefused>>(error) && error.response?.data?.wrongWriter === true;
-    if (notTheirs && String(getState().user.id ?? "") === student) await dispatch(fetchUser());
+    if (notTheirs(error) && String(getState().user.id ?? "") === student) await dispatch(fetchUser());
     return false;
   }
 };
@@ -50,6 +53,8 @@ export const getUserSentences = (): AppThunk<Promise<boolean>> => async (dispatc
 //   secret words (`known`: this device knows them). See api/interceptors.ts.
 // - ended: the kid's login was ended on purpose; their grown-up gets them
 //   back in
+// - sign-in-needed: someone else is signed in here now, so a Google student
+//   signs in again before their sentence can be sent
 // - unreachable: no answer, or the server broke (5xx): worth trying again
 export type SaveResult =
   | { kind: "saved"; sentence: OwnSentence }
@@ -59,12 +64,16 @@ export type SaveResult =
   | { kind: "refused" }
   | { kind: "words-needed"; known: boolean }
   | { kind: "ended" }
+  | { kind: "sign-in-needed" }
   | { kind: "unreachable" };
+
+const isKid = (getState: () => RootState) => getState().user.role === "kid";
 
 const failureOf = (error: unknown): SaveResult => {
   console.log((error as Error).message);
   const kidSave = kidSaveProblemOf(error);
   if (kidSave) return kidSave.kind === "ended" ? { kind: "ended" } : { kind: "words-needed", known: kidSave.known };
+  if (signInNeeded(error)) return { kind: "sign-in-needed" };
   if (!isAxiosError<{ message?: unknown }>(error) || !error.response) {
     return { kind: "unreachable" };
   }
@@ -85,7 +94,7 @@ export const editSentences =
   async (dispatch, getState) => {
     const here = stillHere(getState);
     try {
-      const { data } = await api.editUserSentences(editedSentence);
+      const { data } = await api.editUserSentences(editedSentence, isKid(getState));
       if (here()) dispatch({ type: "EDIT", payload: data });
       return { kind: "saved", sentence: data };
     } catch (error) {
@@ -115,7 +124,7 @@ export const createSentence =
   async (dispatch, getState) => {
     const here = stillHere(getState);
     try {
-      const { data } = await api.createSentence(newSentence);
+      const { data } = await api.createSentence(newSentence, isKid(getState));
 
       if (here()) dispatch({ type: "CREATE", payload: data });
       return { kind: "saved", sentence: data };
@@ -130,8 +139,10 @@ export const createSentence =
         dispatch({ type: "FETCH_ALL", payload: data });
         const sentence = data.find(({ title }) => title === newSentence.title);
         return { kind: "already-sent", sentence };
-      } catch {
-        return failure;
+      } catch (listError) {
+        // Someone else signed in between the two (a kid's page finds out,
+        // and gets them back in, on the next press)
+        return !isKid(getState) && notTheirs(listError) ? { kind: "sign-in-needed" } : failure;
       }
     }
   };

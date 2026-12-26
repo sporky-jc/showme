@@ -516,6 +516,20 @@ describe("My kids while the family is paused", () => {
     expect(fieldsOf(await familyOf(parent))).not.toContain("paused");
   });
 
+  // The kid signed in in one tab; the sentence is from a student's page in
+  // another. The refusal says it isn't about that student.
+  it("refuses a save, and says so when it's from someone else's page", async () => {
+    const { kid } = await pausedFamily();
+    const profile = await Profile.findOne({ id: kid.id }).orFail();
+    const save = (from: string) =>
+      request(app).post("/MyPage").set("Cookie", sessionCookie(profile)).send({ from, title: "day1", show: "Frost bit my nose." });
+
+    const others = await save("a-student");
+    expect(others.status).toBe(403);
+    expect(others.body).toMatchObject({ paused: true, otherWriter: true });
+    expect((await save(kid.id)).body).not.toHaveProperty("otherWriter");
+  });
+
   it("adds no kid, and takes no place", async () => {
     const { parent, familyId } = await pausedFamily();
 

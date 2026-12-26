@@ -581,6 +581,7 @@ describe("Write", () => {
     // The day and the words, plus the Tell it shows for an older backend (the
     // server ignores it and stores the day's Tell itself)
     expect(JSON.parse(saves()[0].data)).toEqual({
+      from: "g-ada",
       title: "day3",
       show: "Brr, my fingers froze.",
       tell: "Tell 3",
@@ -1096,7 +1097,7 @@ describe("Write", () => {
       expect(saves()).toHaveLength(1);
       expect(saves()[0].method).toBe("patch");
       // The server puts it back to waiting to be checked
-      expect(JSON.parse(saves()[0].data)).toEqual({ title: "day2", show: "Better 2" });
+      expect(JSON.parse(saves()[0].data)).toEqual({ from: "g-ada", title: "day2", show: "Better 2" });
       expect(screen.getByText("Better 2")).toBeInTheDocument();
     });
 
@@ -1191,12 +1192,12 @@ describe("Write, for a kid", () => {
     expect(document.getElementById("show-count")).toHaveTextContent("11 words · You can send it any time.");
   });
 
-  it("doesn't say who a Google student's save is from", async () => {
+  it("says which Google student a save is from too", async () => {
     const { saves } = renderWrite();
     await typeAndSend();
     await screen.findByRole("heading", { name: "Scribbles is checking!" });
 
-    expect(bodyOf(saves()[0])).not.toHaveProperty("from");
+    expect(bodyOf(saves()[0]).from).toBe("g-ada");
   });
 
   it("keeps what the kid typed on their family's device until it is saved, through a closed page", async () => {

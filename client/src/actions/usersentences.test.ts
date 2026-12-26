@@ -122,6 +122,15 @@ describe("a late save", () => {
     expect(store.getState().usersentences).toEqual([adas]);
   });
 
+  // A kid's page finds out, and gets them back in, on the next press
+  it("a kid's day already sent says only that when someone else is signed in by then", async () => {
+    const store = start((config) =>
+      config.method === "post" ? 409 : { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } }
+    );
+    store.dispatch({ type: "FIND_USER", payload: { ...store.getState().user, role: "kid" } as never });
+    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "already-sent" });
+  });
+
   // Someone signed in from another tab between the two requests: the page
   // mustn't turn into theirs, or the student's words would be gone
   it("a day already sent stays the student's page when someone else is signed in by then", async () => {
@@ -131,7 +140,7 @@ describe("a late save", () => {
       if (config.method === "post") return 409;
       return { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
     });
-    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "already-sent" });
+    expect(await store.dispatch(saves[0][1]())).toEqual({ kind: "sign-in-needed" });
     expect(asked).toEqual(["post /MyPage", "get /MyPage ada-1"]);
     expect(store.getState().user).toEqual(ada);
   });

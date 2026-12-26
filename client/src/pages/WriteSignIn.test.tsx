@@ -1,0 +1,235 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { InternalAxiosRequestConfig } from "axios";
+import NavbarComp from "../components/NavbarComp";
+import { API } from "../api";
+import { setupInterceptors } from "../api/interceptors";
+import { renderWithApp } from "../test/testUtils";
+import type { OwnSentence, TellSentence } from "../api/types";
+
+// The way back in for a Google student whose sentence was refused because
+// someone else signed in since, in another tab (one browser, one login). The
+// whole app: the real page, pop-up and 401 rule, a pretend server that keeps
+// who is signed in, and a pretend Google button.
+
+beforeAll(() => Promise.all([import("./Write"), import("./Login")]));
+
+const ada = { id: "g-ada", firstName: "Ada", lastName: "Lovelace", isAdmin: false, role: "googleStudent" as const, seenRefreshers: ["senses" as const] };
+const ben = { ...ada, id: "g-ben", firstName: "Ben", lastName: "Hale" };
+const WORDS = "Rain drummed on the tin roof.";
+const tells: TellSentence[] = [1, 2, 3].map((n) => ({
+  key: n, id: `day${n}`, technique: "senses", title: `Day ${n}`, tell: `Tell ${n}`, image: `/day${n}.jpg`,
+}));
+const adas: OwnSentence = {
+  _id: "a1", title: "day1", tell: "Tell 1", show: "Ada's first words.", approved: false, toRedo: false, createdAt: "2026-12-01T00:00:00.000Z",
+};
+
+let rule: number | undefined;
+let google: { initialize: ReturnType<typeof vi.fn>; renderButton: ReturnType<typeof vi.fn>; prompt: ReturnType<typeof vi.fn> };
+beforeEach(() => {
+  google = { initialize: vi.fn(), renderButton: vi.fn(), prompt: vi.fn() };
+  vi.stubGlobal("google", { accounts: { id: google } });
+  vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "test-client-id");
+  localStorage.clear();
+  sessionStorage.clear();
+});
+afterEach(() => {
+  if (rule !== undefined) API.interceptors.response.eject(rule);
+  rule = undefined;
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+// Ada's Write page, with `now` the one signed in on the server
+// (`hold`: a refusal waits for it)
+const open = ({ route = "/write", now = ada, hold }: { route?: string; now?: typeof ada; hold?: Promise<void> } = {}) => {
+  const server = { now, lists: { [ada.id]: [adas], [ben.id]: [] } as Record<string, OwnSentence[]> };
+  const saves: { from?: string; title: string; show: string; method?: string }[] = [];
+  const down = { yes: false }; // the server can't be reached
+  const wrong = { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
+  const view = renderWithApp(<NavbarComp />, {
+    route,
+    state: {
+      user: ada,
+      usersentences: [],
+      tellsentences: tells,
+      session: { checked: true, featuresAnswered: true, letIn: ada.id },
+      features: { senseHighlights: false, senseCoach: false, classCodes: false },
+    },
+    respond: (config: InternalAxiosRequestConfig) => {
+      if (config.url === "/Login") return { status: 200, data: { ...server.now, loginAge: 1 } };
+      if (config.url === "/auth") {
+        // Google's token names who signed in
+        server.now = JSON.parse(String(config.data)).token === "ben" ? ben : ada;
+        return { status: 200, data: { user: server.now } };
+      }
+      if (config.url !== "/MyPage") return { status: 200, data: {} };
+      if (config.method === "get") {
+        return config.headers.get("X-Page-Of") === server.now.id ? { status: 200, data: server.lists[server.now.id] } : wrong;
+      }
+      if (down.yes) return "offline";
+      const body = JSON.parse(String(config.data));
+      if (body.from !== server.now.id) return hold ? hold.then(() => wrong) : wrong;
+      saves.push({ ...body, method: config.method });
+      return { status: 201, data: { ...adas, _id: "new", title: body.title, show: body.show } };
+    },
+  });
+  rule = setupInterceptors(view.store);
+  return { ...view, server, saves, down };
+};
+const box = () => screen.findByLabelText("Now show it");
+const ask = () => screen.queryByRole("button", { name: "Ask Scribbles" });
+const signInHere = () => within(screen.getByRole("main")).queryByRole("button", { name: "Sign in" });
+// Google says who signed in, through the pop-up
+const googleSignsIn = async (who: "ada" | "ben") => {
+  await waitFor(() => expect(google.initialize).toHaveBeenCalled());
+  await act(async () => {
+    await google.initialize.mock.calls.at(-1)![0].callback({ credential: who });
+  });
+};
+const refusedFor = async (view: ReturnType<typeof open>, words = WORDS) => {
+  await userEvent.clear(await box());
+  await userEvent.type(await box(), words);
+  view.server.now = ben; // in the other tab
+  await userEvent.click(ask()!);
+  await screen.findByText("Someone else is using Show ME here now.");
+};
+
+describe("a sentence refused because someone else signed in", () => {
+  it("keeps the words, and has one button: Sign in", async () => {
+    const view = open();
+    await refusedFor(view);
+
+    expect(await box()).toHaveValue(WORDS);
+    expect(ask()).not.toBeInTheDocument();
+    expect(signInHere()).toHaveFocus();
+    expect(signInHere()).toHaveAccessibleDescription(
+      "Someone else is using Show ME here now. Your words are safe. Keep this page open and sign in again. Then you can send them."
+    );
+    expect(view.saves).toEqual([]);
+    expect(view.store.getState().user.id).toBe(ada.id);
+    // Nothing is left on the computer for whoever is next
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain("tin roof");
+  });
+
+  it.each([
+    ["a new sentence", "/write", { method: "post", title: "day2" }],
+    ["an edit", "/write/a1", { method: "patch", title: "day1" }],
+  ])("sends %s once the student is back", async (_, route, sent) => {
+    const view = open({ route });
+    await refusedFor(view);
+    // From the keyboard, as a screen reader's user does it
+    await userEvent.keyboard("{Enter}");
+    await googleSignsIn("ada");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(signInHere()).not.toBeInTheDocument();
+    expect(await box()).toHaveValue(WORDS);
+    expect(view.saves).toEqual([]); // the student presses it
+    await waitFor(() => expect(ask()).toHaveFocus());
+    expect(ask()).toHaveAccessibleDescription("You're signed in! Press Ask Scribbles to send your sentence.");
+
+    await userEvent.click(ask()!);
+    expect(await screen.findByRole("heading", { name: "Scribbles is checking!" })).toBeInTheDocument();
+    expect(view.saves).toEqual([expect.objectContaining({ ...sent, from: ada.id, show: WORDS })]);
+  });
+
+  // Google's button is in a frame: the keyboard goes into it from the page
+  it("gives Ask Scribbles the keyboard after Google's own frame had it", async () => {
+    google.renderButton.mockImplementation((place: HTMLElement) => {
+      const frame = document.createElement("iframe");
+      frame.tabIndex = 0;
+      place.replaceChildren(frame);
+    });
+    await refusedFor(open());
+    await userEvent.keyboard("{Enter}");
+    const frame = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(".paper-signin iframe");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    // As in a browser: the page sees the keyboard leave, and nothing arrive
+    await act(async () => {
+      frame.addEventListener("focusin", (event) => event.stopPropagation());
+      frame.focus();
+      await new Promise((later) => setTimeout(later));
+    });
+    expect(frame).toHaveFocus();
+    await googleSignsIn("ada");
+
+    await waitFor(() => expect(ask()).toHaveFocus());
+  });
+
+  it("goes to the box instead when it was emptied meanwhile", async () => {
+    await refusedFor(open());
+    await userEvent.clear(await box());
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ada");
+
+    await waitFor(async () => expect(await box()).toHaveFocus());
+    expect(screen.getByText("You're signed in!")).toBeInTheDocument();
+  });
+
+  it("leaves the keyboard with a student who is typing, and tells a screen reader", async () => {
+    let answer!: () => void;
+    const view = open({ hold: new Promise((resolve) => (answer = resolve)) });
+    await userEvent.type(await box(), WORDS);
+    view.server.now = ben;
+    await userEvent.click(ask()!);
+    await userEvent.type(await box(), " Then");
+    answer();
+    await screen.findByText("Someone else is using Show ME here now.");
+
+    expect(await box()).toHaveFocus();
+    expect(document.getElementById("show-said")).toHaveTextContent("Your sentence wasn't sent.");
+  });
+
+  it("goes back to Sign in when the pop-up is closed", async () => {
+    await refusedFor(open());
+    await userEvent.keyboard("{Enter}");
+    await userEvent.click(await screen.findByRole("button", { name: "Not now" }));
+
+    expect(signInHere()).toHaveFocus();
+    expect(await box()).toHaveValue(WORDS);
+  });
+
+  it("never shows the words to someone else who signs in there", async () => {
+    const view = open();
+    await refusedFor(view);
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ben");
+
+    await waitFor(() => expect(view.store.getState().user.id).toBe(ben.id));
+    expect(await box()).toHaveValue("");
+    expect(document.body.innerHTML).not.toContain("tin roof");
+    expect(screen.queryByText(/You're signed in!/)).not.toBeInTheDocument();
+  });
+
+  it("says only what went wrong when the next press fails another way", async () => {
+    const view = open();
+    await refusedFor(view);
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ada");
+    view.down.yes = true;
+    await userEvent.click(ask()!);
+
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/You're signed in!/)).not.toBeInTheDocument();
+    expect(await box()).toHaveValue(WORDS);
+  });
+
+  it("asks again if someone else is signed in once more", async () => {
+    const view = open();
+    await refusedFor(view);
+    await userEvent.click(signInHere()!);
+    await googleSignsIn("ada");
+    view.server.now = ben;
+    await userEvent.click(ask()!);
+
+    expect(await screen.findByText("Someone else is using Show ME here now.")).toBeInTheDocument();
+    expect(screen.queryByText(/You're signed in!/)).not.toBeInTheDocument();
+    expect(await box()).toHaveValue(WORDS);
+    expect(view.saves).toEqual([]);
+  });
+});
