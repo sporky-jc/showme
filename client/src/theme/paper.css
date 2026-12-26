@@ -2681,6 +2681,7 @@ summary,
 /* The Tell with its small picture (phones only; see the wide screen below) */
 .paper-write__about {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -2694,8 +2695,11 @@ summary,
   background: var(--paper-sky);
 }
 
+/* As wide as its longest word at least: when that doesn't fit beside the
+   picture (big text, a long word), the picture goes above */
 .paper-write__about .paper-write__tell {
-  min-width: 0;
+  flex: 1 1 min-content;
+  min-width: min(9rem, 100%);
 }
 
 .paper-write__head {
@@ -2748,6 +2752,8 @@ summary,
   font-weight: 800;
   font-size: clamp(1.8rem, 5vw, 2.75rem);
   line-height: 1.05;
+  max-width: 100%;
+  overflow-wrap: break-word; /* not anywhere: its longest word sets the width */
 }
 
 .paper-write__notice {
@@ -4907,6 +4913,8 @@ summary,
 /* What the Tell asks for beyond the senses: "This Tell asks for a simile" */
 .paper-write__ask {
   width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   margin: 10px 0 0;
 }
 
