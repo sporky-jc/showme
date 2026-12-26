@@ -164,6 +164,7 @@ sentence in the list. The README gets these steps in pull request 1.
 |---|---|---|---|
 | A1 | Fresh agent | 4 / 11 / 1 | **Important, all fixed:** Welcome's snow scene keeps its hiker, so its `alt` stays true; the "nobody hurt" line now fits Day 24; the crop check covers Welcome and About; Day 5 B is a new idea that works in the strip. **Nits, all taken:** new ideas where one was sad, unsafe, repeated or likely to come out with garbled words; Day 26 moves to pull request 1; the sizes that may grow are named; how the crop test changes; two takes for Welcome; what happens if Day 27 has no answer. Older: the tablet strip crops hard, noted before. |
 | A2 | Same agent, fixes only | 0 / 2 / 0 | All 15 fixed. Both nits taken: the messy room gets its own size limit; Day 8 B loses its doodles, which could come out as garbled words. |
+| B1 | Accessibility auditor, on both review pages | 4 / 6 / 0 | **Important, all fixed:** the bottom bar swelled on phones; it could cover the focused button; its own button showed no focus ring; the technique chart leaned on color (now a table). All nits taken too. Rechecked at 375 and 320 wide: nothing covered, no sideways scroll. |
 
 ## The owner's OKs
 
