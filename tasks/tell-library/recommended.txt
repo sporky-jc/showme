@@ -26,3 +26,50 @@ quick-river|B|The raft shows how fast the water is.
 before-speech|A|You can see that he is nervous.
 lost-game|B|Muddy, tired and sad.
 old-photo|A|A quiet moment with one clear feeling.
+shy-new-boy|B|
+mad-sister|A|Arms crossed and a real frown.
+surprised|A|Wide eyes, not yelling.
+sorry|B|The card and the turned back tell the whole story.
+surprise-party|A|A finger on his lips: he is keeping the secret.
+city-traffic|A|Rows of red lights as far as you can see.
+chess-match|A|Two kids, both thinking hard.
+old-house|A|A bare room, boxes, and one kid.
+city-night|A|Lights, taxis and wet streets: lots to describe.
+winter-garden|A|Snow on the roses is a fresh thing to describe.
+bad-haircut|B|Hiding under the hat is funny and clear.
+lost-by-a-lot|A|The whole team feels it.
+night-market|A|Masks, jars and lanterns: strange things everywhere.
+detective|B|The cookie trail is funny, and kids will want to follow it.
+blacksmith|B|You can almost hear the metal boots.
+packed-hallway|A|Backpacks all the way down the hall.
+many-stars|B|The glowing tents make the sky look even bigger.
+love-reading|B|Reading by flashlight shows how much he loves it.
+helpful-brother|B|A small, kind act that is easy to show.
+waterfall|B|The tiny person shows how big it is.
+great-idea|A|Her face says that she just thought of it.
+lost-forest|A|Two paths, and no clue which one is right.
+animal-friend|A|It looks like the animals are listening.
+grumpy-uncle|A|The frown next to the happy girl is funny.
+long-way-home|B|One small boat, with a long way to go.
+small-player|B|She won, and even Dad is laughing.
+monster-friend|A|Sharing a snack with a scary monster.
+never-grow-up|A|The cape and wooden sword hint at Peter Pan.
+fresh-pizza|A|Steam and stretchy cheese.
+new-puppy|A|He is jumping, so he looks excited.
+loud-lunchroom|A|Everyone is talking at once.
+busy-beach|B|You can see just how full the beach is.
+creepy-attic|A|The chair in the one beam of light is creepy.
+sour-lemonade|?|
+big-wave|A|The tiny lighthouse shows how big it is.
+happy-gift|A|She is hugging it tight.
+fast-sister|A|You can see the speed.
+slippery-floor|A|The wet shine is clear.
+bright-moon|A|The moon lights a path on the water.
+slow-turtle|A|Even the snail keeps up.
+excited-trip|A|He cannot stand still.
+garden-bees|A|Easy to see the bees at work.
+popcorn|A|A big, full bowl.
+dry-leaves|A|Boots on dry leaves: you can hear it.
+old-clock|?|
+puddle-jump|A|The splash and the big grin.
+proud-painting|A|A big, proud smile.
