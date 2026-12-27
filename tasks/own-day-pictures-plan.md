@@ -276,3 +276,24 @@ in four places (main photo, gray wipe copy, picker, About): any
   picture shows, and some main parts were cut off. 11 focus spots moved, checked
   in that strip and the upright one. Day 35 can't show both the woman and the
   mouse there, so it keeps the spot that works on the other screens.
+
+### Pull request 4, Welcome, as built (Dec 27)
+
+(Pull request 3 became the Tell library's pictures.)
+
+- Every box but About's on a small phone is a wide strip, up to 923 wide (a
+  tablet held upright). So the photos are cropped to one, 1536 wide (messy 1400), and need no
+  `object-position`. The phone copies are the same strip, 840 wide.
+- Audit C, round 1: 2 important, both fixed. The big tree was dark though the
+  sentence says "every tree wore a thick white coat"; the first files, 1000
+  wide, were too small for a tablet. Nits fixed: the hiker's legs on About, and
+  the comments that said "phone-shaped".
+- KB, before and after: winter 155 to 51, summer 73 to 72, messy 44 to 80 (it
+  was only 752 wide, and it is full of detail), clean 107 to 74; phone copies 101
+  to 19, 62 to 40, 31 to 50, 50 to 31. The first photo a visitor sees is winter.
+- The sand photo has thin clouds, so its `alt` says "under a bright sun".
+- Looked at all four on Welcome, and About's photo, at 390, 991 and 1280.
+- With it: two small moves in `focus.json` (Days 7 and 20) from the last
+  audit's nits.
+- Audit C, round 2: both closed. Nits: files over the size limit (fixed), Day
+  11's move (put back), three odd marks that show only at full size (left).

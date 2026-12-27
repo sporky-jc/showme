@@ -1,6 +1,6 @@
 // The Welcome screen's examples: fixed, they don't change. Each Show
 // sentence describes what its photo shows; change them together.
-// picture: the photo; phonePicture: its middle, for phones held upright (see
+// picture: the photo; phonePicture: a smaller copy, for phones held upright (see
 // phonePhotoMedia in config.ts). Replacing a photo? Replace both.
 
 // One example on the Welcome screen (see pages/Welcome.tsx)
@@ -30,7 +30,7 @@ const tell: Slide[] = [
     tell: "It is hot outside.",
     show: "Golden sand stretched to the sky with nowhere to hide, and every step burned through my shoes.",
     short: "Hot",
-    alt: "Sand dunes under a cloudless blue sky",
+    alt: "Sand dunes under a bright sun",
     picture: "/images/summer.jpg",
     phonePicture: "/images/summer-phone.jpg",
   },

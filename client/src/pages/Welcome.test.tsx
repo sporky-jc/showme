@@ -308,9 +308,9 @@ describe("Welcome", () => {
   });
 
   // index.html starts downloading the first photo early (vite.config.ts), in
-  // the shape this screen will ask for: the phone-shaped copy on phones held
+  // the copy this screen will ask for: the smaller copy on phones held
   // upright, the full photo elsewhere
-  it("offers the phone-shaped copy of the big photo to phones held upright", () => {
+  it("offers the smaller copy of the big photo to phones held upright", () => {
     render(<Welcome />);
 
     const source = document.querySelector(".paper-welcome__photo source")!;

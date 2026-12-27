@@ -179,7 +179,7 @@ function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: 
         <div className="paper-stack">
           <div className="paper-stack__card paper-welcome__card">
             <div className="paper-welcome__photo">
-              {/* Phones held upright get the phone-shaped copy, which
+              {/* Phones held upright get the smaller copy, which
                   index.html has usually started downloading already
                   (vite.config.ts) */}
               <picture
