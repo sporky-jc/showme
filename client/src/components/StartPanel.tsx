@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useDispatch, useStore } from "react-redux";
 import { useNavigate } from "react-router";
 import { encode } from "uqr";
+import { markDevice } from "../deviceMark";
 import * as api from "../api";
 import type { Family, MyKid } from "../api/types";
 import { fetchUser } from "../actions/user";
@@ -190,6 +191,7 @@ export default function StartPanel({
     // or on an earlier press whose answer was lost
     const answer = await dispatch(fetchUser(true));
     if (store.getState().user.id === kid.id) {
+      markDevice(true);
       // Nothing of the grown-up's stays on the page for the kid
       dispatch({ type: "FETCH_APPROVAL", payload: [] });
       dispatch(clearAllSentences());

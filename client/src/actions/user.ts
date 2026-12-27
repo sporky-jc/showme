@@ -35,6 +35,7 @@ export const fetchUser =
     if (signedInHere && typeof loginAge === "number" && loginAge >= 0 && loginAge < YOUNG_LOGIN) {
       letIn(user.id);
       dispatch({ type: "LET_IN", payload: user.id });
+      if (!opening && user.role === "kid") dispatch({ type: "JUST_IN", payload: user.id });
     }
     return "done";
   } catch (error) {

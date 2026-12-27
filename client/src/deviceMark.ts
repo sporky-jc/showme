@@ -5,7 +5,13 @@
 // answer with no kids takes the mark off (fetchDeviceKids in api/index.ts).
 const KNOWS_A_KID = "showme.knowsAKid";
 
+// How many times the mark was set on this page: an older answer with no kids
+// that comes later doesn't take off a newer mark
+let timesSet = 0;
+export const timesMarked = () => timesSet;
+
 export const markDevice = (knowsAKid: boolean) => {
+  if (knowsAKid) timesSet += 1;
   try {
     if (knowsAKid) window.localStorage.setItem(KNOWS_A_KID, "yes");
     else window.localStorage.removeItem(KNOWS_A_KID);

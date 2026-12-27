@@ -11,4 +11,8 @@ import type { FamilyKid } from "../api/types";
 // first screen, "Who's here?".
 export const OpenLoginContext = createContext<(start?: unknown, code?: string, kid?: FamilyKid) => void>(() => {});
 
+// Whether the pop-up is open: the home page asks for the names a device
+// knows again once it closes (HomeNames.tsx)
+export const LoginIsOpenContext = createContext(false);
+
 export const useOpenLogin = () => useContext(OpenLoginContext);

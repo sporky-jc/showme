@@ -21,6 +21,7 @@ export type AppAction =
   | { type: "SESSION_CHECKED" }
   | { type: "FEATURES_ANSWERED" }
   | { type: "LET_IN"; payload: string }
+  | { type: "JUST_IN"; payload: string | undefined }
   | { type: "ASK_AGAIN" }
   | { type: "SAW_REFRESHER"; payload: Technique }
   | { type: "LOGOUT" }

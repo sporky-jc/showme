@@ -185,7 +185,7 @@ const PARTS: Part[] = [
         </li>
         <li>
           On that device, a mark that says &quot;yes, a kid writes here&quot;, never who. It tells the home page to ask
-          for the picked names. It goes the next time the home page finds that no kid is known there.
+          for the picked names. It goes the next time Show ME finds that no kid is known there.
         </li>
         <li>
           Words your kid typed and hasn&apos;t sent yet. For a student who signs in with Google, they are kept for that

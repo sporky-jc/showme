@@ -14,7 +14,7 @@ import Footer from "./Footer";
 import { useDispatch, useSelector } from "react-redux";
 import LoadingOverlay from "react-loading-overlay-ts";
 import useAuthService from "../service/authService";
-import { OpenLoginContext } from "./loginPopup";
+import { LoginIsOpenContext, OpenLoginContext } from "./loginPopup";
 import useReviewCount from "./useReviewCount";
 import usePhoneBar from "./usePhoneBar";
 import type { FamilyKid } from "../api/types";
@@ -466,6 +466,10 @@ function NavbarComp() {
       document.removeEventListener("pointerdown", pressed, true);
     };
   }, [bar]);
+  const atStart = /^\/start\/?$/i.test(location.pathname);
+  const atHome = atStart || location.pathname === "/";
+  const justIn = useSelector((state: RootState) => state.session.justIn);
+  const greets = atHome && !!justIn && justIn === user.id;
   // After someone signs in or out or the pop-up closes (and after the pop-up
   // gives the keyboard back to what opened it, when that's still here)
   useEffect(() => {
@@ -477,11 +481,15 @@ function NavbarComp() {
     const place = signedIn && document.querySelector<HTMLElement>("[data-after-sign-in]");
     if (place) return place.focus();
     if (!last?.inBar || last.on.isConnected) return;
+    // A kid who has just got in, on the home page: it greets them (Today.tsx)
+    if (signedIn && greets) return;
     // After a sign-out the keyboard was lost anyway: the page needn't scroll.
     // A sign-in can open another page (home), left part way down: the
     // account button is scrolled into sight.
     if (signedIn) accountButton.current?.focus();
     else signInButton.current?.focus({ preventScroll: true });
+    // (`greets` is only for the moment they get in)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, showLoginModal]);
 
   // "Loading" while a page's cover is up. Not just after logging out, while
@@ -524,11 +532,13 @@ function NavbarComp() {
   // function between draws, so Login doesn't set up Google's button again
   // every time this nav bar redraws.
   const navigate = useNavigate();
-  const atStart = /^\/start\/?$/i.test(location.pathname);
+  const dispatch = useDispatch<AppDispatch>();
   const handleHideLoginModal = useCallback(() => {
     setShowLoginModal(false);
     if (atStart) navigate("/", { replace: true });
-  }, [atStart, navigate]);
+    // A kid who got in on another page stays there: no greeting later
+    if (!atHome) dispatch({ type: "JUST_IN", payload: undefined });
+  }, [atStart, atHome, navigate, dispatch]);
 
   // Sign out whoever is signed in, or open the sign-in pop-up
   const signInorOut = () => {
@@ -540,7 +550,6 @@ function NavbarComp() {
   // log-out only ends this device's session, and "forget" only takes this
   // device off their list: neither signs them out anywhere else.
   const isKid = user.role === "kid";
-  const dispatch = useDispatch<AppDispatch>();
   const leave = async (how: () => Promise<boolean>, after?: () => void) => {
     setLogOutFailed(false);
     setAskedToLeave(true);
@@ -737,6 +746,7 @@ function NavbarComp() {
               <Suspense fallback={<PageLoading />}>
                 {/* Lets pages open the sign-in pop-up (see loginPopup.ts) */}
                 <OpenLoginContext.Provider value={handleShowLoginModal}>
+                <LoginIsOpenContext.Provider value={showLoginModal}>
                   <Routes>
                     <Route path="/admin" element={<Admin />} />
                     <Route path="/Gallery" element={<Collection />} />
@@ -772,6 +782,7 @@ function NavbarComp() {
                         above is only a page when its feature is on */}
                     <Route path="*" element={featuresAnswered ? <Navigate to="/" replace /> : <PageLoading />} />
                   </Routes>
+                </LoginIsOpenContext.Provider>
                 </OpenLoginContext.Provider>
               </Suspense>
             </PageErrorBoundary>
