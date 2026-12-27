@@ -117,6 +117,7 @@ Defaults. Security: the low "scan changes" (`backend/controllers`).
 | 2 | Same agent, fixes only | 0 for A / 4 / 0 | A is ready to build. B still needs a rule for the owner's own families first. Nits added to the plan. |
 | 3 | C, code (fresh agent, high) | 0 / 6 / 1 | Comments, the spec, and "Making sure is up to you." on Terms fixed. If the page deploys before the server, sign-up is refused for a few minutes on staging: accepted, nothing is stored. |
 | 4 | C, accessibility (fresh agent) | 1 / 3 / 1 | The tick stayed on after Back: now off each time, with a test. The heading also reads "Please read this first"; the show button has an arrow. |
+| 5 | Low "scan changes" | 0 findings | |
 
 ## The owner's OKs
 
