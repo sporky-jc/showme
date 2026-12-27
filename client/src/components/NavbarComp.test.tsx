@@ -1412,7 +1412,7 @@ describe("a grown-up who signed up for their kids", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
-  it.each([["/MySentences"], ["/Write"], ["/Write/abc"]])("is led from %s to My kids", async (route) => {
+  it.each([["/MySentences"], ["/Write"], ["/Write/abc"], ["/Frame/abc"]])("is led from %s to My kids", async (route) => {
     renderParent(route);
 
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/MyKids$/));
@@ -1438,6 +1438,18 @@ describe("a grown-up who signed up for their kids", () => {
     renderParent("/Gallery", { ...maya, isAdmin: true, role: "grownUp" });
 
     expect(mainLinks()).toEqual(["Home /", "My sentences /MySentences", "Gallery /Gallery", "Teacher /admin"]);
+  });
+
+  // Teachers can write, so they can pick frames too; and with the feature off
+  // nobody is a parent
+  it.each([
+    ["a teacher", { ...maya, isAdmin: true, role: "grownUp" }, true],
+    ["a grown-up while the feature is off", { ...parent, firstName: "Ada" }, false],
+  ])("%s stays on the frame page", async (_who, user, classCodes) => {
+    renderParent("/Frame/abc", user, classCodes);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Pick a frame" })).toBeInTheDocument();
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/Frame\/abc$/);
   });
 });
 

@@ -718,7 +718,7 @@ function NavbarComp() {
                     {/* A new sentence, or with an id, an edit of that one */}
                     <Route path="/Write/:id?" element={parent ? <Navigate to="/MyKids" replace /> : <Write />} />
                     {/* The frame an approved sentence has in the gallery */}
-                    <Route path="/Frame/:id" element={<Frame />} />
+                    <Route path="/Frame/:id" element={parent ? <Navigate to="/MyKids" replace /> : <Frame />} />
                     {/* Every explainer film, for anyone */}
                     <Route path="/Films" element={<Films />} />
                     {/* A grown-up's own family (the classCodes feature). No link
