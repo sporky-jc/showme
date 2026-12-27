@@ -92,7 +92,7 @@ describe("the 401 rule", () => {
     expect(store.dispatch).not.toHaveBeenCalled();
   });
 
-  it.each(["/auth/kid", "/auth/tap", "/auth/class", "/auth/number"])(
+  it.each(["/auth/kid", "/auth/tap", "/auth/class", "/auth/start"])(
     "doesn't log out when a kid's sign-in request (%s) is rejected: wrong words mean \"try again\"",
     async (url) => {
       const { api, store } = setup(() => 401);

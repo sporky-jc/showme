@@ -217,7 +217,7 @@ describe("Delete my account", () => {
     expect(isIn(after.deleteAt, REMOVAL_WAIT_MS)).toBe(true);
     expect({ ...after, deleteAt: undefined, updatedAt: undefined }).toEqual({ ...before, deleteAt: undefined, updatedAt: undefined });
     expect(res.body[0].deleteAt).toBe(after.deleteAt?.toISOString());
-    expect(fieldsOf(res.body[0])).toEqual(["_id", "code", "deleteAt", "kids", "number"]);
+    expect(fieldsOf(res.body[0])).toEqual(["_id", "code", "deleteAt", "kids"]);
     expect((await stored(kid)).removeAt).toBeUndefined();
     // Everything still works during the wait
     expect((await as(parent).get("/Family")).body[0].deleteAt).toBe(after.deleteAt?.toISOString());
@@ -256,7 +256,7 @@ describe("Delete my account", () => {
 
     expect(res.status).toBe(200);
     expect((await stored(parent)).deleteAt).toBeUndefined();
-    expect(fieldsOf(res.body[0])).toEqual(["_id", "code", "kids", "number"]);
+    expect(fieldsOf(res.body[0])).toEqual(["_id", "code", "kids"]);
   });
 
   it("neither press changes a deletion that has been taken up", async () => {

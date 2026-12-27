@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 import app from "../app.js";
 import Class from "../models/class.js";
 import Profile from "../models/profile.js";
-import { DEVICE_COOKIE, MAX_DEVICE_KIDS, SESSION_COOKIE, jwtSecret } from "../config/session.js";
+import { DEVICE_COOKIE, MAX_DEVICE_KIDS, PAUSED_DEVICE_DATE, SESSION_COOKIE, jwtSecret } from "../config/session.js";
 import { PAUSED } from "../controllers/kidLogin.js";
 import { START_REFUSED } from "../controllers/startCode.js";
 import { CODE_CHARACTERS, CODE_LENGTH } from "../utils/kidWords.js";
@@ -166,7 +166,7 @@ describe("what ends a live start code", () => {
   it.each([
     ["New secret", (parent: { id: string }) => as(parent).post(`/Family/kids/${OTTER}/secret`)],
     ["Sign out on every device", (parent: { id: string }) => request(app).delete(`/Family/kids/${OTTER}/devices`).set("Cookie", sessionCookie(parent))],
-    ["New code", (parent: { id: string }, familyId: unknown) => as(parent).post(`/Family/${String(familyId)}/code`)],
+    ["New badge code", (parent: { id: string }, familyId: unknown) => as(parent).post(`/Family/${String(familyId)}/code`)],
   ])("%s", async (_what, press) => {
     const { parent, family } = await setUp();
     const code = await codeFor(parent, family._id, "ours", [OTTER]);
@@ -257,12 +257,76 @@ describe("using a start code", () => {
     expect(res.body).toEqual({ whoIsWriting: true });
     expect(cookieOf(res, SESSION_COOKIE)).toBe(`${SESSION_COOKIE}=`);
     expect(await names(cookieOf(res, DEVICE_COOKIE)!)).toEqual(["Atlas Fox", "Brave Otter"]);
+    // So their grown-up can still pick them another name
+    expect([(await stored(OTTER)).signedIn, (await stored(FOX)).signedIn]).not.toContain(true);
   });
 
   it("keeps the kids the device already knew", async () => {
     const { parent, family } = await setUp();
     const res = await use(await codeFor(parent, family._id, "ours", [OTTER]), await knownBy([FOX]));
     expect(await names(cookieOf(res, DEVICE_COOKIE)!)).toEqual(["Atlas Fox", "Brave Otter"]);
+  });
+
+  it(`holds ${MAX_DEVICE_KIDS} kids at most, newest first, and the kids it drops lose this device's key`, async () => {
+    const { parent, family } = await setUp();
+    const { family: theirs } = await setUpOther();
+    const others = Array.from({ length: MAX_DEVICE_KIDS }, (_, n) => `kid-5555555${n}-5555-5555-5555-555555555555`);
+    for (const id of others) await Profile.create({ id, firstName: `Other ${id.slice(10, 11)}`, role: "kid", classId: theirs._id, secret: "a b c" });
+
+    const res = await use(await codeFor(parent, family._id, "ours", [OTTER, FOX]), await knownBy(others));
+
+    const known = (jwt.verify(cookieOf(res, DEVICE_COOKIE)!.split("=")[1], jwtSecret()) as { kids: { id: string }[] }).kids.map((kid) => kid.id);
+    expect(known).toHaveLength(MAX_DEVICE_KIDS);
+    expect(known.slice(0, 2).sort()).toEqual([OTTER, FOX].sort());
+    for (const id of others) expect((await stored(id)).devices).toHaveLength(known.includes(id) ? 1 : 0);
+  });
+
+  it(`can be for ${MAX_DEVICE_KIDS} kids, the most a device knows`, async () => {
+    const { parent, family } = await setUp();
+    const many = Array.from({ length: MAX_DEVICE_KIDS }, (_, n) => `kid-6666666${n}-6666-6666-6666-666666666666`);
+    for (const id of many) await Profile.create({ id, firstName: `Kid ${id.slice(10, 11)}`, role: "kid", classId: family._id, secret: "a b c" });
+    expect(await names(cookieOf(await use(await codeFor(parent, family._id, "ours", many)), DEVICE_COOKIE)!)).toHaveLength(MAX_DEVICE_KIDS);
+  });
+
+  it("is still undone by Sign out on every device", async () => {
+    const { parent, family } = await setUp();
+    const device = cookieOf(await use(await codeFor(parent, family._id, "ours", [OTTER])), DEVICE_COOKIE)!;
+    await request(app).delete(`/Family/kids/${OTTER}/devices`).set("Cookie", sessionCookie(parent));
+    expect((await request(app).post("/auth/tap").set("Cookie", device).send({ kidId: OTTER })).status).toBe(401);
+  });
+
+  // "Forget me" holds back only a kid's own "Yes, it's ours" from an older
+  // session, never a grown-up's code
+  it("still makes the device known right after the kid's Forget me on this computer", async () => {
+    const { parent, family } = await setUp();
+    const signedIn = await request(app).post("/auth/kid").send({ code: "BCDF2345", kidId: OTTER, secret: "frog map tent" });
+    const session = cookieOf(signedIn, SESSION_COOKIE)!;
+    const device = cookieOf(await request(app).post("/auth/device").set("Cookie", session).send({}), DEVICE_COOKIE)!;
+    expect((await request(app).post("/auth/device/forget").set("Cookie", `${session}; ${device}`).send({})).status).toBe(200);
+
+    expect((await use(await codeFor(parent, family._id, "ours", [OTTER]))).status).toBe(200);
+    expect((await stored()).devices?.map((each) => each.by)).toEqual(["grownUp"]);
+  });
+
+  it.each([true, false])("leaves the kid's own device entries alone when a pause ends their sessions as the code is used (known on this device: %s)", async (known) => {
+    const { parent, family } = await setUp();
+    const device = await knownBy([OTTER]);
+    const code = await codeFor(parent, family._id, "ours", [OTTER]);
+    // A pause's step for the kid, and the unpause's mark, land right after
+    // the kid was read
+    const real = Class.findOneAndUpdate.bind(Class);
+    const spy = vi.spyOn(Class, "findOneAndUpdate").mockImplementationOnce(((...args: Parameters<typeof real>) => ({
+      lean: async () => {
+        const used = await real(...args).lean();
+        await Profile.updateOne({ id: OTTER }, { $set: { "devices.$[].until": PAUSED_DEVICE_DATE }, $inc: { tokenVersion: 1 } });
+        return used;
+      },
+    })) as never);
+    const res = await use(code, known ? device : "");
+    spy.mockRestore();
+    expect(res.status).toBe(401);
+    expect(res.get("Set-Cookie")).toBeUndefined();
+    expect((await stored()).devices?.map((each) => each.until)).toEqual([PAUSED_DEVICE_DATE]);
   });
 
   it("works once, even for two devices at the same moment", async () => {
@@ -350,9 +414,9 @@ describe("using a start code", () => {
     expect((await stored(FOX)).devices ?? []).toEqual([]);
   });
 
-  it("adds no device when a pause lands as the code is used", async () => {
+  it.each(["ours", "once"] as const)("gets nobody in and adds no device when a pause lands as the code (%s) is used", async (kind) => {
     const { parent, family } = await setUp();
-    const code = await codeFor(parent, family._id, "ours", [OTTER]);
+    const code = await codeFor(parent, family._id, kind, [OTTER]);
     const real = Class.findOneAndUpdate.bind(Class);
     const spy = vi.spyOn(Class, "findOneAndUpdate").mockImplementationOnce(((...args: Parameters<typeof real>) => ({
       lean: async () => {

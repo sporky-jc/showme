@@ -259,9 +259,6 @@ used up by one single step in the database, so two devices can't both use
 it. The waits on secret words never hold it up, so a grown-up can always get
 a kid back in.
 
-(The 6-digit number it replaced is gone from the screens. Its route goes
-next.)
-
 ### The automatic guards
 
 So the owner is never the bottleneck:
@@ -314,8 +311,8 @@ So the owner is never the bottleneck:
   each home (brothers and sisters together), with the student there. So
   each home has its own code, and one home never sees another's names.
   The owner's My kids page lists those families (60 at most) and makes a
-  new one when a student from a new home is moved. In the same sitting the owner gets a number, sets up the
-  student's device, and the badge goes home.
+  new one when a student from a new home is moved. In the same sitting the owner gets
+  a start code, sets up the student's device, and the badge goes home.
 - The move keeps the same profile document, so sentences, likes and seen
   refreshers stay. It gives the profile a new app-made `kid-` id, a
   picked name and secret words; rewrites that id on the student's
@@ -364,7 +361,7 @@ Google" or "Sign in with Google". Everything is off unless the `classCodes` flag
 | 13 | `who-is-writing` | "Who's writing?", the family-device question, tap your name. | 5, 12 |
 | 14 | `keep-writing` | A session that runs out never costs a kid their sentence. | 13 |
 | 15 | `kid-menu` | The whole picked name, "Let someone else write", "Forget me on this computer"; no Log out for kids. | 13 |
-| 16 | `grown-up-number` | "Get a number for your kid" ("Just this once" or "This is our device") and "I have a number from my grown-up". | 7, 13 |
+| 16 | `grown-up-number` | "Get a number for your kid" ("Just this once" or "This is our device") and "I have a number from my grown-up". Since replaced by start codes (`tasks/claude-simple-sign-in-plan.md`). | 7, 13 |
 | 17 | `pause-family` | The family tag in the queue, pause and unpause; every way in honors it. | 3, 5, 16 |
 | 18 | `remove` | Remove a kid; delete my account; the 7-day wait. | 7 |
 | 19 | `move-students` | The owner's families, the move, "Still signing in with Google" and "This one is a parent". | 4, 7, 16 |
@@ -430,7 +427,7 @@ Google" or "Sign in with Google". Everything is off unless the `classCodes` flag
     list the other's names.
 15. The existing QA Wolf flows still pass, and new flows cover: a test
     parent adds a kid and shows the secret; a kid joins with a badge; a
-    kid joins with a number; two kids take turns on one device.
+    kid joins with a start code; two kids take turns on one device.
 
 ## Tech stack and commands
 
@@ -492,8 +489,8 @@ Fixed in the design above: a brother or sister tapping the wrong name
 ("Keep this notebook private"); forgetting someone else on a device (only
 you can forget yourself); a child ticking the parent box (the birth-year
 question); the owner's students sharing one code (a family for each
-home); a new family's tight first days (the budget is per kid); a number
-leaving kids on a public computer ("Just this once").
+home); a new family's tight first days (the budget is per kid); a start code
+leaving kids on a public computer ("A school or library one").
 
 Left, because they come with the idea or because the fix cost more than
 the risk:

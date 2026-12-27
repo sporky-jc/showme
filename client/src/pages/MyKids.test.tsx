@@ -131,7 +131,7 @@ describe("My kids", () => {
       expect(within(otterCard).queryByRole("button", { name: "New secret for Brave Otter" })).not.toBeInTheDocument();
     });
 
-    it("keeps New code, the badge, Keep private and Sign out on every device", async () => {
+    it("keeps New badge code, the badge, Keep private and Sign out on every device", async () => {
       renderKids(undefined, paused);
       const otterCard = await card("Brave Otter");
 
@@ -190,7 +190,7 @@ describe("My kids", () => {
     expect(sent()).toContain("post /Family/kids/kid-1/secret");
   });
 
-  it("warns before New code, then shows the new one", async () => {
+  it("warns before New badge code, then shows the new one", async () => {
     const { sent } = renderKids((config) =>
       config.method === "post" && config.url === "/Family/f1/code" ? { status: 200, data: family([otter], "XYZW6789") } : undefined
     );

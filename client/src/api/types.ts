@@ -38,7 +38,7 @@ export type {
   KidLoginRefused,
   Look,
   MyKid,
-  NumberWhoIsWriting,
+  WhoIsWriting,
   StartCodeAnswer,
   StartLook,
   GallerySentence,

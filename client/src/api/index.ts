@@ -8,7 +8,7 @@ import type {
   FamilyRoster,
   EditSentenceBody,
   KidLoginBody,
-  NumberWhoIsWriting,
+  WhoIsWriting,
   StartCodeAnswer,
   StartLook,
   StartRequestBody,
@@ -110,7 +110,7 @@ export const rememberDevice = async () => {
 // body, never in an address. One for several kids answers `whoIsWriting`.
 export const lookAtStartCode = (code: string) => API.post<StartLook>("/auth/start/look", { code });
 export const startWithCode = (code: string) =>
-  API.post<NumberWhoIsWriting | Record<string, unknown>>("/auth/start", { code });
+  API.post<WhoIsWriting | Record<string, unknown>>("/auth/start", { code });
 // retrieve the signed-in user's info
 // (with how old the login is: see gate.ts)
 export const fetchUser = () => API.get<UserInfo>("/Login");

@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { FamilyCodeBody, FamilyIdParam, NumberWhoIsWriting, StartCodeAnswer, StartLook, StartRequestBody } from "../contract/api.js";
+import { FamilyCodeBody, FamilyIdParam, StartCodeAnswer, StartLook, StartRequestBody, WhoIsWriting } from "../contract/api.js";
 import { MAX_DEVICE_KIDS, SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 import Class, { START_CODE_MINUTES } from "../models/class.js";
 import Profile from "../models/profile.js";
@@ -129,7 +129,7 @@ export const startWithCode = async (req: Request, res: Response) => {
       if (ready.length > 1) {
         // Each taps their name next: a session already on the device ends
         res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
-        return answer(res, 200, NumberWhoIsWriting, { whoIsWriting: true });
+        return answer(res, 200, WhoIsWriting, { whoIsWriting: true });
       }
     }
     if (!ready[0] || !(await startAs(res, ready[0]))) return refuse(res);

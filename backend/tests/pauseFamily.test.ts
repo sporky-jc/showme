@@ -242,7 +242,7 @@ describe("pausing a family", () => {
     const student = await createUser();
     const { parent, family, otter, fox, code } = await setUp();
     const { session, device } = await knownDevice(code, otter.id, "frog map tent");
-    const number = (await request(app).post(`/Family/${String(family._id)}/number`).set("Cookie", sessionCookie(parent)).send({ kind: "once", kidIds: [fox.id] })).body.number;
+    const startCode = (await request(app).post(`/Family/${String(family._id)}/start`).set("Cookie", sessionCookie(parent)).send({ kind: "once", kidIds: [fox.id] })).body.code;
     const waiting = await createSentence(otter, { show: "waiting", title: "day1" });
     await worrying(await createSentence(fox, { show: "worrying", title: "day1" }));
     await createSentence(otter, { show: "in the gallery", title: "day2", approved: true });
@@ -274,8 +274,8 @@ describe("pausing a family", () => {
     expect((await request(app).get("/auth/device").set("Cookie", device)).body.kids).toEqual([{ id: otter.id, name: "Brave Otter", private: false, paused: true }]);
     expect((await signIn(code, otter.id, "frog map tent")).status).toBe(403);
     expect((await request(app).post("/auth/class").send({ code })).status).toBe(403);
-    expect((await request(app).post("/auth/number").send({ number, code })).status).toBe(403);
-    expect((await Class.findById(family._id).lean())?.number).toBeUndefined();
+    expect((await request(app).post("/auth/start").send({ code: startCode })).status).toBe(401);
+    expect((await Class.findById(family._id).lean())?.startCodes ?? []).toEqual([]);
     // Nothing is deleted from a kid's list: the entry has the pause's date
     expect((await Profile.findOne({ id: otter.id }).lean())?.devices?.map((each) => each.until)).toEqual([PAUSED_DEVICE_DATE]);
     // The grown-up sees it, and can't add a kid

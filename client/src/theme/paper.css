@@ -5772,7 +5772,7 @@ html.paper-film-open {
   border-top: 2px dashed var(--paper-control-edge);
 }
 
-/* The family's code, with New code at the line's end */
+/* The family's code, with New badge code at the line's end */
 .paper-kids__code-line {
   display: flex;
   flex-wrap: wrap;

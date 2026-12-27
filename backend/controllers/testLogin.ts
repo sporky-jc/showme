@@ -240,9 +240,8 @@ export const testLogin = async (req: Request, res: Response) => {
           await Sentence.deleteMany({ GID: { $in: finishing.map((entry) => entry.id) } });
           await Sentence.updateMany({ likedBy: { $in: gone } }, { $pull: { likedBy: { $in: gone } } });
         }
-        // ...and no number from the grown-up, and no pause, is left from a
-        // run before
-        await Class.updateMany({ owner: existing._id }, { $unset: { number: 1, startCodes: 1, toFinish: 1 }, $set: { numberDied: false, paused: false } });
+        // ...and no start code, and no pause, is left from a run before
+        await Class.updateMany({ owner: existing._id }, { $unset: { startCodes: 1, toFinish: 1 }, $set: { paused: false } });
         const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) } }, { id: 1 }).lean();
         if (kids.length > 0) {
           await Sentence.deleteMany({ GID: { $in: kids.map((kid) => kid.id) } });
