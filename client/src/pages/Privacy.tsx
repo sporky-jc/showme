@@ -183,8 +183,8 @@ const PARTS: Part[] = [
           opens it again.
         </li>
         <li>
-          Who is signed in, until Log out. For a student who signs in with Google, that&apos;s their first name and the
-          first letter of their last name.
+          Who is signed in, until Log out: their account id and, for a kid, their picked name. For a student who signs
+          in with Google, it&apos;s their account id, first name and the first letter of their last name.
         </li>
         <li>
           When someone signs in, a mark in that tab with their account id, never a name. It lets a student do a quick
@@ -218,9 +218,9 @@ const PARTS: Part[] = [
           likes are deleted, and their sentences leave the Gallery. We keep no scrambled copy.
         </li>
         <li>
-          One thing is kept: a waiting sentence our checks held back. It stays with no name on it until it is decided,
-          then it is deleted. For a student who signs in with Google, that is any sentence still waiting when their
-          account is deleted.
+          One thing is kept: a waiting sentence our checks held back, and sometimes earlier words of it. They stay
+          with no name on them until the sentence is decided, then they are deleted. For a student who signs in with
+          Google, that is any sentence still waiting when their account is deleted.
         </li>
         <li>
           What is deleted here stays in the nightly copies, usually for up to 9 days, or longer while we fix a

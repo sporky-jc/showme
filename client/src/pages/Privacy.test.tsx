@@ -97,7 +97,7 @@ describe("Privacy", () => {
     const words = container.textContent!;
     expect(words).toContain("Nothing changes for 7 days");
     expect(words).toContain("a waiting sentence our checks held back");
-    expect(words).toContain("with no name on it");
+    expect(words).toContain("and sometimes earlier words of it. They stay with no name on them");
     expect(words).toContain("For 30 days after that we keep a scrambled copy of your Google account id");
     expect(words).toContain("The server's logs still hold account ids until they run out.");
     // The logs can hold more than ids in rare error lines: the page makes no promise about that
@@ -119,6 +119,7 @@ describe("Privacy", () => {
   // The "Are you Mia?" check (gate.ts), and the students My kids is not for
   it("tells of the tab's mark, and how a student who signs in with Google deletes their account", () => {
     const { container } = renderPrivacy();
+    expect(container).toHaveTextContent("Who is signed in, until Log out: their account id");
     expect(container).toHaveTextContent("a mark in that tab with their account id");
     expect(container).not.toHaveTextContent("have no button to delete their account");
     expect(container).toHaveTextContent("A student who signs in with Google can delete their account on My sentences.");
