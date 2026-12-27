@@ -1,4 +1,5 @@
 import type { TellSentence } from "./api/types";
+import focus from "./dayPictures/focus.json";
 import sources from "./dayPictures/sources.json";
 
 // Each day's picture, in a few sizes, so a phone doesn't download one 1000px
@@ -31,22 +32,29 @@ const SIZES = {
   // from one to the other, and Write's picture is there at once. (Write's
   // boxes are 84px square, or 360px wide on a wide screen. It has an <img>
   // for each, and the browser downloads for the hidden one too.)
+  // Today's box is half as high as it is wide on a phone, or less.
   today: (tall: (height: number) => number) =>
-    `(max-width: 767.98px) max(91vw, ${tall(132)}px), ${Math.max(360, tall(270))}px`,
+    `(max-width: 767.98px) ${Math.max(91, tall(45.5))}vw, ${Math.max(360, tall(270))}px`,
 };
+
+// Which part of a picture to keep when a box crops it: percent from the left
+// and from the top. A picture that isn't here keeps its middle.
+const keep = new Map<string, number[]>(Object.entries(focus));
 
 // What a Tell's <img> needs. A picture this build has no copies of (a new
 // Tell, or one whose picture the server has changed) is the server's own.
 export const dayPicture = (
   tell: Partial<Pick<TellSentence, "id" | "image">> | undefined,
   place: keyof typeof SIZES
-): { src: string; srcSet?: string; sizes?: string } | undefined => {
+): { src: string; srcSet?: string; sizes?: string; style?: { objectPosition: string } } | undefined => {
   if (!tell?.image) return undefined;
   const source = tell.id === undefined ? undefined : known.get(tell.id);
   if (!source || source.image !== tell.image) return { src: tell.image };
   // Encoded: a space would end an address in the list
   const original = `${encodeURI(source.image)}?v=${source.print}`;
+  const [left, top] = keep.get(tell.id!) ?? [];
   return {
+    ...(left !== undefined && { style: { objectPosition: `${left}% ${top}%` } }),
     sizes: SIZES[place]((height) => Math.ceil((height * source.width) / source.height)),
     srcSet: [
       ...source.copies.map((width) => `${copies[`./dayPictures/${tell.id}-${source.print}-${width}.webp`]} ${width}w`),

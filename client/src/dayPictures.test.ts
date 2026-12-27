@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import tellList from "../../backend/public/tellList";
 import { dayPicture } from "./dayPictures";
+import focus from "./dayPictures/focus.json";
 import sources from "./dayPictures/sources.json";
 
 const inClient = (path: string) => resolve(process.cwd(), path);
@@ -61,6 +62,25 @@ describe("dayPicture", () => {
     expect(dayPicture(day("day13"), "gallery")!.sizes).toMatch(/^\(max-width: 575\.98px\) 205px,/);
     // Day 32 is tall: as wide as the square
     expect(dayPicture(day("day32"), "gallery")!.sizes).toMatch(/^\(max-width: 575\.98px\) 84px,/);
+  });
+
+  it("is as wide as Today's box, or wider for a very wide picture", () => {
+    expect(dayPicture(day("day15"), "today")!.sizes).toBe("(max-width: 767.98px) 91vw, 405px");
+    expect(dayPicture(day("day13"), "today")!.sizes).toMatch(/^\(max-width: 767\.98px\) 111vw,/);
+  });
+
+  it("keeps the main part in view when a box crops the picture", () => {
+    const [left, top] = focus.day10;
+    for (const place of ["gallery", "today"] as const)
+      expect(dayPicture(day("day10"), place)!.style).toEqual({ objectPosition: `${left}% ${top}%` });
+    // Nothing to say about a picture whose middle is the main part
+    expect(dayPicture(day("day15"), "today")).not.toHaveProperty("style");
+  });
+
+  it.each(Object.entries(focus))("%s's part to keep is a real day's, in percent", (id, spot) => {
+    expect(Object.keys(sources)).toContain(id);
+    expect(spot).toHaveLength(2);
+    for (const percent of spot) expect(percent >= 0 && percent <= 100).toBe(true);
   });
 
   it("shows the server's own picture when it has no copies of it", () => {
