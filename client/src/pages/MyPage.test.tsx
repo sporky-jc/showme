@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MyPage from "./MyPage";
 import { OpenLoginContext } from "../components/loginPopup";
@@ -176,6 +176,30 @@ describe("My sentences", () => {
 
     expect(await screen.findByText(/haven't written a sentence yet/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Write your next sentence" })).toBeInTheDocument();
+  });
+
+  // Their login ran out (which empties the list), and they signed back in
+  // without leaving the page
+  it("never tells a student who signs back in here that they've written nothing", async () => {
+    let send = () => {};
+    let asked = 0;
+    const { store } = renderMyPage({
+      answer: () =>
+        asked++ === 0
+          ? { status: 200, data: shows(2) }
+          : new Promise((resolve) => (send = () => resolve({ status: 200, data: shows(2) }))),
+    });
+    await screen.findByText("Show 2");
+
+    act(() => void store.dispatch({ type: "LOGOUT" }));
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    act(() => void store.dispatch({ type: "FIND_USER", payload: ada }));
+
+    expect(screen.queryByText(/haven't written a sentence yet/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
+    await waitFor(() => expect(asked).toBe(2));
+    act(() => send());
+    expect(await screen.findByText("Show 2")).toBeInTheDocument();
   });
 
   it("shows 8 sentences per page, with page buttons when there are more", async () => {
