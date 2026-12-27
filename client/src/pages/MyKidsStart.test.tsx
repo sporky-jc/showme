@@ -72,6 +72,17 @@ describe("the start buttons", () => {
     expect(screen.getByRole("button", { name: "Get Calm Owl writing" })).toBeInTheDocument();
   });
 
+  it("a paused family's kid, or one being removed, doesn't take the coral one", async () => {
+    const paused = { ...family([{ ...owl, id: "kid-8", name: "Shy Mole" }]), _id: "f0", paused: true };
+    open({
+      respond: (config) =>
+        config.url === "/Family" ? { status: 200, data: [paused, family([{ ...otter, removeAt: "2027-01-03T00:00:00.000Z" } as Kid, owl])] } : undefined,
+    });
+
+    expect(await screen.findByRole("button", { name: "Get Calm Owl writing" })).toHaveClass("paper-btn--action");
+    expect(screen.getByRole("button", { name: "Get Brave Otter writing" })).not.toHaveClass("paper-btn--action");
+  });
+
   it("a paused family has none", async () => {
     open({ respond: (config) => (config.url === "/Family" ? { status: 200, data: [{ ...family(), paused: true }] } : undefined) });
 
@@ -104,7 +115,7 @@ describe("where the kid will write", () => {
 
     expect(await title("Where will Brave Otter write?")).toHaveFocus();
     expect(screen.getByRole("button", { name: OURS })).toHaveAccessibleDescription("It remembers Brave Otter. Next time is one press.");
-    expect(screen.getByRole("button", { name: SCHOOL })).toHaveAccessibleDescription("It remembers nothing. Next time needs a new code.");
+    expect(screen.getByRole("button", { name: SCHOOL })).toHaveAccessibleDescription("It won't remember Brave Otter. Next time needs a new code.");
     expect(screen.getByRole("button", { name: HERE })).toHaveAccessibleDescription("You will be signed out, and Brave Otter can start.");
     expect(codesAsked()).toEqual([]);
   });
@@ -131,6 +142,71 @@ describe("where the kid will write", () => {
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Set up another device for Brave Otter" })).toHaveFocus();
+  });
+});
+
+// Chromium closes a dialog by itself when Escape is pressed over and over
+const forceShut = () => {
+  const box = screen.getByRole("dialog");
+  box.removeAttribute("open");
+  fireEvent(box, new Event("close"));
+};
+
+describe("leaving the panel", () => {
+  it("the browser shutting it while a code is on its way: the button opens it again", async () => {
+    open({ respond: (config) => (config.url === "/Family/f1/start" ? new Promise<Outcome>(() => {}) : undefined) });
+    await start();
+    press(OURS);
+    forceShut();
+
+    expect(document.querySelector("dialog")).not.toBeInTheDocument();
+    await start();
+    expect(await title("Where will Brave Otter write?")).toHaveFocus();
+  });
+
+  it("while the sign-in changes hands it stays, even if the browser shuts it", async () => {
+    open({ respond: (config) => (config.url === "/Family/kids/kid-1/start" ? new Promise<Outcome>(() => {}) : undefined) });
+    await start();
+    press(HERE);
+    press("Start Brave Otter here");
+    press("Close");
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+    forceShut();
+
+    expect(screen.getByRole("dialog", { name: "Start Brave Otter here" })).toBeInTheDocument();
+  });
+
+  it("a family paused meanwhile: the keyboard goes to More, not off the page", async () => {
+    let asked = 0;
+    open({
+      respond: (config) =>
+        config.url === "/Family" && config.method === "get" ? { status: 200, data: [{ ...family(), paused: asked++ > 0 }] } : undefined,
+    });
+    await start();
+    press("Close");
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Get Brave Otter writing" })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "More for Brave Otter" })).toHaveFocus();
+    expect(screen.queryByText(/Press the button/)).not.toBeInTheDocument();
+  });
+
+  it("an answer that comes after a press changed the family doesn't undo it", async () => {
+    let asked = 0;
+    let late: (outcome: Outcome) => void = () => {};
+    open({
+      respond: (config) => {
+        if (config.url === "/Family/f1/kids") return { status: 201, data: family([otter, fox, owl]) };
+        if (config.url === "/Family" && asked++) return new Promise<Outcome>((done) => (late = done));
+        return undefined;
+      },
+    });
+    await start();
+    press("Close");
+    press("Add a kid");
+    await screen.findByRole("heading", { name: "Calm Owl" });
+    await act(async () => late({ status: 200, data: [family()] }));
+
+    expect(screen.getByRole("heading", { name: "Calm Owl" })).toBeInTheDocument();
   });
 });
 
@@ -216,11 +292,13 @@ describe("a code", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     open();
     await toCode();
+    screen.getByRole("button", { name: "Copy code" }).focus();
     act(() => vi.advanceTimersByTime(29 * 60 * 1000));
     expect(screen.getByText("KMTR 4827")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(2 * 60 * 1000));
 
-    expect(screen.getByText("That code doesn't work any more. Get another one.")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByRole("status")).toHaveTextContent("That code doesn't work any more. Get another one.");
+    expect(screen.getByRole("button", { name: "Get another code" })).toHaveFocus();
     expect(screen.queryByText("KMTR 4827")).not.toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
@@ -246,6 +324,8 @@ describe("a code", () => {
     press("Get another code");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Check your internet connection");
+    // (It may not have: nobody is told it's dead)
+    expect(screen.getByText(`The last code is put away. It may still work until ${TIME}.`)).toBeInTheDocument();
     expect(screen.queryByText("KMTR 4827")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Get another code" })).toBeInTheDocument();
   });
@@ -332,6 +412,34 @@ describe("right here", () => {
 
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
     expect(store.getState().user.id).toBe("kid-1");
+  });
+
+  it("the answer and the check both got lost: pressing again finds the kid is in", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let pressed = 0;
+    const { store } = open({
+      respond: (config) => {
+        // The first press worked: the session is the kid's, so the next is refused
+        if (config.url === "/Family/kids/kid-1/start") return pressed++ ? { status: 403, data: { message: "Not allowed" } } : "offline";
+        if (config.url === "/Login") return pressed > 1 ? kidLogin : "offline";
+        return undefined;
+      },
+    });
+    await toHere();
+    press("Start Brave Otter here");
+    await screen.findByRole("alert");
+    press("Start Brave Otter here");
+
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/));
+    expect(store.getState().user.id).toBe("kid-1");
+  });
+
+  it("nobody is signed in any more: the grown-up's page goes", async () => {
+    const { store } = open({ respond: (config) => (config.url === "/Family/kids/kid-1/start" ? "offline" : config.url === "/Login" ? 401 : undefined) });
+    await toHere();
+    press("Start Brave Otter here");
+
+    await waitFor(() => expect(store.getState().user).toEqual({}));
   });
 
   it("offline: nothing changes, to press again", async () => {

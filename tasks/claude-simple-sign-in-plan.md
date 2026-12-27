@@ -128,8 +128,11 @@ Each changes Privacy, the spec and its tests for what it does.
    "I have a number" stays until 3, as My kids still makes numbers.
 3. My kids: the first kid, the big button, the panel, "More"; "I have a
    number" goes from both ends.
-4. The home page's names.
-5. The number's route and fields removed from the server.
+4. The home page's names. Also: after "Start Brave Otter here" the keyboard
+   lands on the new home page's heading.
+5. The number's route and fields removed from the server, with the last
+   traces: `oneFamily` in the contract, the `/auth/number` case in
+   `interceptors.test.ts`, and "New code" in `classes.ts` comments.
 
 Then the QA Wolf flows. Production stays off throughout.
 
@@ -177,6 +180,8 @@ Each on a phone and a computer. They differ in what the parent sees after
   the usual browser. The device is then remembered only there. To try on a
   real iPhone, iPad, Android phone and Chromebook before the last step.
 - Most computers can't scan: they use the code.
+- A code taken off the screen by "Back" or "Close" still works until its
+  time is up, or until a new one for that kid is made.
 
 ## Tools
 
@@ -194,6 +199,7 @@ touches `backend/controllers` or `backend/config`.
 | C2 | C: pull request 2, the kid's side (high, fresh agent), and an accessibility audit of the built screens | 2 important: "Stay as Sunny Fox" and "That's not me" did nothing useful once "Switch" was pressed; after a scan the new heading might not be read out. 10 nits, 4 older. | Both fixed, each with a test that fails without it. Fixed too: the feature-off heading and sign-out line are as before, the code used is always the one looked up, a kid's own code never signs them out, an empty box takes the keyboard, dead styles gone. Left: a second scan while the first is signing in; a scanned code when the features can't be asked (the site opens on the home page and the code still works); two alerts to check by ear. |
 | C2, round 2 | The fixes only (the same two agents) | All settled. 0 important, 3 nits. | Two fixed. Left: a second Enter in an empty box may be silent. |
 | C2, scan | Low "scan changes" | 0 findings | |
+| C3 | C: pull request 3, My kids (high, fresh agent), an accessibility audit of the built screens, and a security audit | 4 important: "Right here" got stuck after a lost answer; Escape pressed over and over while waiting broke the panel (found twice); a test about Google's script went by mistake; messages could sit below what a small screen shows. 19 nits, 6 older. | All 4 fixed, each with a test but the last (seen in a browser). 14 nits fixed. Left: a code off the screen still works (Known limits); the keyboard after "Start here" and the number's last traces go with steps 4 and 5; a few to check by ear. Older ones noted. |
 
 ### For the build, from Audit B
 

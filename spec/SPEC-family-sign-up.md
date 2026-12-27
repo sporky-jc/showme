@@ -249,7 +249,7 @@ seconds after the third, then longer), never lock. A device that knows
 the kid has its own count (5 minutes at most); every other device shares
 one (an hour at most). 
 
-A start code has no waits: it is one of a trillion or so, works once, and is
+A start code has no waits: it is one of about 378 billion, works once, and is
 used up by one single step in the database, so two devices can't both use
 it. The waits on secret words never hold it up, so a grown-up can always get
 a kid back in.

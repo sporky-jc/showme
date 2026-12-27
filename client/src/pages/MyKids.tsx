@@ -9,6 +9,7 @@ import type { RootState } from "../reducers/types";
 import { YES } from "../saidYes";
 import { WAY_IN } from "../wayIn";
 import { inGroups, spelled, whyFailed } from "../familyWords";
+import { flushSync } from "react-dom";
 import StartPanel from "../components/StartPanel";
 
 // My kids (spec/SPEC-family-sign-up.md): a grown-up's own family. They add
@@ -148,6 +149,7 @@ function Slip({ code, name, secret, onDone }: { code: string; name: string; secr
 
 // A kid's start button, which gets the keyboard back when the panel closes
 const startId = (kidId: string) => `start-${kidId}`;
+const moreIdOf = (kidId: string) => `more-${kidId}`;
 
 // One kid's card
 function KidCard({
@@ -173,6 +175,8 @@ function KidCard({
   const [more, setMore] = useState(false);
   const moreId = useId();
   const moreButton = useRef<HTMLButtonElement>(null);
+  // Whether "More" is open right now, for an answer that comes late
+  const moreNow = useRef(false);
   const [secret, setSecret] = useState<string | null>(null);
   const [slip, setSlip] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -276,12 +280,14 @@ function KidCard({
 
       <button
         ref={moreButton}
+        id={moreIdOf(kid.id)}
         type="button"
         className="paper-kids__read-yes"
         aria-expanded={more}
         aria-controls={more ? moreId : undefined}
         onClick={() => {
           setMore(!more);
+          moreNow.current = !more;
           // Words that were showing don't come back by themselves
           setSecret(null);
         }}
@@ -300,6 +306,7 @@ function KidCard({
                 onClick={() =>
                   !busy &&
                   press(() => api.fetchKidSecret(kid.id), isSecret, (data) => {
+                    if (!moreNow.current) return;
                     setSecret(data.secret);
                     onSaid(`${kid.name}'s secret words are showing.`);
                   })
@@ -401,7 +408,7 @@ function KidCard({
               yes="Yes, new badge code"
               keep="Keep the old code"
               busy={busy}
-              onYes={() => changeFamily(() => api.renewFamilyCode(family._id), (saved) => `The new badge code is ${spelled(saved.code)}.`)}
+              onYes={() => changeFamily(() => api.renewFamilyCode(family._id), () => "The badge code is new. Print new badges.")}
             />
           </div>
 
@@ -602,15 +609,20 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
       lastStarted.current = starting.kid;
       return;
     }
-    if (!lastStarted.current) return;
-    document.getElementById(startId(lastStarted.current))?.focus();
+    const kidId = lastStarted.current;
+    if (!kidId) return;
+    document.getElementById(startId(kidId))?.focus();
     lastStarted.current = null;
     let current = true;
     const before = changes.current;
     api
       .fetchFamilies()
       .then(({ data }) => {
-        if (current && changes.current === before && Array.isArray(data) && data.every(isFamily)) setFamilies(data);
+        if (!current || changes.current !== before || !Array.isArray(data) || !data.every(isFamily)) return;
+        const onStart = document.activeElement?.id === startId(kidId);
+        flushSync(() => setFamilies(data));
+        // Paused meanwhile: the button is gone, and the keyboard with it
+        if (onStart && document.activeElement === document.body) document.getElementById(moreIdOf(kidId))?.focus();
       })
       .catch(() => {});
     return () => {
@@ -700,8 +712,13 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
     }
     setBusy(false);
   };
-  // One coral button on the page: the first kid no device knows yet
-  const next = families.filter((family) => !family.paused).flatMap((family) => family.kids).find((kid) => !kid.devices);
+  // One coral button on the page: the first kid no device knows yet (not
+  // one being removed, whose "Keep" is coral, nor with "Keep my account")
+  const running = families.filter((family) => !family.paused);
+  const next = deleteAt ? undefined : running.flatMap((family) => family.kids).find((kid) => !kid.devices && !kid.removeAt);
+  const lead = running.some((family) => family.kids.length)
+    ? "Press the button, then use your kid's device."
+    : running.length > 0 && "The app picks a name for your kid, so no real names are needed.";
   const startingFamily = starting && families.find((family) => family._id === starting.family);
   const startingKid = starting && startingFamily?.kids.find((kid) => kid.id === starting.kid);
   const leaveFailed = failed?.at === "account" && (
@@ -712,11 +729,7 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
 
   return (
     <Shell heading={heading}>
-      <p className="paper-kids__lead">
-        {families.some((family) => family.kids.length)
-          ? "Press the button, then use your kid's device."
-          : "The app picks a name for your kid, so no real names are needed."}
-      </p>
+      {lead && <p className="paper-kids__lead">{lead}</p>}
 
       {deleteAt && (
         <div ref={leavingWait} className="paper-kids__paused paper-kids__wait">
@@ -770,7 +783,7 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
           {!family.paused && (
             <button
               type="button"
-              className={family.kids.length ? "paper-btn" : "paper-btn paper-btn--action"}
+              className={family.kids.length || next || deleteAt ? "paper-btn" : "paper-btn paper-btn--action"}
               aria-disabled={busy || undefined}
               onClick={() =>
                 !busy &&

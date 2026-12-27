@@ -1549,3 +1549,11 @@ describe("Login, with the classCodes feature on", () => {
     });
   });
 });
+
+describe("Google's script", () => {
+  it("is not on the page until someone is about to sign in with Google", async () => {
+    const html = (await import("../../index.html?raw")).default;
+
+    expect(html).not.toContain("accounts.google.com");
+  });
+});

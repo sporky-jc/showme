@@ -6,6 +6,7 @@ import { encode } from "uqr";
 import * as api from "../api";
 import type { Family, MyKid } from "../api/types";
 import { fetchUser } from "../actions/user";
+import { clearAllSentences } from "../actions/usersentences";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { inGroups, spelled, together, whyFailed } from "../familyWords";
 
@@ -28,7 +29,7 @@ const isStartCode = (data: unknown): data is { code: string; until: string } =>
 type Kind = "once" | "ours";
 // A code on the screen, and when this page asked for it: the 30 minutes are
 // counted from then, so a computer whose clock is wrong doesn't hide a good code
-type Shown = { code: string; until: string; kind: Kind; kids: MyKid[]; gotAt: number };
+type Shown = { code: string; until: string; kind: Kind; kids: MyKid[]; gotAt: number; putAway?: boolean };
 
 // The address a phone's camera opens. The code comes after "#", which a
 // browser never sends to a server. Drawn here: no other site sees it.
@@ -129,6 +130,19 @@ export default function StartPanel({
     return () => window.clearInterval(tick);
   }, []);
   const over = shown !== null && now - shown.gotAt >= LASTS;
+  // The code is gone from the screen: "Copy code" went with it, so the
+  // keyboard goes to "Get another code" if it was there
+  const another = useRef<HTMLButtonElement>(null);
+  const gone = step === "code" && (over || shown?.putAway === true);
+  useEffect(() => {
+    if (gone && document.activeElement === document.body) another.current?.focus();
+  }, [gone]);
+  // What a press did shows at the panel's foot: brought into sight, on a
+  // small screen or with big text
+  const foot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (busy || said || problem || gone) foot.current?.scrollIntoView?.({ block: "nearest" });
+  }, [busy, said, problem, gone]);
 
   const toStep = (next: typeof step) => {
     setProblem(null);
@@ -141,7 +155,7 @@ export default function StartPanel({
     if (kids.length > MOST_KIDS) return setProblem(`One device can know ${MOST_KIDS} kids at most.`);
     // Counted from before it was asked for, so never too long
     const gotAt = Date.now();
-    const another = step === "code";
+    const swapping = step === "code";
     setBusy(true);
     setProblem(null);
     setSaid("");
@@ -150,13 +164,13 @@ export default function StartPanel({
       if (!isStartCode(data)) throw new Error("Unexpected answer");
       setNow(Date.now());
       setShown({ code: data.code, until: data.until, kind, kids, gotAt });
-      if (another) setSaid("Here is a new code. The old one stopped working.");
+      if (swapping) setSaid("Here is a new code. The old one stopped working.");
       setStep("code");
     } catch (error) {
       setProblem(whyFailed(error));
       // The server may have ended the old code all the same (an answer lost on
       // the way, a paused family): it goes from the screen
-      setShown((old) => old && { ...old, gotAt: -LASTS });
+      setShown((old) => old && { ...old, putAway: true });
     }
     setBusy(false);
   };
@@ -172,16 +186,19 @@ export default function StartPanel({
     } catch (error) {
       refused = error;
     }
-    // Asked also when no answer came: the server may have done it
-    if (!refused || !(refused as { response?: unknown }).response) {
-      const answer = await dispatch(fetchUser(true));
-      if (store.getState().user.id === kid.id) return navigate("/");
-      if (!refused || answer === "nobody") {
-        // The grown-up is signed out, and the page can't tell who is in:
-        // nothing of theirs stays
-        dispatch({ type: "LOGOUT" });
-        return navigate("/");
-      }
+    // Asked also after a no, or no answer: the server may have done it, now
+    // or on an earlier press whose answer was lost
+    const answer = await dispatch(fetchUser(true));
+    if (store.getState().user.id === kid.id) {
+      // Nothing of the grown-up's stays on the page for the kid
+      dispatch({ type: "FETCH_APPROVAL", payload: [] });
+      dispatch(clearAllSentences());
+      return navigate("/");
+    }
+    if (!refused || answer === "nobody") {
+      // The grown-up is signed out, and the page can't tell who is in
+      dispatch({ type: "LOGOUT" });
+      return navigate("/");
     }
     setProblem(whyFailed(refused));
     setBusy(false);
@@ -230,7 +247,7 @@ export default function StartPanel({
         <Place
           to="once"
           name="A school or library one"
-          what="It remembers nothing. Next time needs a new code."
+          what={`It won't remember ${kid.name}. Next time needs a new code.`}
           busy={busy}
           onPick={() => getCode("once", [kid])}
         />
@@ -247,9 +264,7 @@ export default function StartPanel({
     heading = `Get ${names} writing`;
     body = (
       <>
-        {over ? (
-          <p>That code doesn&apos;t work any more. Get another one.</p>
-        ) : (
+        {!gone && (
           <div className="paper-start__two">
             <ScanPicture code={shown.code} />
             <div className="paper-start__type">
@@ -263,7 +278,9 @@ export default function StartPanel({
               <p className="paper-start__code" translate="no" aria-hidden="true">
                 {inGroups(shown.code)}
               </p>
-              <p className="visually-hidden">Code: {spelled(shown.code)}</p>
+              <p className="visually-hidden" translate="no">
+                Code: {spelled(shown.code)}
+              </p>
               <button type="button" className="paper-btn" onClick={copy}>
                 Copy code
               </button>
@@ -289,7 +306,13 @@ export default function StartPanel({
               Add a brother or sister
             </button>
           )}
-          <button type="button" className="paper-btn" aria-disabled={busy || undefined} onClick={() => getCode(shown.kind, shown.kids)}>
+          <button
+            ref={another}
+            type="button"
+            className="paper-btn"
+            aria-disabled={busy || undefined}
+            onClick={() => getCode(shown.kind, shown.kids)}
+          >
             Get another code
           </button>
           {back("where")}
@@ -301,22 +324,24 @@ export default function StartPanel({
     body = (
       <>
         <p id={`${titleId}-who`}>You get a new code for all of them. The old one stops working.</p>
-        <ul className="paper-start__kids">
-          {others.map((each) => (
-            <li key={each.id}>
-              <label translate="no">
-                <input
-                  type="checkbox"
-                  checked={also.includes(each.id)}
-                  onChange={(event) =>
-                    setAlso(event.target.checked ? [...also, each.id] : also.filter((id) => id !== each.id))
-                  }
-                />
-                <span>{each.name}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <div role="group" aria-labelledby={titleId}>
+          <ul className="paper-start__kids">
+            {others.map((each) => (
+              <li key={each.id}>
+                <label translate="no">
+                  <input
+                    type="checkbox"
+                    checked={also.includes(each.id)}
+                    onChange={(event) =>
+                      setAlso(event.target.checked ? [...also, each.id] : also.filter((id) => id !== each.id))
+                    }
+                  />
+                  <span>{each.name}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
         <div className="paper-start__more">
           <button
             type="button"
@@ -333,11 +358,11 @@ export default function StartPanel({
     about = `${titleId}-who`;
   } else {
     heading = `Start ${kid.name} here`;
-    about = `${titleId}-here`;
+    about = `${titleId}-here ${titleId}-warn`;
     body = (
       <>
-        <p id={about}>Press, then hand this device over. It will remember {kid.name}.</p>
-        <p className="paper-start__warn">
+        <p id={`${titleId}-here`}>Press, then hand this device over. It will remember {kid.name}.</p>
+        <p id={`${titleId}-warn`} className="paper-start__warn">
           You will be signed out of Show ME. You stay signed in to Google here, so a kid could open My kids.
         </p>
         <div className="paper-start__more">
@@ -350,6 +375,17 @@ export default function StartPanel({
     );
   }
 
+  // Once "Start Brave Otter here" is pressed the sign-in is changing hands:
+  // the panel stays until that is done. Waiting for a code can be left.
+  const handingOver = busy && step === "here";
+  const close = () => !handingOver && onClose();
+  const status = busy
+    ? "One moment…"
+    : said ||
+      (gone && over && "That code doesn't work any more. Get another one.") ||
+      (gone && shown && `The last code is put away. It may still work until ${clock(shown.until)}.`) ||
+      "";
+
   return (
     // No press outside closes it: a stray one would lose the code
     <dialog
@@ -358,26 +394,35 @@ export default function StartPanel({
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
-        if (!busy) onClose();
+        close();
+      }}
+      // Pressing Escape over and over makes the browser close it all the same
+      onClose={(event) => {
+        const box = event.currentTarget;
+        if (box.open) return; // already open again (React's double run in development)
+        if (!handingOver) return onClose();
+        if (typeof box.showModal === "function") box.showModal();
+        else box.setAttribute("open", "");
+        title.current?.focus();
       }}
     >
       <div className="paper-start__top">
         <h2 key={step} ref={title} id={titleId} tabIndex={-1} aria-describedby={about} translate="no">
           {heading}
         </h2>
-        <button type="button" className="paper-btn" aria-disabled={busy || undefined} onClick={() => !busy && onClose()}>
+        <button type="button" className="paper-btn" aria-disabled={handingOver || undefined} onClick={close}>
           Close
         </button>
       </div>
       {body}
-      <p className="paper-start__said" role="status">
-        {busy ? "One moment…" : said}
-      </p>
-      {problem && (
-        <p className="paper-review__failed" role="alert">
-          {problem}
-        </p>
-      )}
+      <div ref={foot}>
+        <p role="status">{status}</p>
+        {problem && (
+          <p className="paper-review__failed" role="alert">
+            {problem}
+          </p>
+        )}
+      </div>
     </dialog>
   );
 }

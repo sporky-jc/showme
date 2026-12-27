@@ -47,7 +47,8 @@ const PARTS: Part[] = [
           <li>
             When you get a start code on My kids: a scrambled copy of it, which kids it is for, whether the device will
             remember them, and when it stops working. A code works for 30 minutes at most. What we keep about it goes
-            when it is used, or else when you next get a code for one of your kids.
+            when it is used. If nobody uses it, it goes when you get a new code for the same kid, or any new code after
+            it has run out.
           </li>
           <li>
             Dates, counts and settings the app needs to work: the day they joined, when each sentence was written,
