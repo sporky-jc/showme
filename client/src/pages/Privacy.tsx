@@ -234,7 +234,7 @@ const PARTS: Part[] = [
           Your email address, the name on your email and what you wrote stay in our mailbox, which is with Google,
           until we delete them. You can ask us to delete your emails.
         </li>
-        <li>Please leave out your kid&apos;s real name, their school and their secret words. A picked name, like Brave Otter, is enough.</li>
+        <li>Please leave out your kid&apos;s real name, their school and their secret words. If your kid has a picked name, like Brave Otter, use that.</li>
         <li>
           Before we delete something or tell you about an account, we write to the email it was signed up with and
           wait for an answer from there. That is how we check it is yours.

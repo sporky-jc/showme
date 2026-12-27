@@ -100,11 +100,14 @@ families.
    words, and never send a kid's sentences by email.
 2. **It says a kid may be in danger:** do this one first. If it's happening
    now, tell the writer to call their local emergency number. If it isn't,
-   answer the same day and ask them to talk to the kid's school or a doctor.
+   answer the same day and ask them to talk to the kid's school or a doctor,
+   or a child-abuse hotline if the danger may be at home (in the US,
+   Childhelp: 1-800-422-4453). Keep the email.
 3. **A sentence should come down now** (a real name, an address): sign in
    with a teacher account → Teacher page → **Recent decisions** → **Take out
    of gallery**, then send it back. You don't need to check who wrote first:
-   it only hides the sentence.
+   it hides the sentence and asks the kid to try again. Older ones are under
+   **Show older**. If the family is paused, unpause it first.
 4. **"Please delete my account" or "my kid":** most people can do it
    themselves. Parents: My kids → Remove a kid, or Delete my account.
    Students who sign in with Google: My sentences → Delete my account. (A
@@ -114,15 +117,17 @@ families.
    account was signed up with, and wait for the answer from there.
    - The address is in the database (MongoDB Atlas → the `profiles`
      collection → `email`). Only look; don't change anything by hand.
-   - A kid with a badge has no email: use their parent's.
+   - A kid with a badge has no email: use their parent's. The kid's `classId`
+     names a family in the `classes` collection, and its `owner` is the
+     parent's profile.
    - Then ask Claude to help with the delete.
 6. **You can't check it that way:** a parent writes about a student who signs
    in with Google (we only have the student's email), or someone lost their
    Google account. Say you got the email and are looking into it, delete
    nothing yet, and ask Claude.
-7. **A kid writes:** answer kindly and shortly, ask for nothing about them,
-   and ask them to have a grown-up write. Then delete the email. If it
-   sounds like danger, see 2.
+7. **A kid writes:** if it sounds like danger, do 2 and keep the email. If
+   not, answer kindly and shortly, ask for nothing about them, and ask them
+   to have a grown-up write. Then delete the email.
 8. **Someone asks about a kid who isn't theirs, or you can't tell:** don't
    say if the kid has an account.
 9. **"Delete my emails":** delete them, then empty the trash.

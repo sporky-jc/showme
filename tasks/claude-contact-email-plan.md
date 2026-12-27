@@ -52,6 +52,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A, C and accessibility in one pass | 4 / 6 / 0 | All four fixed: the plan and a comment said kids never see the link; the page now says we write to the sign-up address and wait (a "from" line can be faked), as the guide does; the guide says where to look, what to do when that check can't work, and how to take a sentence out of the Gallery fast. Nits taken: the name on an email, the picked name, danger that isn't an emergency, teacher accounts, an empty address. Left: the lead ends in a colon before the link |
+| 2 | The fixes only | 0 / 5 / 0 | All five nits taken: words about picked names, and clearer steps in the guide |
 
 ## The owner's OKs
 
