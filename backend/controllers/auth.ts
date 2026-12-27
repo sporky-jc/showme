@@ -75,7 +75,7 @@ export const forSelf = <T extends object>(user: T): T => {
   return noEmail as T;
 };
 
-export const NO_ACCOUNT = "No account yet. Grown-ups can sign up. Kids with a badge: tap 'I'm a kid', then 'I have my badge'.";
+export const NO_ACCOUNT = "No account yet. Grown-ups can sign up. Kids: tap 'I'm a kid', then type your code.";
 // Only a page from before the box had its words sends no yes: reloading gets
 // the new one
 export const TICK_THE_BOX = "We need your yes first. Reload this page, then tick the box.";

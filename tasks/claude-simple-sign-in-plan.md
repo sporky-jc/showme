@@ -152,7 +152,7 @@ Each on a phone and a computer. They differ in what the parent sees after
 |---|---|---|
 | With `classCodes` off, everything is exactly as today | the flag-off tests, unedited | |
 | No account without the yes, the birth-year question and the person check | those cases in `grownUpSignUp.test.ts`, `signUpCheck.test.ts`, `Login.test.tsx`, unedited. Other cases change only where they name "I have my badge" or "I have a number" (such as `grownUpSignUp.test.ts:46`); each is listed in its pull request | |
-| Opening a link never signs anyone out or in by itself, and a switch always names both people | new tests: a kid, a grown-up and nobody signed in | |
+| Opening a link never signs anyone out or in by itself, and a switch always names both people | new tests: a kid, a grown-up and nobody signed in | PR 2: yes, `LoginStart.test.tsx`: a kid, a grown-up, a Google student, nobody. |
 | A code never remembers more than the screen beside it says | new tests: each change ends the old code | |
 | Brothers and sisters can be set up on one device in one go | new tests | PR 1: the server, yes. |
 | A badge still gets a kid in, with the waits on wrong words | `kidLogin.test.ts` | |
@@ -160,12 +160,12 @@ Each on a phone and a computer. They differ in what the parent sees after
 | "New secret", "New code", "Sign out on every device", pausing and removing end a live start code | new tests | PR 1: yes. Each rule was broken on purpose and a test failed. |
 | A device a parent set up lasts a year; one a kid said yes to, 30 days; "don't remember" leaves nothing | `kidLogin.test.ts` and new tests | |
 | A private notebook still asks for the secret words | tests | |
-| No answer or log holds a stored code; no page sends a code to another site | `privacy.test.ts`, a new test | |
+| No answer or log holds a stored code; no page sends a code to another site | `privacy.test.ts`, a new test | PR 2: the code leaves the address at once and goes only in a request's body (`LoginStart.test.tsx`, and seen in a browser). |
 | Only the site's own requests can start a session or change what a device knows | `kidLogin.test.ts`, new cases | |
-| Nobody loses unsent words when another kid starts on the device | `Write.test.tsx`, `drafts` tests | |
-| Google never loads on a kid's step | `Login.test.tsx` | |
+| Nobody loses unsent words when another kid starts on the device | `Write.test.tsx`, `drafts` tests | PR 2: yes; a Google student is told first, since theirs go. |
+| Google never loads on a kid's step | `Login.test.tsx` | PR 2: yes, unedited for the check itself. |
 | House rules: real buttons, 44px, tokens, reduced motion, plain words, picked names only | tests, the accessibility auditor | |
-| Names QA Wolf flows use: "Let's write", "I'm a kid", "Sign in" | the pull request lists any that change | |
+| Names QA Wolf flows use: "Let's write", "I'm a kid", "Sign in" | the pull request lists any that change | PR 2: these three are unchanged. "I have my badge" and "How do you get in?" are gone. |
 
 ## Known limits to accept or fix
 
@@ -190,8 +190,10 @@ touches `backend/controllers` or `backend/config`.
 | A1 | A: the plan, security (fresh agent) | 10 important, 7 nits, 1 older: a link could switch who is signed in without asking; brothers and sisters lost the one-go setup; "don't remember" could be picked too late; "this device" leaves Google open; order of the pull requests; Privacy; a kid made at sign-up | All 10 fixed above; nits taken; the older one noted. |
 | A2 | A: the fixes only (same agent) | 9 of 10 settled. 1 important: "I have a number" would go before My kids stopped making numbers. 4 nits. Ready to mock up. | All fixed above. |
 | B1 | B: the mockups (accessibility, fresh agent) | 6 important, 6 nits, 1 older. Recommends B: the school choice comes before a code exists. | In the mockups: titles clear of the close button, the web address beside the code, "will remember", "Get another code", the warning step. Left for the build: below. |
-
 | C1 | C: pull request 1, the server (high, fresh agent) | 0 important, 4 nits: a refusal could leave a dead cookie on the device; two rules with no test; a comment not quite true. | All fixed, each with a test that fails without it. The Privacy line for codes goes with the first screen that makes them (3). |
+| C2 | C: pull request 2, the kid's side (high, fresh agent), and an accessibility audit of the built screens | 2 important: "Stay as Sunny Fox" and "That's not me" did nothing useful once "Switch" was pressed; after a scan the new heading might not be read out. 10 nits, 4 older. | Both fixed, each with a test that fails without it. Fixed too: the feature-off heading and sign-out line are as before, the code used is always the one looked up, a kid's own code never signs them out, an empty box takes the keyboard, dead styles gone. Left: a second scan while the first is signing in; a scanned code when the features can't be asked (the site opens on the home page and the code still works); two alerts to check by ear. |
+| C2, round 2 | The fixes only (the same two agents) | All settled. 0 important, 3 nits. | Two fixed. Left: a second Enter in an empty box may be silent. |
+| C2, scan | Low "scan changes" | 0 findings | |
 
 ### For the build, from Audit B
 

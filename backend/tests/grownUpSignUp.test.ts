@@ -43,7 +43,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("the No account yet message", () => {
   it("names the kid's buttons as the pop-up says them", () => {
     expect(NO_ACCOUNT).toContain("'I'm a kid'");
-    expect(NO_ACCOUNT).toContain("'I have my badge'");
+    expect(NO_ACCOUNT).toContain("type your code");
     expect(NO_ACCOUNT).not.toMatch(/slip/i);
   });
 });

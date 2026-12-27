@@ -137,7 +137,7 @@ function Slip({ code, name, secret, onDone }: { code: string; name: string; secr
         <strong>Show ME</strong>
         <span>Go to {window.location.host}</span>
         <span>
-          Tap “{WAY_IN.start}”, then “{WAY_IN.kid}”, then “{WAY_IN.badge}”
+          Tap “{WAY_IN.start}”, then “{WAY_IN.kid}”, then type your code
         </span>
         <span>
           Code: <b>{inGroups(code)}</b>

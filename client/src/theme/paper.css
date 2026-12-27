@@ -4714,6 +4714,11 @@ summary,
     padding-right: 48px; /* clear of the close button */
   }
 
+  /* A step's own heading can be a long one, with a name in it */
+  .paper-signin .paper-signin__title {
+    padding-right: 64px;
+  }
+
   .paper-signin p {
     font-size: 1rem;
   }
@@ -4756,6 +4761,15 @@ summary,
 .paper-signin h1:focus,
 .paper-signin h2:focus {
   outline: none; /* it only holds the keyboard's starting point */
+}
+
+/* Very big text on a small phone: the heading goes under the close button,
+   as wide as the sheet */
+@media (max-width: 14em) {
+  .paper-signin .paper-signin__title {
+    grid-column: 1 / -1;
+    padding-right: 0;
+  }
 }
 
 /* ---- Pick a frame (pages/Frame.tsx) ---- */
@@ -5744,6 +5758,7 @@ html.paper-film-open {
 .paper-kids .paper-btn:disabled,
 .paper-leaving .paper-btn[aria-disabled="true"],
 .paper-signin .paper-btn[aria-disabled="true"],
+.paper-signin__later[aria-disabled="true"],
 .paper-leaving__bar .paper-btn[aria-disabled="true"],
 .paper-privacy .paper-btn[aria-disabled="true"],
 .paper-kids .paper-btn[aria-disabled="true"] {
@@ -6094,6 +6109,11 @@ html.paper-film-open {
   margin: 0;
 }
 
+/* One box or one question, all down the middle */
+.paper-signin__step--middle {
+  text-align: center;
+}
+
 .paper-signin__step label {
   font-weight: 800;
   color: var(--paper-ink);
@@ -6238,6 +6258,8 @@ html.paper-film-open {
 }
 
 .paper-signin__code {
+  /* A whole code fits on a small phone, however big the text */
+  font-size: min(1.35rem, 9vw);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -6391,8 +6413,7 @@ html.paper-film-open {
 }
 
 /* The big buttons: a picture, then the words, then a smaller line */
-.paper-signin__step .paper-signin__who,
-.paper-signin__step .paper-signin__way {
+.paper-signin__step .paper-signin__who {
   width: 100%;
   min-width: 0;
   justify-content: flex-start;
@@ -6404,10 +6425,6 @@ html.paper-film-open {
 .paper-signin__step .paper-signin__who {
   min-height: 96px;
   font-size: 1.5rem;
-}
-
-.paper-signin__step .paper-signin__way {
-  min-height: 64px;
 }
 
 /* Written as strongly as the step's plain-button edge, which it replaces */
@@ -6449,28 +6466,6 @@ html.paper-film-open {
   background: var(--paper-done-bg);
 }
 
-.paper-signin__pic--slip {
-  width: 84px;
-  height: 66px;
-  background: var(--paper-turn-bg);
-}
-
-.paper-signin__pic--google {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--paper-retry-bg);
-  color: var(--paper-retry-ink);
-}
-
-/* "I have a number": a blue tile with the digits */
-.paper-signin__pic--number {
-  background: var(--paper-fyi-bg);
-  color: var(--paper-fyi-ink);
-  font-size: 1.1rem;
-  letter-spacing: 0.04em;
-}
-
 /* The number box: big digits, easy to read and type */
 .paper-signin__number {
   width: 100%;
@@ -6484,8 +6479,7 @@ html.paper-film-open {
 /* Where there isn't room (a small phone, big text), the picture goes above
    the words, so no word is squeezed */
 @media (max-width: 380px) {
-  .paper-signin__step .paper-signin__who,
-  .paper-signin__step .paper-signin__way {
+  .paper-signin__step .paper-signin__who {
     flex-wrap: wrap;
   }
 }
@@ -6516,22 +6510,11 @@ html.paper-film-open {
   fill: var(--paper-action);
 }
 
-.paper-pic__code {
-  fill: none;
-  stroke: var(--paper-action-shadow);
-  stroke-width: 3;
-}
-
 .paper-pic__code-line {
   fill: none;
   stroke: var(--paper-action-shadow);
   stroke-width: 3;
   stroke-linecap: round;
-}
-
-.paper-pic__tape {
-  fill: var(--paper-frame-sun);
-  opacity: 0.85;
 }
 
 /* A grown-up's two ways, each on a panel of its own */

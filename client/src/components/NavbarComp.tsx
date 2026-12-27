@@ -75,6 +75,25 @@ const whenIdle = (callback: () => void) => {
   return () => clearTimeout(id);
 };
 
+// /start: opens the pop-up on the box for a code. A scanned picture opens
+// the site at /start#CODE. A browser never sends the part after "#"
+// anywhere; it is taken out of the address at once, and kept only in this
+// page's memory. `on`: the classCodes feature.
+function OpenStart({ on, onOpen }: { on: boolean; onOpen: (start: "code", code: string) => void }) {
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const code = useRef("");
+  useEffect(() => {
+    if (!hash) return;
+    code.current = hash.replace(/[^a-z0-9]/gi, "").slice(0, 40);
+    navigate("/start", { replace: true });
+  }, [hash, navigate]);
+  useEffect(() => {
+    if (on && !hash) onOpen("code", code.current);
+  }, [on, hash, onOpen]);
+  return null;
+}
+
 // Going to /login directly (an old bookmark, or typing the address): open the
 // sign-in pop-up over the home page, just like the Sign in button does. Login is
 // a pop-up, so showing it on a page of its own left that page empty.
@@ -486,8 +505,12 @@ function NavbarComp() {
   const [loginStart, setLoginStart] = useState<LoginStart | undefined>(undefined);
   // The kid whose "Forget me" found them signed out (with "forget-again")
   const [forgetId, setForgetId] = useState<string | undefined>(undefined);
-  const handleShowLoginModal = useCallback((start?: unknown) => {
-    setLoginStart(start === "slip" || start === "forget-again" ? start : undefined);
+  // A scanned start code, and how many times /start opened the pop-up: a
+  // second scan opens it afresh
+  const [scanned, setScanned] = useState({ code: "", times: 0 });
+  const handleShowLoginModal = useCallback((start?: unknown, code = "") => {
+    setScanned(({ times }) => ({ code: start === "code" ? code : "", times: start === "code" ? times + 1 : times }));
+    setLoginStart(start === "slip" || start === "code" || start === "forget-again" ? start : undefined);
     setShowLoginModal(true);
     // Not "You're logged out." over the pop-up's own name
     setJustLeft(false);
@@ -496,9 +519,12 @@ function NavbarComp() {
   // Function to handle hiding the login modal. useCallback keeps it the same
   // function between draws, so Login doesn't set up Google's button again
   // every time this nav bar redraws.
+  const navigate = useNavigate();
+  const atStart = /^\/start\/?$/i.test(location.pathname);
   const handleHideLoginModal = useCallback(() => {
     setShowLoginModal(false);
-  }, []);
+    if (atStart) navigate("/", { replace: true });
+  }, [atStart, navigate]);
 
   // Sign out whoever is signed in, or open the sign-in pop-up
   const signInorOut = () => {
@@ -511,7 +537,6 @@ function NavbarComp() {
   // device off their list: neither signs them out anywhere else.
   const isKid = user.role === "kid";
   const dispatch = useDispatch<AppDispatch>();
-  const navigate = useNavigate();
   const leave = async (how: () => Promise<boolean>, after?: () => void) => {
     setLogOutFailed(false);
     setAskedToLeave(true);
@@ -729,6 +754,8 @@ function NavbarComp() {
                     {/* A grown-up's own family (the classCodes feature). No link
                         leads here yet: it is reached by its address. */}
                     {classCodes && <Route path="/MyKids" element={<MyKids />} />}
+                    {/* Where a scanned start code opens: the pop-up, over the home page */}
+                    {classCodes && <Route path="/start" element={<Home />} />}
                     {/* For grown-ups: what is kept, whether family sign-up is
                         on or off (its words differ) */}
                     <Route path="/privacy" element={<Privacy />} />
@@ -749,11 +776,13 @@ function NavbarComp() {
           {/* On a phone they're a bar at the screen's foot: drawn after the
               page, so Tab and screen readers reach them last, as they're seen */}
           {phone && !gated && mainLinks}
+          {/* Not a route's own page: "Are you Mia?" takes the pages' place */}
+          {atStart && <OpenStart on={classCodes} onOpen={handleShowLoginModal} />}
           {/* Conditionally render the LoginModal */}
           {showLoginModal && (
             <PageErrorBoundary>
               <Suspense fallback={null}>
-                <Login show={showLoginModal} start={loginStart} forgetId={forgetId} onHide={handleHideLoginModal} />
+                <Login key={scanned.times} show={showLoginModal} start={loginStart} code={scanned.code} onSwitching={setAskedToLeave} forgetId={forgetId} onHide={handleHideLoginModal} />
               </Suspense>
             </PageErrorBoundary>
           )}

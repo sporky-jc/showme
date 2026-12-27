@@ -41,6 +41,7 @@ export type {
   MyKid,
   NumberAnswer,
   NumberWhoIsWriting,
+  StartLook,
   GallerySentence,
   OwnSentence,
   OwnerSettings,

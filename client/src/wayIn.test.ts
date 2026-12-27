@@ -11,7 +11,6 @@ describe("the way in", () => {
     expect(WAY_IN).toEqual({
       start: "Let's write",
       kid: "I'm a kid",
-      badge: "I have my badge",
       number: "I have a number",
     });
   });
