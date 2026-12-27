@@ -196,3 +196,41 @@ tablet strip.
 
 Second answers (Dec 26): Day 8 **B**, Day 22 **A**, Day 28 **A** (from the new
 tries). Day 13 again: realistic, and not running into the train. Day 24 again.
+
+## Build plan (Dec 27): three pull requests, not four
+
+The owner approved every day and Welcome picture at once (Dec 27, in chat), so
+the groups are no longer needed. The final files are named in
+`tasks/tell-library/final.json`. Several came from the newer free tool,
+FLUX.2 klein 4B (Apache 2.0), run on our own machine.
+
+**1. Pictures show their main part on every screen** (this section is new)
+- `paper.css`: `.paper-today__photo` is `aspect-ratio: 2 / 1` instead of 132px
+  high below 768px. A 132px strip on a tablet (695 wide) shows 28% of a
+  picture's height, and on a phone about 57%; 2:1 shows 75% on both. From 768px
+  up nothing changes (270px arch).
+- `dayPictures/focus.json`: for a day whose main part isn't in the middle, where
+  to hold it: `object-position` in percent. `dayPicture()` returns it as `style`,
+  so Today, Write and the Gallery all use it. A picture the build doesn't know
+  gets none, as now.
+- `SIZES.today` follows the new shape.
+- It also brings the finished review files. The big idea folders
+  (`tasks/tell-library/pictures*`, `tasks/day-pictures/ideas`) leave the branch
+  first, so staging never gets them. The 115 approved library pictures stay, in
+  their final size (1000 x 667 JPG, at most 60 KB), in `tasks/tell-library/final/`,
+  until their sentences are added.
+
+**2. The 27 day pictures**: same names, new contents, their copies, their focus
+spots and the README. `dayPictures.test.ts`' wide and tall cases use a mock
+`sources.json`, because no odd shape is left but Day 27.
+
+**3. Welcome's 4**, wide and phone copies, with `object-position` if one needs it.
+
+### Must not change, added
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Today's Tell and its Start button fit on a phone's first screen | Start's bottom edge, before and after, at 320 x 568, 375 x 667 and 390 x 844 | |
+| No picture is drawn from a file too small for it | `sizes` against the drawn width at 390, 767 and 1280 | |
+| The page doesn't jump while a picture loads | The box has its height before the file is there (`aspect-ratio`) | |
+| Write and the Gallery keep their boxes | Only `.paper-today__photo` changes in the CSS | |
