@@ -45,7 +45,8 @@ Both designs:
 Design A (in the sign-up box):
 
 - `Login.tsx`: the sign-up step gets the heading "Sign up your kids", the
-  points and the new tick. The keyboard starts on that heading, so it is
+  points and the new tick (tied to the points for screen readers). The
+  keyboard starts on that heading, so it is
   read out.
 - `POST /auth`: a new grown-up is made only with the yes, saved in the same
   step as the account. The page sends the yes **in place of** `guardian`.
@@ -56,7 +57,8 @@ Design A (in the sign-up box):
   nothing.
 - Tests that send `guardian` change what they send, and nothing else:
   `grownUpSignUp`, `signUpCheck`, `signUpCeiling`, `deleteAccount`, and
-  the sign-up cases in `Login.test.tsx`.
+  the sign-up cases in `Login.test.tsx`. `Terms.test.tsx` changes for
+  the new Terms line.
 
 Design B (on My kids, before the first kid):
 
@@ -100,7 +102,7 @@ the points above".
 | A parent already signed up on staging can still use My kids (design A) | A new test: no `saidYes`, no "Your yes", all else as today | |
 | No answer holds a parent's email | `privacy.test.ts` | |
 | Deleting an account deletes the yes with it | `deleteAccount.test.ts` | |
-| Names QA Wolf flows use | No flow reaches this step; new names are listed in the pull request | |
+| Names QA Wolf flows use | No flow reaches the sign-up step (A); with B, any flow that adds a kid is checked too; new names are listed in the pull request | |
 
 ## Tools
 
@@ -110,7 +112,8 @@ Defaults. Security: the low "scan changes" (`backend/controllers`).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| 1 | A and B in one pass (fresh agent) | 12 / 5 / 0 | All fixed here and in the pictures: untrue words ("7 days", taking the yes back, who reads), versions kept, deploy order, Terms, the tests that change, B's second tick, the length of A, where the keyboard goes. Nits taken. |
+| 1 | A and B in one pass (fresh agent) | 12 / 5 / 0 | All fixed here and in the pictures: untrue words ("7 days", taking the yes back, who reads), versions kept, deploy order, Terms, the tests that change, B's second tick, the length of A, where the keyboard goes. |
+| 2 | Same agent, fixes only | 0 for A / 4 / 0 | A is ready to build. B still needs a rule for the owner's own families first. Nits added to the plan. |
 
 ## The owner's OKs
 
