@@ -184,6 +184,10 @@ const PARTS: Part[] = [
           &quot;Sign out on every device&quot; on My kids ends it at once.
         </li>
         <li>
+          On that device, a mark that says &quot;yes, a kid writes here&quot;, never who. It tells the home page to ask
+          for the picked names. It goes the next time the home page finds that no kid is known there.
+        </li>
+        <li>
           Words your kid typed and hasn&apos;t sent yet. For a student who signs in with Google, they are kept for that
           tab, not for good. They go when they are sent, or when the student presses Log out in that tab. If the hour runs
           out first, they stay until someone else signs in there. Closing the tab clears them too, unless the browser

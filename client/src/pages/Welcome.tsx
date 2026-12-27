@@ -3,9 +3,9 @@ import { Link } from "react-router";
 import Scribbles, { WELCOME_LINES } from "../scribbles";
 import WelcomeFilm from "../components/WelcomeFilm";
 import { useOpenLogin } from "../components/loginPopup";
+import HomeNames from "../components/HomeNames";
 import { phonePhotoMedia } from "../config";
 import examples from "../tellData";
-import { WAY_IN } from "../wayIn";
 
 // How long each half of an example stays up while they play by themselves:
 // its Tell sentence, then its Show sentence, then the next example. One the
@@ -65,6 +65,7 @@ function ShowWords({ sentence }: { sentence: string }) {
 // `slips`: the classCodes feature is on, so kids get in with their slip. The
 // big button is "Let's write", for kids and grown-ups alike: the pop-up's
 // first step asks which they are. (Its own name: the top bar has "Sign in".)
+// On a device that knows kids, their names come first (HomeNames.tsx).
 function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: boolean }) {
   const openLogin = useOpenLogin();
   // On the pop-up's first screen, whichever button it is
@@ -150,22 +151,18 @@ function Welcome({ parent = false, slips = false }: { parent?: boolean; slips?: 
           <Link to="/MyKids" className="paper-btn paper-btn--action paper-welcome__signin">
             My kids
           </Link>
+        ) : slips ? (
+          <HomeNames />
         ) : (
           <button
             type="button"
             className="paper-btn paper-btn--action paper-welcome__signin"
             onClick={signIn}
           >
-            {slips ? (
-              WAY_IN.start
-            ) : (
-              <>
-                <span className="paper-welcome__g" aria-hidden>
-                  G
-                </span>
-                Sign in with Google
-              </>
-            )}
+            <span className="paper-welcome__g" aria-hidden>
+              G
+            </span>
+            Sign in with Google
           </button>
         )}
         <WelcomeFilm onSignIn={parent ? undefined : signIn} slips={slips} />

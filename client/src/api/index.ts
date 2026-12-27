@@ -1,3 +1,4 @@
+import { markDevice } from "../deviceMark";
 import { NEWEST_YES } from "../saidYes";
 import axios, { AxiosError } from "axios";
 import type { AxiosRequestConfig } from "axios";
@@ -86,14 +87,22 @@ export const slipCodeFor = (kidId: string) => (slipCode?.kidId === kidId ? slipC
 // "Who's writing?": the kids this device knows (the server reads the
 // device's cookie; the page can't), and the tap that gets one of them in,
 // with their secret words if their notebook is kept private
-export const fetchDeviceKids = () => API.get<DeviceKids>("/auth/device");
+// Each answer keeps the page's own yes-or-no mark right (deviceMark.ts)
+export const fetchDeviceKids = async () => {
+  const answer = await API.get<DeviceKids>("/auth/device");
+  if (Array.isArray(answer.data?.kids)) markDevice(answer.data.kids.length > 0);
+  return answer;
+};
 export const tapKid = (kidId: string, secret?: string) =>
   API.post("/auth/tap", (secret === undefined ? { kidId } : { kidId, secret }) satisfies TapBody);
 // "Forget me on this computer": this device stops knowing the signed-in
 // kid, and their session here ends. No other device is touched.
 export const forgetDevice = () => whileLeaving(() => API.post("/auth/device/forget", {}));
 // "Yes, it's ours": this device knows the signed-in kid from now on
-export const rememberDevice = () => API.post("/auth/device", {});
+export const rememberDevice = async () => {
+  await API.post("/auth/device", {});
+  markDevice(true);
+};
 // A start code, scanned or typed (tasks/claude-simple-sign-in-plan.md): who
 // it is for, which uses nothing up, then using it. The code goes only in the
 // body, never in an address. One for several kids answers `whoIsWriting`.
@@ -277,7 +286,10 @@ export const keepStudentAccount = (student: string) => API.post<User>("/MyAccoun
 export const makeStartCode = (familyId: string, body: StartRequestBody) =>
   API.post<StartCodeAnswer>(`/Family/${familyId}/start`, body);
 // "Right here": the kid is signed in on this device, in place of the grown-up
-export const startHere = (kidId: string) => API.post(`/Family/kids/${kidId}/start`, {});
+export const startHere = async (kidId: string) => {
+  await API.post(`/Family/kids/${kidId}/start`, {});
+  markDevice(true);
+};
 
 // Likes on the gallery page, for signed-in users only: every approved
 // sentence's likes, and liking or unliking one (each answers with that

@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { useLocation } from "react-router";
 import type { InternalAxiosRequestConfig } from "axios";
 import MyKids from "./MyKids";
+import { deviceKnowsAKid } from "../deviceMark";
 import { renderWithApp } from "../test/testUtils";
 import type { Outcome } from "../test/testUtils";
 
@@ -407,6 +408,7 @@ describe("right here", () => {
     expect(store.getState().user).toMatchObject({ id: "kid-1", role: "kid" });
     expect(store.getState().session.letIn).toBe("kid-1");
     expect(requests.filter((each) => each.url === "/Family/kids/kid-1/start")).toHaveLength(1);
+    expect(deviceKnowsAKid()).toBe(true);
   });
 
   it("the server's no keeps the grown-up signed in, and says why", async () => {

@@ -17,6 +17,7 @@ import useAuthService from "../service/authService";
 import { OpenLoginContext } from "./loginPopup";
 import useReviewCount from "./useReviewCount";
 import usePhoneBar from "./usePhoneBar";
+import type { FamilyKid } from "../api/types";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { isAxiosError } from "axios";
 import { forgetDevice } from "../api";
@@ -505,12 +506,15 @@ function NavbarComp() {
   const [loginStart, setLoginStart] = useState<LoginStart | undefined>(undefined);
   // The kid whose "Forget me" found them signed out (with "forget-again")
   const [forgetId, setForgetId] = useState<string | undefined>(undefined);
+  // The kid whose name was pressed on the home page (with "words")
+  const [pressedKid, setPressedKid] = useState<FamilyKid | undefined>(undefined);
   // A scanned start code, and how many times /start opened the pop-up: a
   // second scan opens it afresh
   const [scanned, setScanned] = useState({ code: "", times: 0 });
-  const handleShowLoginModal = useCallback((start?: unknown, code = "") => {
+  const handleShowLoginModal = useCallback((start?: unknown, code = "", kid?: FamilyKid) => {
     setScanned(({ times }) => ({ code: start === "code" ? code : "", times: start === "code" ? times + 1 : times }));
-    setLoginStart(start === "slip" || start === "code" || start === "forget-again" ? start : undefined);
+    setLoginStart(start === "slip" || start === "code" || start === "forget-again" || start === "words" ? start : undefined);
+    setPressedKid(kid);
     setShowLoginModal(true);
     // Not "You're logged out." over the pop-up's own name
     setJustLeft(false);
@@ -782,7 +786,7 @@ function NavbarComp() {
           {showLoginModal && (
             <PageErrorBoundary>
               <Suspense fallback={null}>
-                <Login key={scanned.times} show={showLoginModal} start={loginStart} code={scanned.code} onSwitching={setAskedToLeave} forgetId={forgetId} onHide={handleHideLoginModal} />
+                <Login key={scanned.times} show={showLoginModal} start={loginStart} code={scanned.code} onSwitching={setAskedToLeave} forgetId={forgetId} kid={pressedKid} onHide={handleHideLoginModal} />
               </Suspense>
             </PageErrorBoundary>
           )}

@@ -1,4 +1,4 @@
-import React, { useRef, useState, type CSSProperties } from "react";
+import React, { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { useSelector } from "react-redux";
 import Scribbles, { SHOW_TIPS } from "../scribbles";
@@ -38,6 +38,14 @@ function Today() {
   // The note for a student whose account is about to be deleted
   const heading = useRef<HTMLHeadingElement>(null);
   const leaving = useLeaving(heading);
+
+  // A kid who has just started (a name on the home page, a code, or "Start
+  // here" on My kids): what they pressed is gone, so the keyboard goes to
+  // their name once the page is here, and it is read out
+  const justStarted = useSelector((state: RootState) => user.role === "kid" && state.session.letIn === user.id);
+  useEffect(() => {
+    if (justStarted && loaded === "ready" && document.activeElement === document.body) heading.current?.focus();
+  }, [justStarted, loaded]);
 
   if (loaded === "loading") return <PageLoading />;
   if (loaded === "failed") {

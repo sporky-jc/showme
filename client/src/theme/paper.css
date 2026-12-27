@@ -1048,6 +1048,107 @@ summary,
   border-radius: 18px;
 }
 
+/* The kids this device knows (HomeNames.tsx). On a phone they come right
+   under the heading, before the example: it is what a kid is here for. */
+.paper-welcome__names {
+  order: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Nothing in it yet but the box a screen reader listens to: it takes no
+   room, and no gap */
+.paper-welcome__names:not(:has(h2, p)) {
+  position: absolute;
+  width: 0;
+}
+
+.paper-welcome__names [role="status"]:empty {
+  position: absolute;
+}
+
+.paper-welcome__names h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+.paper-welcome__names ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paper-welcome__names .paper-btn {
+  order: 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
+  padding-left: 12px;
+  padding-right: 12px;
+  overflow-wrap: break-word;
+}
+
+.paper-welcome__names li .paper-btn {
+  box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
+}
+
+.paper-welcome__names .paper-btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+.paper-welcome__names p {
+  margin: 0;
+  font-weight: 800;
+}
+
+.paper-welcome__names .paper-welcome__paused {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--paper-turn-bg);
+  color: var(--paper-turn-ink);
+  box-shadow: inset 0 0 0 2px var(--paper-turn-edge);
+}
+
+/* "Someone else", under the names: small, so it doesn't compete */
+.paper-welcome__else {
+  order: 1;
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-ink);
+  font-family: var(--paper-font-body);
+  font-weight: 800;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.paper-welcome__else:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .paper-welcome__names .paper-btn {
+    border: 2px solid ButtonBorder;
+  }
+}
+
 /* "Watch how it works": plain words with a small play mark, so it doesn't
    compete with the button above */
 .paper-welcome__watch {
@@ -1561,6 +1662,12 @@ summary,
   .paper-welcome__lead {
     order: 2;
     font-size: 1.25rem;
+  }
+
+  /* After the line of words, as they are read */
+  .paper-welcome__names,
+  .paper-welcome__else {
+    order: 2;
   }
 
   .paper-welcome__signin {

@@ -1237,7 +1237,8 @@ describe("Write, for a kid", () => {
     await waitFor(() => expect(first.requests.some((config) => config.url === "/auth/device")).toBe(true));
     await userEvent.type(await box(), "Half a thought");
 
-    expect(Object.keys(window.localStorage)).toEqual([]);
+    // (Nothing but the mark that the device knows a kid: deviceMark.ts)
+    expect(Object.keys(window.localStorage).filter((key) => key !== "showme.knowsAKid")).toEqual([]);
     expect(window.sessionStorage.getItem(DRAFT)).toBe("Half a thought");
     first.unmount();
 

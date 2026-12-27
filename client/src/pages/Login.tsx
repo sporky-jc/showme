@@ -23,6 +23,8 @@ import { loadTurnstile } from "../turnstileScript";
 import { isParent } from "../grownUp";
 import { NEWEST_YES, YES } from "../saidYes";
 import { WAY_IN } from "../wayIn";
+import { markDevice } from "../deviceMark";
+import { COULDNT_OPEN, FAILED, refusedAsPaused, statusOf, whyRefused } from "../signInWords";
 import { listed } from "../components/pauseWords";
 import type { UserState } from "../reducers/user";
 import type { AppDispatch, RootState } from "../reducers/types";
@@ -47,23 +49,9 @@ const rememberToAskAGrownUp = () => {
   }
 };
 
-const FAILED = "That didn't work. Check your internet connection, then try again.";
-const COULDNT_OPEN =
-  "You're signed in, but we couldn't open your page. Try again. If it still won't open, check your internet connection.";
-// Whether it refused because the kid's family is paused: nothing the kid
-// typed was wrong
-const refusedAsPaused = (error: unknown) =>
-  (error as { response?: { data?: { paused?: unknown } } } | null)?.response?.data?.paused === true;
-const statusOf = (error: unknown) => (error as { response?: { status?: number } } | null)?.response?.status;
 // A code that is neither a live start code nor a family's: the server's own
 // line (backend/controllers/startCode.ts), whichever of the two it was
 const NO_SUCH_CODE = "That code didn't work. Ask your grown-up for a new one.";
-// What our backend said when it refused a sign-in, or the plain line
-const whyRefused = (error: unknown) => {
-  const message = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
-  return typeof message === "string" && message ? message : FAILED;
-};
-
 // Google's own button (it can't be restyled), drawn once its script is
 // here. No One Tap: Google never offers itself.
 function GoogleButton({ onToken, hidden }: { onToken: (token: string) => void; hidden: boolean }) {
@@ -431,8 +419,10 @@ const SlipsPicture = () => (
 // already signs in with Google as before, behind a plain link.
 // How the pop-up starts: on the box for a code ("code"; "slip" also shows the
 // names first on a device that knows kids), or on "Who's writing?" with a
-// line for a kid whose "Forget me" found they weren't signed in any more
-export type LoginStart = "code" | "slip" | "forget-again";
+// line for a kid whose "Forget me" found they weren't signed in any more.
+// "words": a name was pressed on the home page, and that kid's notebook is
+// kept private, so it starts on their secret words.
+export type LoginStart = "code" | "slip" | "forget-again" | "words";
 
 // Terms and Privacy, each in a new tab so the box stays open behind it
 const PagesInNewTabs = () => (
@@ -450,6 +440,7 @@ function WaysIn({
   start,
   scanned,
   forgetId,
+  pressedKid,
   loading,
   refused,
   onToken,
@@ -464,6 +455,8 @@ function WaysIn({
   scanned: string;
   // With "forget-again": the kid who pressed Forget me
   forgetId?: string;
+  // With "words": the kid whose name was pressed
+  pressedKid?: FamilyKid;
   loading: boolean;
   refused: string | null;
   onToken: (token: string, signUp: boolean, check?: string) => void;
@@ -478,12 +471,14 @@ function WaysIn({
   onTitle: (title: Title | null) => void;
   onHide?: () => void;
 }) {
-  const [step, setStep] = useState<Step>(start === "slip" || start === "code" ? "slipCode" : "start");
+  const wordsFor = start === "words" ? pressedKid : undefined;
+  const [step, setStep] = useState<Step>(wordsFor ? "slipWords" : start === "slip" || start === "code" ? "slipCode" : "start");
   // "Who's writing?": the kids this device knows. The server reads the
   // device's cookie; the page can't. (Not loaded yet, or no answer: none.)
   const [known, setKnown] = useState<DeviceKids["kids"]>([]);
-  // Whether the name was tapped on "Who's writing?" (not picked with a slip)
-  const [tapped, setTapped] = useState(false);
+  // Whether the name was tapped on "Who's writing?" (or the home page), not
+  // picked with a slip
+  const [tapped, setTapped] = useState(wordsFor !== undefined);
   const untouched = useRef(true);
   useEffect(() => {
     let current = true;
@@ -507,7 +502,7 @@ function WaysIn({
   const [code, setCode] = useState(scanned);
   // The start code that was looked up, and the kids it is for: the code that
   // is used is always the one whose names are on the screen
-  const [found, setFound] = useState<{ code: string; kids: StartLook["kids"] }>({ code: "", kids: [] });
+  const [found, setFound] = useState<{ code: string } & StartLook>({ code: "", kids: [], remembers: false });
   const comers = found.kids;
   // Who was here when "Start writing" or "Switch" was pressed: the screen
   // keeps saying so until the pop-up closes
@@ -515,7 +510,7 @@ function WaysIn({
   const user = useSelector((state: RootState) => state.user);
   const checked = useSelector((state: RootState) => state.session.checked);
   const [kids, setKids] = useState<FamilyKid[]>([]);
-  const [kid, setKid] = useState<FamilyKid | null>(null);
+  const [kid, setKid] = useState<FamilyKid | null>(wordsFor ?? null);
   const [words, setWords] = useState("");
   const [busy, setBusy] = useState(false);
   const [slipProblem, setSlipProblemText] = useState<string | null>(null);
@@ -564,7 +559,7 @@ function WaysIn({
         const { data } = await fetchDeviceKids();
         if (late()) return setBusy(false);
         setKnown(Array.isArray(data?.kids) ? data.kids : []);
-        setFound({ code, kids: start.data.kids });
+        setFound({ code, ...start.data });
         setPressed(null);
         setStep("hi");
       } else {
@@ -618,6 +613,7 @@ function WaysIn({
     if (switching) onSwitching("asked");
     try {
       const { data } = await startWithCode(found.code);
+      if (found.remembers) markDevice(true);
       if (switching) onSwitching("done");
       if (severalKids(data)) return await askWhoIsWriting();
       await onKid();
@@ -1215,12 +1211,14 @@ function WaysIn({
 // `start`: "slip" opens it on a kid's first step (Write's way back in).
 // `code`: a scanned start code. `onSwitching`: a start code is about to sign
 // out whoever is here, so it is no surprise (or it didn't work after all).
+// `kid`: with "words", the kid whose name was pressed on the home page.
 function Login({
   show,
   start,
   code = "",
   onSwitching,
   forgetId,
+  kid,
   onHide,
 }: {
   show: boolean;
@@ -1228,6 +1226,7 @@ function Login({
   code?: string;
   onSwitching?: (now: boolean) => void;
   forgetId?: string;
+  kid?: FamilyKid;
   onHide?: () => void;
 }) {
   // dispatch for react redux
@@ -1486,7 +1485,7 @@ function Login({
         {classCodes ? (
           // Drawn afresh after "Sign in again": no button left waiting
           !stuck && (
-            <WaysIn start={start} scanned={code} forgetId={forgetId} loading={loading} refused={refused} onToken={signIn} onKid={kidIn}
+            <WaysIn start={start} scanned={code} forgetId={forgetId} pressedKid={kid} loading={loading} refused={refused} onToken={signIn} onKid={kidIn}
               onKidWaiting={() => {
                 kidWaiting.current = true;
               }}
