@@ -115,3 +115,7 @@ What makes a level:
 - **Devices:** a separate check of the crops (`review-devices.jsonl`). `focus.txt` holds the point (x y, 0 to 100) to keep in view. Today's strip is too thin for many pictures (it shows only 40% to 57% of the height). Make it 2:1 on phones and tablets (343 x 172, 695 x 348); change `SIZES` and the CSS together. Still cut off there: the ball in "The soccer game was close."
 - Changed by hand: `lost-forest-B` made brighter; `day32B` and `new-puppy-A` cropped to lose a fake signature.
 - Waiting: the owner's answers on the review page (picks are saved as `p3-<id>`: `good`, `second`, `again`).
+
+### The owner's answers (Dec 27)
+
+All 146 are "good" (the first choice), the marching band included, except **long-line**: "again - Should be actually a line like the before picture" (`long-line-A`). It is being drawn again.
