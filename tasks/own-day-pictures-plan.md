@@ -208,7 +208,7 @@ FLUX.2 klein 4B (Apache 2.0), run on our own machine.
 
 **1. Pictures show their main part on every screen** (this section is new)
 - `paper.css`: below 768px `.paper-today__photo` is `aspect-ratio: 2 / 1`
-  instead of 132px high, up to `clamp(132px, 45svh - 201px, 300px)`. So it grows
+  instead of 132px high, up to `clamp(132px, 45svh - 12.6rem, 300px)`. So it grows
   only where the screen has room. A short phone (740 high or less, or an iPhone
   with Safari's bars showing) keeps 132px: the first try, 2:1 everywhere, pushed
   Start under the menu for 4 more sentences at 375 x 667 and 22 more at
@@ -257,3 +257,6 @@ in four places (main photo, gray wipe copy, picker, About): any
   767 x 1024 are clear on every day.
 - Accessibility audit: 0 important, 1 nit (360 x 740, fixed), 2 older (sideways
   scroll at 200% text; Start under the menu on very short screens).
+- Audit C (`code-review`, medium): 0 open important, 2 nits. Taken: the cap uses
+  `rem`, so larger text gets a lower picture. Not taken: a fallback for browsers
+  without `svh`, because the build already leaves those browsers out.
