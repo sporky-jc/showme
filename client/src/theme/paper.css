@@ -6138,7 +6138,7 @@ html.paper-film-open {
   outline-offset: 3px;
 }
 
-/* "I am this child's parent or guardian": the whole line is the label */
+/* The parent's yes: the whole line is the label */
 .paper-signin__tick {
   display: flex;
   align-items: center;

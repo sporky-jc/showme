@@ -609,6 +609,7 @@ describe("Login, with the classCodes feature on", () => {
 
     const heading = screen.getByRole("heading", { level: 2, name: "Sign up your kids" });
     expect(heading).toHaveFocus();
+    expect(heading).toHaveAccessibleDescription("Please read this first. Your kids need your yes to use Show ME.");
     expect(screen.getByRole("dialog", { name: "Sign up your kids" })).toBeInTheDocument();
     expect(screen.queryByText(/Sign in to save your Show sentences/)).not.toBeInTheDocument();
     const points = screen.getAllByRole("listitem");
@@ -645,6 +646,18 @@ describe("Login, with the classCodes feature on", () => {
     expect(JSON.parse(auth!.data)).toEqual({ token: "google-id-token", signUp: true, saidYes: "2026-12-26", check: "check-token" });
     expect(onHide).toHaveBeenCalled();
     expect(screen.getByTestId("where").textContent).toBe("/MyKids");
+  });
+
+  it("asks for the yes again after Back: the box never comes back ticked", async () => {
+    renderWays();
+    await toCheck();
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign up" }));
+    await userEvent.type(screen.getByLabelText("What year were you born?"), "1985");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByText("Tick the box to go on.")).toBeInTheDocument();
   });
 
   it("takes Google away again when the box is unticked", async () => {

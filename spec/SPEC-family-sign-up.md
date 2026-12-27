@@ -90,8 +90,8 @@ becomes the My kids page.
   (`client/src/saidYes.ts`), and My kids shows both.
 - Signing up makes a grown-up profile and its one family, with a code.
   A family has no name and no grade.
-- **A grown-up's profile holds their Google account id and their email,
-  and no name.** The email is there for one reason: so the owner can
+- **A grown-up's profile holds their Google account id, their email and
+  their yes, and no name.** The email is there for one reason: so the owner can
   reach a parent when it matters (a worrying sentence, a paused family,
   a problem with the account). Nothing shows it to anyone but the owner.
 - An unknown Google account that didn't come through the sign-up page

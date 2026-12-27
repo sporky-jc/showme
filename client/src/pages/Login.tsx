@@ -672,6 +672,8 @@ function WaysIn({
       rememberToAskAGrownUp();
       setStep("askAGrownUp");
     } else {
+      // Each time, the parent says yes afresh
+      setTicked(false);
       setStep("signUp");
     }
   };
@@ -1037,7 +1039,7 @@ function WaysIn({
   if (step === "signUp" && checkKey) {
     return (
       <div className="paper-signin__step">
-        <p className="paper-signin__read-first">Please read this first. Your kids need your yes to use Show ME.</p>
+        <p id="signin-read-first" className="paper-signin__read-first">Please read this first. Your kids need your yes to use Show ME.</p>
         <ul id="signin-yes" className="paper-yes">
           {YES[NEWEST_YES].points.map((point) => (
             <li key={point}>{point}</li>
@@ -1427,7 +1429,7 @@ function Login({
           ref={greeting}
           id="signin-title"
           tabIndex={-1}
-          aria-describedby={classCodes || stuck ? undefined : "signin-under-13"}
+          aria-describedby={stuck ? undefined : signingUp ? "signin-read-first" : classCodes ? undefined : "signin-under-13"}
         >
           {stuck ? "One more try!" : signingUp ? "Sign up your kids" : "Hi! Ready to write?"}
         </h2>

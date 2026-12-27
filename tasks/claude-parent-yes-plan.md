@@ -96,14 +96,14 @@ the points above".
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| With family sign-up off, sign-in is exactly as today | `auth.test.ts`, `Login.test.tsx` with the feature off, unedited | |
-| A known account is just signed in; nothing about it changes | `grownUpSignUp.test.ts` | |
-| No yes, no bot check, a full day or a deleted account: nothing is stored | `grownUpSignUp.test.ts`, `signUpCheck.test.ts`, `signUpCeiling.test.ts` | |
-| Google and the bot check load only after the tick | `Login.test.tsx` | |
-| A parent already signed up on staging can still use My kids (design A) | A new test: no `saidYes`, no "Your yes", all else as today | |
-| No answer holds a parent's email | `privacy.test.ts` | |
-| Deleting an account deletes the yes with it | `deleteAccount.test.ts` | |
-| Names QA Wolf flows use | No flow reaches the sign-up step (A); with B, any flow that adds a kid is checked too; new names are listed in the pull request | |
+| With family sign-up off, sign-in is exactly as today | `auth.test.ts`, `Login.test.tsx` with the feature off, unedited | Yes |
+| A known account is just signed in; nothing about it changes | `grownUpSignUp.test.ts` | Yes |
+| No yes, no bot check, a full day or a deleted account: nothing is stored | `grownUpSignUp.test.ts`, `signUpCheck.test.ts`, `signUpCeiling.test.ts` | Yes |
+| Google and the bot check load only after the tick | `Login.test.tsx` | Yes |
+| A parent already signed up on staging can still use My kids (design A) | A new test: no `saidYes`, no "Your yes", all else as today | Yes |
+| No answer holds a parent's email | `privacy.test.ts` | Yes |
+| Deleting an account deletes the yes with it | `deleteAccount.test.ts` | Yes |
+| Names QA Wolf flows use | No flow reaches the sign-up step (A); with B, any flow that adds a kid is checked too; new names are listed in the pull request | Yes |
 
 ## Tools
 
@@ -115,6 +115,8 @@ Defaults. Security: the low "scan changes" (`backend/controllers`).
 |---|---|---|---|
 | 1 | A and B in one pass (fresh agent) | 12 / 5 / 0 | All fixed here and in the pictures: untrue words ("7 days", taking the yes back, who reads), versions kept, deploy order, Terms, the tests that change, B's second tick, the length of A, where the keyboard goes. |
 | 2 | Same agent, fixes only | 0 for A / 4 / 0 | A is ready to build. B still needs a rule for the owner's own families first. Nits added to the plan. |
+| 3 | C, code (fresh agent, high) | 0 / 6 / 1 | Comments, the spec, and "Making sure is up to you." on Terms fixed. If the page deploys before the server, sign-up is refused for a few minutes on staging: accepted, nothing is stored. |
+| 4 | C, accessibility (fresh agent) | 1 / 3 / 1 | The tick stayed on after Back: now off each time, with a test. The heading also reads "Please read this first"; the show button has an arrow. |
 
 ## The owner's OKs
 

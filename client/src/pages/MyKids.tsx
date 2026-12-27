@@ -642,7 +642,7 @@ function YourYes({ saidYes, leaving }: { saidYes: NonNullable<Family["saidYes"]>
       </p>
       {words && (
         <button type="button" className="paper-kids__read-yes" aria-expanded={open} onClick={() => setOpen(!open)}>
-          Read what you said yes to
+          Read what you said yes to <span aria-hidden="true">{open ? "▴" : "▾"}</span>
         </button>
       )}
       {words && open && (
