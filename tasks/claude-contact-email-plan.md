@@ -36,12 +36,12 @@ No mockup: it is one line in a page that has the style already.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every other word on the Privacy page | The snapshot's diff | |
-| The page asks the server for nothing and has no link but the address | Its test | |
-| Kids aren't shown the page's link | `Footer.test.tsx` | |
-| Production can't turn family sign-up on without an address on the page | Its test | |
-| The page fits a 320px screen with large text; the address is a 44px target | A look at 320px | |
-| Names QA Wolf uses | None changed | |
+| Every other word on the Privacy page | The snapshot's diff | yes |
+| The page asks the server for nothing and has no link but the address | Its test | yes |
+| A kid signed in with a badge gets no link to the page. (Someone signed out, and a student who signs in with Google, see it, as today) | `Footer.test.tsx` | yes |
+| Production can't turn family sign-up on without an address on the page | Its test | yes |
+| The page fits a 320px screen with large text; the address is a 44px target | A look at 320px, text twice as big: 280px wide, no sideways scroll; 44px tall at normal size | yes |
+| Names QA Wolf uses | None changed | yes |
 
 ## Tools
 
@@ -51,6 +51,7 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A, C and accessibility in one pass | 4 / 6 / 0 | All four fixed: the plan and a comment said kids never see the link; the page now says we write to the sign-up address and wait (a "from" line can be faked), as the guide does; the guide says where to look, what to do when that check can't work, and how to take a sentence out of the Gallery fast. Nits taken: the name on an email, the picked name, danger that isn't an emergency, teacher accounts, an empty address. Left: the lead ends in a colon before the link |
 
 ## The owner's OKs
 

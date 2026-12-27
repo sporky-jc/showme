@@ -98,18 +98,34 @@ families.
 
 1. **A question:** answer it. Never ask for a kid's real name or secret
    words, and never send a kid's sentences by email.
-2. **"Please delete…":** most people can do it themselves. Parents: My kids
-   → Remove a kid, or Delete my account. Students who sign in with Google:
-   My sentences → Delete my account.
-3. **They can't, or it's one sentence:** first check it's theirs. A "from"
-   line can be faked, so write a **new** email to the address the account
-   signed up with, and wait for the answer from there. There is no button
-   for the owner to delete one sentence yet: ask Claude to help, and don't
-   edit the database by hand.
-4. **Someone else asks about a kid:** don't say if the kid has an account.
-5. **It says a kid may be in danger:** don't wait. In an emergency, call the
-   local emergency number.
-6. **"Delete my emails":** delete them, then empty the trash.
+2. **It says a kid may be in danger:** do this one first. If it's happening
+   now, tell the writer to call their local emergency number. If it isn't,
+   answer the same day and ask them to talk to the kid's school or a doctor.
+3. **A sentence should come down now** (a real name, an address): sign in
+   with a teacher account → Teacher page → **Recent decisions** → **Take out
+   of gallery**, then send it back. You don't need to check who wrote first:
+   it only hides the sentence.
+4. **"Please delete my account" or "my kid":** most people can do it
+   themselves. Parents: My kids → Remove a kid, or Delete my account.
+   Students who sign in with Google: My sentences → Delete my account. (A
+   teacher's or the owner's account can't be deleted there.)
+5. **They can't do it themselves:** first check the account is theirs. A
+   "from" line can be faked, so write a **new** email to the address the
+   account was signed up with, and wait for the answer from there.
+   - The address is in the database (MongoDB Atlas → the `profiles`
+     collection → `email`). Only look; don't change anything by hand.
+   - A kid with a badge has no email: use their parent's.
+   - Then ask Claude to help with the delete.
+6. **You can't check it that way:** a parent writes about a student who signs
+   in with Google (we only have the student's email), or someone lost their
+   Google account. Say you got the email and are looking into it, delete
+   nothing yet, and ask Claude.
+7. **A kid writes:** answer kindly and shortly, ask for nothing about them,
+   and ask them to have a grown-up write. Then delete the email. If it
+   sounds like danger, see 2.
+8. **Someone asks about a kid who isn't theirs, or you can't tell:** don't
+   say if the kid has an account.
+9. **"Delete my emails":** delete them, then empty the trash.
 
 ## Backups
 

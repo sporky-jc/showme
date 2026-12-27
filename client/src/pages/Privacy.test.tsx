@@ -69,8 +69,10 @@ describe("Privacy", () => {
     const { container } = renderPrivacy();
     expect(screen.getByRole("link", { name: CONTACT_EMAIL })).toBeVisible();
     expect(container).not.toHaveTextContent("There is no address");
-    expect(container).toHaveTextContent("Your email address and what you wrote stay in our mailbox, which is with Google");
+    expect(container).toHaveTextContent("Your email address, the name on your email and what you wrote stay in our mailbox, which is with Google");
     expect(container).toHaveTextContent("You can ask us to delete your emails.");
+    // Never "write from your address": a "from" line can be faked
+    expect(container).toHaveTextContent("we write to the email it was signed up with and wait for an answer from there");
   });
 
   // Only Scribbles reading every sentence is promised: never that a person
@@ -157,7 +159,7 @@ describe("Privacy", () => {
   // anyone: the address stays while family sign-up is on there.
   it("has an address to write to before production turns family sign-up on", () => {
     const { container } = renderPrivacy();
-    const blank = !container.textContent!.includes(CONTACT_EMAIL);
+    const blank = !CONTACT_EMAIL.includes("@") || !container.textContent!.includes(CONTACT_EMAIL);
     const production = readFileSync("../.github/workflows/promote-production.yml", "utf8");
     const features = /^\s*FEATURES:\s*"([^"]*)"/m.exec(production);
     expect(features).not.toBeNull();
