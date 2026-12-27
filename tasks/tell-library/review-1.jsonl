@@ -1,0 +1,265 @@
+{"file": "fresh-pizza-A.png", "verdict": "fail", "counts": "no people; 1 pizza, 1 slice", "problem": "A slice hangs in the air with nobody holding it, and the crust ring below has no gap where it came from."}
+{"file": "hill-house-A.png", "verdict": "pass", "counts": "no people; 1 house, 2 doorways, 1 chimney", "problem": ""}
+{"file": "garden-bees-B.png", "verdict": "minor", "counts": "front bee: 3 legs on near side, 1 antenna, 1 wing seen", "problem": "When enlarged, the front bee has a dark hole where its thin wing joins."}
+{"file": "much-homework-B.png", "verdict": "fail", "counts": "1 boy, 2 arms, 3 hands", "problem": "Extra fingers stick out under his elbow, although both of his hands are already shown elsewhere."}
+{"file": "broken-robot-A.png", "verdict": "minor", "counts": "1 robot, 2 arms, 2 hands, 2 back legs, 2 eyes", "problem": "The right forearm joins the upper arm a little off its elbow, and the jagged-tooth grin is slightly creepy."}
+{"file": "proud-painting-B.png", "verdict": "fail", "counts": "1 boy, 3 arms, 2 hands seen", "problem": "The boy has three arms: one points, one reaches low and one hangs down."}
+{"file": "mad-sister-B.png", "verdict": "fail", "counts": "1 girl, 2 arms, 2 hands of 4 fingers", "problem": "Her sleeve cuff ends in front with no hand coming out, while the hands pop up from behind and do not join the arms."}
+{"file": "mad-sister-A.png", "verdict": "fail", "counts": "1 girl, 3 forearms, 1 full hand", "problem": "Three forearms are crossed on her lap, so she has an extra arm."}
+{"file": "huge-sandwich-A.png", "verdict": "pass", "counts": "no people; 3 bread layers", "problem": ""}
+{"file": "castle-door-A.png", "verdict": "pass", "counts": "no people; 2 gate doors, 2 handles, 4 hinges", "problem": ""}
+{"file": "winter-garden-B.png", "verdict": "minor", "counts": "1 child from behind, 1 arm seen and 1 hidden, 2 legs, 2 boots", "problem": "One icicle beside the gate handle hangs at a slant in the air."}
+{"file": "bacon-pan-A.png", "verdict": "pass", "counts": "no people; 2 eggs, 1 pan", "problem": ""}
+{"file": "bacon-pan-B.png", "verdict": "fail", "counts": "1 man, 1 arm and hand seen, other arm hidden", "problem": "He squeezes yolk from a whole peeled egg onto other whole eggs in the pan, which is not how eggs are cooked."}
+{"file": "old-car-B.png", "verdict": "fail", "counts": "man outside: 2 arms, 2 legs; driver: 1 arm seen; 1 head in back", "problem": "The driver sits at the back door and reaches out through the front window, and a ghostly head shows in the rear glass."}
+{"file": "day02B.png", "verdict": "pass", "counts": "no people; cracked dry ground", "problem": ""}
+{"file": "storm-coming-A.png", "verdict": "pass", "counts": "no people; 1 barn, field, dark clouds", "problem": ""}
+{"file": "great-idea-B.png", "verdict": "minor", "counts": "1 man, 2 arms, 2 hands", "problem": "The fingertips between his hands are muddled when enlarged, and the model plane has odd wings and flies by itself."}
+{"file": "wedding-fun-A.png", "verdict": "fail", "counts": "grandpa: 2 arms, 2 hands of 5 fingers, 2 legs; about 9 guests", "problem": "A guest on the right wears shorts on top of long pants, and stray hands sit on the left woman's waist."}
+{"file": "love-reading-B.png", "verdict": "minor", "counts": "1 boy, 2 arms, 2 hands, 1 foot seen", "problem": "The flashlight shines at the viewer, not at the book he is reading."}
+{"file": "hard-mountain-B.png", "verdict": "pass", "counts": "3 tiny hikers, 2 legs each", "problem": ""}
+{"file": "love-reading-A.png", "verdict": "fail", "counts": "1 girl, 2 arms, 2 hands, 2 legs, 2 feet", "problem": "The body is fine, but the big book stack in front has nonsense letters on every spine."}
+{"file": "long-line-A.png", "verdict": "fail", "counts": "large crowd; front left girl has 3 legs", "problem": "The girl in teal at the front left has three legs and tangled arms, and many faces are smudged."}
+{"file": "slow-turtle-B.png", "verdict": "pass", "counts": "1 turtle, 4 legs, 1 head", "problem": ""}
+{"file": "quick-river-B.png", "verdict": "minor", "counts": "7 rafters, at least 6 helmets clear; front man 2 hands, second man 2 hands, others partly hidden", "problem": "When enlarged, the third man's hand is a pink smudge and only two paddles are seen, neither in the water."}
+{"file": "old-clock-A.png", "verdict": "fail", "counts": "1 woman, 2 raised arms plus 1 extra forearm; clock with 4 hands", "problem": "An extra forearm grows from the woman's right-side elbow and lies on the pillow, and the clock hands point to an impossible time."}
+{"file": "never-grow-up-B.png", "verdict": "minor", "counts": "1 girl, 2 arms, 2 hands, 2 crossed legs, 1 foot seen", "problem": "A pink cloth behind her looks a little like a spare sleeve, and some toys have muddled shapes when enlarged."}
+{"file": "shy-new-boy-B.png", "verdict": "minor", "counts": "front boy: 2 arms, 2 hands of 4 fingers and thumb; 9 classmates", "problem": "In the blurred background, two boys on the right have arms that run into each other."}
+{"file": "winter-garden-A.png", "verdict": "pass", "counts": "no people; 1 bench, 1 birdbath, roses", "problem": ""}
+{"file": "dayW2A.png", "verdict": "pass", "counts": "no people; dunes and sun", "problem": ""}
+{"file": "lost-game-B.png", "verdict": "minor", "counts": "4 front boys: 8 legs, 8 shoes, 7 hands seen, 1 hidden; 1 boy behind", "problem": "A small real sports brand mark can be seen on the blue shorts."}
+{"file": "bad-haircut-A.png", "verdict": "fail", "counts": "1 boy, 2 eyes, 2 ears, arms under table; 2 scissors", "problem": "The scissors on the right are broken: one finger loop and blades that point in opposite ways."}
+{"file": "quiet-owl-A.png", "verdict": "pass", "counts": "1 owl, 2 wings, 2 feet, 1 eye seen from the side", "problem": ""}
+{"file": "messy-hair-B.png", "verdict": "minor", "counts": "1 boy, 2 arms, 2 hands", "problem": "He seems to be yelling at his bowl, and the cereal looks like beans."}
+{"file": "old-house-A.png", "verdict": "pass", "counts": "1 girl, 2 arms, 2 hands, 2 legs, 2 shoes", "problem": ""}
+{"file": "old-car-A.png", "verdict": "pass", "counts": "1 man, 2 arms, 1 hand seen and 1 in pocket, 2 legs, 2 shoes; car with 3 wheels seen", "problem": ""}
+{"file": "wanting-cat-B.png", "verdict": "fail", "counts": "child: 2 arms, 2 hands; cat: 1 front leg seen, 2 eyes, 2 ears", "problem": "A finger on the child's right-side hand sinks into the bun and looks like a second thumb."}
+{"file": "many-stars-B.png", "verdict": "pass", "counts": "no people; 2 tents, lake, stars", "problem": ""}
+{"file": "farmers-market-A.png", "verdict": "fail", "counts": "large crowd; 3 main shoppers, each with 2 legs or legs hidden, hands fine", "problem": "The shopper on the right has a second dark head of hair stuck to her forehead, and the sign near her is nonsense letters."}
+{"file": "creepy-attic-A.png", "verdict": "minor", "counts": "no people; 1 rocking chair, 2 rockers, 4 legs, 2 dressers", "problem": "The roof window has an odd crooked shape that does not fit the roof when you look closely."}
+{"file": "old-piano-B.png", "verdict": "fail", "counts": "no people; 1 keyboard, about 20 black keys", "problem": "The black keys are wrong: some are doubled up and touching, and they do not follow the groups of two and three."}
+{"file": "small-player-A.png", "verdict": "fail", "counts": "girl: 2 arms, 1 clear hand; man: 2 arms, 2 hands", "problem": "They are holding hands in a tangled knot of fingers, not arm wrestling, and nobody has won."}
+{"file": "city-night-B.png", "verdict": "pass", "counts": "no people; tall buildings, lit roads", "problem": ""}
+{"file": "long-beard-A.png", "verdict": "minor", "counts": "1 man, 2 arms, 2 hands, 1 foot seen", "problem": "His left hand hangs in the air beside his knee with nothing under it."}
+{"file": "day09A.png", "verdict": "minor", "counts": "1 boy, 2 closed eyes, 1 ear, arms out of view", "problem": "When enlarged, his jacket hood and the bag behind him melt into each other."}
+{"file": "long-beard-B.png", "verdict": "fail", "counts": "1 man, 2 arms, 2 hands, 2 legs, 2 boots, 1 stick", "problem": "A thick knotted rope sticks out stiffly from his neck into the air with nothing holding it up."}
+{"file": "called-my-name-B.png", "verdict": "fail", "counts": "Boy: 2 arms, 2 hands, 1 full leg and 1 foot; second leg stops at the knee", "problem": "The running boy looks one-legged: his back leg ends at the knee and no second foot shows."}
+{"file": "fast-sister-B.png", "verdict": "fail", "counts": "Girl: 2 arms, 2 legs; left player 2 arms, 2 legs; right player 2 arms but only 1 lower leg", "problem": "The player in dark red has only one lower leg and foot, and Nike logos are clear on the shirts."}
+{"file": "monster-friend-A.png", "verdict": "fail", "counts": "Girl: 2 arms, 2 hands, 3 shoes; monster: 2 arms, 2 hands, 2 feet", "problem": "The girl has three shoes: a pink sandal, a tan shoe and a third brown one behind."}
+{"file": "day29A.png", "verdict": "minor", "counts": "6 people from behind, 6 heads; limbs mostly hidden; left girl 2 feet to the left and a knee to the right", "problem": "When zoomed in, the left girl's legs are hard to follow, with feet on one side and a knee on the other."}
+{"file": "full-bakery-A.png", "verdict": "fail", "counts": "Baker 2 arms, 2 hands; man with glasses has one black sleeve and one red sleeve; others fine", "problem": "Two people are merged: a red jacket with its own arm has no head and is stuck to the man in black, and the big bag's handles hang below the baker's hand."}
+{"file": "wanting-cat-A.png", "verdict": "fail", "counts": "Cat: 2 front legs, 1 front paw visible, 2 ears, 2 eyes", "problem": "The cat's left front leg ends in a stump at the plate with no paw, and its body is bulky like a person leaning on a table."}
+{"file": "slow-last-week-B.png", "verdict": "minor", "counts": "8 kids; front four 2 arms each where visible, no extra hands", "problem": "When zoomed in, shirt pictures are smudged and one stray print sits at the front boy's hip."}
+{"file": "big-wave-B.png", "verdict": "pass", "counts": "No people; 2 near lamp posts, rail and wall join up", "problem": ""}
+{"file": "slow-last-week-A.png", "verdict": "fail", "counts": "Boy: 3 forearms (one propping chin, two on the desk), 2 sleeves", "problem": "The boy has three arms: two lie folded on the desk and a third holds up his chin."}
+{"file": "day35A.png", "verdict": "fail", "counts": "Mouse: 2 front feet, 1 hind foot, 2 ears, tail", "problem": "The mouse stands on a strange object that is neither a slipper nor a rug, has a yellow lump behind its nose, and no mom is shown."}
+{"file": "farmers-market-B.png", "verdict": "fail", "counts": "Boy 2 hands plus an extra fingertip; mom 1 hand, other arm hidden behind boy", "problem": "An extra loose fingertip pokes out inside the basket by the boy's hand, and a man on the right is blended with a woman's long blond hair."}
+{"file": "old-house-B.png", "verdict": "fail", "counts": "Boy: 2 arms, 2 hands, 2 legs, 2 feet", "problem": "A cord runs out of the light switch, through a broken-looking wall outlet and down to the floor, which makes no sense."}
+{"file": "much-homework-A.png", "verdict": "pass", "counts": "Girl: right hand with 4 fingers seen, left hand hidden behind the book stack", "problem": ""}
+{"file": "brave-B.png", "verdict": "fail", "counts": "Standing girl: 2 arms, 5 fingers on raised hand; front boy in gray: 2 arms but only 1 hand", "problem": "The front boy's two arms melt together into one hand on the desk."}
+{"file": "brave-A.png", "verdict": "minor", "counts": "Girl from behind: 2 arms, 2 hands, 2 legs", "problem": "The microphone stands off to her side and its cord is not joined to it."}
+{"file": "old-piano-A.png", "verdict": "minor", "counts": "No people; keys, lid, legs checked", "problem": "When zoomed in, the black keys are evenly spaced instead of in groups of two and three."}
+{"file": "strong-robot-B.png", "verdict": "pass", "counts": "Robot: 2 arms, 1 hand seen and 1 hidden by the log, 2 legs, 2 feet", "problem": ""}
+{"file": "city-traffic-B.png", "verdict": "fail", "counts": "Boy: 1 hand clear, fingertips of the other; 1 side mirror", "problem": "The boy's car sits sideways across the highway facing rows of cars, and many cars have headlights and red tail lights on the same end."}
+{"file": "lost-forest-A.png", "verdict": "pass", "counts": "Child from behind: 2 arms, 1 hand seen, 2 legs, 2 feet", "problem": ""}
+{"file": "quiet-owl-B.png", "verdict": "pass", "counts": "Owl: 2 wings, 2 legs, 2 feet, 2 eyes, 1 tail", "problem": ""}
+{"file": "many-stars-A.png", "verdict": "pass", "counts": "2 kids from behind: 2 heads, 2 arms and 2 knees each, hands hidden", "problem": ""}
+{"file": "hungry-dog-B.png", "verdict": "fail", "counts": "Dog: 3 clear legs, 4th partly hidden, 2 ears, 1 eye seen", "problem": "The collar is a broken scrap with loose wires stuck in the fur, and the dog's neck is a huge twisted lump."}
+{"file": "new-school-B.png", "verdict": "fail", "counts": "Girl: 2 arms, 2 hands, 4 fingers and thumb each", "problem": "Her right sleeve is broken: it stops above the elbow, shows bare skin, then starts again on her forearm."}
+{"file": "melting-snowman-B.png", "verdict": "pass", "counts": "Snowman: 2 stick arms, 2 eyes, 1 nose, 2 buttons", "problem": ""}
+{"file": "packed-hallway-B.png", "verdict": "minor", "counts": "About 25 students; front ones have normal arms and legs where visible", "problem": "When zoomed in, several faces farther down the hall are smeared."}
+{"file": "creepy-attic-B.png", "verdict": "pass", "counts": "No people; stairs, rails, two hatch doors and one hanging light checked", "problem": ""}
+{"file": "day11B.png", "verdict": "fail", "counts": "No people; chest, 4 candles, coins", "problem": "A flame is burning on the metal clasp on top of the open chest lid, where no candle could be."}
+{"file": "day23A.png", "verdict": "pass", "counts": "No people; tulips and stems checked", "problem": ""}
+{"file": "many-questions-B.png", "verdict": "minor", "counts": "Boy: 2 arms, 1 hand seen, other behind her; girl: 2 arms, 2 hands", "problem": "Bodies count right, but the boy just looks down and holds her sleeve, so the many questions are not clear."}
+{"file": "blacksmith-B.png", "verdict": "pass", "counts": "Knight: 2 legs, 1 full boot, second boot behind it", "problem": ""}
+{"file": "day03A.png", "verdict": "minor", "counts": "No people; bed, windows, clothes and balls checked", "problem": "When zoomed in, many toys are shapeless, and pink lumps by the heater look like doll bodies."}
+{"file": "day17B.png", "verdict": "minor", "counts": "Car: 2 near wheels, 1 door, 1 mirror", "problem": "When zoomed in, no driver can be seen and the front bumper is jagged."}
+{"file": "far-from-home-A.png", "verdict": "minor", "counts": "Astronaut: 2 legs, 2 boots, near arm and glove clear, other glove behind", "problem": "When zoomed in, the boots look like hiking shoes, a loose cord goes nowhere and the map on Earth is a bit wrong."}
+{"file": "secret-door-A.png", "verdict": "fail", "counts": "Girl: near arm and 1 hand, other arm hidden", "problem": "The door is built wrong: its knob is on the same side as the hinges and it hangs from another door panel; it is also beside the bookcase, not behind it."}
+{"file": "homesick-B.png", "verdict": "pass", "counts": "Girl: 2 arms, 2 hands, 2 legs, 2 shoes", "problem": ""}
+{"file": "far-from-home-B.png", "verdict": "fail", "counts": "Astronaut: 2 arms, 2 gloves, 1 head", "problem": "Inside the helmet a black patch covers half the face and a white glove-like lump sits at the chin, which looks creepy."}
+{"file": "night-market-A.png", "verdict": "minor", "counts": "Near people have 2 arms or a natural hidden arm; no extra hands", "problem": "Bodies look fine, but the big hanging masks may feel a little scary and labels are nonsense when zoomed in."}
+{"file": "long-way-home-B.png", "verdict": "pass", "counts": "No people clear; 1 boat, 1 mast, 2 sails", "problem": ""}
+{"file": "old-photo-B.png", "verdict": "fail", "counts": "Grandpa: 3 hands' worth of arms (one on the book, one arm around the child, one hand under the book); child 1 hand", "problem": "Grandpa has an extra hand: his left arm is around the child, but another grown-up hand holds the book from below."}
+{"file": "new-puppy-B.png", "verdict": "fail", "counts": "Puppy: 2 front legs, 1 clear hind leg, 1 tail, 2 ears plus a black ear-like bump", "problem": "A black bump behind the puppy's head looks like a third ear, and one real ear is huge and twisted."}
+{"file": "day20B.png", "verdict": "pass", "counts": "No people; 6 pancakes, berries, plate checked", "problem": ""}
+{"file": "seal-swim-B.png", "verdict": "fail", "counts": "Seal: 1 front flipper, tail flippers, 2 eyes", "problem": "The seal's front flipper grows out near its tail instead of near its chest."}
+{"file": "night-market-B.png", "verdict": "fail", "counts": "Girl: 2 arms, 2 hands; hanging puppet has 3 arms", "problem": "One puppet's legs go through the shelf, the hanging puppet has three arms, and the staring puppets look creepy and could seem unkind to real peoples."}
+{"file": "loud-lunchroom-A.png", "verdict": "fail", "counts": "Front kids: denim boy 2 hands, gray-shirt girl 2 hands, others 1 or 2 with the rest hidden", "problem": "A leafy plant grows out of a pink drink with a straw in the middle of the table, and the front girl has a tattoo and nonsense words on her shirt."}
+{"file": "desert-night-A.png", "verdict": "pass", "counts": "no people; one main cactus with 2 side arms", "problem": ""}
+{"file": "lost-cave-B.png", "verdict": "minor", "counts": "1 man: 2 arms, 2 hands, 2 legs, 2 boots", "problem": "Only one explorer is shown, but the sentence says explorers."}
+{"file": "sour-lemonade-A.png", "verdict": "pass", "counts": "1 boy: 2 hands, 4 fingers left side, thumb and 2 fingers right side, rest hidden by glass or frame", "problem": ""}
+{"file": "surprise-party-A.png", "verdict": "minor", "counts": "1 boy: 2 arms, 2 hands clasped, 1 raised finger", "problem": "The fingers of his two hands blur together, a loose pole stands by the red balloon, and the cake has a black scribble."}
+{"file": "close-thunder-A.png", "verdict": "pass", "counts": "no people; one house, one lightning bolt", "problem": ""}
+{"file": "city-traffic-A.png", "verdict": "minor", "counts": "no people in front; 1 man seen from behind among the cars", "problem": "The silver car on the right has two badges, and a man stands in the road between the cars."}
+{"file": "dayW1A.png", "verdict": "minor", "counts": "1 tiny person: 2 arms, 2 legs, 1 pole", "problem": "It shows an open snowy hill with trees around it more than a forest."}
+{"file": "long-line-B.png", "verdict": "pass", "counts": "front boy: 2 arms, 2 hands, near hand 4 fingers, far hand thumb and fingers; people behind have normal arms", "problem": ""}
+{"file": "puddle-jump-B.png", "verdict": "minor", "counts": "2 boots, 2 legs", "problem": "A small label on one boot has nonsense letters."}
+{"file": "dayW3A.png", "verdict": "fail", "counts": "no people; 1 bed, 2 pillows, 2 side tables", "problem": "Only the bed is unmade; the rest of the room is neat and bare, so it does not show a messy bedroom."}
+{"file": "lost-by-a-lot-B.png", "verdict": "fail", "counts": "front man: 2 arms, only 1 full hand seen, 2 legs, 2 shoes; 5 blurred players behind", "problem": "The front player's near arm ends in a rounded stump with no hand, and the players cheering behind him wear the same dark uniform."}
+{"file": "homesick-A.png", "verdict": "minor", "counts": "boy: 2 arms, 2 hands (4 fingers each), crossed legs, 1 foot showing", "problem": "A flashlight on the bed has a cord, both flashlights are on in daylight, and small faces in the photo look a bit off."}
+{"file": "sunrise-A.png", "verdict": "pass", "counts": "no people", "problem": ""}
+{"file": "jealous-B.png", "verdict": "fail", "counts": "girl: 2 arms, 1 hand on her upper arm plus extra fingertips behind it; brother: 2 arms, hands blurred", "problem": "Extra fingertips poke out behind the girl's arm like a third hand, and the trophy has only one handle."}
+{"file": "party-cleanup-B.png", "verdict": "pass", "counts": "girl: 2 arms, 2 hands, 4 and 3-4 fingers seen; legs behind table", "problem": ""}
+{"file": "new-puppy-A.png", "verdict": "minor", "counts": "puppy: 4 legs, 4 paws, 1 tail, 2 ears (1 seen)", "problem": "Made-up curly writing, like a signature, shows in the bottom left corner."}
+{"file": "campfire-A.png", "verdict": "fail", "counts": "4 people; right woman: 2 hands plus an extra set of fingers; others 2 hands each, 2 feet each", "problem": "The woman on the right has extra fingers under her top hand, her two pant legs are different colors, and the marshmallow sticks run into each other's hands."}
+{"file": "day22rA.png", "verdict": "pass", "counts": "no people; pier with lamps", "problem": ""}
+{"file": "proud-painting-A.png", "verdict": "fail", "counts": "1 boy: 3 hands (one on painting, one by each hip)", "problem": "The boy has three hands: one holds the painting and another hangs below it on the same side."}
+{"file": "grandmas-kitchen-A.png", "verdict": "pass", "counts": "grandma: 2 arms, 2 hands, 4 fingers on near hand; child: 2 arms, 2 hands, 3-4 fingers each", "problem": ""}
+{"file": "dry-leaves-A.png", "verdict": "fail", "counts": "2 people; left person 1 leg, 1 boot; right person 2 legs, 2 boots; 3 hands seen", "problem": "The person on the left has only one leg."}
+{"file": "marching-band-A.png", "verdict": "fail", "counts": "about 9 band members in front rows; man with mustache has 2 arms raised from the same side", "problem": "One bandsman seems to have two arms growing from the same shoulder, and the big horn on the left is a tangle of parts that do not join."}
+{"file": "close-game-A.png", "verdict": "fail", "counts": "2 boys: 2 arms, 2 hands, 2 legs, 2 feet each", "problem": "A real sports brand logo shows clearly on the blue shirt, the red shirt has scribbled marks, and the goal has an extra post in front."}
+{"file": "surprised-B.png", "verdict": "pass", "counts": "1 boy: 2 arms, 2 hands, 4 fingers left side, 3-4 fingers right side", "problem": ""}
+{"file": "day32B.png", "verdict": "minor", "counts": "no people; 1 pot, 2 handles", "problem": "It shows hot soup but nobody with a burned mouth, the pot sits on an odd metal base, and a faint fake watermark is in the corner."}
+{"file": "slippery-floor-A.png", "verdict": "pass", "counts": "no people; 1 cone, 1 bucket, 1 mop", "problem": ""}
+{"file": "pirate-treasure-B.png", "verdict": "minor", "counts": "1 man: 2 arms, 2 hands, near hand 4 fingers, legs out of frame", "problem": "Only one pirate is shown, and his map looks like a road map with nonsense letters."}
+{"file": "magic-trick-B.png", "verdict": "minor", "counts": "girl: 2 arms, 2 hands; boy: 2 arms, 2 hands", "problem": "It looks more like a card game than a magic trick, and some cards on the table have odd shapes."}
+{"file": "day13sA.png", "verdict": "minor", "counts": "1 man: 2 arms, 2 hands, 2 legs, 2 shoes", "problem": "The train is still beside him with its front facing us, so it does not clearly look like it just left."}
+{"file": "day30A.png", "verdict": "fail", "counts": "no people; 1 guitar, 1 ball, 2 joined cases", "problem": "The guitar's bridge is bent and lopsided, and its case is a jumble of parts stuck to a second case with a ball in it."}
+{"file": "surprise-party-B.png", "verdict": "minor", "counts": "3 girls: left 2 hands, middle 2 hands, right 1 hand (other hidden)", "problem": "The girls shout instead of hiding quietly, and one hat has made-up letters."}
+{"file": "subway-A.png", "verdict": "minor", "counts": "about 11 people on platforms with normal arms and legs; 2 people in cab", "problem": "The station signs have nonsense letters in the background."}
+{"file": "day34B.png", "verdict": "fail", "counts": "1 boy: 2 arms, 2 hands, 3 shoes", "problem": "A third matching shoe sticks out behind the boy, as if he has three feet."}
+{"file": "windy-night-B.png", "verdict": "minor", "counts": "no people; 1 window, 1 tree", "problem": "The curtain blows inside the room even though the window looks shut."}
+{"file": "busy-beach-B.png", "verdict": "fail", "counts": "many small people; one arm stands up on its own at the bottom, one body has no clear head", "problem": "A long bare arm with a foot-like end sticks up beside a man at the bottom, and another sunbather is a lump with no clear head."}
+{"file": "helpful-brother-B.png", "verdict": "fail", "counts": "big brother: 2 arms, 2 hands, 3 shoes; little brother: 2 arms, 2 hands, 3 shoes", "problem": "Both boys have three shoes each."}
+{"file": "day08rB.png", "verdict": "fail", "counts": "girl: 2 arms, 3 hands (writing hand, hand under chin, flat hand on desk)", "problem": "An extra flat hand lies under her arm with its fingers pointing the wrong way, and her pencil is upside down."}
+{"file": "great-idea-A.png", "verdict": "minor", "counts": "1 woman: 2 arms, raised hand with 1 finger up, thumb, 2 folded fingers clear; other hand mostly out of frame", "problem": "The folded fingers on her raised hand are lumpy and the little finger is hard to find."}
+{"file": "packed-hallway-A.png", "verdict": "fail", "counts": "about 25 students; girl in cream sweater has 2 hands on the same side, 1 long pant leg and 1 bare leg", "problem": "The girl in the cream sweater has two left-side hands and mismatched legs, and the girl in front of her wears a backpack on each side."}
+{"file": "day13sB.png", "verdict": "fail", "counts": "1 man from behind: 2 arms, 1 hand on head, 2 legs", "problem": "The train sits tilted on a grassy hill, away from the tracks, with its front facing us."}
+{"file": "city-night-A.png", "verdict": "minor", "counts": "about 6 walkers in the middle: 2 arms, 2 legs each", "problem": "The shop signs have nonsense letters, and two men's hands blur together."}
+{"file": "day24sB.png", "verdict": "fail", "counts": "1 boy: 2 arms, 2 hands, 3 shoes, 3 lower legs", "problem": "The boy has three legs and three shoes, and the bike has pedals in impossible places."}
+{"file": "day33A.png", "verdict": "minor", "counts": "no people; poppies", "problem": "The flowers are barely bent, so it does not look like a strong wind."}
+{"file": "shiny-bike-B.png", "verdict": "fail", "counts": "no people; 2 wheels, 1 pedal arm, 2 grips", "problem": "A round mirror floats in the air above the handlebars, and the chain hangs loose and joins nothing."}
+{"file": "left-toy-B.png", "verdict": "minor", "counts": "bear: 2 arms, 2 legs, 2 ears, 2 eyes", "problem": "The board game box low in the shadow has nonsense letters, seen only up close."}
+{"file": "cold-lake-A.png", "verdict": "pass", "counts": "no people or animals", "problem": ""}
+{"file": "chess-match-A.png", "verdict": "fail", "counts": "2 boys, 2 arms and 2 hands each", "problem": "The front edge of the chess board is bent in the middle, and white pieces stand on both sides with black ones only in the middle."}
+{"file": "lost-game-A.png", "verdict": "fail", "counts": "7+ boys; front 2 boys 2 arms, 2 legs each; boys 3 and 4 share 3 legs; coach 2 legs, 1 arm seen", "problem": "The fourth boy shows only one leg with an empty gray shoe beside it, boys wear two different shoes, and a real brand logo shows."}
+{"file": "surprised-A.png", "verdict": "pass", "counts": "1 boy, 2 arms, 2 hands, 3-4 fingers seen on each", "problem": ""}
+{"file": "sunrise-B.png", "verdict": "minor", "counts": "no people; 1 boat, 1 mast, 1 sail", "problem": "Tiny nonsense writing on the sail, seen only up close."}
+{"file": "leaky-faucet-A.png", "verdict": "pass", "counts": "no people; 1 faucet, 4 drops, 2 sinks", "problem": ""}
+{"file": "bad-haircut-B.png", "verdict": "pass", "counts": "1 boy, 2 arms, 2 hands, normal fingers", "problem": ""}
+{"file": "hail-B.png", "verdict": "fail", "counts": "no people", "problem": "The hail is giant white balls sitting on the lawn, none falls or lies on the tin roof, so it looks wrong and misses the sentence."}
+{"file": "waterfall-B.png", "verdict": "pass", "counts": "1 person from behind, 2 arms, 2 legs", "problem": ""}
+{"file": "grumpy-uncle-A.png", "verdict": "pass", "counts": "uncle 2 crossed arms, 4 fingers seen; girl 1 arm and hand seen, other hidden", "problem": ""}
+{"file": "party-cleanup-A.png", "verdict": "minor", "counts": "girl 2 arms, 2 hands, 2 legs, 2 feet", "problem": "Some short streamers hang in the air with nothing holding them, and one cup has nonsense writing."}
+{"file": "blacksmith-A.png", "verdict": "fail", "counts": "knight 2 arms, 2 hands, 2 legs, 2 feet", "problem": "The knight holds the sword by its blade, below the guard, and the handle sticks up empty."}
+{"file": "cold-lake-B.png", "verdict": "fail", "counts": "2 legs, 2 skates", "problem": "The skate blades are thick, jagged and see-through, like they are made of ice, and the back one sticks out far behind the heel."}
+{"file": "chess-match-B.png", "verdict": "minor", "counts": "2 boys; left boy 2 arms, 2 hands; right boy 2 arms, hands tucked", "problem": "The chess set has three colors of pieces: white, black and brown."}
+{"file": "broken-robot-first.png", "verdict": "minor", "counts": "robot 2 arms, 2 hands, 2 legs, 3 antennas", "problem": "Wires run from the robot's ears to its forearms, so the arms seem to hang from its head; fine for an old robot."}
+{"file": "small-player-B.png", "verdict": "pass", "counts": "girl 2 arms, 2 fists; man 2 arms, 1 hand seen with 5 fingers", "problem": ""}
+{"file": "close-thunder-B.png", "verdict": "minor", "counts": "boy's arms under blanket; dog 1 head, front paw on boy's knee, other legs in blanket", "problem": "The dog's lower leg blends into the blanket when you look closely."}
+{"file": "full-bakery-B.png", "verdict": "fail", "counts": "4 kids and 3 adults near the front, 20+ in line; one toddler with no face", "problem": "The small child in green has an arm-like lump where the face should be, and other faces in line are smeared."}
+{"file": "loud-snore-B.png", "verdict": "fail", "counts": "uncle 3 arms, 3 hands; 2 boys 2 arms each", "problem": "The uncle has three arms: one on the armrest and two folded in his lap."}
+{"file": "loud-snore-A.png", "verdict": "pass", "counts": "man 2 arms, 2 hands, 2 legs; dog 2 front legs, back leg, tail", "problem": ""}
+{"file": "roller-coaster-A.png", "verdict": "fail", "counts": "7 riders seen; woman on right has 2 raised arms plus a hand at her lap", "problem": "The ride looks like a sports car with headlights in a metal slide, a third hand sits by the woman on the right, and everyone laughs instead of looking scared."}
+{"file": "day05B.png", "verdict": "pass", "counts": "no people; windows and columns line up", "problem": ""}
+{"file": "fresh-pizza-B.png", "verdict": "pass", "counts": "no people", "problem": ""}
+{"file": "before-speech-B.png", "verdict": "pass", "counts": "boy 2 hands, 5 fingers each; crowd seen from behind", "problem": ""}
+{"file": "noisy-monkeys-A.png", "verdict": "fail", "counts": "3 monkeys, 2 arms each; left monkey 2 legs", "problem": "The left monkey's private parts show plainly in the middle of the picture; bodies are fine."}
+{"file": "happy-gift-B.png", "verdict": "minor", "counts": "girl 2 arms, 2 hands, normal fingers; toy 2 arms, 2 legs", "problem": "The toy's arm looks like a rabbit ear, and the box in the corner has nonsense letters."}
+{"file": "day01B.png", "verdict": "pass", "counts": "1 girl, face normal, hands out of frame", "problem": ""}
+{"file": "popcorn-A.png", "verdict": "pass", "counts": "no people", "problem": ""}
+{"file": "tired-hikers-B.png", "verdict": "pass", "counts": "2 men, 2 arms, 2 hands, 2 legs, 2 boots each", "problem": ""}
+{"file": "campfire-B.png", "verdict": "minor", "counts": "6 kids, hands folded, shoes match", "problem": "A dark extra shoe shape sits in the shadow behind the hooded girl, seen only up close."}
+{"file": "pirate-treasure-A.png", "verdict": "fail", "counts": "3 pirates, 2 arms and 2 hands each; right pirate has 3 boots", "problem": "The pirate on the right has three booted feet, and the middle one wears a modern watch."}
+{"file": "burned-toast-B.png", "verdict": "pass", "counts": "1 boy, 2 hands, 3-4 fingers seen on each", "problem": ""}
+{"file": "called-my-name-A.png", "verdict": "fail", "counts": "jumping girl 2 arms, 2 legs; second seated girl on left has 2 feet on 1 leg", "problem": "A seated girl in front has two sandaled feet, with two rows of toes, coming out of one pant leg."}
+{"file": "huge-dragon-A.png", "verdict": "fail", "counts": "dragon 2 front legs, 2 back legs, 1 wing, 1 tail", "problem": "The dragon shows only one wing, with no sign of the other one."}
+{"file": "detective-A.png", "verdict": "pass", "counts": "man 2 arms, 2 hands, 5 fingers on floor hand, 2 shoes", "problem": ""}
+{"file": "snowy-town-A.png", "verdict": "minor", "counts": "no people", "problem": "Up close, the parked car looks like two cars melted together."}
+{"file": "loud-lunchroom-B.png", "verdict": "fail", "counts": "front boy 2 arms, 2 hands; about 11 kids behind", "problem": "The other kids sit quietly looking down, so the lunchroom does not look noisy."}
+{"file": "excited-trip-A.png", "verdict": "minor", "counts": "boy 2 arms, 2 fists, 2 legs, 2 shoes", "problem": "The suitcase has a small label with nonsense letters."}
+{"file": "bike-chain-B.png", "verdict": "fail", "counts": "girl 2 arms, 2 hands, 1 bent knee, 2-3 shoes seen", "problem": "The bike frame fades into the girl's shirt, a pedal grows by the front wheel, and an extra shoe seems to lie behind that wheel."}
+{"file": "dry-leaves-B.png", "verdict": "minor", "counts": "2 boys, 2 arms, 2 gloves, 2 legs each", "problem": "Small nonsense letters on the blue hat and coat; the boys toss leaves more than walk on them."}
+{"file": "before-speech-A.png", "verdict": "minor", "counts": "boy 2 arms, 2 hands, 3-4 fingers seen on each", "problem": "Up close, the shirt pocket is broken and the card has scribbled letters."}
+{"file": "bike-chain-A.png", "verdict": "fail", "counts": "1 front hand with 5 fingers, 1 blurred hand behind", "problem": "The bike parts make no sense: gears and a loose chain are stuck on the middle of a frame bar, and the man holds another gear beside the wheel."}
+{"file": "day14A.png", "verdict": "pass", "counts": "no people; 1 life ring with rope", "problem": ""}
+{"file": "leaky-faucet-B.png", "verdict": "fail", "counts": "no people; 1 faucet, 1 drain", "problem": "The drain is a lopsided brown disc lying in yellow liquid, and the faucet grows out of both the wall and the sink."}
+{"file": "closed-park-B.png", "verdict": "minor", "counts": "no people; 2 gates, 1 coaster", "problem": "Zoomed in, one thick coaster rail at the top right does not join the track properly."}
+{"file": "huge-dragon-B.png", "verdict": "pass", "counts": "dragon head, neck, 1 tail; knight 2 legs, 1 arm seen, other hidden", "problem": ""}
+{"file": "broken-robot-B.png", "verdict": "fail", "counts": "girl 2 arms, hands hidden, 1 lower leg seen; robot 2 wheels seen", "problem": "The girl's gray sleeve melts into blue jeans, so her arm and leg are one shape, and the loose screws are bent and joined wrongly."}
+{"file": "old-clock-B.png", "verdict": "minor", "counts": "no people; 2 clock hands, 1 pendulum", "problem": "Zoomed in, the clock numbers are squiggles, the hour hand is a broken smudge, and an old pendulum clock seems to have a power cord; nobody is shown waking."}
+{"file": "fast-sister-A.png", "verdict": "pass", "counts": "2 arms, 2 hands, 2 legs, 2 feet", "problem": ""}
+{"file": "friend-moved-B.png", "verdict": "minor", "counts": "2 arms, 2 hands, 2 legs, 2 feet", "problem": "One foot points straight sideways while she faces ahead, and the car has made-up name badges."}
+{"file": "big-wave-A.png", "verdict": "pass", "counts": "no people; 1 wave, 1 lighthouse", "problem": ""}
+{"file": "bright-moon-A.png", "verdict": "pass", "counts": "no people; 1 moon, 1 reflection", "problem": ""}
+{"file": "subway-B.png", "verdict": "fail", "counts": "front walkers 2 legs each; train has doors on both sides of a sharp corner", "problem": "The train is bent into a wedge with platforms that do not line up, and one man's shoe looks doubled."}
+{"file": "hard-mountain-A.png", "verdict": "fail", "counts": "2 arms, 2 gloves, only 1 leg and 1 boot", "problem": "Only one of the climber's legs can be seen, and the tight rope just stops at his fist."}
+{"file": "magic-trick-A.png", "verdict": "fail", "counts": "magician 2 hands; rabbit 2 ears, 1 thin leg, 2 loose fur lumps; 7 children's faces", "problem": "The rabbit's body narrows to one leg with two loose fur lumps beside it, he holds it by the neck, and shirts have nonsense words."}
+{"file": "sorry-B.png", "verdict": "minor", "counts": "2 boys, 2 arms and 2 hands each; legs partly out of frame", "problem": "The card has an odd square notch cut out of the top."}
+{"file": "detective-B.png", "verdict": "minor", "counts": "2 arms, 2 hands, 2 legs, 2 shoes", "problem": "Zoomed in, the jacket has a nonsense badge and the magnifying glass shows a view that does not match."}
+{"file": "snowy-town-B.png", "verdict": "fail", "counts": "child 1 arm seen, 2 legs, 2 boots", "problem": "The door makes no sense: it sits in its own frame beside the open doorway and hangs over a gap, and hardly any town is shown."}
+{"file": "left-toy-A.png", "verdict": "pass", "counts": "bear 2 arms, 2 legs, 2 ears, 2 eyes", "problem": ""}
+{"file": "day31A.png", "verdict": "fail", "counts": "mouse 2 front paws, 2 back feet, 1 tail", "problem": "There are no traps, only a mouse and cheese, so it does not show the sentence; the tail is also far too thick."}
+{"file": "burned-toast-A.png", "verdict": "minor", "counts": "no people; 2 slices, 2 slots", "problem": "A big cord plug is stuck into the front end of the toaster where the lever should be."}
+{"file": "closed-park-A.png", "verdict": "fail", "counts": "horse 1 front leg, 2 back legs", "problem": "The horse has only one front leg, and it stands loose in the field like a live animal."}
+{"file": "tired-hikers-A.png", "verdict": "minor", "counts": "2 men, 2 arms, 2 hands, 2 legs, 2 boots each; 4 backpacks", "problem": "Each man wears a big backpack and has a second big one beside him, so there are four packs for two people."}
+{"file": "bouncing-ball-A.png", "verdict": "pass", "counts": "no people; 1 ball with shadow", "problem": ""}
+{"file": "lost-forest-B.png", "verdict": "pass", "counts": "1 hiker, 2 legs, 1 hand on map, other arm hidden", "problem": ""}
+{"file": "garden-bees-A.png", "verdict": "minor", "counts": "3 bees, 3 to 4 legs seen each", "problem": "Zoomed in, the lowest bee's wings are set wrongly and two bees touch in an odd way."}
+{"file": "storm-coming-B.png", "verdict": "fail", "counts": "man 1 full arm and hand seen, 2 legs; girl 1 hand, 2 legs", "problem": "The girl's other arm is an empty pink sleeve or hood shape that sticks out behind her with no hand."}
+{"file": "jealous-A.png", "verdict": "fail", "counts": "girl 2 crossed arms plus an extra strip of arm; 1 hand seen; boy 2 hands", "problem": "There is an extra piece of bare arm above the girl's crossed arms that belongs to neither arm."}
+{"file": "animal-friend-B.png", "verdict": "fail", "counts": "girl 2 arms, 2 hands, 2 shoes; goat 4 legs, 1 stray ear; 3 hens", "problem": "The goat has an extra ear hanging from the bottom of its neck."}
+{"file": "messy-hair-A.png", "verdict": "pass", "counts": "2 arms, 2 hands; mirror shows 1 matching boy", "problem": ""}
+{"file": "slippery-floor-B.png", "verdict": "fail", "counts": "2 arms, 2 legs, 2 shoes; hands have 5 and 6 fingers", "problem": "The boy's hand on the right side of the picture has six fingers."}
+{"file": "hill-house-B.png", "verdict": "pass", "counts": "no people; 1 house, 2 chimneys", "problem": ""}
+{"file": "lost-by-a-lot-A.png", "verdict": "fail", "counts": "5 boys, only 8 legs seen; 4 gloves", "problem": "The boy on the right end has only one leg, with an empty gap where the other should be."}
+{"file": "monster-friend-B.png", "verdict": "minor", "counts": "girl 2 arms, 1 full hand; monster 2 arms", "problem": "Zoomed in, the girl's far hand is lost between the claws and the monster's mouth, and her shirt has garbled letters."}
+{"file": "desert-night-B.png", "verdict": "fail", "counts": "fox 4 legs plus an extra black stub, 1 tail", "problem": "The fox has an extra piece of black leg sticking out from its front paw."}
+{"file": "noisy-monkeys-B.png", "verdict": "fail", "counts": "7 bodies, 6 faces", "problem": "The monkey at the bottom left has no head, only an ear stuck against another monkey's foot."}
+{"file": "day24sA.png", "verdict": "minor", "counts": "2 arms, 2 hands, 2 legs, 2 boots; 1 bike wheel seen", "problem": "The bike's handlebar seems to grow out of the seat, and he holds his arms and not his leg."}
+{"file": "marching-band-B.png", "verdict": "fail", "counts": "drummer 1 clear arm and hand; other hand on the drum rim", "problem": "The drummer holds a strange gold lump, not a drumstick, and cords run loose across the drum's face with a garbled logo."}
+{"file": "day25B.png", "verdict": "minor", "counts": "no people; 2 lights", "problem": "The two lamps have no posts you can see, so the lights seem to float."}
+{"file": "sorry-A.png", "verdict": "fail", "counts": "boy 2 hands, 2 shoes; girl 2 hands, 2 bare feet plus a patch of bare skin", "problem": "There is a patch of bare skin under the girl's shirt at the back where her pants should be, and white specks float by the toy."}
+{"file": "hidden-anger-B.png", "verdict": "minor", "counts": "2 arms, 2 hands, 2 forks", "problem": "One sleeve changes to a different gray-brown cloth at the forearm."}
+{"file": "happy-gift-A.png", "verdict": "fail", "counts": "3 forearms, 2 hands", "problem": "The girl has three forearms around the gift: one from the left and two from the right."}
+{"file": "last-leaf-B.png", "verdict": "pass", "counts": "no people; 1 falling leaf", "problem": ""}
+{"file": "slow-turtle-A.png", "verdict": "pass", "counts": "turtle 2 front legs, 1 back leg seen, other hidden; 1 snail", "problem": ""}
+{"file": "animal-friend-A.png", "verdict": "pass", "counts": "girl 2 arms, 1 hand seen, 2 shoes; deer 4 legs; 2 rabbits; 2 birds", "problem": ""}
+{"file": "huge-sandwich-B.png", "verdict": "pass", "counts": "2 arms, 2 hands, no extra fingers", "problem": ""}
+{"file": "deep-ocean-B.png", "verdict": "fail", "counts": "no people; 2 jellyfish, 0 fish", "problem": "It shows jellyfish and no fish, so it does not match the sentence, and a loose piece floats under the big one."}
+{"file": "shy-new-boy-A.png", "verdict": "pass", "counts": "1 boy, 1 hand in view with thumb and 2 fingers, rest cut off by the frame", "problem": ""}
+{"file": "storm-coming-first.png", "verdict": "pass", "counts": "no people or animals", "problem": ""}
+{"file": "day04A.png", "verdict": "fail", "counts": "no people; about 30 toys", "problem": "Many toys on the shelves are melted lumps (one is a headless pile of blobs) and the wall picture is garbled nonsense letters."}
+{"file": "bright-moon-B.png", "verdict": "minor", "counts": "no people; 1 moon", "problem": "There is a tiny fake signature in the bottom left corner and an odd blue stripe on the right roof."}
+{"file": "seal-swim-A.png", "verdict": "fail", "counts": "seal with 3 front flippers", "problem": "The seal has an extra front flipper: two grow from the same shoulder and a third is under its chest."}
+{"file": "old-photo-A.png", "verdict": "pass", "counts": "1 man, 2 arms, 2 hands with natural fingers", "problem": ""}
+{"file": "helpful-brother-A.png", "verdict": "minor", "counts": "boy 2 arms 2 legs 2 hands; girl 2 arms 2 hands 2 legs, one foot behind wheel", "problem": "A stray black strap hangs down the girl's shirt from her helmet."}
+{"file": "deep-ocean-A.png", "verdict": "minor", "counts": "1 fish, 2 eyes, paired fins, 1 tail", "problem": "A red slit under the fish's eye looks a bit like a cut, and the light sits in its mouth."}
+{"file": "day28rA.png", "verdict": "minor", "counts": "no people; 1 car", "problem": "Zoomed in, the car's side mirrors do not match and its number plate is garbled."}
+{"file": "cozy-blanket-B.png", "verdict": "pass", "counts": "1 girl, 2 hands, right hand 3 fingers and thumb seen, left 4 fingers seen", "problem": ""}
+{"file": "shiny-bike-A.png", "verdict": "fail", "counts": "2 wheels, 0 pedals, 4 stand legs, 1 handlebar grip", "problem": "The bike has no pedals; the pedal arms turn into a stand, and extra metal legs stick out behind the back wheel."}
+{"file": "day07A.png", "verdict": "pass", "counts": "no people; 10 candles all lit, 1 cake", "problem": ""}
+{"file": "puddle-jump-A.png", "verdict": "pass", "counts": "1 boy, 2 arms, 2 hands, 2 legs, 2 boots; reflection matches", "problem": ""}
+{"file": "strong-robot-A.png", "verdict": "pass", "counts": "robot 2 arms, 2 hands, 2 legs; car 4 wheels", "problem": ""}
+{"file": "grumpy-uncle-B.png", "verdict": "fail", "counts": "uncle hands in pockets; two women, only one clear pair of clasped hands", "problem": "The hands at the front come out of two different women's sleeves and merge, and nothing in the picture shows a holiday."}
+{"file": "castle-door-B.png", "verdict": "minor", "counts": "2 boys, 2 arms each, 2 legs each, right boy's far foot half hidden", "problem": "Zoomed in, the right boy's eye is a smudge."}
+{"file": "dayW4A.png", "verdict": "fail", "counts": "no people; 2 lamps", "problem": "The round lamp on the right hangs from broken loose wires joined to nothing, and the left lamp has an odd ball at the bottom."}
+{"file": "roller-coaster-B.png", "verdict": "minor", "counts": "1 girl, 2 arms, 2 hands, 4 fingers and thumb each", "problem": "The black shape at the right edge is hard to read as a person."}
+{"file": "sour-lemonade-B.png", "verdict": "minor", "counts": "no people; 1 jug, 1 glass, 3 lemon slices", "problem": "The left lemon slice in the jug is hollow and runs into the one next to it."}
+{"file": "bouncing-ball-B.png", "verdict": "minor", "counts": "1 boy, 2 arms, 2 hands, 2 legs, one shoe tip seen", "problem": "The ball's stripe pattern is broken up, and one of the boy's shoes cannot be seen on the step."}
+{"file": "windy-night-A.png", "verdict": "pass", "counts": "no people; 2 trunks, leaves blowing", "problem": ""}
+{"file": "never-grow-up-A.png", "verdict": "minor", "counts": "1 child, 2 arms, 2 hands, 2 legs, 2 feet; open hand shows 5 fingers plus a bump", "problem": "Zoomed in, the open hand has an odd bump by the wrist, like a sixth finger stub."}
+{"file": "busy-beach-A.png", "verdict": "fail", "counts": "front children 2 arms and 2 legs each; about 35 people behind", "problem": "Wires hang from the umbrella into the heads of the woman and man on the right, and the man in red seems to share a leg with the child behind."}
+{"file": "waterfall-A.png", "verdict": "pass", "counts": "no people", "problem": ""}
+{"file": "hail-A.png", "verdict": "minor", "counts": "no people", "problem": "The hail sits in an odd neat heap of perfect white balls in the middle of the roof."}
+{"file": "close-game-B.png", "verdict": "fail", "counts": "goalkeeper 2 arms, 2 gloves, 2 legs, 2 shoes; 3 players behind", "problem": "The other players stand behind the goal net, on the wrong side of the goal, and a sports brand swoosh logo shows on the shorts."}
+{"file": "cozy-blanket-A.png", "verdict": "pass", "counts": "1 child asleep, limbs under blanket; cat curled up with 2 ears", "problem": ""}
+{"file": "lost-cave-A.png", "verdict": "minor", "counts": "2 men, 2 arms each (one hand hidden), pointing hand has 5 fingers", "problem": "A few blue crystals at the sides look stuck on the rock or floating."}
+{"file": "melting-snowman-A.png", "verdict": "minor", "counts": "1 snowman, 2 eyes (one mostly hidden), 1 nose", "problem": "The face is pinched in around the nose, so the snowman looks a little odd close up."}
+{"file": "excited-trip-B.png", "verdict": "minor", "counts": "2 children, 2 arms each, hands resting on window; 1 adult behind", "problem": "The seats and the woman in the blurry back of the car do not line up, and the children have no seat belts on."}
+{"file": "many-questions-A.png", "verdict": "fail", "counts": "boy 3 arms (pointing, fist, and one hanging down); grandma 2 arms", "problem": "The boy has three arms."}
+{"file": "quick-river-A.png", "verdict": "pass", "counts": "no people", "problem": ""}
+{"file": "secret-door-B.png", "verdict": "fail", "counts": "no people", "problem": "There is no girl and no hidden door: it shows a sunny window between the shelves with a strange burst of light."}
+{"file": "popcorn-B.png", "verdict": "pass", "counts": "no people; 1 pot, 2 handles", "problem": ""}
+{"file": "hungry-dog-A.png", "verdict": "pass", "counts": "1 dog, 4 legs, 1 tail, 2 ears", "problem": ""}
+{"file": "wedding-fun-B.png", "verdict": "fail", "counts": "girl 3 arms (two fists raised, one held by grandpa); grandpa 2 arms, 2 legs", "problem": "The girl has three arms."}
+{"file": "day26B.png", "verdict": "minor", "counts": "1 girl, 2 arms, 2 hands, 4 fingers seen on writing hand", "problem": "Zoomed in, the pencil ends inside her fist and no point comes out to write with."}
+{"file": "grandmas-kitchen-B.png", "verdict": "pass", "counts": "no people; 1 pie on a rack, 4 copper pots", "problem": ""}
+{"file": "hidden-anger-A.png", "verdict": "fail", "counts": "1 boy, 2 arms, 2 fists, each fist a thumb and only 3 fingers", "problem": "Both fists at the front show only three fingers and a thumb."}
+{"file": "day06A.png", "verdict": "minor", "counts": "no people; 1 house, 1 tree", "problem": "Zoomed in, the front corner of the house is a jumble of broken window pieces."}
+{"file": "long-way-home-A.png", "verdict": "fail", "counts": "woman 2 arms; two boys show only 2 hands and 3 legs between them", "problem": "The middle boy's hand joins the other boy's hand as if they were one person, the end boy's near arm is missing, and one leg is missing."}
+{"file": "friend-moved-A.png", "verdict": "minor", "counts": "1 girl, 2 hands, 4 fingers seen on each, legs bent and cut off by frame", "problem": "Neither girl in the photo clearly looks like her, and one looks nearly grown up."}
+{"file": "last-leaf-A.png", "verdict": "fail", "counts": "1 leaf, no people", "problem": "The leaf is still joined to the branch, so it does not show the leaf falling."}
+{"file": "new-school-A.png", "verdict": "minor", "counts": "main boy 1 arm in view, other behind bag; 6 children behind with normal limbs", "problem": "There is a gray smudge like a bruise on his elbow, and the bag label is nonsense letters."}

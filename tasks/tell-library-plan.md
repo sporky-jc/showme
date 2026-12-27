@@ -99,3 +99,10 @@ What makes a level:
 - `prompts-2.json` has every prompt and seed (`{name: [seed, prompt]}`), `shown.json` says which one is shown as A or B, `recommended.txt` has the recommended pick and why, `looks-off.txt` lists the first pictures the owner kept that look wrong.
 - The owner picks on the "Tell sentence library" page. Picks are saved as `picks/p2-<sentence id>`: `A`, `B`, `first` or `again`. A skipped sentence gets the recommended one.
 - Days 13 and 24 have new ideas on "New picture ideas" (`picks/13s`, `picks/24s`; files `d13s*`, `d24s*`). Day 13 needs its crop set by hand: the tablet strip cuts off his head.
+
+## The owner's picks and the separate review (Dec 27)
+
+- Picks are in `owner-picks.txt`. Day 13 is `d13sA`; Day 24 is "again: check legs".
+- The owner asked for a separate reviewer for every picture (extra or missing arms, legs and fingers; scenes that make no sense), and for every picture to look right on phone, tablet, laptop and wide screen, then to see them all again.
+- Round 1: six fresh reviewers, 265 pictures at full size: 82 pass, 81 minor, 102 fail (`review-1.jsonl`). They failed all the pictures the owner had flagged. 32 of the owner's picks failed, and 10 day or Welcome pictures. Those are drawn again with simpler scenes (`prompts-3.txt`), then checked by new reviewers.
+- Device check: Today's tablet strip (695 x 132) cuts off heads. Plan: make the strip taller on tablets, and give each picture a focus spot (`object-position`), so the main thing always shows. This goes in the first day-picture pull request.
