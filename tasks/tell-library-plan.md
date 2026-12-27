@@ -106,3 +106,12 @@ What makes a level:
 - The owner asked for a separate reviewer for every picture (extra or missing arms, legs and fingers; scenes that make no sense), and for every picture to look right on phone, tablet, laptop and wide screen, then to see them all again.
 - Round 1: six fresh reviewers, 265 pictures at full size: 82 pass, 81 minor, 102 fail (`review-1.jsonl`). They failed all the pictures the owner had flagged. 32 of the owner's picks failed, and 10 day or Welcome pictures. Those are drawn again with simpler scenes (`prompts-3.txt`), then checked by new reviewers.
 - Device check: Today's tablet strip (695 x 132) cuts off heads. Plan: make the strip taller on tablets, and give each picture a focus spot (`object-position`), so the main thing always shows. This goes in the first day-picture pull request.
+
+### Results (Dec 27, 10:50 UTC)
+
+- `final.json` names the chosen picture (`a`), the second choice (`b`) and the owner's old pick (`was`) for all 146: 115 new sentences, 27 days, 4 Welcome photos. Full-size copies are in `pictures-3/`. All prompts and seeds: `prompts-all.json`.
+- 99 of the owner's picks passed or have only a small flaw; 47 changed. Every new one was checked by a reviewer that had not seen the earlier results (`review-2.jsonl`, `review-3.jsonl`).
+- **Not passed:** "The marching band came down our street" (24 tries). The one on the page has no instruments.
+- **Devices:** a separate check of the crops (`review-devices.jsonl`). `focus.txt` holds the point (x y, 0 to 100) to keep in view. Today's strip is too thin for many pictures (it shows only 40% to 57% of the height). Make it 2:1 on phones and tablets (343 x 172, 695 x 348); change `SIZES` and the CSS together. Still cut off there: the ball in "The soccer game was close."
+- Changed by hand: `lost-forest-B` made brighter; `day32B` and `new-puppy-A` cropped to lose a fake signature.
+- Waiting: the owner's answers on the review page (picks are saved as `p3-<id>`: `good`, `second`, `again`).

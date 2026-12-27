@@ -1,0 +1,1024 @@
+{
+ "fresh-pizza": {
+  "a": "fresh-pizza-B",
+  "b": null,
+  "was": "fresh-pizza-B",
+  "ok": true,
+  "why": ""
+ },
+ "new-puppy": {
+  "a": "new-puppy-A",
+  "b": "new-puppy-t12",
+  "was": "new-puppy-A",
+  "ok": true,
+  "why": ""
+ },
+ "shy-new-boy": {
+  "a": "shy-new-boy-B",
+  "b": "shy-new-boy-A",
+  "was": "shy-new-boy-B",
+  "ok": true,
+  "why": ""
+ },
+ "loud-lunchroom": {
+  "a": "loud-lunchroom-s11",
+  "b": "loud-lunchroom-s21",
+  "was": "loud-lunchroom-A",
+  "ok": false,
+  "why": "A leafy plant grows out of a pink drink with a straw in the middle of the table, and the front girl has a tattoo and nonsense words on her shirt."
+ },
+ "busy-beach": {
+  "a": "busy-beach-s11",
+  "b": "busy-beach-s12",
+  "was": "busy-beach-B",
+  "ok": false,
+  "why": "A long bare arm with a foot-like end sticks up beside a man at the bottom, and another sunbather is a lump with no clear head."
+ },
+ "creepy-attic": {
+  "a": "creepy-attic-A",
+  "b": "creepy-attic-B",
+  "was": "creepy-attic-A",
+  "ok": true,
+  "why": ""
+ },
+ "sour-lemonade": {
+  "a": "sour-lemonade-A",
+  "b": "sour-lemonade-B",
+  "was": "sour-lemonade-A",
+  "ok": true,
+  "why": ""
+ },
+ "big-wave": {
+  "a": "big-wave-A",
+  "b": "big-wave-B",
+  "was": "big-wave-A",
+  "ok": true,
+  "why": ""
+ },
+ "happy-gift": {
+  "a": "happy-gift-s11",
+  "b": "happy-gift-B",
+  "was": "happy-gift-A",
+  "ok": false,
+  "why": "The girl has three forearms around the gift: one from the left and two from the right."
+ },
+ "surprised": {
+  "a": "surprised-A",
+  "b": "surprised-B",
+  "was": "surprised-A",
+  "ok": true,
+  "why": ""
+ },
+ "mad-sister": {
+  "a": "mad-sister-s21",
+  "b": "mad-sister-s22",
+  "was": "mad-sister-A",
+  "ok": false,
+  "why": "Three forearms are crossed on her lap, so she has an extra arm."
+ },
+ "cozy-blanket": {
+  "a": "cozy-blanket-A",
+  "b": "cozy-blanket-B",
+  "was": "cozy-blanket-A",
+  "ok": true,
+  "why": ""
+ },
+ "huge-dragon": {
+  "a": "huge-dragon-B",
+  "b": null,
+  "was": "huge-dragon-B",
+  "ok": true,
+  "why": ""
+ },
+ "melting-snowman": {
+  "a": "melting-snowman-B",
+  "b": "melting-snowman-A",
+  "was": "melting-snowman-B",
+  "ok": true,
+  "why": ""
+ },
+ "fast-sister": {
+  "a": "fast-sister-A",
+  "b": null,
+  "was": "fast-sister-A",
+  "ok": true,
+  "why": ""
+ },
+ "slippery-floor": {
+  "a": "slippery-floor-A",
+  "b": null,
+  "was": "slippery-floor-A",
+  "ok": true,
+  "why": ""
+ },
+ "shiny-bike": {
+  "a": "shiny-bike-s21",
+  "b": "shiny-bike-t21",
+  "was": "shiny-bike-B",
+  "ok": false,
+  "why": "A round mirror floats in the air above the handlebars, and the chain hangs loose and joins nothing."
+ },
+ "hungry-dog": {
+  "a": "hungry-dog-A",
+  "b": "hungry-dog-s21",
+  "was": "hungry-dog-B",
+  "ok": false,
+  "why": "The collar is a broken scrap with loose wires stuck in the fur, and the dog's neck is a huge twisted lump."
+ },
+ "bright-moon": {
+  "a": "bright-moon-A",
+  "b": "bright-moon-B",
+  "was": "bright-moon-A",
+  "ok": true,
+  "why": ""
+ },
+ "slow-turtle": {
+  "a": "slow-turtle-A",
+  "b": "slow-turtle-B",
+  "was": "slow-turtle-A",
+  "ok": true,
+  "why": ""
+ },
+ "excited-trip": {
+  "a": "excited-trip-A",
+  "b": "excited-trip-B",
+  "was": "excited-trip-A",
+  "ok": true,
+  "why": ""
+ },
+ "strong-robot": {
+  "a": "strong-robot-B",
+  "b": "strong-robot-A",
+  "was": "strong-robot-B",
+  "ok": true,
+  "why": ""
+ },
+ "cold-lake": {
+  "a": "cold-lake-A",
+  "b": null,
+  "was": "cold-lake-A",
+  "ok": true,
+  "why": ""
+ },
+ "bacon-pan": {
+  "a": "bacon-pan-A",
+  "b": null,
+  "was": "bacon-pan-A",
+  "ok": true,
+  "why": ""
+ },
+ "bouncing-ball": {
+  "a": "bouncing-ball-B",
+  "b": "bouncing-ball-A",
+  "was": "bouncing-ball-B",
+  "ok": true,
+  "why": ""
+ },
+ "garden-bees": {
+  "a": "garden-bees-A",
+  "b": "garden-bees-B",
+  "was": "garden-bees-A",
+  "ok": true,
+  "why": ""
+ },
+ "castle-door": {
+  "a": "castle-door-B",
+  "b": "castle-door-A",
+  "was": "castle-door-B",
+  "ok": true,
+  "why": ""
+ },
+ "popcorn": {
+  "a": "popcorn-A",
+  "b": "popcorn-B",
+  "was": "popcorn-A",
+  "ok": true,
+  "why": ""
+ },
+ "leaky-faucet": {
+  "a": "leaky-faucet-A",
+  "b": null,
+  "was": "leaky-faucet-A",
+  "ok": true,
+  "why": ""
+ },
+ "dry-leaves": {
+  "a": "dry-leaves-B-r12",
+  "b": "dry-leaves-A-r12",
+  "was": "dry-leaves-again",
+  "ok": false,
+  "why": "You asked for another try."
+ },
+ "old-clock": {
+  "a": "old-clock-B",
+  "b": "old-clock-s21",
+  "was": "old-clock-B",
+  "ok": true,
+  "why": ""
+ },
+ "puddle-jump": {
+  "a": "puddle-jump-A",
+  "b": "puddle-jump-B",
+  "was": "puddle-jump-A",
+  "ok": true,
+  "why": ""
+ },
+ "proud-painting": {
+  "a": "proud-painting-s21",
+  "b": "proud-painting-s22",
+  "was": "proud-painting-A",
+  "ok": false,
+  "why": "The boy has three hands: one holds the painting and another hangs below it on the same side."
+ },
+ "new-school": {
+  "a": "new-school-s11",
+  "b": "new-school-s21",
+  "was": "new-school-B",
+  "ok": false,
+  "why": "Her right sleeve is broken: it stops above the elbow, shows bare skin, then starts again on her forearm."
+ },
+ "farmers-market": {
+  "a": "farmers-market-s21",
+  "b": "farmers-market-s11",
+  "was": "farmers-market-A",
+  "ok": false,
+  "why": "The shopper on the right has a second dark head of hair stuck to her forehead, and the sign near her is nonsense letters."
+ },
+ "campfire": {
+  "a": "campfire-B",
+  "b": "campfire-t12",
+  "was": "campfire-B",
+  "ok": true,
+  "why": ""
+ },
+ "lost-cave": {
+  "a": "lost-cave-A",
+  "b": "lost-cave-B",
+  "was": "lost-cave-A",
+  "ok": true,
+  "why": ""
+ },
+ "close-game": {
+  "a": "close-game-s21",
+  "b": "close-game-t33",
+  "was": "close-game-A",
+  "ok": false,
+  "why": "A real sports brand logo shows clearly on the blue shirt, the red shirt has scribbled marks, and the goal has an extra post in front."
+ },
+ "grandmas-kitchen": {
+  "a": "grandmas-kitchen-A",
+  "b": "grandmas-kitchen-B",
+  "was": "grandmas-kitchen-A",
+  "ok": true,
+  "why": ""
+ },
+ "storm-coming": {
+  "a": "storm-coming-first",
+  "b": "storm-coming-A",
+  "was": "storm-coming-first",
+  "ok": true,
+  "why": ""
+ },
+ "roller-coaster": {
+  "a": "roller-coaster-B",
+  "b": null,
+  "was": "roller-coaster-B",
+  "ok": true,
+  "why": ""
+ },
+ "tired-hikers": {
+  "a": "tired-hikers-B",
+  "b": "tired-hikers-A",
+  "was": "tired-hikers-B",
+  "ok": true,
+  "why": ""
+ },
+ "jealous": {
+  "a": "jealous-s11",
+  "b": null,
+  "was": "jealous-A",
+  "ok": false,
+  "why": "There is an extra piece of bare arm above the girl's crossed arms that belongs to neither arm."
+ },
+ "quiet-owl": {
+  "a": "quiet-owl-B",
+  "b": "quiet-owl-A",
+  "was": "quiet-owl-B",
+  "ok": true,
+  "why": ""
+ },
+ "messy-hair": {
+  "a": "messy-hair-A",
+  "b": "messy-hair-B",
+  "was": "messy-hair-A",
+  "ok": true,
+  "why": ""
+ },
+ "close-thunder": {
+  "a": "close-thunder-A",
+  "b": "close-thunder-B",
+  "was": "close-thunder-A",
+  "ok": true,
+  "why": ""
+ },
+ "marching-band": {
+  "a": "marching-band-t66",
+  "b": "marching-band-t76",
+  "was": "marching-band-A",
+  "ok": false,
+  "why": "One bandsman seems to have two arms growing from the same shoulder, and the big horn on the left is a tangle of parts that do not join."
+ },
+ "broken-robot": {
+  "a": "broken-robot-first",
+  "b": "broken-robot-A",
+  "was": "broken-robot-first",
+  "ok": true,
+  "why": ""
+ },
+ "hail": {
+  "a": "hail-A-r21",
+  "b": "hail-B-r12",
+  "was": "hail-again",
+  "ok": false,
+  "why": "You asked for another try."
+ },
+ "bike-chain": {
+  "a": "bike-chain-t12",
+  "b": "bike-chain-t11",
+  "was": "bike-chain-A",
+  "ok": false,
+  "why": "The bike parts make no sense: gears and a loose chain are stuck on the middle of a frame bar, and the man holds another gear beside the wheel."
+ },
+ "seal-swim": {
+  "a": "seal-swim-s21",
+  "b": "seal-swim-s22",
+  "was": "seal-swim-B",
+  "ok": false,
+  "why": "The seal's front flipper grows out near its tail instead of near its chest."
+ },
+ "full-bakery": {
+  "a": "full-bakery-s11",
+  "b": "full-bakery-s22",
+  "was": "full-bakery-B",
+  "ok": false,
+  "why": "The small child in green has an arm-like lump where the face should be, and other faces in line are smeared."
+ },
+ "pirate-treasure": {
+  "a": "pirate-treasure-B",
+  "b": null,
+  "was": "pirate-treasure-B",
+  "ok": true,
+  "why": ""
+ },
+ "noisy-monkeys": {
+  "a": "noisy-monkeys-s11",
+  "b": "noisy-monkeys-s12",
+  "was": "noisy-monkeys-A",
+  "ok": false,
+  "why": "The left monkey's private parts show plainly in the middle of the picture; bodies are fine."
+ },
+ "wedding-fun": {
+  "a": "wedding-fun-s21",
+  "b": "wedding-fun-s11",
+  "was": "wedding-fun-A",
+  "ok": false,
+  "why": "A guest on the right wears shorts on top of long pants, and stray hands sit on the left woman's waist."
+ },
+ "windy-night": {
+  "a": "windy-night-B",
+  "b": "windy-night-A",
+  "was": "windy-night-B",
+  "ok": true,
+  "why": ""
+ },
+ "wanting-cat": {
+  "a": "wanting-cat-B-r11",
+  "b": "wanting-cat-A-r22",
+  "was": "wanting-cat-again",
+  "ok": false,
+  "why": "You asked for another try."
+ },
+ "long-line": {
+  "a": "long-line-B",
+  "b": "long-line-s21",
+  "was": "long-line-A",
+  "ok": false,
+  "why": "The girl in teal at the front left has three legs and tangled arms, and many faces are smudged."
+ },
+ "much-homework": {
+  "a": "much-homework-A",
+  "b": null,
+  "was": "much-homework-A",
+  "ok": true,
+  "why": ""
+ },
+ "huge-sandwich": {
+  "a": "huge-sandwich-B",
+  "b": "huge-sandwich-A",
+  "was": "huge-sandwich-B",
+  "ok": true,
+  "why": ""
+ },
+ "long-beard": {
+  "a": "long-beard-A",
+  "b": null,
+  "was": "long-beard-A",
+  "ok": true,
+  "why": ""
+ },
+ "magic-trick": {
+  "a": "magic-trick-t11",
+  "b": "magic-trick-B",
+  "was": "magic-trick-A",
+  "ok": false,
+  "why": "The rabbit's body narrows to one leg with two loose fur lumps beside it, he holds it by the neck, and shirts have nonsense words."
+ },
+ "loud-snore": {
+  "a": "loud-snore-A",
+  "b": null,
+  "was": "loud-snore-B",
+  "ok": false,
+  "why": "The uncle has three arms: one on the armrest and two folded in his lap."
+ },
+ "old-car": {
+  "a": "old-car-A",
+  "b": null,
+  "was": "old-car-A",
+  "ok": true,
+  "why": ""
+ },
+ "burned-toast": {
+  "a": "burned-toast-B",
+  "b": "burned-toast-A",
+  "was": "burned-toast-B",
+  "ok": true,
+  "why": ""
+ },
+ "sunrise": {
+  "a": "sunrise-A",
+  "b": "sunrise-B",
+  "was": "sunrise-A",
+  "ok": true,
+  "why": ""
+ },
+ "last-leaf": {
+  "a": "last-leaf-B",
+  "b": null,
+  "was": "last-leaf-B",
+  "ok": true,
+  "why": ""
+ },
+ "left-toy": {
+  "a": "left-toy-A",
+  "b": "left-toy-B",
+  "was": "left-toy-A",
+  "ok": true,
+  "why": ""
+ },
+ "quick-river": {
+  "a": "quick-river-B",
+  "b": "quick-river-A",
+  "was": "quick-river-B",
+  "ok": true,
+  "why": ""
+ },
+ "friend-moved": {
+  "a": "friend-moved-A",
+  "b": "friend-moved-B",
+  "was": "friend-moved-A",
+  "ok": true,
+  "why": ""
+ },
+ "before-speech": {
+  "a": "before-speech-A",
+  "b": "before-speech-B",
+  "was": "before-speech-A",
+  "ok": true,
+  "why": ""
+ },
+ "closed-park": {
+  "a": "closed-park-B",
+  "b": null,
+  "was": "closed-park-B",
+  "ok": true,
+  "why": ""
+ },
+ "lost-game": {
+  "a": "lost-game-B",
+  "b": null,
+  "was": "lost-game-B",
+  "ok": true,
+  "why": ""
+ },
+ "far-from-home": {
+  "a": "far-from-home-A",
+  "b": null,
+  "was": "far-from-home-A",
+  "ok": true,
+  "why": ""
+ },
+ "desert-night": {
+  "a": "desert-night-A",
+  "b": "desert-night-s11",
+  "was": "desert-night-B",
+  "ok": false,
+  "why": "The fox has an extra piece of black leg sticking out from its front paw."
+ },
+ "old-photo": {
+  "a": "old-photo-A",
+  "b": null,
+  "was": "old-photo-A",
+  "ok": true,
+  "why": ""
+ },
+ "sorry": {
+  "a": "sorry-s11",
+  "b": "sorry-s21",
+  "was": "sorry-A",
+  "ok": false,
+  "why": "There is a patch of bare skin under the girl's shirt at the back where her pants should be, and white specks float by the toy."
+ },
+ "surprise-party": {
+  "a": "surprise-party-A",
+  "b": "surprise-party-B",
+  "was": "surprise-party-A",
+  "ok": true,
+  "why": ""
+ },
+ "city-traffic": {
+  "a": "city-traffic-A",
+  "b": null,
+  "was": "city-traffic-A",
+  "ok": true,
+  "why": ""
+ },
+ "chess-match": {
+  "a": "chess-match-B",
+  "b": "chess-match-s12",
+  "was": "chess-match-B",
+  "ok": true,
+  "why": ""
+ },
+ "old-house": {
+  "a": "old-house-s11",
+  "b": "old-house-A",
+  "was": "old-house-B",
+  "ok": false,
+  "why": "A cord runs out of the light switch, through a broken-looking wall outlet and down to the floor, which makes no sense."
+ },
+ "city-night": {
+  "a": "city-night-A",
+  "b": "city-night-B",
+  "was": "city-night-A",
+  "ok": true,
+  "why": ""
+ },
+ "winter-garden": {
+  "a": "winter-garden-A",
+  "b": "winter-garden-B",
+  "was": "winter-garden-A",
+  "ok": true,
+  "why": ""
+ },
+ "hill-house": {
+  "a": "hill-house-A",
+  "b": "hill-house-B",
+  "was": "hill-house-A",
+  "ok": true,
+  "why": ""
+ },
+ "hard-mountain": {
+  "a": "hard-mountain-B",
+  "b": "hard-mountain-s11",
+  "was": "hard-mountain-A",
+  "ok": false,
+  "why": "Only one of the climber's legs can be seen, and the tight rope just stops at his fist."
+ },
+ "old-piano": {
+  "a": "old-piano-A",
+  "b": null,
+  "was": "old-piano-A",
+  "ok": true,
+  "why": ""
+ },
+ "called-my-name": {
+  "a": "called-my-name-s22",
+  "b": "called-my-name-s11",
+  "was": "called-my-name-A",
+  "ok": false,
+  "why": "A seated girl in front has two sandaled feet, with two rows of toes, coming out of one pant leg."
+ },
+ "many-questions": {
+  "a": "many-questions-B-r12",
+  "b": "many-questions-B-r11",
+  "was": "many-questions-again",
+  "ok": false,
+  "why": "You asked for another try."
+ },
+ "slow-last-week": {
+  "a": "slow-last-week-A-r21",
+  "b": "slow-last-week-A-r12",
+  "was": "slow-last-week-again",
+  "ok": false,
+  "why": "You asked for another try."
+ },
+ "bad-haircut": {
+  "a": "bad-haircut-B",
+  "b": null,
+  "was": "bad-haircut-B",
+  "ok": true,
+  "why": ""
+ },
+ "lost-by-a-lot": {
+  "a": "lost-by-a-lot-s11",
+  "b": null,
+  "was": "lost-by-a-lot-B",
+  "ok": false,
+  "why": "The front player's near arm ends in a rounded stump with no hand, and the players cheering behind him wear the same dark uniform."
+ },
+ "night-market": {
+  "a": "night-market-s11",
+  "b": "night-market-s21",
+  "was": "night-market-B",
+  "ok": false,
+  "why": "One puppet's legs go through the shelf, the hanging puppet has three arms, and the staring puppets look creepy and could seem unkind to real peoples."
+ },
+ "snowy-town": {
+  "a": "snowy-town-A",
+  "b": null,
+  "was": "snowy-town-A",
+  "ok": true,
+  "why": ""
+ },
+ "detective": {
+  "a": "detective-A",
+  "b": "detective-B",
+  "was": "detective-A",
+  "ok": true,
+  "why": ""
+ },
+ "deep-ocean": {
+  "a": "deep-ocean-A",
+  "b": "deep-ocean-s22",
+  "was": "deep-ocean-A",
+  "ok": true,
+  "why": ""
+ },
+ "subway": {
+  "a": "subway-A",
+  "b": null,
+  "was": "subway-A",
+  "ok": true,
+  "why": ""
+ },
+ "blacksmith": {
+  "a": "blacksmith-B",
+  "b": null,
+  "was": "blacksmith-B",
+  "ok": true,
+  "why": ""
+ },
+ "packed-hallway": {
+  "a": "packed-hallway-B",
+  "b": null,
+  "was": "packed-hallway-B",
+  "ok": true,
+  "why": ""
+ },
+ "brave": {
+  "a": "brave-A",
+  "b": null,
+  "was": "brave-A",
+  "ok": true,
+  "why": ""
+ },
+ "hidden-anger": {
+  "a": "hidden-anger-s22",
+  "b": "hidden-anger-s21",
+  "was": "hidden-anger-A",
+  "ok": false,
+  "why": "Both fists at the front show only three fingers and a thumb."
+ },
+ "many-stars": {
+  "a": "many-stars-A",
+  "b": "many-stars-B",
+  "was": "many-stars-A",
+  "ok": true,
+  "why": ""
+ },
+ "love-reading": {
+  "a": "love-reading-s21",
+  "b": "love-reading-s12",
+  "was": "love-reading-A",
+  "ok": false,
+  "why": "The body is fine, but the big book stack in front has nonsense letters on every spine."
+ },
+ "helpful-brother": {
+  "a": "helpful-brother-s11",
+  "b": "helpful-brother-t21",
+  "was": "helpful-brother-B",
+  "ok": false,
+  "why": "Both boys have three shoes each."
+ },
+ "waterfall": {
+  "a": "waterfall-B",
+  "b": "waterfall-A",
+  "was": "waterfall-B",
+  "ok": true,
+  "why": ""
+ },
+ "homesick": {
+  "a": "homesick-A",
+  "b": "homesick-B",
+  "was": "homesick-A",
+  "ok": true,
+  "why": ""
+ },
+ "great-idea": {
+  "a": "great-idea-A",
+  "b": "great-idea-s21",
+  "was": "great-idea-A",
+  "ok": true,
+  "why": ""
+ },
+ "lost-forest": {
+  "a": "lost-forest-B",
+  "b": "lost-forest-A",
+  "was": "lost-forest-B",
+  "ok": true,
+  "why": ""
+ },
+ "animal-friend": {
+  "a": "animal-friend-A",
+  "b": null,
+  "was": "animal-friend-A",
+  "ok": true,
+  "why": ""
+ },
+ "grumpy-uncle": {
+  "a": "grumpy-uncle-A",
+  "b": null,
+  "was": "grumpy-uncle-A",
+  "ok": true,
+  "why": ""
+ },
+ "party-cleanup": {
+  "a": "party-cleanup-A",
+  "b": "party-cleanup-B",
+  "was": "party-cleanup-A",
+  "ok": true,
+  "why": ""
+ },
+ "long-way-home": {
+  "a": "long-way-home-s21",
+  "b": "long-way-home-B",
+  "was": "long-way-home-A",
+  "ok": false,
+  "why": "The middle boy's hand joins the other boy's hand as if they were one person, the end boy's near arm is missing, and one leg is missing."
+ },
+ "small-player": {
+  "a": "small-player-B",
+  "b": null,
+  "was": "small-player-B",
+  "ok": true,
+  "why": ""
+ },
+ "monster-friend": {
+  "a": "monster-friend-B",
+  "b": "monster-friend-s22",
+  "was": "monster-friend-B",
+  "ok": true,
+  "why": ""
+ },
+ "secret-door": {
+  "a": "secret-door-s11",
+  "b": null,
+  "was": "secret-door-B",
+  "ok": false,
+  "why": "There is no girl and no hidden door: it shows a sunny window between the shelves with a strange burst of light."
+ },
+ "never-grow-up": {
+  "a": "never-grow-up-A",
+  "b": "never-grow-up-s12",
+  "was": "never-grow-up-A",
+  "ok": true,
+  "why": ""
+ },
+ "day01": {
+  "a": "day01B",
+  "b": null,
+  "was": "day01B",
+  "ok": true,
+  "why": ""
+ },
+ "day02": {
+  "a": "day02B",
+  "b": null,
+  "was": "day02B",
+  "ok": true,
+  "why": ""
+ },
+ "day03": {
+  "a": "day03A",
+  "b": null,
+  "was": "day03A",
+  "ok": true,
+  "why": ""
+ },
+ "day04": {
+  "a": "day04-s11",
+  "b": "day04-s21",
+  "was": "day04A",
+  "ok": false,
+  "why": "Many toys on the shelves are melted lumps (one is a headless pile of blobs) and the wall picture is garbled nonsense letters."
+ },
+ "day05": {
+  "a": "day05B",
+  "b": null,
+  "was": "day05B",
+  "ok": true,
+  "why": ""
+ },
+ "day06": {
+  "a": "day06A",
+  "b": null,
+  "was": "day06A",
+  "ok": true,
+  "why": ""
+ },
+ "day07": {
+  "a": "day07A",
+  "b": null,
+  "was": "day07A",
+  "ok": true,
+  "why": ""
+ },
+ "day08": {
+  "a": "day08-s21",
+  "b": "day08-s22",
+  "was": "day08rB",
+  "ok": false,
+  "why": "An extra flat hand lies under her arm with its fingers pointing the wrong way, and her pencil is upside down."
+ },
+ "day09": {
+  "a": "day09A",
+  "b": null,
+  "was": "day09A",
+  "ok": true,
+  "why": ""
+ },
+ "day11": {
+  "a": "day11-s21",
+  "b": "day11-s11",
+  "was": "day11B",
+  "ok": false,
+  "why": "A flame is burning on the metal clasp on top of the open chest lid, where no candle could be."
+ },
+ "day13": {
+  "a": "day13sA",
+  "b": null,
+  "was": "day13sA",
+  "ok": true,
+  "why": ""
+ },
+ "day14": {
+  "a": "day14A",
+  "b": null,
+  "was": "day14A",
+  "ok": true,
+  "why": ""
+ },
+ "day17": {
+  "a": "day17B",
+  "b": null,
+  "was": "day17B",
+  "ok": true,
+  "why": ""
+ },
+ "day20": {
+  "a": "day20B",
+  "b": null,
+  "was": "day20B",
+  "ok": true,
+  "why": ""
+ },
+ "day22": {
+  "a": "day22rA",
+  "b": null,
+  "was": "day22rA",
+  "ok": true,
+  "why": ""
+ },
+ "day23": {
+  "a": "day23A",
+  "b": null,
+  "was": "day23A",
+  "ok": true,
+  "why": ""
+ },
+ "day24": {
+  "a": "d24-X-r12",
+  "b": "d24-X-r32",
+  "was": "x",
+  "ok": false,
+  "why": "You asked for another try."
+ },
+ "day25": {
+  "a": "day25B",
+  "b": null,
+  "was": "day25B",
+  "ok": true,
+  "why": ""
+ },
+ "day26": {
+  "a": "day26B",
+  "b": null,
+  "was": "day26B",
+  "ok": true,
+  "why": ""
+ },
+ "day28": {
+  "a": "day28rA",
+  "b": null,
+  "was": "day28rA",
+  "ok": true,
+  "why": ""
+ },
+ "day29": {
+  "a": "day29A",
+  "b": null,
+  "was": "day29A",
+  "ok": true,
+  "why": ""
+ },
+ "day30": {
+  "a": "day30-s11",
+  "b": "day30-s22",
+  "was": "day30A",
+  "ok": false,
+  "why": "The guitar's bridge is bent and lopsided, and its case is a jumble of parts stuck to a second case with a ball in it."
+ },
+ "day31": {
+  "a": "day31-s11",
+  "b": "day31-s12",
+  "was": "day31A",
+  "ok": false,
+  "why": "There are no traps, only a mouse and cheese, so it does not show the sentence; the tail is also far too thick."
+ },
+ "day32": {
+  "a": "day32B",
+  "b": null,
+  "was": "day32B",
+  "ok": true,
+  "why": ""
+ },
+ "day33": {
+  "a": "day33A",
+  "b": null,
+  "was": "day33A",
+  "ok": true,
+  "why": ""
+ },
+ "day34": {
+  "a": "day34-t13",
+  "b": "day34-t44",
+  "was": "day34B",
+  "ok": false,
+  "why": "A third matching shoe sticks out behind the boy, as if he has three feet."
+ },
+ "day35": {
+  "a": "day35-t14",
+  "b": "day35-s22",
+  "was": "day35A",
+  "ok": false,
+  "why": "The mouse stands on a strange object that is neither a slipper nor a rug, has a yellow lump behind its nose, and no mom is shown."
+ },
+ "dayW1": {
+  "a": "dayW1A",
+  "b": null,
+  "was": "dayW1A",
+  "ok": true,
+  "why": ""
+ },
+ "dayW2": {
+  "a": "dayW2A",
+  "b": null,
+  "was": "dayW2A",
+  "ok": true,
+  "why": ""
+ },
+ "dayW3": {
+  "a": "dayW3-s22",
+  "b": "dayW3-s12",
+  "was": "dayW3A",
+  "ok": false,
+  "why": "Only the bed is unmade; the rest of the room is neat and bare, so it does not show a messy bedroom."
+ },
+ "dayW4": {
+  "a": "dayW4-s12",
+  "b": "dayW4-s11",
+  "was": "dayW4A",
+  "ok": false,
+  "why": "The round lamp on the right hangs from broken loose wires joined to nothing, and the left lamp has an odd ball at the bottom."
+ }
+}
