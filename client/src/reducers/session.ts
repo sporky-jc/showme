@@ -22,7 +22,8 @@ const session = (state: Session = { checked: false, featuresAnswered: false }, a
     case "SESSION_CHECKED":
       return { ...state, checked: true };
     case "FETCH_FEATURES":
-      return { ...state, featuresKnown: true };
+      // (Not for a page that isn't ours, like a Wi-Fi sign-in page's)
+      return typeof action.payload?.classCodes === "boolean" ? { ...state, featuresKnown: true } : state;
     case "FEATURES_ANSWERED":
       return { ...state, featuresAnswered: true };
     case "LET_IN":

@@ -1576,6 +1576,15 @@ describe("an address no page has", () => {
     expect(screen.getByText(/what Show ME keeps about students/)).toBeInTheDocument();
   });
 
+  it("shows neither Privacy page's words when the features can't be asked", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    renderAt("/privacy", () => "offline");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't load this page.");
+    expect(where()).toHaveTextContent(/^\/privacy$/);
+    expect(screen.queryByText(/what Show ME keeps/)).not.toBeInTheDocument();
+  });
+
   it("goes home when the features can't be asked", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     renderAt("/MyKids", () => "offline");

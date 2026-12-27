@@ -217,14 +217,23 @@ describe("Privacy before the site knows whether family sign-up is on", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     let outcome: Outcome = "offline";
-    const { container } = renderUnknown(true, () => outcome);
+    const respond = vi.fn(() => outcome);
+    const { container } = renderUnknown(true, respond);
     const user = userEvent.setup();
     expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load this page.");
     expect(container).not.toHaveTextContent("Google gives us");
 
     // Still offline: it says so again
     await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    // An answer that isn't ours (a Wi-Fi sign-in page) says nothing either
+    outcome = { status: 200, data: "<html></html>" };
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(respond).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(container).not.toHaveTextContent("Google gives us");
 
     outcome = { status: 200, data: { senseHighlights: false, senseCoach: false, classCodes: true } };
     await user.click(screen.getByRole("button", { name: "Try again" }));

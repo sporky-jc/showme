@@ -127,7 +127,7 @@ export const googleParts = (sensePicks: React.ReactNode) => [
           are sent, or when the student presses Log out in that tab. If the hour runs out first, they stay until
           someone else signs in there. Closing the tab clears them too, unless the browser opens it again.
         </li>
-        <li>Who is signed in, until Log out: their first name and the first letter of their last name.</li>
+        <li>Who is signed in, until Log out: their first name, the first letter of their last name, and their account id.</li>
         <li>
           When someone signs in, a mark in that tab with their account id, never a name. It lets a student do a quick
           reload without being asked who they are again. It goes when they log out or close the tab.
@@ -149,8 +149,8 @@ export const googleParts = (sensePicks: React.ReactNode) => [
           sentences leave the Gallery.
         </li>
         <li>
-          One thing is kept: any sentence still waiting to be checked when the account is deleted. It stays with no
-          name on it until it is decided, then it is deleted.
+          One thing is kept: any sentence still waiting to be checked when the account is deleted, and sometimes
+          earlier words of it. They stay with no name on them until the sentence is decided, then they are deleted.
         </li>
         <li>
           What is deleted here stays in the nightly copies, usually for up to 9 days, or longer while we fix a problem.

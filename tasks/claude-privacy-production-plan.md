@@ -69,6 +69,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A | 5 / 5 / 2 | All five taken: a failed answer no longer shows the wrong words; what is kept after a delete is said in full; writing to us asks for the account's email; helpers can see decided sentences, not only new ones; the GitHub line says only what is true of production. Nits taken: tests to change, an address always, the title's focus, final words written out. Older: the person who runs Show ME can see emails (said now, on this version); teachers' accounts (left) |
+| 2 | A (fixes), C (medium) and accessibility | 0 / 4 / 2 | All four nits taken: only a real answer counts, Try again looks busy, stronger tests. Older, said now on this version: the browser also keeps the account id, and earlier words of a kept sentence can stay. (The family version has the same two gaps: left, its words don't change here) |
 
 ## The owner's OKs
 
