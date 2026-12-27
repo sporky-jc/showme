@@ -7,18 +7,22 @@ import type { AppAction } from "./types";
 // `featuresAnswered`: which features are on (or that it couldn't be asked).
 // Until then a page only a feature adds can't be told from an address no
 // page has (see NavbarComp.tsx).
+// `featuresKnown`: the server really said which are on, for a page whose
+// words depend on it (pages/Privacy.tsx).
 // `letIn`: the student this page shows, having asked "Are you ...?" or
 // seen they only just signed in (gate.ts). Anyone else signed in as a
 // student is asked first (components/AreYou.tsx).
 // `round`: goes up each time the page asks again (back from the browser's
 // back/forward cache), so an answer to a request sent before then is ignored.
 // Never saved in the browser (see persistConfig.ts): every visit asks again.
-type Session = { checked: boolean; featuresAnswered: boolean; letIn?: string; round?: number };
+type Session = { checked: boolean; featuresAnswered: boolean; featuresKnown?: boolean; letIn?: string; round?: number };
 
 const session = (state: Session = { checked: false, featuresAnswered: false }, action: AppAction): Session => {
   switch (action.type) {
     case "SESSION_CHECKED":
       return { ...state, checked: true };
+    case "FETCH_FEATURES":
+      return { ...state, featuresKnown: true };
     case "FEATURES_ANSWERED":
       return { ...state, featuresAnswered: true };
     case "LET_IN":
