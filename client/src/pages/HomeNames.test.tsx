@@ -20,7 +20,8 @@ const open = ({
   respond,
   user = {},
   classCodes = true,
-}: { known?: Known[]; respond?: Answers; user?: object; classCodes?: boolean } = {}) => {
+  checked = true,
+}: { known?: Known[]; respond?: Answers; user?: object; classCodes?: boolean; checked?: boolean } = {}) => {
   const requests: InternalAxiosRequestConfig[] = [];
   let inside: Known | undefined;
   const view = renderWithApp(<NavbarComp />, {
@@ -28,7 +29,7 @@ const open = ({
     state: {
       user,
       features: { senseHighlights: false, senseCoach: false, classCodes },
-      session: { checked: true, featuresAnswered: true },
+      session: { checked, featuresAnswered: true },
     },
     respond: (config) => {
       requests.push(config);
@@ -96,6 +97,16 @@ describe("which devices ask", () => {
     const grownUp = open({ user: { id: "g1", firstName: "Pat", role: "grownUp", isAdmin: false } });
     expect((await screen.findAllByRole("link", { name: "My kids" })).length).toBeGreaterThan(0);
     expect(grownUp.sent("/auth/device")).toEqual([]);
+  });
+
+  it("waits for the login check: its late \"nobody\" would sign out a kid who had just got in", async () => {
+    const { sent, store } = open({ checked: false });
+    await screen.findByRole("button", { name: "Let's write" });
+    await act(async () => {});
+    expect(sent("/auth/device")).toEqual([]);
+    act(() => void store.dispatch({ type: "SESSION_CHECKED" }));
+
+    expect(await heading("Welcome back, Brave Otter!")).toBeInTheDocument();
   });
 
   it("the mark never says who", async () => {
@@ -218,6 +229,42 @@ describe("coming back to the page", () => {
     expect(screen.queryByText("Brave Otter")).not.toBeInTheDocument();
   });
 
+  it("another tab found nobody and took the mark off: the name goes, with nothing asked", async () => {
+    const { sent } = open();
+    await heading("Welcome back, Brave Otter!");
+    screen.getByRole("button", { name: "Start writing" }).focus();
+    markDevice(false);
+    await back();
+
+    expect(screen.queryByText("Brave Otter")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Let's write" })).toHaveFocus();
+    expect(sent("/auth/device")).toHaveLength(1);
+  });
+
+  it("the pop-up found nobody: the name behind it goes too", async () => {
+    let known = [OTTER];
+    open({ respond: (config) => (config.url === "/auth/device" ? { status: 200, data: { kids: known } } : undefined) });
+    await heading("Welcome back, Brave Otter!");
+    known = [];
+    press("Someone else");
+    fireEvent.click(await screen.findByRole("button", { name: "I'm a kid" }));
+    await waitFor(() => expect(deviceKnowsAKid()).toBe(false));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(screen.queryByText("Brave Otter")).not.toBeInTheDocument());
+  });
+
+  it("another kid in the one place: the keyboard goes to the heading that names them", async () => {
+    let known: Known[] = [OTTER, { ...FOX, paused: true }];
+    open({ respond: (config) => (config.url === "/auth/device" ? { status: 200, data: { kids: known } } : undefined) });
+    await heading("Welcome back, Brave Otter!");
+    screen.getByRole("button", { name: "Start writing" }).focus();
+    known = [{ ...OTTER, paused: true }, FOX];
+    await back();
+
+    expect(await heading("Welcome back, Sunny Fox!")).toHaveFocus();
+  });
+
   it("the pop-up closing asks again", async () => {
     const { sent } = open();
     await heading("Welcome back, Brave Otter!");
@@ -259,6 +306,21 @@ describe("the greeting", () => {
     fireEvent.click(screen.getAllByRole("link", { name: "Home" })[0]);
 
     expect(await heading("Hi Brave Otter!", 1)).not.toHaveFocus();
+  });
+
+  it("comes after Try again too, when the page couldn't load", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let down = true;
+    open({ respond: (config) => (config.url === "/MyPage" && down ? 500 : undefined) });
+    await heading("Welcome back, Brave Otter!");
+    press("Start writing");
+    const again = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.getByText(/We couldn't load your next sentence/)).toHaveFocus();
+    down = false;
+    again.focus();
+    fireEvent.click(again);
+
+    await waitFor(async () => expect(await heading("Hi Brave Otter!", 1)).toHaveFocus());
   });
 
   it("comes after the secret words typed with the keyboard too", async () => {

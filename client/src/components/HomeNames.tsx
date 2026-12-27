@@ -23,8 +23,6 @@ function HomeNames() {
   const [known, setKnown] = useState<Known[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // The first answer hasn't come: a phone keeps room for the names
-  const [asking, setAsking] = useState(deviceKnowsAKid);
   const box = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -37,19 +35,19 @@ function HomeNames() {
   const pressed = useRef(false);
   const ask = useCallback(async () => {
     if (pressed.current) return;
-    if (!deviceKnowsAKid()) return setAsking(false);
     const mine = ++latest.current;
-    const kids = await fetchDeviceKids().then(
-      ({ data }) => (Array.isArray(data?.kids) ? data.kids : null),
-      () => null
-    );
-    if (latest.current !== mine) return;
+    // No mark: nobody is known (another tab, or the pop-up, found that out)
+    const kids = !deviceKnowsAKid()
+      ? []
+      : await fetchDeviceKids().then(
+          ({ data }) => (Array.isArray(data?.kids) ? data.kids : null),
+          () => null
+        );
+    // (No answer: the names stay, and the server decides on a press)
+    if (latest.current !== mine || !kids) return;
     // The button with the keyboard can go: it goes to what is left
     const had = box.current?.contains(document.activeElement);
-    flushSync(() => {
-      setAsking(false);
-      if (kids) setKnown(kids);
-    });
+    flushSync(() => setKnown((old) => (old.length || kids.length ? kids : old)));
     if (had && !box.current?.contains(document.activeElement)) (heading.current ?? opener.current)?.focus();
   }, []);
 
@@ -123,13 +121,15 @@ function HomeNames() {
 
   return (
     <>
-      <div key="names" ref={box} className="paper-welcome__names" data-asking={asking || undefined}>
+      <div key="names" ref={box} className="paper-welcome__names">
         {live.length === 1 ? (
           <>
             <h2 ref={heading} id="welcome-who" tabIndex={-1}>
               Welcome back, <span translate="no">{live[0].name}</span>!
             </h2>
+            {/* (Another kid's is another button: the keyboard doesn't stay on it) */}
             <button
+              key={live[0].id}
               type="button"
               className="paper-btn paper-btn--action paper-welcome__signin"
               aria-disabled={busy || undefined}

@@ -536,7 +536,8 @@ function NavbarComp() {
   const handleHideLoginModal = useCallback(() => {
     setShowLoginModal(false);
     if (atStart) navigate("/", { replace: true });
-    // A kid who got in on another page stays there: no greeting later
+    // A kid who got in on another page (Write) isn't greeted later. (From the
+    // Gallery they go home, where the account button has the keyboard.)
     if (!atHome) dispatch({ type: "JUST_IN", payload: undefined });
   }, [atStart, atHome, navigate, dispatch]);
 

@@ -48,7 +48,8 @@ function Today() {
   useEffect(() => {
     if (!justIn || loaded === "loading") return;
     if (document.activeElement === document.body) heading.current?.focus();
-    dispatch({ type: "JUST_IN", payload: undefined });
+    // (After "Try again", the greeting is still to come)
+    if (loaded === "ready") dispatch({ type: "JUST_IN", payload: undefined });
   }, [justIn, loaded, dispatch]);
 
   if (loaded === "loading") return <PageLoading />;

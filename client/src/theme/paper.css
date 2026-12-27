@@ -1066,16 +1066,6 @@ summary,
   width: 0;
 }
 
-/* On a phone, room for a heading and a button while the names are asked for,
-   so the example under them doesn't jump when they come */
-@media (max-width: 767.98px) {
-  .paper-welcome__names[data-asking] {
-    position: static;
-    width: 100%;
-    min-height: 120px;
-  }
-}
-
 .paper-welcome__names [role="status"]:empty {
   position: absolute;
 }
