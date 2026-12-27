@@ -39,6 +39,24 @@ const classSchema = new mongoose.Schema({
       { _id: false }
     ),
   },
+  // The start codes that may still work (utils/startCode.ts): for each, a
+  // scrambled copy, when it stops, whether the device keeps the kids
+  // ("ours") or not ("once"), and the kids it is for. A kid is in one at
+  // most. Using one takes it off.
+  startCodes: {
+    type: [
+      new mongoose.Schema(
+        {
+          hash: { type: String, required: true },
+          until: { type: Date, required: true },
+          kind: { type: String, enum: ["once", "ours"], required: true },
+          kidIds: { type: [String], required: true },
+        },
+        { _id: false }
+      ),
+    ],
+    default: undefined,
+  },
   // The last number died from wrong tries: My kids says so, until "New
   // code" or the next number
   numberDied: { type: Boolean, default: false },
@@ -67,6 +85,8 @@ const classSchema = new mongoose.Schema({
 });
 
 classSchema.index({ owner: 1 });
+// A start code finds its family by itself
+classSchema.index({ "startCodes.hash": 1 });
 // One main family for each grown-up, even when two requests make it at once
 classSchema.index({ owner: 1 }, { name: "one_main_family", unique: true, partialFilterExpression: { main: true } });
 
@@ -81,5 +101,8 @@ export const MAX_KIDS_OWNER = 40;
 // (right or wrong) before it is dead
 export const NUMBER_MINUTES = 30;
 export const NUMBER_TRIES = 5;
+
+// How long a start code works
+export const START_CODE_MINUTES = 30;
 
 export default Class;

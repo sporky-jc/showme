@@ -246,6 +246,10 @@ export const NumberRequestBody = z
   .refine((body) => new Set(body.kidIds).size === body.kidIds.length, { error: "Each kid once" })
   .refine((body) => body.kind === "ours" || body.kidIds.length === 1, { error: "Just this once is for one kid" });
 
+// POST /Family/:id/start: a start code for a kid, or for brothers and
+// sisters who share a device. "once" and "ours" as for a number, above.
+export const StartRequestBody = NumberRequestBody;
+
 // POST /auth/number: the number a kid typed, and the family's code, which
 // is left out on a device that knows kids of only one family. Spaces and
 // dashes in the number don't matter.
@@ -673,6 +677,12 @@ export const NumberAnswer = z.object({ number: z.string(), until: z.iso.datetime
 // POST /auth/number for "This is our device" with more than one kid: the
 // device knows them now, and each taps their name on "Who's writing?"
 export const NumberWhoIsWriting = z.object({ whoIsWriting: z.literal(true) });
+// POST /Family/:id/start: the code, sent only this once, and when it stops
+// working
+export const StartCodeAnswer = z.object({ code: z.string(), until: z.iso.datetime() });
+// POST /auth/start/look: who a start code is for, and whether the device
+// will remember them. Nobody is signed in, and the code still works.
+export const StartLook = z.object({ kids: z.array(FamilyKid).min(1), remembers: z.boolean() });
 export const Families = z.array(Family);
 // POST /auth/class: a family's kids' picked names, sent only for a right
 // code, so a kid can tap theirs. Nothing else about the family.
@@ -792,6 +802,9 @@ export type FamilyRoster = z.infer<typeof FamilyRoster>;
 export type TapBody = z.input<typeof TapBody>;
 export type DeviceKids = z.infer<typeof DeviceKids>;
 export type NumberRequestBody = z.input<typeof NumberRequestBody>;
+export type StartRequestBody = z.input<typeof StartRequestBody>;
+export type StartCodeAnswer = z.infer<typeof StartCodeAnswer>;
+export type StartLook = z.infer<typeof StartLook>;
 export type NumberBody = z.input<typeof NumberBody>;
 export type NumberAnswer = z.infer<typeof NumberAnswer>;
 export type NumberWhoIsWriting = z.infer<typeof NumberWhoIsWriting>;

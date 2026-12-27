@@ -154,10 +154,10 @@ Each on a phone and a computer. They differ in what the parent sees after
 | No account without the yes, the birth-year question and the person check | those cases in `grownUpSignUp.test.ts`, `signUpCheck.test.ts`, `Login.test.tsx`, unedited. Other cases change only where they name "I have my badge" or "I have a number" (such as `grownUpSignUp.test.ts:46`); each is listed in its pull request | |
 | Opening a link never signs anyone out or in by itself, and a switch always names both people | new tests: a kid, a grown-up and nobody signed in | |
 | A code never remembers more than the screen beside it says | new tests: each change ends the old code | |
-| Brothers and sisters can be set up on one device in one go | new tests | |
+| Brothers and sisters can be set up on one device in one go | new tests | PR 1: the server, yes. |
 | A badge still gets a kid in, with the waits on wrong words | `kidLogin.test.ts` | |
-| A start code works once, for its kids only, for 30 minutes; never for a paused family or a kid being removed | new tests, including two uses at once | |
-| "New secret", "New code", "Sign out on every device", pausing and removing end a live start code | new tests | |
+| A start code works once, for its kids only, for 30 minutes; never for a paused family or a kid being removed | new tests, including two uses at once | PR 1: yes, `startCode.test.ts`. |
+| "New secret", "New code", "Sign out on every device", pausing and removing end a live start code | new tests | PR 1: yes. Each rule was broken on purpose and a test failed. |
 | A device a parent set up lasts a year; one a kid said yes to, 30 days; "don't remember" leaves nothing | `kidLogin.test.ts` and new tests | |
 | A private notebook still asks for the secret words | tests | |
 | No answer or log holds a stored code; no page sends a code to another site | `privacy.test.ts`, a new test | |
@@ -208,4 +208,4 @@ touches `backend/controllers` or `backend/config`.
 
 - The idea, and three designs: "I like the new sign-in and sign up idea",
   Dec 26 PT.
-- Which design:
+- Which design: "Build design B", Dec 26 PT.

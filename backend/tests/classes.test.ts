@@ -396,12 +396,14 @@ describe("the test parent (staging only)", () => {
     const { _id, kids } = (await addKid(parent)).body;
     expect((await as(parent).post(`/Family/${_id}/number`, { kind: "once", kidIds: [kids[0].id] })).status).toBe(201);
     await Class.updateOne({ _id }, { $set: { numberDied: true } });
+    expect((await as(parent).post(`/Family/${_id}/start`, { kind: "ours", kidIds: [kids[0].id] })).status).toBe(201);
 
     expect((await signIn(true)).status).toBe(200);
 
     expect((await as(parent).get("/Family")).body[0].number).toEqual({ live: false, died: false });
     const stored = await Class.findById(_id).lean();
     expect(stored?.number).toBeUndefined();
+    expect(stored?.startCodes ?? []).toEqual([]);
   });
 });
 
