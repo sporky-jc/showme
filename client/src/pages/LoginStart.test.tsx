@@ -104,6 +104,19 @@ describe("a scanned start code", () => {
     expect(screen.queryByText("Is this your family's computer or tablet?")).not.toBeInTheDocument();
   });
 
+  // The keyboard is on "Type your code" while the code is looked up: a
+  // heading that only changed its words would not be read out
+  it("moves the keyboard to the new heading, so it is read out", async () => {
+    const heard: string[] = [];
+    const listen = (event: FocusEvent) => heard.push((event.target as Element).textContent ?? "");
+    document.addEventListener("focusin", listen);
+    open();
+    await title("Hi, Brave Otter!");
+    document.removeEventListener("focusin", listen);
+
+    expect(heard.slice(-2)).toEqual(["Type your code", "Hi, Brave Otter!"]);
+  });
+
   it("is never in an address the page asks for", async () => {
     const { requests } = open();
     await title("Hi, Brave Otter!");
@@ -274,6 +287,76 @@ describe("someone is here already", () => {
   });
 });
 
+// Once "Switch" is pressed the server may already have switched: the other
+// button can't promise anything any more
+describe("while the code is being used", () => {
+  const fox = { id: "kid-2", firstName: "Sunny Fox", role: "kid", isAdmin: false };
+  const held = () => {
+    let answer: (o: Outcome) => void = () => {};
+    const later = new Promise<Outcome>((done) => (answer = done));
+    return { later: later as unknown as Outcome, answer: (o: Outcome) => answer(o) };
+  };
+
+  it("Stay does nothing, and the screen says the same until they are in", async () => {
+    const use = held();
+    const who = held();
+    let used = false;
+    const { store } = open({
+      user: fox,
+      respond: (config) => (config.url === "/auth/start" ? ((used = true), use.later) : used && config.url === "/Login" ? who.later : undefined),
+    });
+    await title("Switch to Brave Otter?");
+    await press("Switch to Brave Otter");
+    await press("Stay as Sunny Fox");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    use.answer({ status: 200, data: {} });
+    await waitFor(() => expect(store.getState().user).toEqual({}));
+    expect(await title("Switch to Brave Otter?")).toBeInTheDocument();
+    who.answer({ status: 200, data: { id: "kid-1", firstName: "Brave Otter", role: "kid", isAdmin: false, loginAge: 1 } });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(store.getState().user.id).toBe("kid-1");
+  });
+
+  it("\"That's not me\" does nothing", async () => {
+    const use = held();
+    open({ respond: (config) => (config.url === "/auth/start" ? use.later : undefined) });
+    await title("Hi, Brave Otter!");
+    await press("Start writing");
+    await press("That's not me");
+
+    expect(screen.getByRole("heading", { level: 2, name: "Hi, Brave Otter!" })).toBeInTheDocument();
+    use.answer("offline");
+    await screen.findByRole("alert");
+    await press("That's not me");
+    await title("Type your code");
+  });
+
+  it("the box can't change while it is looked up, and a late answer moves nobody", async () => {
+    const look = held();
+    open({ respond: (config) => (config.url === "/auth/start/look" ? look.later : undefined) });
+    await title("Type your code");
+    await waitFor(() => expect(box()).toHaveAttribute("readonly"));
+    await press("Back");
+    look.answer({ status: 200, data: { kids: [OTTER], remembers: true } });
+    await new Promise((later) => setTimeout(later, 50));
+
+    expect(screen.queryByRole("heading", { name: "Hi, Brave Otter!" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I'm a kid" })).toBeInTheDocument();
+  });
+
+  it("a kid's own code never signs them out on the way", async () => {
+    const { store } = open({ user: { id: "kid-1", firstName: "Brave Otter", role: "kid", isAdmin: false } });
+    const seen: unknown[] = [];
+    store.subscribe(() => seen.push(store.getState().user.id));
+    await title("Hi, Brave Otter!");
+    await press("Start writing");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(new Set(seen)).toEqual(new Set(["kid-1"]));
+  });
+});
+
 describe("a code for brothers and sisters", () => {
   it("names them all, then asks who's writing, with nobody signed in", async () => {
     const { store } = open({ kids: [OTTER, FOX], user: { id: "kid-9", firstName: "Quiet Owl", role: "kid", isAdmin: false } });
@@ -312,6 +395,16 @@ describe("the one box", () => {
     expect(screen.getByRole("button", { name: "I have a number" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "I use Google" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "I have my badge" })).not.toBeInTheDocument();
+  });
+
+  it("empty: says so, with the keyboard on the box", async () => {
+    const { sent } = open({ route: "/" });
+    await toBox();
+    await press("Next");
+
+    expect(box()).toHaveFocus();
+    expect(box()).toHaveAccessibleDescription("Type your code first.");
+    expect(sent("/auth/start/look")).toEqual([]);
   });
 
   it("takes a start code, lowercase and with a space", async () => {

@@ -458,7 +458,7 @@ function WaysIn({
   onToken,
   onKid,
   onKidWaiting,
-  onSwitched,
+  onSwitching,
   onTitle,
   onHide,
 }: {
@@ -474,8 +474,9 @@ function WaysIn({
   // A kid is signed in, and the pop-up is still asking them something:
   // closing it now must still finish the sign-in
   onKidWaiting: () => void;
-  // A start code worked: whoever was signed in here isn't any more
-  onSwitched: () => void;
+  // A start code is letting someone else in here ("asked"). It worked
+  // ("done": whoever was signed in isn't any more), or it didn't ("failed").
+  onSwitching: (how: "asked" | "done" | "failed") => void;
   // The step's own heading, if it has one: it then takes the keyboard
   onTitle: (title: Title | null) => void;
   onHide?: () => void;
@@ -510,8 +511,13 @@ function WaysIn({
   // A kid's way in: a start code, or the code on their badge, the family's
   // picked names, the name they tapped, and their secret words
   const [code, setCode] = useState(scanned);
-  // The kids the start code is for
-  const [comers, setComers] = useState<StartLook["kids"]>([]);
+  // The start code that was looked up, and the kids it is for: the code that
+  // is used is always the one whose names are on the screen
+  const [found, setFound] = useState<{ code: string; kids: StartLook["kids"] }>({ code: "", kids: [] });
+  const comers = found.kids;
+  // Who was here when "Start writing" or "Switch" was pressed: the screen
+  // keeps saying so until the pop-up closes
+  const [pressed, setPressed] = useState<{ here: ReturnType<typeof whoIsHere> } | null>(null);
   const user = useSelector((state: RootState) => state.user);
   const checked = useSelector((state: RootState) => state.session.checked);
   const [kids, setKids] = useState<FamilyKid[]>([]);
@@ -538,11 +544,26 @@ function WaysIn({
 
   // The one box: a start code goes to "Hi, Brave Otter!", a badge's code to
   // the family's names
+  const looks = useRef(0);
+  const codeBox = useRef<HTMLInputElement>(null);
+  useEffect(
+    () => () => {
+      looks.current += 1;
+    },
+    [step]
+  );
   const lookUp = async () => {
     if (busy) return;
-    if (!code.trim()) return setSlipProblem("Type your code first.");
+    if (!code.trim()) {
+      setSlipProblem("Type your code first.");
+      // The line is tied to the box, so this reads it, every time
+      return codeBox.current?.focus();
+    }
     setBusy(true);
     setSlipProblem(null);
+    // An answer that comes once the kid has gone to another step is dropped
+    const mine = (looks.current += 1);
+    const late = () => mine !== looks.current;
     const notOne = (error: unknown) => {
       if (![401, 404].includes(statusOf(error) ?? 0)) throw error;
       return null;
@@ -552,18 +573,21 @@ function WaysIn({
       if (start) {
         // Who the device knows now: a switch always names both
         const { data } = await fetchDeviceKids();
+        if (late()) return setBusy(false);
         setKnown(Array.isArray(data?.kids) ? data.kids : []);
-        setComers(start.data.kids);
+        setFound({ code, kids: start.data.kids });
+        setPressed(null);
         setStep("hi");
       } else {
         const family = await findFamily(code).catch(notOne);
+        if (late()) return setBusy(false);
         if (family) {
           setKids(family.data.kids);
           setStep("slipName");
         } else setSlipProblem(NO_SUCH_CODE);
       }
     } catch (error) {
-      refuse(error);
+      if (!late()) refuse(error);
     }
     setBusy(false);
   };
@@ -600,14 +624,20 @@ function WaysIn({
     if (busy) return;
     setBusy(true);
     setSlipProblem(null);
+    setPressed({ here });
+    // (Not for whoever is here already: nothing of theirs has to go)
+    const switching = !!user.id && !(comers.length === 1 && comers[0].id === user.id);
+    if (switching) onSwitching("asked");
     try {
-      const { data } = await startWithCode(code);
-      onSwitched();
+      const { data } = await startWithCode(found.code);
+      if (switching) onSwitching("done");
       if (severalKids(data)) return await askWhoIsWriting();
       await onKid();
     } catch (error) {
       // Used or run out since: back to the box, with the code still in it
       if (statusOf(error) === 401) setStep("slipCode");
+      if (switching) onSwitching("failed");
+      setPressed(null);
       refuse(error);
       setBusy(false);
     }
@@ -735,7 +765,7 @@ function WaysIn({
   // The step's own heading, told to the pop-up before the page is painted,
   // so the old heading never flashes
   const names = listed(comers.map((each) => each.name));
-  const here = whoIsHere(user, known, comers);
+  const here = pressed ? pressed.here : whoIsHere(user, known, comers);
   let title: Title | null = null;
   if (step === "signUp" && checkKey) title = { words: "Sign up your kids", about: "signin-read-first" };
   else if (step === "slipCode") title = { words: "Type your code", about: "signin-code-what" };
@@ -804,6 +834,7 @@ function WaysIn({
         <p id="signin-code-what">It is from your grown-up, or on your badge.</p>
         <label htmlFor="signin-code">Code</label>
         <input
+          ref={codeBox}
           id="signin-code"
           name="code"
           className="paper-signin__year paper-signin__code"
@@ -813,6 +844,7 @@ function WaysIn({
           spellCheck={false}
           maxLength={40}
           value={code}
+          readOnly={busy}
           aria-invalid={slipWrong}
           aria-describedby={slipProblem ? "signin-slip-help" : undefined}
           onChange={(event) => {
@@ -858,7 +890,7 @@ function WaysIn({
             <button type="button" className="paper-btn paper-signin__alike" aria-disabled={busy || undefined} onClick={useStartCode}>
               Switch to {names}
             </button>
-            <button type="button" className="paper-btn paper-signin__alike" onClick={onHide}>
+            <button type="button" className="paper-btn paper-signin__alike" aria-disabled={busy || undefined} onClick={() => !busy && onHide?.()}>
               {here.stay}
             </button>
           </>
@@ -870,7 +902,9 @@ function WaysIn({
             <button
               type="button"
               className="paper-signin__later"
+              aria-disabled={busy || undefined}
               onClick={() => {
+                if (busy) return;
                 setCode("");
                 toStep("slipCode");
               }}
@@ -1294,17 +1328,20 @@ function WaysIn({
 }
 
 // `start`: "slip" opens it on a kid's first step (Write's way back in).
-// `code`: a scanned start code.
+// `code`: a scanned start code. `onSwitching`: a start code is about to sign
+// out whoever is here, so it is no surprise (or it didn't work after all).
 function Login({
   show,
   start,
   code = "",
+  onSwitching,
   forgetId,
   onHide,
 }: {
   show: boolean;
   start?: LoginStart;
   code?: string;
+  onSwitching?: (now: boolean) => void;
   forgetId?: string;
   onHide?: () => void;
 }) {
@@ -1524,10 +1561,14 @@ function Login({
         </button>
         {/* The keyboard starts here, and Tab goes straight to Google's button: so
             the line between them is read with this */}
+        {/* A new heading for each step (`key`): the keyboard is often on the old
+            one already, and moving it there again would say nothing */}
         <h2
+          key={title?.words}
           ref={greeting}
           id="signin-title"
           tabIndex={-1}
+          className={title ? "paper-signin__title" : undefined}
           aria-describedby={stuck ? undefined : title ? title.about : classCodes ? undefined : "signin-under-13"}
         >
           {stuck ? "One more try!" : title ? title.words : "Hi! Ready to write?"}
@@ -1564,7 +1605,9 @@ function Login({
               onKidWaiting={() => {
                 kidWaiting.current = true;
               }}
-              onSwitched={() => {
+              onSwitching={(how) => {
+                onSwitching?.(how !== "failed");
+                if (how !== "done") return;
                 // Nothing of theirs stays on the page for the next kid
                 dispatch({ type: "LOGOUT" });
                 dispatch(clearAllSentences());

@@ -361,8 +361,7 @@ function NavbarComp() {
       setEnded(false);
     } else if (askedToLeave) {
       setAskedToLeave(false);
-    } else if (checked && !showLoginModal) {
-      // (Not with the pop-up open: a start code is letting someone else in)
+    } else if (checked) {
       setEndedSoon(true);
     }
     // An old failure is no one's business once someone signs in or out
@@ -783,7 +782,7 @@ function NavbarComp() {
           {showLoginModal && (
             <PageErrorBoundary>
               <Suspense fallback={null}>
-                <Login key={scanned.times} show={showLoginModal} start={loginStart} code={scanned.code} forgetId={forgetId} onHide={handleHideLoginModal} />
+                <Login key={scanned.times} show={showLoginModal} start={loginStart} code={scanned.code} onSwitching={setAskedToLeave} forgetId={forgetId} onHide={handleHideLoginModal} />
               </Suspense>
             </PageErrorBoundary>
           )}

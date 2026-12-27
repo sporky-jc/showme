@@ -190,8 +190,9 @@ touches `backend/controllers` or `backend/config`.
 | A1 | A: the plan, security (fresh agent) | 10 important, 7 nits, 1 older: a link could switch who is signed in without asking; brothers and sisters lost the one-go setup; "don't remember" could be picked too late; "this device" leaves Google open; order of the pull requests; Privacy; a kid made at sign-up | All 10 fixed above; nits taken; the older one noted. |
 | A2 | A: the fixes only (same agent) | 9 of 10 settled. 1 important: "I have a number" would go before My kids stopped making numbers. 4 nits. Ready to mock up. | All fixed above. |
 | B1 | B: the mockups (accessibility, fresh agent) | 6 important, 6 nits, 1 older. Recommends B: the school choice comes before a code exists. | In the mockups: titles clear of the close button, the web address beside the code, "will remember", "Get another code", the warning step. Left for the build: below. |
-
 | C1 | C: pull request 1, the server (high, fresh agent) | 0 important, 4 nits: a refusal could leave a dead cookie on the device; two rules with no test; a comment not quite true. | All fixed, each with a test that fails without it. The Privacy line for codes goes with the first screen that makes them (3). |
+| C2 | C: pull request 2, the kid's side (high, fresh agent), and an accessibility audit of the built screens | 2 important: "Stay as Sunny Fox" and "That's not me" did nothing useful once "Switch" was pressed; after a scan the new heading might not be read out. 10 nits, 4 older. | Both fixed, each with a test that fails without it. Fixed too: the feature-off heading and sign-out line are as before, the code used is always the one looked up, a kid's own code never signs them out, an empty box takes the keyboard, dead styles gone. Left: a second scan while the first is signing in; a scanned code when the features can't be asked (the site opens on the home page and the code still works); two alerts to check by ear. |
+| C2, scan | Low "scan changes" | 0 findings | |
 
 ### For the build, from Audit B
 
