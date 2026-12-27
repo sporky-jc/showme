@@ -718,7 +718,13 @@ function NavbarComp() {
                     {/* A new sentence, or with an id, an edit of that one */}
                     <Route path="/Write/:id?" element={parent ? <Navigate to="/MyKids" replace /> : <Write />} />
                     {/* The frame an approved sentence has in the gallery */}
-                    <Route path="/Frame/:id" element={parent ? <Navigate to="/MyKids" replace /> : <Frame />} />
+                    {/* A parent is led on only once it's sure they are the one
+                        signed in: until then `user` is who this browser
+                        remembers, and the frame link may be a kid's */}
+                    <Route
+                      path="/Frame/:id"
+                      element={!parent ? <Frame /> : checked ? <Navigate to="/MyKids" replace /> : <PageLoading />}
+                    />
                     {/* Every explainer film, for anyone */}
                     <Route path="/Films" element={<Films />} />
                     {/* A grown-up's own family (the classCodes feature). No link

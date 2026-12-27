@@ -24,6 +24,7 @@ beforeAll(() =>
     import("../pages/Collection"),
     import("../pages/Write"),
     import("../pages/MyKids"),
+    import("../pages/Frame"),
   ])
 );
 
@@ -1412,7 +1413,7 @@ describe("a grown-up who signed up for their kids", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
-  it.each([["/MySentences"], ["/Write"], ["/Write/abc"], ["/Frame/abc"]])("is led from %s to My kids", async (route) => {
+  it.each([["/MySentences"], ["/Write"], ["/Write/abc"]])("is led from %s to My kids", async (route) => {
     renderParent(route);
 
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/MyKids$/));
@@ -1438,6 +1439,48 @@ describe("a grown-up who signed up for their kids", () => {
     renderParent("/Gallery", { ...maya, isAdmin: true, role: "grownUp" });
 
     expect(mainLinks()).toEqual(["Home /", "My sentences /MySentences", "Gallery /Gallery", "Teacher /admin"]);
+  });
+
+  // The browser only remembers who used it last until the server has said who
+  // is signed in. A frame link may be a kid's, on a computer a parent used.
+  describe("on the frame page", () => {
+    const openFrame = () => {
+      const view = renderParent("/Frame/abc");
+      const where = () => screen.getByTestId("where").textContent;
+      return { ...view, where };
+    };
+
+    it("waits until the site knows who is signed in, then is led to My kids", async () => {
+      const { store, where } = openFrame();
+      expect(await screen.findByText("Loading...")).toBeInTheDocument();
+      expect(where()).toBe("/Frame/abc");
+
+      act(() => void store.dispatch({ type: "SESSION_CHECKED" }));
+
+      expect(await screen.findByRole("heading", { name: "My kids" })).toBeInTheDocument();
+      expect(where()).toBe("/MyKids");
+    });
+
+    it("a remembered parent whose login ended: whoever is here now is asked to sign in, on the same page", async () => {
+      const { store, where } = openFrame();
+
+      act(() => void store.dispatch({ type: "LOGOUT" }));
+      act(() => void store.dispatch({ type: "SESSION_CHECKED" }));
+
+      expect(await screen.findByText("Sign in to pick a frame for your sentence.")).toBeInTheDocument();
+      expect(where()).toBe("/Frame/abc");
+    });
+
+    it("a remembered parent, but a kid is signed in: the kid keeps the frame page", async () => {
+      const { store, where } = openFrame();
+
+      act(() => void store.dispatch({ type: "FIND_USER", payload: { ...maya, role: "kid" } }));
+      act(() => void store.dispatch({ type: "SESSION_CHECKED" }));
+
+      await userEvent.click(await screen.findByRole("button", { name: `I'm ${maya.firstName}` }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Pick a frame" })).toBeInTheDocument();
+      expect(where()).toBe("/Frame/abc");
+    });
   });
 
   // Teachers can write, so they can pick frames too; and with the feature off
