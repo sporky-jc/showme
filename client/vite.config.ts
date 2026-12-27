@@ -72,7 +72,7 @@ const pageRoutes = {
   "/write": "Write",
 };
 
-// The Welcome screen's first photo (see pages/Welcome.tsx): the phone-shaped
+// The Welcome screen's first photo (see pages/Welcome.tsx): the smaller
 // copy on phones held upright, the full photo everywhere else. The <picture>
 // there makes the same choice, so the photo is never downloaded twice.
 const firstPhoto = tell[0];

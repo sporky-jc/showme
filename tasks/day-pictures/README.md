@@ -64,3 +64,21 @@ After changing a picture, make its smaller copies again: from `client/`, run
 | 33 | Poppies in a field | SDXL, seed 16: "photograph of long stemmed red poppies all leaning sharply to the right in a strong gale, motion blur of petals, grass flattened by wind, gray sky, realistic, natural detail" |
 | 34 | A boy with his head on his arms | FLUX, seed 213: "A boy sitting on the front steps of a house with his face buried in his folded arms on his knees, a crumpled paper beside him, a bike helmet on the step." |
 | 35 | A woman and a tiny mouse | FLUX, seed 284: "A tiny brown mouse standing on a wooden kitchen counter in front, and right behind the counter a scared woman leaning back with wide eyes, her face level with the mouse, wide shot." |
+
+## Welcome's four
+
+In `client/public/images/`. Welcome and About show them in wide strips, so each
+is cropped to one, with its main part in the middle. The `-phone` copy is the
+same picture, 840 wide.
+
+After the owner picked them, the big tree in the snow was lightened by a
+script, so that every tree wears a white coat, as the sentence says. Then each
+was cropped, enlarged to 1536 wide (messy is saved at 1400) and gone over once by SDXL at low strength
+(seed 5, strength 0.26), which sharpens the detail and keeps the picture.
+
+| File | Picture | How |
+|---|---|---|
+| winter | A hiker on a snowy hill | SDXL, seed 2: "photograph of a tiny lone hiker walking across a wide open white snowy hill dotted with trees covered in thick white frost, a line of footprints trailing behind, overcast sky, seen from far away, realistic, natural detail" |
+| summer | Sand dunes under a bright sun | SDXL, seed 3: "photograph of large golden sand dunes under a huge cloudless deep blue sky, the sky fills half of the picture, blazing sun light, realistic, natural detail" |
+| messy | An unmade bed, its blanket on the floor | FLUX, seed 75: "A messy kid's bedroom seen from the door, an unmade bed with the blanket sliding to the floor, clothes, toys and papers everywhere." |
+| clean | A neatly made bed | FLUX, seed 74: "A very clean bright bedroom with a perfectly made bed, smooth blue blanket, four white pillows in a neat row, empty bedside table, big window." |
