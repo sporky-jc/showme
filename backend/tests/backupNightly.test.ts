@@ -38,6 +38,12 @@ describe("the nightly copy", () => {
     expect(memory.files.size).toBe(1);
   });
 
+  it("a run a minute early counts as that night's", async () => {
+    const memory = memoryStore();
+    memory.copies.push({ ...copy(0, "09:59"), at: new Date("2026-12-26T09:59:07Z") });
+    expect(await backupTick("2026-12-26T10:39:07Z", { store: async () => memory.store })).toEqual({ long: false });
+  });
+
   it("tries three times a night, and yesterday's copy or one made by hand before 10:00 doesn't count", async () => {
     const memory = memoryStore();
     memory.copies.push(copy(1, "10:00"), copy(24, "10:00"));
