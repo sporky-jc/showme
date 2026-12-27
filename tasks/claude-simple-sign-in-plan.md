@@ -137,8 +137,9 @@ Each changes Privacy, the spec and its tests for what it does.
    traces: `oneFamily` in the contract, the `/auth/number` case in
    `interceptors.test.ts`, and "New code" in `classes.ts` comments.
    A family that got a number before this may still hold its old scrambled
-   copy: nothing reads it, and it ran out long ago. Only staging can have
-   one (production never had the feature on).
+   copy: nothing reads it, it ran out long ago, and it goes only with the
+   family (removing a kid leaves it). Only staging can have one
+   (production never had the feature on).
 
 Then the QA Wolf flows. Production stays off throughout.
 
@@ -209,6 +210,8 @@ touches `backend/controllers` or `backend/config`.
 | C3, round 2 | The fixes only (the code and accessibility agents) | All but one settled. 1 important, from a fix: after "Copy code" or "Get another code", a code that ran out no longer said so. 5 nits. | Fixed, with a test. 2 nits fixed. Left: two coral buttons in rare mixes; with very big text a message can push the pressed button out of sight; on a very slow connection, a request left behind can end the newer code ("Get another code" fixes it). |
 | C4 | C: pull request 4, the home page (high, fresh agent), an accessibility audit of the built screen, and a security audit | 2 important: a home page left open kept old names (a family no longer paused, a notebook made private, a device told to forget); the greeting took the keyboard again on every Back and reload. 18 nits, 5 older. | Both fixed, each with a test. The names are asked for again when someone comes back or the pop-up closes; the greeting is once per sign-in. Most nits fixed. Left: nothing extra is said when the names arrive. |
 | C4, round 2 | The fixes only (the same three agents) | 1 important, what was left of the first: with the mark already taken off by another tab or the pop-up, an open page kept the name. 9 nits. | Fixed, with tests. The room kept for the names on a phone made the page jump more, so it is gone. Left: "Sign in" in the top bar still opens the pop-up while a kid is getting in; a page back from the browser's cache can still meet a late sign-out. |
+| C5 | C: pull request 5, the number gone from the server (high, fresh agent) | 0 important, 4 nits, 4 older: the start code's refusals still used the old screens' words; two rules checked for the number had no check for start codes; an old saved number outlives a removed kid; words left in documents. | All fixed or written down (step 5 above). Two older comments fixed. Left: three older rules about a device's list have no test. |
+| C5, scan | Low "scan changes" | 0 findings | |
 
 ### For the build, from Audit B
 

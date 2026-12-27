@@ -163,8 +163,8 @@ export const carryOutKid = async (kid: Kid, clock = () => new Date()) => {
     return;
   }
 
-  // 1. The family's start codes first: one used in between could otherwise add
-  //    a device after the list below is emptied
+  // 1. The family's start codes first: one used in between could
+  //    otherwise add a device after the list below is emptied
   await endStartCodes(kid.classId);
   // 2. Every way in ends at once: no secret words, no device, no session
   await Profile.updateOne(mine, { $unset: { secret: "" }, $set: { devices: [] }, $inc: { tokenVersion: 1 } });

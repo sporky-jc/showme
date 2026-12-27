@@ -241,11 +241,11 @@ export const TapBody = z.object({
 // from then on.
 export const StartRequestBody = z
   .object({
-    kind: z.enum(["once", "ours"], { error: "Pick Just this once or This is our device" }),
-    kidIds: z.array(KidIdParam).min(1, { error: "Tick a kid" }).max(40),
+    kind: z.enum(["once", "ours"], { error: "Pick our own device or a school one" }),
+    kidIds: z.array(KidIdParam).min(1, { error: "Pick a kid" }).max(40),
   })
   .refine((body) => new Set(body.kidIds).size === body.kidIds.length, { error: "Each kid once" })
-  .refine((body) => body.kind === "ours" || body.kidIds.length === 1, { error: "Just this once is for one kid" });
+  .refine((body) => body.kind === "ours" || body.kidIds.length === 1, { error: "A school device is for one kid" });
 
 // POST /auth/test, the staging-only login for automated browser tests (see
 // controllers/testLogin.ts). Anything but `fresh: true` means "keep the test

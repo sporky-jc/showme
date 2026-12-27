@@ -193,8 +193,6 @@ export const getKidSecret = async (req: Request, res: Response) => {
   }
 };
 
-// POST /Family/kids/:id/secret: new secret words for a kid ("New secret").
-// The old ones stop working, and so does every sign-in made with them.
 // "Sign out on every device": no device knows the kid any more, and every
 // session of theirs ends. Their secret words stay.
 export const forgetKidDevices = async (req: Request, res: Response) => {
@@ -215,6 +213,8 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
 // code", in its own write below.
 export const endStartCodes = (familyId: unknown) => Class.updateOne({ _id: familyId }, { $unset: { startCodes: 1 } });
 
+// POST /Family/kids/:id/secret: new secret words for a kid ("New secret").
+// The old ones stop working, and so does every sign-in made with them.
 export const renewKidSecret = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);

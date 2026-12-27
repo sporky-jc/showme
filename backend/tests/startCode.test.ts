@@ -257,6 +257,8 @@ describe("using a start code", () => {
     expect(res.body).toEqual({ whoIsWriting: true });
     expect(cookieOf(res, SESSION_COOKIE)).toBe(`${SESSION_COOKIE}=`);
     expect(await names(cookieOf(res, DEVICE_COOKIE)!)).toEqual(["Atlas Fox", "Brave Otter"]);
+    // So their grown-up can still pick them another name
+    expect([(await stored(OTTER)).signedIn, (await stored(FOX)).signedIn]).not.toContain(true);
   });
 
   it("keeps the kids the device already knew", async () => {
@@ -412,9 +414,9 @@ describe("using a start code", () => {
     expect((await stored(FOX)).devices ?? []).toEqual([]);
   });
 
-  it("adds no device when a pause lands as the code is used", async () => {
+  it.each(["ours", "once"] as const)("gets nobody in and adds no device when a pause lands as the code (%s) is used", async (kind) => {
     const { parent, family } = await setUp();
-    const code = await codeFor(parent, family._id, "ours", [OTTER]);
+    const code = await codeFor(parent, family._id, kind, [OTTER]);
     const real = Class.findOneAndUpdate.bind(Class);
     const spy = vi.spyOn(Class, "findOneAndUpdate").mockImplementationOnce(((...args: Parameters<typeof real>) => ({
       lean: async () => {
