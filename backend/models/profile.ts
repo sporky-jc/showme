@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { TECHNIQUES } from "../contract/api.js";
+import { TECHNIQUES, YES_WORDS } from "../contract/api.js";
 
 // Who a profile belongs to:
 // - "googleStudent": a student who signs in with Google (how every student
@@ -126,6 +126,13 @@ const profileSchema = new mongoose.Schema({
   // step took the removal up. Once taken up it only goes forward.
   removeAt: { type: Date, index: { sparse: true } },
   removingSince: { type: Date },
+  // The yes a grown-up said when they signed up (controllers/auth.ts): when,
+  // and which version of the words they saw (contract/api.ts). Made with the
+  // profile and never changed. None on a profile from before it was saved.
+  saidYes: {
+    at: { type: Date },
+    words: { type: String, enum: YES_WORDS },
+  },
   // "Delete my account" (controllers/deleteAccount.ts), for a grown-up:
   // when it is due, 7 days after the press, and when a run of the timed
   // step took it up. Once taken up it only goes forward.

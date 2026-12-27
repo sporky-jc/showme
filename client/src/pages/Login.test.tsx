@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NEWEST_YES, YES } from "../saidYes";
 import type { Mock } from "vitest";
 import type { InternalAxiosRequestConfig } from "axios";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -483,7 +484,7 @@ describe("Login, with the classCodes feature on", () => {
   // The sign-up step with the box ticked and the check drawn
   const toCheck = async () => {
     await answerYear("1985");
-    await userEvent.click(screen.getByRole("checkbox", { name: "I am this child's parent or guardian" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "I am the parent or guardian of the kids I add, and I say yes to the points above" }));
     await waitFor(() => expect(check.render).toHaveBeenCalled());
   };
 
@@ -599,7 +600,25 @@ describe("Login, with the classCodes feature on", () => {
     const terms = screen.getByRole("link", { name: "Terms (opens in a new tab)" });
     expect(terms).toHaveAttribute("href", "/terms");
     expect(terms).toHaveAttribute("target", "_blank");
-    expect(screen.getByText(/We keep your email, and no name\./)).toBeInTheDocument();
+    expect(screen.getByText(/We don't keep your name\./)).toBeInTheDocument();
+  });
+
+  it("gives the sign-up step its own heading, which takes the keyboard, and ties the box to the points", async () => {
+    renderWays();
+    await answerYear("1985");
+
+    const heading = screen.getByRole("heading", { level: 2, name: "Sign up your kids" });
+    expect(heading).toHaveFocus();
+    expect(heading).toHaveAccessibleDescription("Please read this first. Your kids need your yes to use Show ME.");
+    expect(screen.getByRole("dialog", { name: "Sign up your kids" })).toBeInTheDocument();
+    expect(screen.queryByText(/Sign in to save your Show sentences/)).not.toBeInTheDocument();
+    const points = screen.getAllByRole("listitem");
+    expect(points.map((point) => point.textContent)).toEqual(YES[NEWEST_YES].points);
+    expect(screen.getByRole("checkbox")).toHaveAccessibleDescription(/Anyone can read them\./);
+
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Hi! Ready to write?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "For grown-ups" })).toHaveFocus();
   });
 
   it("shows Google to a grown-up only once the box is ticked, then signs them up and lands on My kids", async () => {
@@ -607,7 +626,7 @@ describe("Login, with the classCodes feature on", () => {
 
     await answerYear("1985");
 
-    const box = screen.getByRole("checkbox", { name: "I am this child's parent or guardian" });
+    const box = screen.getByRole("checkbox", { name: "I am the parent or guardian of the kids I add, and I say yes to the points above" });
     expect(box).not.toBeChecked();
     expect(google.accounts.id.initialize).not.toHaveBeenCalled();
     // The year is gone: nothing keeps it
@@ -624,9 +643,21 @@ describe("Login, with the classCodes feature on", () => {
     await googleSays();
 
     const auth = requests.find((r) => r.url === "/auth");
-    expect(JSON.parse(auth!.data)).toEqual({ token: "google-id-token", signUp: true, guardian: true, check: "check-token" });
+    expect(JSON.parse(auth!.data)).toEqual({ token: "google-id-token", signUp: true, saidYes: "2026-12-26", check: "check-token" });
     expect(onHide).toHaveBeenCalled();
     expect(screen.getByTestId("where").textContent).toBe("/MyKids");
+  });
+
+  it("asks for the yes again after Back: the box never comes back ticked", async () => {
+    renderWays();
+    await toCheck();
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign up" }));
+    await userEvent.type(screen.getByLabelText("What year were you born?"), "1985");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByText("Tick the box to go on.")).toBeInTheDocument();
   });
 
   it("takes Google away again when the box is unticked", async () => {

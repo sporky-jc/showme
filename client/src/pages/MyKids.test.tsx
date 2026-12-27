@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { YES } from "../saidYes";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { InternalAxiosRequestConfig } from "axios";
 import MyKids from "./MyKids";
@@ -687,6 +688,52 @@ describe("My kids", () => {
       fireEvent.click(within(otter1).getByRole("button", { name: "Yes, remove" }));
       expect(await within(otter1).findByRole("alert")).toHaveTextContent("That didn't work.");
       expect(within(otter1).queryByText(/will be removed/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("your yes", () => {
+    // (Midday, so it is the same day in every time zone the tests may run in)
+    const saidYes = { at: "2026-12-27T12:00:00.000Z", words: "2026-12-26" };
+    const mine = (more: object = {}): Outcome => ({ status: 200, data: [{ ...family(), saidYes, ...more }] });
+    const yes = () => screen.getByRole("region", { name: "Your yes" });
+
+    it("says the day, and opens and shuts the words that parent saw", async () => {
+      renderKids(undefined, mine());
+      await card("Brave Otter");
+
+      expect(yes()).toHaveTextContent("You said yes for your kids on December 27, 2026. To take it back, delete your account.");
+      const read = within(yes()).getByRole("button", { name: "Read what you said yes to" });
+      expect(read).toHaveAttribute("aria-expanded", "false");
+      expect(within(yes()).queryByRole("list")).not.toBeInTheDocument();
+      fireEvent.click(read);
+      expect(read).toHaveAttribute("aria-expanded", "true");
+      expect(within(yes()).getAllByRole("listitem").map((point) => point.textContent)).toEqual(YES["2026-12-26"].points);
+      expect(yes()).toHaveTextContent(YES["2026-12-26"].tick);
+      fireEvent.click(read);
+      expect(within(yes()).queryByRole("list")).not.toBeInTheDocument();
+    });
+
+    it("doesn't say to delete an account that is being deleted already", async () => {
+      renderKids(undefined, mine({ deleteAt: "2026-12-30T12:00:00.000Z" }));
+      await card("Brave Otter");
+      expect(yes()).toHaveTextContent("You said yes for your kids on December 27, 2026.");
+      expect(yes()).not.toHaveTextContent("To take it back");
+    });
+
+    it("still says the day when the words are newer than this page", async () => {
+      renderKids(undefined, mine({ saidYes: { ...saidYes, words: "2099-01-01" } }));
+      await card("Brave Otter");
+      expect(yes()).toHaveTextContent("December 27, 2026");
+      expect(within(yes()).queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["a parent with no saved yes", undefined, {}],
+      ["a teacher or the owner, who can't delete their account here", mine(), { state: { user: { ...parent, isAdmin: true } } }],
+    ])("isn't there for %s", async (_who, families, state) => {
+      renderKids(undefined, families, state);
+      await card("Brave Otter");
+      expect(screen.queryByRole("region", { name: "Your yes" })).not.toBeInTheDocument();
     });
   });
 

@@ -32,10 +32,10 @@ describe("Terms", () => {
     expect(screen.getByText("If you are under 13, ask a parent or teacher before you sign in.")).toBeVisible();
   });
 
-  // A page can't stand in for a yes the app never asks for
+  // True with family sign-up on or off. A page can't stand in for a yes
   it("says what the app doesn't check, and doesn't say that signing in is a grown-up's yes", () => {
     const { container } = renderTerms();
-    expect(container).toHaveTextContent("Show ME doesn't check a student's age, or check that a grown-up said yes.");
+    expect(container).toHaveTextContent("Show ME doesn't check a student's age. We can't be sure that a grown-up said yes, or that it was the student's parent. Making sure is up to you.");
     expect(container).not.toHaveTextContent(/you agree|by signing in|by using/i);
   });
 

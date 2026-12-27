@@ -7,7 +7,8 @@ import type { RootState } from "../reducers/types";
 // The Terms page's words (tasks/claude-terms-page-plan.md). The same rule as
 // the Privacy page's: every line has to be true of the code on the day it
 // ships, whether family sign-up is on or off. It is not how a grown-up says
-// yes for a student: the app doesn't ask or check that.
+// yes for a student: family sign-up asks a parent, but can't check who
+// they are.
 const KIDS = [
   "If you are under 13, ask a parent or teacher before you sign in.",
   "Write your own words. Don't copy someone else's.",
@@ -23,7 +24,7 @@ const GROWN_UPS: { title: string; lines: string[] }[] = [
     lines: [
       "Show ME is free. One person runs it. It is made for students in grades 4 to 7.",
       "A student under 13 needs a parent or their school to say yes first.",
-      "Show ME doesn't check a student's age, or check that a grown-up said yes. That is up to you.",
+      "Show ME doesn't check a student's age. We can't be sure that a grown-up said yes, or that it was the student's parent. Making sure is up to you.",
     ],
   },
   {
