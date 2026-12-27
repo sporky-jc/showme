@@ -128,6 +128,11 @@ describe("About", () => {
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   });
 
+  it("keeps the Terms link for a signed-in kid", () => {
+    renderAbout({ id: "kid-1", firstName: "Brave Otter", isAdmin: false, role: "kid" } as UserState, false, true);
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+  });
+
   it("has no Privacy link for a signed-in kid", () => {
     renderAbout({ id: "kid-1", firstName: "Brave Otter", isAdmin: false, role: "kid" } as UserState, false, true);
     expect(screen.queryByRole("link", { name: "Privacy" })).not.toBeInTheDocument();

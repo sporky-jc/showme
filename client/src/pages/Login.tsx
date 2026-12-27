@@ -403,6 +403,18 @@ const SlipsPicture = () => (
 // line for a kid whose "Forget me" found they weren't signed in any more
 export type LoginStart = "slip" | "forget-again";
 
+// Terms and Privacy, each in a new tab so the box stays open behind it
+const PagesInNewTabs = () => (
+  <div className="paper-signin__pages">
+    <a href="/terms" target="_blank" rel="noopener" className="paper-privacy-link">
+      Terms (opens in a new tab)
+    </a>
+    <a href="/privacy" target="_blank" rel="noopener" className="paper-privacy-link">
+      Privacy (opens in a new tab)
+    </a>
+  </div>
+);
+
 function WaysIn({
   start,
   forgetId,
@@ -1015,10 +1027,7 @@ function WaysIn({
         <p ref={top} tabIndex={-1}>
           Sign up with Google to add your kids. We keep your email, and no name.
         </p>
-        {/* A new tab, so this step stays open behind it */}
-        <a href="/privacy" target="_blank" rel="noopener" className="paper-privacy-link">
-          Privacy (opens in a new tab)
-        </a>
+        <PagesInNewTabs />
         <label className="paper-signin__tick">
           <input type="checkbox" checked={ticked} disabled={loading} onChange={(event) => setTicked(event.target.checked)} />
           <span>I am this child&apos;s parent or guardian</span>
@@ -1382,7 +1391,14 @@ function Login({
             <path d="M4 4 L14 14 M14 4 L4 14" />
           </svg>
         </button>
-        <h2 ref={greeting} id="signin-title" tabIndex={-1}>
+        {/* The keyboard starts here, and Tab goes straight to Google's button: so
+            the line between them is read with this */}
+        <h2
+          ref={greeting}
+          id="signin-title"
+          tabIndex={-1}
+          aria-describedby={classCodes || stuck ? undefined : "signin-under-13"}
+        >
           {stuck ? "One more try!" : "Hi! Ready to write?"}
         </h2>
         {stuck ? (
@@ -1422,6 +1438,8 @@ function Login({
           )
         ) : (
           <>
+            {/* Before the button, so it is read before it is pressed */}
+            {!stuck && <p id="signin-under-13" className="paper-signin__under-13">Under 13? Ask a parent or teacher first.</p>}
             {/* Google draws its own button in here (it can't be restyled).
                 Hidden, not removed, while signing in: Google draws it once, so
                 it must still be there if the sign-in fails */}
@@ -1439,9 +1457,12 @@ function Login({
               </p>
             )}
             {!stuck && (
-              <button type="button" className="paper-signin__later" onClick={hide}>
-                Not now
-              </button>
+              <>
+                <PagesInNewTabs />
+                <button type="button" className="paper-signin__later" onClick={hide}>
+                  Not now
+                </button>
+              </>
             )}
           </>
         )}
