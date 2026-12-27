@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { getFeatures } from "../actions/features";
+import PageLoading from "../components/PageLoading";
 import { useFeature } from "../features";
+import type { AppDispatch, RootState } from "../reducers/types";
+import { GOOGLE_LEAD, GOOGLE_SHORT, googleParts } from "./privacyGoogle";
 import { CONTACT_EMAIL } from "../contact";
 
 // One part of the page: its name, and what it says
@@ -20,6 +25,8 @@ const SensePicks = () =>
 // on a device changes this file too. It promises only that Scribbles reads
 // every sentence, never that a person reads or decides
 // (tasks/claude-privacy-scribbles-plan.md).
+// These are the words while family sign-up is on; privacyGoogle.tsx has the
+// others. A change here may be needed there too.
 const PARTS: Part[] = [
   {
     id: "kid",
@@ -264,7 +271,7 @@ const PARTS: Part[] = [
 // The Privacy page, for grown-ups: what Show ME keeps, who can see it, and
 // how to delete it. Words only: it asks the server for nothing, and loads
 // nothing from anywhere else. Each part opens with its own button.
-const Privacy = () => {
+const Words = ({ families }: { families: boolean }) => {
   // Which parts are open. All start shut, so the list of parts fits a screen.
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -276,12 +283,18 @@ const Privacy = () => {
     title.current?.focus({ preventScroll: true });
   }, []);
 
+  const parts = families ? PARTS : googleParts(<SensePicks />);
+
   return (
     <div className="paper-privacy">
       <h1 className="paper-privacy__title" ref={title} tabIndex={-1}>
         Privacy
       </h1>
-      <p>This page is for grown-ups. It says what Show ME keeps about you and your kids, who can see it, and how to delete it.</p>
+      <p>
+        {families
+          ? "This page is for grown-ups. It says what Show ME keeps about you and your kids, who can see it, and how to delete it."
+          : GOOGLE_LEAD}
+      </p>
       <p>One person runs Show ME. To ask a question, or to ask us to delete something, write to:</p>
       <p>
         <a href={`mailto:${CONTACT_EMAIL}`} className="paper-privacy-link paper-privacy__email">
@@ -291,20 +304,28 @@ const Privacy = () => {
 
       <section className="paper-privacy__short" aria-labelledby="privacy-short">
         <h2 id="privacy-short">The short of it</h2>
-        <ul>
-          <li>We never ask for your kid&apos;s real name, email, grade or age.</li>
-          <li>
-            Scribbles reads every sentence before it can show in the Gallery. Scribbles is our name for whoever reads: a person at Show ME, computer models, or both.
-          </li>
-          <li>An approved sentence shows in the Gallery with a picked name. Anyone can open the Gallery.</li>
-          <li>Show ME has no ads, and uses no tracking tools of its own.</li>
-          <li>You can remove a kid or delete your account on My kids.</li>
-          <li>A student who signs in with Google can delete their account on My sentences.</li>
-        </ul>
+        {families ? (
+          <ul>
+            <li>We never ask for your kid&apos;s real name, email, grade or age.</li>
+            <li>
+              Scribbles reads every sentence before it can show in the Gallery. Scribbles is our name for whoever reads: a person at Show ME, computer models, or both.
+            </li>
+            <li>An approved sentence shows in the Gallery with a picked name. Anyone can open the Gallery.</li>
+            <li>Show ME has no ads, and uses no tracking tools of its own.</li>
+            <li>You can remove a kid or delete your account on My kids.</li>
+            <li>A student who signs in with Google can delete their account on My sentences.</li>
+          </ul>
+        ) : (
+          <ul>
+            {GOOGLE_SHORT.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
         <p>The parts below say the rest. Press a part to open it.</p>
       </section>
 
-      {PARTS.map(({ id, title, body }) => {
+      {parts.map(({ id, title, body }) => {
         const isOpen = open[id] === true;
         return (
           <section key={id} className="paper-privacy__part">
@@ -330,6 +351,38 @@ const Privacy = () => {
       })}
     </div>
   );
+};
+
+// The features couldn't be asked, so which words are true isn't known:
+// better none than the wrong ones
+const NoAnswer = () => {
+  const dispatch = useDispatch<AppDispatch>();
+  const [trying, setTrying] = useState(false);
+  const tryAgain = async () => {
+    if (trying) return;
+    setTrying(true);
+    await dispatch(getFeatures());
+    setTrying(false);
+  };
+  return (
+    <div className="paper-privacy">
+      <h1 className="paper-privacy__title">Privacy</h1>
+      {!trying && <p role="alert">We couldn&apos;t load this page. Check your internet connection, then try again.</p>}
+      <p role="status">{trying && "Loading..."}</p>
+      <button type="button" className="paper-btn paper-btn--action" aria-disabled={trying || undefined} onClick={tryAgain}>
+        Try again
+      </button>
+    </div>
+  );
+};
+
+// Which words are true depends on whether family sign-up is on, so the page
+// waits for that answer
+const Privacy = () => {
+  const { featuresKnown, featuresAnswered } = useSelector((state: RootState) => state.session);
+  const families = useFeature("classCodes");
+  if (featuresKnown) return <Words families={families} />;
+  return featuresAnswered ? <NoAnswer /> : <PageLoading />;
 };
 
 export default Privacy;

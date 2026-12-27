@@ -727,9 +727,9 @@ function NavbarComp() {
                     {/* A grown-up's own family (the classCodes feature). No link
                         leads here yet: it is reached by its address. */}
                     {classCodes && <Route path="/MyKids" element={<MyKids />} />}
-                    {/* For grown-ups: what is kept. Most of it is about families,
-                        so it comes and goes with family sign-up. */}
-                    {classCodes && <Route path="/privacy" element={<Privacy />} />}
+                    {/* For grown-ups: what is kept, whether family sign-up is
+                        on or off (its words differ) */}
+                    <Route path="/privacy" element={<Privacy />} />
                     {TesterLogin && <Route path="/tester" element={<TesterLogin />} />}
                     <Route path="/" element={<Home />} />
                     {/* An address no page has (a typo, an old bookmark) goes

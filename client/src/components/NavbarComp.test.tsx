@@ -1382,7 +1382,7 @@ describe("a grown-up who signed up for their kids", () => {
       </>,
       {
         route,
-        state: { user, features: { senseHighlights: false, senseCoach: false, classCodes } },
+        state: { user, features: { senseHighlights: false, senseCoach: false, classCodes }, session: { checked: false, featuresAnswered: true, featuresKnown: true } },
         respond: (config) => {
           if (config.url === "/Login") return { status: 200, data: user };
           if (config.url === "/features") return { status: 200, data: { senseHighlights: false, senseCoach: false, classCodes } };
@@ -1568,11 +1568,21 @@ describe("an address no page has", () => {
     expect(where()).toHaveTextContent(/^\/MyKids$/);
   });
 
-  it("has no Privacy page while family sign-up is off: /privacy goes home", async () => {
+  it("has the Privacy page while family sign-up is off, with the words for that", async () => {
     renderAt("/privacy", () => ({ status: 200, data: features(false) }));
 
-    await waitFor(() => expect(where()).toHaveTextContent(/^\/$/));
-    expect(screen.queryByRole("heading", { level: 1, name: "Privacy" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
+    expect(where()).toHaveTextContent(/^\/privacy$/);
+    expect(screen.getByText(/what Show ME keeps about students/)).toBeInTheDocument();
+  });
+
+  it("shows neither Privacy page's words when the features can't be asked", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    renderAt("/privacy", () => "offline");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't load this page.");
+    expect(where()).toHaveTextContent(/^\/privacy$/);
+    expect(screen.queryByText(/what Show ME keeps/)).not.toBeInTheDocument();
   });
 
   it("goes home when the features can't be asked", async () => {
