@@ -21,10 +21,10 @@ How we'll know it worked after merge: staging's `/privacy` says both.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every other word of this version | The snapshot's diff is these two lines | |
-| Every word of the Google version | Its snapshot is untouched | |
-| What the app keeps or deletes | No code outside the page changes | |
-| Names QA Wolf uses | None changed | |
+| Every other word of this version | The snapshot's diff is these two lines | Yes |
+| Every word of the Google version | Its snapshot is untouched | Yes |
+| What the app keeps or deletes | No code outside the page changes | Yes |
+| Names QA Wolf uses | None changed | Yes |
 
 ## Tools
 
@@ -34,6 +34,7 @@ Defaults. No mockup: words only, in lines that are already there.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Plan and code in one pass, medium | 0 / 2 / 2 | Both lines true of the code. This log filled in; the other nit (how the last sentence reads) left as it is. Older, left: the browser also saves the account type and refreshers seen; helpers' notes on a kept sentence stay until it is decided |
 
 ## The owner's OKs
 
