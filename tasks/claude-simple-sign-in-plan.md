@@ -102,8 +102,11 @@ staging each way, on a phone and on a computer; then two QA Wolf flows
 - A kid whose notebook is kept private still types their secret words.
 - The page asks the server for the names only if this browser holds a mark
   that the device remembers a kid (yes or no, nothing about the kid). It
-  is set only when the device is remembered, and cleared by "Forget me"
-  and when the server answers that it knows no kid.
+  is set only when the device is remembered (or the server names a kid it
+  knows), and cleared when the server answers that it knows no kid.
+  ("Forget me" doesn't clear it: a brother or sister may still be known.
+  The home page comes next, and its answer clears it if nobody is.)
+- Until the names come, "Let's write" shows, as on any other device.
 
 ### 5. The parent's side
 
@@ -153,7 +156,7 @@ Each on a phone and a computer. They differ in what the parent sees after
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| With `classCodes` off, everything is exactly as today | the flag-off tests, unedited | |
+| With `classCodes` off, everything is exactly as today | the flag-off tests, unedited | PR 4: yes; the home page asks for no names. |
 | No account without the yes, the birth-year question and the person check | those cases in `grownUpSignUp.test.ts`, `signUpCheck.test.ts`, `Login.test.tsx`, unedited. Other cases change only where they name "I have my badge" or "I have a number" (such as `grownUpSignUp.test.ts:46`); each is listed in its pull request | |
 | Opening a link never signs anyone out or in by itself, and a switch always names both people | new tests: a kid, a grown-up and nobody signed in | PR 2: yes, `LoginStart.test.tsx`: a kid, a grown-up, a Google student, nobody. |
 | A code never remembers more than the screen beside it says | new tests: each change ends the old code | PR 3: yes, `MyKidsStart.test.tsx`: another place, a brother or sister and "Get another code" each take the old one off the screen; the server ends it (PR 1). |
@@ -162,13 +165,13 @@ Each on a phone and a computer. They differ in what the parent sees after
 | A start code works once, for its kids only, for 30 minutes; never for a paused family or a kid being removed | new tests, including two uses at once | PR 1: yes, `startCode.test.ts`. |
 | "New secret", "New code", "Sign out on every device", pausing and removing end a live start code | new tests | PR 1: yes. Each rule was broken on purpose and a test failed. |
 | A device a parent set up lasts a year; one a kid said yes to, 30 days; "don't remember" leaves nothing | `kidLogin.test.ts` and new tests | |
-| A private notebook still asks for the secret words | tests | |
+| A private notebook still asks for the secret words | tests | PR 4: yes, from the home page too, `HomeNames.test.tsx`. |
 | No answer or log holds a stored code; no page sends a code to another site | `privacy.test.ts`, a new test | PR 2: the code leaves the address at once and goes only in a request's body (`LoginStart.test.tsx`, and seen in a browser). PR 3: the picture is drawn in the page; seen in a browser, no request holds the code. |
 | Only the site's own requests can start a session or change what a device knows | `kidLogin.test.ts`, new cases | |
 | Nobody loses unsent words when another kid starts on the device | `Write.test.tsx`, `drafts` tests | PR 2: yes; a Google student is told first, since theirs go. |
 | Google never loads on a kid's step | `Login.test.tsx` | PR 2: yes, unedited for the check itself. |
 | House rules: real buttons, 44px, tokens, reduced motion, plain words, picked names only | tests, the accessibility auditor | PR 3: seen at 1100, 390 and 320px, with 200% text and in high contrast; the picture was read back by a scanner program. |
-| Names QA Wolf flows use: "Let's write", "I'm a kid", "Sign in" | the pull request lists any that change | PR 2: these three are unchanged. "I have my badge" and "How do you get in?" are gone. PR 3: unchanged again; no flow opens My kids or presses "I have a number". |
+| Names QA Wolf flows use: "Let's write", "I'm a kid", "Sign in" | the pull request lists any that change | PR 2: these three are unchanged. "I have my badge" and "How do you get in?" are gone. PR 3: unchanged again; no flow opens My kids or presses "I have a number". PR 4: a browser the server never named a kid to still has "Let's write"; only a device that knows kids shows "Someone else" instead. |
 
 ## Known limits to accept or fix
 
@@ -201,6 +204,8 @@ touches `backend/controllers` or `backend/config`.
 | C2, scan | Low "scan changes" | 0 findings | |
 | C3 | C: pull request 3, My kids (high, fresh agent), an accessibility audit of the built screens, and a security audit | 4 important: "Right here" got stuck after a lost answer; Escape pressed over and over while waiting broke the panel (found twice); a test about Google's script went by mistake; messages could sit below what a small screen shows. 19 nits, 6 older. | All 4 fixed, each with a test but the last (seen in a browser). 14 nits fixed. Left: a code off the screen still works (Known limits); the keyboard after "Start here" and the number's last traces go with steps 4 and 5; a few to check by ear. Older ones noted. |
 | C3, round 2 | The fixes only (the code and accessibility agents) | All but one settled. 1 important, from a fix: after "Copy code" or "Get another code", a code that ran out no longer said so. 5 nits. | Fixed, with a test. 2 nits fixed. Left: two coral buttons in rare mixes; with very big text a message can push the pressed button out of sight; on a very slow connection, a request left behind can end the newer code ("Get another code" fixes it). |
+| C4 | C: pull request 4, the home page (high, fresh agent), an accessibility audit of the built screen, and a security audit | 2 important: a home page left open kept old names (a family no longer paused, a notebook made private, a device told to forget); the greeting took the keyboard again on every Back and reload. 18 nits, 5 older. | Both fixed, each with a test. The names are asked for again when someone comes back or the pop-up closes; the greeting is once per sign-in. Most nits fixed. Left: nothing extra is said when the names arrive. |
+| C4, round 2 | The fixes only (the same three agents) | 1 important, what was left of the first: with the mark already taken off by another tab or the pop-up, an open page kept the name. 9 nits. | Fixed, with tests. The room kept for the names on a phone made the page jump more, so it is gone. Left: "Sign in" in the top bar still opens the pop-up while a kid is getting in; a page back from the browser's cache can still meet a late sign-out. |
 
 ### For the build, from Audit B
 

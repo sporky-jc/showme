@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InternalAxiosRequestConfig } from "axios";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation, useNavigate } from "react-router";
 import NavbarComp from "../components/NavbarComp";
+import { deviceKnowsAKid } from "../deviceMark";
 import { renderWithApp } from "../test/testUtils";
 import type { Outcome } from "../test/testUtils";
 
@@ -363,13 +364,24 @@ describe("a code for brothers and sisters", () => {
     await title("Switch to Brave Otter and Sunny Fox?");
     await press("Switch to Brave Otter and Sunny Fox");
 
-    expect(await screen.findByText("Who's writing?")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sunny Fox" })).toBeInTheDocument();
+    // (The home page behind the pop-up has the names too)
+    const popUp = within(screen.getByRole("dialog"));
+    expect(await popUp.findByText("Who's writing?")).toBeInTheDocument();
+    expect(popUp.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
+    expect(popUp.getByRole("button", { name: "Sunny Fox" })).toBeInTheDocument();
     expect(store.getState().user).toEqual({});
     // They chose this: nobody is told they were logged out
     await new Promise((later) => setTimeout(later, 150));
     expect(screen.queryByText(/logged out|signed out/i)).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("the home page asks for names next time only if the device remembers (%s)", async (remembers) => {
+    const { store } = open({ remembers });
+    await title("Hi, Brave Otter!");
+    await press("Start writing");
+    await waitFor(() => expect(store.getState().user.id).toBe("kid-1"));
+
+    expect(deviceKnowsAKid()).toBe(remembers);
   });
 
   it("says what to do if the names can't be loaded afterwards", async () => {

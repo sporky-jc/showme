@@ -1,6 +1,6 @@
-import React, { useRef, useState, type CSSProperties } from "react";
+import React, { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import Scribbles, { SHOW_TIPS } from "../scribbles";
 import { JoinedLine, JoinedStamp } from "../components/GalleryJoined";
 import { useNewApprovals } from "../components/useNewApprovals";
@@ -9,7 +9,7 @@ import { useLeaving } from "../components/useLeaving";
 import PageLoading from "../components/PageLoading";
 import { standing } from "../components/standing";
 import { useStudentData } from "../components/useStudentData";
-import type { RootState } from "../reducers/types";
+import type { AppDispatch, RootState } from "../reducers/types";
 import { dayPicture } from "../dayPictures";
 import { nextDay } from "../days";
 import { askOf, classicId, hintFor, tellById, withoutAsk } from "../tells";
@@ -23,6 +23,7 @@ const LATEST = 3;
 // writing, and where their latest sentences stand.
 function Today() {
   const user = useSelector((state: RootState) => state.user);
+  const dispatch = useDispatch<AppDispatch>();
   const tellSentences = useSelector((state: RootState) => state.tellsentences);
   const userSentences = useSelector((state: RootState) => state.usersentences);
   // The next Tell is the one after the student's last sentence, so it's only
@@ -38,6 +39,18 @@ function Today() {
   // The note for a student whose account is about to be deleted
   const heading = useRef<HTMLHeadingElement>(null);
   const leaving = useLeaving(heading);
+
+  // A kid who has just started (a name on the home page, a code, or "Start
+  // here" on My kids): what they pressed is gone, so the keyboard goes to
+  // their name once the page is here (or to what went wrong), and it is read
+  // out. Once: not when they come back to this page, or reload it.
+  const justIn = useSelector((state: RootState) => !!user.id && state.session.justIn === user.id);
+  useEffect(() => {
+    if (!justIn || loaded === "loading") return;
+    if (document.activeElement === document.body) heading.current?.focus();
+    // (After "Try again", the greeting is still to come)
+    if (loaded === "ready") dispatch({ type: "JUST_IN", payload: undefined });
+  }, [justIn, loaded, dispatch]);
 
   if (loaded === "loading") return <PageLoading />;
   if (loaded === "failed") {

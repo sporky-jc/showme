@@ -1,3 +1,4 @@
+import { markDevice, timesMarked } from "../deviceMark";
 import { NEWEST_YES } from "../saidYes";
 import axios, { AxiosError } from "axios";
 import type { AxiosRequestConfig } from "axios";
@@ -86,14 +87,24 @@ export const slipCodeFor = (kidId: string) => (slipCode?.kidId === kidId ? slipC
 // "Who's writing?": the kids this device knows (the server reads the
 // device's cookie; the page can't), and the tap that gets one of them in,
 // with their secret words if their notebook is kept private
-export const fetchDeviceKids = () => API.get<DeviceKids>("/auth/device");
+// Each answer keeps the page's own yes-or-no mark right (deviceMark.ts)
+export const fetchDeviceKids = async () => {
+  const before = timesMarked();
+  const answer = await API.get<DeviceKids>("/auth/device");
+  const kids = answer.data?.kids;
+  if (Array.isArray(kids) && (kids.length > 0 || timesMarked() === before)) markDevice(kids.length > 0);
+  return answer;
+};
 export const tapKid = (kidId: string, secret?: string) =>
   API.post("/auth/tap", (secret === undefined ? { kidId } : { kidId, secret }) satisfies TapBody);
 // "Forget me on this computer": this device stops knowing the signed-in
 // kid, and their session here ends. No other device is touched.
 export const forgetDevice = () => whileLeaving(() => API.post("/auth/device/forget", {}));
 // "Yes, it's ours": this device knows the signed-in kid from now on
-export const rememberDevice = () => API.post("/auth/device", {});
+export const rememberDevice = async () => {
+  await API.post("/auth/device", {});
+  markDevice(true);
+};
 // A start code, scanned or typed (tasks/claude-simple-sign-in-plan.md): who
 // it is for, which uses nothing up, then using it. The code goes only in the
 // body, never in an address. One for several kids answers `whoIsWriting`.

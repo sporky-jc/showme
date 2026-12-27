@@ -6,6 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import Login, { type LoginStart } from "./Login";
+import { deviceKnowsAKid } from "../deviceMark";
 import { renderWithApp } from "../test/testUtils";
 import type { Outcome, Respond } from "../test/testUtils";
 
@@ -1207,6 +1208,7 @@ describe("Login, with the classCodes feature on", () => {
         await waitFor(() => expect(onHide).toHaveBeenCalled());
         expect(sent(requests, "/auth/device")).toHaveLength(1);
         expect(requests.some((config) => config.url === "/Login")).toBe(true);
+        expect(deviceKnowsAKid()).toBe(true);
       });
 
       it("\"No\" leaves nothing on the device, and lets them in", async () => {

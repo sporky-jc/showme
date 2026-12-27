@@ -185,9 +185,14 @@ Sessions stay one hour for everyone, as today. What makes it easy is the
 
 The ways in, easiest first:
 
-1. **Tap your name.** "Who's writing?" shows a button for each kid the
-   device knows. Most days this is all a kid does. (A kid whose notebook
-   is kept private also types their secret words.)
+1. **Tap your name.** The home page shows the kids the device knows: one
+   kid gets "Welcome back, Brave Otter!" and "Start writing", more get
+   "Who's writing?" and a button each. "Someone else" opens the pop-up,
+   which has the same names. Most days one press is all a kid does. (A kid
+   whose notebook is kept private also types their secret words.) A paused
+   family's kids are named with "Writing is paused for now." The page asks
+   for the names only if the browser holds a yes-or-no mark that the
+   device knows a kid; an answer with no kids takes the mark off.
 2. **A start code from your grown-up.** On My kids, "Get Brave Otter
    writing" first asks "Where will Brave Otter write?":
    - "Our phone, tablet or computer": a code, and the device remembers the
