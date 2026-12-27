@@ -320,6 +320,11 @@ function NavbarComp() {
   const letInId = useSelector((state: RootState) => state.session.letIn);
   const gated = isStudent(user) && letInId !== user.id;
   const asking = gated && checked;
+  // A grown-up who signed up doesn't write: the pages for writers lead them to
+  // My kids. Only once the login check is over: until then `user` is who this
+  // browser remembers, and the page may be a kid's.
+  const forWriters = (page: React.ReactElement) =>
+    !parent ? page : checked ? <Navigate to="/MyKids" replace /> : <PageLoading />;
   // With the question up, a reload must ask again
   useEffect(() => {
     if (asking) forgetLetIn();
@@ -709,22 +714,14 @@ function NavbarComp() {
                       path="/login"
                       element={<OpenLogin onOpen={handleShowLoginModal} />}
                     />
-                    {/* A grown-up who signed up doesn't write: the writing
-                        pages lead them to My kids */}
-                    <Route path="/MySentences" element={parent ? <Navigate to="/MyKids" replace /> : <MyPage />} />
+                    <Route path="/MySentences" element={forWriters(<MyPage />)} />
                     {/* The pages' old addresses (bookmarks, links in old emails) */}
                     <Route path="/Collections" element={<Navigate to="/Gallery" replace />} />
                     <Route path="/MyPage" element={<Navigate to="/MySentences" replace />} />
                     {/* A new sentence, or with an id, an edit of that one */}
-                    <Route path="/Write/:id?" element={parent ? <Navigate to="/MyKids" replace /> : <Write />} />
+                    <Route path="/Write/:id?" element={forWriters(<Write />)} />
                     {/* The frame an approved sentence has in the gallery */}
-                    {/* A parent is led on only once the login check is over: until
-                        then `user` is who this browser remembers, and the
-                        frame link may be a kid's */}
-                    <Route
-                      path="/Frame/:id"
-                      element={!parent ? <Frame /> : checked ? <Navigate to="/MyKids" replace /> : <PageLoading />}
-                    />
+                    <Route path="/Frame/:id" element={forWriters(<Frame />)} />
                     {/* Every explainer film, for anyone */}
                     <Route path="/Films" element={<Films />} />
                     {/* A grown-up's own family (the classCodes feature). No link
