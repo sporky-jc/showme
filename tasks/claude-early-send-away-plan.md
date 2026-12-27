@@ -33,12 +33,12 @@ run stays green.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A signed-in parent lands on My kids from all three pages | The tests, for each address | |
-| The frame page works as it does since #624 | The same tests as before, still run for it | |
-| A student, a teacher, and a grown-up while family sign-up is off open these pages as today | Today's tests | |
-| Someone signed out is asked to sign in, on the same page | The tests, for each address | |
-| Words typed on Write stay | Today's tests in `Write.test.tsx` and `WriteSignIn.test.tsx` | |
-| Names QA Wolf uses, words and looks | None changed | |
+| A signed-in parent lands on My kids from all three pages | The tests, for each address | yes |
+| The frame page works as it does since #624 | The same tests as before, still run for it | yes |
+| A student, a teacher, and a grown-up while family sign-up is off open these pages as today | The tests, for each address; a student's in today's tests | yes |
+| Someone signed out is asked to sign in, on the same page | The tests, for each address | yes |
+| Words typed on Write stay | Today's tests in `Write.test.tsx` and `WriteSignIn.test.tsx` | yes |
+| Names QA Wolf uses, words and looks | None changed | yes |
 
 ## Tools
 
@@ -50,6 +50,11 @@ run stays green.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A and C in one pass | 0 / 2 / 2 | Tests that a teacher keeps the page now cover all the addresses. Left: a login check that never answers keeps "Loading..." up, as the frame page already does |
+
+Older, left as they are: until the site has said which features are on, a
+remembered parent sees the page itself for a moment; and if the login check
+fails, the remembered parent is still led to My kids.
 
 ## The owner's OKs
 

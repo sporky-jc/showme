@@ -1483,14 +1483,22 @@ describe("a grown-up who signed up for their kids", () => {
 
   // Teachers can write, so they can pick frames too; and with the feature off
   // nobody is a parent
-  it.each([
+  describe.each([
     ["a teacher", { ...maya, isAdmin: true, role: "grownUp" }, true],
     ["a grown-up while the feature is off", { ...parent, firstName: "Ada" }, false],
-  ])("%s stays on the frame page", async (_who, user, classCodes) => {
-    renderParent("/Frame/abc", user, classCodes);
+  ])("%s", (_who, user, classCodes) => {
+    it.each([
+      ["/MySentences", "My sentences"],
+      ["/Write", "Write"],
+      ["/Write/abc", "Write"],
+      ["/Frame/abc", "Pick a frame"],
+    ])("stays on %s", async (route, heading) => {
+      const { store } = renderParent(route, user, classCodes);
+      act(() => void store.dispatch({ type: "SESSION_CHECKED" }));
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Pick a frame" })).toBeInTheDocument();
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/Frame\/abc$/);
+      expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+      expect(screen.getByTestId("where").textContent).toBe(route);
+    });
   });
 });
 
