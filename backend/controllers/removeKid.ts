@@ -9,7 +9,7 @@ import { hashShow, ReviewLine } from "../models/reviewLine.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { forgetReviewOf } from "../models/sentenceWrites.js";
 import { Sentence } from "../models/sentences.js";
-import { endFamilyNumber } from "./classes.js";
+import { endStartCodes } from "./classes.js";
 import { worryingAmong } from "./routes.js";
 
 // Removing a kid (spec/SPEC-family-sign-up.md, "Remove"): a grown-up's
@@ -163,9 +163,9 @@ export const carryOutKid = async (kid: Kid, clock = () => new Date()) => {
     return;
   }
 
-  // 1. The family's number first: one used in between could otherwise add
+  // 1. The family's start codes first: one used in between could otherwise add
   //    a device after the list below is emptied
-  await endFamilyNumber(kid.classId);
+  await endStartCodes(kid.classId);
   // 2. Every way in ends at once: no secret words, no device, no session
   await Profile.updateOne(mine, { $unset: { secret: "" }, $set: { devices: [] }, $inc: { tokenVersion: 1 } });
 

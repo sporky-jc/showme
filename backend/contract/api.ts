@@ -235,28 +235,17 @@ export const TapBody = z.object({
     .optional(),
 });
 
-// POST /Family/:id/number: a number from the grown-up, for their kids.
-// "once": one kid gets in, and the device remembers nothing. "ours": the
-// ticked kids (one or more) are known on the device from then on.
-export const NumberRequestBody = z
+// POST /Family/:id/start: a start code for a kid, or for brothers and
+// sisters who share a device. "once": one kid gets in, and the device
+// remembers nothing. "ours": the kids (one or more) are known on the device
+// from then on.
+export const StartRequestBody = z
   .object({
     kind: z.enum(["once", "ours"], { error: "Pick Just this once or This is our device" }),
     kidIds: z.array(KidIdParam).min(1, { error: "Tick a kid" }).max(40),
   })
   .refine((body) => new Set(body.kidIds).size === body.kidIds.length, { error: "Each kid once" })
   .refine((body) => body.kind === "ours" || body.kidIds.length === 1, { error: "Just this once is for one kid" });
-
-// POST /Family/:id/start: a start code for a kid, or for brothers and
-// sisters who share a device. "once" and "ours" as for a number, above.
-export const StartRequestBody = NumberRequestBody;
-
-// POST /auth/number: the number a kid typed, and the family's code, which
-// is left out on a device that knows kids of only one family. Spaces and
-// dashes in the number don't matter.
-export const NumberBody = z.object({
-  number: z.string().max(20).transform((number) => number.replace(/[\s-]/g, "")),
-  code: FamilyCodeBody.shape.code.optional(),
-});
 
 // POST /auth/test, the staging-only login for automated browser tests (see
 // controllers/testLogin.ts). Anything but `fresh: true` means "keep the test
@@ -650,18 +639,10 @@ export const MyKid = FamilyKid.extend({
   canRename: z.boolean(),
   removeAt: z.iso.datetime().optional(),
 });
-// Whether the family has a number from the grown-up that works now, until
-// when, and whether the last one died from wrong tries. Never the number.
-export const NumberState = z.object({
-  live: z.boolean(),
-  until: z.iso.datetime().optional(),
-  died: z.boolean(),
-});
 export const Family = z.object({
   _id: z.string(),
   code: z.string(),
   kids: z.array(MyKid),
-  number: NumberState.optional(),
   // The owner paused this family (task 17)
   paused: z.literal(true).optional(),
   // "Delete my account" was pressed, and the grown-up's account is deleted
@@ -671,12 +652,9 @@ export const Family = z.object({
   // None for one who signed up before it was saved. The same on each family.
   saidYes: z.object({ at: z.iso.datetime(), words: z.enum(YES_WORDS) }).optional(),
 });
-// POST /Family/:id/number: the number, sent only this once, and when it
-// stops working
-export const NumberAnswer = z.object({ number: z.string(), until: z.iso.datetime() });
-// POST /auth/number for "This is our device" with more than one kid: the
-// device knows them now, and each taps their name on "Who's writing?"
-export const NumberWhoIsWriting = z.object({ whoIsWriting: z.literal(true) });
+// POST /auth/start with an "ours" code for more than one kid: the device
+// knows them now, and each taps their name on "Who's writing?"
+export const WhoIsWriting = z.object({ whoIsWriting: z.literal(true) });
 // POST /Family/:id/start: the code, sent only this once, and when it stops
 // working
 export const StartCodeAnswer = z.object({ code: z.string(), until: z.iso.datetime() });
@@ -689,12 +667,9 @@ export const Families = z.array(Family);
 export const FamilyRoster = z.object({ kids: z.array(FamilyKid) });
 // GET /auth/device: the kids this device knows, for "Who's writing?".
 // `private` kids type their secret words after tapping their name.
-// `oneFamily`: sent only when every kid it lists who isn't paused is of one family, so a
-// number from the grown-up needs no code there
 export const DeviceKids = z.object({
   // `paused`: the kid's family is paused, so a tap won't work for now
   kids: z.array(FamilyKid.extend({ private: z.boolean(), paused: z.literal(true).optional() })),
-  oneFamily: z.literal(true).optional(),
 });
 // A refused save (POST or PATCH /MyPage), list (GET /MyPage) or login check.
 // `wrongWriter`: it was from one student's page while another is signed in.
@@ -801,13 +776,10 @@ export type KidLoginBody = z.input<typeof KidLoginBody>;
 export type FamilyRoster = z.infer<typeof FamilyRoster>;
 export type TapBody = z.input<typeof TapBody>;
 export type DeviceKids = z.infer<typeof DeviceKids>;
-export type NumberRequestBody = z.input<typeof NumberRequestBody>;
 export type StartRequestBody = z.input<typeof StartRequestBody>;
 export type StartCodeAnswer = z.infer<typeof StartCodeAnswer>;
 export type StartLook = z.infer<typeof StartLook>;
-export type NumberBody = z.input<typeof NumberBody>;
-export type NumberAnswer = z.infer<typeof NumberAnswer>;
-export type NumberWhoIsWriting = z.infer<typeof NumberWhoIsWriting>;
+export type WhoIsWriting = z.infer<typeof WhoIsWriting>;
 export type KidLoginRefused = z.infer<typeof KidLoginRefused>;
 export type SaveRefused = z.infer<typeof SaveRefused>;
 export type SentenceLikes = z.infer<typeof SentenceLikes>;

@@ -136,6 +136,9 @@ Each changes Privacy, the spec and its tests for what it does.
 5. The number's route and fields removed from the server, with the last
    traces: `oneFamily` in the contract, the `/auth/number` case in
    `interceptors.test.ts`, and "New code" in `classes.ts` comments.
+   A family that got a number before this may still hold its old scrambled
+   copy: nothing reads it, and it ran out long ago. Only staging can have
+   one (production never had the feature on).
 
 Then the QA Wolf flows. Production stays off throughout.
 
@@ -156,18 +159,18 @@ Each on a phone and a computer. They differ in what the parent sees after
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| With `classCodes` off, everything is exactly as today | the flag-off tests, unedited | PR 4: yes; the home page asks for no names. |
+| With `classCodes` off, everything is exactly as today | the flag-off tests, unedited | PR 4: yes; the home page asks for no names. PR 5: yes, `startCode.test.ts`. |
 | No account without the yes, the birth-year question and the person check | those cases in `grownUpSignUp.test.ts`, `signUpCheck.test.ts`, `Login.test.tsx`, unedited. Other cases change only where they name "I have my badge" or "I have a number" (such as `grownUpSignUp.test.ts:46`); each is listed in its pull request | |
 | Opening a link never signs anyone out or in by itself, and a switch always names both people | new tests: a kid, a grown-up and nobody signed in | PR 2: yes, `LoginStart.test.tsx`: a kid, a grown-up, a Google student, nobody. |
 | A code never remembers more than the screen beside it says | new tests: each change ends the old code | PR 3: yes, `MyKidsStart.test.tsx`: another place, a brother or sister and "Get another code" each take the old one off the screen; the server ends it (PR 1). |
 | Brothers and sisters can be set up on one device in one go | new tests | PR 1: the server, yes. PR 3: the screen, yes. |
-| A badge still gets a kid in, with the waits on wrong words | `kidLogin.test.ts` | |
+| A badge still gets a kid in, with the waits on wrong words | `kidLogin.test.ts` | PR 5: yes; only the lines about `oneFamily` changed. |
 | A start code works once, for its kids only, for 30 minutes; never for a paused family or a kid being removed | new tests, including two uses at once | PR 1: yes, `startCode.test.ts`. |
-| "New secret", "New code", "Sign out on every device", pausing and removing end a live start code | new tests | PR 1: yes. Each rule was broken on purpose and a test failed. |
-| A device a parent set up lasts a year; one a kid said yes to, 30 days; "don't remember" leaves nothing | `kidLogin.test.ts` and new tests | |
+| "New secret", "New code", "Sign out on every device", pausing and removing end a live start code | new tests | PR 1: yes. Each rule was broken on purpose and a test failed. PR 5: still yes, with the number gone from the same writes. |
+| A device a parent set up lasts a year; one a kid said yes to, 30 days; "don't remember" leaves nothing | `kidLogin.test.ts` and new tests | PR 1 and 5: yes. The number's cases for a full device, "Forget me" and a pause moved to `startCode.test.ts`. |
 | A private notebook still asks for the secret words | tests | PR 4: yes, from the home page too, `HomeNames.test.tsx`. |
 | No answer or log holds a stored code; no page sends a code to another site | `privacy.test.ts`, a new test | PR 2: the code leaves the address at once and goes only in a request's body (`LoginStart.test.tsx`, and seen in a browser). PR 3: the picture is drawn in the page; seen in a browser, no request holds the code. |
-| Only the site's own requests can start a session or change what a device knows | `kidLogin.test.ts`, new cases | |
+| Only the site's own requests can start a session or change what a device knows | `kidLogin.test.ts`, new cases | PR 1 and 5: yes. |
 | Nobody loses unsent words when another kid starts on the device | `Write.test.tsx`, `drafts` tests | PR 2: yes; a Google student is told first, since theirs go. |
 | Google never loads on a kid's step | `Login.test.tsx` | PR 2: yes, unedited for the check itself. |
 | House rules: real buttons, 44px, tokens, reduced motion, plain words, picked names only | tests, the accessibility auditor | PR 3: seen at 1100, 390 and 320px, with 200% text and in high contrast; the picture was read back by a scanner program. |

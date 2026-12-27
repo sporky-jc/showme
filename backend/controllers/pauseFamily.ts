@@ -10,7 +10,7 @@ import { answer } from "../utils/answer.js";
 import { failed, firstProblem } from "../utils/errors.js";
 import { familyTag } from "../utils/kidWords.js";
 import { familiesMayPause, mayPauseAtAll } from "../utils/whoMayPause.js";
-import { endFamilyNumber } from "./classes.js";
+import { endStartCodes } from "./classes.js";
 import { reviewQueueFor, waitingCounts } from "./routes.js";
 
 // Pause a family (task 17, spec/SPEC-family-sign-up.md): from the Teacher
@@ -98,9 +98,9 @@ export const pauseFamily = async (req: Request, res: Response) => {
     }
 
     // The mark first: from here every way in refuses, after reading the
-    // kid (controllers/kidLogin.ts). Then the number, then the kids.
+    // kid (controllers/kidLogin.ts). Then the start codes, then the kids.
     await Class.updateOne({ _id: family._id }, { $set: { paused: true } });
-    await endFamilyNumber(family._id);
+    await endStartCodes(family._id);
     await signKidsOut(family._id);
     await answerBoth(res, req.userId);
   } catch (error) {
@@ -124,7 +124,7 @@ export const unpauseFamily = async (req: Request, res: Response) => {
     // The kids first, then the mark: a pause that failed halfway can't
     // leave a device that taps in once the mark is gone. Then the entries
     // the pause dated come off, so a later pause shows no name on a device
-    // from long ago. Kids come back with a badge or a number.
+    // from long ago. Kids come back with a badge or a start code.
     await signKidsOut(family._id);
     await Profile.updateMany({ classId: family._id, role: "kid" }, { $pull: { devices: { until: PAUSED_DEVICE_DATE } } });
     await Class.updateOne({ _id: family._id }, { $set: { paused: false } });

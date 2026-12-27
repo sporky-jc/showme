@@ -124,8 +124,7 @@ describe("a grown-up's family", () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(1);
-    expect(fieldsOf(res.body[0])).toEqual(["_id", "code", "kids", "number"]);
-    expect(res.body[0].number).toEqual({ live: false, died: false });
+    expect(fieldsOf(res.body[0])).toEqual(["_id", "code", "kids"]);
     expect(res.body[0].code).toMatch(A_CODE);
     expect(res.body[0].kids).toEqual([]);
     const saved = await Class.findOne().lean();
@@ -168,7 +167,6 @@ describe("a grown-up's family", () => {
         _id: String(old._id),
         code: "BCDFGH",
         kids: [{ id: KID, name: "Calm Owl", devices: 0, private: false, canRename: true }],
-        number: { live: false, died: false },
       },
     ]);
     const added = await as(owner).post(`/Family/${old._id}/kids`);
@@ -391,19 +389,14 @@ describe("the test parent (staging only)", () => {
     expect((await addKid(parent)).status).toBe(201);
   });
 
-  it("leaves no number from the grown-up behind after fresh: true", async () => {
+  it("leaves no start code behind after fresh: true", async () => {
     const parent = { id: (await signIn()).body.user.id };
     const { _id, kids } = (await addKid(parent)).body;
-    expect((await as(parent).post(`/Family/${_id}/number`, { kind: "once", kidIds: [kids[0].id] })).status).toBe(201);
-    await Class.updateOne({ _id }, { $set: { numberDied: true } });
     expect((await as(parent).post(`/Family/${_id}/start`, { kind: "ours", kidIds: [kids[0].id] })).status).toBe(201);
 
     expect((await signIn(true)).status).toBe(200);
 
-    expect((await as(parent).get("/Family")).body[0].number).toEqual({ live: false, died: false });
-    const stored = await Class.findById(_id).lean();
-    expect(stored?.number).toBeUndefined();
-    expect(stored?.startCodes ?? []).toEqual([]);
+    expect((await Class.findById(_id).lean())?.startCodes ?? []).toEqual([]);
   });
 });
 
