@@ -201,6 +201,10 @@ tries). Day 13 again: realistic, and not running into the train. Day 24 again.
 
 ## Build plan (Dec 27): three pull requests, not four
 
+(The working folders named above, and `final.json`, were only on the branch.
+`tasks/day-pictures/README.md` and `tasks/tell-library/README.md` say how each
+picture that was kept was made.)
+
 The owner approved every day and Welcome picture at once (Dec 27, in chat), so
 the groups are no longer needed. The final files are named in
 `tasks/tell-library/final.json`. Several came from the newer free tool,
@@ -221,8 +225,8 @@ FLUX.2 klein 4B (Apache 2.0), run on our own machine.
 - `SIZES.today` follows the new shape.
 - It also brings the finished review files. The big idea folders
   (`tasks/tell-library/pictures*`, `tasks/day-pictures/ideas`) leave the branch
-  first, so staging never gets them. The 115 approved library pictures stay, in
-  their final size, in `tasks/tell-library/final/`, until their sentences are
+  first, so staging never gets them. The 114 approved library pictures stay, in
+  full size, in `tasks/tell-library/pictures/`, until their sentences are
   added (`long-line` joins them when its new picture is approved).
 - `focus.json` holds spots only for pictures already live. A test checks that
   its days exist and its numbers are 0 to 100.

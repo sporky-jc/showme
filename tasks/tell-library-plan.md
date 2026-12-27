@@ -119,3 +119,10 @@ What makes a level:
 ### The owner's answers (Dec 27)
 
 All 146 are "good" (the first choice), the marching band included, except **long-line**: "again - Should be actually a line like the before picture" (`long-line-A`). It is being drawn again.
+
+## Saved (Dec 27)
+
+- 114 approved pictures, how each was made and where its main part is:
+  `tasks/tell-library/README.md`.
+- `long-line`: redrawn as one clear line. A separate reviewer found no wrong
+  arms or legs. It waits for the owner's OK.
