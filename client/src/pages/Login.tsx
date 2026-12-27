@@ -12,7 +12,6 @@ import {
   kidSignIn,
   loginUser,
   lookAtStartCode,
-  numberSignIn,
   rememberDevice,
   startWithCode,
   tapKid,
@@ -393,9 +392,7 @@ type Step =
   | "slipCode"
   | "slipName"
   | "slipWords"
-  | "ourDevice"
-  | "numberCode"
-  | "number";
+  | "ourDevice";
 
 // Small pictures for the ways in. Only for the eye: each button says it in
 // words. Their colors are the theme's (.paper-signin__pic in paper.css).
@@ -485,8 +482,6 @@ function WaysIn({
   // "Who's writing?": the kids this device knows. The server reads the
   // device's cookie; the page can't. (Not loaded yet, or no answer: none.)
   const [known, setKnown] = useState<DeviceKids["kids"]>([]);
-  // Whether all those kids are of one family: a number then needs no code
-  const [oneFamily, setOneFamily] = useState(false);
   // Whether the name was tapped on "Who's writing?" (not picked with a slip)
   const [tapped, setTapped] = useState(false);
   const untouched = useRef(true);
@@ -497,7 +492,6 @@ function WaysIn({
         const kids = Array.isArray(data?.kids) ? data.kids : [];
         if (!current || !kids.length) return;
         setKnown(kids);
-        setOneFamily(data.oneFamily === true);
         // Opened on a kid's first step (Write's way back for a kid the
         // device forgot) on a device that knows kids: their names come
         // first, unless a code is being typed already
@@ -532,11 +526,6 @@ function WaysIn({
     setSlipPaused(paused);
   };
   const refuse = (error: unknown) => setSlipProblem(whyRefused(error), refusedAsPaused(error));
-  // "I have a number": the number, and whether the family code goes with it
-  // (not on a device that knows kids of only one family)
-  const [number, setNumber] = useState("");
-  const [withCode, setWithCode] = useState(false);
-
   const toStep = (next: Step) => {
     setSlipProblem(null);
     setStep(next);
@@ -610,7 +599,6 @@ function WaysIn({
     const { data: device } = await fetchDeviceKids().catch(() => ({ data: { kids: [] } as DeviceKids }));
     const names = Array.isArray(device?.kids) ? device.kids : [];
     setKnown(names);
-    setOneFamily(device?.oneFamily === true);
     setBusy(false);
     toStep("start");
     // The code is used up and the device knows them, but the names didn't
@@ -703,35 +691,6 @@ function WaysIn({
       // which says why
       if (refusedAsPaused(error)) return markPaused(each.id);
       setSlipProblem(whyRefused(error));
-    }
-  };
-
-  // "I have a number": the code first, unless the device knows one family
-  const toNumber = () => {
-    setWithCode(false);
-    toStep(oneFamily ? "number" : "numberCode");
-  };
-  const sendNumberCode = (event: FormEvent) => {
-    event.preventDefault();
-    // A code is letters and digits: dashes and spaces alone are no code
-    if (!/[a-z0-9]/i.test(code)) return setSlipProblem("Type the family code.");
-    setWithCode(true);
-    toStep("number");
-  };
-  const sendNumber = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    if (!number.trim()) return setSlipProblem("Type the number.");
-    setBusy(true);
-    setSlipProblem(null);
-    try {
-      const { data } = await numberSignIn(number, withCode ? code : undefined);
-      setNumber("");
-      if (severalKids(data)) return await askWhoIsWriting();
-      await onKid();
-    } catch (error) {
-      refuse(error);
-      setBusy(false);
     }
   };
 
@@ -862,9 +821,6 @@ function WaysIn({
           Next
         </button>
         <p>No code? Ask your grown-up.</p>
-        <button type="button" className="paper-signin__later" onClick={toNumber}>
-          {WAY_IN.number}
-        </button>
         <button type="button" className="paper-signin__later" onClick={() => toGoogle("kid")}>
           I use Google
         </button>
@@ -914,77 +870,6 @@ function WaysIn({
           </>
         )}
       </div>
-    );
-  }
-
-  // "I have a number": the family code (skipped on a device that knows
-  // kids of only one family), then the number. The code is sent with the
-  // number, never alone.
-  if (step === "numberCode") {
-    return (
-      <form className="paper-signin__step" onSubmit={sendNumberCode} noValidate>
-        <p ref={top} tabIndex={-1}>
-          <label htmlFor="signin-number-code">Type your family code</label>
-        </p>
-        <p id="signin-number-code-help" className="paper-signin__sub">
-          Your grown-up has it. It&apos;s on your badge too.
-        </p>
-        <input
-          id="signin-number-code"
-          name="family-code"
-          className="paper-signin__year paper-signin__code"
-          autoComplete="off"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={40}
-          value={code}
-          aria-invalid={slipWrong}
-          aria-describedby={slipProblem ? "signin-number-code-help signin-slip-help" : "signin-number-code-help"}
-          onChange={(event) => {
-            untouched.current = false;
-            setCode(event.target.value);
-          }}
-        />
-        {slipAlert}
-        <button type="submit" className="paper-btn paper-btn--action">
-          Next
-        </button>
-        <IForgot />
-        {backTo("slipCode")}
-      </form>
-    );
-  }
-
-  if (step === "number") {
-    return (
-      <form className="paper-signin__step" onSubmit={sendNumber} noValidate>
-        <p ref={top} tabIndex={-1}>
-          <label htmlFor="signin-number">Type the number from your grown-up</label>
-        </p>
-        <input
-          id="signin-number"
-          name="number"
-          className="paper-signin__year paper-signin__number"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={20}
-          value={number}
-          aria-invalid={slipWrong}
-          aria-describedby={slipProblem ? "signin-slip-help" : undefined}
-          onChange={(event) => setNumber(event.target.value)}
-        />
-        {slipAlert}
-        <button type="submit" className="paper-btn paper-btn--action" aria-disabled={busy || undefined}>
-          Start writing
-        </button>
-        {!withCode && (
-          <button type="button" className="paper-signin__later" onClick={() => toStep("numberCode")}>
-            Use a code
-          </button>
-        )}
-        {backTo(withCode ? "numberCode" : "slipCode")}
-      </form>
     );
   }
 
@@ -1364,7 +1249,7 @@ function Login({
 
   // Our backend said yes, but the page couldn't then ask who is signed in:
   // the box stays open and says so. "failed": Try again asks only that, so
-  // nothing is typed or sent twice (a number works once). "nobody": the
+  // nothing is typed or sent twice (a start code works once). "nobody": the
   // sign-in didn't hold, so they sign in again. A new object each time, so
   // the same words twice are read out twice.
   const [stuck, setStuck] = useState<{ why: "failed" | "nobody"; land: () => void } | null>(null);

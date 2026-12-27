@@ -7,11 +7,10 @@ import type {
   FamilyRoster,
   EditSentenceBody,
   KidLoginBody,
-  NumberAnswer,
-  NumberBody,
-  NumberRequestBody,
   NumberWhoIsWriting,
+  StartCodeAnswer,
   StartLook,
+  StartRequestBody,
   Features,
   FeaturesAnswer,
   GallerySentence,
@@ -101,16 +100,6 @@ export const rememberDevice = () => API.post("/auth/device", {});
 export const lookAtStartCode = (code: string) => API.post<StartLook>("/auth/start/look", { code });
 export const startWithCode = (code: string) =>
   API.post<NumberWhoIsWriting | Record<string, unknown>>("/auth/start", { code });
-// "I have a number": the number from the grown-up, and the family's code
-// unless the device knows kids of only one family. A number for several
-// kids answers `whoIsWriting`: the device knows them now, and each taps
-// their name.
-export const numberSignIn = (number: string, code?: string) =>
-  API.post<NumberWhoIsWriting | Record<string, unknown>>(
-    "/auth/number",
-    (code === undefined ? { number } : { number, code }) satisfies NumberBody
-  );
-
 // retrieve the signed-in user's info
 // (with how old the login is: see gate.ts)
 export const fetchUser = () => API.get<UserInfo>("/Login");
@@ -283,11 +272,12 @@ export const keepMyAccount = (person: string) => API.post<Family[]>("/Family/kee
 // account, and the answer is the student as they are now
 export const deleteStudentAccount = (student: string) => API.post<User>("/MyAccount/delete", {}, pageOf(student));
 export const keepStudentAccount = (student: string) => API.post<User>("/MyAccount/keep", {}, pageOf(student));
-// "Get a number for your kid": one number at a time for the family, shown
-// only in this answer
-export const makeNumber = (familyId: string, body: NumberRequestBody) =>
-  API.post<NumberAnswer>(`/Family/${familyId}/number`, body);
-
+// "Get Brave Otter writing": a start code, shown only in this answer. It
+// ends every other code any of these kids are in.
+export const makeStartCode = (familyId: string, body: StartRequestBody) =>
+  API.post<StartCodeAnswer>(`/Family/${familyId}/start`, body);
+// "Right here": the kid is signed in on this device, in place of the grown-up
+export const startHere = (kidId: string) => API.post(`/Family/kids/${kidId}/start`, {});
 
 // Likes on the gallery page, for signed-in users only: every approved
 // sentence's likes, and liking or unliking one (each answers with that

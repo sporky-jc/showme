@@ -41,35 +41,62 @@ const renderKids = (
   const sent = () => requests.filter((r) => r.url !== "/Family").map((r) => `${r.method} ${r.url}`);
   return { sent, requests, store };
 };
-const card = async (name: string) => (await screen.findByRole("heading", { name })).closest("li")!;
+// A kid's card, with "More" open: what it keeps there is what most of these check
+const shutCard = async (name: string) => (await screen.findByRole("heading", { name })).closest("li")!;
+const card = async (name: string) => {
+  const kidCard = await shutCard(name);
+  const more = within(kidCard).getByRole("button", { name: `More for ${name}` });
+  if (more.getAttribute("aria-expanded") === "false") fireEvent.click(more);
+  return kidCard;
+};
 const said = () => screen.getAllByRole("status").map((el) => el.textContent).join(" ");
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("My kids", () => {
-  it("has one button with no kids yet: Add a kid", async () => {
+  it("has one button with no kids yet: Add your first kid", async () => {
     renderKids(undefined, { status: 200, data: [family([])] });
 
-    expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Add your first kid" })).toHaveClass("paper-btn--action");
     // (and, at the page's foot, "Delete my account")
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Add a kid", "Delete my account"]);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Add your first kid", "Delete my account"]);
     // A first load never moves focus
     expect(document.body).toHaveFocus();
-    expect(screen.queryByText(/Family code/)).not.toBeInTheDocument();
+    expect(screen.getByText("The app picks a name for your kid, so no real names are needed.")).toBeInTheDocument();
+    expect(screen.queryByText(/code/)).not.toBeInTheDocument();
   });
 
-  it("adds a kid with one press, and says their name", async () => {
-    const { sent } = renderKids(
-      (config) => (config.method === "post" && config.url === "/Family/f1/kids" ? { status: 201, data: family([otter]) } : undefined),
-      { status: 200, data: [family([])] }
+  it("adds a second kid with one press, says their name, and opens nothing", async () => {
+    const { sent } = renderKids((config) =>
+      config.method === "post" && config.url === "/Family/f1/kids" ? { status: 201, data: family([otter, fox]) } : undefined
     );
 
     fireEvent.click(await screen.findByRole("button", { name: "Add a kid" }));
 
-    expect(await screen.findByRole("heading", { name: "Brave Otter" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Quiet Fox" })).toBeInTheDocument();
     expect(sent()).toEqual(["post /Family/f1/kids"]);
-    expect(said()).toContain("Brave Otter is added.");
-    expect(screen.getByText("BCDF 2345")).toBeInTheDocument();
+    expect(said()).toContain("Quiet Fox is added.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps everything but starting under More, and hides the secret words again with it", async () => {
+    renderKids();
+    const otterCard = await shutCard("Brave Otter");
+    expect(within(otterCard).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Get Brave Otter writing",
+      expect.stringContaining("More for Brave Otter"),
+    ]);
+    expect(within(otterCard).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByText("BCDF 2345")).not.toBeInTheDocument();
+
+    await card("Brave Otter");
+    expect(within(otterCard).getByText("BCDF 2345")).toHaveAccessibleName("B C D F 2 3 4 5");
+    fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret words for Brave Otter" }));
+    await within(otterCard).findByText("frog map tent");
+    fireEvent.click(within(otterCard).getByRole("button", { name: "More for Brave Otter" }));
+    expect(within(otterCard).getByRole("button", { name: "More for Brave Otter" })).toHaveAttribute("aria-expanded", "false");
+    await card("Brave Otter");
+    expect(within(otterCard).queryByText("frog map tent")).not.toBeInTheDocument();
   });
 
   it("says why when the family is full", async () => {
@@ -90,7 +117,7 @@ describe("My kids", () => {
 
       const notice = (await screen.findByText("Writing is paused for now.")).closest("div")!;
       expect(notice).toHaveTextContent("The site's owner paused your family.");
-      expect(notice).toHaveTextContent("You can't add a kid, get a number or make new secret words until then. Your kids' sentences are safe.");
+      expect(notice).toHaveTextContent("You can't add a kid, get a start code or make new secret words until then. Your kids' sentences are safe.");
       expect(notice).not.toHaveAttribute("role");
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(document.body).toHaveFocus();
@@ -99,7 +126,7 @@ describe("My kids", () => {
       expect(screen.queryByText("Get a number for your kid")).not.toBeInTheDocument();
 
       const otterCard = await card("Brave Otter");
-      fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret for Brave Otter" }));
+      fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret words for Brave Otter" }));
       expect(await within(otterCard).findByText("frog map tent")).toBeInTheDocument();
       expect(within(otterCard).queryByRole("button", { name: "New secret for Brave Otter" })).not.toBeInTheDocument();
     });
@@ -108,7 +135,7 @@ describe("My kids", () => {
       renderKids(undefined, paused);
       const otterCard = await card("Brave Otter");
 
-      expect(screen.getByRole("button", { name: "New code" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "New badge code" })).toBeInTheDocument();
       expect(within(otterCard).getByRole("checkbox")).toBeInTheDocument();
       expect(within(otterCard).getByRole("button", { name: /Show secret/ })).toBeInTheDocument();
       expect(within(otterCard).getByRole("button", { name: /Print badge/ })).toBeInTheDocument();
@@ -134,11 +161,11 @@ describe("My kids", () => {
     const otterCard = await card("Brave Otter");
     expect(screen.queryByText("frog map tent")).not.toBeInTheDocument();
 
-    fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret for Brave Otter" }));
+    fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret words for Brave Otter" }));
 
     expect(await within(otterCard).findByText("frog map tent")).toBeInTheDocument();
     expect(sent()).toEqual(["get /Family/kids/kid-1/secret"]);
-    fireEvent.click(within(otterCard).getByRole("button", { name: "Hide secret for Brave Otter" }));
+    fireEvent.click(within(otterCard).getByRole("button", { name: "Hide secret words for Brave Otter" }));
     expect(screen.queryByText("frog map tent")).not.toBeInTheDocument();
   });
 
@@ -147,7 +174,7 @@ describe("My kids", () => {
       config.method === "post" && config.url === "/Family/kids/kid-1/secret" ? { status: 200, data: { secret: "sun jet pond" } } : undefined
     );
     const otterCard = await card("Brave Otter");
-    fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret for Brave Otter" }));
+    fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret words for Brave Otter" }));
     fireEvent.click(await within(otterCard).findByRole("button", { name: "New secret for Brave Otter" }));
 
     const ask = within(otterCard).getByRole("group", { name: "New secret for Brave Otter?" });
@@ -168,10 +195,11 @@ describe("My kids", () => {
       config.method === "post" && config.url === "/Family/f1/code" ? { status: 200, data: family([otter], "XYZW6789") } : undefined
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "New code" }));
-    expect(screen.getByRole("group", { name: "New code?" })).toHaveTextContent("Old badges stop working.");
+    await card("Brave Otter");
+    fireEvent.click(screen.getByRole("button", { name: "New badge code" }));
+    expect(screen.getByRole("group", { name: "New badge code?" })).toHaveTextContent("Old badges stop working for all your kids.");
     expect(sent()).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: "Yes, new code" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, new badge code" }));
 
     expect(await screen.findByText("XYZW 6789")).toBeInTheDocument();
     expect(sent()).toEqual(["post /Family/f1/code"]);
@@ -202,12 +230,13 @@ describe("My kids", () => {
     const otterCard = await card("Brave Otter");
     const foxCard = await card("Quiet Fox");
 
-    expect(otterCard).toHaveTextContent("No device knows Brave Otter yet.");
-    expect(within(otterCard).queryByRole("button", { name: /Sign out/ })).not.toBeInTheDocument();
+    expect(otterCard).toHaveTextContent("Not set up on a device yet.");
+    // (Always there: a kid may be signed in on a device that doesn't remember them)
+    expect(within(otterCard).getByRole("button", { name: "Sign out Brave Otter on every device" })).toBeInTheDocument();
     expect(foxCard).toHaveTextContent("2 devices know Quiet Fox.");
     fireEvent.click(within(foxCard).getByRole("button", { name: "Sign out Quiet Fox on every device" }));
 
-    await waitFor(() => expect(foxCard).toHaveTextContent("No device knows Quiet Fox yet."));
+    await waitFor(() => expect(foxCard).toHaveTextContent("Not set up on a device yet."));
     expect(sent()).toEqual(["delete /Family/kids/kid-2/devices"]);
   });
 
@@ -382,7 +411,7 @@ describe("My kids", () => {
     };
 
     it.each([
-      ["Show secret for Quiet Fox", "button"],
+      ["Show secret words for Quiet Fox", "button"],
       ["Print badge for Quiet Fox", "button"],
       ["Pick another name for Quiet Fox", "button"],
       ["Sign out Quiet Fox on every device", "button"],
@@ -409,7 +438,7 @@ describe("My kids", () => {
       expect(first).toHaveLength(1);
 
       for (const other of [
-        within(foxCard).getByRole("button", { name: "Show secret for Quiet Fox" }),
+        within(foxCard).getByRole("button", { name: "Show secret words for Quiet Fox" }),
         within(foxCard).getByRole("button", { name: "Print badge for Quiet Fox" }),
         within(foxCard).getByRole("button", { name: "Pick another name for Quiet Fox" }),
         within(foxCard).getByRole("button", { name: "Sign out Quiet Fox on every device" }),
@@ -454,145 +483,6 @@ describe("My kids", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn't work.");
     expect(screen.getByRole("heading", { name: "Brave Otter" })).toBeInTheDocument();
-  });
-
-  describe("Get a number", () => {
-    const until = new Date(Date.now() + 30 * 60_000).toISOString();
-    const time = new Date(until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    const two = family([otter, fox]);
-    const numberFor = (config: InternalAxiosRequestConfig): Outcome | undefined =>
-      config.method === "post" && config.url === "/Family/f1/number" ? { status: 201, data: { number: "482913", until } } : undefined;
-    const box = async () => (await screen.findByRole("heading", { name: "Get a number for your kid" })).closest("form")!;
-    const bodyOf = (requests: InternalAxiosRequestConfig[]) =>
-      JSON.parse(String(requests.find((r) => r.url === "/Family/f1/number")?.data));
-
-    it("asks where they'll use it and which kids, and sends nothing until a kid is ticked", async () => {
-      const { sent } = renderKids(numberFor, { status: 200, data: [two] });
-      const form = await box();
-
-      expect(within(form).getByRole("radio", { name: /This is our device/ })).toBeChecked();
-      expect(within(form).getByRole("radio", { name: /Just this once/ })).not.toBeChecked();
-      expect(within(form).getByRole("checkbox", { name: "Brave Otter" })).not.toBeChecked();
-      expect(within(form).getByRole("checkbox", { name: "Quiet Fox" })).not.toBeChecked();
-      // Not coral: "Add a kid" stays the page's one coral button
-      expect(within(form).getByRole("button", { name: "Get a number" })).not.toHaveClass("paper-btn--action");
-
-      fireEvent.click(within(form).getByRole("button", { name: "Get a number" }));
-
-      expect(await within(form).findByRole("alert")).toHaveTextContent("Pick a kid.");
-      expect(sent()).toEqual([]);
-    });
-
-    it("This is our device: gets one number for the ticked kids and shows it big, read out digit by digit", async () => {
-      const { requests } = renderKids(numberFor, { status: 200, data: [two] });
-      const form = await box();
-      fireEvent.click(within(form).getByRole("checkbox", { name: "Brave Otter" }));
-      fireEvent.click(within(form).getByRole("checkbox", { name: "Quiet Fox" }));
-      fireEvent.click(within(form).getByRole("button", { name: "Get a number" }));
-
-      const heading = await screen.findByRole("heading", { name: "Number for Brave Otter and Quiet Fox" });
-      expect(bodyOf(requests)).toEqual({ kind: "ours", kidIds: ["kid-1", "kid-2"] });
-      // Focus follows the answer a moment after it shows: wait for it
-      await waitFor(() => expect(heading).toHaveFocus());
-      expect(screen.getByText("482 913")).toHaveAttribute("aria-hidden", "true");
-      expect(screen.getByText("4 8 2, 9 1 3")).toHaveClass("visually-hidden");
-      expect(screen.getByText(`Works until ${time} (30 minutes).`, { exact: false })).toBeInTheDocument();
-      expect(screen.getByText("The device they type it on will keep Brave Otter and Quiet Fox.")).toBeInTheDocument();
-      expect(screen.getByText(/tap “Let's write”, then “I'm a kid”, then “I have a number”/)).toBeInTheDocument();
-      expect(said()).toContain("The number is ready.");
-    });
-
-    it("Done puts the number away, and My kids says until when one works", async () => {
-      renderKids(numberFor, { status: 200, data: [two] });
-      const form = await box();
-      fireEvent.click(within(form).getByRole("checkbox", { name: "Brave Otter" }));
-      fireEvent.click(within(form).getByRole("button", { name: "Get a number" }));
-      fireEvent.click(await screen.findByRole("button", { name: "Done" }));
-
-      expect(screen.queryByText("482 913")).not.toBeInTheDocument();
-      expect(screen.getByText(`A number works until ${time}.`)).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "Get a number for your kid" })).toHaveFocus();
-    });
-
-    it("Just this once: one kid only, and the device won't keep them", async () => {
-      const { requests } = renderKids(numberFor, { status: 200, data: [two] });
-      const form = await box();
-      fireEvent.click(within(form).getByRole("checkbox", { name: "Brave Otter" }));
-      fireEvent.click(within(form).getByRole("checkbox", { name: "Quiet Fox" }));
-      fireEvent.click(within(form).getByRole("radio", { name: /Just this once/ }));
-
-      // The kids are a pick-one list now, and only the first one stays picked
-      expect(within(form).getByRole("radio", { name: "Brave Otter" })).toBeChecked();
-      expect(within(form).getByRole("radio", { name: "Quiet Fox" })).not.toBeChecked();
-      expect(within(form).queryByRole("checkbox")).not.toBeInTheDocument();
-      fireEvent.click(within(form).getByRole("radio", { name: "Quiet Fox" }));
-      fireEvent.click(within(form).getByRole("button", { name: "Get a number" }));
-
-      expect(await screen.findByRole("heading", { name: "Number for Quiet Fox" })).toBeInTheDocument();
-      expect(bodyOf(requests)).toEqual({ kind: "once", kidIds: ["kid-2"] });
-      expect(screen.getByText("It works once. The device won't keep Quiet Fox.")).toBeInTheDocument();
-    });
-
-    it("says until when a number works, from the family's answer", async () => {
-      renderKids(undefined, { status: 200, data: [{ ...two, number: { live: true, until, died: false } }] });
-
-      expect(await screen.findByText(`A number works until ${time}.`)).toBeInTheDocument();
-    });
-
-    it("says so when someone tried wrong numbers", async () => {
-      renderKids(undefined, { status: 200, data: [{ ...two, number: { live: false, died: true } }] });
-
-      expect(await screen.findByText("Someone tried wrong numbers, so that number stopped working. Press New code.")).toBeInTheDocument();
-    });
-
-    it("says why when the number can't be made, and shows none", async () => {
-      renderKids(
-        (config) => (config.url === "/Family/f1/number" ? { status: 409, data: { message: "Your family is paused" } } : undefined),
-        { status: 200, data: [two] }
-      );
-      const form = await box();
-      fireEvent.click(within(form).getByRole("checkbox", { name: "Brave Otter" }));
-      fireEvent.click(within(form).getByRole("button", { name: "Get a number" }));
-
-      expect(await within(form).findByRole("alert")).toHaveTextContent("Your family is paused.");
-      expect(screen.queryByRole("heading", { name: /Number for/ })).not.toBeInTheDocument();
-    });
-
-    it("New secret, New code or Sign out on every device ends the number on the page too", async () => {
-      renderKids(
-        (config) =>
-          numberFor(config) ??
-          (config.method === "post" && config.url === "/Family/kids/kid-1/secret" ? { status: 200, data: { secret: "sun jet pond" } } : undefined),
-        { status: 200, data: [two] }
-      );
-      const form = await box();
-      fireEvent.click(within(form).getByRole("checkbox", { name: "Brave Otter" }));
-      fireEvent.click(within(form).getByRole("button", { name: "Get a number" }));
-      await screen.findByRole("heading", { name: "Number for Brave Otter" });
-
-      const otterCard = await card("Brave Otter");
-      fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret for Brave Otter" }));
-      fireEvent.click(await within(otterCard).findByRole("button", { name: "New secret for Brave Otter" }));
-      fireEvent.click(within(otterCard).getByRole("button", { name: "Yes, new secret" }));
-
-      await waitFor(() => expect(screen.queryByRole("heading", { name: "Number for Brave Otter" })).not.toBeInTheDocument());
-      expect(screen.queryByText(`A number works until ${time}.`)).not.toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "Get a number for your kid" })).toBeInTheDocument();
-    });
-
-    it("says nothing about a number once its time is up", async () => {
-      renderKids(undefined, { status: 200, data: [{ ...two, number: { live: true, until: "2020-01-01T00:00:00.000Z", died: false } }] });
-
-      await box();
-      expect(screen.queryByText(/A number works until/)).not.toBeInTheDocument();
-    });
-
-    it("has no box for a family with no kids yet", async () => {
-      renderKids(undefined, { status: 200, data: [family([])] });
-
-      expect(await screen.findByRole("button", { name: "Add a kid" })).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Get a number for your kid" })).not.toBeInTheDocument();
-    });
   });
 
   // Task 18: "Remove" a kid and "Delete my account". Each waits 7 days,
@@ -643,7 +533,7 @@ describe("My kids", () => {
       // The notice comes right after the name; no Remove while it waits; the rest still works
       expect(fox1.querySelector("h3")?.nextElementSibling).toHaveClass("paper-kids__wait");
       expect(within(fox1).queryByRole("button", { name: "Remove Quiet Fox" })).not.toBeInTheDocument();
-      expect(within(fox1).getByRole("button", { name: "Show secret for Quiet Fox" })).not.toHaveAttribute("aria-disabled");
+      expect(within(fox1).getByRole("button", { name: "Show secret words for Quiet Fox" })).not.toHaveAttribute("aria-disabled");
       expect(within(await card("Brave Otter")).queryByText(/will be removed/)).not.toBeInTheDocument();
     });
 

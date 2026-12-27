@@ -9,6 +9,4 @@ export const WAY_IN = {
   start: "Let's write",
   // The pop-up's first step, "Who's here?"
   kid: "I'm a kid",
-  // A kid's way in with the number their grown-up got on My kids
-  number: "I have a number",
 } as const;

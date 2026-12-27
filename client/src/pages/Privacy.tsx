@@ -45,6 +45,11 @@ const PARTS: Part[] = [
           </li>
           <li>For each device that knows them, a scrambled key and the day it stops working.</li>
           <li>
+            When you get a start code on My kids: a scrambled copy of it, which kids it is for, whether the device will
+            remember them, and when it stops working. A code works for 30 minutes at most. What we keep about it goes
+            when it is used, or else when you next get a code for one of your kids.
+          </li>
+          <li>
             Dates, counts and settings the app needs to work: the day they joined, when each sentence was written,
             wrong sign-in tries, which refreshers they have seen.
           </li>
@@ -111,7 +116,7 @@ const PARTS: Part[] = [
         </li>
         <li>
           Anyone who has your family&apos;s code can see your kids&apos; picked names. The code is on every badge.
-          &quot;New code&quot; on My kids makes a new one.
+          &quot;New badge code&quot; on My kids makes a new one.
         </li>
         <li>Anyone using a device that knows your kid sees their picked name.</li>
       </ul>
@@ -173,7 +178,7 @@ const PARTS: Part[] = [
       <ul>
         <li>A sign-in cookie that lasts 1 hour.</li>
         <li>
-          If you say a device is yours, a cookie that lets your kids tap their name. It holds app-made ids and keys,
+          If you say a device is yours, or start your kid on this one from My kids, a cookie that lets your kids tap their name. It holds app-made ids and keys,
           never a name. It stops working after a year, or 30 days if a kid set it up, counted from its last use.
           &quot;Sign out on every device&quot; on My kids ends it at once.
         </li>

@@ -392,7 +392,7 @@ describe("the one box", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.querySelectorAll(".paper-btn--action")).toHaveLength(1);
     expect(screen.getByText("No code? Ask your grown-up.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "I have a number" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "I have a number" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "I use Google" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "I have my badge" })).not.toBeInTheDocument();
   });

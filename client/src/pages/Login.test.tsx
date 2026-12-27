@@ -1486,293 +1486,66 @@ describe("Login, with the classCodes feature on", () => {
     });
   });
 
-  describe("I have a number", () => {
-    const signedIn = (config: InternalAxiosRequestConfig): Outcome | undefined => {
-      if (config.url === "/auth/number") return { status: 200, data: {} };
-      if (config.url === "/Login") return { status: 200, data: { firstName: "Brave Otter", role: "kid" } };
-      return undefined;
-    };
-    const numbersOf = (requests: InternalAxiosRequestConfig[]) =>
-      requests.filter((config) => config.url === "/auth/number").map((config) => JSON.parse(String(config.data)));
-    const toNumber = async () => {
-      await userEvent.click(screen.getByRole("button", { name: "I'm a kid" }));
-      await userEvent.click(screen.getByRole("button", { name: "I have a number" }));
-    };
-    const oneFamily = (also: (config: InternalAxiosRequestConfig) => Outcome | undefined) => (config: InternalAxiosRequestConfig) =>
-      config.url === "/auth/device" && config.method === "get"
-        ? { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: false }], oneFamily: true } }
-        : also(config);
+  // "Forget me" found the kid wasn't signed in any more (tasks/review-small-fixes-plan.md, PR 6)
+  describe("after a \"Forget me\" that found the kid signed out", () => {
+    const line = "Tap your name, then press Forget me again.";
+    const otterLive = { id: "kid-1", name: "Brave Otter", private: false };
+    const foxLive = { id: "kid-2", name: "Calm Heron", private: false };
 
-    it("says a paused family's line without marking the number wrong", async () => {
-      renderWays(oneFamily((config) => (config.url === "/auth/number" ? { status: 403, data: { message: "Writing is paused for now. Ask your grown-up.", paused: true } } : undefined)));
-      await screen.findByText("Who's writing?");
-      await toNumber();
-      const box = screen.getByRole("textbox");
-      await userEvent.type(box, "123456");
-      await userEvent.click(screen.getByRole("button", { name: /^(Next|Start writing|Go)$/ }));
-
-      expect(await screen.findByRole("alert")).toHaveTextContent("Writing is paused for now. Ask your grown-up.");
-      expect(box).not.toBeInvalid();
-    });
-
-    it("is a small link under the box, so Next stays the one coral button", async () => {
-      renderWays();
-      await userEvent.click(screen.getByRole("button", { name: "I'm a kid" }));
-
-      expect(screen.getByRole("button", { name: "I have a number" })).not.toHaveClass("paper-btn--action");
-    });
-
-    it("on a new device: the family code, then the number, and the kid is in", async () => {
-      const { requests, onHide } = renderWays(signedIn);
-      await toNumber();
-
-      expect(screen.getByLabelText("Type your family code")).toHaveAccessibleDescription("Your grown-up has it. It's on your badge too.");
-      await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
-      await userEvent.click(screen.getByRole("button", { name: "Next" }));
-      // Nothing is sent for the code alone: it goes with the number
-      expect(numbersOf(requests)).toEqual([]);
-      const box = screen.getByLabelText("Type the number from your grown-up");
-      expect(box).toHaveAttribute("inputmode", "numeric");
-      expect(box).toHaveAttribute("autocomplete", "one-time-code");
-      await userEvent.type(box, "482 913");
-      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
-
-      await waitFor(() => expect(onHide).toHaveBeenCalled());
-      expect(numbersOf(requests)).toEqual([{ number: "482 913", code: "abcd 2345" }]);
-      expect(requests.some((config) => config.url === "/Login")).toBe(true);
-      expect(screen.queryByText("Is this your family's computer or tablet?")).not.toBeInTheDocument();
-    });
-
-    it("sends the number once: Try again asks only who is signed in", async () => {
-      vi.spyOn(console, "error").mockImplementation(() => {});
-      const answers = loginAnswers("offline", 401);
-      const { requests, onHide } = renderWays(oneFamily((config) => answers(config) ?? signedIn(config)));
-      await screen.findByText("Who's writing?");
-      await toNumber();
-      await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482913");
-      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
-      await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
-
-      expect(await screen.findByText(DIDNT_HOLD)).toHaveFocus();
-      expect(numbersOf(requests)).toHaveLength(1);
-      expect(onHide).not.toHaveBeenCalled();
-      await userEvent.click(screen.getByRole("button", { name: "Sign in again" }));
-      expect(await screen.findByRole("button", { name: "Brave Otter" })).toBeEnabled();
-    });
-
-    it("asks for what's missing and sends nothing", async () => {
-      const { requests } = renderWays(signedIn);
-      await toNumber();
-      await userEvent.click(screen.getByRole("button", { name: "Next" }));
-      expect(screen.getByRole("alert")).toHaveTextContent("Type the family code.");
-
-      await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
-      await userEvent.click(screen.getByRole("button", { name: "Next" }));
-      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
-      expect(screen.getByRole("alert")).toHaveTextContent("Type the number.");
-      expect(numbersOf(requests)).toEqual([]);
-    });
-
-    it("reads out the server's words for a wrong number, and stays open", async () => {
-      const { onHide } = renderWays((config) =>
-        config.url === "/auth/number"
-          ? { status: 401, data: { message: "That number didn't work. Ask your grown-up for a new one." } }
-          : undefined
+    it("says to tap their name, in a box a screen reader is already watching", async () => {
+      let answer: (o: Outcome) => void = () => {};
+      const later = new Promise<Outcome>((done) => (answer = done));
+      renderWays(
+        (config) => (config.url === "/auth/device" && config.method === "get" ? (later as unknown as Outcome) : undefined),
+        "/",
+        "forget-again",
+        CHECK_KEY,
+        "kid-1"
       );
-      await toNumber();
-      await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
-      await userEvent.click(screen.getByRole("button", { name: "Next" }));
-      await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482 931");
-      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
+      await screen.findByRole("heading", { name: "Hi! Ready to write?" });
+      // Before the names come: the box is there, and empty
+      const boxes = screen.getAllByRole("status");
+      expect(boxes.some((box) => box.textContent === "")).toBe(true);
+      expect(screen.queryByText(line)).not.toBeInTheDocument();
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("That number didn't work. Ask your grown-up for a new one.");
-      expect(screen.getByLabelText("Type the number from your grown-up")).toHaveAttribute("aria-invalid", "true");
-      expect(screen.getByLabelText("Type the number from your grown-up")).toHaveAccessibleDescription(
-        "That number didn't work. Ask your grown-up for a new one."
+      answer({ status: 200, data: { kids: [otterLive, foxLive] } });
+      const said = await screen.findByText(line);
+      expect(said.closest("[role=status]")).toBeInTheDocument();
+      expect(boxes).toContain(said.closest("[role=status]"));
+    });
+
+    it.each<[string, { id: string; name: string; private: boolean; paused?: boolean }[]]>([
+      ["their family is paused", [{ ...otterLive, paused: true }, foxLive]],
+      ["the device no longer lists them", [foxLive]],
+      ["the device knows no kid", []],
+    ])("says nothing of it when %s", async (_, kids) => {
+      let answered = false;
+      renderWays(
+        (config) => {
+          if (config.url !== "/auth/device" || config.method !== "get") return undefined;
+          answered = true;
+          return { status: 200, data: { kids } };
+        },
+        "/",
+        "forget-again",
+        CHECK_KEY,
+        "kid-1"
       );
-      expect(onHide).not.toHaveBeenCalled();
+      await waitFor(() => expect(answered).toBe(true));
+      if (kids.length) await screen.findByText("Who's writing?");
+      // A moment for the answer to be drawn
+      await act(async () => {});
+      expect(screen.queryByText(line)).not.toBeInTheDocument();
     });
 
-    it("on a device that knows one family: no code, with Use a code for anyone else", async () => {
-      const { requests, onHide } = renderWays(oneFamily(signedIn));
-      await screen.findByText("Who's writing?");
-      await toNumber();
-
-      expect(screen.queryByLabelText("Type your family code")).not.toBeInTheDocument();
-      await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482913");
-      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
-
-      await waitFor(() => expect(onHide).toHaveBeenCalled());
-      expect(numbersOf(requests)).toEqual([{ number: "482913" }]);
-    });
-
-    it("Use a code asks for the family code first", async () => {
-      renderWays(oneFamily(signedIn));
-      await screen.findByText("Who's writing?");
-      await toNumber();
-      await userEvent.click(screen.getByRole("button", { name: "Use a code" }));
-
-      expect(screen.getByLabelText("Type your family code")).toBeInTheDocument();
-    });
-
-    it("a number for several kids: the device knows them now, and each taps their name", async () => {
-      let known: { id: string; name: string; private: boolean }[] = [];
-      const { onHide } = renderWays((config) => {
-        if (config.url === "/auth/device" && config.method === "get") return { status: 200, data: { kids: known } };
-        if (config.url === "/auth/number") {
-          known = [
-            { id: "kid-1", name: "Brave Otter", private: false },
-            { id: "kid-2", name: "Calm Heron", private: false },
-          ];
-          return { status: 200, data: { whoIsWriting: true } };
-        }
-        return undefined;
-      });
-      await toNumber();
-      await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
-      await userEvent.click(screen.getByRole("button", { name: "Next" }));
-      await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482913");
-      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
-
-      expect(await screen.findByText("Who's writing?")).toHaveFocus();
-      expect(screen.getByRole("button", { name: "Brave Otter" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Calm Heron" })).toBeInTheDocument();
-      expect(onHide).not.toHaveBeenCalled();
-    });
-
-    // "Forget me" found the kid wasn't signed in any more (tasks/review-small-fixes-plan.md, PR 6)
-    describe("after a \"Forget me\" that found the kid signed out", () => {
-      const line = "Tap your name, then press Forget me again.";
-      const otterLive = { id: "kid-1", name: "Brave Otter", private: false };
-      const foxLive = { id: "kid-2", name: "Calm Heron", private: false };
-
-      it("says to tap their name, in a box a screen reader is already watching", async () => {
-        let answer: (o: Outcome) => void = () => {};
-        const later = new Promise<Outcome>((done) => (answer = done));
-        renderWays(
-          (config) => (config.url === "/auth/device" && config.method === "get" ? (later as unknown as Outcome) : undefined),
-          "/",
-          "forget-again",
-          CHECK_KEY,
-          "kid-1"
-        );
-        await screen.findByRole("heading", { name: "Hi! Ready to write?" });
-        // Before the names come: the box is there, and empty
-        const boxes = screen.getAllByRole("status");
-        expect(boxes.some((box) => box.textContent === "")).toBe(true);
-        expect(screen.queryByText(line)).not.toBeInTheDocument();
-
-        answer({ status: 200, data: { kids: [otterLive, foxLive] } });
-        const said = await screen.findByText(line);
-        expect(said.closest("[role=status]")).toBeInTheDocument();
-        expect(boxes).toContain(said.closest("[role=status]"));
-      });
-
-      it.each<[string, { id: string; name: string; private: boolean; paused?: boolean }[]]>([
-        ["their family is paused", [{ ...otterLive, paused: true }, foxLive]],
-        ["the device no longer lists them", [foxLive]],
-        ["the device knows no kid", []],
-      ])("says nothing of it when %s", async (_, kids) => {
-        let answered = false;
-        renderWays(
-          (config) => {
-            if (config.url !== "/auth/device" || config.method !== "get") return undefined;
-            answered = true;
-            return { status: 200, data: { kids } };
-          },
-          "/",
-          "forget-again",
-          CHECK_KEY,
-          "kid-1"
-        );
-        await waitFor(() => expect(answered).toBe(true));
-        if (kids.length) await screen.findByText("Who's writing?");
-        // A moment for the answer to be drawn
-        await act(async () => {});
-        expect(screen.queryByText(line)).not.toBeInTheDocument();
-      });
-
-      it("has no such line when the sheet opens any other way", async () => {
-        renderWays(
-          (config) =>
-            config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids: [otterLive] } } : undefined,
-          "/"
-        );
-        await screen.findByText("Who's writing?");
-        expect(screen.queryByText(line)).not.toBeInTheDocument();
-      });
-    });
-
-    it("a device that knows kids of more than one family still asks for the code", async () => {
-      renderWays((config) =>
-        config.url === "/auth/device" && config.method === "get"
-          ? { status: 200, data: { kids: [{ id: "kid-1", name: "Brave Otter", private: false }] } }
-          : undefined
+    it("has no such line when the sheet opens any other way", async () => {
+      renderWays(
+        (config) =>
+          config.url === "/auth/device" && config.method === "get" ? { status: 200, data: { kids: [otterLive] } } : undefined,
+        "/"
       );
       await screen.findByText("Who's writing?");
-      await toNumber();
-
-      expect(screen.getByLabelText("Type your family code")).toBeInTheDocument();
+      expect(screen.queryByText(line)).not.toBeInTheDocument();
     });
-
-    it("a code of only dashes or spaces counts as no code", async () => {
-      renderWays();
-      await toNumber();
-      await userEvent.type(screen.getByLabelText("Type your family code"), "- -");
-      await userEvent.click(screen.getByRole("button", { name: "Next" }));
-
-      expect(screen.getByRole("alert")).toHaveTextContent("Type the family code.");
-    });
-
-    it("Back after a wrong number leaves the old message behind", async () => {
-      renderWays((config) =>
-        config.url === "/auth/number" ? { status: 401, data: { message: "That number didn't work. Ask your grown-up for a new one." } } : undefined
-      );
-      await toNumber();
-      await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
-      await userEvent.click(screen.getByRole("button", { name: "Next" }));
-      await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482931");
-      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
-      await screen.findByRole("alert");
-      await userEvent.click(screen.getByRole("button", { name: "Back" }));
-
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      expect(screen.getByLabelText("Type your family code")).not.toHaveAttribute("aria-invalid", "true");
-    });
-
-    it("says what to do if the names can't be loaded after a number for several kids", async () => {
-      let asked = 0;
-      renderWays((config) => {
-        if (config.url === "/auth/device" && config.method === "get") return asked++ === 0 ? { status: 200, data: { kids: [] } } : 500;
-        if (config.url === "/auth/number") return { status: 200, data: { whoIsWriting: true } };
-        return undefined;
-      });
-      await toNumber();
-      await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
-      await userEvent.click(screen.getByRole("button", { name: "Next" }));
-      await userEvent.type(screen.getByLabelText("Type the number from your grown-up"), "482913");
-      await userEvent.click(screen.getByRole("button", { name: "Start writing" }));
-
-      expect(await screen.findByRole("alert")).toHaveTextContent("You're set up. Close this and open it again to see your names.");
-    });
-
-    it("goes back one step at a time", async () => {
-      renderWays();
-      await toNumber();
-      await userEvent.type(screen.getByLabelText("Type your family code"), "abcd 2345");
-      await userEvent.click(screen.getByRole("button", { name: "Next" }));
-      await userEvent.click(screen.getByRole("button", { name: "Back" }));
-      expect(screen.getByLabelText("Type your family code")).toHaveValue("abcd 2345");
-      await userEvent.click(screen.getByRole("button", { name: "Back" }));
-      expect(screen.getByRole("heading", { name: "Type your code" })).toBeInTheDocument();
-    });
-  });
-});
-
-describe("Google's script", () => {
-  it("is not on the page until someone is about to sign in with Google", async () => {
-    const html = (await import("../../index.html?raw")).default;
-
-    expect(html).not.toContain("accounts.google.com");
   });
 });

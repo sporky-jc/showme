@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { FormEvent, ReactNode, Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
 import { Link } from "react-router";
@@ -8,6 +8,8 @@ import type { Family, MyKid } from "../api/types";
 import type { RootState } from "../reducers/types";
 import { YES } from "../saidYes";
 import { WAY_IN } from "../wayIn";
+import { inGroups, spelled, whyFailed } from "../familyWords";
+import StartPanel from "../components/StartPanel";
 
 // My kids (spec/SPEC-family-sign-up.md): a grown-up's own family. They add
 // a kid with one press (the app picks the kid's name and secret words, so
@@ -39,26 +41,15 @@ const isFamily = (data: unknown): data is Family => {
 const isSecret = (data: unknown): data is { secret: string } =>
   typeof (data as { secret?: unknown } | null)?.secret === "string";
 
-const FAILED = "That didn't work. Check your internet connection, then press the button again.";
-// A full family's refusal carries the server's own words
-const whyFailed = (error: unknown) => {
-  const response = (error as { response?: { status?: number; data?: { message?: unknown } } } | null)?.response;
-  return response?.status === 409 && typeof response.data?.message === "string" ? `${response.data.message}.` : FAILED;
-};
 // The day a removal or a deletion happens: "Wednesday, December 16"
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
 // The day a parent said yes: "December 27, 2026"
 const yesDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
-// A code in two groups of four, as it is printed on a badge
-const inGroups = (code: string) => code.replace(/(.{4})(?=.)/g, "$1 ");
-// A code read out one letter at a time
-const spelled = (code: string) => code.split("").join(" ");
-
 const devicesLine = (kid: MyKid) =>
   kid.devices === 0
-    ? `No device knows ${kid.name} yet.`
+    ? "Not set up on a device yet."
     : kid.devices === 1
       ? `1 device knows ${kid.name}.`
       : `${kid.devices} devices know ${kid.name}.`;
@@ -155,24 +146,33 @@ function Slip({ code, name, secret, onDone }: { code: string; name: string; secr
   );
 }
 
+// A kid's start button, which gets the keyboard back when the panel closes
+const startId = (kidId: string) => `start-${kidId}`;
+
 // One kid's card
 function KidCard({
   kid,
-  code,
-  paused,
+  family,
+  next,
   onFamily,
   onSaid,
-  onNumberEnded,
+  onStart,
 }: {
   kid: MyKid;
-  code: string;
-  // The family is paused: no "New secret"
-  paused: boolean;
+  family: Family;
+  // The first kid no device knows yet: theirs is the page's one coral button
+  next: boolean;
   onFamily: (family: Family) => void;
   onSaid: (said: string) => void;
-  // "New secret" ends the family's number on the server: the page says so too
-  onNumberEnded: () => void;
+  // "Get Brave Otter writing": opens the start panel
+  onStart: () => void;
 }) {
+  // The family is paused: nobody can start, and no "New secret"
+  const paused = family.paused === true;
+  const code = family.code;
+  const [more, setMore] = useState(false);
+  const moreId = useId();
+  const moreButton = useRef<HTMLButtonElement>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [slip, setSlip] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -208,7 +208,9 @@ function KidCard({
   useEffect(() => {
     if (!pressedRemoveOrKeep.current) return;
     pressedRemoveOrKeep.current = false;
-    (kid.removeAt ? wait : remove).current?.querySelector("button")?.focus();
+    // (With "More" shut, "Remove" isn't there: the keyboard goes to "More")
+    const place = (kid.removeAt ? wait : remove).current;
+    (place?.querySelector("button") ?? moreButton.current)?.focus();
   }, [kid.removeAt]);
   const changeRemoval = (ask: () => Promise<{ data: unknown }>, said: (family: Family) => string) =>
     press(ask, isFamily, (family) => {
@@ -257,329 +259,199 @@ function KidCard({
       {/* Not `disabled` while a press saves: the keyboard stays on the
           button that was pressed (as on Keep) */}
       <div className="paper-kids__row">
-        {secret === null ? (
+        {!paused && (
           <button
             type="button"
-            className="paper-btn"
-            aria-label={`Show secret for ${kid.name}`}
+            id={startId(kid.id)}
+            className={next ? "paper-btn paper-btn--action" : "paper-btn"}
             aria-disabled={busy || undefined}
-            onClick={() =>
-              !busy &&
-              press(() => api.fetchKidSecret(kid.id), isSecret, (data) => {
-                setSecret(data.secret);
-                onSaid(`${kid.name}'s secret words are showing.`);
-              })
-            }
+            aria-label={kid.devices > 0 ? `Set up another device for ${kid.name}` : undefined}
+            onClick={() => !busy && onStart()}
           >
-            Show secret
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="paper-btn"
-            aria-label={`Hide secret for ${kid.name}`}
-            onClick={() => {
-              setSecret(null);
-              onSaid(`${kid.name}'s secret words are hidden.`);
-            }}
-          >
-            Hide secret
+            {kid.devices > 0 ? "Set up another device" : `Get ${kid.name} writing`}
           </button>
         )}
-        <button
-          type="button"
-          className="paper-btn"
-          aria-label={`Print badge for ${kid.name}`}
-          aria-disabled={busy || undefined}
-          onClick={() =>
-            !busy &&
-            press(() => api.fetchKidSecret(kid.id), isSecret, (data) => {
-              setSlip(data.secret);
-              onSaid(`${kid.name}'s badge is ready to print.`);
-            })
-          }
-        >
-          Print badge
-        </button>
-        {kid.canRename && (
-          <button
-            type="button"
-            className="paper-btn"
-            aria-label={`Pick another name for ${kid.name}`}
-            aria-disabled={busy || undefined}
-            onClick={() =>
-              !busy &&
-              changeFamily(
-                () => api.renameKid(kid.id),
-                (family) => `${kid.name} is now ${family.kids.find((k) => k.id === kid.id)?.name ?? "renamed"}.`
-              )
-            }
-          >
-            Pick another name
-          </button>
-        )}
+        <p className="paper-kids__note">{devicesLine(kid)}</p>
       </div>
 
-      {secret !== null && (
-        <div className="paper-kids__shown">
-          <span className="paper-kids__secret" translate="no">
-            {secret}
-          </span>
-          {!paused && (
-            <AskFirst
-              label={`New secret for ${kid.name}`}
-              ask="New secret"
-              warning="Old badges stop working. Every device will forget this kid."
-              yes="Yes, new secret"
-              keep="Keep the old words"
-              busy={busy}
-              onYes={() =>
-                press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
-                  setSecret(data.secret);
-                  onNumberEnded();
-                  onSaid(`${kid.name} has new secret words.`);
+      <button
+        ref={moreButton}
+        type="button"
+        className="paper-kids__read-yes"
+        aria-expanded={more}
+        aria-controls={more ? moreId : undefined}
+        onClick={() => {
+          setMore(!more);
+          // Words that were showing don't come back by themselves
+          setSecret(null);
+        }}
+      >
+        More for {kid.name} <span aria-hidden="true">{more ? "▴" : "▾"}</span>
+      </button>
+      {more && (
+        <div id={moreId} className="paper-kids__more">
+          <div className="paper-kids__row">
+            {secret === null ? (
+              <button
+                type="button"
+                className="paper-btn"
+                aria-label={`Show secret words for ${kid.name}`}
+                aria-disabled={busy || undefined}
+                onClick={() =>
+                  !busy &&
+                  press(() => api.fetchKidSecret(kid.id), isSecret, (data) => {
+                    setSecret(data.secret);
+                    onSaid(`${kid.name}'s secret words are showing.`);
+                  })
+                }
+              >
+                Show secret words
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="paper-btn"
+                aria-label={`Hide secret words for ${kid.name}`}
+                onClick={() => {
+                  setSecret(null);
+                  onSaid(`${kid.name}'s secret words are hidden.`);
+                }}
+              >
+                Hide secret words
+              </button>
+            )}
+            <button
+              type="button"
+              className="paper-btn"
+              aria-label={`Print badge for ${kid.name}`}
+              aria-disabled={busy || undefined}
+              onClick={() =>
+                !busy &&
+                press(() => api.fetchKidSecret(kid.id), isSecret, (data) => {
+                  setSlip(data.secret);
+                  onSaid(`${kid.name}'s badge is ready to print.`);
                 })
               }
-            />
-          )}
-        </div>
-      )}
-
-      <div className="paper-kids__row">
-        <p className="paper-kids__note">{devicesLine(kid)}</p>
-        {kid.devices > 0 && (
-          <button
-            type="button"
-            className="paper-btn"
-            aria-label={`Sign out ${kid.name} on every device`}
-            aria-disabled={busy || undefined}
-            onClick={() => !busy && changeFamily(() => api.forgetKidDevices(kid.id), () => `${kid.name} is signed out on every device.`)}
-          >
-            Sign out on every device
-          </button>
-        )}
-      </div>
-
-      <label className="paper-kids__private">
-        <input
-          type="checkbox"
-          checked={kid.private}
-          aria-disabled={busy || undefined}
-          onChange={(event) => {
-            if (busy) return;
-            const keep = event.target.checked;
-            changeFamily(
-              () => api.setKidPrivate(kid.id, keep),
-              () => (keep ? `${kid.name}'s notebook is kept private.` : `${kid.name}'s notebook is not kept private.`)
-            );
-          }}
-        />
-        <span>
-          Keep this notebook private
-          <small>A device that knows {kid.name} will still ask for their secret words.</small>
-        </span>
-      </label>
-
-      {!kid.removeAt && (
-        <div ref={remove} className="paper-kids__remove">
-          <AskFirst
-            label={`Remove ${kid.name}`}
-            ask={`Remove ${kid.name}`}
-            warning={`Remove ${kid.name}? In 7 days, ${kid.name} and all their sentences are deleted for good, and old badges stop working. You can change your mind until then.`}
-            yes="Yes, remove"
-            keep={`Keep ${kid.name}`}
-            busy={busy}
-            onYes={() =>
-              changeRemoval(
-                () => api.removeKid(kid.id),
-                (family) => {
-                  const day = family.kids.find((k) => k.id === kid.id)?.removeAt;
-                  return day ? `${kid.name} will be removed on ${dayOf(day)}.` : `${kid.name} will be removed.`;
+            >
+              Print badge
+            </button>
+            {kid.canRename && (
+              <button
+                type="button"
+                className="paper-btn"
+                aria-label={`Pick another name for ${kid.name}`}
+                aria-disabled={busy || undefined}
+                onClick={() =>
+                  !busy &&
+                  changeFamily(
+                    () => api.renameKid(kid.id),
+                    (family) => `${kid.name} is now ${family.kids.find((k) => k.id === kid.id)?.name ?? "renamed"}.`
+                  )
                 }
-              )
-            }
-          />
+              >
+                Pick another name
+              </button>
+            )}
+            <button
+              type="button"
+              className="paper-btn"
+              aria-label={`Sign out ${kid.name} on every device`}
+              aria-disabled={busy || undefined}
+              onClick={() => !busy && changeFamily(() => api.forgetKidDevices(kid.id), () => `${kid.name} is signed out on every device.`)}
+            >
+              Sign out on every device
+            </button>
+          </div>
+
+          {secret !== null && (
+            <div className="paper-kids__shown">
+              <span className="paper-kids__secret" translate="no">
+                {secret}
+              </span>
+              {!paused && (
+                <AskFirst
+                  label={`New secret for ${kid.name}`}
+                  ask="New secret"
+                  warning="Old badges stop working. Every device will forget this kid."
+                  yes="Yes, new secret"
+                  keep="Keep the old words"
+                  busy={busy}
+                  onYes={() =>
+                    press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
+                      setSecret(data.secret);
+                      onSaid(`${kid.name} has new secret words.`);
+                    })
+                  }
+                />
+              )}
+            </div>
+          )}
+
+          <div className="paper-kids__code-line">
+            <p>
+              Badge code{" "}
+              <span className="paper-kids__code" translate="no" aria-label={spelled(code)}>
+                {inGroups(code)}
+              </span>
+            </p>
+            <AskFirst
+              label="New badge code"
+              ask="New badge code"
+              warning="Old badges stop working for all your kids. Print new ones."
+              yes="Yes, new badge code"
+              keep="Keep the old code"
+              busy={busy}
+              onYes={() => changeFamily(() => api.renewFamilyCode(family._id), (saved) => `The new badge code is ${spelled(saved.code)}.`)}
+            />
+          </div>
+
+          <label className="paper-kids__private">
+            <input
+              type="checkbox"
+              checked={kid.private}
+              aria-disabled={busy || undefined}
+              onChange={(event) => {
+                if (busy) return;
+                const keep = event.target.checked;
+                changeFamily(
+                  () => api.setKidPrivate(kid.id, keep),
+                  () => (keep ? `${kid.name}'s notebook is kept private.` : `${kid.name}'s notebook is not kept private.`)
+                );
+              }}
+            />
+            <span>
+              Keep this notebook private
+              <small>A device that knows {kid.name} will still ask for their secret words.</small>
+            </span>
+          </label>
+
+          {!kid.removeAt && (
+            <div ref={remove} className="paper-kids__remove">
+              <AskFirst
+                label={`Remove ${kid.name}`}
+                ask={`Remove ${kid.name}`}
+                warning={`Remove ${kid.name}? In 7 days, ${kid.name} and all their sentences are deleted for good, and old badges stop working. You can change your mind until then.`}
+                yes="Yes, remove"
+                keep={`Keep ${kid.name}`}
+                busy={busy}
+                onYes={() =>
+                  changeRemoval(
+                    () => api.removeKid(kid.id),
+                    (family) => {
+                      const day = family.kids.find((k) => k.id === kid.id)?.removeAt;
+                      return day ? `${kid.name} will be removed on ${dayOf(day)}.` : `${kid.name} will be removed.`;
+                    }
+                  )
+                }
+              />
+            </div>
+          )}
         </div>
       )}
 
       {!kid.removeAt && failedLine}
       {slip !== null && <Slip code={code} name={kid.name} secret={slip} onDone={() => setSlip(null)} />}
     </li>
-  );
-}
-
-// Kids' names as one line: "Mia", "Mia and Leo", "Mia, Leo and Ava"
-const together = (names: string[]) =>
-  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-// The time a number stops working, in the grown-up's own clock
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const isNumber = (data: unknown): data is { number: string; until: string } =>
-  typeof (data as { number?: unknown } | null)?.number === "string" &&
-  typeof (data as { until?: unknown } | null)?.until === "string";
-
-// "Get a number for your kid": a number that gets a kid in on a new device
-// when the badge isn't there (backend/controllers/classes.ts). One number at
-// a time for the family; it works for 30 minutes and is shown only once.
-function GetNumber({
-  family,
-  busy,
-  onNumber,
-  onSaid,
-}: {
-  family: Family;
-  busy: boolean;
-  onNumber: (number: NonNullable<Family["number"]>) => void;
-  onSaid: (words: string) => void;
-}) {
-  const [kind, setKind] = useState<"once" | "ours">("ours");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [shown, setShown] = useState<{ number: string; until: string; kind: "once" | "ours"; names: string } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
-  const numberHeading = useRef<HTMLHeadingElement>(null);
-  const boxHeading = useRef<HTMLHeadingElement>(null);
-  const backToBox = useRef(false);
-  const firstKid = useRef<HTMLInputElement>(null);
-  // The keyboard goes to the number when it shows, and back to the box after "Done"
-  useEffect(() => {
-    if (shown) numberHeading.current?.focus();
-    else if (backToBox.current) {
-      backToBox.current = false;
-      boxHeading.current?.focus();
-    }
-  }, [shown]);
-  // A number ended on the server ("New code", "Sign out on every device") goes from the page too
-  // The clock, read now and every 30 seconds, so a number whose time is up goes
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const tick = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(tick);
-  }, []);
-  const live = family.number?.live === true && Date.parse(family.number.until ?? "") > now;
-  const showing = shown && (!family.number || live) ? shown : null;
-
-  const pick = (id: string, on: boolean) =>
-    setPicked((now) => (kind === "once" ? [id] : on ? [...now, id] : now.filter((each) => each !== id)));
-  const pickKind = (next: "once" | "ours") => {
-    setKind(next);
-    if (next === "once") setPicked((now) => now.slice(0, 1));
-  };
-
-  const send = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy || asking) return;
-    const kids = family.kids.filter((kid) => picked.includes(kid.id));
-    if (kids.length === 0) {
-      setProblem("Pick a kid.");
-      return firstKid.current?.focus();
-    }
-    setAsking(true);
-    setProblem(null);
-    try {
-      const { data } = await api.makeNumber(family._id, { kind, kidIds: kids.map((kid) => kid.id) });
-      if (!isNumber(data)) throw new Error("Unexpected answer");
-      setShown({ number: data.number, until: data.until, kind, names: together(kids.map((kid) => kid.name)) });
-      onNumber({ live: true, until: data.until, died: false });
-      onSaid("The number is ready.");
-    } catch (error) {
-      setProblem(whyFailed(error));
-    }
-    setAsking(false);
-  };
-
-  if (showing) {
-    return (
-      <section className="paper-card paper-kids__number" aria-labelledby={`number-${family._id}`}>
-        <h3 id={`number-${family._id}`} ref={numberHeading} tabIndex={-1} translate="no">
-          Number for {showing.names}
-        </h3>
-        <p className="paper-kids__big" aria-hidden="true">
-          {showing.number.slice(0, 3)} {showing.number.slice(3)}
-        </p>
-        <p className="visually-hidden">
-          {spelled(showing.number.slice(0, 3))}, {spelled(showing.number.slice(3))}
-        </p>
-        <p>Works until {clock(showing.until)} (30 minutes).</p>
-        <p translate="no">
-          {showing.kind === "ours"
-            ? `The device they type it on will keep ${showing.names}.`
-            : `It works once. The device won't keep ${showing.names}.`}
-        </p>
-        <p className="paper-kids__note">
-          On that device, tap “{WAY_IN.start}”, then “{WAY_IN.kid}”, then “{WAY_IN.number}”.
-        </p>
-        <button
-          type="button"
-          className="paper-btn"
-          onClick={() => {
-            backToBox.current = true;
-            setShown(null);
-            setPicked([]);
-          }}
-        >
-          Done
-        </button>
-      </section>
-    );
-  }
-
-  const kidInput = kind === "once" ? "radio" : "checkbox";
-  return (
-    <>
-      {family.number?.died && (
-        <p className="paper-kids__warn">Someone tried wrong numbers, so that number stopped working. Press New code.</p>
-      )}
-      <form className="paper-card paper-kids__number" onSubmit={send} noValidate>
-        <h3 ref={boxHeading} tabIndex={-1}>
-          Get a number for your kid
-        </h3>
-        <p className="paper-kids__note">For a new phone or computer, when the badge isn&apos;t there. It works for 30 minutes.</p>
-        {live && family.number?.until && <p>A number works until {clock(family.number.until)}.</p>}
-        <fieldset className="paper-kids__choice">
-          <legend>Where will they use it?</legend>
-          <label>
-            <input type="radio" name={`number-kind-${family._id}`} checked={kind === "once"} onChange={() => pickKind("once")} />
-            <span>
-              Just this once
-              <small>A friend&apos;s or school device. It won&apos;t be kept.</small>
-            </span>
-          </label>
-          <label>
-            <input type="radio" name={`number-kind-${family._id}`} checked={kind === "ours"} onChange={() => pickKind("ours")} />
-            <span>
-              This is our device
-              <small>It keeps your kids, like a badge does.</small>
-            </span>
-          </label>
-        </fieldset>
-        <fieldset
-          className="paper-kids__choice paper-kids__choice--kids"
-          aria-describedby={problem ? `number-problem-${family._id}` : undefined}
-        >
-          <legend>{kind === "once" ? "Which kid?" : "Which kids? (pick any)"}</legend>
-          {family.kids.map((kid, index) => (
-            <label key={kid.id} translate="no">
-              <input
-                ref={index === 0 ? firstKid : undefined}
-                type={kidInput}
-                name={`number-kid-${family._id}`}
-                checked={picked.includes(kid.id)}
-                onChange={(event) => pick(kid.id, event.target.checked)}
-              />
-              <span>{kid.name}</span>
-            </label>
-          ))}
-        </fieldset>
-        {problem && (
-          <p id={`number-problem-${family._id}`} className="paper-review__failed" role="alert">
-            {problem}
-          </p>
-        )}
-        <button type="submit" className="paper-btn paper-kids__get" disabled={busy} aria-disabled={asking || undefined}>
-          {asking ? "Getting a number…" : "Get a number"}
-        </button>
-      </form>
-    </>
   );
 }
 
@@ -719,6 +591,33 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
     (deleteAt ? leavingWait : leavingPart).current?.querySelector("button")?.focus();
   }, [deleteAt]);
 
+  // The start panel: whose it is, or null. When it closes, the keyboard goes
+  // to that kid's button, and the page asks how many devices know them now
+  // (unless a press has changed the family since).
+  const [starting, setStarting] = useState<{ family: string; kid: string; isNew: boolean } | null>(null);
+  const changes = useRef(0);
+  const lastStarted = useRef<string | null>(null);
+  useEffect(() => {
+    if (starting) {
+      lastStarted.current = starting.kid;
+      return;
+    }
+    if (!lastStarted.current) return;
+    document.getElementById(startId(lastStarted.current))?.focus();
+    lastStarted.current = null;
+    let current = true;
+    const before = changes.current;
+    api
+      .fetchFamilies()
+      .then(({ data }) => {
+        if (current && changes.current === before && Array.isArray(data) && data.every(isFamily)) setFamilies(data);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [starting]);
+
   if (families === undefined) {
     return (
       <Shell heading={heading}>
@@ -761,12 +660,11 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
 
   // (The account's date stays as the page has it: an answer about one
   // family may be older than a "Delete my account" or "Keep" press)
-  const replace = (family: Family) =>
+  const replace = (family: Family) => {
+    changes.current += 1;
     setFamilies((old) => (Array.isArray(old) ? old : []).map((f) => (f._id === family._id ? { ...family, deleteAt: f.deleteAt } : f)));
-  // Only the family's number changes, on the newest copy of the family
-  const setNumber = (id: string, number: (old: Family["number"]) => Family["number"]) =>
-    setFamilies((old) => (Array.isArray(old) ? old : []).map((f) => (f._id === id ? { ...f, number: number(f.number) } : f)));
-  const change = async (family: Family, ask: () => Promise<{ data: unknown }>, tell: (saved: Family) => string) => {
+  };
+  const change = async (family: Family, ask: () => Promise<{ data: unknown }>, tell: (saved: Family) => string, then?: (saved: Family) => void) => {
     setBusy(true);
     setFailed(null);
     try {
@@ -774,6 +672,7 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
       if (!isFamily(data)) throw new Error("Unexpected answer");
       replace(data);
       setSaid(tell(data));
+      then?.(data);
     } catch (error) {
       setFailed({ at: family._id, why: whyFailed(error) });
     }
@@ -789,6 +688,7 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
       const { data } = await ask(person);
       if (!Array.isArray(data) || !data.every(isFamily)) throw new Error("Unexpected answer");
       pressedLeaveOrKeep.current = true;
+      changes.current += 1;
       setFamilies(data);
       setSaid(tell(data.find((f) => f.deleteAt)?.deleteAt));
     } catch (error) {
@@ -800,6 +700,10 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
     }
     setBusy(false);
   };
+  // One coral button on the page: the first kid no device knows yet
+  const next = families.filter((family) => !family.paused).flatMap((family) => family.kids).find((kid) => !kid.devices);
+  const startingFamily = starting && families.find((family) => family._id === starting.family);
+  const startingKid = starting && startingFamily?.kids.find((kid) => kid.id === starting.kid);
   const leaveFailed = failed?.at === "account" && (
     <p className="paper-review__failed" role="alert">
       {failed.why}
@@ -809,8 +713,9 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
   return (
     <Shell heading={heading}>
       <p className="paper-kids__lead">
-        Add a kid, and the app picks a name and three secret words for them. Print their sign-in badge: it has all they need to
-        sign in.
+        {families.some((family) => family.kids.length)
+          ? "Press the button, then use your kid's device."
+          : "The app picks a name for your kid, so no real names are needed."}
       </p>
 
       {deleteAt && (
@@ -842,43 +747,21 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
               </p>
               <p>
                 The site&apos;s owner paused your family. Your kids can&apos;t sign in or write until the owner turns it back on. You
-                can&apos;t add a kid, get a number or make new secret words until then. Your kids&apos; sentences are safe.
+                can&apos;t add a kid, get a start code or make new secret words until then. Your kids&apos; sentences are safe.
               </p>
             </div>
           )}
-          {family.kids.length > 0 && (
-            <div className="paper-kids__code-line">
-              <p>
-                Family code{" "}
-                <span className="paper-kids__code" translate="no" aria-label={spelled(family.code)}>
-                  {inGroups(family.code)}
-                </span>
-              </p>
-              <AskFirst
-                label="New code"
-                ask="New code"
-                warning="Old badges stop working. Print new ones for your kids."
-                yes="Yes, new code"
-                keep="Keep the old code"
-                busy={busy}
-                onYes={() => change(family, () => api.renewFamilyCode(family._id), (saved) => `The new code is ${spelled(saved.code)}.`)}
-              />
-            </div>
-          )}
-
-          {family.kids.length > 0 && !family.paused && <GetNumber family={family} busy={busy} onNumber={(number) => setNumber(family._id, () => number)} onSaid={setSaid} />}
-
           {family.kids.length > 0 && (
             <ul className="paper-kids__list">
               {family.kids.map((kid) => (
                 <KidCard
                   key={kid.id}
                   kid={kid}
-                  code={family.code}
-                  paused={family.paused === true}
+                  family={family}
+                  next={kid.id === next?.id}
                   onFamily={replace}
                   onSaid={setSaid}
-                  onNumberEnded={() => setNumber(family._id, (old) => ({ live: false, died: old?.died ?? false }))}
+                  onStart={() => setStarting({ family: family._id, kid: kid.id, isNew: false })}
                 />
               ))}
             </ul>
@@ -887,14 +770,23 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
           {!family.paused && (
             <button
               type="button"
-              className="paper-btn paper-btn--action"
+              className={family.kids.length ? "paper-btn" : "paper-btn paper-btn--action"}
               aria-disabled={busy || undefined}
               onClick={() =>
                 !busy &&
-                change(family, () => api.addKid(family._id), (saved) => `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} is added.`)
+                change(
+                  family,
+                  () => api.addKid(family._id),
+                  (saved) => `${saved.kids[saved.kids.length - 1]?.name ?? "A kid"} is added.`,
+                  // The first kid: straight on to getting them writing
+                  (saved) => {
+                    const first = saved.kids[saved.kids.length - 1];
+                    if (!family.kids.length && first) setStarting({ family: family._id, kid: first.id, isNew: true });
+                  }
+                )
               }
             >
-              {busy ? "Saving…" : "Add a kid"}
+              {busy ? "Saving…" : family.kids.length ? "Add a kid" : "Add your first kid"}
             </button>
           )}
           {failed?.at === family._id && (
@@ -931,6 +823,15 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
       <p className="visually-hidden" role="status">
         {said}
       </p>
+      {starting && startingFamily && startingKid && (
+        <StartPanel
+          key={startingKid.id}
+          family={startingFamily}
+          kid={startingKid}
+          isNew={starting.isNew}
+          onClose={() => setStarting(null)}
+        />
+      )}
     </Shell>
   );
 }
