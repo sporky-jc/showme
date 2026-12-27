@@ -158,6 +158,8 @@ describe("Login", () => {
     await screen.findByRole("dialog");
 
     const ask = screen.getByText("Under 13? Ask a parent or teacher first.");
+    // Tab skips a plain line: it is read with the heading the keyboard starts on
+    expect(screen.getByRole("heading", { name: "Hi! Ready to write?" })).toHaveAccessibleDescription(ask.textContent!);
     const google = document.getElementById("signInDiv")!;
     const terms = screen.getByRole("link", { name: "Terms (opens in a new tab)" });
     const privacy = screen.getByRole("link", { name: "Privacy (opens in a new tab)" });
@@ -310,6 +312,8 @@ describe("Login", () => {
       expect(screen.getByRole("dialog", { name: "One more try!" })).toBeVisible();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument(); // or it's read twice
       expect(document.getElementById("signInDiv")).not.toBeVisible();
+      expect(screen.queryByText(/Under 13\?/)).not.toBeInTheDocument(); // no Google button to ask about
+      expect(screen.queryByRole("link", { name: /Terms/ })).not.toBeInTheDocument();
       expect(onHide).not.toHaveBeenCalled();
       expect(screen.getByTestId("where")).toHaveTextContent("/Collections");
     });
@@ -407,6 +411,7 @@ describe("Login", () => {
       expect(screen.getByRole("heading", { name: "Hi! Ready to write?" })).toHaveFocus();
       expect(document.getElementById("signInDiv")).toBe(box);
       expect(box).toBeVisible();
+      expect(screen.getByText(/Under 13\?/)).toBeVisible();
       expect(onHide).not.toHaveBeenCalled();
     });
   });

@@ -1391,7 +1391,14 @@ function Login({
             <path d="M4 4 L14 14 M14 4 L4 14" />
           </svg>
         </button>
-        <h2 ref={greeting} id="signin-title" tabIndex={-1}>
+        {/* The keyboard starts here, and Tab goes straight to Google's button: so
+            the line between them is read with this */}
+        <h2
+          ref={greeting}
+          id="signin-title"
+          tabIndex={-1}
+          aria-describedby={classCodes || stuck ? undefined : "signin-under-13"}
+        >
           {stuck ? "One more try!" : "Hi! Ready to write?"}
         </h2>
         {stuck ? (
@@ -1432,7 +1439,7 @@ function Login({
         ) : (
           <>
             {/* Before the button, so it is read before it is pressed */}
-            {!stuck && <p className="paper-signin__under-13">Under 13? Ask a parent or teacher first.</p>}
+            {!stuck && <p id="signin-under-13" className="paper-signin__under-13">Under 13? Ask a parent or teacher first.</p>}
             {/* Google draws its own button in here (it can't be restyled).
                 Hidden, not removed, while signing in: Google draws it once, so
                 it must still be there if the sign-in fails */}

@@ -112,10 +112,13 @@ Defaults.
 |---|---|---|---|
 | 1 | A and B in one pass | 10 / 8 / 1 | All ten taken: words that promised or implied too much, a kinder kindness rule, the page says it doesn't check ages or a yes, "Under 13?" before the button, the danger line always open, badge kids get their rules, the third design dropped. Nits taken |
 | 2 | The fixes only | 1 / 2 / 0 | "Doesn't check ages" clashed with staging's birth-year question for parents: now "a student's age". Both nits taken |
+| 3 | C (code), high | 0 / 3 / 0 | Tests for "One more try!" added; the date and QA Wolf notes written down |
+| 3 | Accessibility, on the built page | 0 / 1 / 2 | The under-13 line is now read with the box's heading. Older, left: every page has the same tab title; Google's own button is about 40px high |
 
 ## The owner's OKs
 
 - Plan and mockup: OK, design B (Dec 26)
+- When promoting to production: set the date on the page to that day.
 - A lawyer reads the words before real students use the site: the owner's
   step. To ask: is a teacher's yes the school's yes? Who agrees for a student
   of 13 or older? Do the words on what students write cover the companies the
