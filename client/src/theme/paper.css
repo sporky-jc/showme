@@ -1792,7 +1792,7 @@ summary,
      short screen has less room: there it's lower, so the Tell and its button
      stay above the menu. dayPictures.ts knows its width: change them together. */
   aspect-ratio: 2 / 1;
-  max-height: clamp(132px, 45svh - 168px, 300px);
+  max-height: clamp(132px, 45svh - 201px, 300px);
   object-fit: cover;
   border-radius: 100px 100px 18px 18px;
   background: var(--paper-sky);

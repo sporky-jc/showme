@@ -208,8 +208,8 @@ FLUX.2 klein 4B (Apache 2.0), run on our own machine.
 
 **1. Pictures show their main part on every screen** (this section is new)
 - `paper.css`: below 768px `.paper-today__photo` is `aspect-ratio: 2 / 1`
-  instead of 132px high, up to `clamp(132px, 45svh - 168px, 300px)`. So it grows
-  only where the screen has room. A short phone (667 high or less, or an iPhone
+  instead of 132px high, up to `clamp(132px, 45svh - 201px, 300px)`. So it grows
+  only where the screen has room. A short phone (740 high or less, or an iPhone
   with Safari's bars showing) keeps 132px: the first try, 2:1 everywhere, pushed
   Start under the menu for 4 more sentences at 375 x 667 and 22 more at
   360 x 640. The focus spots do the work there. From 768px up nothing changes
@@ -249,3 +249,11 @@ in four places (main photo, gray wipe copy, picker, About): any
 | No picture is drawn from a file too small for it | `sizes` against the drawn width at 390, 767 and 1280 | |
 | The page doesn't jump while a picture loads | The box has its height before the file is there (`aspect-ratio`) | |
 | Write and the Gallery keep their boxes | Only `.paper-today__photo` changes in the CSS | |
+
+### Checks on pull request 1 (Dec 27)
+
+- All 35 sentences at 360 x 640, 360 x 740, 375 x 667, 390 x 664, 390 x 844 and
+  767 x 1024: Start is never further under the menu than before. 390 x 844 and
+  767 x 1024 are clear on every day.
+- Accessibility audit: 0 important, 1 nit (360 x 740, fixed), 2 older (sideways
+  scroll at 200% text; Start under the menu on very short screens).
