@@ -128,8 +128,11 @@ Each changes Privacy, the spec and its tests for what it does.
    "I have a number" stays until 3, as My kids still makes numbers.
 3. My kids: the first kid, the big button, the panel, "More"; "I have a
    number" goes from both ends.
-4. The home page's names.
-5. The number's route and fields removed from the server.
+4. The home page's names. Also: after "Start Brave Otter here" the keyboard
+   lands on the new home page's heading.
+5. The number's route and fields removed from the server, with the last
+   traces: `oneFamily` in the contract, the `/auth/number` case in
+   `interceptors.test.ts`, and "New code" in `classes.ts` comments.
 
 Then the QA Wolf flows. Production stays off throughout.
 
@@ -153,19 +156,19 @@ Each on a phone and a computer. They differ in what the parent sees after
 | With `classCodes` off, everything is exactly as today | the flag-off tests, unedited | |
 | No account without the yes, the birth-year question and the person check | those cases in `grownUpSignUp.test.ts`, `signUpCheck.test.ts`, `Login.test.tsx`, unedited. Other cases change only where they name "I have my badge" or "I have a number" (such as `grownUpSignUp.test.ts:46`); each is listed in its pull request | |
 | Opening a link never signs anyone out or in by itself, and a switch always names both people | new tests: a kid, a grown-up and nobody signed in | PR 2: yes, `LoginStart.test.tsx`: a kid, a grown-up, a Google student, nobody. |
-| A code never remembers more than the screen beside it says | new tests: each change ends the old code | |
-| Brothers and sisters can be set up on one device in one go | new tests | PR 1: the server, yes. |
+| A code never remembers more than the screen beside it says | new tests: each change ends the old code | PR 3: yes, `MyKidsStart.test.tsx`: another place, a brother or sister and "Get another code" each take the old one off the screen; the server ends it (PR 1). |
+| Brothers and sisters can be set up on one device in one go | new tests | PR 1: the server, yes. PR 3: the screen, yes. |
 | A badge still gets a kid in, with the waits on wrong words | `kidLogin.test.ts` | |
 | A start code works once, for its kids only, for 30 minutes; never for a paused family or a kid being removed | new tests, including two uses at once | PR 1: yes, `startCode.test.ts`. |
 | "New secret", "New code", "Sign out on every device", pausing and removing end a live start code | new tests | PR 1: yes. Each rule was broken on purpose and a test failed. |
 | A device a parent set up lasts a year; one a kid said yes to, 30 days; "don't remember" leaves nothing | `kidLogin.test.ts` and new tests | |
 | A private notebook still asks for the secret words | tests | |
-| No answer or log holds a stored code; no page sends a code to another site | `privacy.test.ts`, a new test | PR 2: the code leaves the address at once and goes only in a request's body (`LoginStart.test.tsx`, and seen in a browser). |
+| No answer or log holds a stored code; no page sends a code to another site | `privacy.test.ts`, a new test | PR 2: the code leaves the address at once and goes only in a request's body (`LoginStart.test.tsx`, and seen in a browser). PR 3: the picture is drawn in the page; seen in a browser, no request holds the code. |
 | Only the site's own requests can start a session or change what a device knows | `kidLogin.test.ts`, new cases | |
 | Nobody loses unsent words when another kid starts on the device | `Write.test.tsx`, `drafts` tests | PR 2: yes; a Google student is told first, since theirs go. |
 | Google never loads on a kid's step | `Login.test.tsx` | PR 2: yes, unedited for the check itself. |
-| House rules: real buttons, 44px, tokens, reduced motion, plain words, picked names only | tests, the accessibility auditor | |
-| Names QA Wolf flows use: "Let's write", "I'm a kid", "Sign in" | the pull request lists any that change | PR 2: these three are unchanged. "I have my badge" and "How do you get in?" are gone. |
+| House rules: real buttons, 44px, tokens, reduced motion, plain words, picked names only | tests, the accessibility auditor | PR 3: seen at 1100, 390 and 320px, with 200% text and in high contrast; the picture was read back by a scanner program. |
+| Names QA Wolf flows use: "Let's write", "I'm a kid", "Sign in" | the pull request lists any that change | PR 2: these three are unchanged. "I have my badge" and "How do you get in?" are gone. PR 3: unchanged again; no flow opens My kids or presses "I have a number". |
 
 ## Known limits to accept or fix
 
@@ -177,6 +180,8 @@ Each on a phone and a computer. They differ in what the parent sees after
   the usual browser. The device is then remembered only there. To try on a
   real iPhone, iPad, Android phone and Chromebook before the last step.
 - Most computers can't scan: they use the code.
+- A code taken off the screen by "Back" or "Close" still works until its
+  time is up, or until a new one for that kid is made.
 
 ## Tools
 
@@ -194,6 +199,8 @@ touches `backend/controllers` or `backend/config`.
 | C2 | C: pull request 2, the kid's side (high, fresh agent), and an accessibility audit of the built screens | 2 important: "Stay as Sunny Fox" and "That's not me" did nothing useful once "Switch" was pressed; after a scan the new heading might not be read out. 10 nits, 4 older. | Both fixed, each with a test that fails without it. Fixed too: the feature-off heading and sign-out line are as before, the code used is always the one looked up, a kid's own code never signs them out, an empty box takes the keyboard, dead styles gone. Left: a second scan while the first is signing in; a scanned code when the features can't be asked (the site opens on the home page and the code still works); two alerts to check by ear. |
 | C2, round 2 | The fixes only (the same two agents) | All settled. 0 important, 3 nits. | Two fixed. Left: a second Enter in an empty box may be silent. |
 | C2, scan | Low "scan changes" | 0 findings | |
+| C3 | C: pull request 3, My kids (high, fresh agent), an accessibility audit of the built screens, and a security audit | 4 important: "Right here" got stuck after a lost answer; Escape pressed over and over while waiting broke the panel (found twice); a test about Google's script went by mistake; messages could sit below what a small screen shows. 19 nits, 6 older. | All 4 fixed, each with a test but the last (seen in a browser). 14 nits fixed. Left: a code off the screen still works (Known limits); the keyboard after "Start here" and the number's last traces go with steps 4 and 5; a few to check by ear. Older ones noted. |
+| C3, round 2 | The fixes only (the code and accessibility agents) | All but one settled. 1 important, from a fix: after "Copy code" or "Get another code", a code that ran out no longer said so. 5 nits. | Fixed, with a test. 2 nits fixed. Left: two coral buttons in rare mixes; with very big text a message can push the pressed button out of sight; on a very slow connection, a request left behind can end the newer code ("Get another code" fixes it). |
 
 ### For the build, from Audit B
 

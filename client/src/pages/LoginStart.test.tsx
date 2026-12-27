@@ -371,6 +371,21 @@ describe("a code for brothers and sisters", () => {
     await new Promise((later) => setTimeout(later, 150));
     expect(screen.queryByText(/logged out|signed out/i)).not.toBeInTheDocument();
   });
+
+  it("says what to do if the names can't be loaded afterwards", async () => {
+    let started = false;
+    open({
+      kids: [OTTER, FOX],
+      respond: (config) => {
+        if (config.url === "/auth/start") started = true;
+        return started && config.url === "/auth/device" ? 500 : undefined;
+      },
+    });
+    await title("Hi, Brave Otter and Sunny Fox!");
+    await press("Start writing");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("You're set up. Close this and open it again to see your names.");
+  });
 });
 
 describe("the one box", () => {
@@ -392,7 +407,7 @@ describe("the one box", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.querySelectorAll(".paper-btn--action")).toHaveLength(1);
     expect(screen.getByText("No code? Ask your grown-up.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "I have a number" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "I have a number" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "I use Google" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "I have my badge" })).not.toBeInTheDocument();
   });

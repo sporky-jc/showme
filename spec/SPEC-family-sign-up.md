@@ -50,11 +50,10 @@ One set of words for everyone, with no school in them.
 | A kid's name | picked name | "your name" | `firstName` on a `kid` profile |
 | A kid's password | secret words | "your secret words" | `secret` on a `kid` profile |
 | The paper with all three | sign-in badge ("badge" for short) | "your badge" | — |
-| The grown-up's help | a number for your kid | "a number from your grown-up" | a set-up number |
+| The grown-up's help | start code | "the code from your grown-up" | a start code |
 | The device | this device | "this computer or tablet" | the device cookie |
 
-Kid-facing buttons: "I'm a kid", "I have a number
-from my grown-up", "Let someone else write", "Forget me on this computer".
+Kid-facing buttons: "I'm a kid", "Let someone else write", "Forget me on this computer".
 The home page's button is "Let's write", for kids and grown-ups alike.
 (The badge was called a slip until 2026-12-07; the owner renamed it.)
 
@@ -123,21 +122,24 @@ One page, for the grown-up's own family only:
 
 On the page:
 
-- With no kids yet: one button, "Add a kid".
+- With no kids yet: one button, "Add your first kid". It adds the kid and
+  opens the start panel (below) at once.
 - "Add a kid" makes a kid with a picked name and secret words. "Pick
   another name" works until that kid has signed in once.
-- Per kid: show the secret words, "New secret", print the badge, remove
-  the kid.
-- The family's code, and "New code".
-- "Get a number for your kid" (below).
-- For each kid, how many devices know them, and "Sign out on every
-  device": ends every sign-in they have and makes every device forget
+- Per kid: "Get Brave Otter writing" ("Set up another device" once a
+  device knows them), which opens the start panel, and how many devices
+  know them. The first kid no device knows has the page's one coral button.
+- Everything else for a kid is under "More for Brave Otter": the secret
+  words, "New secret", the badge, "Pick another name", "Remove", and what
+  follows here.
+- The family's code, which is on every badge, and "New badge code".
+- "Sign out on every device", always there: ends every sign-in they have and makes every device forget
   them, without changing their secret words.
 - For each kid, "Keep this notebook private": a device that knows the
   kid then asks for their secret words when their name is tapped. Off to
   start. For a kid who shares a device and wants their writing kept from
   a brother or sister.
-- "New secret", "New code" and removing a kid each warn first: "Old badges
+- "New secret", "New badge code" and removing a kid each warn first: "Old badges
   stop working."
 - Removing a kid and "Delete my account" take 7 days to happen, show as
   waiting on the page, and can be cancelled there. So a press made by
@@ -160,7 +162,7 @@ Sessions stay one hour for everyone, as today. What makes it easy is the
   then moves the date out again.
 - "Sign out on every device" empties the kid's list, so every device's
   key stops working at once.
-- An entry a grown-up's number made lasts a year from its last use. One a
+- An entry a grown-up's start code or "Right here" made lasts a year from its last use. One a
   kid made by answering the question lasts 30 days from its last use.
 - A device knows 8 kids at most.
 - **A kid isn't thrown out every hour, and never loses a sentence.**
@@ -177,7 +179,7 @@ Sessions stay one hour for everyone, as today. What makes it easy is the
   - Every save says which kid it is from, and the server refuses one that
     doesn't match who is signed in. So with two kids in two tabs, one
     kid's sentence can never land in the other's notebook.
-- The sign-in, tap, number and forget requests are accepted only as the
+- The sign-in, tap, start code and forget requests are accepted only as the
   site's own (JSON only, and the request must come from the site), so
   another website can't change what a device knows.
 
@@ -186,21 +188,20 @@ The ways in, easiest first:
 1. **Tap your name.** "Who's writing?" shows a button for each kid the
    device knows. Most days this is all a kid does. (A kid whose notebook
    is kept private also types their secret words.)
-2. **A number from your grown-up.** On My kids, the grown-up picks one of
-   two and gets a 6-digit number that works once and lasts 30 minutes:
-   "Just this once" (one kid gets in, and the device remembers nothing:
-   for a school, library or friend's computer) or "This is our device"
-   (the kids they tick are known there from now on). On the kids' device:
-   "I have a number from my grown-up", then the code (skipped if the
-   device already knows a kid of that family), then the number. Nobody
-   types a secret word. "This is our device" is also how a grown-up sets
-   a device up for the first time, from their own phone.
-   Being replaced by a **start code** (`tasks/claude-simple-sign-in-plan.md`):
-   8 letters and digits, scanned or typed, that find the kid by themselves,
-   work once and last 30 minutes. A scanned one opens `/start#CODE`: the page
-   takes the code out of the address and says "Hi, Brave Otter!" before
-   using it. If someone else is here it names both ("Switch to Brave
-   Otter?"). My kids gives out the codes next.
+2. **A start code from your grown-up.** On My kids, "Get Brave Otter
+   writing" first asks "Where will Brave Otter write?":
+   - "Our phone, tablet or computer": a code, and the device remembers the
+     kid. "Add a brother or sister" makes a new code for all of them.
+   - "A school or library one": a code for that kid only, and the device
+     remembers nothing.
+   - "Right here, on this device": no code. After a warning, one press
+     signs the grown-up out and the kid in, and the device remembers them.
+   A code is 8 letters and digits, shown as a picture to scan and as letters
+   to type. It finds the kid by itself, works once and lasts 30 minutes. Any
+   change to who it is for, or whether it remembers, makes a new code and
+   ends the old one. A scanned one opens `/start#CODE`: the page takes the
+   code out of the address and says "Hi, Brave Otter!" before using it. If
+   someone else is here it names both ("Switch to Brave Otter?").
 3. **Your badge.** "I'm a kid", then the code in the one box, tap
    your name, type your secret words. For a new device with no grown-up
    near.
@@ -213,7 +214,7 @@ After a kid's first badge sign-in on a device, one question:
 - The two buttons look the same: neither is the coral one. Closing the
   question without answering counts as "No".
 
-(A number from a grown-up skips the question: the grown-up chose.)
+(A start code skips the question: the grown-up chose.)
 
 "Who's writing?" gets its names from the server, which reads the device
 cookie: the page itself can't.
@@ -237,7 +238,7 @@ My kids."
 
 A kid can't look up their own secret words: only their grown-up can. A
 kid alone who has lost both the device and the badge waits for a grown-up's
-number, which a grown-up can get from any phone.
+start code, which a grown-up can get from any phone.
 
 What ends a kid's sign-ins on every device: "New secret", "Sign out on
 every device", removing the kid, pausing the family, and the move from
@@ -248,12 +249,13 @@ seconds after the third, then longer), never lock. A device that knows
 the kid has its own count (5 minutes at most); every other device shares
 one (an hour at most). 
 
-A grown-up's number has a rule of its own. Wrong tries are counted on the
-number itself: after 5 it is dead, and a new number starts clean. It is
+A start code has no waits: it is one of about 378 billion, works once, and is
 used up by one single step in the database, so two devices can't both use
-it. The waits on secret words never hold a number up, so a grown-up can
-always get a kid back in. When a number dies from wrong tries, My kids
-says: "Someone tried wrong numbers. Press New code."
+it. The waits on secret words never hold it up, so a grown-up can always get
+a kid back in.
+
+(The 6-digit number it replaced is gone from the screens. Its route goes
+next.)
 
 ### The automatic guards
 
@@ -286,8 +288,8 @@ So the owner is never the bottleneck:
   they were. (Scribbles may still read the few that were already
   waiting; no new ones can arrive.) Every way in then tells a kid:
   "Writing is paused for now. Ask your grown-up." The grown-up can't add
-  kids, renew secrets or get numbers while paused.
-- After unpausing, kids get in again with a badge or a number.
+  kids, renew secrets or get start codes while paused.
+- After unpausing, kids get in again with a badge or a start code.
 
 ### Remove
 
@@ -384,17 +386,17 @@ Google" or "Sign in with Google". Everything is off unless the `classCodes` flag
    daily writing budget can't save more that day.
 6. An unknown Google account that didn't come through sign-up stores
    nothing. With `classCodes` off, `/auth` behaves exactly as today.
-7. On a device a grown-up set up with "This is our device", a kid gets in
-   a week later, and 100 days later, by tapping their name. After "Just
-   this once", nothing about the kid is left on the device. After "No, it's at school or a library", nothing
+7. On a device a grown-up set up with "Our phone, tablet or computer", a kid gets in
+   a week later, and 100 days later, by tapping their name. After "A
+   school or library one", nothing about the kid is left on the device. After "No, it's at school or a library", nothing
    about the kid or the family is left on the device.
 8. Two kids of one family take turns on one device with "Let someone else
    write". Doing so, or "Forget me on this computer", never signs a kid
    out on another device.
-9. A grown-up's number gets the ticked kids onto a device with no secret
-   words typed. A used, expired or wrong number gets nobody in; two
-   devices can't both use one; after 5 wrong tries a number is dead; and
-   a right number works whatever the waits on secret words are.
+9. A grown-up's start code gets its kids onto a device with no secret
+   words typed. A used, expired or wrong code gets nobody in; two
+   devices can't both use one; and a right code works whatever the waits
+   on secret words are.
 10. "New secret", "Sign out on every device", removing a kid and pausing
     a family each end that kid's sign-ins on every device, tapped names
     included. Nothing a signed-in kid can send does.
@@ -506,9 +508,9 @@ the risk:
 - **A kid can't see their own secret words.** A kid alone, with no device
   that knows them and no badge, has to reach a grown-up.
 - **Wrong words still slow a kid's next try.** It can't lock a kid out,
-  and a grown-up's number gets past it.
-- **Someone who knows a family's code can kill each number as it is
-  made**, with 5 wrong tries. My kids says so, and "New code" stops them.
+  and a grown-up's start code gets past it.
+- **Whoever uses a start code first gets in as that kid.** It works once,
+  for 30 minutes. "Sign out on every device" and "New secret" undo it.
 - **About 50 Google accounts a day could keep sign-up closed** for that
   day. The owner is told and can raise the ceiling.
 - **A kid who answers "Yes, it's ours" on a public computer** stays
@@ -527,7 +529,6 @@ the risk:
 - Screening sentences for personal details: the reviewer's own piece.
 - Holding back a family automatically when its sentences keep being sent
   back.
-- A number as a picture the kids' tablet scans.
 - Signing in with the device's own lock (a passkey), or a picture
   password.
 
