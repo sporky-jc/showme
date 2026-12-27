@@ -73,3 +73,20 @@ dry-leaves|A|Boots on dry leaves: you can hear it.
 old-clock|?|
 puddle-jump|A|The splash and the big grin.
 proud-painting|A|A big, proud smile.
+strong-robot|B|A whole tree trunk over its head.
+sour-lemonade|A|His puckered face tells you the taste.
+old-clock|A|You can almost hear the bells.
+loud-snore|B|The kid holding his ears makes it funny.
+new-school|B|You can see the worry on her face.
+farmers-market|A|So much to see and smell.
+campfire|B|Stars, blankets and happy faces.
+lost-cave|A|Glowing blue crystals make it strange.
+storm-coming|A|The dark sky over the gold field feels like a warning.
+quiet-owl|B|The big wings and the moon make it feel hushed.
+tired-hikers|A|Heads down: you can feel how tired they are.
+messy-hair|A|Hair sticking up in every direction.
+broken-robot|A|Smoke, and it is falling over.
+seal-swim|A|The splash is easy to describe.
+huge-sandwich|A|It fills the whole plate.
+long-beard|A|His beard goes all the way to the floor.
+hail|B|White ice balls all over the grass.
