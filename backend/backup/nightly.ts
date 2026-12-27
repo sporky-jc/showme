@@ -25,7 +25,8 @@ const TRIES = [10 * 60, 10 * 60 + 40, 11 * 60 + 20];
 const minuteOfDay = (at: Date) => at.getUTCHours() * 60 + at.getUTCMinutes();
 export const isTryTime = (at: Date) => TRIES.some((start) => minuteOfDay(at) >= start && minuteOfDay(at) < start + 10);
 const isLookTime = (at: Date) => at.getUTCMinutes() < 10;
-const nightStart = (at: Date) => Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), 10);
+// (A run up to half a tick early counts as 10:00's, so its copy does too)
+const nightStart = (at: Date) => Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), 10) - TICK_MS / 2;
 
 // Far fewer people or sentences than the fullest copy kept: a wiped
 // database still makes a "good" copy, while the real ones age out

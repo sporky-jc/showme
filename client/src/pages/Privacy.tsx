@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { getFeatures } from "../actions/features";
+import PageLoading from "../components/PageLoading";
 import { useFeature } from "../features";
+import type { AppDispatch, RootState } from "../reducers/types";
+import { GOOGLE_LEAD, GOOGLE_SHORT, googleParts } from "./privacyGoogle";
+import { CONTACT_EMAIL } from "../contact";
 
 // One part of the page: its name, and what it says
 type Part = { id: string; title: string; body: React.ReactNode };
@@ -19,6 +25,8 @@ const SensePicks = () =>
 // on a device changes this file too. It promises only that Scribbles reads
 // every sentence, never that a person reads or decides
 // (tasks/claude-privacy-scribbles-plan.md).
+// These are the words while family sign-up is on; privacyGoogle.tsx has the
+// others. A change here may be needed there too.
 const PARTS: Part[] = [
   {
     id: "kid",
@@ -37,6 +45,12 @@ const PARTS: Part[] = [
           </li>
           <li>For each device that knows them, a scrambled key and the day it stops working.</li>
           <li>
+            When you get a start code on My kids: a scrambled copy of it, which kids it is for, whether the device will
+            remember them, and when it stops working. A code works for 30 minutes at most. What we keep about it goes
+            when it is used. If nobody uses it, it goes when you get a new code for the same kid, or any new code after
+            it has run out.
+          </li>
+          <li>
             Dates, counts and settings the app needs to work: the day they joined, when each sentence was written,
             wrong sign-in tries, which refreshers they have seen.
           </li>
@@ -53,10 +67,11 @@ const PARTS: Part[] = [
         <ul>
           <li>Your email and your Google account id. No name and no picture.</li>
           <li>The day you signed up, and your family and its code.</li>
+          <li>The day you said yes for your kids, and which words you read then. My kids shows you both. Parents who signed up before we saved this have no day there.</li>
           <li>
             We ask what year you were born to check that you are a grown-up. We don&apos;t keep or send your answer.
           </li>
-          <li>The app sends no email.</li>
+          <li>The app sends no email. A person may answer if you write to us.</li>
         </ul>
       </>
     ),
@@ -102,7 +117,7 @@ const PARTS: Part[] = [
         </li>
         <li>
           Anyone who has your family&apos;s code can see your kids&apos; picked names. The code is on every badge.
-          &quot;New code&quot; on My kids makes a new one.
+          &quot;New badge code&quot; on My kids makes a new one.
         </li>
         <li>Anyone using a device that knows your kid sees their picked name.</li>
       </ul>
@@ -130,10 +145,10 @@ const PARTS: Part[] = [
         <p>Show ME runs on these companies&apos; computers:</p>
         <ul>
           <li>
-            Google: &quot;Sign in with Google&quot;, the server, and the server&apos;s logs. The server is in the
+            Google: &quot;Sign in with Google&quot;, the server, the server&apos;s logs, and our mailbox. The server is in the
             United States. The logs keep account ids for a while, then Google deletes them.
           </li>
-          <li>MongoDB Atlas: the database.</li>
+          <li>MongoDB Atlas: the database. Each night a copy of it is saved with Google, in case something breaks.</li>
           <li>Netlify: the website. Everything your browser sends to the server passes through it.</li>
           <li>
             Cloudflare: computer models may run there. The sign-up page asks Cloudflare to check that you are a
@@ -164,14 +179,23 @@ const PARTS: Part[] = [
       <ul>
         <li>A sign-in cookie that lasts 1 hour.</li>
         <li>
-          If you say a device is yours, a cookie that lets your kids tap their name. It holds app-made ids and keys,
+          If you say a device is yours, or start your kid on this one from My kids, a cookie that lets your kids tap their name. It holds app-made ids and keys,
           never a name. It stops working after a year, or 30 days if a kid set it up, counted from its last use.
           &quot;Sign out on every device&quot; on My kids ends it at once.
         </li>
-        <li>Words your kid typed and hasn&apos;t sent yet.</li>
         <li>
-          Who is signed in, until Log out. For a student who signs in with Google, that&apos;s their first name and the
-          first letter of their last name.
+          On that device, a mark that says &quot;yes, a kid writes here&quot;, never who. It tells the home page to ask
+          for the picked names. It goes the next time Show ME finds that no kid is known there.
+        </li>
+        <li>
+          Words your kid typed and hasn&apos;t sent yet. For a student who signs in with Google, they are kept for that
+          tab, not for good. They go when they are sent, or when the student presses Log out in that tab. If the hour runs
+          out first, they stay until someone else signs in there. Closing the tab clears them too, unless the browser
+          opens it again.
+        </li>
+        <li>
+          Who is signed in, until Log out: their account id and, for a kid, their picked name. For a student who signs
+          in with Google, it&apos;s their account id, first name and the first letter of their last name.
         </li>
         <li>
           When someone signs in, a mark in that tab with their account id, never a name. It lets a student do a quick
@@ -205,13 +229,34 @@ const PARTS: Part[] = [
           likes are deleted, and their sentences leave the Gallery. We keep no scrambled copy.
         </li>
         <li>
-          One thing is kept: a waiting sentence our checks held back. It stays with no name on it until it is decided,
-          then it is deleted. For a student who signs in with Google, that is any sentence still waiting when their
-          account is deleted.
+          One thing is kept: a waiting sentence our checks held back, and sometimes earlier words of it. They stay
+          with no name on them until the sentence is decided, then they are deleted. For a student who signs in with
+          Google, that is any sentence still waiting when their account is deleted.
+        </li>
+        <li>
+          What is deleted here stays in the nightly copies, usually for up to 9 days, or longer while we fix a
+          problem. Then those copies are deleted too.
         </li>
         <li>The server&apos;s logs still hold account ids until they run out.</li>
         <li>Short pieces and single words already saved on GitHub also stay.</li>
         <li>There is no button to delete one sentence.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "write-to-us",
+    title: "If you write to us",
+    body: (
+      <ul>
+        <li>
+          Your email address, the name on your email and what you wrote stay in our mailbox, which is with Google,
+          until we delete them. You can ask us to delete your emails.
+        </li>
+        <li>Please leave out your kid&apos;s real name, their school and their secret words. If your kid has a picked name, like Brave Otter, use that.</li>
+        <li>
+          Before we delete something or tell you about an account, we write to the email it was signed up with and
+          wait for an answer from there. That is how we check it is yours.
+        </li>
       </ul>
     ),
   },
@@ -230,14 +275,14 @@ const PARTS: Part[] = [
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 25, 2026.</p>,
+    body: <p>This page was last changed on December 26, 2026.</p>,
   },
 ];
 
 // The Privacy page, for grown-ups: what Show ME keeps, who can see it, and
 // how to delete it. Words only: it asks the server for nothing, and loads
 // nothing from anywhere else. Each part opens with its own button.
-const Privacy = () => {
+const Words = ({ families }: { families: boolean }) => {
   // Which parts are open. All start shut, so the list of parts fits a screen.
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -249,30 +294,49 @@ const Privacy = () => {
     title.current?.focus({ preventScroll: true });
   }, []);
 
+  const parts = families ? PARTS : googleParts(<SensePicks />);
+
   return (
     <div className="paper-privacy">
       <h1 className="paper-privacy__title" ref={title} tabIndex={-1}>
         Privacy
       </h1>
-      <p>This page is for grown-ups. It says what Show ME keeps about you and your kids, who can see it, and how to delete it.</p>
-      <p>One person runs Show ME. There is no address to write to them yet.</p>
+      <p>
+        {families
+          ? "This page is for grown-ups. It says what Show ME keeps about you and your kids, who can see it, and how to delete it."
+          : GOOGLE_LEAD}
+      </p>
+      <p>One person runs Show ME. To ask a question, or to ask us to delete something, write to:</p>
+      <p>
+        <a href={`mailto:${CONTACT_EMAIL}`} className="paper-privacy-link paper-privacy__email">
+          {CONTACT_EMAIL}
+        </a>
+      </p>
 
       <section className="paper-privacy__short" aria-labelledby="privacy-short">
         <h2 id="privacy-short">The short of it</h2>
-        <ul>
-          <li>We never ask for your kid&apos;s real name, email, grade or age.</li>
-          <li>
-            Scribbles reads every sentence before it can show in the Gallery. Scribbles is our name for whoever reads: a person at Show ME, computer models, or both.
-          </li>
-          <li>An approved sentence shows in the Gallery with a picked name. Anyone can open the Gallery.</li>
-          <li>Show ME has no ads, and uses no tracking tools of its own.</li>
-          <li>You can remove a kid or delete your account on My kids.</li>
-          <li>A student who signs in with Google can delete their account on My sentences.</li>
-        </ul>
+        {families ? (
+          <ul>
+            <li>We never ask for your kid&apos;s real name, email, grade or age.</li>
+            <li>
+              Scribbles reads every sentence before it can show in the Gallery. Scribbles is our name for whoever reads: a person at Show ME, computer models, or both.
+            </li>
+            <li>An approved sentence shows in the Gallery with a picked name. Anyone can open the Gallery.</li>
+            <li>Show ME has no ads, and uses no tracking tools of its own.</li>
+            <li>You can remove a kid or delete your account on My kids.</li>
+            <li>A student who signs in with Google can delete their account on My sentences.</li>
+          </ul>
+        ) : (
+          <ul>
+            {GOOGLE_SHORT.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
         <p>The parts below say the rest. Press a part to open it.</p>
       </section>
 
-      {PARTS.map(({ id, title, body }) => {
+      {parts.map(({ id, title, body }) => {
         const isOpen = open[id] === true;
         return (
           <section key={id} className="paper-privacy__part">
@@ -298,6 +362,38 @@ const Privacy = () => {
       })}
     </div>
   );
+};
+
+// The features couldn't be asked, so which words are true isn't known:
+// better none than the wrong ones
+const NoAnswer = () => {
+  const dispatch = useDispatch<AppDispatch>();
+  const [trying, setTrying] = useState(false);
+  const tryAgain = async () => {
+    if (trying) return;
+    setTrying(true);
+    await dispatch(getFeatures());
+    setTrying(false);
+  };
+  return (
+    <div className="paper-privacy">
+      <h1 className="paper-privacy__title">Privacy</h1>
+      {!trying && <p role="alert">We couldn&apos;t load this page. Check your internet connection, then try again.</p>}
+      <p role="status">{trying && "Loading..."}</p>
+      <button type="button" className="paper-btn paper-btn--action" aria-disabled={trying || undefined} onClick={tryAgain}>
+        Try again
+      </button>
+    </div>
+  );
+};
+
+// Which words are true depends on whether family sign-up is on, so the page
+// waits for that answer
+const Privacy = () => {
+  const { featuresKnown, featuresAnswered } = useSelector((state: RootState) => state.session);
+  const families = useFeature("classCodes");
+  if (featuresKnown) return <Words families={families} />;
+  return featuresAnswered ? <NoAnswer /> : <PageLoading />;
 };
 
 export default Privacy;

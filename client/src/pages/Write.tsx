@@ -8,6 +8,7 @@ import { useStudentData } from "../components/useStudentData";
 import { createSentence, editSentences, type SaveResult } from "../actions/usersentences";
 import { fetchUser } from "../actions/user";
 import { endSession, fetchDeviceKids, isLeaving, kidSignIn, slipCodeFor, tapKid } from "../api";
+import { keepDraft, kidDraftKey, readDraft, tabDraftKey } from "../drafts";
 import type { SignInWhy } from "../api/interceptors";
 import { useOpenLogin } from "../components/loginPopup";
 import type { AppDispatch, RootState } from "../reducers/types";
@@ -101,41 +102,6 @@ const WHY_SIGN_IN: Record<SignInWhy, { title: string; body: string; said: string
   },
 };
 
-// What a kid has typed and not yet saved is kept until a save succeeds, so
-// it survives a reload, an hour that ran out, or a login that was ended on
-// purpose (spec/SPEC-family-sign-up.md). One box for each kid and sentence;
-// only that kid, signed in, is shown it. Only for kids.
-//
-// Where it is kept depends on the device:
-// - Always in this tab (sessionStorage), which the browser empties when the
-//   tab is closed. So nothing a kid typed is left behind on a school or
-//   library computer, or beside a notebook that is kept private.
-// - Also for good (localStorage), so it survives a closed page, only on a
-//   device that knows the kid and whose notebook isn't kept private: their
-//   family's own device (`lasting`).
-const draftKey = (kidId: string, sentence: string) => `showme.draft:${kidId}:${sentence}`;
-const readDraft = (key: string | null) => {
-  try {
-    return key ? (window.sessionStorage.getItem(key) ?? window.localStorage.getItem(key)) : null;
-  } catch {
-    return null;
-  }
-};
-const keepDraft = (key: string | null, text: string | null, lasting = false) => {
-  if (!key) return;
-  try {
-    if (text === null) {
-      window.sessionStorage.removeItem(key);
-      window.localStorage.removeItem(key);
-      return;
-    }
-    window.sessionStorage.setItem(key, text);
-    if (lasting) window.localStorage.setItem(key, text);
-  } catch {
-    // A device that keeps nothing: the words are still in the box
-  }
-};
-
 export const ASK_YOUR_GROWN_UP = "Ask your grown-up to get you back in. Your words are safe here.";
 const FAILED = "That didn't work. Check your internet connection, then try again.";
 
@@ -217,7 +183,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const isKid = user.role === "kid" && typeof user.id === "string";
   // Whether this is the kid's family's own device: it knows them, and their
   // notebook isn't kept private. Only there are their unsaved words kept
-  // after the tab is closed (see keepDraft). Until the server says so: no.
+  // after the tab is closed (see drafts.ts). Until the server says so: no.
   const [ourDevice, setOurDevice] = useState(false);
   const kidId = isKid ? user.id : undefined;
   useEffect(() => {
@@ -381,18 +347,21 @@ function WriteSentence({ id }: { id: string | undefined }) {
     );
   }
 
-  // A kid's words not yet saved, kept on this device (see draftKey)
-  const draftBox =
-    isKid && user.id ? draftKey(user.id, editing ? editing._id : (tellEntry?.id ?? "")) : null;
+  // Their words not yet saved, kept on this device or in this tab (drafts.ts)
+  const draftBox = user.id
+    ? (isKid ? kidDraftKey : tabDraftKey)(user.id, editing ? editing._id : (tellEntry?.id ?? ""))
+    : null;
   // After "Start from my saved sentence" the kept words don't count, even on
-  // a device that wouldn't let go of them
-  const draft = leftWords === "saved" ? null : readDraft(draftBox);
+  // a device that wouldn't let go of them. Nor does an edit left empty: the
+  // saved sentence shows.
+  const kept = leftWords === "saved" ? null : readDraft(draftBox);
+  const draft = editing && kept?.trim() === "" ? null : kept;
   const text = typed ?? draft ?? editing?.show ?? "";
   // The edit opened on words left from an earlier try, not the saved
-  // sentence: say so, until the kid picks or types. Typing never brings it
+  // sentence: say so, until they pick or type. Typing never brings it
   // up: `typed` is null only until the first key press.
   const openedOnLeftWords =
-    editing && typed === null && leftWords === null && draft !== null && draft.trim() !== "" && draft.trim() !== editing.show.trim();
+    editing && typed === null && leftWords === null && draft !== null && draft.trim() !== editing.show.trim();
   const words = countWords(text);
   const charactersLeft = MAX_LENGTH - text.length;
   // Calm while the sentence may tell of harm (see staysCalm), worked out as

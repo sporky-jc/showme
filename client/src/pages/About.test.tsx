@@ -122,10 +122,15 @@ describe("About", () => {
     expect(screen.queryByText("Approve")).not.toBeInTheDocument();
   });
 
-  // The Privacy page is for grown-ups, and exists only with family sign-up
+  // The Privacy page is for grown-ups
   it("links to the Privacy page while family sign-up is on, but not for a signed-in kid", () => {
     renderAbout({}, false, true);
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  });
+
+  it("keeps the Terms link for a signed-in kid", () => {
+    renderAbout({ id: "kid-1", firstName: "Brave Otter", isAdmin: false, role: "kid" } as UserState, false, true);
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
   });
 
   it("has no Privacy link for a signed-in kid", () => {
@@ -133,8 +138,8 @@ describe("About", () => {
     expect(screen.queryByRole("link", { name: "Privacy" })).not.toBeInTheDocument();
   });
 
-  it("has no Privacy link while family sign-up is off", () => {
+  it("links to the Privacy page while family sign-up is off too", () => {
     renderAbout({});
-    expect(screen.queryByRole("link", { name: "Privacy" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   });
 });

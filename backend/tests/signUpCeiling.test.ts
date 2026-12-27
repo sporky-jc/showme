@@ -28,7 +28,7 @@ vi.mock("google-auth-library", () => ({
 const OWNER = "owner@example.com";
 const person = (n: number | string) => ({ sub: `google-new-${n}`, email: `new${n}@example.com`, given_name: "Grace", family_name: "Hopper" });
 const as = (who: object) => verifyIdToken.mockResolvedValue({ getPayload: () => who });
-const signUp = () => request(app).post("/auth").send({ token: "t", check: "ok", signUp: true, guardian: true });
+const signUp = () => request(app).post("/auth").send({ token: "t", check: "ok", signUp: true, saidYes: "2026-12-26" });
 const today = () => SignUpDay.findById(pacificDay()).lean<{ signUps?: number; toldAt?: Date }>();
 // What logger.warn was given: [message, fields]
 let warn: ReturnType<typeof vi.spyOn>;

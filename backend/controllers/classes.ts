@@ -7,13 +7,10 @@ import {
   KidIdParam,
   KidPrivateBody,
   KidSecret,
-  NumberAnswer,
-  NumberRequestBody,
 } from "../contract/api.js";
 import { newKidId } from "../config/kidAccounts.js";
 import { isTestAccount } from "../config/testAccounts.js";
 import Class, { MAX_KIDS, MAX_KIDS_OWNER } from "../models/class.js";
-import { MAX_DEVICE_KIDS } from "../config/session.js";
 import { isPaused } from "./kidLogin.js";
 import { cantBeDeleted } from "./deleteAccount.js";
 import { isStagingServer } from "./testLogin.js";
@@ -23,7 +20,6 @@ import { isOwnerEmail } from "../middlewares/owner.js";
 import { answer } from "../utils/answer.js";
 import { failed, firstProblem } from "../utils/errors.js";
 import { newClassCode, newPickedName, newSecret } from "../utils/kidWords.js";
-import { newNumber, numberHash, numberState, numberUntil } from "../utils/familyNumber.js";
 
 // My kids (spec/SPEC-family-sign-up.md), for a grown-up (middlewares/
 // grownUp.ts): their family, adding a kid, and looking up a kid's secret
@@ -43,7 +39,7 @@ const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11
 
 // The signed-in grown-up (the grownUp middleware has already found that
 // there is one). The site's owner is the one whose families hold more kids.
-const me = async (req: Request) => {
+export const me = async (req: Request) => {
   const profile = await Profile.findOne({ id: req.userId }, { email: 1 }).lean();
   if (!profile) throw new Error("The signed-in profile is gone");
   const owner = !isTestAccount(req.userId) && isOwnerEmail(profile.email ?? undefined);
@@ -68,22 +64,24 @@ export const familiesOf = async (owner: Types.ObjectId) => {
 
 // A family with its kids, oldest first, as the contract sends it
 const withKids = async <
-  T extends { _id: Types.ObjectId; owner: Types.ObjectId; paused?: boolean | null; number?: { until: Date; tries?: number | null } | null; numberDied?: boolean | null },
+  T extends { _id: Types.ObjectId; owner: Types.ObjectId; paused?: boolean | null },
 >(
   family: T
 ) => {
   const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1, removeAt: 1 })
     .sort({ dateJoined: 1, _id: 1 })
     .lean();
-  const owner = await Profile.findOne({ _id: family.owner }, { deleteAt: 1 }).lean();
+  const owner = await Profile.findOne({ _id: family.owner }, { deleteAt: 1, saidYes: 1 }).lean();
+  const saidYes = owner?.saidYes;
   const now = Date.now();
   return {
     ...family,
-    number: numberState(family),
     // Only ever sent as true
     paused: family.paused === true ? true : undefined,
     // When "Delete my account" is due, if it was pressed
     deleteAt: owner?.deleteAt?.toISOString(),
+    // The yes they said at sign-up, if it was saved
+    saidYes: saidYes?.at && saidYes.words ? { at: saidYes.at.toISOString(), words: saidYes.words } : undefined,
     kids: kids.map((kid) => ({
       id: kid.id,
       name: kid.firstName,
@@ -105,7 +103,7 @@ const answerFamilyOf = async (res: Response, kid: { classId?: Types.ObjectId | n
 };
 
 // One of the signed-in grown-up's kids, by the id in the address
-const myKid = async (req: Request, res: Response) => {
+export const myKid = async (req: Request, res: Response) => {
   const id = KidIdParam.safeParse(req.params.id);
   if (!id.success) {
     res.status(400).json({ message: firstProblem(id.error) });
@@ -195,16 +193,14 @@ export const getKidSecret = async (req: Request, res: Response) => {
   }
 };
 
-// POST /Family/kids/:id/secret: new secret words for a kid ("New secret").
-// The old ones stop working, and so does every sign-in made with them.
 // "Sign out on every device": no device knows the kid any more, and every
 // session of theirs ends. Their secret words stay.
 export const forgetKidDevices = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);
     if (!kid) return;
-    // A live number ends too, so a lost tablet's number can't add it back
-    await endFamilyNumber(kid.classId);
+    // Live start codes end too, so a lost tablet's code can't add it back
+    await endStartCodes(kid.classId);
     await Profile.updateOne({ _id: kid._id, ...notBeingRemoved }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
     await answerFamilyOf(res, kid);
   } catch (error) {
@@ -212,13 +208,13 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
   }
 };
 
-// A family's live number stops working. "New secret", "New code", "Sign
-// out on every device" and (task 17) pausing the family each end it.
-export const endFamilyNumber = (familyId: unknown) => Class.updateOne({ _id: familyId }, { $unset: { number: 1 } });
+// A family's live start codes stop working. "New secret", "Sign out on every
+// device" and (task 17) pausing the family each end them, as does "New badge
+// code", in its own write below.
+export const endStartCodes = (familyId: unknown) => Class.updateOne({ _id: familyId }, { $unset: { startCodes: 1 } });
 
-// A 409's line has no period at its end: the page adds it
-const NO_NUMBERS = "Writing is paused for now, so there are no numbers";
-
+// POST /Family/kids/:id/secret: new secret words for a kid ("New secret").
+// The old ones stop working, and so does every sign-in made with them.
 export const renewKidSecret = async (req: Request, res: Response) => {
   try {
     const kid = await myKid(req, res);
@@ -227,9 +223,9 @@ export const renewKidSecret = async (req: Request, res: Response) => {
       return res.status(409).json({ message: "Writing is paused for now, so there are no new secrets" });
     }
     const secret = newSecret();
-    // The number first: one used in between could otherwise add a device
+    // The start codes first: one used in between could otherwise add a device
     // after the list below is emptied
-    await endFamilyNumber(kid.classId);
+    await endStartCodes(kid.classId);
     const saved = await Profile.updateOne({ _id: kid._id, ...notBeingRemoved }, { $set: { secret, wrongTries: 0, knownWrongTries: 0, devices: [] }, $unset: { tryAgainAt: 1, knownTryAgainAt: 1 }, $inc: { tokenVersion: 1 } });
     if (saved.matchedCount !== 1) return res.status(409).json({ message: BEING_REMOVED });
     answer(res, 200, KidSecret, { secret });
@@ -271,7 +267,7 @@ export const setKidPrivate = async (req: Request, res: Response) => {
   }
 };
 
-// POST /Family/:id/code: "New code". Old slips stop working: the old code
+// POST /Family/:id/code: "New badge code". Old slips stop working: the old code
 // is no family's any more. Devices that know a kid go on working.
 export const renewFamilyCode = async (req: Request, res: Response) => {
   try {
@@ -280,11 +276,10 @@ export const renewFamilyCode = async (req: Request, res: Response) => {
     const { _id: owner } = await me(req);
     for (let attempt = 1; ; attempt++) {
       try {
-        // A live number ends with the old code, and the warning about
-        // wrong numbers goes: "New code" is what it told the grown-up to do
+        // Every live start code ends with the old code
         const family = await Class.findOneAndUpdate(
           { _id: id.data, owner },
-          { $set: { code: newClassCode(), numberDied: false }, $unset: { number: 1 } },
+          { $set: { code: newClassCode() }, $unset: { startCodes: 1 } },
           { returnDocument: "after" }
         ).lean();
         if (!family) return res.status(404).json({ message: NO_FAMILY });
@@ -294,47 +289,6 @@ export const renewFamilyCode = async (req: Request, res: Response) => {
         if (!isDuplicate(error) || attempt === 5) throw error;
       }
     }
-  } catch (error) {
-    failed(res, error);
-  }
-};
-
-// POST /Family/:id/number: "Get a number for your kid". A new number ends
-// the old one, and the warning about wrong numbers goes. The number is sent
-// only in this answer: the family keeps a scrambled copy.
-export const makeNumber = async (req: Request, res: Response) => {
-  try {
-    const id = FamilyIdParam.safeParse(req.params.id);
-    if (!id.success) return res.status(400).json({ message: firstProblem(id.error) });
-    const body = NumberRequestBody.safeParse(req.body ?? {});
-    if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
-    // A device knows so many kids at most
-    if (body.data.kidIds.length > MAX_DEVICE_KIDS) {
-      return res.status(400).json({ message: `A device can know ${MAX_DEVICE_KIDS} kids at most` });
-    }
-    const { _id: owner } = await me(req);
-    const family = await Class.findOne({ _id: id.data, owner }).lean();
-    if (!family) return res.status(404).json({ message: NO_FAMILY });
-    if (family.paused) return res.status(409).json({ message: NO_NUMBERS });
-    // Every kid ticked is a kid of this family
-    // (and none is being removed: a number would let them back in)
-    const kids = await Profile.countDocuments({ id: { $in: body.data.kidIds }, role: "kid", classId: family._id, removingSince: { $exists: false } });
-    if (kids !== body.data.kidIds.length) return res.status(404).json({ message: NO_KID });
-
-    const number = newNumber();
-    const until = numberUntil();
-    // Saved only if the family still isn't paused at this instant
-    const saved = await Class.updateOne(
-      { _id: family._id, paused: { $ne: true } },
-      {
-        $set: {
-          number: { hash: numberHash(family._id, number), until, kind: body.data.kind, kidIds: body.data.kidIds, tries: 0 },
-          numberDied: false,
-        },
-      }
-    );
-    if (saved.matchedCount !== 1) return res.status(409).json({ message: NO_NUMBERS });
-    answer(res, 201, NumberAnswer, { number, until });
   } catch (error) {
     failed(res, error);
   }

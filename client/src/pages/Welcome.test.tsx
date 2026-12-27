@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { renderWithApp } from "../test/testUtils";
 import Welcome from "./Welcome";
 import { OpenLoginContext } from "../components/loginPopup";
 import examples from "../tellData";
@@ -81,7 +82,7 @@ describe("Welcome", () => {
   // With the classCodes feature on, one button for everyone: kids and grown-ups
   it("says \"Let's write\" when kids get in with slips, and opens the pop-up on its first step", () => {
     const openLogin = vi.fn();
-    render(
+    renderWithApp(
       <OpenLoginContext.Provider value={openLogin}>
         <Welcome slips />
       </OpenLoginContext.Provider>

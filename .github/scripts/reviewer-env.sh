@@ -54,6 +54,10 @@
 #                           a person" check (backend/controllers/turnstile.ts).
 #                           Each site has its own widget. Needed where
 #                           FEATURES holds classCodes; both or neither
+#   BACKUP_BUCKET           variable, optional: the private Google Cloud
+#                           Storage bucket for the nightly copies of the
+#                           database (backend/backup/nightly.ts), one per site
+#                           (docs/backups.md). Unset: no copies are saved
 #
 # Any of them missing just leaves the reviewer off or without that provider;
 # a deploy doesn't fail for it. A value in the wrong shape is left out with a
@@ -177,6 +181,14 @@ if [ -n "${SUGGESTIONS_FROM:-}" ]; then
     line SUGGESTIONS_FROM "$SUGGESTIONS_FROM"
   else
     echo "::warning::SUGGESTIONS_FROM must be old or line; the old reviewer's suggestions are shown" >&2
+  fi
+fi
+
+if [ -n "${BACKUP_BUCKET:-}" ]; then
+  if [[ "$BACKUP_BUCKET" =~ ^[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]$ ]]; then
+    line BACKUP_BUCKET "$BACKUP_BUCKET"
+  else
+    echo "::warning::BACKUP_BUCKET must be a bucket's name only (small letters, digits, - or _; no gs://); no nightly copies are saved" >&2
   fi
 fi
 

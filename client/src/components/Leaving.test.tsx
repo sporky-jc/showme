@@ -150,6 +150,17 @@ describe("Delete my account, on My sentences", () => {
     expect(asked).not.toContain("post /MyAccount/delete");
   });
 
+  // A teacher is never asked "Are you ...?": the student's unsent words go now
+  it("lets go of the student's unsent words when it's a teacher who signed in meanwhile", async () => {
+    sessionStorage.setItem("showme.tab-draft:g-mia:day3", "Half a thought");
+    const teacher = { ...mia, id: "g-tess", firstName: "Tess", isAdmin: true };
+    const { store } = await draw("MyPage", mia, { login: { status: 200, data: teacher } });
+    await userEvent.click(button("Delete my account"));
+    await userEvent.click(button("Yes, delete it"));
+    await waitFor(() => expect(store.getState().user.id).toBe("g-tess"));
+    expect(sessionStorage.getItem("showme.tab-draft:g-mia:day3")).toBeNull();
+  });
+
   it("never keeps the account of someone else who signed in meanwhile", async () => {
     const sam = { ...leaving, id: "g-sam", firstName: "Sam" };
     const { asked, store } = await draw("MyPage", leaving, { login: { status: 200, data: sam } });

@@ -342,7 +342,6 @@ describe("a device that knows a kid", () => {
         { id: FOX, name: "Atlas Fox", private: false },
         { id: OTTER, name: "Brave Otter", private: false },
       ],
-      oneFamily: true,
     });
     expect(JSON.stringify(list.body)).not.toMatch(/frog|pond|BCDF|key/i);
 
@@ -506,8 +505,8 @@ describe("a device that knows a kid", () => {
   });
 
   // A kid's own "Yes, it's ours" pushes nobody out: a grown-up may have set
-  // the device up for those kids. (A grown-up's number still drops the
-  // oldest: grownUpNumber.test.ts.)
+  // the device up for those kids. (A grown-up's start code still drops
+  // the oldest: startCode.test.ts.)
   const moreKids = async (family: { _id: Types.ObjectId }, count: number, device: string) => {
     for (let n = 0; n < count; n++) {
       const id = `kid-0000000${n}-0000-0000-0000-000000000000`;
@@ -863,7 +862,7 @@ describe("device requests that aren't the site's own", () => {
 // (17c): the mark, then each kid's entries that still last get the pause's
 // date and their sessions end.
 const pause = async (familyId: Types.ObjectId) => {
-  await Class.updateOne({ _id: familyId }, { $set: { paused: true }, $unset: { number: 1 } });
+  await Class.updateOne({ _id: familyId }, { $set: { paused: true }, $unset: { startCodes: 1 } });
   await Profile.updateMany(
     { classId: familyId },
     { $set: { "devices.$[live].until": PAUSED_DEVICE_DATE }, $inc: { tokenVersion: 1 } },
@@ -975,23 +974,18 @@ describe("a paused family: a device that knew the kid", () => {
     expect((await tap(device)).status).toBe(401);
   });
 
-  it("doesn't count a paused name when it works out whether the device is one family's", async () => {
-    const { family } = await setUp();
+  it("marks only the paused family's kid on a device that knows kids of two families", async () => {
+    await setUp();
     const other = await createUser({ id: "google-parent-2", email: "parent2@example.com", role: "grownUp" });
     const theirs = await Class.create({ code: "GHJK6789", owner: other._id, main: true, kidCount: 1 });
     const OWL = "kid-33333333-3333-3333-3333-333333333333";
     await Profile.create({ id: OWL, firstName: "Quiet Owl", role: "kid", classId: theirs._id, secret: "ant box cup" });
     const device = await knownDevice(OWL, "ant box cup", await knownDevice(), "GHJK6789");
 
-    expect((await names(device)).body.oneFamily).toBeUndefined();
     await pause(theirs._id);
 
     const res = await names(device);
     expect(res.body.kids.map((kid: { name: string; paused?: true }) => [kid.name, kid.paused])).toEqual([["Brave Otter", undefined], ["Quiet Owl", true]]);
-    expect(res.body.oneFamily).toBe(true);
-
-    await pause(family._id);
-    expect((await names(device)).body.oneFamily).toBeUndefined();
   });
 
   it("gets no kid in by a tap after the unpause, until a badge is used", async () => {

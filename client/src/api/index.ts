@@ -1,3 +1,5 @@
+import { markDevice, timesMarked } from "../deviceMark";
+import { NEWEST_YES } from "../saidYes";
 import axios, { AxiosError } from "axios";
 import type { AxiosRequestConfig } from "axios";
 import type {
@@ -6,10 +8,10 @@ import type {
   FamilyRoster,
   EditSentenceBody,
   KidLoginBody,
-  NumberAnswer,
-  NumberBody,
-  NumberRequestBody,
-  NumberWhoIsWriting,
+  WhoIsWriting,
+  StartCodeAnswer,
+  StartLook,
+  StartRequestBody,
   Features,
   FeaturesAnswer,
   GallerySentence,
@@ -60,11 +62,11 @@ export const fetchFeatures = () => earlyOrAsk<FeaturesAnswer>("/features");
 export const fetchTellSentences = () => API.get<TellSentence[]>("/");
 
 // exchange the Google ID token for our login cookie
-// `signUp`: a grown-up signing up, who ticked "I am this child's parent or
-// guardian" (the classCodes feature)
+// `signUp`: a grown-up signing up, who read the newest words and ticked yes
+// (saidYes.ts, with the classCodes feature)
 // `check`: the token from the sign-up step's "are you a person" check
 export const loginUser = (token: string, signUp = false, check?: string) =>
-  API.post("/auth", (signUp ? { token, signUp: true, guardian: true, check } : { token }) satisfies LoginBody);
+  API.post("/auth", (signUp ? { token, signUp: true, saidYes: NEWEST_YES, check } : { token }) satisfies LoginBody);
 
 // A kid's way in with their slip (the classCodes feature): the family's
 // code gets its kids' picked names, then the code, the name tapped and the
@@ -85,24 +87,30 @@ export const slipCodeFor = (kidId: string) => (slipCode?.kidId === kidId ? slipC
 // "Who's writing?": the kids this device knows (the server reads the
 // device's cookie; the page can't), and the tap that gets one of them in,
 // with their secret words if their notebook is kept private
-export const fetchDeviceKids = () => API.get<DeviceKids>("/auth/device");
+// Each answer keeps the page's own yes-or-no mark right (deviceMark.ts)
+export const fetchDeviceKids = async () => {
+  const before = timesMarked();
+  const answer = await API.get<DeviceKids>("/auth/device");
+  const kids = answer.data?.kids;
+  if (Array.isArray(kids) && (kids.length > 0 || timesMarked() === before)) markDevice(kids.length > 0);
+  return answer;
+};
 export const tapKid = (kidId: string, secret?: string) =>
   API.post("/auth/tap", (secret === undefined ? { kidId } : { kidId, secret }) satisfies TapBody);
 // "Forget me on this computer": this device stops knowing the signed-in
 // kid, and their session here ends. No other device is touched.
 export const forgetDevice = () => whileLeaving(() => API.post("/auth/device/forget", {}));
 // "Yes, it's ours": this device knows the signed-in kid from now on
-export const rememberDevice = () => API.post("/auth/device", {});
-// "I have a number": the number from the grown-up, and the family's code
-// unless the device knows kids of only one family. A number for several
-// kids answers `whoIsWriting`: the device knows them now, and each taps
-// their name.
-export const numberSignIn = (number: string, code?: string) =>
-  API.post<NumberWhoIsWriting | Record<string, unknown>>(
-    "/auth/number",
-    (code === undefined ? { number } : { number, code }) satisfies NumberBody
-  );
-
+export const rememberDevice = async () => {
+  await API.post("/auth/device", {});
+  markDevice(true);
+};
+// A start code, scanned or typed (tasks/claude-simple-sign-in-plan.md): who
+// it is for, which uses nothing up, then using it. The code goes only in the
+// body, never in an address. One for several kids answers `whoIsWriting`.
+export const lookAtStartCode = (code: string) => API.post<StartLook>("/auth/start/look", { code });
+export const startWithCode = (code: string) =>
+  API.post<WhoIsWriting | Record<string, unknown>>("/auth/start", { code });
 // retrieve the signed-in user's info
 // (with how old the login is: see gate.ts)
 export const fetchUser = () => API.get<UserInfo>("/Login");
@@ -275,11 +283,12 @@ export const keepMyAccount = (person: string) => API.post<Family[]>("/Family/kee
 // account, and the answer is the student as they are now
 export const deleteStudentAccount = (student: string) => API.post<User>("/MyAccount/delete", {}, pageOf(student));
 export const keepStudentAccount = (student: string) => API.post<User>("/MyAccount/keep", {}, pageOf(student));
-// "Get a number for your kid": one number at a time for the family, shown
-// only in this answer
-export const makeNumber = (familyId: string, body: NumberRequestBody) =>
-  API.post<NumberAnswer>(`/Family/${familyId}/number`, body);
-
+// "Get Brave Otter writing": a start code, shown only in this answer. It
+// ends every other code any of these kids are in.
+export const makeStartCode = (familyId: string, body: StartRequestBody) =>
+  API.post<StartCodeAnswer>(`/Family/${familyId}/start`, body);
+// "Right here": the kid is signed in on this device, in place of the grown-up
+export const startHere = (kidId: string) => API.post(`/Family/kids/${kidId}/start`, {});
 
 // Likes on the gallery page, for signed-in users only: every approved
 // sentence's likes, and liking or unliking one (each answers with that

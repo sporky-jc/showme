@@ -7,15 +7,17 @@ import { useFeature } from "../features";
 import { isParent } from "../grownUp";
 import PageLoading from "./PageLoading";
 import AreYou from "./AreYou";
+import { forgetKidDrafts } from "../drafts";
 import { forgetLetIn, isStudent, letIn } from "../gate";
 import { CoversProvider, useCoversCount } from "./sayLoading";
 import Footer from "./Footer";
 import { useDispatch, useSelector } from "react-redux";
 import LoadingOverlay from "react-loading-overlay-ts";
 import useAuthService from "../service/authService";
-import { OpenLoginContext } from "./loginPopup";
+import { LoginIsOpenContext, OpenLoginContext } from "./loginPopup";
 import useReviewCount from "./useReviewCount";
 import usePhoneBar from "./usePhoneBar";
+import type { FamilyKid } from "../api/types";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { isAxiosError } from "axios";
 import { forgetDevice } from "../api";
@@ -37,6 +39,7 @@ const loadFrame = () => import("../pages/Frame");
 const loadFilms = () => import("../pages/Films");
 const loadMyKids = () => import("../pages/MyKids");
 const loadPrivacy = () => import("../pages/Privacy");
+const loadTerms = () => import("../pages/Terms");
 
 const About = lazy(() => openPage(loadAbout));
 const Login = lazy(() => openPage(loadLogin));
@@ -48,6 +51,7 @@ const Frame = lazy(() => openPage(loadFrame));
 const Films = lazy(() => openPage(loadFilms));
 const MyKids = lazy(() => openPage(loadMyKids));
 const Privacy = lazy(() => openPage(loadPrivacy));
+const Terms = lazy(() => openPage(loadTerms));
 // The tester sign-in (tasks/tester-login-plan.md): only builds for previews
 // and the staging site set VITE_TESTER_LOGIN (netlify.toml), so production's
 // build leaves this page out entirely. No link leads to it.
@@ -71,6 +75,25 @@ const whenIdle = (callback: () => void) => {
   const id = setTimeout(callback, 1000); // Safari has no requestIdleCallback
   return () => clearTimeout(id);
 };
+
+// /start: opens the pop-up on the box for a code. A scanned picture opens
+// the site at /start#CODE. A browser never sends the part after "#"
+// anywhere; it is taken out of the address at once, and kept only in this
+// page's memory. `on`: the classCodes feature.
+function OpenStart({ on, onOpen }: { on: boolean; onOpen: (start: "code", code: string) => void }) {
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const code = useRef("");
+  useEffect(() => {
+    if (!hash) return;
+    code.current = hash.replace(/[^a-z0-9]/gi, "").slice(0, 40);
+    navigate("/start", { replace: true });
+  }, [hash, navigate]);
+  useEffect(() => {
+    if (on && !hash) onOpen("code", code.current);
+  }, [on, hash, onOpen]);
+  return null;
+}
 
 // Going to /login directly (an old bookmark, or typing the address): open the
 // sign-in pop-up over the home page, just like the Sign in button does. Login is
@@ -123,21 +146,6 @@ function TeacherLink({ checkIn, waiting }: { checkIn: number; waiting: number })
     </span>
   );
 }
-
-// What a kid has typed and not saved on this device (pages/Write.tsx keeps
-// it): gone when the device forgets them
-const forgetDrafts = (kidId: string) => {
-  for (const store of ["localStorage", "sessionStorage"] as const) {
-    try {
-      const box = window[store];
-      Object.keys(box)
-        .filter((key) => key.startsWith(`showme.draft:${kidId}:`))
-        .forEach((key) => box.removeItem(key));
-    } catch {
-      // A device that keeps nothing has nothing to forget
-    }
-  }
-};
 
 // The account button (the signed-in person's initials) and its menu: who is
 // signed in, About, and Log out.
@@ -334,6 +342,11 @@ function NavbarComp() {
   const letInId = useSelector((state: RootState) => state.session.letIn);
   const gated = isStudent(user) && letInId !== user.id;
   const asking = gated && checked;
+  // A grown-up who signed up doesn't write: the pages for writers lead them to
+  // My kids. Only once the login check is over: until then `user` is who this
+  // browser remembers, and the page may be a kid's.
+  const forWriters = (page: React.ReactElement) =>
+    !parent ? page : checked ? <Navigate to="/MyKids" replace /> : <PageLoading />;
   // With the question up, a reload must ask again
   useEffect(() => {
     if (asking) forgetLetIn();
@@ -453,6 +466,10 @@ function NavbarComp() {
       document.removeEventListener("pointerdown", pressed, true);
     };
   }, [bar]);
+  const atStart = /^\/start\/?$/i.test(location.pathname);
+  const atHome = atStart || location.pathname === "/";
+  const justIn = useSelector((state: RootState) => state.session.justIn);
+  const greets = atHome && !!justIn && justIn === user.id;
   // After someone signs in or out or the pop-up closes (and after the pop-up
   // gives the keyboard back to what opened it, when that's still here)
   useEffect(() => {
@@ -464,11 +481,15 @@ function NavbarComp() {
     const place = signedIn && document.querySelector<HTMLElement>("[data-after-sign-in]");
     if (place) return place.focus();
     if (!last?.inBar || last.on.isConnected) return;
+    // A kid who has just got in, on the home page: it greets them (Today.tsx)
+    if (signedIn && greets) return;
     // After a sign-out the keyboard was lost anyway: the page needn't scroll.
     // A sign-in can open another page (home), left part way down: the
     // account button is scrolled into sight.
     if (signedIn) accountButton.current?.focus();
     else signInButton.current?.focus({ preventScroll: true });
+    // (`greets` is only for the moment they get in)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, showLoginModal]);
 
   // "Loading" while a page's cover is up. Not just after logging out, while
@@ -493,8 +514,15 @@ function NavbarComp() {
   const [loginStart, setLoginStart] = useState<LoginStart | undefined>(undefined);
   // The kid whose "Forget me" found them signed out (with "forget-again")
   const [forgetId, setForgetId] = useState<string | undefined>(undefined);
-  const handleShowLoginModal = useCallback((start?: unknown) => {
-    setLoginStart(start === "slip" || start === "forget-again" ? start : undefined);
+  // The kid whose name was pressed on the home page (with "words")
+  const [pressedKid, setPressedKid] = useState<FamilyKid | undefined>(undefined);
+  // A scanned start code, and how many times /start opened the pop-up: a
+  // second scan opens it afresh
+  const [scanned, setScanned] = useState({ code: "", times: 0 });
+  const handleShowLoginModal = useCallback((start?: unknown, code = "", kid?: FamilyKid) => {
+    setScanned(({ times }) => ({ code: start === "code" ? code : "", times: start === "code" ? times + 1 : times }));
+    setLoginStart(start === "slip" || start === "code" || start === "forget-again" || start === "words" ? start : undefined);
+    setPressedKid(kid);
     setShowLoginModal(true);
     // Not "You're logged out." over the pop-up's own name
     setJustLeft(false);
@@ -503,9 +531,15 @@ function NavbarComp() {
   // Function to handle hiding the login modal. useCallback keeps it the same
   // function between draws, so Login doesn't set up Google's button again
   // every time this nav bar redraws.
+  const navigate = useNavigate();
+  const dispatch = useDispatch<AppDispatch>();
   const handleHideLoginModal = useCallback(() => {
     setShowLoginModal(false);
-  }, []);
+    if (atStart) navigate("/", { replace: true });
+    // A kid who got in on another page (Write) isn't greeted later. (From the
+    // Gallery they go home, where the account button has the keyboard.)
+    if (!atHome) dispatch({ type: "JUST_IN", payload: undefined });
+  }, [atStart, atHome, navigate, dispatch]);
 
   // Sign out whoever is signed in, or open the sign-in pop-up
   const signInorOut = () => {
@@ -517,8 +551,6 @@ function NavbarComp() {
   // log-out only ends this device's session, and "forget" only takes this
   // device off their list: neither signs them out anywhere else.
   const isKid = user.role === "kid";
-  const dispatch = useDispatch<AppDispatch>();
-  const navigate = useNavigate();
   const leave = async (how: () => Promise<boolean>, after?: () => void) => {
     setLogOutFailed(false);
     setAskedToLeave(true);
@@ -549,7 +581,7 @@ function NavbarComp() {
           dispatch({ type: "LOGOUT" });
           return true;
         }
-        if (user.id) forgetDrafts(user.id);
+        if (user.id) forgetKidDrafts(user.id);
         dispatch({ type: "LOGOUT" });
         return true;
       },
@@ -715,6 +747,7 @@ function NavbarComp() {
               <Suspense fallback={<PageLoading />}>
                 {/* Lets pages open the sign-in pop-up (see loginPopup.ts) */}
                 <OpenLoginContext.Provider value={handleShowLoginModal}>
+                <LoginIsOpenContext.Provider value={showLoginModal}>
                   <Routes>
                     <Route path="/admin" element={<Admin />} />
                     <Route path="/Gallery" element={<Collection />} />
@@ -723,24 +756,26 @@ function NavbarComp() {
                       path="/login"
                       element={<OpenLogin onOpen={handleShowLoginModal} />}
                     />
-                    {/* A grown-up who signed up doesn't write: the writing
-                        pages lead them to My kids */}
-                    <Route path="/MySentences" element={parent ? <Navigate to="/MyKids" replace /> : <MyPage />} />
+                    <Route path="/MySentences" element={forWriters(<MyPage />)} />
                     {/* The pages' old addresses (bookmarks, links in old emails) */}
                     <Route path="/Collections" element={<Navigate to="/Gallery" replace />} />
                     <Route path="/MyPage" element={<Navigate to="/MySentences" replace />} />
                     {/* A new sentence, or with an id, an edit of that one */}
-                    <Route path="/Write/:id?" element={parent ? <Navigate to="/MyKids" replace /> : <Write />} />
+                    <Route path="/Write/:id?" element={forWriters(<Write />)} />
                     {/* The frame an approved sentence has in the gallery */}
-                    <Route path="/Frame/:id" element={<Frame />} />
+                    <Route path="/Frame/:id" element={forWriters(<Frame />)} />
                     {/* Every explainer film, for anyone */}
                     <Route path="/Films" element={<Films />} />
                     {/* A grown-up's own family (the classCodes feature). No link
                         leads here yet: it is reached by its address. */}
                     {classCodes && <Route path="/MyKids" element={<MyKids />} />}
-                    {/* For grown-ups: what is kept. Most of it is about families,
-                        so it comes and goes with family sign-up. */}
-                    {classCodes && <Route path="/privacy" element={<Privacy />} />}
+                    {/* Where a scanned start code opens: the pop-up, over the home page */}
+                    {classCodes && <Route path="/start" element={<Home />} />}
+                    {/* For grown-ups: what is kept, whether family sign-up is
+                        on or off (its words differ) */}
+                    <Route path="/privacy" element={<Privacy />} />
+                    {/* The rules, for students and grown-ups */}
+                    <Route path="/terms" element={<Terms />} />
                     {TesterLogin && <Route path="/tester" element={<TesterLogin />} />}
                     <Route path="/" element={<Home />} />
                     {/* An address no page has (a typo, an old bookmark) goes
@@ -748,6 +783,7 @@ function NavbarComp() {
                         above is only a page when its feature is on */}
                     <Route path="*" element={featuresAnswered ? <Navigate to="/" replace /> : <PageLoading />} />
                   </Routes>
+                </LoginIsOpenContext.Provider>
                 </OpenLoginContext.Provider>
               </Suspense>
             </PageErrorBoundary>
@@ -756,11 +792,13 @@ function NavbarComp() {
           {/* On a phone they're a bar at the screen's foot: drawn after the
               page, so Tab and screen readers reach them last, as they're seen */}
           {phone && !gated && mainLinks}
+          {/* Not a route's own page: "Are you Mia?" takes the pages' place */}
+          {atStart && <OpenStart on={classCodes} onOpen={handleShowLoginModal} />}
           {/* Conditionally render the LoginModal */}
           {showLoginModal && (
             <PageErrorBoundary>
               <Suspense fallback={null}>
-                <Login show={showLoginModal} start={loginStart} forgetId={forgetId} onHide={handleHideLoginModal} />
+                <Login key={scanned.times} show={showLoginModal} start={loginStart} code={scanned.code} onSwitching={setAskedToLeave} forgetId={forgetId} kid={pressedKid} onHide={handleHideLoginModal} />
               </Suspense>
             </PageErrorBoundary>
           )}

@@ -75,8 +75,10 @@ export const forSelf = <T extends object>(user: T): T => {
   return noEmail as T;
 };
 
-export const NO_ACCOUNT = "No account yet. Grown-ups can sign up. Kids with a badge: tap 'I'm a kid', then 'I have my badge'.";
-export const TICK_THE_BOX = "Tick the box to say you are this child's parent or guardian.";
+export const NO_ACCOUNT = "No account yet. Grown-ups can sign up. Kids: tap 'I'm a kid', then type your code.";
+// Only a page from before the box had its words sends no yes: reloading gets
+// the new one
+export const TICK_THE_BOX = "We need your yes first. Reload this page, then tick the box.";
 export const DELETED_NOT_LONG_AGO = "This account was deleted. You can sign up again 30 days after that.";
 
 const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11000;
@@ -95,7 +97,7 @@ export const googleAuth = async (req: Request, res: Response) => {
   if (!body.success) {
     return res.status(401).json({ message: "Invalid Google token" });
   }
-  const { token, signUp, guardian, check } = body.data;
+  const { token, signUp, saidYes, check } = body.data;
 
   // Check the Google token on its own, so a bad token gets 401 ("show valid
   // ID") instead of 500 ("our server broke").
@@ -136,7 +138,7 @@ export const googleAuth = async (req: Request, res: Response) => {
     // signed in: nothing here changes what an existing profile is.
     if (!user && features().classCodes) {
       if (!signUp) return res.status(404).json({ message: NO_ACCOUNT });
-      if (!guardian) return res.status(400).json({ message: TICK_THE_BOX });
+      if (!saidYes) return res.status(400).json({ message: TICK_THE_BOX });
       if (await DeletedAccount.exists({ idHash: hashOfAccount(sub) })) {
         return res.status(403).json({ message: DELETED_NOT_LONG_AGO });
       }
@@ -165,9 +167,16 @@ export const googleAuth = async (req: Request, res: Response) => {
         }
         return res.status(429).json({ message: SIGN_UP_FULL });
       }
-      // Their Google account id and email, and no name
+      // Their Google account id and email, and no name. Their yes is saved
+      // in the same step, so there is never an account without one.
       try {
-        user = await Profile.create({ id: sub, email, role: "grownUp", tokenVersion: firstTokenVersion() });
+        user = await Profile.create({
+          id: sub,
+          email,
+          role: "grownUp",
+          saidYes: { at: now, words: saidYes },
+          tokenVersion: firstTokenVersion(),
+        });
       } catch (error) {
         // The account wasn't made here: its place goes back
         // (if that fails, the place stays taken until midnight, and the

@@ -41,15 +41,23 @@ describe("Footer", () => {
     expect(screen.getByRole("contentinfo")).not.toHaveAttribute("inert");
   });
 
-  it("links to the Privacy page while family sign-up is on", () => {
-    renderFooter(true);
+  it.each([true, false])("links to the Privacy page (family sign-up on: %s)", (on) => {
+    renderFooter(on);
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   });
 
-  it("has no Privacy link for a signed-in kid, or while family sign-up is off", () => {
-    renderFooter(true, { id: "kid-1", firstName: "Brave Otter", isAdmin: false, role: "kid" });
-    expect(screen.queryByRole("link", { name: "Privacy" })).not.toBeInTheDocument();
+  it("links to the Terms page while signed out", () => {
     renderFooter(false);
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+  });
+
+  it("keeps the Terms link for a signed-in kid", () => {
+    renderFooter(true, { id: "kid-1", firstName: "Brave Otter", isAdmin: false, role: "kid" });
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+  });
+
+  it("has no Privacy link for a signed-in kid", () => {
+    renderFooter(true, { id: "kid-1", firstName: "Brave Otter", isAdmin: false, role: "kid" });
     expect(screen.queryByRole("link", { name: "Privacy" })).not.toBeInTheDocument();
   });
 });

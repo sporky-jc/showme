@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import { DeviceKids, FamilyCodeBody, FamilyRoster, KidLoginBody, NumberBody, NumberWhoIsWriting, TapBody } from "../contract/api.js";
+import { DeviceKids, FamilyCodeBody, FamilyRoster, KidLoginBody, TapBody } from "../contract/api.js";
 import { features } from "../config/features.js";
 import {
   DEVICE_COOKIE,
@@ -14,13 +14,12 @@ import {
   jwtSecret,
   sessionCookieOptions,
 } from "../config/session.js";
-import Class, { NUMBER_TRIES } from "../models/class.js";
+import Class from "../models/class.js";
 import Profile from "../models/profile.js";
 import { answer } from "../utils/answer.js";
 import { failed } from "../utils/errors.js";
 import { readSession } from "../middlewares/auth.js";
 import { startSession } from "./auth.js";
-import { numberHash, sameHash } from "../utils/familyNumber.js";
 
 // A kid signs in with their slip (spec/SPEC-family-sign-up.md): the family's
 // code, their picked name and their secret words. Two steps:
@@ -34,8 +33,7 @@ import { numberHash, sameHash } from "../utils/familyNumber.js";
 //   POST /auth/tap            a tap on one of those names -> a session
 //   POST /auth/device         the signed-in kid: "Yes, it's ours"
 //   POST /auth/device/forget  the signed-in kid: "Forget me on this computer"
-//   POST /auth/number         a number from the grown-up -> a session, or
-//                             a device that knows the ticked kids
+//   POST /auth/start          a start code (controllers/startCode.ts)
 // No session is ever longer than an hour: a device that knows a kid only
 // makes starting the next one a tap.
 
@@ -47,7 +45,7 @@ export const TOO_SOON = "Too many tries. Wait a bit, then try again.";
 export const PAUSED = "Writing is paused for now. Ask your grown-up.";
 // `paused` lets the page tell this answer from a wrong code or wrong words
 export const PAUSED_ANSWER = { message: PAUSED, paused: true } as const;
-const refusePaused = (res: Response) => res.status(403).json(PAUSED_ANSWER);
+export const refusePaused = (res: Response) => res.status(403).json(PAUSED_ANSWER);
 // Asked after the kid's profile is read, on every way in: so a pause that
 // lands in the middle of a sign-in still stops it
 export const isPaused = async (familyId: unknown) => (familyId ? (await Class.exists({ _id: familyId, paused: true })) !== null : false);
@@ -217,6 +215,9 @@ const pausedEntry = (req: Request, kid: { id: string; devices?: Device[] | null 
 
 const lastsUntil = (by: Device["by"]) => new Date(Date.now() + DEVICE_DAYS[by] * 24 * 60 * 60 * 1000);
 
+// Only a kid still at the token version they were read at
+export const stillThe = (version: number) => ({ tokenVersion: version === 0 ? { $in: [0, null] } : version });
+
 // This device knows these kids from now on. `by` says who chose that, and
 // so how long it lasts (config/session.ts). The cookie is read once and
 // written once, so every kid is kept; kids it knew already stay, newest
@@ -226,7 +227,7 @@ const lastsUntil = (by: Device["by"]) => new Date(Date.now() + DEVICE_DAYS[by] *
 // is added for a kid only if that is still their version, so a "Sign out
 // on every device" or "New secret" that lands in between wins, and nothing
 // is added for them.
-const knowKids = async (
+export const knowKids = async (
   req: Request,
   res: Response,
   kids: { id: string; tokenVersion?: number | null }[],
@@ -240,7 +241,6 @@ const knowKids = async (
   // Keys this device no longer holds come off their kids' lists
   const dropped = [...before.filter((entry) => ids.has(entry.id)), ...entries.slice(MAX_DEVICE_KIDS)];
   const versionOf = new Map(kids.map((kid) => [kid.id, kid.tokenVersion ?? 0]));
-  const stillThe = (version: number) => ({ tokenVersion: version === 0 ? { $in: [0, null] } : version });
   for (const entry of dropped) {
     // A kid being added again: only at the version read, so a pause that
     // landed since keeps its entry
@@ -267,7 +267,7 @@ const knowKids = async (
 
 // GET /auth/device: the kids this device knows, by name. Only ones a tap
 // would work for, and ones a pause stopped it working for (marked paused:
-// the page says why). Paused names don't make a device one family's.
+// the page says why).
 export const deviceKids = async (req: Request, res: Response) => {
   try {
     const ids = cookieEntries(req).map((entry) => entry.id);
@@ -280,7 +280,6 @@ export const deviceKids = async (req: Request, res: Response) => {
     const known = kids
       .filter((kid) => (isPausedKid(kid) ? pausedEntry(req, kid) : deviceEntry(req, kid)))
       .sort((a, b) => (a.firstName ?? "").localeCompare(b.firstName ?? ""));
-    const families = new Set(known.filter((kid) => !isPausedKid(kid)).map((kid) => String(kid.classId)));
     answer(res, 200, DeviceKids, {
       kids: known.map((kid) => ({
         id: kid.id,
@@ -288,7 +287,6 @@ export const deviceKids = async (req: Request, res: Response) => {
         private: kid.keepPrivate === true,
         ...(isPausedKid(kid) ? { paused: true } : {}),
       })),
-      ...(families.size === 1 ? { oneFamily: true } : {}),
     });
   } catch (error) {
     failed(res, error);
@@ -500,86 +498,6 @@ export const kidLogin = async (req: Request, res: Response) => {
     // Their first sign-in: their grown-up can no longer pick another name
     if (!kid.signedIn) await Profile.updateOne({ _id: kid._id }, { $set: { signedIn: true } });
     startSession(res, kid);
-  } catch (error) {
-    failed(res, error);
-  }
-};
-
-export const NUMBER_REFUSED = "That number didn't work. Ask your grown-up for a new one.";
-
-// The family a number is for: the one with the code sent, or, with no code,
-// the one family of every kid this device knows (only kids a tap would
-// work for, as "Who's writing?" lists them)
-const familyForNumber = async (req: Request, code: string | undefined) => {
-  // An empty code box is no code
-  if (code) return familyFor({ code });
-  const ids = cookieEntries(req).map((entry) => entry.id);
-  if (ids.length === 0) return null;
-  const kids = await Profile.find({ id: { $in: ids }, role: "kid" }, { id: 1, classId: 1, devices: 1 }).lean();
-  const known = kids.filter((kid) => deviceEntry(req, kid));
-  // A paused family's kids don't count, as on "Who's writing?"
-  const paused = await Class.find({ _id: { $in: known.map((kid) => kid.classId) }, paused: true }, { _id: 1 }).lean();
-  const pausedIds = new Set(paused.map((family) => String(family._id)));
-  const families = new Set(known.map((kid) => String(kid.classId)).filter((id) => !pausedIds.has(id)));
-  return families.size === 1 ? Class.findById([...families][0]).lean() : null;
-};
-
-// POST /auth/number: a number from the grown-up. Its tries are counted on
-// the number itself, before it is looked at, in one step that only counts
-// a live number of a family that isn't paused: so tries sent all at once
-// can't get more looks than a number has. A right number is then used up
-// in one more step, so two devices can't both use it. It never reads or
-// changes the waits on secret words.
-export const numberLogin = async (req: Request, res: Response) => {
-  const refuse = () => res.status(401).json({ message: NUMBER_REFUSED });
-  try {
-    const body = NumberBody.safeParse(req.body ?? {});
-    if (!body.success || !/^\d{6}$/.test(body.data.number)) return refuse();
-    const family = await familyForNumber(req, body.data.code);
-    if (!family) return refuse();
-    // With its code, a paused family is told why. With no code, the one
-    // answer (a pause can land as familyForNumber reads).
-    if (family.paused) return body.data.code ? refusePaused(res) : refuse();
-
-    const counted = await Class.findOneAndUpdate(
-      { _id: family._id, paused: { $ne: true }, "number.until": { $gt: new Date() }, "number.tries": { $lt: NUMBER_TRIES } },
-      { $inc: { "number.tries": 1 } },
-      { returnDocument: "after" }
-    ).lean();
-    if (!counted?.number) return refuse();
-    const hash = numberHash(family._id, body.data.number);
-    if (!sameHash(hash, counted.number.hash)) {
-      // The last try it had: the number is dead, and My kids says so
-      if ((counted.number.tries ?? 0) >= NUMBER_TRIES) {
-        await Class.updateOne({ _id: family._id, "number.hash": counted.number.hash }, { $unset: { number: 1 }, $set: { numberDied: true } });
-      }
-      return refuse();
-    }
-    const used = await Class.findOneAndUpdate({ _id: family._id, "number.hash": hash }, { $unset: { number: 1 } }).lean();
-    if (!used?.number) return refuse();
-
-    // The kids it was for, if they are still kids of this family (and not
-    // being removed, controllers/removeKid.ts)
-    const kids = await Profile.find({ id: { $in: used.number.kidIds }, role: "kid", classId: family._id, removingSince: { $exists: false } }).lean();
-    if (kids.length === 0) return refuse();
-    // Paused since the first look: nobody gets in, no device is remembered
-    if (await isPaused(family._id)) return body.data.code ? refusePaused(res) : refuse();
-
-    if (used.number.kind === "ours") {
-      const added = await knowKids(req, res, kids, "grownUp");
-      const known = kids.filter((kid) => added.has(kid.id));
-      if (known.length === 0) return refuse();
-      if (known.length > 1) {
-        // Each taps their name next: a session already on the device ends
-        res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
-        return answer(res, 200, NumberWhoIsWriting, { whoIsWriting: true });
-      }
-      await Profile.updateOne({ _id: known[0]._id }, { $set: { signedIn: true } });
-      return startSession(res, known[0]);
-    }
-    // "Just this once": the kid gets in, and the device keeps nothing
-    await Profile.updateOne({ _id: kids[0]._id }, { $set: { signedIn: true } });
-    startSession(res, kids[0]);
   } catch (error) {
     failed(res, error);
   }

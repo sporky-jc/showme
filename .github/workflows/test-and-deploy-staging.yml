@@ -290,6 +290,8 @@ jobs:
           # The review line's share of the hosted model, and one child's (optional)
           HOSTED_PER_DAY: ${{ vars.STAGING_HOSTED_PER_DAY }}
           HOSTED_PER_KID: ${{ vars.STAGING_HOSTED_PER_KID }}
+          # Where the nightly copies of the database go (docs/backups.md)
+          BACKUP_BUCKET: ${{ vars.STAGING_BACKUP_BUCKET }}
           REVIEWER_USE_GROQ: ${{ vars.REVIEWER_USE_GROQ }}
           CLOUDFLARE_REVIEW_MODEL: ${{ vars.CLOUDFLARE_REVIEW_MODEL }}
         run: |

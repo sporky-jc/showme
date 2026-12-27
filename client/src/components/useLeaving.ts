@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import * as api from "../api";
+import { forgetOthersTabDrafts } from "../drafts";
+import { isStudent } from "../gate";
 import type { User } from "../api/types";
 import type { AppDispatch, RootState } from "../reducers/types";
 
@@ -57,8 +59,11 @@ export const useLeaving = (heading: RefObject<HTMLElement | null>) => {
       // about their account. (The press says whose it is too, and the server
       // refuses it if someone signs in right after this.)
       const { loginAge: _age, ...now } = (await api.fetchUser()).data;
-      if (!gone() && now.id !== id) dispatch({ type: "FIND_USER", payload: now });
-      else if (!gone()) {
+      if (!gone() && now.id !== id) {
+        dispatch({ type: "FIND_USER", payload: now });
+        // (as in fetchUser, actions/user.ts)
+        if (!isStudent(now)) forgetOthersTabDrafts(now.id);
+      } else if (!gone()) {
         const { data } = await send(String(id ?? ""));
         if (typeof data?.id !== "string") throw new Error("Unexpected answer");
         if (!gone()) {

@@ -170,7 +170,11 @@ const About = () => {
 
       {/* Phones have no footer (the main links sit there), so it's here */}
       <p className="paper-about__copyright">
-        &copy; {new Date().getFullYear()} Show ME <PrivacyLink />
+        &copy; {new Date().getFullYear()} Show ME{" "}
+        <Link to="/terms" className="paper-privacy-link">
+          Terms
+        </Link>
+        <PrivacyLink />
       </p>
     </div>
   );

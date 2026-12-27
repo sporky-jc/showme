@@ -23,25 +23,24 @@ const classSchema = new mongoose.Schema({
   // The owner paused this family: no way in works for its kids, and they
   // can't write (task 17)
   paused: { type: Boolean, default: false },
-  // The live number from the grown-up, if any (utils/familyNumber.ts): only
-  // a scrambled copy of it, when it stops working, whether the device keeps
-  // the kids ("ours") or not ("once"), the kids it is for, and the tries it
-  // has had. Using it, or a new one, removes it.
-  number: {
-    type: new mongoose.Schema(
-      {
-        hash: { type: String, required: true },
-        until: { type: Date, required: true },
-        kind: { type: String, enum: ["once", "ours"], required: true },
-        kidIds: { type: [String], required: true },
-        tries: { type: Number, default: 0 },
-      },
-      { _id: false }
-    ),
+  // The start codes not used yet (utils/startCode.ts): one that ran out stays
+  // until the next code is made. For each, a scrambled copy, when it stops, whether the device keeps the kids
+  // ("ours") or not ("once"), and the kids it is for. A kid is in one at
+  // most. Using one takes it off.
+  startCodes: {
+    type: [
+      new mongoose.Schema(
+        {
+          hash: { type: String, required: true },
+          until: { type: Date, required: true },
+          kind: { type: String, enum: ["once", "ours"], required: true },
+          kidIds: { type: [String], required: true },
+        },
+        { _id: false }
+      ),
+    ],
+    default: undefined,
   },
-  // The last number died from wrong tries: My kids says so, until "New
-  // code" or the next number
-  numberDied: { type: Boolean, default: false },
   // Removed kids whose place is free again but whose last sweep isn't done
   // (controllers/removeKid.ts): the kid's two ids, since when, and the
   // sentences deleted so far, so the work goes on after the profile is
@@ -67,6 +66,8 @@ const classSchema = new mongoose.Schema({
 });
 
 classSchema.index({ owner: 1 });
+// A start code finds its family by itself
+classSchema.index({ "startCodes.hash": 1 });
 // One main family for each grown-up, even when two requests make it at once
 classSchema.index({ owner: 1 }, { name: "one_main_family", unique: true, partialFilterExpression: { main: true } });
 
@@ -77,9 +78,7 @@ const Class = mongoose.model("Class", classSchema);
 export const MAX_KIDS = 6;
 export const MAX_KIDS_OWNER = 40;
 
-// A number from the grown-up: how long it works, and how many tries it gets
-// (right or wrong) before it is dead
-export const NUMBER_MINUTES = 30;
-export const NUMBER_TRIES = 5;
+// How long a start code works
+export const START_CODE_MINUTES = 30;
 
 export default Class;

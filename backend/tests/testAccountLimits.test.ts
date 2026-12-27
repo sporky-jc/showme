@@ -127,6 +127,15 @@ describe("the test login's rate limit", () => {
       .send({ secret: validPass(), role: "student" });
 
     expect(over.status).toBe(429);
+
+    // A preview's run has a limit of its own (utils/testPass.ts), so the two
+    // runs never use up each other's logins
+    const preview = () =>
+      request(app)
+        .post("/auth/test")
+        .send({ secret: mintTestPass("k".repeat(64), Math.floor(Date.now() / 1000) + 3600, "preview"), role: "student" });
+    for (let i = 0; i < TEST_LOGINS_PER_MINUTE; i++) expect((await preview()).status).toBe(200);
+    expect((await preview()).status).toBe(429);
     vi.unstubAllEnvs();
   });
 });

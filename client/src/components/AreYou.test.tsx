@@ -11,7 +11,7 @@ import type { OwnSentence, TellSentence } from "../api/types";
 // "Are you Mia?" (gate.ts, AreYou.tsx). A login lasts an hour: the next person
 // at a shared computer mustn't see a student's work just by opening the site.
 
-beforeAll(() => Promise.all([import("../pages/MyPage"), import("../pages/Login")]));
+beforeAll(() => Promise.all([import("../pages/MyPage"), import("../pages/Login"), import("../pages/Write")]));
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -292,6 +292,33 @@ describe("Are you ...?", () => {
     // a minute old too: only a sign-in or a page start lets that in)
     await act(async () => {});
     expect(await question()).toBeInTheDocument();
+  });
+
+  // The words she typed and hasn't sent (drafts.ts) wait behind the question
+  it("brings a Google student's typed words back after Back, once they say I'm Mia", async () => {
+    const google = { ...mia, id: "g-mia", role: "googleStudent" as const, seenRefreshers: ["senses" as const] };
+    open({ user: google, login: { status: 200, data: { ...google, loginAge: 5 } }, route: "/Write" });
+    await userEvent.type(await screen.findByLabelText("Now show it"), "Half a thought");
+
+    pageEvent("pagehide", true);
+    pageEvent("pageshow", true);
+    await question();
+    expect(document.body.innerHTML).not.toContain("Half a thought");
+    await userEvent.click(screen.getByRole("button", { name: "I'm Mia" }));
+
+    expect(await screen.findByLabelText("Now show it")).toHaveValue("Half a thought");
+  });
+
+  it("lets go of a Google student's typed words when someone says I'm not Mia", async () => {
+    const google = { ...mia, id: "g-mia", role: "googleStudent" as const, seenRefreshers: ["senses" as const] };
+    open({ user: google, login: { status: 200, data: { ...google, loginAge: 5 } }, route: "/Write" });
+    await userEvent.type(await screen.findByLabelText("Now show it"), "Half a thought");
+    pageEvent("pagehide", true);
+    pageEvent("pageshow", true);
+    await userEvent.click(await screen.findByRole("button", { name: "I'm not Mia" }));
+
+    expect(await screen.findByRole("dialog", { name: "Hi! Ready to write?" })).toBeInTheDocument();
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain("Half a thought");
   });
 
   it("ignores a young login's answer to a request sent before the page came back", async () => {

@@ -24,6 +24,7 @@ beforeAll(() =>
     import("../pages/Collection"),
     import("../pages/Write"),
     import("../pages/MyKids"),
+    import("../pages/Frame"),
   ])
 );
 
@@ -1381,7 +1382,7 @@ describe("a grown-up who signed up for their kids", () => {
       </>,
       {
         route,
-        state: { user, features: { senseHighlights: false, senseCoach: false, classCodes } },
+        state: { user, features: { senseHighlights: false, senseCoach: false, classCodes }, session: { checked: false, featuresAnswered: true, featuresKnown: true } },
         respond: (config) => {
           if (config.url === "/Login") return { status: 200, data: user };
           if (config.url === "/features") return { status: 200, data: { senseHighlights: false, senseCoach: false, classCodes } };
@@ -1412,13 +1413,6 @@ describe("a grown-up who signed up for their kids", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
-  it.each([["/MySentences"], ["/Write"], ["/Write/abc"]])("is led from %s to My kids", async (route) => {
-    renderParent(route);
-
-    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/MyKids$/));
-    expect(await screen.findByRole("heading", { name: "My kids" })).toBeInTheDocument();
-  });
-
   it("sees the welcome page at Home, with My kids where a visitor is asked to sign in", async () => {
     renderParent("/");
 
@@ -1438,6 +1432,73 @@ describe("a grown-up who signed up for their kids", () => {
     renderParent("/Gallery", { ...maya, isAdmin: true, role: "grownUp" });
 
     expect(mainLinks()).toEqual(["Home /", "My sentences /MySentences", "Gallery /Gallery", "Teacher /admin"]);
+  });
+
+  // The browser only remembers who used it last until the server has said who
+  // is signed in. The page may be a kid's, on a computer a parent used.
+  describe.each([
+    ["/MySentences", "Sign in to write your own sentences and see them here.", "My sentences"],
+    ["/Write", "Sign in to write your own sentences.", "Write"],
+    ["/Write/abc", "Sign in to write your own sentences.", "Write"],
+    ["/Frame/abc", "Sign in to pick a frame for your sentence.", "Pick a frame"],
+  ])("on %s", (route, signInWords, heading) => {
+    const openPage = () => {
+      const view = renderParent(route);
+      const where = () => screen.getByTestId("where").textContent;
+      return { ...view, where };
+    };
+
+    it("waits for the login check, then is led to My kids", async () => {
+      const { store, where } = openPage();
+      expect(await screen.findByText("Loading...")).toBeInTheDocument();
+      expect(where()).toBe(route);
+
+      act(() => void store.dispatch({ type: "SESSION_CHECKED" }));
+
+      expect(await screen.findByRole("heading", { name: "My kids" })).toBeInTheDocument();
+      expect(where()).toBe("/MyKids");
+    });
+
+    it("a remembered parent whose login ended: whoever is here now is asked to sign in, on the same page", async () => {
+      const { store, where } = openPage();
+
+      act(() => void store.dispatch({ type: "LOGOUT" }));
+      act(() => void store.dispatch({ type: "SESSION_CHECKED" }));
+
+      expect(await screen.findByText(signInWords)).toBeInTheDocument();
+      expect(where()).toBe(route);
+    });
+
+    it("a remembered parent, but a kid is signed in: the kid keeps the page", async () => {
+      const { store, where } = openPage();
+
+      act(() => void store.dispatch({ type: "FIND_USER", payload: { ...maya, role: "kid" } }));
+      act(() => void store.dispatch({ type: "SESSION_CHECKED" }));
+
+      await userEvent.click(await screen.findByRole("button", { name: `I'm ${maya.firstName}` }));
+      expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+      expect(where()).toBe(route);
+    });
+  });
+
+  // Teachers can write, so they can pick frames too; and with the feature off
+  // nobody is a parent
+  describe.each([
+    ["a teacher", { ...maya, isAdmin: true, role: "grownUp" }, true],
+    ["a grown-up while the feature is off", { ...parent, firstName: "Ada" }, false],
+  ])("%s", (_who, user, classCodes) => {
+    it.each([
+      ["/MySentences", "My sentences"],
+      ["/Write", "Write"],
+      ["/Write/abc", "Write"],
+      ["/Frame/abc", "Pick a frame"],
+    ])("stays on %s", async (route, heading) => {
+      const { store } = renderParent(route, user, classCodes);
+      act(() => void store.dispatch({ type: "SESSION_CHECKED" }));
+
+      expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+      expect(screen.getByTestId("where").textContent).toBe(route);
+    });
   });
 });
 
@@ -1507,11 +1568,27 @@ describe("an address no page has", () => {
     expect(where()).toHaveTextContent(/^\/MyKids$/);
   });
 
-  it("has no Privacy page while family sign-up is off: /privacy goes home", async () => {
+  it("has the Privacy page while family sign-up is off, with the words for that", async () => {
     renderAt("/privacy", () => ({ status: 200, data: features(false) }));
 
-    await waitFor(() => expect(where()).toHaveTextContent(/^\/$/));
-    expect(screen.queryByRole("heading", { level: 1, name: "Privacy" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Privacy" })).toBeInTheDocument();
+    expect(where()).toHaveTextContent(/^\/privacy$/);
+    expect(screen.getByText(/what Show ME keeps about students/)).toBeInTheDocument();
+  });
+
+  it("opens the Terms page even when the features can't be asked", async () => {
+    renderAt("/terms", () => "offline");
+    expect(await screen.findByRole("heading", { level: 1, name: "Terms" })).toBeInTheDocument();
+    expect(where()).toHaveTextContent(/^\/terms$/);
+  });
+
+  it("shows neither Privacy page's words when the features can't be asked", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    renderAt("/privacy", () => "offline");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't load this page.");
+    expect(where()).toHaveTextContent(/^\/privacy$/);
+    expect(screen.queryByText(/what Show ME keeps/)).not.toBeInTheDocument();
   });
 
   it("goes home when the features can't be asked", async () => {

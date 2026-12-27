@@ -13,6 +13,7 @@ import {
   isValidTestPass,
   MAX_PASS_SECONDS,
   mintTestPass,
+  testPassSet,
 } from "../utils/testPass.js";
 
 // Short-lived passes for the staging test login (utils/testPass.ts)
@@ -65,6 +66,34 @@ describe("isValidTestPass", () => {
     expect(isValidTestPass(pass.replace("v1.", "v1.0"), KEY)).toBe(false);
   });
 
+  // A preview's pass (v2) opens the preview set of test accounts, never the
+  // main one, so nobody holding one kind may turn it into the other
+  describe("a preview's pass", () => {
+    it("is accepted, and says which set it is for", () => {
+      const preview = mintTestPass(KEY, inAnHour(), "preview");
+      expect(isValidTestPass(preview, KEY)).toBe(true);
+      expect(testPassSet(preview)).toBe("preview");
+      expect(testPassSet(mintTestPass(KEY, inAnHour()))).toBe("main");
+    });
+
+    it("is refused when expired, too long, altered, or signed with another key", () => {
+      const pass = mintTestPass(KEY, inAnHour(), "preview");
+      const signature = pass.split(".")[2];
+      expect(isValidTestPass(mintTestPass(KEY, now() - 1, "preview"), KEY)).toBe(false);
+      expect(isValidTestPass(mintTestPass(KEY, now() + MAX_PASS_SECONDS + 60, "preview"), KEY)).toBe(false);
+      expect(isValidTestPass(`v2.${inAnHour() + 60}.${signature}`, KEY)).toBe(false);
+      expect(isValidTestPass(mintTestPass(OTHER_KEY, inAnHour(), "preview"), KEY)).toBe(false);
+    });
+
+    it("can't be turned into a main pass, or the other way round", () => {
+      const main = mintTestPass(KEY, inAnHour());
+      const preview = mintTestPass(KEY, inAnHour(), "preview");
+      expect(isValidTestPass(main.replace("v1.", "v2."), KEY)).toBe(false);
+      expect(isValidTestPass(preview.replace("v2.", "v1."), KEY)).toBe(false);
+      expect(isValidTestPass(preview.replace("v2.", "v3."), KEY)).toBe(false);
+    });
+  });
+
   // The passes QA Wolf gets are made by .github/scripts/test-login-pass.mjs,
   // not by this code: run it, and check its pass is one the backend takes
   it("accepts the passes the workflows' script makes", () => {
@@ -84,17 +113,19 @@ describe("isValidTestPass", () => {
   });
 
   // Runs the script's output mode and returns the variables it hands QA Wolf
-  const outputVariables = (env: Record<string, string>) => {
+  const outputVariables = (env: Record<string, string>) => runOutput(env).variables;
+  const runOutput = (env: Record<string, string>) => {
     const dir = mkdtempSync(join(tmpdir(), "test-pass-"));
     const output = join(dir, "github_output");
     writeFileSync(output, "");
-    execFileSync(
+    const printed = execFileSync(
       process.execPath,
       [fileURLToPath(new URL("../../.github/scripts/test-login-pass.mjs", import.meta.url)), "output"],
-      { env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, ...env } }
+      { env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, ...env }, encoding: "utf8" }
     );
     const line = readFileSync(output, "utf8").trim();
-    return JSON.parse(line.slice("variables=".length));
+    const variables = JSON.parse(line.slice("variables=".length));
+    return { variables, printed };
   };
 
   // QA Wolf shows a deployment's pass in its public pull request comment
@@ -104,6 +135,35 @@ describe("isValidTestPass", () => {
     expect(hours).toBeGreaterThan(0.99);
     expect(hours).toBeLessThanOrEqual(1);
   });
+
+  it("makes a preview's pass for the preview set, and it too lasts only an hour", () => {
+    const pass = outputVariables({
+      TEST_LOGIN_KEY: KEY,
+      APPROVED_PREVIEW_URL: "https://deploy-preview-7--show-me-not-tell.netlify.app",
+    }).TEST_LOGIN_SECRET;
+    expect(isValidTestPass(pass, KEY)).toBe(true);
+    expect(testPassSet(pass)).toBe("preview");
+    const hours = (Number(pass.split(".")[1]) - now()) / 3600;
+    expect(hours).toBeGreaterThan(0.99);
+    expect(hours).toBeLessThanOrEqual(1);
+  });
+
+  // Staging's own runs stay on the main set, or they'd meet the previews'
+  it.each<Record<string, string>>([{}, { APPROVED_PREVIEW_URL: "" }])("makes a main-set pass when no preview is named (%o)", (env) => {
+    const pass = outputVariables({ TEST_LOGIN_KEY: KEY, ...env }).TEST_LOGIN_SECRET;
+    expect(testPassSet(pass)).toBe("main");
+  });
+
+  // This repository's logs are public
+  it.each<Record<string, string>>([{}, { APPROVED_PREVIEW_URL: "https://deploy-preview-7--show-me-not-tell.netlify.app" }])(
+    "hides the pass in GitHub's logs, and prints it nowhere else (%o)",
+    (env) => {
+      const { variables, printed } = runOutput({ TEST_LOGIN_KEY: KEY, GITHUB_ACTIONS: "true", ...env });
+      const pass: string = variables.TEST_LOGIN_SECRET;
+      expect(printed.split("\n")[0]).toBe(`::add-mask::${pass}`);
+      expect(printed.split(pass)).toHaveLength(2);
+    }
+  );
 
   it("sends the preview's address with the pass, for flows that check it", () => {
     const url = "https://deploy-preview-7--show-me-not-tell.netlify.app";
@@ -127,7 +187,7 @@ describe("isValidTestPass", () => {
 describe("the workflows' script, saving a pass in QA Wolf", () => {
   // Runs the script's save mode against a stand-in for QA Wolf's API and
   // returns the request it sent
-  it("saves a 24-hour pass the backend accepts", async () => {
+  it("saves a 24-hour main-set pass the backend accepts, hidden in GitHub's logs", async () => {
     const received: { url?: string; auth?: string; body?: string }[] = [];
     const server = createServer((req, res) => {
       let body = "";
@@ -140,8 +200,9 @@ describe("the workflows' script, saving a pass in QA Wolf", () => {
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
+    let printed = "";
     try {
-      await promisify(execFile)(
+      ({ stdout: printed } = await promisify(execFile)(
         process.execPath,
         [fileURLToPath(new URL("../../.github/scripts/test-login-pass.mjs", import.meta.url)), "save"],
         {
@@ -150,9 +211,10 @@ describe("the workflows' script, saving a pass in QA Wolf", () => {
             TEST_LOGIN_KEY: KEY,
             QAWOLF_API_KEY: "qawolf-api-key",
             QAWOLF_HOST_URL: `http://127.0.0.1:${port}`,
+            GITHUB_ACTIONS: "true",
           },
         }
-      );
+      ));
     } finally {
       server.close();
     }
@@ -163,6 +225,9 @@ describe("the workflows' script, saving a pass in QA Wolf", () => {
     const { json } = JSON.parse(received[0].body ?? "{}");
     expect(json).toMatchObject({ environmentId: "staging", name: "TEST_LOGIN_SECRET" });
     expect(isValidTestPass(json.value, KEY)).toBe(true);
+    expect(testPassSet(json.value)).toBe("main");
+    expect(printed.split("\n")[0]).toBe(`::add-mask::${json.value}`);
+    expect(printed.split(json.value)).toHaveLength(2);
     const hours = (Number(json.value.split(".")[1]) - now()) / 3600;
     expect(hours).toBeGreaterThan(23.9);
     expect(hours).toBeLessThanOrEqual(24);
@@ -224,6 +289,7 @@ describe("the test login with passes", () => {
     vi.stubEnv("GCLOUD_PROJECT", "showme-backend-789");
 
     expect((await login(mintTestPass(KEY, inAnHour()))).status).toBe(404);
+    expect((await login(mintTestPass(KEY, inAnHour(), "preview"))).status).toBe(404);
   });
 
   it("stays shut when the key is too short to be safe", async () => {

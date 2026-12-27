@@ -1048,6 +1048,111 @@ summary,
   border-radius: 18px;
 }
 
+/* The kids this device knows (HomeNames.tsx). On a phone they come right
+   under the heading, before the example: it is what a kid is here for. */
+.paper-welcome__names {
+  order: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Nothing in it yet but the box a screen reader listens to: it takes no
+   room, and no gap */
+.paper-welcome__names:not(:has(h2, p)) {
+  position: absolute;
+  width: 0;
+}
+
+.paper-welcome__names [role="status"]:empty {
+  position: absolute;
+}
+
+.paper-welcome__names h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+.paper-welcome__names ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paper-welcome__names .paper-btn {
+  order: 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
+  padding-left: 12px;
+  padding-right: 12px;
+  overflow-wrap: break-word;
+}
+
+.paper-welcome__names li .paper-btn {
+  box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
+}
+
+.paper-welcome__names .paper-btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+.paper-welcome__names p {
+  margin: 0;
+  font-weight: 800;
+}
+
+.paper-welcome__names .paper-welcome__paused {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--paper-turn-bg);
+  color: var(--paper-turn-ink);
+  box-shadow: inset 0 0 0 2px var(--paper-turn-edge);
+}
+
+/* "Someone else", under the names: small, so it doesn't compete */
+.paper-welcome__else {
+  order: 1;
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-ink);
+  font-family: var(--paper-font-body);
+  font-weight: 800;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.paper-welcome__else:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .paper-welcome__names .paper-btn {
+    border: 2px solid ButtonBorder;
+  }
+
+  .paper-welcome__names .paper-welcome__paused {
+    border: 2px solid CanvasText;
+  }
+}
+
 /* "Watch how it works": plain words with a small play mark, so it doesn't
    compete with the button above */
 .paper-welcome__watch {
@@ -1561,6 +1666,12 @@ summary,
   .paper-welcome__lead {
     order: 2;
     font-size: 1.25rem;
+  }
+
+  /* After the line of words, as they are read */
+  .paper-welcome__names,
+  .paper-welcome__else {
+    order: 2;
   }
 
   .paper-welcome__signin {
@@ -4602,6 +4713,19 @@ summary,
   margin-top: 6px;
 }
 
+.paper-signin .paper-signin__under-13 {
+  color: var(--paper-ink);
+  font-weight: 800;
+  text-wrap: balance;
+}
+
+/* Terms and Privacy, one under the other */
+.paper-signin__pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .paper-signin__google[hidden] {
   display: none;
 }
@@ -4701,6 +4825,11 @@ summary,
     padding-right: 48px; /* clear of the close button */
   }
 
+  /* A step's own heading can be a long one, with a name in it */
+  .paper-signin .paper-signin__title {
+    padding-right: 64px;
+  }
+
   .paper-signin p {
     font-size: 1rem;
   }
@@ -4743,6 +4872,15 @@ summary,
 .paper-signin h1:focus,
 .paper-signin h2:focus {
   outline: none; /* it only holds the keyboard's starting point */
+}
+
+/* Very big text on a small phone: the heading goes under the close button,
+   as wide as the sheet */
+@media (max-width: 14em) {
+  .paper-signin .paper-signin__title {
+    grid-column: 1 / -1;
+    padding-right: 0;
+  }
 }
 
 /* ---- Pick a frame (pages/Frame.tsx) ---- */
@@ -5634,7 +5772,7 @@ html.paper-film-open {
   border-top: 2px dashed var(--paper-control-edge);
 }
 
-/* The family's code, with New code at the line's end */
+/* The family's code, with New badge code at the line's end */
 .paper-kids__code-line {
   display: flex;
   flex-wrap: wrap;
@@ -5731,7 +5869,9 @@ html.paper-film-open {
 .paper-kids .paper-btn:disabled,
 .paper-leaving .paper-btn[aria-disabled="true"],
 .paper-signin .paper-btn[aria-disabled="true"],
+.paper-signin__later[aria-disabled="true"],
 .paper-leaving__bar .paper-btn[aria-disabled="true"],
+.paper-privacy .paper-btn[aria-disabled="true"],
 .paper-kids .paper-btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
@@ -5770,100 +5910,239 @@ html.paper-film-open {
   font-weight: 600;
 }
 
-/* "Get a number for your kid": the family's box, under its code */
-.paper-kids__number {
+/* With big text on a small phone a long picked name may break */
+.paper-kids__name,
+.paper-kids .paper-btn {
+  overflow-wrap: anywhere;
+}
+
+/* What a kid's card keeps under "More" */
+.paper-kids__more {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-top: 14px;
+  border-top: 2px dashed var(--paper-edge);
+}
+
+/* "Where will Brave Otter write?" (components/StartPanel.tsx): the browser's
+   own dialog. A short screen, or big text, scrolls it. */
+.paper-start {
   box-sizing: border-box;
-  width: 100%;
-  padding: 18px;
-  box-shadow: 0 5px 0 var(--paper-hill-2), inset 0 0 0 2px var(--paper-hill-1);
+  width: min(640px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 24px 28px;
+  border: 2px solid var(--paper-control-edge);
+  border-radius: 28px;
+  background: var(--paper-white);
+  color: var(--paper-ink);
+  text-align: left;
 }
 
-.paper-kids__number h3 {
+.paper-start[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Too tall for the screen: the dialog scrolls, and nothing in it is squashed */
+.paper-start > * {
+  flex-shrink: 0;
+}
+
+.paper-start::backdrop {
+  background: rgba(32, 48, 74, 0.45);
+}
+
+/* (With big text, Close goes to a line of its own) */
+.paper-start__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.paper-start__top h2 {
+  flex: 1 1 min(6em, 100%);
+  min-width: 0;
   margin: 0;
+  font-size: 1.7rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
-/* In a column, the note's row size would become a tall empty gap */
-.paper-kids__number .paper-kids__note {
+/* It takes the keyboard to be read out; it isn't a control */
+.paper-start__top h2:focus {
+  outline: none;
+}
+
+.paper-start__top .paper-btn {
   flex: none;
 }
 
-.paper-kids__choice {
+/* One answer: a picture, its name, and what happens */
+.paper-kids .paper-start__place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 16px;
+  text-align: left;
+  white-space: normal;
+}
+
+.paper-start__place > :last-child {
+  flex: 1 1 min(9em, 100%);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.paper-start__place small {
+  display: block;
+  font: 700 0.95rem var(--paper-font-body);
+}
+
+.paper-start__pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: var(--paper-fyi-bg);
+}
+
+.paper-start__pic svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The picture to scan, beside the code to type */
+.paper-start__two {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+}
+
+/* Dark on white whatever the device's colors, or a camera can't read it */
+.paper-start__scan {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 210px;
+  height: auto;
+  border: 2px solid var(--paper-control-edge);
+  border-radius: 16px;
+  background: var(--paper-white);
+  forced-color-adjust: none;
+}
+
+.paper-start__dots {
+  fill: var(--paper-ink);
+}
+
+.paper-start__type {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.paper-start__site {
+  overflow-wrap: anywhere;
+}
+
+/* Breaks only between its two groups of letters */
+.paper-start__code {
+  font: 900 2.3rem / 1.1 var(--paper-font-display);
+  letter-spacing: 0.1em;
+}
+
+.paper-start__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 2px dashed var(--paper-control-edge);
+}
+
+.paper-start__warn {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--paper-turn-bg);
+  color: var(--paper-turn-ink);
+}
+
+.paper-start__kids {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin: 0;
   padding: 0;
-  border: 0;
+  list-style: none;
 }
 
-.paper-kids__choice legend {
-  margin-bottom: 6px;
-  font-weight: 800;
-}
-
-.paper-kids__choice label {
+.paper-start__kids label {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   min-height: 44px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: 14px;
-  box-shadow: inset 0 0 0 2px var(--paper-edge);
+  box-shadow: inset 0 0 0 2px var(--paper-control-edge);
   font-weight: 800;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.paper-kids__choice label:has(input:checked) {
-  background: var(--paper-fyi-bg);
-  box-shadow: inset 0 0 0 2px var(--paper-control-edge);
-}
-
-.paper-kids__choice input {
+.paper-start__kids input {
   flex: none;
   width: 24px;
   height: 24px;
-  margin: 2px 0 0;
+  margin: 0;
   accent-color: var(--paper-ink);
 }
 
-.paper-kids__choice small {
-  display: block;
-  font-size: 0.95rem;
-  font-weight: 600;
+@media (max-width: 600px) {
+  .paper-start {
+    padding: 18px;
+    border-radius: 24px;
+  }
+
+  .paper-start__top h2 {
+    font-size: 1.45rem;
+  }
+
+  .paper-start__two {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .paper-start__scan {
+    max-width: 178px;
+    margin: 0 auto;
+  }
+
+  .paper-start__more .paper-btn {
+    width: 100%;
+  }
 }
 
-/* The kids, two to a row where there is room */
-.paper-kids__choice--kids {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
-}
-
-.paper-kids__choice--kids legend {
-  grid-column: 1 / -1;
-}
-
-.paper-kids .paper-kids__get {
-  box-shadow: inset 0 0 0 2px var(--paper-hill-3), 0 4px 0 var(--paper-hill-3);
-}
-
-/* The number itself, in two groups of three */
-.paper-kids__big {
-  margin: 0;
-  text-align: center;
-  font: 800 3rem var(--paper-font-body);
-  letter-spacing: 0.12em;
-}
-
-.paper-kids__warn {
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--paper-turn-bg);
-  color: var(--paper-turn-ink);
-  box-shadow: inset 0 0 0 2px var(--paper-turn-edge);
-  font-weight: 800;
+/* In high contrast the soft edges go: these keep one of their own */
+@media (forced-colors: active) {
+  .paper-kids .paper-btn {
+    border: 2px solid ButtonBorder;
+  }
 }
 
 /* The family is paused: said once, at the top, in the "your turn" yellow */
@@ -5920,6 +6199,25 @@ html.paper-film-open {
 
 .paper-kids__leaving p {
   margin: 0;
+}
+
+.paper-kids__read-yes {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-ink);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.paper-kids__read-yes:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 2px;
 }
 
 /* "Delete my account" for a student who signs in with Google
@@ -6061,6 +6359,11 @@ html.paper-film-open {
   margin: 0;
 }
 
+/* One box or one question, all down the middle */
+.paper-signin__step--middle {
+  text-align: center;
+}
+
 .paper-signin__step label {
   font-weight: 800;
   color: var(--paper-ink);
@@ -6105,7 +6408,7 @@ html.paper-film-open {
   outline-offset: 3px;
 }
 
-/* "I am this child's parent or guardian": the whole line is the label */
+/* The parent's yes: the whole line is the label */
 .paper-signin__tick {
   display: flex;
   align-items: center;
@@ -6121,6 +6424,24 @@ html.paper-film-open {
   height: 28px;
   margin: 0;
   accent-color: var(--paper-ink);
+}
+
+/* What a parent says yes to: on the sign-up step, and again on My kids */
+.paper-yes {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+  margin: 0;
+  padding-left: 1.2em;
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--paper-ink);
+}
+
+.paper-signin__step .paper-signin__read-first {
+  width: 100%;
+  text-align: left;
 }
 
 .paper-signin__hint {
@@ -6187,6 +6508,8 @@ html.paper-film-open {
 }
 
 .paper-signin__code {
+  /* A whole code fits on a small phone, however big the text */
+  font-size: min(1.35rem, 9vw);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -6340,8 +6663,7 @@ html.paper-film-open {
 }
 
 /* The big buttons: a picture, then the words, then a smaller line */
-.paper-signin__step .paper-signin__who,
-.paper-signin__step .paper-signin__way {
+.paper-signin__step .paper-signin__who {
   width: 100%;
   min-width: 0;
   justify-content: flex-start;
@@ -6353,10 +6675,6 @@ html.paper-film-open {
 .paper-signin__step .paper-signin__who {
   min-height: 96px;
   font-size: 1.5rem;
-}
-
-.paper-signin__step .paper-signin__way {
-  min-height: 64px;
 }
 
 /* Written as strongly as the step's plain-button edge, which it replaces */
@@ -6398,43 +6716,10 @@ html.paper-film-open {
   background: var(--paper-done-bg);
 }
 
-.paper-signin__pic--slip {
-  width: 84px;
-  height: 66px;
-  background: var(--paper-turn-bg);
-}
-
-.paper-signin__pic--google {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--paper-retry-bg);
-  color: var(--paper-retry-ink);
-}
-
-/* "I have a number": a blue tile with the digits */
-.paper-signin__pic--number {
-  background: var(--paper-fyi-bg);
-  color: var(--paper-fyi-ink);
-  font-size: 1.1rem;
-  letter-spacing: 0.04em;
-}
-
-/* The number box: big digits, easy to read and type */
-.paper-signin__number {
-  width: 100%;
-  max-width: 10em;
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: 0.2em;
-  text-align: center;
-}
-
 /* Where there isn't room (a small phone, big text), the picture goes above
    the words, so no word is squeezed */
 @media (max-width: 380px) {
-  .paper-signin__step .paper-signin__who,
-  .paper-signin__step .paper-signin__way {
+  .paper-signin__step .paper-signin__who {
     flex-wrap: wrap;
   }
 }
@@ -6465,22 +6750,11 @@ html.paper-film-open {
   fill: var(--paper-action);
 }
 
-.paper-pic__code {
-  fill: none;
-  stroke: var(--paper-action-shadow);
-  stroke-width: 3;
-}
-
 .paper-pic__code-line {
   fill: none;
   stroke: var(--paper-action-shadow);
   stroke-width: 3;
   stroke-linecap: round;
-}
-
-.paper-pic__tape {
-  fill: var(--paper-frame-sun);
-  opacity: 0.85;
 }
 
 /* A grown-up's two ways, each on a panel of its own */
@@ -6698,6 +6972,38 @@ html.paper-film-open {
   color: var(--paper-ink);
   font-weight: 800;
   text-decoration: underline;
+}
+
+/* The address to write to: long, so it may break to fit a small screen */
+.paper-privacy__email {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The Terms page's part for grown-ups (pages/Terms.tsx): one open card */
+.paper-terms__grown-ups {
+  margin: 12px 0 20px;
+  padding: 16px 20px 4px;
+  border: 2px solid var(--paper-control-edge);
+  border-radius: var(--paper-radius);
+  background: var(--paper-white);
+}
+
+.paper-terms__grown-ups h2 {
+  margin: 0 0 8px;
+  font-family: var(--paper-font-display);
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+
+.paper-terms__grown-ups h3 {
+  margin: 20px 0 6px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.paper-terms__danger {
+  font-weight: 800;
 }
 
 /* Paper holds the whole page: every part prints, open or shut */

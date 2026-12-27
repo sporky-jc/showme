@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 import { gunzipSync, gzipSync } from "node:zlib";
 import mongoose, { type mongo } from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { collectionNames, readCopy, writeCopy } from "../backup/copy.js";
 import { HOLD_MS, restoreCopy } from "../backup/restore.js";
 import { saveCopy } from "../backup/save.js";
@@ -127,10 +127,14 @@ describe("putting a copy back", () => {
   it("looks again that it's empty after reading the copy, and never quotes a line it can't read", async () => {
     await createUser();
     const { open } = await save();
-    const late = () => {
-      void empty().collection("mine").insertOne({ a: 1 });
-      return Readable.from((async function* () { await new Promise((r) => setTimeout(r, 100)); yield* open(); })());
-    };
+    // Someone else's write lands while the copy is being read
+    const late = () =>
+      Readable.from(
+        (async function* () {
+          await empty().collection("mine").insertOne({ a: 1 });
+          yield* open();
+        })()
+      );
     await expect(restoreCopy(empty(), late)).rejects.toThrow("isn't empty");
     expect(await collectionNames(empty())).toEqual(["mine"]);
     await empty().dropDatabase();
@@ -177,12 +181,25 @@ describe("on a replica set", () => {
     await db.collection("sentences").insertMany(Array.from({ length: 3000 }, (_, i) => ({ i, words: randomBytes(200).toString("hex") })));
     await db.collection("classes").insertOne({ first: true });
     // (A database just made can't be read this way for a moment)
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await vi.waitFor(
+      async () => {
+        const session = there.startSession({ snapshot: true });
+        try {
+          for (const name of ["sentences", "classes"]) expect(await db.collection(name).findOne({}, { session })).toBeTruthy();
+        } finally {
+          await session.endSession();
+        }
+      },
+      { timeout: 20_000, interval: 200 }
+    );
     const { store } = memoryStore();
     const to = store.write("x");
-    const list = await writeCopy(there, db, to.once("data", () => void db.collection("classes").insertOne({ late: true })));
+    let landed: Promise<unknown> | undefined;
+    to.once("data", () => (landed = db.collection("classes").insertOne({ late: true })));
+    const list = await writeCopy(there, db, to);
+    await landed;
     expect(list.oneMoment).toBe(true);
     expect(list.collections.map(({ name, count }) => [name, count])).toEqual([["sentences", 3000], ["classes", 1]]);
     expect(await db.collection("classes").countDocuments()).toBe(2);
-  });
+  }, 30_000);
 });
