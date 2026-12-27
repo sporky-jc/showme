@@ -200,6 +200,7 @@ describe("My sentences", () => {
     await waitFor(() => expect(asked).toBe(2));
     act(() => send());
     expect(await screen.findByText("Show 2")).toBeInTheDocument();
+    expect(asked).toBe(2);
   });
 
   it("shows 8 sentences per page, with page buttons when there are more", async () => {

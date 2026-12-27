@@ -17,9 +17,9 @@ student has arrived". Signing out empties the list, but that memory stays. The
 same student comes back, the memory matches, and the page draws from the empty
 list. (A different student was always fine: the memory is by student.)
 
-Today, Write and the frame page use the same code, so they have it too: Write
-could open on day 1, and the frame page could say there is no frame to pick.
-A failed load had the same slip: the old "couldn't load" showed again first.
+Only My sentences shows it. Today, Write and the frame page use the same code,
+but each starts over when the student changes or signs out. A failed load on
+My sentences had the same slip: the old "couldn't load" showed again first.
 
 ## Goal
 
@@ -38,20 +38,21 @@ is too short to look for by hand.)
   in `MyPage.test.tsx` (the words the student saw).
 
 Other ways looked at: count each sign-in in the store (more code, for the
-same result), or have My sentences check for an empty list (leaves the other
-three pages).
+same result), or start My sentences over for each student, as Write and the
+frame page do (works too, but the shared code would still trip up a new page
+that forgets to).
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A student who really has written nothing still reads "You haven't written a sentence yet" | Today's test | |
-| Words typed on Write stay when the login runs out and the student signs back in | Today's tests in `Write.test.tsx` and `WriteSignIn.test.tsx` | |
-| Another student signing in never sees the last one's list | Today's tests | |
-| "Try again" after a failed load still loads the list | Today's tests | |
-| The list is asked for as often as today, no more | The new test counts the requests | |
-| Celebrating a new approval once | Today's tests | |
-| Names QA Wolf uses, words and looks | None changed | |
+| A student who really has written nothing still reads "You haven't written a sentence yet" | Today's test | yes |
+| Words typed on Write stay when the login runs out and the student signs back in | Today's tests in `Write.test.tsx` and `WriteSignIn.test.tsx` | yes |
+| Another student signing in never sees the last one's list | Today's tests | yes |
+| "Try again" after a failed load still loads the list | Today's tests | yes |
+| The list is asked for as often as today, no more | The new `MyPage` test counts them: one for each sign-in | yes |
+| Celebrating a new approval once | Today's tests | yes |
+| Names QA Wolf uses, words and looks | None changed | yes |
 
 ## Tools
 
@@ -63,6 +64,7 @@ three pages).
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| A and C, 1 | Plan and code together, as it is one line (`code-reviewer`) | 1 / 3 / 1 | The important one: the plan said the other three pages had the bug too; they don't. Reworded. Nits: the request count is now checked at the end, a test comment reworded; starting the page over instead, not needed. Older: if a sign-out and a sign-in ever landed in one drawing of the page, no new list would be asked for; no real way to it was found, left |
 
 ## The owner's OKs
 

@@ -8,8 +8,9 @@ import type { Outcome } from "../test/testUtils";
 import { useStudentData } from "./useStudentData";
 
 // What Today, Write, My sentences and the frame page wait for before they
-// draw. Each draws from the student's list, so "ready" with a list that was
-// emptied would say they have written nothing.
+// draw. A page that stays open while its student signs out and back in (My
+// sentences) would say they have written nothing if this said "ready" while
+// the list is still empty.
 
 const ada = { id: "g-ada", firstName: "Ada", lastName: "Lovelace" };
 const sentence: OwnSentence = {
