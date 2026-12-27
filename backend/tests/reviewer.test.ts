@@ -190,9 +190,14 @@ describe("the rule checks: what the review found", () => {
       "k ".repeat(300),
       "Liam is so ".repeat(54),
     ]) {
-      const started = Date.now();
-      checkRules(COLD, text);
-      expect(Date.now() - started).toBeLessThan(100);
+      // The quickest of three: a busy machine can pause any one of them, but a
+      // slow rule is slow every time
+      const times = [1, 2, 3].map(() => {
+        const started = Date.now();
+        checkRules(COLD, text);
+        return Date.now() - started;
+      });
+      expect(Math.min(...times)).toBeLessThan(100);
     }
   });
 });
