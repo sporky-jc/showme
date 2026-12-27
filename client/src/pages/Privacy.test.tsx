@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Privacy from "./Privacy";
+import { CONTACT_EMAIL } from "../contact";
 import { renderWithApp } from "../test/testUtils";
 
 const PARTS = [
@@ -14,6 +15,7 @@ const PARTS = [
   "Other companies",
   "On your device",
   "Deleting",
+  "If you write to us",
   "Students who sign in with Google",
   "Changes",
 ];
@@ -54,10 +56,23 @@ describe("Privacy", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  it.each([false, true])("is words only: no request, no picture, no script, no link out (sense highlights: %s)", (lit) => {
+  it.each([false, true])("is words only: no request, no picture, no script, no link but the address (sense highlights: %s)", (lit) => {
     const { respond, container } = renderPrivacy(lit);
     expect(respond).not.toHaveBeenCalled();
-    expect(container.querySelectorAll("img, picture, video, iframe, script, a")).toHaveLength(0);
+    expect(container.querySelectorAll("img, picture, video, iframe, script")).toHaveLength(0);
+    expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([`mailto:${CONTACT_EMAIL}`]);
+  });
+
+  // The address is the link's own words, so it can be read and copied where
+  // no mail app opens (a school computer)
+  it("says where to write, without opening a part, and what happens to an email", () => {
+    const { container } = renderPrivacy();
+    expect(screen.getByRole("link", { name: CONTACT_EMAIL })).toBeVisible();
+    expect(container).not.toHaveTextContent("There is no address");
+    expect(container).toHaveTextContent("Your email address, the name on your email and what you wrote stay in our mailbox, which is with Google");
+    expect(container).toHaveTextContent("You can ask us to delete your emails.");
+    // Never "write from your address": a "from" line can be faked
+    expect(container).toHaveTextContent("we write to the email it was signed up with and wait for an answer from there");
   });
 
   // Only Scribbles reading every sentence is promised: never that a person
@@ -141,10 +156,10 @@ describe("Privacy", () => {
   });
 
   // The page can't go to families in production with no way to write to
-  // anyone: fill the address in before family sign-up is turned on there.
+  // anyone: the address stays while family sign-up is on there.
   it("has an address to write to before production turns family sign-up on", () => {
     const { container } = renderPrivacy();
-    const blank = container.textContent!.includes("There is no address to write to them yet.");
+    const blank = !CONTACT_EMAIL.includes("@") || !container.textContent!.includes(CONTACT_EMAIL);
     const production = readFileSync("../.github/workflows/promote-production.yml", "utf8");
     const features = /^\s*FEATURES:\s*"([^"]*)"/m.exec(production);
     expect(features).not.toBeNull();
