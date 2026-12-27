@@ -57,16 +57,8 @@ describe("dayPicture", () => {
     for (const choice of dayPicture(tell, "gallery")!.srcSet!.split(", ")) expect(choice).toMatch(/^[^\s,]+ \d+w$/);
   });
 
-  it("allows for the sides a frame crops off a very wide picture", () => {
-    // Day 13 is 854 x 351: 205px wide when it fills an 84px square
-    expect(dayPicture(day("day13"), "gallery")!.sizes).toMatch(/^\(max-width: 575\.98px\) 205px,/);
-    // Day 32 is tall: as wide as the square
-    expect(dayPicture(day("day32"), "gallery")!.sizes).toMatch(/^\(max-width: 575\.98px\) 84px,/);
-  });
-
-  it("is as wide as Today's box, or wider for a very wide picture", () => {
+  it("is as wide as Today's box", () => {
     expect(dayPicture(day("day15"), "today")!.sizes).toBe("(max-width: 767.98px) 91vw, 405px");
-    expect(dayPicture(day("day13"), "today")!.sizes).toMatch(/^\(max-width: 767\.98px\) 111vw,/);
   });
 
   it("keeps the main part in view when a box crops the picture", () => {

@@ -1,9 +1,9 @@
 {
   "day1": {
     "image": "/sentenceimages/day 1 - It is cold outside.jpg",
-    "print": "27bd4df8",
+    "print": "5947d8e5",
     "width": 1000,
-    "height": 668,
+    "height": 667,
     "copies": [
       480,
       840
@@ -11,7 +11,7 @@
   },
   "day2": {
     "image": "/sentenceimages/day 2 - It is hot outside.jpg",
-    "print": "064e4492",
+    "print": "8fdb9d05",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -21,9 +21,9 @@
   },
   "day3": {
     "image": "/sentenceimages/day 3 - His room is messy.jpg",
-    "print": "dda9b1fa",
+    "print": "e25285e1",
     "width": 1000,
-    "height": 666,
+    "height": 667,
     "copies": [
       480,
       840
@@ -31,7 +31,7 @@
   },
   "day4": {
     "image": "/sentenceimages/day 4 - Her room is clean.jpg",
-    "print": "604d5e29",
+    "print": "422f62c7",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -41,9 +41,9 @@
   },
   "day5": {
     "image": "/sentenceimages/day 5 - The house is super big.jpg",
-    "print": "7c9f8cf7",
+    "print": "d9838981",
     "width": 1000,
-    "height": 562,
+    "height": 667,
     "copies": [
       480,
       840
@@ -51,7 +51,7 @@
   },
   "day6": {
     "image": "/sentenceimages/day 6 - The house is very small.jpg",
-    "print": "3705998f",
+    "print": "2a0fe7b5",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -61,9 +61,9 @@
   },
   "day7": {
     "image": "/sentenceimages/day 7 - The party was fun.jpg",
-    "print": "f6454722",
-    "width": 1096,
-    "height": 540,
+    "print": "5c108518",
+    "width": 1000,
+    "height": 667,
     "copies": [
       480,
       840
@@ -71,7 +71,7 @@
   },
   "day8": {
     "image": "/sentenceimages/day 8 - That class was boring.jpg",
-    "print": "e5dc707b",
+    "print": "49000472",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -81,7 +81,7 @@
   },
   "day9": {
     "image": "/sentenceimages/day 9 - I am so tired.jpg",
-    "print": "6cb4af46",
+    "print": "d37a4d52",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -101,9 +101,9 @@
   },
   "day11": {
     "image": "/sentenceimages/day 11 - The king is rich.jpg",
-    "print": "ae5c1e41",
+    "print": "97b42c38",
     "width": 1000,
-    "height": 750,
+    "height": 667,
     "copies": [
       480,
       840
@@ -121,9 +121,9 @@
   },
   "day13": {
     "image": "/sentenceimages/day 13 - late for train.JPG",
-    "print": "bdfb714b",
-    "width": 854,
-    "height": 351,
+    "print": "801e4c67",
+    "width": 1000,
+    "height": 667,
     "copies": [
       480,
       840
@@ -131,7 +131,7 @@
   },
   "day14": {
     "image": "/sentenceimages/day 14 - She almost drowned in the pool.jpg",
-    "print": "a3da4e06",
+    "print": "ffa5d59a",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -161,9 +161,9 @@
   },
   "day17": {
     "image": "/sentenceimages/day 17 - The car is super fast.jpg",
-    "print": "dbb39728",
+    "print": "2367c75c",
     "width": 1000,
-    "height": 625,
+    "height": 667,
     "copies": [
       480,
       840
@@ -191,9 +191,9 @@
   },
   "day20": {
     "image": "/sentenceimages/day 20 - This meal was delicious.jpg",
-    "print": "332f8854",
+    "print": "5ec9b1b5",
     "width": 1000,
-    "height": 732,
+    "height": 667,
     "copies": [
       480,
       840
@@ -211,9 +211,9 @@
   },
   "day22": {
     "image": "/sentenceimages/day 22 - foggy.jpg",
-    "print": "05e8bba7",
+    "print": "8f776590",
     "width": 1000,
-    "height": 750,
+    "height": 667,
     "copies": [
       480,
       840
@@ -221,9 +221,9 @@
   },
   "day23": {
     "image": "/sentenceimages/day 23 - The plants were colorful.jpg",
-    "print": "d1a1d5fa",
+    "print": "de9e62ac",
     "width": 1000,
-    "height": 1000,
+    "height": 667,
     "copies": [
       480,
       840
@@ -231,7 +231,7 @@
   },
   "day24": {
     "image": "/sentenceimages/day 24 - My leg hurts.jpg",
-    "print": "738415cf",
+    "print": "e4d38b5a",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -241,7 +241,7 @@
   },
   "day25": {
     "image": "/sentenceimages/day 25 - It was dark outside.jpg",
-    "print": "3adb98fa",
+    "print": "59f90f96",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -251,7 +251,7 @@
   },
   "day26": {
     "image": "/sentenceimages/day 26 - This test is hard.jpg",
-    "print": "587e3e52",
+    "print": "c23e7d11",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -270,7 +270,7 @@
   },
   "day28": {
     "image": "/sentenceimages/day 28 - The flood was devastating.jpg",
-    "print": "64c4467d",
+    "print": "b54d31d6",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -280,7 +280,7 @@
   },
   "day29": {
     "image": "/sentenceimages/day 29 - Fourth of July.jpg",
-    "print": "031c3a48",
+    "print": "a11aba78",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -290,7 +290,7 @@
   },
   "day30": {
     "image": "/sentenceimages/day 30 - Describe your favorite pastime.jpg",
-    "print": "3cf6e3b4",
+    "print": "5ed1059c",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -300,7 +300,7 @@
   },
   "day31": {
     "image": "/sentenceimages/day 31 - mouse trap.jpg",
-    "print": "c1194b72",
+    "print": "ce314de4",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -310,9 +310,9 @@
   },
   "day32": {
     "image": "/sentenceimages/day 32 - hot soup.jpg",
-    "print": "ac987c08",
+    "print": "0b3d6a7d",
     "width": 1000,
-    "height": 1498,
+    "height": 667,
     "copies": [
       480,
       840
@@ -320,9 +320,9 @@
   },
   "day33": {
     "image": "/sentenceimages/day 33 - flowers in the wind.jpg",
-    "print": "beb77938",
+    "print": "c8cc0f1f",
     "width": 1000,
-    "height": 1448,
+    "height": 667,
     "copies": [
       480,
       840
@@ -330,7 +330,7 @@
   },
   "day34": {
     "image": "/sentenceimages/day 34 - failed test.jpg",
-    "print": "e8170879",
+    "print": "aa0074b9",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -340,9 +340,9 @@
   },
   "day35": {
     "image": "/sentenceimages/day 35 - mom is afraid of mouse.jpg",
-    "print": "7378549a",
+    "print": "f0b99266",
     "width": 1000,
-    "height": 1500,
+    "height": 667,
     "copies": [
       480,
       840

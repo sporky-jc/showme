@@ -260,3 +260,10 @@ in four places (main photo, gray wipe copy, picker, About): any
 - Audit C (`code-review`, medium): 0 open important, 2 nits. Taken: the cap uses
   `rem`, so larger text gets a lower picture. Not taken: a fallback for browsers
   without `svh`, because the build already leaves those browsers out.
+
+### Checks on pull request 2 (Dec 27)
+
+- All 27 on Today at 390 and 1280 wide, and in the smallest strip (303 x 132) and
+  square (84 x 84): the main part shows in each. Scribbles' tip bubble covers
+  part of the picture on a wide screen, as before.
+- The WebP copies together: 1,747 KB before, 1,688 KB after.
