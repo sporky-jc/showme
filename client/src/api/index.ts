@@ -1,3 +1,4 @@
+import { NEWEST_YES } from "../saidYes";
 import axios, { AxiosError } from "axios";
 import type { AxiosRequestConfig } from "axios";
 import type {
@@ -60,11 +61,11 @@ export const fetchFeatures = () => earlyOrAsk<FeaturesAnswer>("/features");
 export const fetchTellSentences = () => API.get<TellSentence[]>("/");
 
 // exchange the Google ID token for our login cookie
-// `signUp`: a grown-up signing up, who ticked "I am this child's parent or
-// guardian" (the classCodes feature)
+// `signUp`: a grown-up signing up, who read the newest words and ticked yes
+// (saidYes.ts, with the classCodes feature)
 // `check`: the token from the sign-up step's "are you a person" check
 export const loginUser = (token: string, signUp = false, check?: string) =>
-  API.post("/auth", (signUp ? { token, signUp: true, guardian: true, check } : { token }) satisfies LoginBody);
+  API.post("/auth", (signUp ? { token, signUp: true, saidYes: NEWEST_YES, check } : { token }) satisfies LoginBody);
 
 // A kid's way in with their slip (the classCodes feature): the family's
 // code gets its kids' picked names, then the code, the name tapped and the

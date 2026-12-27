@@ -61,6 +61,7 @@ const PARTS: Part[] = [
         <ul>
           <li>Your email and your Google account id. No name and no picture.</li>
           <li>The day you signed up, and your family and its code.</li>
+          <li>The day you said yes for your kids, and which words you read then. My kids shows you both. Parents who signed up before we saved this have no day there.</li>
           <li>
             We ask what year you were born to check that you are a grown-up. We don&apos;t keep or send your answer.
           </li>

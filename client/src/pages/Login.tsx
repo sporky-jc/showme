@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { useDispatch } from "react-redux";
@@ -11,6 +11,7 @@ import { useFeature, useSignUpCheckKey } from "../features";
 import { loadGoogle } from "../googleScript";
 import { loadTurnstile } from "../turnstileScript";
 import { isParent } from "../grownUp";
+import { NEWEST_YES, YES } from "../saidYes";
 import { WAY_IN } from "../wayIn";
 import { listed } from "../components/pauseWords";
 import type { AppDispatch } from "../reducers/types";
@@ -423,6 +424,7 @@ function WaysIn({
   onToken,
   onKid,
   onKidWaiting,
+  onSigningUp,
   onHide,
 }: {
   start?: LoginStart;
@@ -435,6 +437,9 @@ function WaysIn({
   // A kid is signed in, and the pop-up is still asking them something:
   // closing it now must still finish the sign-in
   onKidWaiting: () => void;
+  // Whether the sign-up step is showing: the pop-up's heading is then its own,
+  // and takes the keyboard
+  onSigningUp: (now: boolean) => void;
   onHide?: () => void;
 }) {
   const [step, setStep] = useState<Step>(start === "slip" ? "slipCode" : "start");
@@ -637,6 +642,14 @@ function WaysIn({
     if (firstStep.current) firstStep.current = false;
     else (top.current ?? ask.current)?.focus();
   }, [step]);
+  // (Before the page is painted, so the old heading never flashes)
+  const signingUp = step === "signUp" && !!checkKey;
+  const tellSigningUp = useRef(onSigningUp);
+  useLayoutEffect(() => {
+    const tell = tellSigningUp.current;
+    tell(signingUp);
+    return () => tell(false);
+  }, [signingUp]);
   // Google's step goes back to where it was opened from: a kid's ways in,
   // or a grown-up's
   const [googleFrom, setGoogleFrom] = useState<"kid" | "grownUp">("grownUp");
@@ -1024,13 +1037,22 @@ function WaysIn({
   if (step === "signUp" && checkKey) {
     return (
       <div className="paper-signin__step">
-        <p ref={top} tabIndex={-1}>
-          Sign up with Google to add your kids. We keep your email, and no name.
-        </p>
+        <p className="paper-signin__read-first">Please read this first. Your kids need your yes to use Show ME.</p>
+        <ul id="signin-yes" className="paper-yes">
+          {YES[NEWEST_YES].points.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ul>
         <PagesInNewTabs />
         <label className="paper-signin__tick">
-          <input type="checkbox" checked={ticked} disabled={loading} onChange={(event) => setTicked(event.target.checked)} />
-          <span>I am this child&apos;s parent or guardian</span>
+          <input
+            type="checkbox"
+            aria-describedby="signin-yes"
+            checked={ticked}
+            disabled={loading}
+            onChange={(event) => setTicked(event.target.checked)}
+          />
+          <span>{YES[NEWEST_YES].tick}</span>
         </label>
         {/* The check and Google's button only show, and their scripts only
             load, once the box is ticked. Unticked, both go and the check's
@@ -1210,10 +1232,19 @@ function Login({
   const [stuck, setStuck] = useState<{ why: "failed" | "nobody"; land: () => void } | null>(null);
   const [trying, setTrying] = useState(false);
   const greeting = useRef<HTMLHeadingElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const stuckLine = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (stuck) stuckLine.current?.focus();
   }, [stuck]);
+  // On the sign-up step the heading is "Sign up your kids", and has the
+  // keyboard, so it is read out. A long step starts at its top.
+  const [signingUp, setSigningUp] = useState(false);
+  useEffect(() => {
+    if (!signingUp) return;
+    greeting.current?.focus();
+    if (dialog.current) dialog.current.scrollTop = 0;
+  }, [signingUp]);
   // Counts the times the box closed or another sign-in began: a late answer
   // to Try again then changes nothing
   const moves = useRef(0);
@@ -1328,7 +1359,6 @@ function Login({
   // inside, closes on Escape (its "cancel" event), and hides the page from
   // screen readers while it's open. (Test browsers may lack showModal: then
   // it just opens.)
-  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const box = dialog.current;
     if (!box || !show) return;
@@ -1399,7 +1429,7 @@ function Login({
           tabIndex={-1}
           aria-describedby={classCodes || stuck ? undefined : "signin-under-13"}
         >
-          {stuck ? "One more try!" : "Hi! Ready to write?"}
+          {stuck ? "One more try!" : signingUp ? "Sign up your kids" : "Hi! Ready to write?"}
         </h2>
         {stuck ? (
           // The keyboard goes to the line, which reads it out: no alert too,
@@ -1424,7 +1454,7 @@ function Login({
             </div>
           </>
         ) : (
-          <p>Sign in to save your Show sentences and get them into the gallery.</p>
+          !signingUp && <p>Sign in to save your Show sentences and get them into the gallery.</p>
         )}
         {classCodes ? (
           // Drawn afresh after "Sign in again": no button left waiting
@@ -1433,6 +1463,7 @@ function Login({
               onKidWaiting={() => {
                 kidWaiting.current = true;
               }}
+              onSigningUp={setSigningUp}
               onHide={hide}
             />
           )

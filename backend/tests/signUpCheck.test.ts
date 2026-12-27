@@ -25,7 +25,7 @@ vi.mock("google-auth-library", () => ({
 
 const NEW = { sub: "google-new-1", email: "new.parent@example.com" };
 const signUp = (body: object = { check: "the-token" }) =>
-  request(app).post("/auth").send({ token: "t", signUp: true, guardian: true, ...body });
+  request(app).post("/auth").send({ token: "t", signUp: true, saidYes: "2026-12-26", ...body });
 const says = (body: object, status = 200) => () => Response.json(body, { status });
 const pass = says({ success: true, action: "sign-up" });
 
@@ -171,7 +171,7 @@ describe("who is never checked", () => {
 
   it.each([
     ["an unknown account that didn't ask to sign up", { signUp: undefined }, 404, NO_ACCOUNT],
-    ["a box that isn't ticked", { guardian: undefined }, 400, TICK_THE_BOX],
+    ["a box that isn't ticked", { saidYes: undefined }, 400, TICK_THE_BOX],
   ])("keeps the older words first for %s", async (_name, body, status, message) => {
     const res = await signUp({ check: undefined, ...body });
     expect(res.status).toBe(status);
@@ -189,7 +189,7 @@ describe("who is never checked", () => {
 
 describe("the sign-in request", () => {
   it("still parses with no check token", () => {
-    expect(LoginBody.safeParse({ token: "t", signUp: true, guardian: true }).success).toBe(true);
+    expect(LoginBody.safeParse({ token: "t", signUp: true, saidYes: "2026-12-26" }).success).toBe(true);
   });
 
   it("refuses a check token that is far too long or not text", () => {

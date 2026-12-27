@@ -63,6 +63,7 @@ export type {
   UndoAnswer,
   User,
   UserInfo,
+  YesWords,
 } from "../../../backend/contract/api";
 
 // What an admin decides about a sentence in the review queue (PATCH /Admin)

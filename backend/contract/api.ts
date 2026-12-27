@@ -196,14 +196,16 @@ export const Look = z.object({
 
 // POST /auth: the ID token Google's sign-in button gave the website
 // With the classCodes feature on, a grown-up signing up also sends
-// `signUp: true` (they came through the sign-up page) and `guardian: true`
-// (they ticked "I am this child's parent or guardian"). Anything but `true`
-// counts as not sent.
+// `signUp: true` (they came through the sign-up page; anything but `true`
+// counts as not sent) and `saidYes`: which version of the words they read
+// and ticked yes to. The words are the page's (client/src/saidYes.ts), each
+// version named by its day, newest last. An unknown one counts as no yes.
+export const YES_WORDS = ["2026-12-26"] as const;
 const onlyTrue = z.literal(true).optional().catch(undefined);
 export const LoginBody = z.object({
   token: z.string().min(1),
   signUp: onlyTrue,
-  guardian: onlyTrue,
+  saidYes: z.enum(YES_WORDS).optional().catch(undefined),
   // The token from the sign-up step's "are you a person" check
   // (controllers/turnstile.ts). A page built before the check sends none,
   // and is told the check's words.
@@ -661,6 +663,9 @@ export const Family = z.object({
   // "Delete my account" was pressed, and the grown-up's account is deleted
   // then, with this family (task 18). The same on each of their families.
   deleteAt: z.iso.datetime().optional(),
+  // The day the grown-up said yes at sign-up, and which words they saw.
+  // None for one who signed up before it was saved. The same on each family.
+  saidYes: z.object({ at: z.iso.datetime(), words: z.enum(YES_WORDS) }).optional(),
 });
 // POST /Family/:id/number: the number, sent only this once, and when it
 // stops working
@@ -777,6 +782,7 @@ export type OwnerSettingsBody = z.infer<typeof OwnerSettingsBody>;
 export type OwnerSettings = z.infer<typeof OwnerSettings>;
 export type FamilyKid = z.infer<typeof FamilyKid>;
 export type Family = z.infer<typeof Family>;
+export type YesWords = (typeof YES_WORDS)[number];
 export type MyKid = z.infer<typeof MyKid>;
 export type KidPrivateBody = z.infer<typeof KidPrivateBody>;
 export type KidSecret = z.infer<typeof KidSecret>;

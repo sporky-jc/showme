@@ -5936,6 +5936,25 @@ html.paper-film-open {
   margin: 0;
 }
 
+.paper-kids__read-yes {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-ink);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.paper-kids__read-yes:focus-visible {
+  outline: 3px solid var(--paper-ink);
+  outline-offset: 2px;
+}
+
 /* "Delete my account" for a student who signs in with Google
    (components/Leaving.tsx): the slim note with the date, and the part at the
    end of My sentences */
@@ -6135,6 +6154,24 @@ html.paper-film-open {
   height: 28px;
   margin: 0;
   accent-color: var(--paper-ink);
+}
+
+/* What a parent says yes to: on the sign-up step, and again on My kids */
+.paper-yes {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+  margin: 0;
+  padding-left: 1.2em;
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--paper-ink);
+}
+
+.paper-signin__step .paper-signin__read-first {
+  width: 100%;
+  text-align: left;
 }
 
 .paper-signin__hint {

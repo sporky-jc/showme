@@ -23,7 +23,7 @@ const GROWN_UPS: { title: string; lines: string[] }[] = [
     lines: [
       "Show ME is free. One person runs it. It is made for students in grades 4 to 7.",
       "A student under 13 needs a parent or their school to say yes first.",
-      "Show ME doesn't check a student's age, or check that a grown-up said yes. That is up to you.",
+      "Show ME doesn't check a student's age. We can't be sure that a grown-up said yes, or that it was the student's parent. That is up to you.",
     ],
   },
   {

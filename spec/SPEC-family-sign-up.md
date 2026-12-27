@@ -83,8 +83,11 @@ becomes the My kids page.
   born?" Nothing is stored. Someone under 18 reads "Ask a grown-up to
   sign you up", Google never shows, and the page gives the same answer
   on that device for a day, whatever year is typed next.
-- Then Google's button, a box to tick ("I am this child's parent or
-  guardian"), and a bot check.
+- Then six short points on what we keep and what is public, a box to tick
+  ("I am the parent or guardian of the kids I add, and I say yes to the
+  points above"), a bot check, and Google's button. The day and which
+  version of the words they saw are saved with the account
+  (`client/src/saidYes.ts`), and My kids shows both.
 - Signing up makes a grown-up profile and its one family, with a code.
   A family has no name and no grade.
 - **A grown-up's profile holds their Google account id and their email,

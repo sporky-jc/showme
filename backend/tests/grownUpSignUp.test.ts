@@ -11,7 +11,7 @@ import { GROWN_UPS_DONT_WRITE } from "../middlewares/writer.js";
 import { createAdmin, createUser, fieldsOf, sessionCookie, stubTheCheck, tokenFromLogin } from "./helpers.js";
 
 // A grown-up signs up with Google (spec/SPEC-family-sign-up.md), with the
-// classCodes feature on: POST /auth with `signUp` and `guardian`.
+// classCodes feature on: POST /auth with `signUp` and `saidYes`.
 
 const { verifyIdToken } = vi.hoisted(() => ({ verifyIdToken: vi.fn() }));
 vi.mock("google-auth-library", () => ({
@@ -25,7 +25,7 @@ vi.mock("google-auth-library", () => ({
 const PARENT = { sub: "google-parent-new", given_name: "Grace", family_name: "Hopper", email: "grace.hopper@example.com" };
 // The parent's name or email, anywhere in an answer or a stored document
 const GRACE = /grace|hopper/i;
-const signUp = (body: object = { signUp: true, guardian: true }) => request(app).post("/auth").send({ token: "t", check: "ok", ...body });
+const signUp = (body: object = { signUp: true, saidYes: "2026-12-26" }) => request(app).post("/auth").send({ token: "t", check: "ok", ...body });
 const signIn = () => request(app).post("/auth").send({ token: "t" });
 const everything = async () =>
   JSON.stringify([await Profile.find().lean(), await Class.find().lean(), await DeletedAccount.find().lean()]);
@@ -66,6 +66,31 @@ describe("a grown-up signing up", () => {
     expect(families[0].code).toHaveLength(CODE_LENGTH);
     expect(families[0]).not.toHaveProperty("name");
     expect(families[0]).not.toHaveProperty("grade");
+  });
+
+  it("saves the day they said yes, by the server's clock, and which words they saw", async () => {
+    const before = Date.now();
+    const res = await signUp({ signUp: true, saidYes: "2026-12-26", at: "2020-01-01T00:00:00.000Z" });
+
+    const { saidYes } = await Profile.findOne().orFail().lean();
+    expect(saidYes!.words).toBe("2026-12-26");
+    expect(saidYes!.at!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(saidYes!.at!.getTime()).toBeLessThanOrEqual(Date.now());
+    // Only My kids is told
+    expect(res.body.user).not.toHaveProperty("saidYes");
+    const mine = await request(app).get("/Family").set("Cookie", `session=${tokenFromLogin(res)}`);
+    expect(mine.body[0].saidYes).toEqual({ at: saidYes!.at!.toISOString(), words: "2026-12-26" });
+  });
+
+  it("leaves a parent from before that with no yes, and all else as it was", async () => {
+    const parent = await createUser({ role: "grownUp" });
+
+    const mine = await request(app).get("/Family").set("Cookie", sessionCookie(parent));
+
+    expect(mine.status).toBe(200);
+    expect(mine.body[0]).not.toHaveProperty("saidYes");
+    expect((await request(app).post(`/Family/${mine.body[0]._id}/kids`).set("Cookie", sessionCookie(parent))).status).toBe(201);
+    expect(await Profile.findOne({ id: parent.id }).lean()).not.toHaveProperty("saidYes");
   });
 
   it("signs them in, and no answer they get holds their email or name", async () => {
@@ -176,9 +201,11 @@ describe("a grown-up signing up", () => {
   it.each([
     ["outside the sign-up page", {}, 404, NO_ACCOUNT],
     ["with the box not ticked", { signUp: true }, 400, TICK_THE_BOX],
-    ["with the box ticked but not through sign-up", { guardian: true }, 404, NO_ACCOUNT],
-    ["with something that isn't a yes", { signUp: "true", guardian: 1 }, 404, NO_ACCOUNT],
-    ["with a box that isn't a yes", { signUp: true, guardian: "yes" }, 400, TICK_THE_BOX],
+    ["with the box ticked but not through sign-up", { saidYes: "2026-12-26" }, 404, NO_ACCOUNT],
+    ["with something that isn't a yes", { signUp: "true", saidYes: 1 }, 404, NO_ACCOUNT],
+    ["with a box that isn't a yes", { signUp: true, saidYes: "yes" }, 400, TICK_THE_BOX],
+    // A page from before the words were saved: no account without a saved yes
+    ["from an old page", { signUp: true, guardian: true }, 400, TICK_THE_BOX],
   ])("stores nothing and starts no session %s", async (_what, body, status, message) => {
     const res = await signUp(body);
 

@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import * as api from "../api";
 import type { Family, MyKid } from "../api/types";
 import type { RootState } from "../reducers/types";
+import { YES } from "../saidYes";
 import { WAY_IN } from "../wayIn";
 
 // My kids (spec/SPEC-family-sign-up.md): a grown-up's own family. They add
@@ -46,6 +47,9 @@ const whyFailed = (error: unknown) => {
 };
 // The day a removal or a deletion happens: "Wednesday, December 16"
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+
+// The day a parent said yes: "December 27, 2026"
+const yesDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
 // A code in two groups of four, as it is printed on a badge
 const inGroups = (code: string) => code.replace(/(.{4})(?=.)/g, "$1 ");
@@ -624,6 +628,37 @@ function MyKids() {
   );
 }
 
+// The yes a parent said when they signed up: the day, and the words they
+// saw then (not the newest ones)
+function YourYes({ saidYes, leaving }: { saidYes: NonNullable<Family["saidYes"]>; leaving: boolean }) {
+  const [open, setOpen] = useState(false);
+  // (None if this page is older than the words)
+  const words = YES[saidYes.words] as (typeof YES)[typeof saidYes.words] | undefined;
+  return (
+    <section className="paper-kids__leaving" aria-labelledby="your-yes">
+      <h2 id="your-yes">Your yes</h2>
+      <p>
+        You said yes for your kids on {yesDay(saidYes.at)}.{!leaving && " To take it back, delete your account."}
+      </p>
+      {words && (
+        <button type="button" className="paper-kids__read-yes" aria-expanded={open} onClick={() => setOpen(!open)}>
+          Read what you said yes to
+        </button>
+      )}
+      {words && open && (
+        <>
+          <ul className="paper-yes">
+            {words.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+          <p>You ticked: &quot;{words.tick}&quot;</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 // `person`: whose page this is
 type MyFamilyProps = { person: string; focusAfter: boolean; canLeave: boolean; onTryAgain: () => void };
 function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
@@ -674,6 +709,7 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
   // "Yes, delete it" and "Keep my account" each take their own button
   // away: the keyboard goes to the button that came in its place
   const deleteAt = Array.isArray(families) ? families.find((family) => family.deleteAt)?.deleteAt : undefined;
+  const saidYes = Array.isArray(families) ? families.find((family) => family.saidYes)?.saidYes : undefined;
   const leavingWait = useRef<HTMLDivElement>(null);
   const leavingPart = useRef<HTMLElement>(null);
   const pressedLeaveOrKeep = useRef(false);
@@ -868,6 +904,9 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
           )}
         </section>
       ))}
+
+      {/* Not for a teacher or the owner, who can't delete their account here */}
+      {canLeave && saidYes && <YourYes saidYes={saidYes} leaving={!!deleteAt} />}
 
       {canLeave && !deleteAt && (
         <section ref={leavingPart} className="paper-kids__leaving" aria-labelledby="leaving-show-me">

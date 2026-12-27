@@ -37,8 +37,9 @@ Both designs:
 - `Privacy.tsx`: "What we keep about you" gains the day they said yes and
   which words they saw. Its date changes.
 - `Terms.tsx`: "or check that a grown-up said yes" stays true only with
-  family sign-up off. New words that are true either way: "Show ME can't
-  check that the person who says yes is a student's parent." Its date
+  family sign-up off. New words that are true either way: "Show ME
+  doesn't check a student's age. We can't be sure that a grown-up said yes,
+  or that it was the student's parent." Its date
   changes.
 - `spec/SPEC-family-sign-up.md`: the new tick's words.
 
@@ -118,4 +119,4 @@ Defaults. Security: the low "scan changes" (`backend/controllers`).
 ## The owner's OKs
 
 - Mockup asked for: "Mock up the parent yes", Dec 26 PT.
-- Which design:
+- Which design: A ("Build design A", Dec 26 PT).

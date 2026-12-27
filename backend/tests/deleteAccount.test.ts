@@ -405,9 +405,10 @@ describe("signing up again", () => {
   it("is refused after the account is deleted, and works once the 30-day record is gone", async () => {
     verifyIdToken.mockResolvedValue({ getPayload: () => ({ sub: "google-parent-new", email: "grace.hopper@example.com" }) });
     stubTheCheck();
-    const signUp = () => request(app).post("/auth").send({ token: "t", check: "ok", signUp: true, guardian: true });
+    const signUp = () => request(app).post("/auth").send({ token: "t", check: "ok", signUp: true, saidYes: "2026-12-26" });
     expect((await signUp()).status).toBe(200);
     const parent = await Profile.findOne({ id: "google-parent-new" });
+    expect(parent!.saidYes?.words).toBe("2026-12-26");
     await due(parent!);
 
     expect((await run(NOW)).outcome).toBe("waiting");

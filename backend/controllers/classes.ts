@@ -75,7 +75,8 @@ const withKids = async <
   const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1, removeAt: 1 })
     .sort({ dateJoined: 1, _id: 1 })
     .lean();
-  const owner = await Profile.findOne({ _id: family.owner }, { deleteAt: 1 }).lean();
+  const owner = await Profile.findOne({ _id: family.owner }, { deleteAt: 1, saidYes: 1 }).lean();
+  const saidYes = owner?.saidYes;
   const now = Date.now();
   return {
     ...family,
@@ -84,6 +85,8 @@ const withKids = async <
     paused: family.paused === true ? true : undefined,
     // When "Delete my account" is due, if it was pressed
     deleteAt: owner?.deleteAt?.toISOString(),
+    // The yes they said at sign-up, if it was saved
+    saidYes: saidYes?.at && saidYes.words ? { at: saidYes.at.toISOString(), words: saidYes.words } : undefined,
     kids: kids.map((kid) => ({
       id: kid.id,
       name: kid.firstName,
