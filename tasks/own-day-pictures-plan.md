@@ -166,13 +166,15 @@ sentence in the list. The README gets these steps in pull request 1.
 | A2 | Same agent, fixes only | 0 / 2 / 0 | All 15 fixed. Both nits taken: the messy room gets its own size limit; Day 8 B loses its doodles, which could come out as garbled words. |
 | B1 | Accessibility auditor, on both review pages | 4 / 6 / 0 | **Important, all fixed:** the bottom bar swelled on phones; it could cover the focused button; its own button showed no focus ring; the technique chart leaned on color (now a table). All nits taken too. Rechecked at 375 and 320 wide: nothing covered, no sideways scroll. |
 
+| A3 | Fresh agent, on "Build plan (Dec 27)" only | 5 / 6 / 0 | **Important, all fixed in the plan:** a height limit for the strip; a quality floor for busy pictures; `long-line` left out until approved; Welcome's size check restated; the four places Welcome's photo shows. Nits taken: a `today` size test, a `focus.json` test, focus spots only for live pictures, the mock in its own test file, corrected numbers. |
+
 ## The owner's OKs
 
 - Asked for: "Plan our own pictures" (Dec 25, in chat)
 - Plan: "Make them all and show me the mock ups" (Dec 25, in chat), so all four
   groups' mockups come at once
 - Day 27: the owner's own dog, keep it (Dec 25, in chat)
-- Mockups:
+- Mockups: all "good" (Dec 27, in chat)
 
 ## Where this stands (Dec 26)
 
@@ -205,10 +207,13 @@ the groups are no longer needed. The final files are named in
 FLUX.2 klein 4B (Apache 2.0), run on our own machine.
 
 **1. Pictures show their main part on every screen** (this section is new)
-- `paper.css`: `.paper-today__photo` is `aspect-ratio: 2 / 1` instead of 132px
-  high below 768px. A 132px strip on a tablet (695 wide) shows 28% of a
-  picture's height, and on a phone about 57%; 2:1 shows 75% on both. From 768px
-  up nothing changes (270px arch).
+- `paper.css`: below 768px `.paper-today__photo` is `aspect-ratio: 2 / 1`
+  instead of 132px high, up to `clamp(132px, 45svh - 168px, 300px)`. So it grows
+  only where the screen has room. A short phone (667 high or less, or an iPhone
+  with Safari's bars showing) keeps 132px: the first try, 2:1 everywhere, pushed
+  Start under the menu for 4 more sentences at 375 x 667 and 22 more at
+  360 x 640. The focus spots do the work there. From 768px up nothing changes
+  (270px arch).
 - `dayPictures/focus.json`: for a day whose main part isn't in the middle, where
   to hold it: `object-position` in percent. `dayPicture()` returns it as `style`,
   so Today, Write and the Gallery all use it. A picture the build doesn't know
@@ -217,20 +222,30 @@ FLUX.2 klein 4B (Apache 2.0), run on our own machine.
 - It also brings the finished review files. The big idea folders
   (`tasks/tell-library/pictures*`, `tasks/day-pictures/ideas`) leave the branch
   first, so staging never gets them. The 115 approved library pictures stay, in
-  their final size (1000 x 667 JPG, at most 60 KB), in `tasks/tell-library/final/`,
-  until their sentences are added.
+  their final size, in `tasks/tell-library/final/`, until their sentences are
+  added (`long-line` joins them when its new picture is approved).
+- `focus.json` holds spots only for pictures already live. A test checks that
+  its days exist and its numbers are 0 to 100.
+
+Size limits, changed: 60 KB smudged busy pictures. Now JPG quality 62 or
+better, and at most 90 KB unless a busy picture needs more to reach 62. A
+phone mostly gets the WebP copies, so those are compared before and after.
 
 **2. The 27 day pictures**: same names, new contents, their copies, their focus
-spots and the README. `dayPictures.test.ts`' wide and tall cases use a mock
-`sources.json`, because no odd shape is left but Day 27.
+spots and the README. The wide and tall cases move to a test file of their own
+with a mock `sources.json`, because no odd shape is left but Day 27.
 
-**3. Welcome's 4**, wide and phone copies, with `object-position` if one needs it.
+**3. Welcome's 4**, wide and phone copies. The tool's pictures are 1008 wide and
+today's are 1480, so first enlarge one and compare; if it looks soft, stop and
+tell the owner. The phone copy is cut around the focus spot. The photo is drawn
+in four places (main photo, gray wipe copy, picker, About): any
+`object-position` must be the same on the photo and its wipe copy, or it jumps.
 
 ### Must not change, added
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Today's Tell and its Start button fit on a phone's first screen | Start's bottom edge, before and after, at 320 x 568, 375 x 667 and 390 x 844 | |
+| Today's Tell and its Start button fit on a phone's first screen | Start's bottom edge against the menu's top, for all 35 sentences, before and after, at 320 x 568, 375 x 667, 390 x 844, 667 x 375 and 767 x 1024 | |
 | No picture is drawn from a file too small for it | `sizes` against the drawn width at 390, 767 and 1280 | |
 | The page doesn't jump while a picture loads | The box has its height before the file is there (`aspect-ratio`) | |
 | Write and the Gallery keep their boxes | Only `.paper-today__photo` changes in the CSS | |

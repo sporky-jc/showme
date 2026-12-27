@@ -1788,8 +1788,11 @@ summary,
 .paper-today__photo {
   display: block;
   width: 100%;
-  /* Short on a phone, so the Tell and its button fit on the first screen */
-  height: 132px;
+  /* Half as high as it is wide, so the main part of the picture shows. A
+     short screen has less room: there it's lower, so the Tell and its button
+     stay above the menu. dayPictures.ts knows its width: change them together. */
+  aspect-ratio: 2 / 1;
+  max-height: clamp(132px, 45svh - 168px, 300px);
   object-fit: cover;
   border-radius: 100px 100px 18px 18px;
   background: var(--paper-sky);
@@ -1991,6 +1994,8 @@ summary,
   }
 
   .paper-today__photo {
+    aspect-ratio: auto;
+    max-height: none;
     height: 270px;
     border-radius: 170px 170px 26px 26px;
   }
