@@ -38,6 +38,9 @@ export function useStudentData() {
     })();
     return () => {
       current = false;
+      // Signing out empties the list, so the answer about it goes too: the
+      // same student signing back in waits for a new one
+      setAnswer(null);
     };
   }, [dispatch, store, asked]);
 
