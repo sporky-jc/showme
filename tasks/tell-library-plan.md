@@ -92,3 +92,10 @@ What makes a level:
 - The tool changed: FLUX.2 klein 4B (Apache 2.0, free, run here with
   `draw.py`), because the first one drew poor hands, bikes and action. Its
   prompts are in `prompts-2.json`.
+
+## Two pictures each (Dec 27)
+
+- All 115 new sentences have an A and a B from the new drawing tool. Each one was looked at by eye; weak ones were redrawn.
+- `prompts-2.json` has every prompt and seed (`{name: [seed, prompt]}`), `shown.json` says which one is shown as A or B, `recommended.txt` has the recommended pick and why, `looks-off.txt` lists the first pictures the owner kept that look wrong.
+- The owner picks on the "Tell sentence library" page. Picks are saved as `picks/p2-<sentence id>`: `A`, `B`, `first` or `again`. A skipped sentence gets the recommended one.
+- Days 13 and 24 have new ideas on "New picture ideas" (`picks/13s`, `picks/24s`; files `d13s*`, `d24s*`). Day 13 needs its crop set by hand: the tablet strip cuts off his head.

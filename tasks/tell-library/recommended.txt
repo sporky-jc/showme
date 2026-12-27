@@ -26,9 +26,7 @@ quick-river|B|The raft shows how fast the water is.
 before-speech|A|You can see that he is nervous.
 lost-game|B|Muddy, tired and sad.
 old-photo|A|A quiet moment with one clear feeling.
-shy-new-boy|B|
 mad-sister|A|Arms crossed and a real frown.
-surprised|A|Wide eyes, not yelling.
 sorry|B|The card and the turned back tell the whole story.
 surprise-party|A|A finger on his lips: he is keeping the secret.
 city-traffic|A|Rows of red lights as far as you can see.
@@ -84,9 +82,39 @@ lost-cave|A|Glowing blue crystals make it strange.
 storm-coming|A|The dark sky over the gold field feels like a warning.
 quiet-owl|B|The big wings and the moon make it feel hushed.
 tired-hikers|A|Heads down: you can feel how tired they are.
-messy-hair|A|Hair sticking up in every direction.
 broken-robot|A|Smoke, and it is falling over.
 seal-swim|A|The splash is easy to describe.
-huge-sandwich|A|It fills the whole plate.
 long-beard|A|His beard goes all the way to the floor.
 hail|B|White ice balls all over the grass.
+sunrise|A|The mist and colors give a kid a lot to use.
+friend-moved|A|The photo and the truck tell the story.
+closed-park|B|A locked, rusty gate says that nobody comes here now.
+far-from-home|A|All alone, with Earth so small.
+desert-night|B|The fox shows that the desert wakes up at night.
+hill-house|A|Broken boards and tall grass: easy to describe.
+hard-mountain|A|You can see how hard each step is.
+old-piano|A|Cobwebs show how long it has been.
+called-my-name|A|She is jumping for joy.
+many-questions|A|Grandma holding her head is funny.
+slow-last-week|A|Just him and the clock.
+snowy-town|A|Quiet, white roofs at sunrise.
+deep-ocean|A|A strange fish with its own light.
+brave|A|All those people, and one kid at the mic.
+hidden-anger|A|Tight fists and a closed mouth.
+homesick|A|He is holding a photo of his family.
+party-cleanup|A|What a mess, and only one person to clean it.
+subway|A|The lights and the wind of a train coming in.
+shy-new-boy|B|Eyes down, holding tight to his backpack.
+cozy-blanket|A|A fire, a cat and a big soft blanket.
+huge-dragon|B|The tiny knight shows how huge it is.
+melting-snowman|B|He is standing in his own puddle, scarf and all.
+shiny-bike|B|The bow shows that it is brand new.
+hungry-dog|A|Food is flying everywhere.
+cold-lake|A|The ice shines like glass.
+bacon-pan|A|You can almost hear the eggs sizzle.
+surprised|A|Wide eyes, hands on his cheeks, balloons all around.
+huge-sandwich|B|It is taller than he is.
+messy-hair|A|Hair sticking up in every direction.
+roller-coaster|B|Her face shows how scary it is.
+bike-chain|A|You can see just what is wrong.
+secret-door|A|She has just found it, flashlight in hand.
