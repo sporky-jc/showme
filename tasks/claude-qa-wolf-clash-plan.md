@@ -74,9 +74,11 @@ commit or later: the preview workflow itself only waits for the site):
   stays in the main set. No workflow file changes.
 
 From then on staging's backend must not go back to before PR 1, or every
-preview login is refused (401). To undo: PR 2 first, then PR 1 an hour later,
-when the last `v2` pass has run out. And re-running a preview job from before
-PR 2 still uses the main set: push, or take the label off and on, instead.
+preview login is refused (401). To undo: PR 2 first, then PR 1 at least 75
+minutes later, when the last preview job has ended and the last `v2` pass has
+run out. After that, don't re-run an older preview job: it would make a `v2`
+pass again. In the same way, re-running a preview job from before PR 2 still
+uses the main set: push, or take the label off and on, instead.
 
 ## Left alone, on purpose
 
@@ -116,9 +118,9 @@ PR 2 still uses the main set: push, or take the label off and on, instead.
 | `fresh: true` in one set never touches the other set's sentences, likes, kids or families | New test | PR 1: `testlogin.test.ts`, both ways round |
 | Every preview id starts with `test-`, and no two accounts share an id or email | New test over every role | PR 1: `testlogin.test.ts`, over every role |
 | Wrong passes don't use up a limit; one set at its 60 doesn't stop the other | Today's test, and a new one | PR 1: `testAccountLimits.test.ts` |
-| The pass stays hidden in GitHub's logs, and lasts 1 hour for previews | New tests: `output` (`v1` and `v2`) and `save` print the mask on GitHub (no test does today) | |
-| Staging's saved pass and its fallback pass stay `v1` | Script tests | |
-| Flow names, screens, production | No client change | |
+| The pass stays hidden in GitHub's logs, and lasts 1 hour for previews | New tests: `output` (`v1` and `v2`) and `save` print the mask on GitHub (no test does today) | PR 2: `testPass.test.ts`, both modes, both sets |
+| Staging's saved pass and its fallback pass stay `v1` | Script tests | PR 2: `testPass.test.ts` |
+| Flow names, screens, production | No client change | PR 1 and 2: no file in `client/` changed |
 | All preview flows pass with the preview set | PR 2's own QA Wolf run, every flow tagged "PR preview" | |
 
 ## Tools
@@ -136,6 +138,8 @@ PR 2 still uses the main set: push, or take the label off and on, instead.
 | A2 | the fixes (fresh agent) | 0 / 4 / 0 | All taken: tests for the hidden pass, how to undo and re-run, when leftovers go, `isValidTestPass` keeps its answer |
 | C1 | PR 1 (`code-reviewer`, high; broke the code nine ways, a test caught each) | 0 / 2 / 0 | Both taken: two comments (one had come loose from its tests, one said the limit is shared by all) |
 | Scan | PR 1 (Claude Security, scan changes, low) | 0 | Nothing to do |
+| C2 | PR 2 (`code-reviewer`, high; broke the script ten ways, a test caught each) | 0 / 2 / 0 | Both taken: a comment's line breaks, a spare value in a test |
+| Security | PR 2 (`security-auditor`) | 1 / 1 / 1 | The important one is the rollout, not the code: wait until staging's backend is on PR 1, as planned. Undo steps now say 75 minutes. Older: a preview job runs the branch's own script with the key, so push access is trusted; left |
 
 ## The owner's OKs
 

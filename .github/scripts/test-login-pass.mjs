@@ -3,14 +3,16 @@
 //
 // A pass is "v1.<expiry, in Unix seconds>.<HMAC-SHA256 of 'v1.<expiry>'
 // keyed with TEST_LOGIN_KEY, in hex>", exactly as backend/utils/testPass.ts
-// builds and checks it. Only GitHub's secrets and the staging backend hold
-// TEST_LOGIN_KEY; QA Wolf only ever gets passes, which expire. So a pass
-// that leaks soon stops working, and no one can make a new one without the
-// key. And one does leak: QA Wolf's pull request comments carry a "run
-// tests" link holding the run's variables, all of them (a deployment's and
-// the environment's), and this repository is public. A deployment's pass
-// takes the place of the environment's in that link, so the deployment
-// pass is kept as short as a run allows: 1 hour.
+// builds and checks it. "v1" opens the main set of test accounts; "v2", made
+// the same way, opens the previews' own set, so a preview's run and staging's
+// don't wipe each other's sentences. Only GitHub's secrets and the staging
+// backend hold TEST_LOGIN_KEY; QA Wolf only ever gets passes, which expire.
+// So a pass that leaks soon stops working, and no one can make a new one
+// without the key. And one does leak: QA Wolf's pull request comments carry
+// a "run tests" link holding the run's variables, all of them (a
+// deployment's and the environment's), and this repository is public. A
+// deployment's pass takes the place of the environment's in that link, so
+// the deployment pass is kept as short as a run allows: 1 hour.
 //
 // Two ways to hand QA Wolf a pass, both as the flows' TEST_LOGIN_SECRET:
 //
@@ -29,7 +31,8 @@
 //     the pass out and warns, so the runs fall back to the environment's
 //     variable. With APPROVED_PREVIEW_URL it also sends that address as
 //     TEST_LOGIN_APPROVED_PREVIEW_URL, which some flows check before using
-//     the test login on a preview.
+//     the test login on a preview, and makes the pass one for the previews'
+//     set (staging's backend must know "v2" passes, or it refuses them).
 //
 // The key is read from the environment, never from the command line, where
 // it would show in the runner's process list. In GitHub Actions the pass is
@@ -60,12 +63,12 @@ const fail = (message) => {
   process.exit(1);
 };
 
-const mintPass = (key, hours) => {
+const mintPass = (key, hours, version = "v1") => {
   const expiry = Math.floor(Date.now() / 1000) + hours * 60 * 60;
   const signature = createHmac("sha256", key)
-    .update(`v1.${expiry}`)
+    .update(`${version}.${expiry}`)
     .digest("hex");
-  const pass = `v1.${expiry}.${signature}`;
+  const pass = `${version}.${expiry}.${signature}`;
   // Hide it in this job's log output from here on
   if (process.env.GITHUB_ACTIONS === "true") console.log(`::add-mask::${pass}`);
   return pass;
@@ -137,9 +140,11 @@ if (mode === "save") {
   const outputFile = process.env.GITHUB_OUTPUT;
   if (!outputFile) fail("GITHUB_OUTPUT is not set");
   const key = keyOrUndefined();
+  // Only the preview workflow names a preview
+  const previewUrl = process.env.APPROVED_PREVIEW_URL;
   const variables = {};
   if (key) {
-    variables[VARIABLE] = mintPass(key, DEPLOY_PASS_HOURS);
+    variables[VARIABLE] = mintPass(key, DEPLOY_PASS_HOURS, previewUrl ? "v2" : "v1");
   } else {
     console.log(
       `::warning::No TEST_LOGIN_KEY secret: the runs use the ${VARIABLE} saved in QA Wolf`
@@ -147,7 +152,6 @@ if (mode === "save") {
   }
   // Some flows only use the test login on a preview whose address is also
   // given here, so a pass can't be pointed at some other site by mistake
-  const previewUrl = process.env.APPROVED_PREVIEW_URL;
   if (previewUrl) variables[PREVIEW_VARIABLE] = previewUrl;
   appendFileSync(outputFile, `variables=${JSON.stringify(variables)}\n`);
 } else {
