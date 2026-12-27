@@ -6700,6 +6700,12 @@ html.paper-film-open {
   text-decoration: underline;
 }
 
+/* The address to write to: long, so it may break to fit a small screen */
+.paper-privacy__email {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Paper holds the whole page: every part prints, open or shut */
 @media print {
   .paper-privacy__body[hidden] {

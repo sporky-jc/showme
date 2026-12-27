@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useFeature } from "../features";
+import { CONTACT_EMAIL } from "../contact";
 
 // One part of the page: its name, and what it says
 type Part = { id: string; title: string; body: React.ReactNode };
@@ -56,7 +57,7 @@ const PARTS: Part[] = [
           <li>
             We ask what year you were born to check that you are a grown-up. We don&apos;t keep or send your answer.
           </li>
-          <li>The app sends no email.</li>
+          <li>The app sends no email. A person may answer if you write to us.</li>
         </ul>
       </>
     ),
@@ -130,7 +131,7 @@ const PARTS: Part[] = [
         <p>Show ME runs on these companies&apos; computers:</p>
         <ul>
           <li>
-            Google: &quot;Sign in with Google&quot;, the server, and the server&apos;s logs. The server is in the
+            Google: &quot;Sign in with Google&quot;, the server, the server&apos;s logs, and our mailbox. The server is in the
             United States. The logs keep account ids for a while, then Google deletes them.
           </li>
           <li>MongoDB Atlas: the database. Each night a copy of it is saved with Google, in case something breaks.</li>
@@ -225,6 +226,23 @@ const PARTS: Part[] = [
     ),
   },
   {
+    id: "write-to-us",
+    title: "If you write to us",
+    body: (
+      <ul>
+        <li>
+          Your email address and what you wrote stay in our mailbox, which is with Google, until we delete them. You
+          can ask us to delete your emails.
+        </li>
+        <li>Please leave out your kid&apos;s real name, their school and their secret words. We don&apos;t need them.</li>
+        <li>
+          Before we delete something or tell you about an account, we may ask you to write from the email you signed
+          up with. That is how we check it is yours.
+        </li>
+      </ul>
+    ),
+  },
+  {
     id: "google",
     title: "Students who sign in with Google",
     body: (
@@ -264,7 +282,12 @@ const Privacy = () => {
         Privacy
       </h1>
       <p>This page is for grown-ups. It says what Show ME keeps about you and your kids, who can see it, and how to delete it.</p>
-      <p>One person runs Show ME. There is no address to write to them yet.</p>
+      <p>One person runs Show ME. To ask a question, or to ask us to delete something, write to:</p>
+      <p>
+        <a href={`mailto:${CONTACT_EMAIL}`} className="paper-privacy-link paper-privacy__email">
+          {CONTACT_EMAIL}
+        </a>
+      </p>
 
       <section className="paper-privacy__short" aria-labelledby="privacy-short">
         <h2 id="privacy-short">The short of it</h2>

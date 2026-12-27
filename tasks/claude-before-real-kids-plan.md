@@ -148,7 +148,9 @@ code, it is built as part of item 3.
 ## The owner's OKs
 
 - Plan: "Build the no-email items", Dec 20 PT (Google-only sign-in for now; teacher notes last).
-- Q3: no email yet (Dec 20); item 2 waits.
+- Q3: no email yet (Dec 20); item 2 waits. **Answered Dec 26:** the owner
+  made a mailbox; the address is on the Privacy page
+  (`tasks/claude-contact-email-plan.md`). Item 2 is done.
 - Item 5: "Skip the copy, Flex later", Dec 23: production is on Atlas's Free
   plan with no backups; the owner moves it to Flex and tries a restore just
   before the promote (13). Changed Dec 25: the owner wants the database free,

@@ -89,6 +89,28 @@ sentences, and `/api/health` on the site says `{"database":"down"}`.
 5. When it's back, `/api/health` says `{"database":"ok"}` again (it can
    take up to 10 seconds to notice).
 
+## …someone writes to the help address
+
+The Privacy page asks grown-ups to write to
+showme.helpdesk.contact@gmail.com, so look at it often, spam folder too.
+Turn on 2-Step Verification for that Google account: its mail is about
+families.
+
+1. **A question:** answer it. Never ask for a kid's real name or secret
+   words, and never send a kid's sentences by email.
+2. **"Please delete…":** most people can do it themselves. Parents: My kids
+   → Remove a kid, or Delete my account. Students who sign in with Google:
+   My sentences → Delete my account.
+3. **They can't, or it's one sentence:** first check it's theirs. A "from"
+   line can be faked, so write a **new** email to the address the account
+   signed up with, and wait for the answer from there. There is no button
+   for the owner to delete one sentence yet: ask Claude to help, and don't
+   edit the database by hand.
+4. **Someone else asks about a kid:** don't say if the kid has an account.
+5. **It says a kid may be in danger:** don't wait. In an emergency, call the
+   local emergency number.
+6. **"Delete my emails":** delete them, then empty the trash.
+
 ## Backups
 
 Production's database is on MongoDB Atlas's Free plan, which has no backups
