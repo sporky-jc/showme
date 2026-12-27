@@ -1606,8 +1606,7 @@ function Login({
                 kidWaiting.current = true;
               }}
               onSwitching={(how) => {
-                onSwitching?.(how !== "failed");
-                if (how !== "done") return;
+                if (how !== "done") return onSwitching?.(how === "asked");
                 // Nothing of theirs stays on the page for the next kid
                 dispatch({ type: "LOGOUT" });
                 dispatch(clearAllSentences());
