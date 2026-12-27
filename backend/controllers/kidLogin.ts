@@ -36,6 +36,7 @@ import { numberHash, sameHash } from "../utils/familyNumber.js";
 //   POST /auth/device/forget  the signed-in kid: "Forget me on this computer"
 //   POST /auth/number         a number from the grown-up -> a session, or
 //                             a device that knows the ticked kids
+//   POST /auth/start          a start code (controllers/startCode.ts)
 // No session is ever longer than an hour: a device that knows a kid only
 // makes starting the next one a tap.
 
@@ -47,7 +48,7 @@ export const TOO_SOON = "Too many tries. Wait a bit, then try again.";
 export const PAUSED = "Writing is paused for now. Ask your grown-up.";
 // `paused` lets the page tell this answer from a wrong code or wrong words
 export const PAUSED_ANSWER = { message: PAUSED, paused: true } as const;
-const refusePaused = (res: Response) => res.status(403).json(PAUSED_ANSWER);
+export const refusePaused = (res: Response) => res.status(403).json(PAUSED_ANSWER);
 // Asked after the kid's profile is read, on every way in: so a pause that
 // lands in the middle of a sign-in still stops it
 export const isPaused = async (familyId: unknown) => (familyId ? (await Class.exists({ _id: familyId, paused: true })) !== null : false);
@@ -217,6 +218,9 @@ const pausedEntry = (req: Request, kid: { id: string; devices?: Device[] | null 
 
 const lastsUntil = (by: Device["by"]) => new Date(Date.now() + DEVICE_DAYS[by] * 24 * 60 * 60 * 1000);
 
+// Only a kid still at the token version they were read at
+export const stillThe = (version: number) => ({ tokenVersion: version === 0 ? { $in: [0, null] } : version });
+
 // This device knows these kids from now on. `by` says who chose that, and
 // so how long it lasts (config/session.ts). The cookie is read once and
 // written once, so every kid is kept; kids it knew already stay, newest
@@ -226,7 +230,7 @@ const lastsUntil = (by: Device["by"]) => new Date(Date.now() + DEVICE_DAYS[by] *
 // is added for a kid only if that is still their version, so a "Sign out
 // on every device" or "New secret" that lands in between wins, and nothing
 // is added for them.
-const knowKids = async (
+export const knowKids = async (
   req: Request,
   res: Response,
   kids: { id: string; tokenVersion?: number | null }[],
@@ -240,7 +244,6 @@ const knowKids = async (
   // Keys this device no longer holds come off their kids' lists
   const dropped = [...before.filter((entry) => ids.has(entry.id)), ...entries.slice(MAX_DEVICE_KIDS)];
   const versionOf = new Map(kids.map((kid) => [kid.id, kid.tokenVersion ?? 0]));
-  const stillThe = (version: number) => ({ tokenVersion: version === 0 ? { $in: [0, null] } : version });
   for (const entry of dropped) {
     // A kid being added again: only at the version read, so a pause that
     // landed since keeps its entry

@@ -242,7 +242,7 @@ export const testLogin = async (req: Request, res: Response) => {
         }
         // ...and no number from the grown-up, and no pause, is left from a
         // run before
-        await Class.updateMany({ owner: existing._id }, { $unset: { number: 1, toFinish: 1 }, $set: { numberDied: false, paused: false } });
+        await Class.updateMany({ owner: existing._id }, { $unset: { number: 1, startCodes: 1, toFinish: 1 }, $set: { numberDied: false, paused: false } });
         const kids = await Profile.find({ classId: { $in: families.map((family) => family._id) } }, { id: 1 }).lean();
         if (kids.length > 0) {
           await Sentence.deleteMany({ GID: { $in: kids.map((kid) => kid.id) } });

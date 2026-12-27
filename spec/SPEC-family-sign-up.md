@@ -194,6 +194,9 @@ The ways in, easiest first:
    device already knows a kid of that family), then the number. Nobody
    types a secret word. "This is our device" is also how a grown-up sets
    a device up for the first time, from their own phone.
+   Being replaced by a **start code** (`tasks/claude-simple-sign-in-plan.md`):
+   8 letters and digits, scanned or typed, that find the kid by themselves,
+   work once and last 30 minutes. The server has it; the screens follow.
 3. **Your badge.** "I'm a kid", then "I have my badge": the code, tap
    your name, type your secret words. For a new device with no grown-up
    near.

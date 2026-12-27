@@ -43,6 +43,7 @@ import {
   renewKidSecret,
   setKidPrivate,
 } from "../controllers/classes.js";
+import { lookAtStartCode, makeStartCode, startHere, startWithCode } from "../controllers/startCode.js";
 import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, numberLogin, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
 import { testLogin, testLoginDoor } from "../controllers/testLogin.js";
 import { getWork, postAnswers, releaseWork } from "../controllers/worker.js";
@@ -118,6 +119,10 @@ router.get("/auth/device", classCodesOn, ownSite, deviceKids);
 router.post("/auth/tap", classCodesOn, fromSite, tapName);
 // A number from the grown-up (its tries are counted on the number itself)
 router.post("/auth/number", classCodesOn, fromSite, numberLogin);
+// A start code (controllers/startCode.ts): who it is for, then using it.
+// No request limit, as for a family's code: there are as many of them.
+router.post("/auth/start/look", classCodesOn, fromSite, lookAtStartCode);
+router.post("/auth/start", classCodesOn, fromSite, startWithCode);
 router.post("/auth/device", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, rememberDevice);
 router.post("/auth/device/forget", classCodesOn, fromSite, classesRateLimit, auth, kidOnly, forgetDevice);
 
@@ -191,6 +196,10 @@ router.post("/Family/kids/:id/name", classesRateLimit, auth, grownUp, renameKid)
 router.put("/Family/kids/:id/private", classesRateLimit, auth, grownUp, setKidPrivate);
 router.post("/Family/:id/code", classesRateLimit, auth, grownUp, renewFamilyCode);
 router.post("/Family/:id/number", classesRateLimit, auth, grownUp, makeNumber);
+// Get a kid writing (controllers/startCode.ts): a start code for another
+// device, or the kid's session on this one in place of the grown-up's
+router.post("/Family/:id/start", fromSite, classesRateLimit, auth, grownUp, makeStartCode);
+router.post("/Family/kids/:id/start", fromSite, classesRateLimit, auth, grownUp, startHere);
 // Remove a kid, delete my account, and "Keep" for each (task 18): only
 // from the site's own pages. The account's two are only for a page of the
 // signed-in grown-up's own (with the feature off, still 404 first).

@@ -82,7 +82,7 @@ const fullKid = async () => {
   const liked = await createSentence(others.otter, { show: "another family's words", approved: true, likedBy: [kid._id, others.fox._id] });
   await HostedUsage.create({ at: NOW, about: "writing", kid: kidHash(kid.id) });
   await HostedUsage.create({ at: NOW, about: "writing", kid: kidHash(mine.fox.id) });
-  await Class.updateOne({ _id: mine.family._id }, { $set: { number: { hash: "h", until: new Date(NOW.getTime() + 60000), kind: "ours", kidIds: [kid.id], tries: 0 } } });
+  await Class.updateOne({ _id: mine.family._id }, { $set: { number: { hash: "h", until: new Date(NOW.getTime() + 60000), kind: "ours", kidIds: [kid.id], tries: 0 }, startCodes: [{ hash: "s", until: new Date(NOW.getTime() + 60000), kind: "ours", kidIds: [kid.id] }] } });
   const session = sessionOf(await signIn(mine.code, kid.id, "frog map tent"))!;
   await request(app).post("/auth/device").set("Cookie", session).send({});
   await due(kid);
@@ -174,6 +174,7 @@ describe("carrying out a kid's removal", () => {
     const family = await Class.findById(mine.family._id).lean();
     expect(family?.kidCount).toBe(1);
     expect(family?.number).toBeUndefined();
+    expect(family?.startCodes ?? []).toEqual([]);
     expect(family?.toFinish ?? []).toEqual([]);
 
     // The worrying sentence alone stays, under the stand-in, as it was

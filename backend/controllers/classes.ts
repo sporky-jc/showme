@@ -43,7 +43,7 @@ const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11
 
 // The signed-in grown-up (the grownUp middleware has already found that
 // there is one). The site's owner is the one whose families hold more kids.
-const me = async (req: Request) => {
+export const me = async (req: Request) => {
   const profile = await Profile.findOne({ id: req.userId }, { email: 1 }).lean();
   if (!profile) throw new Error("The signed-in profile is gone");
   const owner = !isTestAccount(req.userId) && isOwnerEmail(profile.email ?? undefined);
@@ -108,7 +108,7 @@ const answerFamilyOf = async (res: Response, kid: { classId?: Types.ObjectId | n
 };
 
 // One of the signed-in grown-up's kids, by the id in the address
-const myKid = async (req: Request, res: Response) => {
+export const myKid = async (req: Request, res: Response) => {
   const id = KidIdParam.safeParse(req.params.id);
   if (!id.success) {
     res.status(400).json({ message: firstProblem(id.error) });
@@ -215,9 +215,9 @@ export const forgetKidDevices = async (req: Request, res: Response) => {
   }
 };
 
-// A family's live number stops working. "New secret", "New code", "Sign
+// A family's live number and start codes stop working. "New secret", "New code", "Sign
 // out on every device" and (task 17) pausing the family each end it.
-export const endFamilyNumber = (familyId: unknown) => Class.updateOne({ _id: familyId }, { $unset: { number: 1 } });
+export const endFamilyNumber = (familyId: unknown) => Class.updateOne({ _id: familyId }, { $unset: { number: 1, startCodes: 1 } });
 
 // A 409's line has no period at its end: the page adds it
 const NO_NUMBERS = "Writing is paused for now, so there are no numbers";
@@ -283,11 +283,11 @@ export const renewFamilyCode = async (req: Request, res: Response) => {
     const { _id: owner } = await me(req);
     for (let attempt = 1; ; attempt++) {
       try {
-        // A live number ends with the old code, and the warning about
+        // A live number (and every start code) ends with the old code, and the warning about
         // wrong numbers goes: "New code" is what it told the grown-up to do
         const family = await Class.findOneAndUpdate(
           { _id: id.data, owner },
-          { $set: { code: newClassCode(), numberDied: false }, $unset: { number: 1 } },
+          { $set: { code: newClassCode(), numberDied: false }, $unset: { number: 1, startCodes: 1 } },
           { returnDocument: "after" }
         ).lean();
         if (!family) return res.status(404).json({ message: NO_FAMILY });
