@@ -313,6 +313,43 @@ describe("using a start code", () => {
     expect((await stored()).devices ?? []).toEqual([]);
   });
 
+  it.each(["our device", "right here"])("leaves no new cookie when Sign out on every device lands just after the device was added (%s)", async (way) => {
+    const { parent, family } = await setUp();
+    const code = await codeFor(parent, family._id, "ours", [OTTER]);
+    const real = Profile.updateOne.bind(Profile);
+    const spy = vi.spyOn(Profile, "updateOne").mockImplementation((async (...args: Parameters<typeof real>) => {
+      // The kid's last write before their session
+      if ((args[1] as { $set?: { signedIn?: boolean } })?.$set?.signedIn) {
+        await real({ id: OTTER }, { $set: { devices: [] }, $inc: { tokenVersion: 1 } });
+      }
+      return real(...args);
+    }) as never);
+    const res = way === "our device" ? await use(code) : await here(parent);
+    spy.mockRestore();
+    expect(res.status).toBe(way === "our device" ? 401 : 409);
+    expect(res.get("Set-Cookie")).toBeUndefined();
+  });
+
+  it("gets in the brother or sister who is left when the other was signed out as the code was used", async () => {
+    const { parent, family } = await setUp();
+    const code = await codeFor(parent, family._id, "ours", [OTTER, FOX]);
+    const real = Class.findOneAndUpdate.bind(Class);
+    const spy = vi.spyOn(Class, "findOneAndUpdate").mockImplementationOnce(((...args: Parameters<typeof real>) => ({
+      lean: async () => {
+        const used = await real(...args).lean();
+        await Profile.updateOne({ id: FOX }, { $inc: { tokenVersion: 1 } });
+        return used;
+      },
+    })) as never);
+    const res = await use(code);
+    spy.mockRestore();
+    expect(res.status).toBe(200);
+    expect(res.body.whoIsWriting).toBeUndefined();
+    const session = cookieOf(res, SESSION_COOKIE)!;
+    expect((jwt.verify(session.split("=")[1], jwtSecret()) as { id: string }).id).toBe(OTTER);
+    expect((await stored(FOX)).devices ?? []).toEqual([]);
+  });
+
   it("adds no device when a pause lands as the code is used", async () => {
     const { parent, family } = await setUp();
     const code = await codeFor(parent, family._id, "ours", [OTTER]);
@@ -376,7 +413,7 @@ describe("requests that aren't the site's own", () => {
     const { parent, family } = await setUp();
     const code = await codeFor(parent, family._id, "ours", [OTTER]);
     const cookie = sessionCookie(parent);
-    for (const path of ["/auth/start", "/auth/start/look", `/Family/kids/${OTTER}/start`]) {
+    for (const path of ["/auth/start", "/auth/start/look", `/Family/kids/${OTTER}/start`, `/Family/${family._id}/start`]) {
       const elsewhere = await send(path, {}, cookie).set("Sec-Fetch-Site", "cross-site").send({ code });
       const form = await send(path, {}, cookie).type("form").send({ code });
       expect([elsewhere.status, form.status]).toEqual([403, 403]);

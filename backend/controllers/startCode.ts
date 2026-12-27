@@ -142,7 +142,11 @@ export const startWithCode = async (req: Request, res: Response) => {
 // Their grown-up can no longer pick another name.
 const startAs = async (res: Response, kid: Parameters<typeof startSession>[1] & { _id: unknown }) => {
   const still = await Profile.updateOne({ _id: kid._id, ...stillThe(kid.tokenVersion ?? 0) }, { $set: { signedIn: true } });
-  if (still.matchedCount !== 1) return false;
+  if (still.matchedCount !== 1) {
+    // The device was just told to remember a kid it no longer may
+    res.removeHeader("Set-Cookie");
+    return false;
+  }
   startSession(res, kid);
   return true;
 };

@@ -191,6 +191,8 @@ touches `backend/controllers` or `backend/config`.
 | A2 | A: the fixes only (same agent) | 9 of 10 settled. 1 important: "I have a number" would go before My kids stopped making numbers. 4 nits. Ready to mock up. | All fixed above. |
 | B1 | B: the mockups (accessibility, fresh agent) | 6 important, 6 nits, 1 older. Recommends B: the school choice comes before a code exists. | In the mockups: titles clear of the close button, the web address beside the code, "will remember", "Get another code", the warning step. Left for the build: below. |
 
+| C1 | C: pull request 1, the server (high, fresh agent) | 0 important, 4 nits: a refusal could leave a dead cookie on the device; two rules with no test; a comment not quite true. | All fixed, each with a test that fails without it. The Privacy line for codes goes with the first screen that makes them (3). |
+
 ### For the build, from Audit B
 
 - The panel is a native `<dialog>` that scrolls; the code may break only

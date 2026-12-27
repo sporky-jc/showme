@@ -39,8 +39,8 @@ const classSchema = new mongoose.Schema({
       { _id: false }
     ),
   },
-  // The start codes that may still work (utils/startCode.ts): for each, a
-  // scrambled copy, when it stops, whether the device keeps the kids
+  // The start codes not used yet (utils/startCode.ts): one that ran out stays
+  // until the next code is made. For each, a scrambled copy, when it stops, whether the device keeps the kids
   // ("ours") or not ("once"), and the kids it is for. A kid is in one at
   // most. Using one takes it off.
   startCodes: {
