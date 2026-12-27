@@ -239,7 +239,7 @@ describe("My kids", () => {
     expect(slip).toHaveTextContent("Your name: Brave Otter");
     expect(slip).toHaveTextContent("Your secret words: frog map tent");
     // The way in, button by button, in the pop-up's own words
-    expect(slip).toHaveTextContent("Tap “Let's write”, then “I'm a kid”, then “I have my badge”");
+    expect(slip).toHaveTextContent("Tap “Let's write”, then “I'm a kid”, then type your code");
 
     fireEvent(window, new Event("afterprint"));
     await waitFor(() => expect(screen.queryByRole("list", { name: "Badge for Brave Otter" })).not.toBeInTheDocument());

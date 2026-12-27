@@ -53,7 +53,7 @@ One set of words for everyone, with no school in them.
 | The grown-up's help | a number for your kid | "a number from your grown-up" | a set-up number |
 | The device | this device | "this computer or tablet" | the device cookie |
 
-Kid-facing buttons: "I'm a kid", "I have my badge", "I have a number
+Kid-facing buttons: "I'm a kid", "I have a number
 from my grown-up", "Let someone else write", "Forget me on this computer".
 The home page's button is "Let's write", for kids and grown-ups alike.
 (The badge was called a slip until 2026-12-07; the owner renamed it.)
@@ -95,8 +95,8 @@ becomes the My kids page.
   reach a parent when it matters (a worrying sentence, a paused family,
   a problem with the account). Nothing shows it to anyone but the owner.
 - An unknown Google account that didn't come through the sign-up page
-  stores nothing and reads: "No account yet. Grown-ups can sign up. Kids
-  with a badge: tap 'I'm a kid', then 'I have my badge'."
+  stores nothing and reads: "No account yet. Grown-ups can sign up. Kids:
+  tap 'I'm a kid', then type your code."
 - A Google account the site already knows is just signed in. Signing in
   or signing up never changes what an existing profile is: a student
   stays a student. If one of them is really a parent, the owner presses
@@ -105,8 +105,9 @@ becomes the My kids page.
 - The pop-up first asks "Who's here?": "I'm a kid" or "I'm a grown-up".
   A grown-up then picks "Sign up" (the birth-year question first) or
   "Sign in with Google" (never the year: that is how a returning grown-up,
-  the owner included, gets back in). A kid picks "I have my badge" or, for
-  today's Google students, "I use Google", so they get in exactly as
+  the owner included, gets back in). A kid gets one box, "Type your code",
+  for a badge's code or a start code, or, for today's Google students,
+  "I use Google", so they get in exactly as
   today, without the birth-year question.
 - A deleted account can't sign up again for 30 days. (Only a scrambled
   copy of its Google id is kept for that, then dropped.)
@@ -196,8 +197,11 @@ The ways in, easiest first:
    a device up for the first time, from their own phone.
    Being replaced by a **start code** (`tasks/claude-simple-sign-in-plan.md`):
    8 letters and digits, scanned or typed, that find the kid by themselves,
-   work once and last 30 minutes. The server has it; the screens follow.
-3. **Your badge.** "I'm a kid", then "I have my badge": the code, tap
+   work once and last 30 minutes. A scanned one opens `/start#CODE`: the page
+   takes the code out of the address and says "Hi, Brave Otter!" before
+   using it. If someone else is here it names both ("Switch to Brave
+   Otter?"). My kids gives out the codes next.
+3. **Your badge.** "I'm a kid", then the code in the one box, tap
    your name, type your secret words. For a new device with no grown-up
    near.
 
@@ -228,8 +232,8 @@ stays that way for grown-ups.) Only the kid who is signed in can forget
 themselves on a device; nobody can forget someone else from "Who's
 writing?".
 
-"I forgot", on the join screens: "Ask your grown-up. They can see your
-badge on My kids, or get you a number."
+"I forgot", on the secret words: "Ask your grown-up. They can help you on
+My kids."
 
 A kid can't look up their own secret words: only their grown-up can. A
 kid alone who has lost both the device and the badge waits for a grown-up's

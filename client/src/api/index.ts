@@ -11,6 +11,7 @@ import type {
   NumberBody,
   NumberRequestBody,
   NumberWhoIsWriting,
+  StartLook,
   Features,
   FeaturesAnswer,
   GallerySentence,
@@ -94,6 +95,12 @@ export const tapKid = (kidId: string, secret?: string) =>
 export const forgetDevice = () => whileLeaving(() => API.post("/auth/device/forget", {}));
 // "Yes, it's ours": this device knows the signed-in kid from now on
 export const rememberDevice = () => API.post("/auth/device", {});
+// A start code, scanned or typed (tasks/claude-simple-sign-in-plan.md): who
+// it is for, which uses nothing up, then using it. The code goes only in the
+// body, never in an address. One for several kids answers `whoIsWriting`.
+export const lookAtStartCode = (code: string) => API.post<StartLook>("/auth/start/look", { code });
+export const startWithCode = (code: string) =>
+  API.post<NumberWhoIsWriting | Record<string, unknown>>("/auth/start", { code });
 // "I have a number": the number from the grown-up, and the family's code
 // unless the device knows kids of only one family. A number for several
 // kids answers `whoIsWriting`: the device knows them now, and each taps

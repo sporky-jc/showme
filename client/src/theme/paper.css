@@ -4711,7 +4711,7 @@ summary,
   .paper-signin h2 {
     grid-column: 2;
     font-size: 1.75rem;
-    padding-right: 48px; /* clear of the close button */
+    padding-right: 64px; /* clear of the close button */
   }
 
   .paper-signin p {
@@ -4756,6 +4756,15 @@ summary,
 .paper-signin h1:focus,
 .paper-signin h2:focus {
   outline: none; /* it only holds the keyboard's starting point */
+}
+
+/* Very big text on a small phone: the heading goes under the close button,
+   as wide as the sheet */
+@media (max-width: 14em) {
+  .paper-signin h2 {
+    grid-column: 1 / -1;
+    padding-right: 0;
+  }
 }
 
 /* ---- Pick a frame (pages/Frame.tsx) ---- */
@@ -6094,6 +6103,11 @@ html.paper-film-open {
   margin: 0;
 }
 
+/* One box or one question, all down the middle */
+.paper-signin__step--middle {
+  text-align: center;
+}
+
 .paper-signin__step label {
   font-weight: 800;
   color: var(--paper-ink);
@@ -6238,6 +6252,8 @@ html.paper-film-open {
 }
 
 .paper-signin__code {
+  /* A whole code fits on a small phone, however big the text */
+  font-size: min(1.35rem, 9vw);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -6516,22 +6532,11 @@ html.paper-film-open {
   fill: var(--paper-action);
 }
 
-.paper-pic__code {
-  fill: none;
-  stroke: var(--paper-action-shadow);
-  stroke-width: 3;
-}
-
 .paper-pic__code-line {
   fill: none;
   stroke: var(--paper-action-shadow);
   stroke-width: 3;
   stroke-linecap: round;
-}
-
-.paper-pic__tape {
-  fill: var(--paper-frame-sun);
-  opacity: 0.85;
 }
 
 /* A grown-up's two ways, each on a panel of its own */
