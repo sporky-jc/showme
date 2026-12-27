@@ -485,6 +485,21 @@ describe("My kids", () => {
     expect(screen.getByRole("heading", { name: "Brave Otter" })).toBeInTheDocument();
   });
 
+  it("secret words that come after More was shut don't show, or wait there", async () => {
+    let answer: (outcome: Outcome) => void = () => {};
+    renderKids((config) =>
+      config.url?.endsWith("/secret") ? (new Promise<Outcome>((done) => (answer = done)) as unknown as Outcome) : undefined
+    );
+    const otterCard = await card("Brave Otter");
+    fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret words for Brave Otter" }));
+    fireEvent.click(within(otterCard).getByRole("button", { name: "More for Brave Otter" }));
+    await act(async () => answer({ status: 200, data: { secret: "frog map tent" } }));
+
+    expect(said()).not.toContain("are showing");
+    await card("Brave Otter");
+    expect(within(otterCard).queryByText("frog map tent")).not.toBeInTheDocument();
+  });
+
   // Task 18: "Remove" a kid and "Delete my account". Each waits 7 days,
   // and "Keep" calls it off.
   describe("removing a kid", () => {

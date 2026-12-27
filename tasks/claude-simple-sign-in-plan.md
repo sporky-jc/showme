@@ -200,6 +200,7 @@ touches `backend/controllers` or `backend/config`.
 | C2, round 2 | The fixes only (the same two agents) | All settled. 0 important, 3 nits. | Two fixed. Left: a second Enter in an empty box may be silent. |
 | C2, scan | Low "scan changes" | 0 findings | |
 | C3 | C: pull request 3, My kids (high, fresh agent), an accessibility audit of the built screens, and a security audit | 4 important: "Right here" got stuck after a lost answer; Escape pressed over and over while waiting broke the panel (found twice); a test about Google's script went by mistake; messages could sit below what a small screen shows. 19 nits, 6 older. | All 4 fixed, each with a test but the last (seen in a browser). 14 nits fixed. Left: a code off the screen still works (Known limits); the keyboard after "Start here" and the number's last traces go with steps 4 and 5; a few to check by ear. Older ones noted. |
+| C3, round 2 | The fixes only (the code and accessibility agents) | All but one settled. 1 important, from a fix: after "Copy code" or "Get another code", a code that ran out no longer said so. 5 nits. | Fixed, with a test. 2 nits fixed. Left: two coral buttons in rare mixes; with very big text a message can push the pressed button out of sight; on a very slow connection, a request left behind can end the newer code ("Get another code" fixes it). |
 
 ### For the build, from Audit B
 

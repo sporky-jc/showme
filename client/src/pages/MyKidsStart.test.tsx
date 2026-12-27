@@ -245,6 +245,19 @@ describe("a code", () => {
     expect(codesAsked().map((each) => each.kind)).toEqual(["ours", "once"]);
   });
 
+  it("says a second code is over too, not that it is new", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open();
+    await toCode();
+    press("Get another code");
+    await screen.findByText("WXYZ 3456");
+    const line = within(screen.getByRole("dialog")).getByRole("status");
+    expect(line).toHaveTextContent("Here is a new code.");
+    act(() => vi.advanceTimersByTime(31 * 60 * 1000));
+
+    expect(line).toHaveTextContent(/^That code doesn't work any more. Get another one.$/);
+  });
+
   it("Get another code swaps it, says so, and keeps the keyboard", async () => {
     const { codesAsked } = open();
     await toCode(SCHOOL);
@@ -292,7 +305,13 @@ describe("a code", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     open();
     await toCode();
-    screen.getByRole("button", { name: "Copy code" }).focus();
+    // (Once the step's heading has had the keyboard, or it would take it back)
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Get Brave Otter writing" })).toHaveFocus());
+    const copy = screen.getByRole("button", { name: "Copy code" });
+    copy.focus();
+    fireEvent.click(copy);
+    // (jsdom has no clipboard: what matters is that an older message is up)
+    await screen.findByRole("alert");
     act(() => vi.advanceTimersByTime(29 * 60 * 1000));
     expect(screen.getByText("KMTR 4827")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(2 * 60 * 1000));

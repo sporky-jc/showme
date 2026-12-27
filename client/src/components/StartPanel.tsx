@@ -381,8 +381,8 @@ export default function StartPanel({
   const close = () => !handingOver && onClose();
   const status = busy
     ? "One moment…"
-    : said ||
-      (gone && over && "That code doesn't work any more. Get another one.") ||
+    : (gone && over && "That code doesn't work any more. Get another one.") ||
+      said ||
       (gone && shown && `The last code is put away. It may still work until ${clock(shown.until)}.`) ||
       "";
 

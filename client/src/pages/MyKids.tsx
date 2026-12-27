@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useSelector } from "react-redux";
 import { Link } from "react-router";
 import * as api from "../api";
@@ -9,7 +9,6 @@ import type { RootState } from "../reducers/types";
 import { YES } from "../saidYes";
 import { WAY_IN } from "../wayIn";
 import { inGroups, spelled, whyFailed } from "../familyWords";
-import { flushSync } from "react-dom";
 import StartPanel from "../components/StartPanel";
 
 // My kids (spec/SPEC-family-sign-up.md): a grown-up's own family. They add
@@ -712,8 +711,8 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
     }
     setBusy(false);
   };
-  // One coral button on the page: the first kid no device knows yet (not
-  // one being removed, whose "Keep" is coral, nor with "Keep my account")
+  // The coral button is for the first kid no device knows yet (not one being
+  // removed, whose "Keep" is coral, nor beside "Keep my account")
   const running = families.filter((family) => !family.paused);
   const next = deleteAt ? undefined : running.flatMap((family) => family.kids).find((kid) => !kid.devices && !kid.removeAt);
   const lead = running.some((family) => family.kids.length)
