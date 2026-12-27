@@ -152,6 +152,24 @@ describe("Login", () => {
     expect(dialog).toContainElement(document.getElementById("signInDiv"));
   });
 
+  // Read before the button is pressed
+  it("asks a student under 13 to ask first, above Google's button, then links to Terms and Privacy", async () => {
+    renderLogin();
+    await screen.findByRole("dialog");
+
+    const ask = screen.getByText("Under 13? Ask a parent or teacher first.");
+    const google = document.getElementById("signInDiv")!;
+    const terms = screen.getByRole("link", { name: "Terms (opens in a new tab)" });
+    const privacy = screen.getByRole("link", { name: "Privacy (opens in a new tab)" });
+    const inOrder = [ask, google, terms, privacy, screen.getByRole("button", { name: "Not now" })];
+    inOrder.slice(1).forEach((next, i) =>
+      expect(inOrder[i].compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    );
+    expect(terms).toHaveAttribute("href", "/terms");
+    expect(privacy).toHaveAttribute("href", "/privacy");
+    for (const link of [terms, privacy]) expect(link).toHaveAttribute("target", "_blank");
+  });
+
   it("closes with Not now, the close button, Escape, or a press outside the card", async () => {
     const { onHide } = renderLogin();
     const dialog = await screen.findByRole("dialog", { name: "Hi! Ready to write?" });
@@ -565,7 +583,7 @@ describe("Login, with the classCodes feature on", () => {
     expect(screen.getByLabelText("What year were you born?")).toBeInTheDocument();
   });
 
-  it("links the sign-up step to the Privacy page, in a new tab so the step stays open", async () => {
+  it("links the sign-up step to Terms and Privacy, in a new tab so the step stays open", async () => {
     renderWays();
 
     await answerYear("1985");
@@ -573,6 +591,9 @@ describe("Login, with the classCodes feature on", () => {
     const link = screen.getByRole("link", { name: "Privacy (opens in a new tab)" });
     expect(link).toHaveAttribute("href", "/privacy");
     expect(link).toHaveAttribute("target", "_blank");
+    const terms = screen.getByRole("link", { name: "Terms (opens in a new tab)" });
+    expect(terms).toHaveAttribute("href", "/terms");
+    expect(terms).toHaveAttribute("target", "_blank");
     expect(screen.getByText(/We keep your email, and no name\./)).toBeInTheDocument();
   });
 

@@ -4602,6 +4602,19 @@ summary,
   margin-top: 6px;
 }
 
+.paper-signin .paper-signin__under-13 {
+  color: var(--paper-ink);
+  font-weight: 800;
+  text-wrap: balance;
+}
+
+/* Terms and Privacy, one under the other */
+.paper-signin__pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .paper-signin__google[hidden] {
   display: none;
 }
@@ -6705,6 +6718,32 @@ html.paper-film-open {
 .paper-privacy__email {
   padding: 0;
   overflow-wrap: anywhere;
+}
+
+/* The Terms page's part for grown-ups (pages/Terms.tsx): one open card */
+.paper-terms__grown-ups {
+  margin: 12px 0 20px;
+  padding: 16px 20px 4px;
+  border: 2px solid var(--paper-control-edge);
+  border-radius: var(--paper-radius);
+  background: var(--paper-white);
+}
+
+.paper-terms__grown-ups h2 {
+  margin: 0 0 8px;
+  font-family: var(--paper-font-display);
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+
+.paper-terms__grown-ups h3 {
+  margin: 20px 0 6px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.paper-terms__danger {
+  font-weight: 800;
 }
 
 /* Paper holds the whole page: every part prints, open or shut */

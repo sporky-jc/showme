@@ -38,6 +38,7 @@ const loadFrame = () => import("../pages/Frame");
 const loadFilms = () => import("../pages/Films");
 const loadMyKids = () => import("../pages/MyKids");
 const loadPrivacy = () => import("../pages/Privacy");
+const loadTerms = () => import("../pages/Terms");
 
 const About = lazy(() => openPage(loadAbout));
 const Login = lazy(() => openPage(loadLogin));
@@ -49,6 +50,7 @@ const Frame = lazy(() => openPage(loadFrame));
 const Films = lazy(() => openPage(loadFilms));
 const MyKids = lazy(() => openPage(loadMyKids));
 const Privacy = lazy(() => openPage(loadPrivacy));
+const Terms = lazy(() => openPage(loadTerms));
 // The tester sign-in (tasks/tester-login-plan.md): only builds for previews
 // and the staging site set VITE_TESTER_LOGIN (netlify.toml), so production's
 // build leaves this page out entirely. No link leads to it.
@@ -730,6 +732,8 @@ function NavbarComp() {
                     {/* For grown-ups: what is kept, whether family sign-up is
                         on or off (its words differ) */}
                     <Route path="/privacy" element={<Privacy />} />
+                    {/* The rules, for students and grown-ups */}
+                    <Route path="/terms" element={<Terms />} />
                     {TesterLogin && <Route path="/tester" element={<TesterLogin />} />}
                     <Route path="/" element={<Home />} />
                     {/* An address no page has (a typo, an old bookmark) goes

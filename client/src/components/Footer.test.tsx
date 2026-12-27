@@ -46,6 +46,16 @@ describe("Footer", () => {
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   });
 
+  it("links to the Terms page while signed out", () => {
+    renderFooter(false);
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+  });
+
+  it("keeps the Terms link for a signed-in kid", () => {
+    renderFooter(true, { id: "kid-1", firstName: "Brave Otter", isAdmin: false, role: "kid" });
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+  });
+
   it("has no Privacy link for a signed-in kid", () => {
     renderFooter(true, { id: "kid-1", firstName: "Brave Otter", isAdmin: false, role: "kid" });
     expect(screen.queryByRole("link", { name: "Privacy" })).not.toBeInTheDocument();

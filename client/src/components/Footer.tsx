@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router";
+import { Link, NavLink } from "react-router";
 import PaperHills from "./PaperHills";
 import PrivacyLink from "./PrivacyLink";
 
@@ -16,6 +16,9 @@ export default function Footer({ inert }: { inert?: boolean }) {
         <Link to="/" className="paper-footer__home">
           Show ME
         </Link>
+        <NavLink to="/terms" className="paper-privacy-link">
+          Terms
+        </NavLink>
         <PrivacyLink />
       </div>
     </footer>
