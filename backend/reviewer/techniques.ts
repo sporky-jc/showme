@@ -33,7 +33,7 @@ export const hasSimile = (show: string) => SIMILE.some((pattern) => pattern.test
 // of rain", "a math whiz"). The list itself keeps them: spelling.ts reads it
 // too. A model judges these.
 const NOT_FOR_SURE = new Set([
-  "ahem", "ahh", "aah", "argh", "aw", "aww", "eek", "eep", "eww", "ew", "ha", "hah", "hee", "hm", "hmm", "mm", "nom",
+  "ahem", "ahh", "aah", "argh", "aw", "aww", "eek", "eep", "eww", "ew", "ha", "haha", "hah", "hee", "hehe", "hm", "hmm", "mm", "nom",
   "oof", "ooh", "oops", "ouch", "ow", "phew", "pff", "tsk", "ugh", "uh", "um", "whee", "whew", "whoa", "wow", "yay", "yikes", "yippee", "yuck", "yum",
   "gasp", "gulp", "huff", "hush", "puff", "sigh", "sob", "yawn",
   "bark", "bash", "bop", "crack", "crash", "drop", "flip", "flop", "knock", "pop", "ring", "rumble", "smack", "smash",
@@ -50,45 +50,40 @@ const isSound = (word: string) =>
 // The small words between the ones that matter
 const SMALL = new Set(["a", "an", "the", "and", "of", "to", "in", "on", "at", "by", "with", "my", "his", "her", "its"]);
 
-// A sound word used as a sound: shouted ("Crunch!"), first and set off by a
-// comma ("Bang, the door shut."), stretched ("Brrrrr"), next to another
-// ("drip, drip", "splish splash"), or what something "went" ("Splash went the
-// puddle"). Not one that names a thing: "a splash of milk", "a buzz cut", "I
-// love to munch!".
+// A sound word used as a sound: shouted first ("Crunch! The leaves..."),
+// stretched ("Brrrrr"), next to another ("drip, drip", "splish splash"), or
+// what something "went" ("Leaves went crunch", "Splash went the puddle"). Any
+// other could name a thing, or say there was no sound: "a buzz cut", "My dog
+// Buzz went out.", "The bees didn't buzz!".
 export const hasSoundWord = (show: string) => {
-  const said = (show.toLowerCase().match(/[a-z]+(?:['’][a-z]+)?[!,]?/g) ?? []).map((written) => ({
-    word: written.replace(/[!,]$/, ""),
-    mark: /[!,]$/.exec(written)?.[0],
-  }));
-  return said.some(({ word, mark }, at) => {
-    if (!isSound(word)) return false;
-    const before = said[at - 1]?.word ?? "";
-    const after = said[at + 1]?.word ?? "";
-    return (
-      (mark === "!" && !SMALL.has(before)) ||
-      (mark === "," && at === 0) ||
-      /([a-z])\1\1/.test(word) ||
-      isSound(after) ||
-      [before, after].some((near) => near === "went" || near === "goes")
-    );
-  });
+  const said = show.toLowerCase().match(/[a-z]+(?:['’][a-z]+)?!?/g) ?? [];
+  const all = said.map((word) => word.replace("!", ""));
+  const went = (word: string | undefined) => word === "went" || word === "goes";
+  return all.some(
+    (word, at) =>
+      isSound(word) &&
+      ((at === 0 && (said[at] !== word || went(all[1]))) ||
+        /([a-z])\1\1/.test(word) ||
+        isSound(all[at + 1] ?? "") ||
+        went(all[at - 1]))
+  );
 };
 
 // Three different words close together that start with the same sound ("silly
 // snakes slither"), not counting the small words between them. Plain words a
 // sentence can't do without ("He had his hat on.") don't count toward the
-// three, nor does one word in three forms ("cold, colder, coldest").
+// three, nor does one word in three forms ("noisy, noisier, noisiest").
 const PLAIN = new Set(
-  ("because been before being but came can could did do does down for from get go got had has have he her here him his how just " +
-    "like made make many may me more most much must never no nor not now said same saw she should so some such sugar sure very was we " +
+  ("because been before being but came can could did do does down for from get go got had has have he hes her here him his how just " +
+    "like made make many may me more most much must never no nor not now said same saw she shes should so some such sugar sure very was we " +
     "went were will would you your").split(" ")
 );
 // How a word's first sound is written, or undefined when the letters don't say
 // for sure: vowels ("ask", "around"), "ch" ("chorus", "cheer"), "gi" ("giant",
-// "girl"), "th" and "wh". "Ship" doesn't start like "silly", nor "knee" like
+// "girl"), "th", "wh" and a quiet h ("hour"). "Ship" doesn't start like "silly", nor "knee" like
 // "king". A word with an apostrophe ("he's") is a plain one.
 const firstSound = (word: string) =>
-  /^(?:[aeiou]|ch|th|wh|g[eiy])/.test(word) || word.includes("'") ? undefined : (/^(?:sh|sch|ph|kn|wr|gn|ps|c[eiy])/.exec(word)?.[0] ?? word[0]);
+  /^(?:[aeiou]|ch|th|wh|g[eiy]|hour|hone|hono)/.test(word) || word.includes("'") ? undefined : (/^(?:sh|sch|ph|kn|wr|gn|ps|pt|c[eiy])/.exec(word)?.[0] ?? word[0]);
 export const hasAlliteration = (show: string) => {
   const big = words(show.replace(/’/g, "'")).filter((word) => !SMALL.has(word) && word.length > 1);
   return big.some((_, at) => {
@@ -97,7 +92,7 @@ export const hasAlliteration = (show: string) => {
     return (
       three.length === 3 &&
       sound !== undefined &&
-      three.every((word, i) => firstSound(word) === sound && !PLAIN.has(word) && !three.some((other, k) => k !== i && other.startsWith(word)))
+      three.every((word, i) => firstSound(word) === sound && !PLAIN.has(word) && !three.some((other, k) => k !== i && other.startsWith(word.slice(0, Math.max(3, word.length - 1)))))
     );
   });
 };
