@@ -5,8 +5,7 @@ ones. The owner approved the new words and pictures in December 2026. Its
 `picture` is the first idea, not always what was drawn: look at the picture
 before writing any `alt` text.
 
-- `pictures/`: one for each new Tell, named with its id. `t-long-line` waits for
-  the owner's OK.
+- `pictures/`: one for each new Tell, named with its id.
 - `pictures.json`: how each was made (the seed and the words given to the tool),
   and `keep`: the part to keep in view when a box crops it, percent from the
   left, then from the top (as in `client/src/dayPictures/focus.json`). `edited`
