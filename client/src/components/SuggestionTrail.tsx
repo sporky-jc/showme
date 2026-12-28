@@ -5,7 +5,7 @@ import { modelName } from "./modelName";
 type Step = NonNullable<ScribblesSuggestion["trail"]>[number];
 
 const CHECK = { words: "Word check", safety: "Safety check", helper: "Helper", "big-helper": "Big helper" } as const;
-const QUESTION = { rules: "", safety: "", welfare: "Is the child OK?", danger: "Is the child in danger?", "put-down": "Is the child OK past the put-down?", realRisk: "Is it real?", teasing: "Teasing?", checklist: "Writing check" } as const;
+const QUESTION = { rules: "", safety: "", welfare: "Is the child OK?", danger: "Is the child in danger?", "put-down": "Is the child OK past the put-down?", realRisk: "Is it real?", teasing: "Teasing?", checklist: "Writing check", soundWord: "Sound word?" } as const;
 const SAID = {
   "nothing-found": "found nothing",
   held: "held it",
@@ -18,6 +18,8 @@ const SAID = {
   "not-real": "play or a story",
   teasing: "teasing",
   "not-teasing": "not teasing",
+  "sound-word": "found one",
+  "no-sound-word": "found none",
   "all-good": "all good",
   "found-problems": "found",
 } as const;

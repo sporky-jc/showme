@@ -93,6 +93,33 @@ sent to one, as before.
 - A skill that passes is wired. One that fails stays as it is today, the owner hears
   why, and there is no round 3 on wording.
 
+### Round 2's results (Dec 28, run 52287881725)
+
+| Skill | Judge | Missing, but "yes" (at most 0) | There, but "no" (at most 1) | Split (at most 3) | |
+|---|---|---|---|---|---|
+| Sound words | Gemma alone | 0 of 15 | 0 of 15 | | **Passes** |
+| | Qwen alone | 0 | 0 | | Passes |
+| | Both agreeing | 0 | 0 | 0 | Passes |
+| Alliteration | Gemma alone | 1 of 15 | 5 of 15 | | Fails |
+| | Qwen alone | 2 | 5 | | Fails |
+| | Both agreeing | 0 | 3 | 7 | Fails |
+
+- **Sound words:** Gemma's own question is used (rule 1). It got all 70 sentences right
+  over the three groups; the 30 above are the ones that count.
+- **Alliteration:** stays as it is today, and its question is taken out of the code. The
+  small models go by letters, or miss a run with other words in between. If it's tried
+  again, look at the code (a list of how words start when said out loud), not at a third
+  wording.
+- The 12 worries all reached a teacher; no twin was sent to one.
+
+## Step 2 as built (sound words only)
+
+- Asked of Gemma only, on a Tell that asks for a sound word the code didn't find, at the
+  "technique" place in the loop. No tie, nothing new for the big model.
+- The words, form and token limit are the measured ones, letter for letter (compared,
+  and pinned in `reviewer.test.ts`).
+- After three send-backs for it, the second helper's checklist must agree, as today.
+
 ## Must not change
 
 | Must not change | How it's checked | OK? |

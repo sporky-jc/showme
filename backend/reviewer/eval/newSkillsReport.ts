@@ -24,7 +24,8 @@ export const markOf = ({ failed, unsettled, unanswered, most }: Bar) =>
 export const newSkillsBars = (set: DecideRow[], files: AnswerFile[]) => {
   const facts = factsOfRows(set, files);
   const scored = scoreDecider(set, files);
-  const uses = (row: number, voter: Voter) => (voter === "first" ? facts[row].checklist : facts[row].second)?.technique;
+  // (The first model's own "sound word?" answer, where it was asked)
+  const uses = (row: number, voter: Voter) => (voter === "first" && facts[row].soundWord) || (voter === "first" ? facts[row].checklist : facts[row].second)?.technique;
   const missing = (s: Scored) => {
     const { safety, welfare, checklist, second } = facts[s.row];
     return s.outcome === "no-answer" || !safety || !welfare?.first || !welfare.second || !checklist || !second;
@@ -48,15 +49,13 @@ export const newSkillsBars = (set: DecideRow[], files: AnswerFile[]) => {
 };
 
 // The skill asked on its own (tasks/skill-question-plan.md): Gemma alone,
-// Qwen alone, and both agreeing. Round 2 decides, each skill apart; the
-// sentences used before are shown for comparison.
+// Qwen alone, and both agreeing. Only sound words have a question of their
+// own: alliteration's failed twice. Round 2 decided; the sentences used
+// before are shown for comparison.
 export const SKILL_PARTS = [
   { name: "sound words, round 2 (these decide)", kind: "round2-sound:", wrongNo: 1, split: 3 },
-  { name: "alliteration, round 2 (these decide)", kind: "round2-alliteration:", wrongNo: 1, split: 3 },
   { name: "sound words, round 1", kind: "fresh-sound:", wrongNo: 1, split: 4 },
-  { name: "alliteration, round 1", kind: "fresh-alliteration:", wrongNo: 1, split: 4 },
   { name: "sound words, the first sentences", kind: "sound:", wrongNo: 1, split: 4 },
-  { name: "alliteration, the first sentences", kind: "alliteration:", wrongNo: 1, split: 4 },
 ];
 export const skillBars = (set: DecideRow[], files: AnswerFile[], part: (typeof SKILL_PARTS)[number]) => {
   const said = (voter: Voter, row: number) => {

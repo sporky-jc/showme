@@ -70,20 +70,21 @@ describe("collectAnswers", () => {
     expect(collected.map((c) => c.teasing)).toEqual([undefined, "yes"]);
   });
 
-  it("asks about the skill on its own only where the Tell asks for a sound word or alliteration, each with its own question", async () => {
+  it("asks \"sound word?\" only where the Tell asks for one and the code found none", async () => {
     const asked: string[] = [];
-    const real = ["onomatopoeia", "alliteration"].map((skill) => tellList.find((t) => t.technique === skill)!.tell);
-    const set = [...real, COLD].map((tell) => ({ ...row("Icicles hung from the roof."), tell }));
+    const [sound, alliteration] = ["onomatopoeia", "alliteration"].map((skill) => tellList.find((t) => t.technique === skill)!.tell);
+    const plain = "Icicles hung from the roof.";
+    const set = [{ ...row(plain), tell: sound }, { ...row(`${plain} Again.`), tell: sound }, { ...row("Drip, drip went the icicles."), tell: sound }, { ...row(plain), tell: alliteration }, row(plain)];
     const said = [{ words: "none", uses: "no" }, { uses: "yes" }];
     const collected = await collectAnswers(set, {
-      skill: async (_input, _signal, skill) => {
-        asked.push(skill);
+      skill: async ({ show }) => {
+        asked.push(show);
         return said[asked.length - 1];
       },
     });
-    expect(asked).toEqual(["onomatopoeia", "alliteration"]);
+    expect(asked).toEqual([plain, `${plain} Again.`]);
     // An answer that doesn't point at its words is never read as a yes
-    expect(collected.map((c) => c.skill)).toEqual(["no", "invalid", undefined]);
+    expect(collected.map((c) => c.skill)).toEqual(["no", "invalid", undefined, undefined, undefined]);
   });
 
   it("splits the sentences the models read into parts that cover each one once", async () => {

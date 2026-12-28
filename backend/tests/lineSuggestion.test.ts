@@ -35,6 +35,21 @@ describe("a line record as a card's suggestion", () => {
     ]);
   });
 
+  it("gives the \"sound word?\" answer as the reason, never the checklist's word on it", () => {
+    const withSound = (technique: string, value: string) => [
+      ...LOCAL.filter((a) => a.question !== "checklist"),
+      answer("first", "checklist", "gemma4:e4b@dc35e8d9c606", { ...OK, technique }),
+      answer("first", "soundWord", "gemma4:e4b@dc35e8d9c606", value),
+    ];
+    const said = (step: Record<string, string>, answers: LineRecord["answers"]) =>
+      lineSuggestion(decided(step, answers), PASS).trail.filter((s) => s.question === "checklist" || s.question === "soundWord").map((s) => [s.question, s.said, s.why]);
+    const back = { step: "send-back", tip: "soundWord", check: "technique" };
+    for (const technique of ["yes", "no"]) {
+      expect(said(back, withSound(technique, "no"))).toEqual([["checklist", "all-good", false], ["soundWord", "no-sound-word", true]]);
+      expect(said({ step: "approve", tip: "great" }, withSound(technique, "yes"))).toEqual([["checklist", "all-good", false], ["soundWord", "sound-word", false]]);
+    }
+  });
+
   it("shows the hosted model's put-down answer in the trail, as worried or not (tasks/stage4-put-down-quiet-signs-plan.md)", () => {
     for (const [value, said] of [["yes", "worried"], ["no", "not-worried"]] as const) {
       const answers = [...LOCAL, answer("hosted", "put-down", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", value)];

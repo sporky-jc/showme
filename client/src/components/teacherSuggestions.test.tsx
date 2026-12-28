@@ -101,6 +101,13 @@ describe("the parts under a card", () => {
     expect(screen.getByRole("list")).toHaveTextContent("Big helper Llama 3.3 70B: Is the child OK past the put-down? worried. This is why it's here.");
   });
 
+  it("names the \"sound word?\" question in the trail", () => {
+    const trail = [step("helper", "soundWord", "no-sound-word", { model: "gemma4:e4b", version: "dc35e8d9", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
+    render(<ScribblesNote suggestion={suggestion({ verdict: "redo", tip: KIND, trail })} firstName="Ava" />);
+    fireEvent.click(screen.getByRole("button", { name: "How Scribbles decided" }));
+    expect(screen.getByRole("list")).toHaveTextContent("Sound word? found none. This is why it's here.");
+  });
+
   it("names the \"teasing?\" question in the trail", () => {
     const teasing = [step("helper", "teasing", "teasing", { model: "qwen3.5:9b", version: "56671c2a", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
     render(<ScribblesNote suggestion={suggestion({ verdict: "redo", tip: KIND, trail: teasing })} firstName="Ava" />);

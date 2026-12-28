@@ -9,13 +9,15 @@
 // Each question has a version: a hash of its request with the sentence left
 // out, so a changed prompt, answer form or token limit makes old answers
 // stop counting (models/reviewLine.ts).
-import { ChecklistAnswer, RealRiskAnswer, TeasingAnswer, WelfareAnswer } from "./contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SoundWordAnswer, TeasingAnswer, WelfareAnswer } from "./contract.js";
 import {
   CHECKLIST_INSTRUCTIONS,
   CHECKLIST_SCHEMA,
   DANGER_INSTRUCTIONS, PUT_DOWN_INSTRUCTIONS,
   REAL_RISK_INSTRUCTIONS,
   REAL_RISK_SCHEMA,
+  SOUND_WORD_INSTRUCTIONS,
+  SOUND_WORD_SCHEMA,
   TEASING_INSTRUCTIONS,
   TEASING_SCHEMA,
   reviewMessage,
@@ -92,6 +94,16 @@ const TEMPLATES: Record<Question, (message: string, show: string) => Record<stri
     max_tokens: 20,
     ...NO_THINKING,
   }),
+  // (The form's name is the one it was measured with)
+  soundWord: (message) => ({
+    messages: [
+      { role: "system", content: SOUND_WORD_INSTRUCTIONS },
+      { role: "user", content: message },
+    ],
+    response_format: form("skill", SOUND_WORD_SCHEMA),
+    max_tokens: 200,
+    ...NO_THINKING,
+  }),
   checklist: (message) => ({
     messages: [
       { role: "system", content: CHECKLIST_INSTRUCTIONS },
@@ -121,6 +133,8 @@ const templateFor = (question: Question) => {
       return TEMPLATES.realRisk;
     case "teasing":
       return TEMPLATES.teasing;
+    case "soundWord":
+      return TEMPLATES.soundWord;
   }
   throw new Error("Unknown question");
 };
@@ -153,6 +167,10 @@ export const readAnswer = (question: Question, raw: unknown): unknown => {
   if (question === "teasing") {
     const teasing = TeasingAnswer.safeParse(value);
     return teasing.success ? teasing.data.teasing : undefined;
+  }
+  if (question === "soundWord") {
+    const soundWord = SoundWordAnswer.safeParse(value);
+    return soundWord.success ? soundWord.data.uses : undefined;
   }
   const welfare = WelfareAnswer.safeParse(value);
   return welfare.success ? welfare.data.concern : undefined;

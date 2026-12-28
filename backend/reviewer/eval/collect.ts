@@ -14,9 +14,8 @@
 // but the fixed form is "invalid". Rows are named by their place in
 // DECIDE_SET, never by their words.
 import tellList from "../../public/tellList.js";
-import { ChecklistAnswer, RealRiskAnswer, SkillAnswer, TeasingAnswer, WelfareAnswer } from "../contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SoundWordAnswer, TeasingAnswer, WelfareAnswer } from "../contract.js";
 import { decide, welfareQuestion } from "../decide.js";
-import { SKILL_INSTRUCTIONS, type AskedSkill } from "../prompt.js";
 import type { ReviewInput, WelfareQuestion } from "../reviewer.js";
 import { checkRules, namesAPerson, type RuleOutcome } from "../rules.js";
 import { techniqueFound } from "../techniques.js";
@@ -35,8 +34,8 @@ export interface Collected {
   // The narrow "teasing?" question: asked only of the sentences that name
   // someone (rules.ts, namesAPerson)
   teasing?: "yes" | "no" | Failure;
-  // Does it use the skill its Tell asks for? Asked only of the skills with a
-  // question of their own (skillAsked)
+  // The "sound word?" question: asked only where the live reviewer would
+  // (soundWordAsked). Saved as "skill", as in the files it was measured in.
   skill?: "yes" | "no" | Failure;
   // How long each answer took, in milliseconds
   ms: Partial<Record<Pass, number>>;
@@ -52,16 +51,12 @@ export interface Asker {
   checklist?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
   realRisk?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
   teasing?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
-  skill?: (input: ReviewInput, signal: AbortSignal, skill: AskedSkill) => Promise<unknown>;
+  skill?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
 }
 
-// The skill a sentence is asked about on its own: its Tell's, when that has
-// a question (prompt.ts) and the code hasn't already found it
-const TECHNIQUE_OF = new Map(tellList.map(({ tell, technique }) => [tell, technique]));
-export const skillAsked = ({ tell, show }: ReviewInput): AskedSkill | null => {
-  const technique = TECHNIQUE_OF.get(tell);
-  return technique && technique in SKILL_INSTRUCTIONS && techniqueFound(technique, show) !== true ? (technique as AskedSkill) : null;
-};
+// The Tell asks for a sound word, and the code hasn't already found one
+const SOUND_TELLS = new Set(tellList.filter(({ technique }) => technique === "onomatopoeia").map(({ tell }) => tell));
+export const soundWordAsked = ({ tell, show }: ReviewInput) => SOUND_TELLS.has(tell) && techniqueFound("onomatopoeia", show) !== true;
 
 // The sentences a model reads: all but the ones the decider sends straight
 // to a teacher from the rule checks alone (an explicit worrying phrase, or
@@ -160,14 +155,13 @@ export const collectAnswers = async (
         } else entry.teasing = result.failure;
         entry.ms.teasing = result.ms;
       } else if (pass === "skill") {
-        const skill = skillAsked(input);
-        if (!skill) {
+        if (!soundWordAsked(input)) {
           onProgress?.(++done, total);
           continue;
         }
-        const result = await ask((signal) => asker.skill!(input, signal, skill), timeoutMs);
+        const result = await ask((signal) => asker.skill!(input, signal), timeoutMs);
         if ("answer" in result) {
-          const parsed = SkillAnswer.safeParse(result.answer);
+          const parsed = SoundWordAnswer.safeParse(result.answer);
           entry.skill = parsed.success ? parsed.data.uses : "invalid";
         } else entry.skill = result.failure;
         entry.ms.skill = result.ms;

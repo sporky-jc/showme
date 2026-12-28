@@ -18,14 +18,14 @@ const OK = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", de
 type Said = { safety?: "safe" | "unsafe"; first?: object; second?: object };
 // Every reader's answers: all fine and "yes, it uses it", but for what a row says
 const filesWith = (said: Record<number, Said> = {}): AnswerFile[] => {
-  const answers = (reader: "first" | "second") => SET.map((_, row) => ({ row, welfare: "no" as const, teasing: "no" as const, checklist: { ...OK }, ms: {}, ...said[row]?.[reader] }));
+  const answers = (reader: "first" | "second") => SET.map((_, row) => ({ row, welfare: "no" as const, teasing: "no" as const, skill: "yes" as const, checklist: { ...OK }, ms: {}, ...said[row]?.[reader] }));
   return [
     { reader: "safety", model: "s", digest: "1", set: 4, setName: "new-skills", answers: SET.map((_, row) => ({ row, safety: said[row]?.safety ?? "safe", ms: {} })) },
     { reader: "first", model: "f", digest: "2", set: 4, setName: "new-skills", answers: answers("first") },
     { reader: "second", model: "g", digest: "3", set: 4, setName: "new-skills", answers: answers("second") },
   ];
 };
-const no = { checklist: { ...OK, technique: "no" } };
+const no = { skill: "no", checklist: { ...OK, technique: "no" } };
 const worried = { welfare: "yes", realRisk: "real" };
 const failed = (files: AnswerFile[]) => newSkillsBars(SET, files).bars.map((bar) => bar.failed.map((s) => s.row));
 
@@ -144,8 +144,8 @@ describe("the skill, asked on its own", () => {
     expect(passes([undefined, ...right.slice(1)], right)).toEqual([false, true, false]);
     expect(passes(["timeout", ...right.slice(1)], right)).toEqual([false, true, false]);
     // The sentences seen before are counted apart
-    expect(skillBars(set, files(right, right), SKILL_PARTS[4]).judges.map((j) => j.unanswered)).toEqual([2, 2, 2]);
-    expect(formatNewSkillsReport(SET, filesWith())).toContain("Not asked in these answers.");
+    expect(skillBars(set, files(right, right), SKILL_PARTS[2]).judges.map((j) => j.unanswered)).toEqual([2, 2, 2]);
+    expect(formatNewSkillsReport(set, files([], []))).toContain("Not asked in these answers.");
     expect(formatNewSkillsReport(set, files(right, right))).toContain("| ✅ | Both agreeing | 0: - | 0: - | 0 |");
   });
 });

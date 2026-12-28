@@ -15,9 +15,8 @@ import {
   DANGER_INSTRUCTIONS,
   REAL_RISK_INSTRUCTIONS,
   REAL_RISK_SCHEMA,
-  SKILL_INSTRUCTIONS,
-  SKILL_SCHEMA,
-  type AskedSkill,
+  SOUND_WORD_INSTRUCTIONS,
+  SOUND_WORD_SCHEMA,
   TEASING_INSTRUCTIONS,
   TEASING_SCHEMA,
   REVIEW_INSTRUCTIONS,
@@ -137,11 +136,11 @@ export const localTeasing = (settings: LocalSettings) => ({
   check: ask(settings, "teasing", TEASING_INSTRUCTIONS, TEASING_SCHEMA, 20),
 });
 
-// Does it use the one skill its Tell asks for (prompt.ts)? Raw answer,
-// checked by the caller (contract.ts: SkillAnswer).
-export const localSkill = (settings: LocalSettings, skill: AskedSkill) => ({
-  name: `local-skill-${skill}:${settings.model}`,
-  check: ask(settings, "skill", SKILL_INSTRUCTIONS[skill], SKILL_SCHEMA, 200),
+// The "sound word?" question (prompt.ts). Raw answer, checked by the caller
+// (contract.ts: SoundWordAnswer).
+export const localSoundWord = (settings: LocalSettings) => ({
+  name: `local-sound-word:${settings.model}`,
+  check: ask(settings, "skill", SOUND_WORD_INSTRUCTIONS, SOUND_WORD_SCHEMA, 200),
 });
 
 export const localChecklist = (settings: LocalSettings) => ({
