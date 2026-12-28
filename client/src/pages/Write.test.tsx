@@ -1036,6 +1036,14 @@ describe("Write", () => {
       expect(tellShown()).toHaveTextContent("Tell 3");
     });
 
+    it("offers a new Tell to a student who had written them all", async () => {
+      const view = renderWrite({ tellCount: 12, mine: shows(12) });
+      expect(await screen.findByText(/You showed every sentence!/)).toBeInTheDocument();
+      land(view);
+      expect(await box()).toHaveValue("");
+      expect(tellShown()).toHaveTextContent("Snow fell.");
+    });
+
     it("keeps an open refresher as it is", async () => {
       const view = renderWrite({ student: { ...ada, seenRefreshers: [] } });
       expect(await screen.findByRole("dialog", { name: "What’s a sense?" })).toBeInTheDocument();
