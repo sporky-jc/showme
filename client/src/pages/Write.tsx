@@ -13,14 +13,13 @@ import type { SignInWhy } from "../api/interceptors";
 import { useOpenLogin } from "../components/loginPopup";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { dayPicture } from "../dayPictures";
-import { dayOf, nextDay } from "../days";
-import { askOf, classicId, tellById, withoutAsk } from "../tells";
+import { askOf, nextTell, tellById, withoutAsk } from "../tells";
 import RefresherButton from "../components/RefresherButton";
 import { standing } from "../components/standing";
 import { SENSE_KEYS, SENSE_NAMES, SENSE_TIPS, repeatedTellWord, senseWords } from "../senses";
 import { useFeature } from "../features";
 import { cheerFor, coachFor, staysCalm } from "./writeCoach";
-import type { OwnSentence } from "../api/types";
+import type { OwnSentence, TellSentence } from "../api/types";
 import type { MAX_CHARACTERS } from "../../../backend/reviewer/contract";
 
 // The five senses in order, each with the questions Scribbles asks (see
@@ -148,12 +147,13 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // The words that couldn't be sent: he doesn't cheer until they change
   const [unsent, setUnsent] = useState<string | null>(null);
   const [sent, setSent] = useState<{ sentence: Sent; again: boolean } | null>(null);
-  // The day a new sentence was sent for, held from the first press on. When
-  // the server says that day was already sent, the list loads again, and
-  // without this the page would move on to the next Tell with this day's
-  // words still in the box. Never let go: every later press is for this day
-  // too, and leaving the page starts fresh.
-  const [heldDay, setHeldDay] = useState<number | null>(null);
+  // The Tell a new sentence is for, held from the moment the page first
+  // shows it. Either list can load again while the student is here (the Tells
+  // as the site opens, theirs when the server says this Tell was already
+  // sent), and without this the page could move on to another Tell with this
+  // one's words still in the box. Never let go: every later press is for this
+  // Tell too, and leaving the page starts fresh.
+  const [heldTell, setHeldTell] = useState<TellSentence | null>(null);
   // A kid whose hour ran out, where the site couldn't start a new session by
   // itself: they type their secret words here, and the save goes through
   // (`known`: this device knows them). See api/interceptors.ts.
@@ -295,13 +295,14 @@ function WriteSentence({ id }: { id: string | undefined }) {
   }
 
   // Which sentence this is: the one being edited, with the Tell stored with
-  // it, or the next new day's (see days.ts), with that day's Tell. A
-  // sentence whose title isn't a day has no number.
+  // it, or a new one for the next Tell (see tells.ts).
   const editing = (id && userSentences.find((sentence) => sentence._id === id)) || null;
-  const day = editing ? dayOf(editing.title) : (heldDay ?? nextDay(userSentences, tellSentences.length));
-  // Its Tell in the list, by id: the edited sentence's title, or the next
-  // day's on the Classic path (see tells.ts)
-  const tellEntry = tellById(tellSentences, editing ? editing.title : day === undefined ? undefined : classicId(day));
+  // Its number, as on My sentences: its place among the student's own
+  const number = editing ? userSentences.indexOf(editing) + 1 : undefined;
+  // Its Tell in the list: the one the edited sentence's title names, or the
+  // next one
+  const tellEntry = editing ? tellById(tellSentences, editing.title) : (heldTell ?? nextTell(userSentences, tellSentences));
+  if (!id && tellEntry && !heldTell) setHeldTell(tellEntry);
   // The Tell's words as stored with the sentence (or the list's, for a new
   // one), and as shown: without the "(Use a Simile)" ask, which the badge says
   const storedTell = editing ? editing.tell : tellEntry?.tell;
@@ -408,7 +409,6 @@ function WriteSentence({ id }: { id: string | undefined }) {
     if (!editing && !tellEntry) return;
     setSaving(true);
     setProblem(null);
-    if (!editing) setHeldDay(day ?? null);
     // The server sets the rest itself: the day's Tell (from the same list),
     // and an edit goes back to waiting to be checked, with a new date
     // A save says which student it is from: the server refuses it if
@@ -522,7 +522,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
               {picture && <img className="paper-write__thumb" {...picture} alt="" width={84} height={84} />}
               <h1 className="paper-write__tell">
                 <span className="paper-status paper-status--retry">
-                  {editing ? (day ? `Sentence ${day} · Tell` : "Sentence · Tell") : "Your next Tell"}
+                  {editing ? `Sentence ${number} · Tell` : "Your next Tell"}
                 </span>
                 <span className="paper-write__sentence">{tell}</span>
               </h1>

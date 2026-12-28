@@ -8,8 +8,8 @@ import type { AppDispatch, RootState } from "../reducers/types";
 // What a signed-in student's pages (Today, Write, My sentences) need before
 // they can draw: the student's own sentences, fresh from the server, and the
 // Tell sentences (the app asks for those when it opens; ask again if they
-// still aren't here). A sentence's day is its place in the student's list,
-// so a page that drew without both would show the wrong day.
+// still aren't here). The next Tell is worked out from
+// both, so a page that drew without them would show the wrong one.
 //
 // Nothing is asked for while nobody is signed in. `retry` asks again after a
 // failure.
@@ -20,7 +20,7 @@ export function useStudentData() {
   // Who the data is for. An answer only counts for the student and the
   // request it was for: after a login runs out and someone signs in again on
   // the same page, the page waits for the new list instead of drawing from
-  // the emptied one (which would call today "day 1").
+  // the emptied one (which would offer the first Tell again).
   const who = Object.keys(user).length === 0 ? null : String(user.id ?? "signed in");
   const [attempt, setAttempt] = useState(0);
   const asked = who === null ? null : `${who}/${attempt}`;

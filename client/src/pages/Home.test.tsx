@@ -21,7 +21,7 @@ describe("Home page", () => {
   it("shows a signed-in student their Today page", async () => {
     renderWithApp(<Home />, {
       state: { user: { firstName: "Ada", isAdmin: false } },
-      respond: (config) => (config.url === "/MyPage" ? { status: 200, data: [] } : 200),
+      respond: (config) => (config.url === "/MyPage" || config.url === "/" ? { status: 200, data: [] } : 200),
     });
 
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Hi Ada!");

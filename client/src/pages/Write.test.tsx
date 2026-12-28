@@ -8,6 +8,7 @@ import type { InternalAxiosRequestConfig } from "axios";
 import { renderWithApp } from "../test/testUtils";
 import { API } from "../api";
 import { setupInterceptors } from "../api/interceptors";
+import { tabDraftKey } from "../drafts";
 import type { Outcome } from "../test/testUtils";
 import type { Sentence, Technique, TellSentence } from "../api/types";
 
@@ -923,12 +924,12 @@ describe("Write", () => {
     );
   });
 
-  it("gives an older sentence whose title isn't a day no number", async () => {
-    const [first] = shows(1);
-    renderWrite({ route: "/Write/s1", mine: [{ ...first, title: "The room was messy." }] });
+  it("numbers a sentence by its place among the student's own, whatever its title", async () => {
+    const [first, second] = shows(2);
+    renderWrite({ route: "/Write/s2", mine: [first, { ...second, title: "The room was messy." }] });
 
     await box();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Sentence · TellTell 1$/);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Sentence 2 · TellTell 2$/);
   });
 
   it("when the server refuses it for another reason, doesn't blame the internet", async () => {
@@ -981,19 +982,19 @@ describe("Write", () => {
     expect(document.querySelector(".paper-write__sent-show")!.textContent).toBe("Brr, my fingers froze.");
   });
 
-  // The day comes from the titles, not how many there are: with a gap, the
-  // count would offer (and send) a day already written
-  it("offers and saves the day after the latest written, past a gap", async () => {
+  // Not how many there are: with a gap, the count would offer (and send) a
+  // Tell already written
+  it("offers and saves the first Tell not written yet, back in a gap", async () => {
     const user = userEvent.setup();
     const [day1, , day3] = shows(3);
     const { saves } = renderWrite({ mine: [day1, day3] });
 
     await user.type(await box(), "Brr");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Your next TellTell 4");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Your next TellTell 2");
     await user.click(sendButton());
 
     await screen.findByRole("heading", { name: "Scribbles is checking!" });
-    expect(JSON.parse(saves()[0].data).title).toBe("day4");
+    expect(JSON.parse(saves()[0].data).title).toBe("day2");
   });
 
   it("doesn't skip a day for two sentences on one day", async () => {
@@ -1004,12 +1005,52 @@ describe("Write", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Your next TellTell 3");
   });
 
-  it("when the last day is written, even after gaps, says every sentence is done", async () => {
-    const [day1] = shows(1);
-    renderWrite({ tellCount: 35, mine: [day1, { ...day1, _id: "s35", title: "day35" }] });
+  // The site opens on the Tell list this browser saved, and a fresh one can
+  // land later, with other Tells first (App.tsx)
+  describe("when a new list of Tells lands while the student is here", () => {
+    const newList = (): TellSentence[] => [{ ...tells(1)[0], id: "t-snow", tell: "Snow fell.", technique: "simile" }, ...tells(12)];
+    const land = (view: ReturnType<typeof renderWrite>) =>
+      act(() => view.store.dispatch({ type: "FETCH_TELL", payload: newList() }));
+    const tellShown = () => screen.getByRole("heading", { level: 1 });
 
-    expect(await screen.findByText(/You showed every sentence!/)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    it("keeps the Tell and the words being typed, and sends them for it", async () => {
+      const user = userEvent.setup();
+      const view = renderWrite();
+      await user.type(await box(), "Half a ");
+      land(view);
+      expect(tellShown()).toHaveTextContent("Tell 3");
+      await user.type(await box(), "thought");
+      expect(await box()).toHaveValue("Half a thought");
+      await user.click(sendButton());
+
+      await screen.findByRole("heading", { name: "Scribbles is checking!" });
+      expect(JSON.parse(view.saves()[0].data).title).toBe("day3");
+    });
+
+    it("keeps words left from before in the box, with no key pressed", async () => {
+      window.sessionStorage.setItem(tabDraftKey(ada.id, "day3"), "Left from before");
+      const view = renderWrite();
+      expect(await box()).toHaveValue("Left from before");
+      land(view);
+      expect(await box()).toHaveValue("Left from before");
+      expect(tellShown()).toHaveTextContent("Tell 3");
+    });
+
+    it("offers a new Tell to a student who had written them all", async () => {
+      const view = renderWrite({ tellCount: 12, mine: shows(12) });
+      expect(await screen.findByText(/You showed every sentence!/)).toBeInTheDocument();
+      land(view);
+      expect(await box()).toHaveValue("");
+      expect(tellShown()).toHaveTextContent("Snow fell.");
+    });
+
+    it("keeps an open refresher as it is", async () => {
+      const view = renderWrite({ student: { ...ada, seenRefreshers: [] } });
+      expect(await screen.findByRole("dialog", { name: "What’s a sense?" })).toBeInTheDocument();
+      land(view);
+      expect(screen.getByRole("dialog", { name: "What’s a sense?" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "What’s a simile?" })).not.toBeInTheDocument();
+    });
   });
 
   it("when every day is done, says so instead of offering a box", async () => {
@@ -1076,12 +1117,12 @@ describe("Write", () => {
     });
 
     // Not the Tell at its place in the list: with gaps they differ
-    it("shows the sentence's own day and its stored Tell", async () => {
+    it("shows the sentence's own number and its stored Tell", async () => {
       const [first] = shows(1);
       renderWrite({ route: "/Write/s1", mine: [{ ...first, title: "day5", tell: "Stored Tell" }] });
 
       await box();
-      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sentence 5 · TellStored Tell");
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sentence 1 · TellStored Tell");
     });
 
     it("saving sends the change, then says Scribbles is checking", async () => {

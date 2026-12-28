@@ -1,0 +1,8 @@
+[
+  {"part": 1, "about": "showing", "q": "Which one shows instead of tells?", "choices": ["The soup was much too hot to eat.", "Steam from the soup fogged my glasses.", "I ate a big bowl of soup for lunch today."], "answer": 1},
+  {"part": 1, "about": "senses", "q": "Which word names a sound?", "line": "The snake hissed under the orange blanket.", "choices": ["orange", "blanket", "hissed"], "answer": 2},
+  {"part": 1, "about": "simile", "q": "Which one is a simile?", "choices": ["The kitten was as soft as a cloud.", "The kitten was tiny, gray and very sleepy.", "The kitten chased a long piece of string."], "answer": 0},
+  {"part": 2, "about": "hyperbole", "q": "Which one is hyperbole?", "choices": ["My shoes are old, gray and full of holes.", "My shoes got wet in the rain again today.", "My shoes are older than the dinosaurs."], "answer": 2},
+  {"part": 2, "about": "personification", "q": "Which one is personification?", "choices": ["The hungry mailbox swallowed my letter.", "The mailbox was old, green and a bit rusty.", "I put three letters in the mailbox today."], "answer": 0},
+  {"part": 2, "about": "alliteration", "q": "Which one uses alliteration?", "choices": ["Penny left for school early today.", "Penny packed purple pencils.", "Penny has a new red backpack."], "answer": 1}
+]
