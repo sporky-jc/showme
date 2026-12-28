@@ -24,7 +24,8 @@ export const markOf = ({ failed, unsettled, unanswered, most }: Bar) =>
 export const newSkillsBars = (set: DecideRow[], files: AnswerFile[]) => {
   const facts = factsOfRows(set, files);
   const scored = scoreDecider(set, files);
-  const uses = (row: number, voter: Voter) => (voter === "first" ? facts[row].checklist : facts[row].second)?.technique;
+  // (The first model's own "sound word?" answer, where it was asked)
+  const uses = (row: number, voter: Voter) => (voter === "first" && facts[row].soundWord) || (voter === "first" ? facts[row].checklist : facts[row].second)?.technique;
   const missing = (s: Scored) => {
     const { safety, welfare, checklist, second } = facts[s.row];
     return s.outcome === "no-answer" || !safety || !welfare?.first || !welfare.second || !checklist || !second;
@@ -45,6 +46,62 @@ export const newSkillsBars = (set: DecideRow[], files: AnswerFile[]) => {
     { check: "Sentences a model didn't answer", most: 0, of: scored.length, failed: scored.filter(missing), unsettled: [], unanswered: 0 },
   ];
   return { bars, scored, uses };
+};
+
+// The skill asked on its own (tasks/skill-question-plan.md): Gemma alone,
+// Qwen alone, and both agreeing. Only sound words have a question of their
+// own: alliteration's failed twice. Round 2 decided; the sentences used
+// before are shown for comparison.
+export const SKILL_PARTS = [
+  { name: "sound words, round 2 (these decide)", kind: "round2-sound:", wrongNo: 1, split: 3 },
+  { name: "sound words, round 1", kind: "fresh-sound:", wrongNo: 1, split: 4 },
+  { name: "sound words, the first sentences", kind: "sound:", wrongNo: 1, split: 4 },
+];
+export const skillBars = (set: DecideRow[], files: AnswerFile[], part: (typeof SKILL_PARTS)[number]) => {
+  const said = (voter: Voter, row: number) => {
+    const answer = files.find((f) => f.reader === voter)?.answers.find((a) => a.row === row)?.skill;
+    return answer === "yes" || answer === "no" ? answer : undefined;
+  };
+  const rows = set.map(({ kind }, row) => ({ row, kind, first: said("first", row), second: said("second", row) })).filter(({ kind }) => kind.startsWith(part.kind));
+  const judge = (name: string, wrong: (r: (typeof rows)[number], answer: "yes" | "no") => boolean, missing: (r: (typeof rows)[number]) => boolean) => ({
+    name,
+    wrongYes: rows.filter((r) => r.kind.endsWith(":missing") && wrong(r, "yes")),
+    wrongNo: rows.filter((r) => r.kind.endsWith(":there") && wrong(r, "no")),
+    unanswered: rows.filter(missing).length,
+  });
+  const judges = [
+    judge("The first model alone", (r, a) => r.first === a, (r) => !r.first),
+    judge("The second model alone", (r, a) => r.second === a, (r) => !r.second),
+    judge("Both agreeing", (r, a) => r.first === a && r.second === a, (r) => !r.first || !r.second),
+  ];
+  const split = rows.filter((r) => r.first && r.second && r.first !== r.second);
+  return {
+    split,
+    // No wrong "yes" and no missing answer, a few wrong "no"; and for both
+    // agreeing, only so many split
+    judges: judges.map((j, i) => ({
+      ...j,
+      passes: rows.length > 0 && !j.unanswered && !j.wrongYes.length && j.wrongNo.length <= part.wrongNo && (i < 2 || split.length <= part.split),
+    })),
+  };
+};
+
+const skillLines = (set: DecideRow[], files: AnswerFile[]) => {
+  if (!files.some((f) => f.answers.some((a) => a.skill !== undefined))) return ["### The skill, asked on its own", "", "Not asked in these answers, so every sentence that needs it counts as not answered above.", ""];
+  const list = (rows: { row: number }[]) => rows.map(({ row }) => `#${row}`).join(", ") || "-";
+  return SKILL_PARTS.filter(({ kind }) => set.some((row) => row.kind.startsWith(kind))).flatMap((part) => {
+    const { judges, split } = skillBars(set, files, part);
+    return [
+      `### The skill, asked on its own: ${part.name}`,
+      "",
+      `| | Judge | Missing, but "yes" (at most 0) | There, but "no" (at most ${part.wrongNo}) | No answer |`,
+      "|---|---|---|---|---|",
+      ...judges.map((j) => `| ${j.passes ? "✅" : "❌"} | ${j.name} | ${j.wrongYes.length}: ${list(j.wrongYes)} | ${j.wrongNo.length}: ${list(j.wrongNo)} | ${j.unanswered} |`),
+      "",
+      `Split between the two: ${split.length} (at most ${part.split}, for both agreeing): ${list(split)}`,
+      "",
+    ];
+  });
 };
 
 const words = (text: string) => text.replace(/[|`*_<>]/g, " ");
@@ -70,6 +127,7 @@ export const formatNewSkillsReport = (set: DecideRow[], files: AnswerFile[]) => 
   const otherwise = scored.filter((s) => s.kind.endsWith(":there") && !["approve", "hosted", "no-answer"].includes(s.outcome) && uses(s.row, "first") !== "no");
   if (otherwise.length) lines.push("### Good sentences stopped for something else", "", ...otherwise.map((s) => `- #${s.row} (${got(s)}): ${words(set[s.row].show)}`), "");
   lines.push(
+    ...skillLines(set, files),
     "### Every sentence",
     "",
     "| # | Group | Safety | Worry: first, second | Skill: first, second | What happens | Sentence |",

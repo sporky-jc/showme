@@ -197,6 +197,14 @@ describe("here are answers", () => {
     expect((await ReviewLine.findById(line._id))?.answers.map((a) => [a.question, a.answer])).toEqual([["teasing", "yes"]]);
   });
 
+  it("reads the \"sound word?\" reply strictly too: no answer without its words", async () => {
+    const { line } = await waiting();
+    const soundWord = (raw: string) => welfare(line, { question: "soundWord", questionVersion: questionVersion("soundWord"), raw });
+    const res = await asWorker("/worker/answers", { answers: [soundWord('{"uses":"yes"}'), soundWord('{"words":"buzz","uses":"maybe"}'), soundWord('{"words":"buzz","uses":"yes"}')] });
+    expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "saved"]);
+    expect((await ReviewLine.findById(line._id))?.answers.map((a) => [a.question, a.answer])).toEqual([["soundWord", "yes"]]);
+  });
+
   it("saves the answer itself, not the raw reply", async () => {
     const { line } = await waiting();
     await asWorker("/worker/answers", { answers: [welfare(line, { raw: '{"concern":"yes"}' })] });

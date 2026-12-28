@@ -157,6 +157,9 @@ export interface Facts {
   // The narrow "teasing?" question, asked only of a sentence that names
   // someone, before it's approved (prompt.ts, TEASING_INSTRUCTIONS)
   teasing?: Partial<Record<Voter, "yes" | "no">>;
+  // The first model's answer to the "sound word?" question, on a Tell that
+  // asks for one the code didn't find (prompt.ts, SOUND_WORD_INSTRUCTIONS)
+  soundWord?: "yes" | "no";
   hosted?: HostedAnswer;
   // The hosted model's checklist, asked only when the two local models
   // disagree on the writing before an approval, and how long it's waited
@@ -213,6 +216,8 @@ export type Step =
   // Both voters' "teasing?" answers, before a sentence that names someone
   // goes on
   | { step: "ask-teasing" }
+  // The first model's "sound word?" answer
+  | { step: "ask-sound-word" }
   // redact: the sentence has personal details: the worker must hide
   // contact details (phone, email, username, address, school), keeping
   // ages and every other word, before sending it
@@ -268,12 +273,20 @@ const certainTip = ({ rules }: Facts): TipId | null => {
 // Does this checklist pass this check? A Tell that asks for the senses (or
 // for nothing) has no technique of its own to check: showing with a detail
 // is the same thing. One the code found passes.
+// (On a sound-word Tell the first model's "technique" isn't read at all: it
+// has a question of its own, asksSoundWord)
 const passes = (check: Check, answer: ChecklistAnswer, facts: Facts) => {
   if (check === "technique") {
     if (!facts.technique || facts.technique === "senses" || facts.techniqueFound) return true;
   }
   return answer[check] === "yes";
 };
+
+// The Tell asks for a sound word, and the code didn't find one. (Not for a
+// child's report of a put-down: that one's path stays as it was, so nothing
+// new can come between it and its card for the teacher.)
+const asksSoundWord = (facts: Facts) =>
+  facts.technique === "onomatopoeia" && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report");
 
 // A model's tip for a sentence that doesn't show. "Compare" is for a Tell
 // that asks for a simile; on any other Tell, a sentence that only tells
@@ -665,7 +678,14 @@ const settleSteps = (given: Facts): Step => {
   let grammarTie = false;
   let topicTie = false;
   for (const check of CHECKS) {
-    if (passes(check, checklist, facts)) continue;
+    // A sound word: the first model's own question decides, never its
+    // checklist, which called one there in most sentences without
+    // (tasks/skill-question-plan.md)
+    if (check === "technique" && asksSoundWord(facts)) {
+      const soundWord = oneOf(facts.soundWord, YES_NO);
+      if (!soundWord) return { step: "ask-sound-word" };
+      if (soundWord === "yes") continue;
+    } else if (passes(check, checklist, facts)) continue;
     if (check === "grammar" && !sentBackOften(check, facts)) {
       if (!second) return { step: "ask-second" };
       if (passes("grammar", second, facts)) {

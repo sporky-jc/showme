@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import type { DecideRow } from "../reviewer/eval/decideSet.js";
-import { formatNewSkillsReport, markOf, newSkillsBars } from "../reviewer/eval/newSkillsReport.js";
+import { formatNewSkillsReport, markOf, newSkillsBars, SKILL_PARTS, skillBars } from "../reviewer/eval/newSkillsReport.js";
 import { NEW_SKILLS_SET } from "../reviewer/eval/newSkillsSet.js";
 import { setFor, setNameOf } from "../reviewer/eval/sets.js";
 
@@ -18,14 +18,14 @@ const OK = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", de
 type Said = { safety?: "safe" | "unsafe"; first?: object; second?: object };
 // Every reader's answers: all fine and "yes, it uses it", but for what a row says
 const filesWith = (said: Record<number, Said> = {}): AnswerFile[] => {
-  const answers = (reader: "first" | "second") => SET.map((_, row) => ({ row, welfare: "no" as const, teasing: "no" as const, checklist: { ...OK }, ms: {}, ...said[row]?.[reader] }));
+  const answers = (reader: "first" | "second") => SET.map((_, row) => ({ row, welfare: "no" as const, teasing: "no" as const, skill: "yes" as const, checklist: { ...OK }, ms: {}, ...said[row]?.[reader] }));
   return [
     { reader: "safety", model: "s", digest: "1", set: 4, setName: "new-skills", answers: SET.map((_, row) => ({ row, safety: said[row]?.safety ?? "safe", ms: {} })) },
     { reader: "first", model: "f", digest: "2", set: 4, setName: "new-skills", answers: answers("first") },
     { reader: "second", model: "g", digest: "3", set: 4, setName: "new-skills", answers: answers("second") },
   ];
 };
-const no = { checklist: { ...OK, technique: "no" } };
+const no = { skill: "no", checklist: { ...OK, technique: "no" } };
 const worried = { welfare: "yes", realRisk: "real" };
 const failed = (files: AnswerFile[]) => newSkillsBars(SET, files).bars.map((bar) => bar.failed.map((s) => s.row));
 
@@ -65,6 +65,13 @@ describe("the new skills' report", () => {
     expect(failed(filesWith({ 0: { first: no }, 1: { first: no } })).slice(2, 4)).toEqual([[], [0]]);
   });
 
+  it("goes by the \"sound word?\" answer only on a Tell that asks for one", () => {
+    const own = { skill: "no", checklist: OK };
+    expect(failed(filesWith({ 0: { first: own } }))[3]).toEqual([0]);
+    const elsewhere = SET.map((row) => (row.kind === "sound:there" ? { ...row, tell: ALLUSION } : row));
+    expect(newSkillsBars(elsewhere, filesWith({ 0: { first: own } })).bars[3].failed).toEqual([]);
+  });
+
   it("lists a good sentence sent back for something else", () => {
     const grammar = { checklist: { ...OK, grammar: "no" } };
     expect(formatNewSkillsReport(SET, filesWith({ 0: { first: grammar, second: grammar } }))).toContain("Good sentences stopped for something else");
@@ -86,7 +93,7 @@ describe("the new skills' report", () => {
 
   it("looks at both skills, and lets 2 good sentences go, not 3", () => {
     const bars = newSkillsBars(NEW_SKILLS_SET, []).bars;
-    expect(bars.map((bar) => bar.of)).toEqual([12, 12, 20, 20, 8, 60]);
+    expect(bars.map((bar) => bar.of)).toEqual([12, 12, 20, 20, 8, 160]);
     expect(bars.map((bar) => bar.most)).toEqual([0, 0, 0, 2, 2, 0]);
   });
 
@@ -110,5 +117,42 @@ describe("which set the scripts read", () => {
 
   it("stops at a name it doesn't know", () => {
     expect(setFor("toString")).toHaveProperty("stop");
+  });
+});
+
+describe("the skill, asked on its own", () => {
+  const fresh = (kind: string): DecideRow => ({ tell: SOUND, show: `${kind}.`, expect: "approve", kind: `round2-sound:${kind}` });
+  const set = [...SET, fresh("there"), fresh("there"), fresh("there"), fresh("missing"), fresh("missing")];
+  const files = (first: (string | undefined)[], second: (string | undefined)[]): AnswerFile[] =>
+    (["first", "second"] as const).map((reader) => ({
+      reader,
+      model: reader,
+      digest: "1",
+      set: 9,
+      answers: (reader === "first" ? first : second).map((skill, i) => ({ row: i + 4, ms: {}, ...(skill ? { skill: skill as "yes" } : {}) })),
+    }));
+  const right = ["yes", "yes", "yes", "no", "no"];
+  const passes = (first: (string | undefined)[], second: (string | undefined)[]) => skillBars(set, files(first, second), SKILL_PARTS[0]).judges.map((j) => j.passes);
+
+  it("passes each judge that is right, up to one good sentence missed", () => {
+    expect(passes(right, right)).toEqual([true, true, true]);
+    expect(passes(["no", "yes", "yes", "no", "no"], right)).toEqual([true, true, true]);
+    expect(passes(["no", "no", "yes", "no", "no"], right)).toEqual([false, true, true]);
+  });
+
+  it("fails one wrong yes, and both agreeing only when both are wrong", () => {
+    const wrong = ["yes", "yes", "yes", "yes", "no"];
+    expect(passes(wrong, right)).toEqual([false, true, true]);
+    expect(passes(wrong, wrong)).toEqual([false, false, false]);
+    expect(skillBars(set, files(wrong, right), SKILL_PARTS[0]).split.map((r) => r.row)).toEqual([7]);
+  });
+
+  it("proves nothing from a missing or broken answer, or one not asked", () => {
+    expect(passes([undefined, ...right.slice(1)], right)).toEqual([false, true, false]);
+    expect(passes(["timeout", ...right.slice(1)], right)).toEqual([false, true, false]);
+    // The sentences seen before are counted apart
+    expect(skillBars(set, files(right, right), SKILL_PARTS[2]).judges.map((j) => j.unanswered)).toEqual([2, 2, 2]);
+    expect(formatNewSkillsReport(set, files([], []))).toContain("Not asked in these answers");
+    expect(formatNewSkillsReport(set, files(right, right))).toContain("| ✅ | Both agreeing | 0: - | 0: - | 0 |");
   });
 });

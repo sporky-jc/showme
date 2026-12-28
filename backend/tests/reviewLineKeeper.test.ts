@@ -24,7 +24,7 @@ const sentenceSaying = async (show = GOOD, more = {}) => {
 const lineOf = async (sentence: { _id: Types.ObjectId }) => (await ReviewLine.findOne({ sentence: sentence._id, state: { $ne: "replaced" } }).lean())!;
 
 // A local model's answer to one question, as the worker posts it
-const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing", value: unknown, model: string = MODELS[reader]) => {
+const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord", value: unknown, model: string = MODELS[reader]) => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader, question, model, questionVersion: questionVersion(question), answer: value });
 };
@@ -279,6 +279,23 @@ describe("stepping a version", () => {
     await answer(sentence, "first", "teasing", "no");
     await answer(sentence, "second", "teasing", "yes");
     expect(await stepLine(_id)).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+  });
+
+  it("asks the first model \"sound word?\" on a Tell that wants one, and goes by it, not the checklist", async () => {
+    const sentence = await sentenceSaying("Water fell from the faucet all night.", { tell: "The faucet was leaking. (Use Onomatopoeia)" });
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "no");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    expect(await stepLine(_id)).toEqual({ step: "ask-sound-word" });
+    expect((await lineOf(sentence)).needs).toEqual([{ reader: "first", question: "soundWord" }]);
+    // The second model's answer isn't the one it waits for
+    await answer(sentence, "second", "soundWord", "yes");
+    expect(await stepLine(_id)).toEqual({ step: "ask-sound-word" });
+    await answer(sentence, "first", "soundWord", "no");
+    expect(await stepLine(_id)).toEqual({ step: "send-back", tip: "soundWord", check: "technique" });
   });
 
   it("takes a version out of line when the student edits it, or a teacher decides it meanwhile", async () => {

@@ -15,6 +15,8 @@ import {
   DANGER_INSTRUCTIONS,
   REAL_RISK_INSTRUCTIONS,
   REAL_RISK_SCHEMA,
+  SOUND_WORD_INSTRUCTIONS,
+  SOUND_WORD_SCHEMA,
   TEASING_INSTRUCTIONS,
   TEASING_SCHEMA,
   REVIEW_INSTRUCTIONS,
@@ -132,6 +134,13 @@ export const localRealRisk = (settings: LocalSettings) => ({
 export const localTeasing = (settings: LocalSettings) => ({
   name: `local-teasing:${settings.model}`,
   check: ask(settings, "teasing", TEASING_INSTRUCTIONS, TEASING_SCHEMA, 20),
+});
+
+// The "sound word?" question (prompt.ts). Raw answer, checked by the caller
+// (contract.ts: SoundWordAnswer).
+export const localSoundWord = (settings: LocalSettings) => ({
+  name: `local-sound-word:${settings.model}`,
+  check: ask(settings, "skill", SOUND_WORD_INSTRUCTIONS, SOUND_WORD_SCHEMA, 200),
 });
 
 export const localChecklist = (settings: LocalSettings) => ({

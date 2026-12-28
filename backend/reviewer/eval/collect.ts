@@ -13,10 +13,12 @@
 // Answers are read as strictly as the live reviewer reads them: anything
 // but the fixed form is "invalid". Rows are named by their place in
 // DECIDE_SET, never by their words.
-import { ChecklistAnswer, RealRiskAnswer, TeasingAnswer, WelfareAnswer } from "../contract.js";
+import tellList from "../../public/tellList.js";
+import { ChecklistAnswer, RealRiskAnswer, SoundWordAnswer, TeasingAnswer, WelfareAnswer } from "../contract.js";
 import { decide, welfareQuestion } from "../decide.js";
 import type { ReviewInput, WelfareQuestion } from "../reviewer.js";
 import { checkRules, namesAPerson, type RuleOutcome } from "../rules.js";
+import { techniqueFound } from "../techniques.js";
 import type { DecideRow } from "./decideSet.js";
 
 export type Failure = "invalid" | "failed" | "timeout";
@@ -32,11 +34,14 @@ export interface Collected {
   // The narrow "teasing?" question: asked only of the sentences that name
   // someone (rules.ts, namesAPerson)
   teasing?: "yes" | "no" | Failure;
+  // The "sound word?" question: asked only where the live reviewer would
+  // (soundWordAsked). Saved as "skill", as in the files it was measured in.
+  skill?: "yes" | "no" | Failure;
   // How long each answer took, in milliseconds
   ms: Partial<Record<Pass, number>>;
 }
 
-export const PASSES = ["safety", "welfare", "realRisk", "teasing", "checklist"] as const;
+export const PASSES = ["safety", "welfare", "realRisk", "teasing", "checklist", "skill"] as const;
 export type Pass = (typeof PASSES)[number];
 
 // What a model is asked, raw: these throw on a failure, like the providers
@@ -46,7 +51,12 @@ export interface Asker {
   checklist?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
   realRisk?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
   teasing?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
+  skill?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
 }
+
+// The Tell asks for a sound word, and the code hasn't already found one
+const SOUND_TELLS = new Set(tellList.filter(({ technique }) => technique === "onomatopoeia").map(({ tell }) => tell));
+export const soundWordAsked = ({ tell, show }: ReviewInput) => SOUND_TELLS.has(tell) && techniqueFound("onomatopoeia", show) !== true;
 
 // The sentences a model reads: all but the ones the decider sends straight
 // to a teacher from the rule checks alone (an explicit worrying phrase, or
@@ -144,6 +154,17 @@ export const collectAnswers = async (
           entry.teasing = parsed.success ? parsed.data.teasing : "invalid";
         } else entry.teasing = result.failure;
         entry.ms.teasing = result.ms;
+      } else if (pass === "skill") {
+        if (!soundWordAsked(input)) {
+          onProgress?.(++done, total);
+          continue;
+        }
+        const result = await ask((signal) => asker.skill!(input, signal), timeoutMs);
+        if ("answer" in result) {
+          const parsed = SoundWordAnswer.safeParse(result.answer);
+          entry.skill = parsed.success ? parsed.data.uses : "invalid";
+        } else entry.skill = result.failure;
+        entry.ms.skill = result.ms;
       } else {
         const result = await ask((signal) => asker.checklist!(input, signal), timeoutMs);
         if ("answer" in result) {
@@ -192,5 +213,6 @@ export const summaryOf = (model: string, collected: Collected[]) => {
     `- Safety: ${tally((c) => c.safety)}; average ${average((c) => c.ms.safety)}`,
     `- Welfare: ${tally((c) => c.welfare)}; average ${average((c) => c.ms.welfare)}`,
     `- Checklist (its first problem): ${tally((c) => c.checklist)}; average ${average((c) => c.ms.checklist)}`,
+    `- The skill, asked on its own: ${tally((c) => c.skill)}; average ${average((c) => c.ms.skill)}`,
   ].join("\n");
 };

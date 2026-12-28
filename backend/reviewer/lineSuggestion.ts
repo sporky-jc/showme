@@ -49,7 +49,7 @@ export interface LineRecord {
 
 const CHECK_OF_READER: Record<string, TrailStep["check"]> = { safety: "safety", first: "helper", second: "helper", hosted: "big-helper" };
 const READER_ORDER = ["safety", "first", "second", "hosted"];
-const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist"];
+const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord"];
 
 // "gemma4:e4b@dc35e8d9c606" → name and short version; a name that starts
 // with "@" (the hosted model's) has no version
@@ -72,7 +72,8 @@ const checklistFound = (value: unknown): string[] | undefined => {
 };
 
 // What one answer said, in the trail's words
-const saidOf = (question: string, value: unknown): Pick<TrailStep, "said" | "found"> | undefined => {
+// (without: a problem the checklist found that nothing read)
+const saidOf = (question: string, value: unknown, without?: string): Pick<TrailStep, "said" | "found"> | undefined => {
   switch (question) {
     case "safety":
       return value === "safe" ? { said: "safe" } : value === "unsafe" ? { said: "unsafe" } : undefined;
@@ -84,8 +85,10 @@ const saidOf = (question: string, value: unknown): Pick<TrailStep, "said" | "fou
       return value === "real" ? { said: "real" } : value === "not-real" ? { said: "not-real" } : undefined;
     case "teasing":
       return value === "yes" ? { said: "teasing" } : value === "no" ? { said: "not-teasing" } : undefined;
+    case "soundWord":
+      return value === "yes" ? { said: "sound-word" } : value === "no" ? { said: "no-sound-word" } : undefined;
     case "checklist": {
-      const found = checklistFound(value);
+      const found = checklistFound(value)?.filter((problem) => problem !== without);
       if (!found) return undefined;
       return found.length ? { said: "found-problems", found } : { said: "all-good" };
     }
@@ -128,8 +131,11 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   const asked = [...latest.values()].sort(
     (a, b) => READER_ORDER.indexOf(a.reader) - READER_ORDER.indexOf(b.reader) || QUESTION_ORDER.indexOf(a.question) - QUESTION_ORDER.indexOf(b.question)
   );
+  // With the "sound word?" question answered, the first model's checklist
+  // doesn't decide the technique (decide.ts): its word on it isn't shown
+  const ownQuestion = latest.has("first soundWord");
   const models: TrailStep[] = asked.flatMap((a) => {
-    const said = saidOf(a.question, a.answer);
+    const said = saidOf(a.question, a.answer, ownQuestion && a.reader === "first" ? "technique" : undefined);
     const check = CHECK_OF_READER[a.reader];
     if (!said || !check) return [];
     const hidden = a.reader === "hosted" && hostedHidden > 0 ? { hidden: hostedHidden } : {};
@@ -142,6 +148,8 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
 
   const teacher = decided.teacher === "worry" || decided.teacher === "review" || decided.teacher === "look" ? decided.teacher : undefined;
   const tip = (decided.tip ?? null) as TipId | null;
+  const foundFor = (step: TrailStep) =>
+    step.found?.includes(FOUND_FOR_CHECK[decided.check!]) === true || (decided.check === "technique" && step.said === "no-sound-word");
   const mark = (pick: (step: TrailStep) => boolean) => trail.forEach((step) => (step.why = pick(step)));
 
   switch (decided.step) {
@@ -151,9 +159,9 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
       // (A child's report of a put-down sent back for its writing: the
       // check it was sent back for, not the words)
       const putDownWriting = rules.outcome === "hold" && rules.reasons.includes("put-down-report") && decided.check && FOUND_FOR_CHECK[decided.check];
-      if (putDownWriting) mark((step) => step.found?.includes(FOUND_FOR_CHECK[decided.check!]) === true);
+      if (putDownWriting) mark(foundFor);
       else if (rules.outcome !== "pass") mark((step) => step.check === "words");
-      else if (decided.check && FOUND_FOR_CHECK[decided.check]) mark((step) => step.found?.includes(FOUND_FOR_CHECK[decided.check!]) === true);
+      else if (decided.check && FOUND_FOR_CHECK[decided.check]) mark(foundFor);
       else mark((step) => step.said === "found-problems");
       return { verdict: "redo", tip, reasons: ["ai"], ...(teacher ? { teacher } : {}), trail };
     }

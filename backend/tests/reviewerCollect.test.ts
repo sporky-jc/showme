@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import tellList from "../public/tellList.js";
 import { collectAnswers, readByModels, summaryOf, type Asker, type Collected } from "../reviewer/eval/collect.js";
 import type { DecideRow } from "../reviewer/eval/decideSet.js";
 import { checkRules } from "../reviewer/rules.js";
@@ -67,6 +68,23 @@ describe("collectAnswers", () => {
     });
     expect(asked).toEqual(["Ben's nose glowed like a red light in the snow."]);
     expect(collected.map((c) => c.teasing)).toEqual([undefined, "yes"]);
+  });
+
+  it("asks \"sound word?\" only where the Tell asks for one and the code found none", async () => {
+    const asked: string[] = [];
+    const [sound, alliteration] = ["onomatopoeia", "alliteration"].map((skill) => tellList.find((t) => t.technique === skill)!.tell);
+    const plain = "Icicles hung from the roof.";
+    const set = [{ ...row(plain), tell: sound }, { ...row(`${plain} Again.`), tell: sound }, { ...row("Drip, drip went the icicles."), tell: sound }, { ...row(plain), tell: alliteration }, row(plain)];
+    const said = [{ words: "none", uses: "no" }, { uses: "yes" }];
+    const collected = await collectAnswers(set, {
+      skill: async ({ show }) => {
+        asked.push(show);
+        return said[asked.length - 1];
+      },
+    });
+    expect(asked).toEqual([plain, `${plain} Again.`]);
+    // An answer that leaves out its words is never read as a yes
+    expect(collected.map((c) => c.skill)).toEqual(["no", "invalid", undefined, undefined, undefined]);
   });
 
   it("splits the sentences the models read into parts that cover each one once", async () => {

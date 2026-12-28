@@ -133,6 +133,10 @@ export const TEASING = ["yes", "no"] as const;
 export const TeasingAnswer = z.object({ teasing: z.enum(TEASING) }).strict();
 export type WelfareAnswer = z.infer<typeof WelfareAnswer>;
 
+// The "sound word?" question (prompt.ts, SOUND_WORD_INSTRUCTIONS). The words
+// come first, so the model has to point at them before it answers.
+export const SoundWordAnswer = z.object({ words: z.string(), uses: z.enum(["yes", "no"]) }).strict();
+
 // The checklist's answer (prompt.ts, CHECKLIST_INSTRUCTIONS), exactly:
 // whether it's fine for other children to read ("unkind" when it's unkind
 // about someone, "unsure" for anything else that shouldn't go in front of
@@ -173,7 +177,7 @@ export interface Suggestion {
 // The review line's trail on the Teacher page (reviewer/lineSuggestion.ts):
 // which check read the sentence, what it was asked, and what it said
 export const TRAIL_CHECKS = ["words", "safety", "helper", "big-helper"] as const;
-export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist"] as const;
+export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord"] as const;
 export const TRAIL_SAID = [
   // The word check (our rules)
   "nothing-found",
@@ -191,6 +195,9 @@ export const TRAIL_SAID = [
   // "Teasing?"
   "teasing",
   "not-teasing",
+  // "Sound word?"
+  "sound-word",
+  "no-sound-word",
   // The writing checklist
   "all-good",
   "found-problems",

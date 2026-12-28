@@ -8,6 +8,8 @@ import { questionVersion } from "../reviewer/asks.js";
 
 // The two scripts, run for real, so one set's answers are never scored as
 // the other's. The model is a pretend one that always says "safe".
+// Loading both scripts takes over 5 seconds on a busy machine
+vi.setConfig({ testTimeout: 30_000 });
 const digest = "a".repeat(64);
 let dir: string;
 let server: Server;
@@ -54,8 +56,8 @@ describe("answers to the new skills' set", () => {
     vi.stubEnv("ANSWERS_FILE", file);
     await run("collect-answers", "new-skills");
     const saved = JSON.parse(readFileSync(file, "utf8"));
-    expect(saved).toMatchObject({ set: 60, setName: "new-skills", checklistVersion: questionVersion("checklist") });
-    expect(saved.answers).toHaveLength(60);
+    expect(saved).toMatchObject({ set: 160, setName: "new-skills", checklistVersion: questionVersion("checklist") });
+    expect(saved.answers).toHaveLength(160);
 
     await run("score-decider", "new-skills");
     expect(said.join("\n")).toContain("## The new skills");

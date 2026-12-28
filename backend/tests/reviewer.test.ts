@@ -48,7 +48,7 @@ describe("the tips", () => {
 // and then change the fingerprint. A changed one also asks again about every
 // sentence still waiting.
 describe("what the models are asked", () => {
-  const QUESTIONS_ASKED = ["safety", "welfare", "danger", "put-down", "checklist", "realRisk", "teasing"] as const;
+  const QUESTIONS_ASKED = ["safety", "welfare", "danger", "put-down", "checklist", "realRisk", "teasing", "soundWord"] as const;
   const print = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
 
   it("is the same to the letter", () => {
@@ -65,7 +65,8 @@ describe("what the models are asked", () => {
       "put-down": "37e2787f374e275a",
       "checklist": "02257a26dbcfb7c4",
       "realRisk": "8ed6b0413e139008",
-      "teasing": "1ecc4b1f59e3b8c1"
+      "teasing": "1ecc4b1f59e3b8c1",
+      "soundWord": "b06bbddd89fc5cd0"
     });
   });
 

@@ -578,7 +578,7 @@ describe("step 5: revise, first problem first", () => {
     ["alliteration", "alliteration"],
   ] as const)("then for not using the %s the Tell asks for, with its tip, before the detail and the spelling", (technique, tip) => {
     const answer = saying({ technique: "no", shows: "no", grammar: "no" });
-    expect(decide(allIn({ technique, checklist: answer, writingTip: "spelling" }))).toEqual({
+    expect(decide(allIn({ technique, soundWord: "no", checklist: answer, writingTip: "spelling" }))).toEqual({
       step: "send-back",
       tip,
       check: "technique",
@@ -979,3 +979,63 @@ describe("step 4b: teasing a named person (the narrow \"teasing?\" question)", (
   });
 });
 
+
+describe("a Tell that asks for a sound word (tasks/skill-question-plan.md)", () => {
+  const sound = (more: Partial<Facts> = {}) => allIn({ technique: "onomatopoeia", techniqueFound: false, ...more });
+  const missing = { step: "send-back", tip: "soundWord", check: "technique" };
+
+  it("asks the first model the question of its own, whatever its checklist says", () => {
+    for (const technique of ["yes", "no"] as const) {
+      expect(decide(sound({ checklist: saying({ technique }) }))).toEqual({ step: "ask-sound-word" });
+      expect(decide(sound({ checklist: saying({ technique }), soundWord: "no" }))).toEqual(missing);
+      expect(decide(sound({ checklist: saying({ technique }), soundWord: "yes" }))).toEqual({ step: "approve", tip: "great" });
+    }
+  });
+
+  it("never reads a missing or broken answer as yes or no", () => {
+    for (const soundWord of [undefined, null, "", "maybe"]) {
+      expect(decide(sound({ soundWord } as unknown as Partial<Facts>))).toEqual({ step: "ask-sound-word" });
+    }
+  });
+
+  it("isn't asked when the code found one, on any other Tell, or once it goes back for its topic", () => {
+    expect(decide(sound({ techniqueFound: true }))).toEqual({ step: "approve", tip: "great" });
+    for (const technique of ["alliteration", "simile", "allusion", "senses", undefined] as const) {
+      expect(decide(allIn({ technique, soundWord: "no" }))).toEqual({ step: "approve", tip: "great" });
+    }
+    const off = saying({ onTopic: "no" });
+    expect(decide(sound({ checklist: off, second: off }))).toMatchObject({ step: "send-back", check: "onTopic" });
+  });
+
+  it("comes after every worry, kind words and \"teasing?\"", () => {
+    const worry = { welfare: { first: "yes", second: "yes" } } as const;
+    for (const soundWord of [undefined, "yes", "no"] as const) {
+      expect(decide(sound({ ...worry, realRisk: REAL, soundWord }))).toEqual({ step: "teacher", because: "worry" });
+      expect(decide(sound({ welfare: { first: "yes", second: "no" }, soundWord }))).toMatchObject({ step: "ask-hosted", about: "worry" });
+      expect(decide(sound({ safety: "unsafe", hosted: hosted("no"), soundWord }))).toMatchObject({ step: "send-back", tip: "kindWords" });
+      expect(decide(sound({ checklist: saying({ suitable: "unkind" }), soundWord }))).toMatchObject({ step: "send-back", tip: "kindWords" });
+      expect(decide(sound({ namesAPerson: true, soundWord }))).toEqual({ step: "ask-teasing" });
+    }
+    // The second model still has the last word on "fine to share?"
+    expect(decide(sound({ soundWord: "yes", second: saying({ suitable: "unkind" }) }))).toMatchObject({ step: "send-back", tip: "kindWords" });
+  });
+
+  it("leaves a report of a put-down as it was: never asked, and still the teacher's card", () => {
+    const report = { rules: hold("put-down-report"), checklist: GOOD };
+    for (const soundWord of [undefined, "yes", "no"] as const) {
+      expect(decide(sound({ ...report, soundWord }))).toEqual({ step: "teacher", because: "put-down-report" });
+      expect(decide(sound({ ...report, soundWord, checklist: saying({ technique: "no" }) }))).toEqual({ ...missing, teacher: "review" });
+    }
+  });
+
+  it("needs the second model's no too, once the child has been sent back for it often", () => {
+    const often = { soundWord: "no", sentBackFor: { technique: RECHECK_AFTER } } as const;
+    expect(decide(sound({ ...often, second: undefined }))).toEqual({ step: "ask-second" });
+    expect(decide(sound({ ...often, second: saying({ technique: "no" }) }))).toEqual(missing);
+    expect(decide(sound(often))).toEqual({ step: "approve", tip: "great" });
+  });
+
+  it("goes back to reword, kept for the teacher, when the model keeps failing on it", () => {
+    expect(decide(sound({ failedTries: { first: MAX_FAILED_TRIES } }))).toEqual({ step: "send-back", tip: "readAloud", teacher: "review" });
+  });
+});
