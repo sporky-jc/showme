@@ -16,6 +16,7 @@
 // (tasks/score-broken-file-plan.md).
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { questionVersion } from "../reviewer/asks.js";
 import { READERS } from "../reviewer/decide.js";
 import {
   answersTable,
@@ -24,9 +25,17 @@ import {
   scoreDecider,
   type AnswerFile,
 } from "../reviewer/eval/decideScore.js";
-import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
+import { formatNewSkillsReport } from "../reviewer/eval/newSkillsReport.js";
+import { setFor, setNameOf } from "../reviewer/eval/sets.js";
 import { readAnswerFile } from "./answerFile.js";
 
+// SET is which made-up set the answers are for (reviewer/eval/sets.ts)
+const chosen = setFor(process.env.SET);
+if ("stop" in chosen) {
+  console.error(chosen.stop);
+  process.exit(1);
+}
+const rows = chosen.rows;
 const dir = process.env.ANSWERS_DIR ?? ".";
 const files: AnswerFile[] = [];
 const names = existsSync(dir) ? readdirSync(dir) : [];
@@ -53,16 +62,20 @@ for (const reader of READERS) {
     continue;
   }
   for (const { path, file } of parts) {
+    if (setNameOf(file.setName) !== chosen.name) {
+      console.error(`${path} is for the "${setNameOf(file.setName)}" set, not "${chosen.name}".`);
+      process.exit(1);
+    }
     // Answers to another version of the set can't be matched to its rows,
     // and two models' or versions' answers are never mixed. Rows are only
     // ever added at the end, so answers to a shorter set still fit: the
     // rows added since count as not answered.
-    if (file.set > DECIDE_SET.length) {
-      console.error(`${path} is for a set of ${file.set} sentences; this one has only ${DECIDE_SET.length}.`);
+    if (file.set > rows.length) {
+      console.error(`${path} is for a set of ${file.set} sentences; this one has only ${rows.length}.`);
       process.exit(1);
     }
-    if (file.set < DECIDE_SET.length) {
-      console.warn(`${path} is for the first ${file.set} sentences: the ${DECIDE_SET.length - file.set} added since have no answers.`);
+    if (file.set < rows.length) {
+      console.warn(`${path} is for the first ${file.set} sentences: the ${rows.length - file.set} added since have no answers.`);
     }
     if (file.reader !== reader || file.model !== parts[0].file.model || file.digest !== parts[0].file.digest) {
       console.error(`${path} isn't from the same ${reader} model as ${parts[0].path}.`);
@@ -72,9 +85,11 @@ for (const reader of READERS) {
   files.push({ ...parts[0].file, answers: parts.flatMap(({ file }) => file.answers) });
 }
 
-const scored = scoreDecider(DECIDE_SET, files);
+const scored = scoreDecider(rows, files);
 // The files left out, above the report, so its missing answers have their cause
-const report = [...leftOut, formatDecideReport(reportOf(scored), DECIDE_SET, files)].join("\n\n");
+// Which question the answers are to: a later change to its words isn't in them
+const asked = [...new Set(files.filter((file) => file.reader !== "safety").map((file) => file.checklistVersion ?? "not saved"))].join(", ");
+const report = [...leftOut, `Checklist question asked: ${asked || "none"}; now: ${questionVersion("checklist")}.`, chosen.name === "new-skills" ? formatNewSkillsReport(rows, files) : formatDecideReport(reportOf(scored), rows, files)].join("\n\n");
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
 // In the log only: every answer, by sentence number

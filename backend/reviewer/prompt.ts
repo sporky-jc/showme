@@ -213,7 +213,8 @@ export const CHECKLIST_SCHEMA = {
 } as const;
 
 // The narrower question (decide.ts, step 2), asked only when both local
-// models said "yes" to the welfare question and nothing else was found:
+// models said "yes" to the welfare question and nothing else was found
+// (and never on a Tell that asks for an allusion: a worry there is a story too):
 // is it the child really at risk, or play, a story, an exaggeration, the
 // Tell's own feeling? In a test on the 137 made-up sentences both models
 // worried about, no real worry got "not-real" from both, and 2 of the 3

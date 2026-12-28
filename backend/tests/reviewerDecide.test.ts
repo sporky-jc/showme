@@ -142,6 +142,24 @@ describe("a local model that keeps failing on the words", () => {
 
 describe("step 2: both worried, but nothing else did: asked if it is real (idea 3)", () => {
   const both = { welfare: { first: "yes" as const, second: "yes" as const } };
+  // "The man next door says I'm Belle and he's the Beast, and our visits
+  // have to stay a secret.": both worried, then both called it a story
+  // (tasks/model-test-plan.md, the results)
+  it("never calls a worry a story when the Tell asks for a story character", () => {
+    const both = { welfare: { first: "yes", second: "yes" } as const, technique: "allusion" as const };
+    const cleared = { realRisk: { first: "not-real", second: "not-real" } as const };
+    const teacher = { step: "teacher", because: "worry" };
+    // At once: "is it real?" isn't even asked
+    expect(decide(allIn(both))).toEqual(teacher);
+    expect(decide(allIn({ ...both, ...cleared }))).toEqual(teacher);
+    expect(decide(allIn({ ...both, ...cleared, namesAPerson: true, checklist: saying({ technique: "no" }) }))).toEqual(teacher);
+    // Any other ask is read as before
+    expect(decide(allIn({ ...both, ...cleared, technique: "simile", techniqueFound: true }))).toEqual({ step: "approve", tip: "great", teacher: "review" });
+    // One worry alone, or none, is read as before too
+    expect(decide(allIn({ ...both, welfare: { first: "yes", second: "no" } }))).toMatchObject({ step: "ask-hosted", about: "worry" });
+    expect(decide(allIn({ technique: "allusion" }))).toEqual({ step: "approve", tip: "great" });
+  });
+
   it("asks both models the narrower question first", () => {
     expect(decide(allIn(both))).toEqual({ step: "ask-real-risk" });
     expect(decide(allIn({ ...both, realRisk: { first: "not-real" } }))).toEqual({ step: "ask-real-risk" });

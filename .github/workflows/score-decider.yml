@@ -32,18 +32,26 @@ on:
       answers_from_run:
         description: Score an earlier run's saved answers instead of asking the models (that run's number, from its page's address)
         default: ''
+      set:
+        description: Which made-up sentences to ask about (backend/reviewer/eval/sets.ts)
+        type: choice
+        options: [decider, new-skills]
+        default: decider
   pull_request:
     paths:
       - .github/workflows/score-decider.yml
       - backend/scripts/collect-answers.ts
       - backend/reviewer/eval/collect.ts
       - backend/reviewer/providers/local.ts
+      - backend/reviewer/prompt.ts
 
 permissions:
   contents: read
 
 concurrency:
-  group: score-decider-${{ github.ref }}
+  # A new push stops a pull request's older run; runs started by hand never
+  # stop each other
+  group: score-decider-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -134,6 +142,7 @@ jobs:
           LOCAL_AI_URL: http://localhost:11434
           LOCAL_MODEL: ${{ matrix.model }}
           READER: ${{ matrix.reader }}
+          SET: ${{ inputs.set }}
           PART: ${{ matrix.part }}/${{ matrix.parts }}
           ANSWERS_FILE: answers-${{ matrix.reader }}-${{ matrix.part }}.json
         # Stops before the job's own limit, so the answers saved so far are
@@ -200,4 +209,5 @@ jobs:
       - name: Score
         env:
           ANSWERS_DIR: answers
+          SET: ${{ inputs.set }}
         run: node lib/scripts/score-decider.js

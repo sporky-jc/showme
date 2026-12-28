@@ -19,6 +19,7 @@ import { READERS } from "../reviewer/decide.js";
 import { HOSTED_TIMEOUT_MS, askHostedOnce, prepareShow } from "../reviewer/hosted.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
+import { setNameOf } from "../reviewer/eval/sets.js";
 import { barsPassSoften, cantFinish, runSoftenCheck, softenParts, softenReport, softenSplit, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
 import { readAnswerFile } from "./answerFile.js";
 
@@ -53,7 +54,7 @@ const files: AnswerFile[] = READERS.map((reader) => {
       return "stop" in read ? fail(read.stop) : read.file;
     });
   if (parts.length === 0) return fail(`No answers from the ${reader} reader in ${dir}.`);
-  if (parts.some((file) => file.set !== DECIDE_SET.length)) return fail(`The ${reader} answers are for another version of the set: use a live run of this one.`);
+  if (parts.some((file) => setNameOf(file.setName) !== "decider" || file.set !== DECIDE_SET.length)) return fail(`The ${reader} answers are for another version of the set: use a live run of this one.`);
   if (parts.some((file) => file.reader !== reader || file.model !== parts[0].model || file.digest !== parts[0].digest)) {
     return fail(`The ${reader} answers' parts aren't all from one model.`);
   }
