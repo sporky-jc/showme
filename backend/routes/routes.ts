@@ -42,6 +42,7 @@ import {
   renewFamilyCode,
   renewKidSecret,
   setKidPrivate,
+  setKidSet,
 } from "../controllers/classes.js";
 import { lookAtStartCode, makeStartCode, startHere, startWithCode } from "../controllers/startCode.js";
 import { classCodesOn, deviceKids, findFamily, forgetDevice, fromSite, kidLogin, kidOnly, ownSite, rememberDevice, tapName } from "../controllers/kidLogin.js";
@@ -195,6 +196,7 @@ router.post("/Family/kids/:id/secret", classesRateLimit, auth, grownUp, renewKid
 router.delete("/Family/kids/:id/devices", classesRateLimit, auth, grownUp, forgetKidDevices);
 router.post("/Family/kids/:id/name", classesRateLimit, auth, grownUp, renameKid);
 router.put("/Family/kids/:id/private", classesRateLimit, auth, grownUp, setKidPrivate);
+router.put("/Family/kids/:id/set", classesRateLimit, auth, grownUp, setKidSet);
 router.post("/Family/:id/code", classesRateLimit, auth, grownUp, renewFamilyCode);
 // Get a kid writing (controllers/startCode.ts): a start code for another
 // device, or the kid's session on this one in place of the grown-up's

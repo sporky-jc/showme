@@ -609,6 +609,7 @@ describe("a kid whose removal is under way", () => {
       await my("post", `/Family/kids/${otter.id}/secret`),
       await my("post", `/Family/kids/${otter.id}/name`),
       await my("put", `/Family/kids/${otter.id}/private`, { private: true }),
+      await my("put", `/Family/kids/${otter.id}/set`, { set: "advanced" }),
       await my("delete", `/Family/kids/${otter.id}/devices`),
     ]) {
       expect(res.status).toBe(409);

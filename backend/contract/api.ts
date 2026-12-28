@@ -658,6 +658,10 @@ export const MyKid = FamilyKid.extend({
   devices: z.number().int(),
   private: z.boolean(),
   canRename: z.boolean(),
+  // The set their next Tell is in, as their own page shows it: null when
+  // nobody has picked one and they have written nothing. Missing from a server
+  // from before sets.
+  set: z.enum(SETS).nullable().optional(),
   removeAt: z.iso.datetime().optional(),
 });
 export const Family = z.object({
@@ -715,6 +719,9 @@ export const KidLoginRefused = z.object({
 });
 // PUT /Family/kids/:id/private: "Keep this notebook private", on or off
 export const KidPrivateBody = z.object({ private: z.boolean() });
+// PUT /Family/kids/:id/set: the set a kid starts at. The newest choice wins,
+// the kid's own (PUT /Login/set) or their grown-up's.
+export const KidSetBody = z.object({ set: z.enum(SETS, { error: "Unknown set" }) });
 // GET and POST /Family/kids/:id/secret: one kid's secret words
 export const KidSecret = z.object({ secret: z.string() });
 

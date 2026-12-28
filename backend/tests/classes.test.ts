@@ -16,6 +16,7 @@ import {
   newPickedName,
   newSecret,
 } from "../utils/kidWords.js";
+import tellList from "../public/tellList.js";
 import { createAdmin, createSentence, createUser, fieldsOf, sessionCookie } from "./helpers.js";
 import { CLASSES_REQUESTS_PER_MINUTE } from "../middlewares/rateLimit.js";
 
@@ -166,7 +167,7 @@ describe("a grown-up's family", () => {
       {
         _id: String(old._id),
         code: "BCDFGH",
-        kids: [{ id: KID, name: "Calm Owl", devices: 0, private: false, canRename: true }],
+        kids: [{ id: KID, name: "Calm Owl", devices: 0, private: false, set: null, canRename: true }],
       },
     ]);
     const added = await as(owner).post(`/Family/${old._id}/kids`);
@@ -186,7 +187,7 @@ describe("adding a kid", () => {
     expect(res.status).toBe(201);
     expect(res.body.kids).toHaveLength(1);
     const [kid] = res.body.kids;
-    expect(fieldsOf(kid)).toEqual(["canRename", "devices", "id", "name", "private"]);
+    expect(fieldsOf(kid)).toEqual(["canRename", "devices", "id", "name", "private", "set"]);
     const [adjective, animal] = kid.name.split(" ");
     expect(ADJECTIVES).toContain(adjective);
     expect(ANIMALS).toContain(animal);
@@ -413,7 +414,7 @@ describe("My kids: what the page needs for each kid", () => {
   it("lists each kid with no devices, not private, and a name that can still change", async () => {
     const { family, kid } = await setUp();
 
-    expect(fieldsOf(kid)).toEqual(["canRename", "devices", "id", "name", "private"]);
+    expect(fieldsOf(kid)).toEqual(["canRename", "devices", "id", "name", "private", "set"]);
     expect(kid).toMatchObject({ devices: 0, private: false, canRename: true });
     expect(JSON.stringify(family)).not.toMatch(/secret|keyHash|example\.com/);
   });
@@ -458,6 +459,43 @@ describe("My kids: what the page needs for each kid", () => {
     for (const body of [{}, { private: "yes" }, { private: 1 }]) expect((await put(body)).status).toBe(400);
   });
 
+  it("sets where a kid starts, and says the set of their next Tell", async () => {
+    const { parent, kid } = await setUp();
+    const put = (body: object) => request(app).put(`/Family/kids/${kid.id}/set`).set("Cookie", sessionCookie(parent)).send(body);
+    const setNow = async () => (await familyOf(parent)).kids[0].set;
+
+    // Nobody has picked, and nothing is written
+    expect(await setNow()).toBeNull();
+    const res = await put({ set: "intermediate" });
+    expect(res.status).toBe(200);
+    expect(res.body.kids[0].set).toBe("intermediate");
+    expect((await Profile.findOne({ id: kid.id }).lean())!.startSet).toBe("intermediate");
+    for (const body of [{}, { set: "hard" }, { set: null }]) expect((await put(body)).status).toBe(400);
+    expect(await setNow()).toBe("intermediate");
+  });
+
+  it("works a kid's set out from what they wrote, each kid on their own", async () => {
+    const { parent, kid } = await setUp();
+    const sister = (await addKid(parent)).body.kids[1] as { id: string };
+    const { _id: author } = (await Profile.findOne({ id: kid.id }).lean())!;
+    const write = (from: number, to: number) =>
+      Promise.all(tellList.slice(from, to).map(({ id: title }) => createSentence({ _id: author, id: kid.id }, { title, show: "Only for the kid" })));
+    const sets = async () => (await familyOf(parent)).kids.map((k: { set: string | null }) => k.set);
+
+    // Written something, picked nothing: they started at Starter
+    await write(0, 1);
+    expect(await sets()).toEqual(["beginner", null]);
+    // Starter is all written: their next Tell is in Stretch
+    await write(1, 50);
+    expect(await sets()).toEqual(["intermediate", null]);
+    // Their grown-up picks the finished set: saved, and the answer says where they are
+    const res = await request(app).put(`/Family/kids/${kid.id}/set`).set("Cookie", sessionCookie(parent)).send({ set: "beginner" });
+    expect(res.body.kids[0].set).toBe("intermediate");
+    expect((await Profile.findOne({ id: sister.id }).lean())!.startSet).toBeUndefined();
+    // The words of what they wrote are never sent
+    expect(JSON.stringify(res.body)).not.toContain("Only for the kid");
+  });
+
   it("makes a new code: the old one is no family's, the kids and their words stay", async () => {
     const { parent, family, kid, secret } = await setUp();
 
@@ -481,11 +519,13 @@ describe("My kids: what the page needs for each kid", () => {
       const status = user === other ? 404 : 403;
       expect((await as(user).post(`/Family/kids/${kid.id}/name`)).status).toBe(status);
       expect((await request(app).put(`/Family/kids/${kid.id}/private`).set("Cookie", sessionCookie(user)).send({ private: true })).status).toBe(status);
+      expect((await request(app).put(`/Family/kids/${kid.id}/set`).set("Cookie", sessionCookie(user)).send({ set: "advanced" })).status).toBe(status);
       expect((await as(user).post(`/Family/${family._id}/code`)).status).toBe(status);
     }
     expect((await request(app).post(`/Family/${family._id}/code`)).status).toBe(401);
     const stored = await Profile.findOne({ id: kid.id }).lean();
     expect(stored).toMatchObject({ firstName: kid.name, keepPrivate: false });
+    expect(stored!.startSet).toBeUndefined();
     expect((await Class.findById(family._id).lean())!.code).toBe(family.code);
   });
 });

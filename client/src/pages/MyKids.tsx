@@ -4,6 +4,8 @@ import { createPortal, flushSync } from "react-dom";
 import { useSelector } from "react-redux";
 import { Link } from "react-router";
 import * as api from "../api";
+import KidSet from "../components/KidSet";
+import { setChanged } from "../components/kidSetWords";
 import type { Family, MyKid } from "../api/types";
 import type { RootState } from "../reducers/types";
 import { YES } from "../saidYes";
@@ -276,6 +278,26 @@ function KidCard({
         )}
         <p className="paper-kids__note">{devicesLine(kid)}</p>
       </div>
+
+      {/* (A server from before sets sends none) */}
+      {kid.set !== undefined && (
+        <KidSet
+          name={kid.name}
+          set={kid.set}
+          busy={busy}
+          onPick={async (set) => {
+            let now: MyKid["set"];
+            const saved = await changeFamily(
+              () => api.setKidSet(kid.id, set),
+              (family) => {
+                now = family.kids.find((k) => k.id === kid.id)?.set;
+                return setChanged(kid.name, set, now);
+              }
+            );
+            return saved && (now ?? null);
+          }}
+        />
+      )}
 
       <button
         ref={moreButton}

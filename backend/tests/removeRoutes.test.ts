@@ -86,7 +86,7 @@ describe("Remove a kid", () => {
     expect({ ...after, removeAt: undefined, updatedAt: undefined }).toEqual({ ...before, removeAt: undefined, updatedAt: undefined });
     expect(after.removingSince).toBeUndefined();
     expect(res.body.kids[0].removeAt).toBe(after.removeAt?.toISOString());
-    expect(fieldsOf(res.body.kids[0])).toEqual(["canRename", "devices", "id", "name", "private", "removeAt"]);
+    expect(fieldsOf(res.body.kids[0])).toEqual(["canRename", "devices", "id", "name", "private", "removeAt", "set"]);
     expect((await as(parent).get("/Family")).body[0].kids[0].removeAt).toBe(after.removeAt?.toISOString());
     expect((await Class.findById(family._id))?.kidCount).toBe(1);
   });
@@ -117,7 +117,7 @@ describe("Remove a kid", () => {
 
     expect(res.status).toBe(200);
     expect((await stored(kid)).removeAt).toBeUndefined();
-    expect(fieldsOf(res.body.kids[0])).toEqual(["canRename", "devices", "id", "name", "private"]);
+    expect(fieldsOf(res.body.kids[0])).toEqual(["canRename", "devices", "id", "name", "private", "set"]);
   });
 
   it("neither press changes a removal that has been taken up", async () => {

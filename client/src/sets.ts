@@ -7,6 +7,12 @@ export const SETS: Record<TellSet, { name: string; about: string }> = {
   intermediate: { name: "Stretch", about: "Hyperbole, personification and alliteration." },
   advanced: { name: "Leap", about: "Metaphors, allusions and hidden feelings." },
 };
+// The same sets as a grown-up reads them, so parent and kid use one word
+export const GROWN_UP: Record<TellSet, string> = {
+  beginner: "Beginner, grades 4 to 6",
+  intermediate: "Intermediate, grades 5 to 7",
+  advanced: "Advanced, grades 6 to 7",
+};
 export const SET_ORDER: readonly TellSet[] = ["beginner", "intermediate", "advanced"];
 
 // The Tells of one set, in the list's order
