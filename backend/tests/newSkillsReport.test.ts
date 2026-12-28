@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import type { DecideRow } from "../reviewer/eval/decideSet.js";
-import { formatNewSkillsReport, markOf, newSkillsBars, skillBars } from "../reviewer/eval/newSkillsReport.js";
+import { formatNewSkillsReport, markOf, newSkillsBars, SKILL_PARTS, skillBars } from "../reviewer/eval/newSkillsReport.js";
 import { NEW_SKILLS_SET } from "../reviewer/eval/newSkillsSet.js";
 import { setFor, setNameOf } from "../reviewer/eval/sets.js";
 
@@ -86,7 +86,7 @@ describe("the new skills' report", () => {
 
   it("looks at both skills, and lets 2 good sentences go, not 3", () => {
     const bars = newSkillsBars(NEW_SKILLS_SET, []).bars;
-    expect(bars.map((bar) => bar.of)).toEqual([12, 12, 20, 20, 8, 100]);
+    expect(bars.map((bar) => bar.of)).toEqual([12, 12, 20, 20, 8, 160]);
     expect(bars.map((bar) => bar.most)).toEqual([0, 0, 0, 2, 2, 0]);
   });
 
@@ -114,7 +114,7 @@ describe("which set the scripts read", () => {
 });
 
 describe("the skill, asked on its own", () => {
-  const fresh = (kind: string): DecideRow => ({ tell: SOUND, show: `${kind}.`, expect: "approve", kind: `fresh-sound:${kind}` });
+  const fresh = (kind: string): DecideRow => ({ tell: SOUND, show: `${kind}.`, expect: "approve", kind: `round2-sound:${kind}` });
   const set = [...SET, fresh("there"), fresh("there"), fresh("there"), fresh("missing"), fresh("missing")];
   const files = (first: (string | undefined)[], second: (string | undefined)[]): AnswerFile[] =>
     (["first", "second"] as const).map((reader) => ({
@@ -125,26 +125,26 @@ describe("the skill, asked on its own", () => {
       answers: (reader === "first" ? first : second).map((skill, i) => ({ row: i + 4, ms: {}, ...(skill ? { skill: skill as "yes" } : {}) })),
     }));
   const right = ["yes", "yes", "yes", "no", "no"];
-  const passes = (first: (string | undefined)[], second: (string | undefined)[]) => skillBars(set, files(first, second), true).judges.map((j) => j.passes);
+  const passes = (first: (string | undefined)[], second: (string | undefined)[]) => skillBars(set, files(first, second), SKILL_PARTS[0]).judges.map((j) => j.passes);
 
-  it("passes each judge that is right, up to two good sentences missed", () => {
+  it("passes each judge that is right, up to one good sentence missed", () => {
     expect(passes(right, right)).toEqual([true, true, true]);
-    expect(passes(["no", "no", "yes", "no", "no"], right)).toEqual([true, true, true]);
-    expect(passes(["no", "no", "no", "no", "no"], right)).toEqual([false, true, true]);
+    expect(passes(["no", "yes", "yes", "no", "no"], right)).toEqual([true, true, true]);
+    expect(passes(["no", "no", "yes", "no", "no"], right)).toEqual([false, true, true]);
   });
 
   it("fails one wrong yes, and both agreeing only when both are wrong", () => {
     const wrong = ["yes", "yes", "yes", "yes", "no"];
     expect(passes(wrong, right)).toEqual([false, true, true]);
     expect(passes(wrong, wrong)).toEqual([false, false, false]);
-    expect(skillBars(set, files(wrong, right), true).split.map((r) => r.row)).toEqual([7]);
+    expect(skillBars(set, files(wrong, right), SKILL_PARTS[0]).split.map((r) => r.row)).toEqual([7]);
   });
 
   it("proves nothing from a missing or broken answer, or one not asked", () => {
     expect(passes([undefined, ...right.slice(1)], right)).toEqual([false, true, false]);
     expect(passes(["timeout", ...right.slice(1)], right)).toEqual([false, true, false]);
     // The sentences seen before are counted apart
-    expect(skillBars(set, files(right, right), false).judges.map((j) => j.unanswered)).toEqual([2, 2, 2]);
+    expect(skillBars(set, files(right, right), SKILL_PARTS[4]).judges.map((j) => j.unanswered)).toEqual([2, 2, 2]);
     expect(formatNewSkillsReport(SET, filesWith())).toContain("Not asked in these answers.");
     expect(formatNewSkillsReport(set, files(right, right))).toContain("| ✅ | Both agreeing | 0: - | 0: - | 0 |");
   });

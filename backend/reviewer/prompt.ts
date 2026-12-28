@@ -300,16 +300,31 @@ Answer "no" when it only says there was a noise, or shows a noisy thing without 
 - "The glass fell and broke into tiny pieces."`),
   alliteration: skillQuestion(`does the Show sentence use alliteration?
 
-Alliteration is three or more words close together that start with the same sound. Go by the sound, not the letter: "kind", "Carl" and "cookies" start with the same sound; "city" and "cup" don't. Small words like "the", "and", "a" or "of" may sit in between, and don't count.
+Alliteration is three or more words close together that start with the same sound. Say each word out loud and listen to how it starts. Go by the sound, never by the letter, because one sound can be spelled in many ways:
+- "f" sound: fox, pharaoh, phantom
+- "k" sound: cave, king, queen, chord
+- "n" sound: nose, knot, gnome
+- "r" sound: river, wrestle
+- "s" sound: sun, cereal, circus, science
+- "sh" sound: ship, sure, chute
+- "h" sound: hat, whose
+- "j" sound: jam, gentle, gym
+
+One letter can also make different sounds: "cave" and "circus" don't match, nor do "sun" and "ship", or "gate" and "gentle".
+
+Small words like "the", "and", "a", "my" or "of" may sit in between, and don't count. The words don't have to be side by side, but they belong to the same part of the sentence.
 
 Answer "yes" when there are three or more:
 - "Five funny frogs flipped."
-- "Kind Carl kept the cookies."
+- "Kind Carl kept quiet."
+- "The knight nibbled a nut and gnashed his teeth."
 
 Answer "no" when there are only two, when they are far apart, or when only the letters match:
 - "The big bear slept under a tree."
-- "Rain fell on the quiet farm all afternoon."
-- "The circus clown chased a chicken."`),
+- "Rain fell on the quiet farm all afternoon, and a red bus rolled by."
+- "The circus clown chased a chicken."
+
+For "words", write each big word of the sentence with the sound it starts with, like "knight (n), nibbled (n), nut (n), gnashed (n), teeth (t)". Then look for three or more that match and are close together.`),
 } as const;
 export type AskedSkill = keyof typeof SKILL_INSTRUCTIONS;
 

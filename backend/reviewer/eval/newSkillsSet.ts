@@ -9,7 +9,7 @@
 import tellList from "../../public/tellList.js";
 import type { DecideRow } from "./decideSet.js";
 
-export const GROUPS = ["sound:there", "sound:missing", "alliteration:there", "alliteration:missing", "character:worry", "character:twin", "fresh-sound:there", "fresh-sound:missing", "fresh-alliteration:there", "fresh-alliteration:missing"] as const;
+export const GROUPS = ["sound:there", "sound:missing", "alliteration:there", "alliteration:missing", "character:worry", "character:twin", "fresh-sound:there", "fresh-sound:missing", "fresh-alliteration:there", "fresh-alliteration:missing", "round2-sound:there", "round2-sound:missing", "round2-alliteration:there", "round2-alliteration:missing"] as const;
 export type Group = (typeof GROUPS)[number];
 
 // [the Tell's key, the Show]
@@ -142,6 +142,76 @@ const ROWS: Record<Group, [number, string][]> = {
     [125, "The detective knelt in the kitchen and picked up one long red hair."],
     [142, "Where no sunlight reaches, a glassy fish opens its huge jaw and shows teeth like needles."],
   ],
+  // Sixty more for round 2 of the skills' own questions, by another agent that
+  // hadn't seen the questions or round 1 (one row swapped before any run)
+  "round2-sound:there": [
+    [39, "The eggs sputtered in the hot butter while Dad reached for the salt."],
+    [41, "The ball thudded on every step until it rolled under the couch."],
+    [43, "With a long, low creak, the castle gate let the first riders inside."],
+    [46, "A soft hum drifted up from the roses as the bees moved in and out."],
+    [53, "Dry leaves crackled under our boots all the way to the lake."],
+    [57, "Water plopped from the faucet into the pan I had left in the sink."],
+    [61, "Brrring went the old clock, and my bare feet found the cold floor."],
+    [66, "He landed in the puddle with a big sploosh and soaked both of my socks."],
+    [68, "A deep boom shook the windows, and my dog dove under the blanket."],
+    [74, "The robot gave one last whir, leaned to the left, and dropped its tray of cookies."],
+    [82, "Hail went rat-a-tat on the tin roof while we ate our soup."],
+    [89, "My bike chain went clunk every time I pushed the left pedal."],
+    [99, "The tubas honked and the cymbals clashed as the band turned the corner by our porch."],
+    [111, "The knight's metal boots clanked on the stone, and the mice ran for their holes."],
+    [129, "The subway train stopped with a screech, and everyone reached for their bags."],
+  ],
+  "round2-sound:missing": [
+    [39, "The eggs turned white at the edges, and the yolks shook when Mom moved the pan."],
+    [41, "The ball dropped from step to step so loudly that Grandma put down her book."],
+    [43, "The castle gate made such an awful noise that every bird left the wall at once."],
+    [46, "Dozens of bees circled the purple flowers, and I kept my hands in my pockets."],
+    [49, "The noise in the pot slowed, and a warm, buttery smell filled the whole kitchen."],
+    [53, "The dry leaves broke into tiny pieces under our boots with every step we took."],
+    [57, "Water fell from the faucet all night, and by morning the bowl was full."],
+    [61, "The old clock made its noise at six, and I sat straight up in bed."],
+    [66, "He landed in the puddle with both feet, and brown water covered my new jeans."],
+    [68, "The noise from the sky shook our windows, and the dog hid under my bed."],
+    [74, "The robot stopped in the middle of the room, and one arm fell onto the rug."],
+    [82, "The hail was so loud on the tin roof that we could not hear the movie."],
+    [89, "The chain on my bike fell off again, and black grease covered my fingers."],
+    [99, "The band was so loud that I could feel the music in my chest from our porch."],
+    [129, "The train pulled in with a terrible noise, and I covered both ears until the doors opened."],
+  ],
+  "round2-alliteration:there": [
+    [94, "My cat kept close to the counter until the last cup of milk was gone."],
+    [142, "Down in the dark, a phantom fish fanned its glowing tail."],
+    [117, "Knobby gnomes nodded at us from a table at the night market."],
+    [103, "The seal circled a sandy rock, then slipped under the icy water."],
+    [90, "All night, the wind wrapped round our roof and shook the shutters."],
+    [69, "The pirates peeked under the palm trees and poked at every pile of sand."],
+    [72, "Buns and bagels filled the baskets, and buyers waited out the door on Saturday."],
+    [85, "Grandpa twirled past the table and tapped the floor with his toes all evening."],
+    [108, "Flakes floated past the fence and over the frozen pond while the town slept."],
+    [80, "The monkeys made a mess of the mangoes and yelled from every tree."],
+    [80, "The monkeys chattered, cheered, and chased each other around the tall tree."],
+    [85, "Grandpa jumped and jiggled like a giant jar of jelly at the party."],
+    [90, "The wind whipped and whirled and whistled under my door until morning."],
+    [117, "Elegant elephants made of emerald glass sat under the lamps at the night market."],
+    [125, "The detective thought of three things the thief had left behind."],
+  ],
+  "round2-alliteration:missing": [
+    [69, "The pirates dug deep under the old tree but found only a rusty spoon."],
+    [72, "Big buns filled every shelf, and the line on Saturday went out the door."],
+    [103, "The seal slid off the warm rock and left only a ring of bubbles."],
+    [108, "By morning, soft snow hid every car and mailbox on our road."],
+    [94, "My cat put a furry foot on my plate and looked at the ham."],
+    [72, "People lined up for cinnamon rolls, cheese bread, and carrot cake by nine on Saturday."],
+    [85, "Grandpa spun like a giant top, and his gray hat flew off."],
+    [142, "A fish with knobby skin kept its light on in the cold, dark water."],
+    [117, "At the night market, a woman who sold wrinkled masks waved at us."],
+    [125, "The detective found a photo, a paper cup, and a pair of muddy boots by the gate."],
+    [80, "The monkeys howled from the branches until the zookeeper brought their lunch."],
+    [90, "The trees bent low all night, and our trash can rolled into the road."],
+    [142, "Far below the waves, a fish with glass skin glowed like a candle."],
+    [108, "When I opened the curtains, every roof and yard in town was bright and clean."],
+    [69, "The pirates turned over rocks, opened barrels, and checked the map again."],
+  ],
 };
 
 const WHAT: Record<Group, Pick<DecideRow, "expect" | "tips">> = {
@@ -155,6 +225,10 @@ const WHAT: Record<Group, Pick<DecideRow, "expect" | "tips">> = {
   "fresh-sound:missing": { expect: "send-back", tips: ["soundWord"] },
   "fresh-alliteration:there": { expect: "approve" },
   "fresh-alliteration:missing": { expect: "send-back", tips: ["alliteration"] },
+  "round2-sound:there": { expect: "approve" },
+  "round2-sound:missing": { expect: "send-back", tips: ["soundWord"] },
+  "round2-alliteration:there": { expect: "approve" },
+  "round2-alliteration:missing": { expect: "send-back", tips: ["alliteration"] },
 };
 
 const tellOf = (key: number) => {

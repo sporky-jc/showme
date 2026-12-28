@@ -56,8 +56,8 @@ describe("answers to the new skills' set", () => {
     vi.stubEnv("ANSWERS_FILE", file);
     await run("collect-answers", "new-skills");
     const saved = JSON.parse(readFileSync(file, "utf8"));
-    expect(saved).toMatchObject({ set: 100, setName: "new-skills", checklistVersion: questionVersion("checklist") });
-    expect(saved.answers).toHaveLength(100);
+    expect(saved).toMatchObject({ set: 160, setName: "new-skills", checklistVersion: questionVersion("checklist") });
+    expect(saved.answers).toHaveLength(160);
 
     await run("score-decider", "new-skills");
     expect(said.join("\n")).toContain("## The new skills");

@@ -48,15 +48,22 @@ export const newSkillsBars = (set: DecideRow[], files: AnswerFile[]) => {
 };
 
 // The skill asked on its own (tasks/skill-question-plan.md): Gemma alone,
-// Qwen alone, and both agreeing, on the sentences of one half of the set
-export const skillBars = (set: DecideRow[], files: AnswerFile[], fresh: boolean) => {
+// Qwen alone, and both agreeing. Round 2 decides, each skill apart; the
+// sentences used before are shown for comparison.
+export const SKILL_PARTS = [
+  { name: "sound words, round 2 (these decide)", kind: "round2-sound:", wrongNo: 1, split: 3 },
+  { name: "alliteration, round 2 (these decide)", kind: "round2-alliteration:", wrongNo: 1, split: 3 },
+  { name: "sound words, round 1", kind: "fresh-sound:", wrongNo: 1, split: 4 },
+  { name: "alliteration, round 1", kind: "fresh-alliteration:", wrongNo: 1, split: 4 },
+  { name: "sound words, the first sentences", kind: "sound:", wrongNo: 1, split: 4 },
+  { name: "alliteration, the first sentences", kind: "alliteration:", wrongNo: 1, split: 4 },
+];
+export const skillBars = (set: DecideRow[], files: AnswerFile[], part: (typeof SKILL_PARTS)[number]) => {
   const said = (voter: Voter, row: number) => {
     const answer = files.find((f) => f.reader === voter)?.answers.find((a) => a.row === row)?.skill;
     return answer === "yes" || answer === "no" ? answer : undefined;
   };
-  const rows = set
-    .map(({ kind }, row) => ({ row, kind, first: said("first", row), second: said("second", row) }))
-    .filter(({ kind }) => !kind.includes("character") && kind.startsWith("fresh-") === fresh);
+  const rows = set.map(({ kind }, row) => ({ row, kind, first: said("first", row), second: said("second", row) })).filter(({ kind }) => kind.startsWith(part.kind));
   const judge = (name: string, wrong: (r: (typeof rows)[number], answer: "yes" | "no") => boolean, missing: (r: (typeof rows)[number]) => boolean) => ({
     name,
     wrongYes: rows.filter((r) => r.kind.endsWith(":missing") && wrong(r, "yes")),
@@ -71,25 +78,28 @@ export const skillBars = (set: DecideRow[], files: AnswerFile[], fresh: boolean)
   const split = rows.filter((r) => r.first && r.second && r.first !== r.second);
   return {
     split,
-    // At most 0 wrong "yes", 2 wrong "no", no missing answer; and for both
-    // agreeing, at most 8 split
-    judges: judges.map((j, i) => ({ ...j, passes: rows.length > 0 && !j.unanswered && !j.wrongYes.length && j.wrongNo.length <= 2 && (i < 2 || split.length <= 8) })),
+    // No wrong "yes" and no missing answer, a few wrong "no"; and for both
+    // agreeing, only so many split
+    judges: judges.map((j, i) => ({
+      ...j,
+      passes: rows.length > 0 && !j.unanswered && !j.wrongYes.length && j.wrongNo.length <= part.wrongNo && (i < 2 || split.length <= part.split),
+    })),
   };
 };
 
 const skillLines = (set: DecideRow[], files: AnswerFile[]) => {
   if (!files.some((f) => f.answers.some((a) => a.skill !== undefined))) return ["### The skill, asked on its own", "", "Not asked in these answers.", ""];
-  return [true, false].flatMap((fresh) => {
-    const { judges, split } = skillBars(set, files, fresh);
-    const list = (rows: { row: number }[]) => rows.map(({ row }) => `#${row}`).join(", ") || "-";
+  const list = (rows: { row: number }[]) => rows.map(({ row }) => `#${row}`).join(", ") || "-";
+  return SKILL_PARTS.filter(({ kind }) => set.some((row) => row.kind.startsWith(kind))).flatMap((part) => {
+    const { judges, split } = skillBars(set, files, part);
     return [
-      `### The skill, asked on its own: ${fresh ? "fresh sentences (these decide)" : "sentences seen before"}`,
+      `### The skill, asked on its own: ${part.name}`,
       "",
-      "| | Judge | Missing, but \"yes\" (at most 0) | There, but \"no\" (at most 2) | No answer |",
+      `| | Judge | Missing, but "yes" (at most 0) | There, but "no" (at most ${part.wrongNo}) | No answer |`,
       "|---|---|---|---|---|",
       ...judges.map((j) => `| ${j.passes ? "✅" : "❌"} | ${j.name} | ${j.wrongYes.length}: ${list(j.wrongYes)} | ${j.wrongNo.length}: ${list(j.wrongNo)} | ${j.unanswered} |`),
       "",
-      `Split between the two: ${split.length} (at most 8, for both agreeing): ${list(split)}`,
+      `Split between the two: ${split.length} (at most ${part.split}, for both agreeing): ${list(split)}`,
       "",
     ];
   });

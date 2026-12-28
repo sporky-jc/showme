@@ -141,7 +141,7 @@ export const localTeasing = (settings: LocalSettings) => ({
 // checked by the caller (contract.ts: SkillAnswer).
 export const localSkill = (settings: LocalSettings, skill: AskedSkill) => ({
   name: `local-skill-${skill}:${settings.model}`,
-  check: ask(settings, "skill", SKILL_INSTRUCTIONS[skill], SKILL_SCHEMA, 100),
+  check: ask(settings, "skill", SKILL_INSTRUCTIONS[skill], SKILL_SCHEMA, 200),
 });
 
 export const localChecklist = (settings: LocalSettings) => ({

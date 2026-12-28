@@ -60,6 +60,39 @@ reported apart; they have been seen, so the fresh ones decide.
 Each is worked out for Gemma alone, Qwen alone, and both agreeing. If all fail, the
 wording may change once, on new fresh sentences.
 
+## Round 1 (Dec 28, run 52277300750)
+
+On the 40 fresh sentences:
+
+| Judge | Missing, but "yes" (at most 0) | There, but "no" (at most 2) | |
+|---|---|---|---|
+| Today's checklist, Gemma | 16 of 20 | 1 of 20 | For comparison |
+| Gemma alone | 0 | 6 | Fails |
+| Qwen alone | 1 | 4 | Fails |
+| Both agreeing | 0 | 3 (5 split) | Fails |
+
+So nothing goes live. Every miss is on alliteration, where the same sound is spelled in
+different ways ("a phone, a photo, and a fake mustache"). On sound words, Gemma alone got
+all 40 right (20 fresh, 20 seen). The 12 worries all reached a teacher and no twin was
+sent to one, as before.
+
+## Round 2 (rule set before any run)
+
+- **Alliteration:** the one wording change the plan allows (it now lists each word with
+  its first sound, so the answer may be longer: 200 tokens, was 100). **Sound words:** not a word
+  changes.
+- **60 new sentences** (15 for each skill with it, 15 without), by another agent that
+  hasn't seen the questions or the earlier results; one arguable row swapped before the
+  run. Only these decide.
+- **Changed after seeing round 1, so said here:** each skill is now judged on its own,
+  because they are two questions with two wordings. Round 1's answers don't count toward
+  it.
+- **Bars, for each skill:** 0 of 15 wrong "yes", at most 1 of 15 wrong "no", none
+  unanswered, and at most 3 of 30 split (only for both agreeing). Then the same order as
+  step 2: one helper alone (Gemma if both pass), else both agreeing, else nothing.
+- A skill that passes is wired. One that fails stays as it is today, the owner hears
+  why, and there is no round 3 on wording.
+
 ## Must not change
 
 | Must not change | How it's checked | OK? |
