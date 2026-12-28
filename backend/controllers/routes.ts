@@ -56,6 +56,7 @@ import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 import { answer } from "../utils/answer.js";
 import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
 import { failed, firstProblem, messageOf } from "../utils/errors.js";
+import { storyNameTip } from "../utils/storyNames.js";
 import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 
 // The privacy tip, for a name Scribbles found (reviewer/decide.ts,
@@ -63,9 +64,13 @@ import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 // name can see why (the owner's choice, Dec 18). The words are the child's
 // own, from their own sentence; nothing is saved.
 const withNamedTip = (sentence: OwnSentence) => {
+  if (sentence.tip?.id !== "privateDetails") return sentence;
+  // A well-known character ("Sherlock Holmes"): the short name to use
+  const story = storyNameTip(sentence.tell, sentence.show);
+  if (story) return { ...sentence, tip: { id: sentence.tip.id, text: story } };
   // (Not when the rules found other personal details: a phone number's
   // tip stays as it is)
-  if (sentence.tip?.id !== "privateDetails" || hasPersonalDetails(sentence.show)) return sentence;
+  if (hasPersonalDetails(sentence.show)) return sentence;
   const name = nameDetailsIn(sentence.show)[0];
   return name ? { ...sentence, tip: { id: sentence.tip.id, text: `Is "${name.words}" a real person? Leave out last names.` } } : sentence;
 };

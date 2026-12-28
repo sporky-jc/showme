@@ -779,7 +779,10 @@ describe("My kids", () => {
       fireEvent.click(button);
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Someone else is signed in here now.");
-      expect(screen.getByRole("button", { name: press === "delete" ? "Delete my account" : "Keep my account" })).toHaveFocus();
+      // (The keyboard moves just after the message shows)
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: press === "delete" ? "Delete my account" : "Keep my account" })).toHaveFocus()
+      );
       const presses = requests.filter((r) => r.method === "post");
       expect(presses.map((r) => [r.url, r.headers.get("X-Page-Of")])).toEqual([[`/Family/${press}`, "g-parent"]]);
       expect(store.getState().user).toEqual(parent);
