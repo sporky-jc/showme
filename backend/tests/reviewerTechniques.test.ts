@@ -113,6 +113,15 @@ describe("the two asks, on what a student might write", () => {
       "The old clock woke me up at six.",
       "Ouch, a piece of hail hit my arm.",
       "My bike had a flat tire and a loose chain.",
+      // A sound word that names a thing
+      "We played ping pong after lunch.",
+      "My brother got a buzz cut.",
+      "I added a splash of milk.",
+      "My sister is a math whiz!",
+      "Whee, the slide was fun.",
+      "Whee! The slide was fun.",
+      "We heard the splash from the porch.",
+      "I love to munch!",
     ],
   };
   const ALLITERATION = {
@@ -139,6 +148,15 @@ describe("the two asks, on what a student might write", () => {
       "The giant green goat ate my snack.",
       "The city cat curled up on the wall.",
       "The bakery was full of people.",
+      "He's happy he's home.",
+      "He’s happy he’s home.",
+      "It's icy inside.",
+      "These three things were on the table.",
+      "The giant girl giggled.",
+      "The Christmas chorus cheered.",
+      "I always ask anyone around me.",
+      "It was cold, colder, coldest.",
+      "Who went where was a mystery.",
     ],
   };
 
