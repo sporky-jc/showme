@@ -1,6 +1,7 @@
 import storage from "redux-persist/es/storage";
 import { createTransform } from "redux-persist";
 import type { PersistConfig, PersistedState } from "redux-persist";
+import type { TellSentence } from "./api/types";
 import type { RootState } from "./reducers/types";
 import type { UserState } from "./reducers/user";
 
@@ -50,6 +51,15 @@ const slimUser = createTransform<UserState, UserState>(
   { whitelist: ["user"] }
 );
 
+// A Tell list saved before Tells had sets is not read back: with it, a student
+// who starts at Leap would be shown a Starter Tell. The fresh one is asked for
+// on every visit, and the pages wait for it.
+const tellsWithSets = createTransform<TellSentence[], TellSentence[]>(
+  (tells) => tells,
+  (tells) => (Array.isArray(tells) && tells.some((tell) => tell?.level) ? tells : []),
+  { whitelist: ["tellsentences"] }
+);
+
 // What redux-persist saves in the browser between visits: everything else
 // (the public Tell list and gallery, and who was signed in, slimmed).
 const persistConfig: PersistConfig<RootState> = {
@@ -58,7 +68,7 @@ const persistConfig: PersistConfig<RootState> = {
   storage,
   blacklist: NEVER_SAVED,
   migrate: dropNeverSaved,
-  transforms: [slimUser],
+  transforms: [slimUser, tellsWithSets],
 };
 
 export default persistConfig;

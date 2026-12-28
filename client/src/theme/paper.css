@@ -5965,6 +5965,7 @@ html.paper-film-open {
 .paper-signin__later[aria-disabled="true"],
 .paper-leaving__bar .paper-btn[aria-disabled="true"],
 .paper-privacy .paper-btn[aria-disabled="true"],
+.paper-sets .paper-btn[aria-disabled="true"],
 .paper-kids .paper-btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;

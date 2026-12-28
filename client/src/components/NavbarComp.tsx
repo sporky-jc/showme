@@ -768,7 +768,7 @@ function NavbarComp() {
                     <Route path="/Frame/:id" element={forWriters(<Frame />)} />
                     {/* Every explainer film, for anyone */}
                     <Route path="/Films" element={<Films />} />
-                    <Route path="/Sets" element={forWriters(<Sets />)} />
+                    <Route path="/Sets" element={forWriters(<Sets key={user.id} />)} />
                     {/* A grown-up's own family (the classCodes feature). No link
                         leads here yet: it is reached by its address. */}
                     {classCodes && <Route path="/MyKids" element={<MyKids />} />}

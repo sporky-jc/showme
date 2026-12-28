@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import Scribbles, { SHOW_TIPS } from "../scribbles";
 import { JoinedLine, JoinedStamp } from "../components/GalleryJoined";
@@ -36,8 +36,16 @@ function Today() {
   const [pokes, setPokes] = useState(0);
   const { loaded, retry } = useStudentData({ forNext: true });
   // They have just picked a set (pages/Sets.tsx): said once, and the keyboard
-  // goes there, as the button they pressed is gone
-  const picked = (useLocation().state as { picked?: TellSet } | null)?.picked;
+  // goes there, as the button they pressed is gone. Kept by this page for this
+  // student, and taken off the address: not said again after Back or a reload,
+  // nor to a brother or sister who starts here next.
+  const navigate = useNavigate();
+  const arrived = (useLocation().state as { picked?: TellSet } | null)?.picked;
+  const [pick] = useState(() => ({ set: arrived, by: user.id }));
+  const picked = pick.by === user.id ? pick.set : undefined;
+  useEffect(() => {
+    if (arrived) navigate(".", { replace: true, state: null });
+  }, [arrived, navigate]);
   const pickedLine = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (picked && loaded === "ready") pickedLine.current?.focus();

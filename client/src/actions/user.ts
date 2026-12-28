@@ -69,25 +69,31 @@ export const checkSession = (): AppThunk => async (dispatch, getState) => {
   }
 };
 
-// The student picks the set they start at. Answers whether it was saved: their
-// page changes only then, so it never shows a Tell the server didn't hear of.
+// The student picks the set they start at. Answers "saved", or what to tell
+// them: their page changes only once it is saved, so it never shows a Tell the
+// server didn't hear of.
+export type SetSaved = "saved" | { problem: string; again: boolean };
+const NOT_SAVED: SetSaved = { problem: "We couldn't save your set. Check your internet connection, then try again.", again: true };
 export const chooseSet =
-  (set: TellSet): AppThunk<Promise<boolean>> =>
+  (set: TellSet): AppThunk<Promise<SetSaved>> =>
   async (dispatch, getState) => {
     const { id } = getState().user;
-    if (id === undefined) return false;
+    if (id === undefined) return NOT_SAVED;
     try {
       const { data } = await api.chooseSet({ set, from: id });
       // (They logged out meanwhile, or someone else is here now: not theirs)
-      if (getState().user.id !== id || data.id !== id) return false;
+      if (getState().user.id !== id || data.id !== id) return NOT_SAVED;
       dispatch({ type: "FIND_USER", payload: data });
-      return true;
+      return "saved";
     } catch (error) {
       // Someone else has signed in, in another tab: ask who that is, so the
       // page asks "Are you ...?" (gate.ts)
-      const { response } = error as AxiosError<{ wrongWriter?: boolean }>;
+      const { response } = error as AxiosError<{ wrongWriter?: boolean; paused?: boolean; message?: string }>;
       if (response?.data?.wrongWriter === true) await dispatch(fetchUser());
-      return false;
+      // The server's own words: their family is paused, or too many tries
+      const { paused, message } = response?.data ?? {};
+      if (message && (paused === true || response?.status === 429)) return { problem: message, again: !paused };
+      return NOT_SAVED;
     }
   };
 

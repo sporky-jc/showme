@@ -28,7 +28,7 @@ export function useStudentData({ forNext = false } = {}) {
   // The set they start at decides their next Tell too, and only the server
   // knows it (it isn't in the browser's saved copy, see persistConfig.ts): a
   // page waits for the first check, and "Try again" asks again if it failed.
-  const checkFailed = useSelector((state: RootState) => forNext && state.session.checkFailed === true);
+  const checkFailed = useSelector((state: RootState) => forNext && state.session.checkFailed === true && state.user.startSet === undefined);
   const setKnown = useSelector((state: RootState) => !forNext || state.session.checked || state.user.startSet !== undefined);
   const who = Object.keys(user).length === 0 ? null : String(user.id ?? "signed in");
   const [attempt, setAttempt] = useState(0);

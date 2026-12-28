@@ -22,7 +22,7 @@ function Sets() {
   const userSentences = useSelector((state: RootState) => state.usersentences);
   const { loaded, retry } = useStudentData({ forNext: true });
   const [saving, setSaving] = useState<TellSet | null>(null);
-  const [failed, setFailed] = useState<TellSet | null>(null);
+  const [failed, setFailed] = useState<{ set: TellSet; problem: string; again: boolean } | null>(null);
   const problem = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (failed) problem.current?.focus();
@@ -50,9 +50,10 @@ function Sets() {
     if (saving) return;
     setSaving(set);
     setFailed(null);
-    if (await dispatch(chooseSet(set))) return navigate("/", { state: { picked: set } });
+    const answer = await dispatch(chooseSet(set));
+    if (answer === "saved") return navigate("/", { state: { picked: set } });
     setSaving(null);
-    setFailed(set);
+    setFailed({ set, ...answer });
   };
 
   return (
@@ -67,11 +68,13 @@ function Sets() {
       {failed && (
         <div className="page-message" role="alert">
           <p ref={problem} tabIndex={-1}>
-            We couldn&apos;t save your set. Check your internet connection, then try again.
+            {failed.problem}
           </p>
-          <button type="button" className="paper-btn paper-btn--action" onClick={() => pick(failed)}>
-            Try again
-          </button>
+          {failed.again && (
+            <button type="button" className="paper-btn paper-btn--action" onClick={() => pick(failed.set)}>
+              Try again
+            </button>
+          )}
         </div>
       )}
       <ul className="paper-sets__list">
@@ -98,7 +101,7 @@ function Sets() {
                   aria-disabled={saving !== null}
                   onClick={() => pick(set)}
                 >
-                  {saving === set ? "Saving..." : `Start ${name}`}
+                  {saving === set ? "Saving..." : `Start with ${name}`}
                 </button>
               )}
             </li>
