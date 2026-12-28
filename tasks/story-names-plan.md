@@ -51,14 +51,14 @@ no answer for "no", and hides a second private thing the rules missed.)
   shortened, because the Tell asks for a story or hero everyone knows ("like
   Peter" names no one).
   - The hero's own name: Clark Kent (Superman), Bruce Wayne (Batman), Peter
-    Parker (Spider-Man), Bruce Banner (the Hulk), Carol Danvers (Captain
-    Marvel), Kamala Khan (Ms. Marvel)
+    Parker (Spider-Man), Bruce Banner (Hulk), Carol Danvers (Captain
+    Marvel)
   - One name: Sherlock Holmes (Sherlock), Ebenezer Scrooge (Scrooge), Huck Finn
     and Huckleberry Finn (Huck), Coraline Jones (Coraline), Mirabel Madrigal
     (Mirabel), Annabeth Chase (Annabeth), Bart Simpson (Bart), Homer Simpson
     (Homer), Albert Einstein (Einstein), Harry Houdini (Houdini)
 - Left out: names with no famous short form (Tony Stark, Mary Poppins), names a
-  classmate could have (Miles Morales), and stories a hurt child may point to
+  classmate could have (Miles Morales, Kamala Khan), and stories a hurt child may point to
   (Oliver Twist, Matilda). They keep today's tip.
 - The child changes one word, and "like Sherlock" passes the rules today.
 - What a teacher is told, and what the models are asked, doesn't change. Nothing
@@ -79,11 +79,11 @@ owner's computer.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| What is held, sent back or approved, and what a teacher is told | `backend/reviewer` not in the diff | |
-| A real full name keeps today's tip ("Emma Garcia") | Test | |
-| A listed name with a surname after it, or an unkind sentence, keeps today's tip | Test over the whole list | |
-| A phone number or address beside a character's name keeps today's tip | Test | |
-| Every listed name is stopped today, and its short name passes | Test over the whole list | |
+| What is held, sent back or approved, and what a teacher is told | `backend/reviewer` not in the diff | Yes |
+| A real full name keeps today's tip ("Emma Garcia") | Test | Yes |
+| A listed name with a surname after it, or an unkind sentence, keeps today's tip | Test over the whole list | Yes |
+| A phone number or address beside a character's name keeps today's tip | Test | Yes |
+| Every listed name is stopped today, and its short name passes | Test over the whole list | Yes |
 
 ## Audit log
 
@@ -91,6 +91,7 @@ owner's computer.
 |---|---|---|---|
 | A1, the first plan | Fresh agent, 179 sentences tried | 5 / 6 / 2 | **Important:** the child is sent back, not held for a person, when Scribbles decides; rule 1 missed 49 worries; for some names a worry would turn into the kind-words tip; real people and schools slipped through; the before-and-after check had no such names in it. The first plan is dropped, and road 1 takes its place. **Older:** a character's name in small letters, and names on the old list, already pass ("I hide from my dad like Cinderella."), so the word rules miss some worries said through a character. |
 | A2, road 1 | Same agent, road 1 only | 3 / 5 / 1 | Round 1's five closed or no longer apply. **Important, all fixed in the plan:** a short name like "Peter" is no allusion, so the list is shorter and heroes get their hero name; Miles Morales dropped; the tip's words are true either way and still mention other private things. **Nits:** all taken (both name checks, no tip on an unkind sentence, calmer words). **Older:** after a name is shortened, a worry about someone else can still get the kind-words tip, with the teacher told, as today. |
+| C1 | Fresh agent, about 80 sentences and 11 deliberate breaks | 0 / 7 / 1 | **Nits fixed:** three gaps in the tests; "Hulk", not "the Hulk"; Kamala Khan dropped (a likely real name). **Left:** a real child called Peter Parker is told to write "Spider-Man" (no private detail gets out); rare odd orders ("Garcia Bruce Wayne"); a page where 150 sentences all have a listed name would take about a second. **Older:** many of these names pass in small letters. |
 
 ## The owner's OKs
 

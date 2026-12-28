@@ -21,7 +21,12 @@ describe("storyNameTip: a well-known character's full name", () => {
 
   it("reads capitals, spaces and \"'s\", and shows the child's own words", () => {
     expect(tipFor("SHE IS LIKE SHERLOCK HOLMES!")).toContain('"SHERLOCK HOLMES" looks like a full name. Just write "Sherlock".');
-    expect(tipFor("She has Sherlock  Holmes's brain.")).toContain('"Sherlock  Holmes" looks like a full name.');
+    expect(tipFor("She has Sherlock  Holmes's brain.")).toContain('"Sherlock  Holmes" looks like a full name. Just write "Sherlock".');
+  });
+
+  it("is there too for a name only the later name check stops", () => {
+    expect(checkRules(TELL, "dr bruce wayne solved it.")).toEqual({ outcome: "pass" });
+    expect(tipFor("dr bruce wayne solved it.")).toContain('Just write "Batman".');
   });
 
   it("is about the first of two", () => {
@@ -37,7 +42,8 @@ describe("storyNameTip: a well-known character's full name", () => {
     ["something unkind", "Homer Simpson is so fat."],
     ["a worrying sentence", "My uncle touches me like Peter Parker."],
     ["no listed name", "Emma Garcia found the clue."],
-    ["a name that isn't what was stopped", "She flew like Superman."],
+    ["a listed name the rules let through", "She was like clark kent today."],
+    ["a name joined on in front", "Smith-Peter Parker found the clue."],
   ])("keeps today's tip: %s", (_why, show) => {
     expect(tipFor(show)).toBeUndefined();
   });
