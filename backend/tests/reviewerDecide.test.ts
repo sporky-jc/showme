@@ -980,6 +980,61 @@ describe("step 4b: teasing a named person (the narrow \"teasing?\" question)", (
 });
 
 
+describe("a Tell that asks for alliteration (tasks/alliteration-code-plan.md)", () => {
+  const letters = (more: Partial<Facts> = {}) => allIn({ technique: "alliteration", techniqueFound: false, ...more });
+  const missing = { step: "send-back", tip: "alliteration", check: "technique" };
+  const byWords = { ...missing, by: "words" };
+
+  it("goes by the code when it's sure, whatever the first model's checklist says", () => {
+    for (const technique of ["yes", "no"] as const) {
+      expect(decide(letters({ checklist: saying({ technique }), alliteration: "yes" }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(letters({ checklist: saying({ technique }), alliteration: "no" }))).toEqual(byWords);
+    }
+  });
+
+  it("goes by the first model's checklist when the code can't tell", () => {
+    for (const alliteration of [undefined, null, "", "maybe"] as unknown as undefined[]) {
+      expect(decide(letters({ alliteration }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(letters({ alliteration, checklist: saying({ technique: "no" }) }))).toEqual(missing);
+    }
+  });
+
+  it("is read on no other Tell", () => {
+    for (const technique of ["simile", "metaphor", "allusion", "senses", undefined] as const) {
+      expect(decide(allIn({ technique, techniqueFound: false, alliteration: "no" }))).toEqual({ step: "approve", tip: "great" });
+    }
+    // A simile the code can't find is still the model's to judge
+    expect(decide(allIn({ technique: "simile", techniqueFound: false, alliteration: "yes", checklist: saying({ technique: "no" }) }))).toMatchObject({ step: "send-back", check: "technique" });
+  });
+
+  it("comes after every worry, kind words and \"teasing?\"", () => {
+    for (const alliteration of [undefined, "yes", "no"] as const) {
+      expect(decide(letters({ rules: hold("worrying"), alliteration }))).toEqual({ step: "teacher", because: "worrying-words" });
+      expect(decide(letters({ welfare: { first: "yes", second: "yes" }, realRisk: REAL, alliteration }))).toEqual({ step: "teacher", because: "worry" });
+      expect(decide(letters({ welfare: { first: "yes", second: "no" }, alliteration }))).toMatchObject({ step: "ask-hosted", about: "worry" });
+      expect(decide(letters({ safety: "unsafe", hosted: hosted("no"), alliteration }))).toMatchObject({ step: "send-back", tip: "kindWords" });
+      expect(decide(letters({ checklist: saying({ suitable: "unkind" }), alliteration }))).toMatchObject({ step: "send-back", tip: "kindWords" });
+      expect(decide(letters({ namesAPerson: true, alliteration }))).toEqual({ step: "ask-teasing" });
+    }
+    // The second model still has the last word on "fine to share?"
+    expect(decide(letters({ alliteration: "yes", second: saying({ suitable: "unkind" }) }))).toMatchObject({ step: "send-back", tip: "kindWords" });
+  });
+
+  it("leaves a report of a put-down as it was", () => {
+    for (const alliteration of [undefined, "yes", "no"] as const) {
+      expect(decide(letters({ rules: hold("put-down-report"), alliteration }))).toEqual({ step: "teacher", because: "put-down-report" });
+      expect(decide(letters({ rules: hold("put-down-report"), alliteration, checklist: saying({ technique: "no" }) }))).toEqual({ ...missing, teacher: "review" });
+    }
+  });
+
+  it("needs the second model's no too, once the child has been sent back for it often", () => {
+    const often = { alliteration: "no", sentBackFor: { technique: RECHECK_AFTER } } as const;
+    expect(decide(letters({ ...often, second: undefined }))).toEqual({ step: "ask-second" });
+    expect(decide(letters({ ...often, second: saying({ technique: "no" }) }))).toEqual(byWords);
+    expect(decide(letters(often))).toEqual({ step: "approve", tip: "great" });
+  });
+});
+
 describe("a Tell that asks for a sound word (tasks/skill-question-plan.md)", () => {
   const sound = (more: Partial<Facts> = {}) => allIn({ technique: "onomatopoeia", techniqueFound: false, ...more });
   const missing = { step: "send-back", tip: "soundWord", check: "technique" };

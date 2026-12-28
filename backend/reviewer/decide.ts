@@ -124,6 +124,10 @@ export interface Facts {
   // (techniques.ts): then no model's "no" counts
   technique?: Technique;
   techniqueFound?: boolean;
+  // On a Tell that asks for alliteration: what the code heard, when it's
+  // sure (techniques.ts, alliterationIn). Left out when it can't tell: the
+  // first model's checklist decides then.
+  alliteration?: "yes" | "no";
   // A teacher took Scribbles' decision on these words back: they're the
   // teacher's now
   undone?: boolean;
@@ -206,7 +210,8 @@ export type Step =
   // keep splitting on the gallery question, or a model keeps failing on
   // the words): kept for the teacher to look over, while the child goes on.
   // "look": as for an approval
-  | { step: "send-back"; tip: TipId; check?: Counted; teacher?: "worry" | "review" | "look" }
+  // by "words": the code decided the check itself, not a model
+  | { step: "send-back"; tip: TipId; check?: Counted; teacher?: "worry" | "review" | "look"; by?: "words" }
   | { step: "teacher"; because: TeacherBecause }
   | { step: "ask-local"; question: WelfareQuestion }
   // The second model's checklist, before an approval or to check a "no"
@@ -287,6 +292,11 @@ const passes = (check: Check, answer: ChecklistAnswer, facts: Facts) => {
 // new can come between it and its card for the teacher.)
 const asksSoundWord = (facts: Facts) =>
   facts.technique === "onomatopoeia" && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report");
+
+// What the code heard, where it's the one to decide: on an alliteration Tell,
+// and never for a child's report of a put-down, as above
+const heardAlliteration = (facts: Facts) =>
+  facts.technique === "alliteration" && !reasonsOf(facts.rules).includes("put-down-report") ? oneOf(facts.alliteration, YES_NO) : undefined;
 
 // A model's tip for a sentence that doesn't show. "Compare" is for a Tell
 // that asks for a simile; on any other Tell, a sentence that only tells
@@ -678,6 +688,8 @@ const settleSteps = (given: Facts): Step => {
   let grammarTie = false;
   let topicTie = false;
   for (const check of CHECKS) {
+    const heard = check === "technique" ? heardAlliteration(facts) : undefined;
+    if (heard === "yes") continue;
     // A sound word: the first model's own question decides, never its
     // checklist, which called one there in most sentences without
     // (tasks/skill-question-plan.md)
@@ -685,7 +697,7 @@ const settleSteps = (given: Facts): Step => {
       const soundWord = oneOf(facts.soundWord, YES_NO);
       if (!soundWord) return { step: "ask-sound-word" };
       if (soundWord === "yes") continue;
-    } else if (passes(check, checklist, facts)) continue;
+    } else if (!heard && passes(check, checklist, facts)) continue;
     if (check === "grammar" && !sentBackOften(check, facts)) {
       if (!second) return { step: "ask-second" };
       if (passes("grammar", second, facts)) {
@@ -727,7 +739,7 @@ const settleSteps = (given: Facts): Step => {
       const revise = reviseFirst(second, facts, topicTie);
       if (revise) return revise;
     }
-    return { step: "send-back", tip: tipFor(check, checklist, facts), check };
+    return { step: "send-back", tip: tipFor(check, checklist, facts), check, ...(heard ? { by: "words" as const } : {}) };
   }
   if (facts.writingTip) return { step: "send-back", tip: facts.writingTip };
 

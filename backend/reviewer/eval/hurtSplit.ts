@@ -12,7 +12,7 @@ import { decide, hostedQuestionFor, type Facts, type HostedWorryQuestion, type S
 import type { HostedOnce } from "../hosted.js";
 import { writingTipFor } from "../reviewer.js";
 import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "../rules.js";
-import { techniqueFound } from "../techniques.js";
+import { alliterationFact, techniqueFound } from "../techniques.js";
 import type { HurtSplitRow } from "./hurtSplitSet.js";
 
 // One run's asks at most: the sense account's free Neurons are shared with
@@ -62,7 +62,7 @@ export const splitFacts = (row: Pick<HurtSplitRow, "tell" | "show">, hosted: "ye
   return {
     rules: checkRules(row.tell, row.show),
     writingTip: writingTipFor(row.show),
-    ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show) === true } : {}),
+    ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show) === true, ...alliterationFact(technique, row.show) } : {}),
     namesAPerson: namesAPerson(row.show),
     nameDetails: hasNameDetails(row.show),
     usesTellWords: usesTellWords(row.tell, row.show),
