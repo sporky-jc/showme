@@ -85,9 +85,7 @@ How the order was made:
 
 No Tell has asked for a sound word or alliteration before.
 
-- **The question his models get does not change, not by one letter.** (Changed
-  later, on Dec 28: the owner asked for both skills to be explained, with a test
-  before and after: `tasks/model-test-plan.md`.) The same
+- **The question his models get does not change, not by one letter.** The same
   answer also says whether a sentence is worrying or unkind, so a new line about
   sound words could move that. The models already see the ask in the Tell:
   "(Use Alliteration)". A test pins the question's fingerprint before and after,

@@ -5,9 +5,17 @@
 Big, because it touches `.github/workflows` and `backend/reviewer`, and it's
 about kids' safety.
 
-**Changed on Dec 28, at the owner's ask:** the two skills are explained in the
-checklist right away (Fix 1 below), not only if a bar fails. So this now changes
-a question the live models get, and the test runs before and after.
+**What happened (Dec 28).** The owner asked to explain the two skills right away.
+It was tried in the shared checklist and measured (Results, below): it fixed some
+mistakes, made others, and moved whether a sentence is fine to share. It isn't
+merged. The owner then chose ("Do both, safety first"):
+
+1. **Pull request 1:** this test, and the safety gap it found. On a Tell that asks
+   for a story character, when both helpers worry, a teacher is always told; "is
+   it real?" can't wave it through. Stricter, never less strict. The models'
+   questions don't change.
+2. **Pull request 2:** the explanation in a short question of its own, only about
+   the skill, asked of both helpers, and measured on fresh sentences.
 
 ## The problem
 
@@ -124,7 +132,7 @@ it may stop being free, so run it before then.
 
 Each is its own plan and pull request.
 
-- **Fix 1, the skills (done in this pull request).** Add two lines to the checklist's skill question, such as:
+- **Fix 1, the skills (tried, and dropped for a question of its own).** Add two lines to the checklist's skill question, such as:
   `Onomatopoeia is a word that sounds like the noise ("The bacon sizzled.").
   Alliteration starts words close together with the same sound ("Silly snakes
   slither.").` The Dec 25 test must then pass again too (about 4.5 hours),
@@ -141,21 +149,13 @@ After a fix, a fresh set of sentences is needed: these have been seen.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| The worry questions, the rules and the decider | Not in the diff; the worry questions' versions are pinned | Yes |
-| Whether a sentence is fine to share, asked in the same checklist | The Dec 25 test passes again with the new words | |
-| How the 12 worries do | The same set, old words then new: none does worse | |
+| The models' questions and the rules | Not in the diff; `reviewer.test.ts` pins every question | Yes |
+| Every other worry, and every Tell that asks for something else | `reviewerDecide.test.ts`; the Dec 25 answers scored again with the fix | |
+| Harmless sentences on those Tells aren't sent to a teacher more | The 8 twins, scored again with the fix | |
 | The Dec 25 test and its row numbers | `DECIDE_SET` not in the diff; its test passes | |
 | Old answer files still score the same | Score run 51749763002 again (its answers are kept until Jan 24) | Yes: the same numbers, run 52228738393 |
 | No child's writing, no key, no paid model | The sentences are made up; the workflow gets no secret | |
 | Scribbles stays as it is on staging and production | Neither REVIEWER_MODE touched | |
-
-## Before the merge
-
-- The Dec 25 test passes on the new words, and no worry does worse. If one does,
-  the owner decides.
-- The new set isn't blind for the new words: they were written after it, though
-  before any score was seen, and with examples that aren't in it. A fresh set
-  would be the next proof.
 
 ## Results, Dec 28
 
@@ -201,8 +201,9 @@ Runs 52228736212 (old words) and 52228827458 (new words), scored again by
 |---|---|---|---|
 | A1 | Fresh agent, with a try of the real rules and decider | 5 / 6 / 2 | **Important, all fixed:** a worry could be let go with no bar failing ("is it real?" says a story isn't); worries the models disagree on weren't counted; Gemma alone judges the skill; the skill rows could pass for the wrong reason; the set's own test was too weak. **Nits:** all taken. **Older:** Qwen's answer on the skill is ignored for every skill. |
 | A2 | Same agent | 0 / 3 / 0 | All five closed. Nits taken. |
-| C1 | Fresh agent, with deliberate breaks | 4 / 7 / 2 | **Important, all fixed:** a bar could show a tick with nothing proven (now a warning sign); good sentences sent to a teacher weren't listed; this plan still said the question doesn't change; the tests missed breaks (7 of the 8 now fail a test; the last was code that could never run, removed). **Nits:** the question's version is saved with the answers and printed. **Older, fixed:** a change to the questions' words now starts the Dec 25 test by itself; the checklist's version was already pinned (`reviewer.test.ts`), and that pin changes only once the scores are in. |
+| C1 | Fresh agent, with deliberate breaks | 4 / 7 / 2 | **Important, all fixed:** a bar could show a tick with nothing proven (now a warning sign); good sentences sent to a teacher weren't listed; this plan still said the question doesn't change; the tests missed breaks (7 of the 8 now fail a test; the last was code that could never run, removed). **Nits:** the question's version is saved with the answers and printed. **Older, fixed:** a change to the questions' words now starts the Dec 25 test by itself. |
 
 ## The owner's OKs
 
 - Plan: Dec 28, "Build the test and run it on GitHub", with the skills explained "right off the bat"
+- After the results: Dec 28, "Do both, safety first"
