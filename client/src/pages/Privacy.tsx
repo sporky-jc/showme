@@ -52,7 +52,7 @@ const PARTS: Part[] = [
           </li>
           <li>
             Dates, counts and settings the app needs to work: the day they joined, when each sentence was written,
-            wrong sign-in tries, which refreshers they have seen.
+            wrong sign-in tries, which refreshers they have seen, which set of Tells they start at.
           </li>
         </ul>
       </>

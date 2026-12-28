@@ -1,4 +1,4 @@
-import type { Technique, TellSentence } from "./api/types";
+import type { Technique, TellSentence, TellSet } from "./api/types";
 
 // Finding a Tell, and saying what it asks for (see tasks/plan.md).
 //
@@ -25,18 +25,26 @@ export const withoutAsk = (tell: string) => tell.replace(ASK, "");
 // written for, or undefined once they've written them all (all done). The
 // list's order is the road, so a Tell they missed comes up again.
 //
+// A student who starts at a later set gets the first one from there on. Once
+// those are written, they get the earlier ones they jumped over.
+//
 // A sentence is for the Tell its title names. Some old sentences have another
 // title: those count for the Tell whose words they were stored with.
 export const nextTell = (
   sentences: readonly { title: string; tell: string }[],
-  tells: readonly TellSentence[]
+  tells: readonly TellSentence[],
+  startSet?: TellSet | null
 ): TellSentence | undefined => {
   const ids = new Set(tells.map(({ id }) => id));
   const written = new Set(sentences.map(({ title }) => title));
   const oldWords = new Set(
     sentences.filter(({ title }) => !ids.has(title)).map(({ tell }) => withoutAsk(tell).trim())
   );
-  return tells.find(({ id, tell }) => !written.has(id) && !oldWords.has(withoutAsk(tell)));
+  // (A list saved before there were sets has no levels: start at its beginning)
+  const start = startSet ? Math.max(0, tells.findIndex((tell) => tell.level === startSet)) : 0;
+  return [...tells.slice(start), ...tells.slice(0, start)].find(
+    ({ id, tell }) => !written.has(id) && !oldWords.has(withoutAsk(tell))
+  );
 };
 
 // What the badge says a Tell asks for. Every Tell asks for the senses, so

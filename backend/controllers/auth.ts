@@ -68,9 +68,11 @@ const firstTokenVersion = () => Math.floor(Date.now() / 1000);
 // reads theirs on My kids).
 export const forSelf = <T extends object>(user: T): T => {
   const plain = "toObject" in user && typeof user.toObject === "function" ? (user.toObject() as T) : user;
-  if (looksDeletable(plain as Parameters<typeof looksDeletable>[0])) return { ...plain, canDelete: true };
+  // (null: nobody has chosen a set for this student yet)
+  const startSet = (plain as { startSet?: unknown }).startSet ?? null;
+  if (looksDeletable(plain as Parameters<typeof looksDeletable>[0])) return { ...plain, startSet, canDelete: true };
   const { deleteAt: _deleteAt, ...rest } = plain as T & { deleteAt?: unknown };
-  if ((plain as { role?: string }).role !== "grownUp") return rest as T;
+  if ((plain as { role?: string }).role !== "grownUp") return { ...rest, startSet } as T;
   const { email: _email, ...noEmail } = rest as { email?: unknown };
   return noEmail as T;
 };

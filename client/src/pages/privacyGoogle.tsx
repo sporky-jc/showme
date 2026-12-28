@@ -31,7 +31,7 @@ export const googleParts = (sensePicks: React.ReactNode) => [
         </li>
         <li>
           Dates, counts and settings the app needs to work: the day they joined, when each sentence was written, which
-          refreshers they have seen.
+          refreshers they have seen, which set of Tells they start at.
         </li>
         <li>The app sends no email. A person may answer if you write to us.</li>
       </ul>

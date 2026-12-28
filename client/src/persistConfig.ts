@@ -39,8 +39,9 @@ const initialOf = (name: string) => Array.from(name.trim())[0];
 const slimUser = createTransform<UserState, UserState>(
   (user) => {
     // (Nor whether their account is about to be deleted: the server says so
-    // on every visit)
-    const { email: _email, deleteAt: _at, canDelete: _can, lastName, ...kept } = user;
+    // on every visit. Nor the set they start at: someone may have changed it
+    // on another device, and the wrong one would show the wrong Tell.)
+    const { email: _email, deleteAt: _at, canDelete: _can, startSet: _set, lastName, ...kept } = user;
     // A copy saved by an older version may hold null
     const initial = typeof lastName === "string" ? initialOf(lastName) : undefined;
     return initial === undefined ? kept : { ...kept, lastName: initial };

@@ -10,6 +10,7 @@ import {
   editUserSentence,
   setSentenceLook,
   markRefresherSeen,
+  chooseSet,
   getTellSentences,
   getUserInfo,
   getPendingApprovalSentences,
@@ -66,6 +67,7 @@ import {
   logoutRateLimit,
   lookRateLimit,
   refresherRateLimit,
+  setRateLimit,
   reviewCountRateLimit,
   reviewerSwitchRateLimit,
   reviewTipsRateLimit,
@@ -139,6 +141,8 @@ router.put("/MyPage/:id/look", lookRateLimit, auth, setSentenceLook);
 router.get("/Login", signedInRateLimit, auth, getUserInfo);
 // The student has seen a refresher, so it won't open by itself again
 router.put("/Login/refreshers/:technique", refresherRateLimit, auth, markRefresherSeen);
+// The student picks the set of Tells they start at
+router.put("/Login/set", jsonOnly, setRateLimit, auth, writer, chooseSet);
 
 // Route for logging out user (its own count: see middlewares/rateLimit.ts)
 router.post("/Logout", logoutRateLimit, logoutUser);

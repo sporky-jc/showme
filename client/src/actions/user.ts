@@ -1,6 +1,6 @@
 import type { AxiosError } from "axios";
 import * as api from "../api";
-import type { Technique } from "../api/types";
+import type { Technique, TellSet } from "../api/types";
 import type { AppThunk } from "../reducers/types";
 import { forgetOthersTabDrafts, forgetTabDrafts } from "../drafts";
 import { isStudent, letIn, reloadedBy, YOUNG_LOGIN } from "../gate";
@@ -61,12 +61,35 @@ export const fetchUser =
 export const checkSession = (): AppThunk => async (dispatch, getState) => {
   const { id } = getState().user;
   if (id && reloadedBy(id)) dispatch({ type: "LET_IN", payload: id });
+  let went: "done" | "nobody" | "failed" = "failed";
   try {
-    await dispatch(fetchUser(true, true));
+    went = await dispatch(fetchUser(true, true));
   } finally {
-    dispatch({ type: "SESSION_CHECKED" });
+    dispatch({ type: "SESSION_CHECKED", payload: went });
   }
 };
+
+// The student picks the set they start at. Answers whether it was saved: their
+// page changes only then, so it never shows a Tell the server didn't hear of.
+export const chooseSet =
+  (set: TellSet): AppThunk<Promise<boolean>> =>
+  async (dispatch, getState) => {
+    const { id } = getState().user;
+    if (id === undefined) return false;
+    try {
+      const { data } = await api.chooseSet({ set, from: id });
+      // (They logged out meanwhile, or someone else is here now: not theirs)
+      if (getState().user.id !== id || data.id !== id) return false;
+      dispatch({ type: "FIND_USER", payload: data });
+      return true;
+    } catch (error) {
+      // Someone else has signed in, in another tab: ask who that is, so the
+      // page asks "Are you ...?" (gate.ts)
+      const { response } = error as AxiosError<{ wrongWriter?: boolean }>;
+      if (response?.data?.wrongWriter === true) await dispatch(fetchUser());
+      return false;
+    }
+  };
 
 // The student has seen a refresher: noted on screen at once, then on the
 // server (their profile, so it holds on any device). If the server can't be

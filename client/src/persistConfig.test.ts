@@ -124,6 +124,15 @@ describe("what the browser remembers between visits", () => {
       expect(store.getState().user).toMatchObject({ lastName: "Torres", email: "mia@example.com" });
     });
 
+    // The wrong set would show the wrong Tell: it may have changed elsewhere
+    it("doesn't keep the set they start at", async () => {
+      const { store, persistor } = await openApp();
+      store.dispatch({ type: "FIND_USER", payload: { ...mia, startSet: "advanced" } } as unknown as AppAction);
+      await persistor.flush();
+      expect(JSON.parse(saved().user)).not.toHaveProperty("startSet");
+      expect(store.getState().user).toMatchObject({ startSet: "advanced" });
+    });
+
     it("keeps nothing about an account that is about to be deleted", async () => {
       const { store, persistor } = await openApp();
       const deleteAt = "2027-01-01T10:00:00.000Z";

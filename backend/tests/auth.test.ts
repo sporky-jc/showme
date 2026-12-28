@@ -85,6 +85,7 @@ describe("POST /auth (exchange a Google ID token for our JWT)", () => {
         isAdmin: false,
         role: "googleStudent",
         seenRefreshers: [],
+        startSet: null,
         canDelete: true,
       },
     });
@@ -333,6 +334,7 @@ describe("auth middleware (via GET /Login)", () => {
       isAdmin: false,
       role: "googleStudent",
       seenRefreshers: [],
+      startSet: null,
       canDelete: true,
       loginAge: expect.any(Number),
     });

@@ -1244,7 +1244,7 @@ describe("the status line, after a sign-out nobody here asked for", () => {
       </>,
       {
         route: "/Gallery",
-        state: { user: maya },
+        state: { user: maya, session: { checked: false, featuresAnswered: false } },
         respond: (config) => (config.url === "/Login" ? 401 : { status: 200, data: [] }),
       }
     );

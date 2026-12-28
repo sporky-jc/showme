@@ -103,3 +103,23 @@ describe("hintFor", () => {
     expect(hintFor("allusion")).toBe("Show it with an allusion.");
   });
 });
+
+describe("nextTell, for a student who starts at a set", () => {
+  const list = (["beginner", "intermediate", "advanced"] as const).flatMap((level) =>
+    [1, 2].map((n) => ({ key: 0, id: `${level}${n}`, technique: "senses" as const, level, title: "", tell: `${level} ${n}`, image: "" }))
+  );
+  const wrote = (...ids: string[]) => ids.map((title) => ({ title, tell: "" }));
+
+  it("begins there, goes on to the sets after it, then to the ones they jumped over", () => {
+    expect(nextTell([], list, "intermediate")?.id).toBe("intermediate1");
+    expect(nextTell(wrote("intermediate1", "intermediate2"), list, "intermediate")?.id).toBe("advanced1");
+    const later = wrote("intermediate1", "intermediate2", "advanced1", "advanced2");
+    expect(nextTell(later, list, "intermediate")?.id).toBe("beginner1");
+    expect(nextTell([...later, ...wrote("beginner1", "beginner2")], list, "intermediate")).toBeUndefined();
+  });
+
+  it("begins at the first Tell when nobody chose, or the list has no sets", () => {
+    expect(nextTell([], list, null)?.id).toBe("beginner1");
+    expect(nextTell([], list.map((tell) => ({ ...tell, level: undefined })), "advanced")?.id).toBe("beginner1");
+  });
+});

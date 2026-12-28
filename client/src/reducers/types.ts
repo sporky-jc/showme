@@ -18,7 +18,7 @@ export type AppAction =
   | { type: "FETCH_TELL"; payload: TellSentence[] }
   | { type: "FETCH_FEATURES"; payload: FeaturesAnswer }
   | { type: "FIND_USER"; payload: User }
-  | { type: "SESSION_CHECKED" }
+  | { type: "SESSION_CHECKED"; payload?: "done" | "nobody" | "failed" }
   | { type: "FEATURES_ANSWERED" }
   | { type: "LET_IN"; payload: string }
   | { type: "JUST_IN"; payload: string | undefined }

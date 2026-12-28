@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import Scribbles, { SHOW_TIPS } from "../scribbles";
 import { JoinedLine, JoinedStamp } from "../components/GalleryJoined";
@@ -9,9 +9,11 @@ import { useLeaving } from "../components/useLeaving";
 import PageLoading from "../components/PageLoading";
 import { standing } from "../components/standing";
 import { useStudentData } from "../components/useStudentData";
+import type { TellSet } from "../api/types";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { dayPicture } from "../dayPictures";
 import { askOf, hintFor, nextTell, withoutAsk } from "../tells";
+import { SETS } from "../sets";
 import { useFeature } from "../features";
 import { SENSE_KEYS, SENSE_NAMES, SENSE_TIPS, leastUsedSense, senseCounts } from "../senses";
 
@@ -32,7 +34,14 @@ function Today() {
   const senseCoach = useFeature("senseCoach");
   // How many times Scribbles has been pressed for a tip (see below)
   const [pokes, setPokes] = useState(0);
-  const { loaded, retry } = useStudentData();
+  const { loaded, retry } = useStudentData({ forNext: true });
+  // They have just picked a set (pages/Sets.tsx): said once, and the keyboard
+  // goes there, as the button they pressed is gone
+  const picked = (useLocation().state as { picked?: TellSet } | null)?.picked;
+  const pickedLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (picked && loaded === "ready") pickedLine.current?.focus();
+  }, [picked, loaded]);
   // Sentences approved since the student last looked: celebrated once
   const fresh = useNewApprovals(user.id, userSentences, loaded === "ready");
   // The note for a student whose account is about to be deleted
@@ -74,7 +83,7 @@ function Today() {
   }
 
   // The first Tell they haven't written for (see tells.ts), or none: all done
-  const today = nextTell(userSentences, tellSentences);
+  const today = nextTell(userSentences, tellSentences, user.startSet);
   // What the next Tell asks for beyond the senses, as a badge (see tells.ts)
   const ask = askOf(today?.technique);
   const approved = userSentences.filter((sentence) => sentence.approved);
@@ -119,13 +128,23 @@ function Today() {
 
       <LeavingNote leaving={leaving} />
 
+      {picked && (
+        <p className="paper-today__picked" ref={pickedLine} tabIndex={-1}>
+          You picked {SETS[picked].name}. Here is your next Tell.
+        </p>
+      )}
+
       {/* The card, and Scribbles: beside it on a wide screen, under it on a phone */}
       <div className={today ? "paper-today__hero" : "paper-today__hero paper-today__hero--done"}>
         <div className="paper-stack">
           {today ? (
             <div className="paper-stack__card paper-today__card">
               <div className="paper-today__tell">
-                <h2 className="paper-status paper-status--retry">Your next Tell</h2>
+                <div className="paper-today__what">
+                  <h2 className="paper-status paper-status--retry">Your next Tell</h2>
+                  {/* The set it is in: not always the one they started at */}
+                  {today.level && <span className="paper-status paper-today__set">{SETS[today.level].name}</span>}
+                </div>
                 <p className="paper-today__sentence">“{withoutAsk(today.tell)}”</p>
                 {ask && <span className="paper-status paper-status--turn">{ask}</span>}
                 <p className="paper-today__hint">{hintFor(today.technique)}</p>
@@ -249,6 +268,18 @@ function Today() {
               );
             })}
           </ul>
+        </section>
+      )}
+
+      {tellSentences.some((tell) => tell.level) && (
+        <section className="paper-card paper-today__films" aria-labelledby="today-sets">
+          <div>
+            <h2 id="today-sets">Sets</h2>
+            <p>Too easy? Too hard? Start at another set.</p>
+          </div>
+          <Link to="/Sets" className="paper-btn">
+            Change my set
+          </Link>
         </section>
       )}
 

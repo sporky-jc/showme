@@ -5549,6 +5549,94 @@ html.paper-film-open {
   }
 }
 
+/* Pick your set (pages/Sets.tsx): the three sets side by side, or stacked */
+.paper-sets {
+  display: grid;
+  gap: 22px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+}
+
+.paper-sets__lead {
+  max-width: 40em;
+  margin: 6px 0 0;
+  font-weight: 700;
+  color: var(--paper-muted);
+}
+
+.paper-sets__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paper-sets__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px;
+}
+
+.paper-sets__photo {
+  width: 100%;
+  height: 160px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.paper-sets__card h2 {
+  margin: 4px 0 0;
+  font-size: 1.6rem;
+}
+
+.paper-sets__card p {
+  margin: 0;
+}
+
+.paper-sets__about {
+  font-weight: 700;
+  color: var(--paper-muted);
+}
+
+/* Takes what room is left, so the buttons in a row line up */
+.paper-sets__tell {
+  flex: 1;
+  font-family: var(--paper-font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.paper-sets__back {
+  margin: 0;
+}
+
+.paper-today__what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.paper-today__set {
+  background: var(--paper-fyi-bg);
+  color: var(--paper-fyi-ink);
+}
+
+.paper-today__picked {
+  margin: 0;
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .paper-sets__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* The Films card on Today: one small row, words then the link */
 .paper-today__films {
   display: flex;

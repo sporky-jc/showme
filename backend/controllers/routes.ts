@@ -24,6 +24,7 @@ import {
   Looks,
   SEEN_STALE,
   SeenBody,
+  SetBody,
   UNKNOWN_DAY,
   User,
   UserInfo,
@@ -76,10 +77,13 @@ export const getTellSentences = (req: Request, res: Response) => {
   answer(res, 200, TellSentences, tellList);
 };
 
+// The student's own sentences, in the order they were first written (an _id
+// starts with the time it was made): the site numbers them by it. Not by
+// createdAt, which an edit moves.
 // (Not for another student's page: middlewares/pageOf.ts)
 export const getUserSentences = async (req: Request, res: Response) => {
   try {
-    const userSentences = await Sentence.find({ GID: req.userId });
+    const userSentences = await Sentence.find({ GID: req.userId }).sort({ _id: 1 });
 
     answer(res, 200, OwnSentences.transform((list) => list.map(withNamedTip)), userSentences);
   } catch (error) {
@@ -153,7 +157,7 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
 
     // One sentence per student per day: a second one for the same day is
     // refused, so a student changes a day's sentence by editing it (PATCH).
-    // The website only ever asks for the next day it hasn't written, and
+    // The website only ever asks for a Tell it hasn't written, and
     // never sends a sentence twice. This finds older sentences too, which
     // have no dayKey (see models/sentences.ts).
     // ($eq: the title is already a checked day, and this says so to the query)
@@ -285,6 +289,32 @@ export const markRefresherSeen = async (req: Request, res: Response) => {
     const user = await Profile.findOneAndUpdate(
       { id: req.userId },
       { $addToSet: { seenRefreshers: technique.data } },
+      { returnDocument: "after" }
+    );
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    answer(res, 200, User, forSelf(user));
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// PUT /Login/set: the set of Tells the signed-in student starts at. It only
+// moves where they start: nothing they wrote changes. Answers with the
+// student, as GET /Login does.
+export const chooseSet = async (req: Request, res: Response) => {
+  const body = SetBody.safeParse(req.body ?? {});
+  if (!body.success) {
+    return res.status(400).json({ message: firstProblem(body.error) });
+  }
+  if (body.data.from !== req.userId) {
+    return res.status(403).json({ message: WRONG_WRITER, wrongWriter: true });
+  }
+  try {
+    const user = await Profile.findOneAndUpdate(
+      { id: req.userId },
+      { $set: { startSet: body.data.set } },
       { returnDocument: "after" }
     );
     if (!user) {

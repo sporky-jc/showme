@@ -278,7 +278,7 @@ describe("with the classCodes feature off", () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toStrictEqual({
-      user: { id: "google-parent-new", firstName: "Grace", lastName: "Hopper", email: "grace.hopper@example.com", isAdmin: false, role: "googleStudent", seenRefreshers: [], canDelete: true },
+      user: { id: "google-parent-new", firstName: "Grace", lastName: "Hopper", email: "grace.hopper@example.com", isAdmin: false, role: "googleStudent", seenRefreshers: [], startSet: null, canDelete: true },
     });
     expect((await Profile.findOne({ id: "google-parent-new" }).lean())!.role).toBe("googleStudent");
     expect(await Class.countDocuments()).toBe(0);

@@ -349,6 +349,7 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
           isAdmin: false,
           role: "googleStudent",
           seenRefreshers: [...TECHNIQUES],
+          startSet: "beginner",
           canDelete: true,
         });
       }
@@ -368,6 +369,14 @@ describe("POST /auth/test (test-only login, for automated browser tests on stagi
 
       const next = await request(app).post("/auth/test").send({ secret: pass(), role: "student" });
       expect(next.body.user.seenRefreshers).toEqual([...TECHNIQUES]);
+    });
+
+    it("with set: \"new\", has no set chosen, and the next login without it starts at the beginning", async () => {
+      const fresh = await request(app).post("/auth/test").send({ secret: pass(), role: "student", set: "new" });
+      expect(fresh.body.user.startSet).toBeNull();
+
+      const next = await request(app).post("/auth/test").send({ secret: pass(), role: "student" });
+      expect(next.body.user.startSet).toBe("beginner");
     });
 
     it("with fresh: true, takes back the account's likes, and only its likes", async () => {
