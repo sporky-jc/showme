@@ -4,6 +4,8 @@ import type { AppAction } from "./types";
 // `checked`: who is logged in. Until it has, `user` is only who this browser
 // remembered from last time, which may be someone else (for example a
 // student who used it earlier).
+// `checkFailed`: it couldn't be asked, so what only the server knows about them
+// (the set they start at) is still to come.
 // `featuresAnswered`: which features are on (or that it couldn't be asked).
 // Until then a page only a feature adds can't be told from an address no
 // page has (see NavbarComp.tsx).
@@ -17,12 +19,14 @@ import type { AppAction } from "./types";
 // `round`: goes up each time the page asks again (back from the browser's
 // back/forward cache), so an answer to a request sent before then is ignored.
 // Never saved in the browser (see persistConfig.ts): every visit asks again.
-type Session = { checked: boolean; featuresAnswered: boolean; featuresKnown?: boolean; letIn?: string; justIn?: string; round?: number };
+type Session = { checked: boolean; checkFailed?: boolean; featuresAnswered: boolean; featuresKnown?: boolean; letIn?: string; justIn?: string; round?: number };
 
 const session = (state: Session = { checked: false, featuresAnswered: false }, action: AppAction): Session => {
   switch (action.type) {
     case "SESSION_CHECKED":
-      return { ...state, checked: true };
+      return { ...state, checked: true, checkFailed: action.payload === "failed" };
+    case "FIND_USER":
+      return state.checkFailed ? { ...state, checkFailed: false } : state;
     case "FETCH_FEATURES":
       // (Not for a page that isn't ours, like a Wi-Fi sign-in page's)
       return typeof action.payload?.classCodes === "boolean" ? { ...state, featuresKnown: true } : state;

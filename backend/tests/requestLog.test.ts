@@ -64,7 +64,9 @@ describe("request log (one structured line per request)", () => {
     const ada = await createUser();
     const find = vi
       .spyOn(Sentence, "find")
-      .mockRejectedValueOnce(new Error("database is down"));
+      .mockImplementationOnce(() => {
+        throw new Error("database is down");
+      });
     onTestFinished(() => find.mockRestore());
 
     const res = await request(app).get("/MyPage").set("Cookie", sessionCookie(ada));

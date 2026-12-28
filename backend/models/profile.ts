@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { TECHNIQUES, YES_WORDS } from "../contract/api.js";
+import { SETS, TECHNIQUES, YES_WORDS } from "../contract/api.js";
 
 // Who a profile belongs to:
 // - "googleStudent": a student who signs in with Google (how every student
@@ -115,6 +115,9 @@ const profileSchema = new mongoose.Schema({
   // (PUT /Login/refreshers/:technique). Kept here, not in the browser:
   // students share school devices.
   seenRefreshers: [{ type: String, enum: TECHNIQUES }],
+  // The set of Tells the student starts at (PUT /Login/set). None until they,
+  // or their grown-up, choose one.
+  startSet: { type: String, enum: SETS },
   // How many times "Forget me on this computer" took a device off this
   // kid's list (none yet: no field). A kid's session carries the count it
   // started with, and can only make a device known while the count is

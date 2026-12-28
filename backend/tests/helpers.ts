@@ -85,7 +85,7 @@ export const tokenFromLogin = (res: Response) => {
 
 export const createSentence = (
   user: { _id: Types.ObjectId; id: string },
-  overrides: Partial<SentenceFields> = {}
+  overrides: Partial<SentenceFields> & { _id?: Types.ObjectId } = {}
 ) =>
   Sentence.create({
     title: "The room was messy.",

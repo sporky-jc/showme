@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import app from "../app.js";
-import { TECHNIQUES } from "../contract/api.js";
+import { SETS, TECHNIQUES } from "../contract/api.js";
 import ORDER from "../../tasks/tell-library/order.json" with { type: "json" };
 import { checkRules } from "../reviewer/rules.js";
 import tellList, { tellForTitle } from "../public/tellList.js";
@@ -72,6 +72,10 @@ describe("the whole list", () => {
     // One waits for new words (tasks/tell-library/README.md)
     expect(tellList.map((tell) => tell.id)).toEqual(ORDER.filter((id) => id !== "t-small-player"));
     expect(tellList).toHaveLength(149);
+  });
+
+  it("has the three sets one after the other, 50 Tells each but for the one that waits", () => {
+    expect(tellList.map((tell) => tell.level)).toEqual(SETS.flatMap((set) => Array<string>(set === "advanced" ? 49 : 50).fill(set)));
   });
 
   it("starts a new student with the same seven as ever", () => {

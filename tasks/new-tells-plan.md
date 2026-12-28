@@ -43,7 +43,8 @@ to 100), advanced (101 to 150). The order is `tasks/tell-library/order.md`.
 - Changing set only moves the starting place. Nothing written is lost.
 - The set's name on screen comes from the **next Tell's** level, not from
   `startSet`: a student who began at Starter and is on Tell 75 is in Stretch.
-  A set with nothing left to write says "All done" on the pick page.
+  A set with nothing left to write says "All done" on the pick page, in plain
+  words, not a button.
 - Never chosen, but has written something (everyone here today): no quiz pops
   up; they carry on as Beginner and can change. The server sends `null` for never
   chosen. No `startSet` at all means an old server: no quiz card.
@@ -131,7 +132,8 @@ No Tell has asked for a sound word or alliteration before.
   signed in now, like a sentence (`fromSignedIn`): on a shared device a choice
   must not land on a brother or sister.
 - Today and Write wait for `session.checked` before they choose the Tell, or a
-  quick reload could hold the wrong one.
+  quick reload could hold the wrong one. If that check failed they say "Try
+  again", rather than guess Starter.
 - `GET /MyPage` sorts by `_id` (see pull request 1).
 - The set isn't kept in the browser's saved copy (`persistConfig.ts`).
 - Test logins always get Beginner, unless a test asks for a new student, as
@@ -176,7 +178,9 @@ No Tell has asked for a sound word or alliteration before.
 - My kids: each kid's card shows "Set: Stretch (Intermediate, grades 5 to 7)", so
   parent and kid use the same word, or "Not picked yet", and a
   "Change set" button. Only for a grown-up's own kids, checked by the server like
-  the rest of My kids. The newest choice wins, whoever made it. If a parent
+  the rest of My kids. The server works out the set from the kid's next Tell, as
+  Today does, since My kids holds none of their sentences; "Not picked yet" only
+  when nothing is picked and nothing is written. The newest choice wins, whoever made it. If a parent
   picks before the kid's first visit, the kid never meets the quiz card.
 
 ## Must not change
@@ -232,11 +236,12 @@ too. Beginner is grades 4 to 6, Intermediate 5 to 7, Advanced 6 to 7.
 | A1 | Fresh agent | 6 / 7 / 2 | **Important, all fixed in the plan:** a wrong claim about the saved list; the Tell changing while a student types; a new line in the models' question could change worry handling, so the question stays the same; the fair test can't measure the new asks, so say so and measure before production; the code's check passes too easily; `key` keeps Classic's numbers. **Nits:** all taken: wording of the asks, how "Sentence N" is counted, old titles, unsent words, the test in `mypage.test.ts`, alike Tells moved apart. **Older:** the list's order from the server (fixed here); pictures in an old tab (listed under Risks). |
 | A2 | Same agent, fixes only | 1 / 3 / 0 | 5 of the 6 closed. **Important, fixed:** hold the Tell from when the page first shows it, not the first key press. **Nits:** all taken. |
 | A1, sets and quiz | New fresh agent | 7 / 6 / 1 | **Important, all fixed in the plan:** never chosen and old server looked the same; a choice could land on a sibling; the set's name was wrong for a student who moved on; skipping and failed saves weren't said; a reload could hold the wrong Tell; test logins; the quiz reused a refresher's answer and let a student skip Beginner without knowing showing. **Nits:** all taken. **Better ideas:** 3 of 4 taken, 1 for later. **Older:** marking a refresher seen can land on a sibling too: its own small fix. |
+| A2, sets and quiz | Same agent, fixes only | 1 / 4 / 0 | 6 of the 7 closed. **Important, fixed in the plan:** My kids can't work out a kid's set by itself, so the server does. **Nits:** "Try again" when the login check fails, and "All done" is no button: taken. Two on the quiz's words (the right answers are now often the shortest; animals get hungry too): the words stay as the owner approved them. |
 | C1, pull request 1 | Fresh agent | 0 / 3 / 1 | Nits: a test for "all done, then a new list" added; unsent words for a later Tell wait until it comes up (said in the pull request); a loose comment in `routes.ts` goes with pull request 4. **Older:** an edit of one of two old sentences for the same day shows it twice until the list reloads. |
 | C1, pull request 2 | Fresh agent | 2 / 4 / 0 | **Important, both fixed:** the code said yes to misses: "He's happy he's home." and "The giant girl giggled." (alliteration), "a buzz cut" (sound). **Nits:** practice sentences and the two tips' road through `decide()` added. One stays: on these two asks a sentence the code can't match may go back with the tip before the second model's "unkind" is read, as on the other techniques. |
 | C2, pull request 2 | Same agent, fixes only | 1 / 3 / 0 | **Important, fixed:** a shout at the end of a sentence counted ("The bees didn't buzz!"); now only a shout that comes first. **Nits:** most taken; names like "Sean" and "Jose" stay. All its sentences are tests now. This last fix was checked by those tests, not by a third round. |
-
 | C1, pull request 3 | Fresh agent | 1 / 5 / 1 | **Important, fixed:** "My little sister won the arm wrestling match." is left out for now: "My sister beat my dad" is held as a worry. The rule stays as strict as it was; the owner picks new words. **Nits:** real answers added to the test, comments put right. Later: `TELL_COMMON` in `rules.ts` was tuned to the old 35. **Older:** full names in allusions (Risks). |
+| C1, pull request 4 | Fresh agent | 1 / 7 / 0 | **Important, fixed:** "You picked Leap" came back after Back or a reload, and could greet a brother or sister. **Nits fixed:** a saved list from before sets is not used, a late failed check no longer hides a ready page, a paused family is told so, signing in again stays on the sets page, waiting buttons look dim, and the buttons say "Start with Leap". Left: "Try again" loses the keyboard's place while it loads, as on every page. |
 
 ## The owner's OKs
 

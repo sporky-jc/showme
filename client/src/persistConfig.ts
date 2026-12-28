@@ -1,6 +1,7 @@
 import storage from "redux-persist/es/storage";
 import { createTransform } from "redux-persist";
 import type { PersistConfig, PersistedState } from "redux-persist";
+import type { TellSentence } from "./api/types";
 import type { RootState } from "./reducers/types";
 import type { UserState } from "./reducers/user";
 
@@ -39,14 +40,24 @@ const initialOf = (name: string) => Array.from(name.trim())[0];
 const slimUser = createTransform<UserState, UserState>(
   (user) => {
     // (Nor whether their account is about to be deleted: the server says so
-    // on every visit)
-    const { email: _email, deleteAt: _at, canDelete: _can, lastName, ...kept } = user;
+    // on every visit. Nor the set they start at: someone may have changed it
+    // on another device, and the wrong one would show the wrong Tell.)
+    const { email: _email, deleteAt: _at, canDelete: _can, startSet: _set, lastName, ...kept } = user;
     // A copy saved by an older version may hold null
     const initial = typeof lastName === "string" ? initialOf(lastName) : undefined;
     return initial === undefined ? kept : { ...kept, lastName: initial };
   },
   (user) => user,
   { whitelist: ["user"] }
+);
+
+// A Tell list saved before Tells had sets is not read back: with it, a student
+// who starts at Leap would be shown a Starter Tell. The fresh one is asked for
+// on every visit, and the pages wait for it.
+const tellsWithSets = createTransform<TellSentence[], TellSentence[]>(
+  (tells) => tells,
+  (tells) => (Array.isArray(tells) && tells.some((tell) => tell?.level) ? tells : []),
+  { whitelist: ["tellsentences"] }
 );
 
 // What redux-persist saves in the browser between visits: everything else
@@ -57,7 +68,7 @@ const persistConfig: PersistConfig<RootState> = {
   storage,
   blacklist: NEVER_SAVED,
   migrate: dropNeverSaved,
-  transforms: [slimUser],
+  transforms: [slimUser, tellsWithSets],
 };
 
 export default persistConfig;

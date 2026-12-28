@@ -258,6 +258,9 @@ export const TestLoginBody = z.object({
   // opens by itself (to test that). Anything else: they've seen them all,
   // so no refresher opens by itself over a test's page.
   refreshers: z.enum(["new", "seen"]).optional().catch(undefined),
+  // "new": nobody has chosen a set for the test student yet. Anything else:
+  // they start at the beginning, chosen, so no test is asked to choose.
+  set: z.enum(["new", "chosen"]).optional().catch(undefined),
 });
 
 // ---- Answers ---------------------------------------------------------------
@@ -282,13 +285,28 @@ export const TECHNIQUES = [
 // PUT /Login/refreshers/:technique: the refresher the student just saw
 export const TechniqueParam = z.enum(TECHNIQUES, { error: "Unknown technique" });
 
-// GET /: a day's tell sentence (backend/public/tellList.ts)
+// The three sets of Tells, from the easiest to the hardest. On screen: Starter,
+// Stretch and Leap (client/src/sets.ts).
+export const SETS = ["beginner", "intermediate", "advanced"] as const;
+
+// PUT /Login/set: the set this student wants to start at. `from` is whose page
+// it is, as with a sentence: on a shared computer someone else may be signed in
+// by now, and the choice must not land on them.
+export const SetBody = z.object({
+  set: z.enum(SETS, { error: "Unknown set" }),
+  from: z.string({ error: "Say who this is for" }),
+});
+
+// GET /: a tell sentence (backend/public/tellList.ts)
 export const TellSentence = z.object({
   key: z.number(),
   // Its permanent id: a student's sentence names its Tell by it (the
   // sentence's title). The first 35 are "day1".."day35".
   id: z.string(),
   technique: z.enum(TECHNIQUES),
+  // The set it is in. Optional to the website only: a list saved in the
+  // browser before there were sets has none.
+  level: z.enum(SETS).optional(),
   title: z.string(), // "Day 1"
   tell: z.string(),
   image: z.string(), // its picture on the Collections page
@@ -323,6 +341,9 @@ export const User = z.object({
   // it (older profiles: none), but a login saved by the website before it
   // existed has none, so it's optional to the website.
   seenRefreshers: z.array(z.enum(TECHNIQUES)).optional(),
+  // The set the student starts at (PUT /Login/set): null when nobody has
+  // chosen one. Missing for a grown-up, and from a server from before sets.
+  startSet: z.enum(SETS).nullable().optional(),
   // Only for a student who signs in with Google: this server has "Delete my
   // account" for them (POST /MyAccount/delete), and, once pressed, when it is
   // due. A server from before it sends neither, and the site shows no button.
@@ -737,6 +758,8 @@ export type TellSentence = z.infer<typeof TellSentence>;
 export type Features = z.infer<typeof Features>;
 export type FeaturesAnswer = z.infer<typeof FeaturesAnswer>;
 export type Technique = (typeof TECHNIQUES)[number];
+export type TellSet = (typeof SETS)[number];
+export type SetBody = z.infer<typeof SetBody>;
 export type User = z.infer<typeof User>;
 export type LoginAnswer = z.infer<typeof LoginAnswer>;
 export type UserInfo = z.infer<typeof UserInfo>;

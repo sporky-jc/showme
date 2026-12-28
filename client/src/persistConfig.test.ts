@@ -124,6 +124,15 @@ describe("what the browser remembers between visits", () => {
       expect(store.getState().user).toMatchObject({ lastName: "Torres", email: "mia@example.com" });
     });
 
+    // The wrong set would show the wrong Tell: it may have changed elsewhere
+    it("doesn't keep the set they start at", async () => {
+      const { store, persistor } = await openApp();
+      store.dispatch({ type: "FIND_USER", payload: { ...mia, startSet: "advanced" } } as unknown as AppAction);
+      await persistor.flush();
+      expect(JSON.parse(saved().user)).not.toHaveProperty("startSet");
+      expect(store.getState().user).toMatchObject({ startSet: "advanced" });
+    });
+
     it("keeps nothing about an account that is about to be deleted", async () => {
       const { store, persistor } = await openApp();
       const deleteAt = "2027-01-01T10:00:00.000Z";
@@ -166,6 +175,15 @@ describe("what the browser remembers between visits", () => {
       expect(localStorage.getItem("persist:root")).not.toContain("Torres");
       expect(localStorage.getItem("persist:root")).not.toContain("mia@example.com");
       expect(JSON.parse(saved().user)).toMatchObject({ id: "g-7", firstName: "Mia", lastName: "T" });
+    });
+
+    it("doesn't use a Tell list saved before Tells had sets, which would show the wrong next Tell", async () => {
+      const tell = { key: 1, id: "day1", title: "Day 1", tell: "It is cold outside.", image: "/day1.jpg" };
+      save({ tellsentences: [tell] }, 3);
+      expect((await openApp()).store.getState().tellsentences).toEqual([]);
+      const now = [{ ...tell, level: "beginner" }];
+      save({ tellsentences: now }, 3);
+      expect((await openApp()).store.getState().tellsentences).toEqual(now);
     });
   });
 });

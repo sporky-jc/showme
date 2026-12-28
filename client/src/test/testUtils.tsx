@@ -33,7 +33,7 @@ export const renderWithApp = (
   const user = state.user ?? {};
   const session = state.session && "letIn" in state.session
     ? state.session
-    : { checked: false, featuresAnswered: false, ...state.session, letIn: user.id };
+    : { checked: user.id !== undefined || "firstName" in user, featuresAnswered: false, ...state.session, letIn: user.id };
   const store = configureStore({ reducer: reducers, preloadedState: { ...state, session } });
   API.defaults.adapter = fakeNetwork(respond);
   // A wrapper (rather than wrapping `ui` directly) stays in place when a test

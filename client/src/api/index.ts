@@ -29,6 +29,7 @@ import type {
   PauseBody,
   PausedFamily,
   SeenBody,
+  SetBody,
   UnpauseBody,
   ReviewerStatus,
   ReviewerSwitchBody,
@@ -181,6 +182,10 @@ async function whileLeaving<T>(ask: () => Promise<T>) {
 // The student has seen a refresher, so it won't open by itself again
 export const markRefresherSeen = (technique: Technique) =>
   API.put<User>(`/Login/refreshers/${encodeURIComponent(technique)}`);
+
+// The set of Tells this student starts at. `from` is whose page this is: the
+// server refuses it when someone else is signed in by now.
+export const chooseSet = (choice: SetBody) => API.put<User>("/Login/set", choice);
 
 // Pick the frame an approved sentence has in the gallery
 export const setSentenceLook = (id: string, look: Look) =>

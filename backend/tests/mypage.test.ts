@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import express from "express";
@@ -111,6 +112,17 @@ describe("GET /MyPage", () => {
 
     expect(res.status).toBe(200);
     expect(showsIn(res)).toEqual(["Ada's sentence"]);
+  });
+
+  // The site numbers them by it, and an edit moves createdAt
+  it("lists them in the order they were first written, even one edited since", async () => {
+    const ada = await createUser();
+    await createSentence(ada, { _id: new Types.ObjectId("650000000000000000000002"), show: "Second" });
+    await createSentence(ada, { _id: new Types.ObjectId("650000000000000000000001"), show: "First", createdAt: new Date() });
+
+    const res = await request(app).get("/MyPage").set("Cookie", sessionCookie(ada));
+
+    expect(showsIn(res)).toEqual(["First", "Second"]);
   });
 
   // Two students in two tabs of one browser share its login: the first

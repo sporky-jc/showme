@@ -119,7 +119,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const store = useStore<RootState>();
   const signedIn = Object.keys(user).length !== 0;
 
-  const { loaded, retry } = useStudentData();
+  const { loaded, retry } = useStudentData({ forNext: true });
 
   // What the student is typing (null until they type: an edit starts from
   // the sentence as it is), the sense Scribbles is asking about, whether the
@@ -301,7 +301,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const number = editing ? userSentences.indexOf(editing) + 1 : undefined;
   // Its Tell in the list: the one the edited sentence's title names, or the
   // next one
-  const tellEntry = editing ? tellById(tellSentences, editing.title) : (heldTell ?? nextTell(userSentences, tellSentences));
+  const tellEntry = editing ? tellById(tellSentences, editing.title) : (heldTell ?? nextTell(userSentences, tellSentences, user.startSet));
   if (!id && tellEntry && !heldTell) setHeldTell(tellEntry);
   // The Tell's words as stored with the sentence (or the list's, for a new
   // one), and as shown: without the "(Use a Simile)" ask, which the badge says

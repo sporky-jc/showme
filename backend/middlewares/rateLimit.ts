@@ -186,6 +186,23 @@ export const refresherRateLimit = rateLimit({
   validate: { xForwardedForHeader: false, forwardedHeader: false },
 });
 
+// How many times one signed-in student may change the set they start at in a
+// minute (PUT /Login/set): enough to try all three a few times.
+export const SET_WRITES_PER_MINUTE = 20;
+export const setRateLimitStore = new MemoryStore();
+
+export const setRateLimit = rateLimit({
+  store: setRateLimitStore,
+  windowMs: 60 * 1000,
+  limit: SET_WRITES_PER_MINUTE,
+  keyGenerator: perUser,
+  ...notCountedWhenRefused,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Too many tries. Wait a minute, then try again." },
+  validate: { xForwardedForHeader: false, forwardedHeader: false },
+});
+
 // How many times one signed-in user may load or use the Teacher page's
 // "Recent decisions" (GET /Admin/decisions, PATCH /Admin/undo) in a minute:
 // a teacher opens the list, goes back a few pages ("Show older") and takes

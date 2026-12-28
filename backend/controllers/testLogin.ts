@@ -207,7 +207,7 @@ export const testLogin = async (req: Request, res: Response) => {
       .status(400)
       .json({ message: `role must be one of: ${Object.keys(TEST_ACCOUNTS).join(", ")}` });
   }
-  const { role, fresh, refreshers } = body.data;
+  const { role, fresh, refreshers, set } = body.data;
   const account = accountFor(role, res.locals.testSet);
 
   try {
@@ -261,13 +261,16 @@ export const testLogin = async (req: Request, res: Response) => {
     // Create the test account the first time; reuse it after that. Every
     // login sets which refreshers it has seen: all of them, so none opens by
     // itself over a test's page, unless the test asks for a student new to
-    // them (refreshers: "new"), to test the first one opening.
+    // them (refreshers: "new"), to test the first one opening. And it starts at
+    // the first set, unless the test asks for a student nobody has chosen a set
+    // for (set: "new").
     const signedIn = () =>
       Profile.findOneAndUpdate(
         { id: account.id },
         {
           $setOnInsert: account,
-          $set: { seenRefreshers: refreshers === "new" ? [] : [...TECHNIQUES] },
+          $set: { seenRefreshers: refreshers === "new" ? [] : [...TECHNIQUES], ...(set !== "new" && { startSet: "beginner" }) },
+          ...(set === "new" && { $unset: { startSet: 1 } }),
         },
         { upsert: true, returnDocument: "after" }
       );

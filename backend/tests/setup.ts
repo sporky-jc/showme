@@ -10,6 +10,7 @@ import {
   logoutRateLimitStore,
   lookRateLimitStore,
   refresherRateLimitStore,
+  setRateLimitStore,
   reviewCountRateLimitStore,
   reviewerSwitchRateLimitStore,
   reviewTipsRateLimitStore,
@@ -46,6 +47,7 @@ afterEach(async () => {
   await likesRateLimitStore.resetAll();
   await lookRateLimitStore.resetAll();
   await refresherRateLimitStore.resetAll();
+  await setRateLimitStore.resetAll();
   await sentenceWritesPerMinuteStore.resetAll();
   await sentenceWritesPerDayStore.resetAll();
   await reviewTipsRateLimitStore.resetAll();
