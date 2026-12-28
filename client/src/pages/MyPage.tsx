@@ -12,8 +12,7 @@ import { standing } from "../components/standing";
 import { useStudentData } from "../components/useStudentData";
 import * as config from "../config";
 import type { RootState } from "../reducers/types";
-import { dayOf, nextDay } from "../days";
-import { withoutAsk } from "../tells";
+import { nextTell, withoutAsk } from "../tells";
 
 // My sentences: everything the signed-in student has written, newest first,
 // each on a paper note colored by where it stands, with the way to change
@@ -66,12 +65,15 @@ function MyPage() {
   const pageCount = Math.ceil(userSentences.length / itemsPerPage);
   // If the list shrinks, don't stay on a page that no longer exists
   const page = Math.min(activePage, Math.max(pageCount, 1));
-  // Newest first, then the slice for the open page
-  const pageItems = [...userSentences]
+  // Each with its number: its place among the student's own sentences, in the
+  // order they were first written. Newest first, then the slice for the open
+  // page.
+  const pageItems = userSentences
+    .map((sentence, index) => ({ sentence, number: index + 1 }))
     .reverse()
     .slice((page - 1) * itemsPerPage, page * itemsPerPage);
   // There is a Tell sentence the student hasn't written for yet
-  const more = nextDay(userSentences, tellSentences.length) !== undefined;
+  const more = nextTell(userSentences, tellSentences) !== undefined;
 
   return (
     <div className="paper-mine">
@@ -94,17 +96,14 @@ function MyPage() {
         </p>
       ) : (
         <ol className="paper-mine__list">
-          {pageItems.map((sentence) => {
+          {pageItems.map(({ sentence, number }) => {
             const { note, label } = standing(sentence);
-            // No number for an older sentence whose title isn't a day: its
-            // place in the list could be another sentence's day
-            const day = dayOf(sentence.title);
-            const name = day ? `sentence ${day}` : `sentence “${sentence.show}”`;
+            const name = `sentence ${number}`;
             return (
               <li key={sentence._id} className={fresh.has(sentence._id) ? `${note} paper-note--fresh` : note}>
                 <div className="paper-mine__head">
                   <span className="paper-note__status">{label}</span>
-                  <span className="paper-mine__day">{day ? `Sentence ${day}` : "Sentence"}</span>
+                  <span className="paper-mine__day">Sentence {number}</span>
                 </div>
                 {fresh.has(sentence._id) && <JoinedStamp />}
                 <p className="paper-mine__show">{sentence.show}</p>

@@ -11,8 +11,7 @@ import { standing } from "../components/standing";
 import { useStudentData } from "../components/useStudentData";
 import type { AppDispatch, RootState } from "../reducers/types";
 import { dayPicture } from "../dayPictures";
-import { nextDay } from "../days";
-import { askOf, classicId, hintFor, tellById, withoutAsk } from "../tells";
+import { askOf, hintFor, nextTell, withoutAsk } from "../tells";
 import { useFeature } from "../features";
 import { SENSE_KEYS, SENSE_NAMES, SENSE_TIPS, leastUsedSense, senseCounts } from "../senses";
 
@@ -26,9 +25,9 @@ function Today() {
   const dispatch = useDispatch<AppDispatch>();
   const tellSentences = useSelector((state: RootState) => state.tellsentences);
   const userSentences = useSelector((state: RootState) => state.usersentences);
-  // The next Tell is the one after the student's last sentence, so it's only
+  // The next Tell is the first one the student hasn't written for, so it's only
   // known once their list and the Tell sentences have arrived. Without both,
-  // say so: a guess would show the wrong day, or "all done".
+  // say so: a guess would show the wrong Tell, or "all done".
   // Scribbles' sense tip is part of the senseCoach feature (see features.ts)
   const senseCoach = useFeature("senseCoach");
   // How many times Scribbles has been pressed for a tip (see below)
@@ -74,9 +73,8 @@ function Today() {
     );
   }
 
-  // The day after the latest one written (see days.ts), or none: all done
-  const next = nextDay(userSentences, tellSentences.length);
-  const today = next === undefined ? undefined : tellById(tellSentences, classicId(next));
+  // The first Tell they haven't written for (see tells.ts), or none: all done
+  const today = nextTell(userSentences, tellSentences);
   // What the next Tell asks for beyond the senses, as a badge (see tells.ts)
   const ask = askOf(today?.technique);
   const approved = userSentences.filter((sentence) => sentence.approved);
@@ -85,11 +83,12 @@ function Today() {
   // gallery (see senses.ts)
   const used = senseCounts(approved.map((sentence) => sentence.show));
   // Scribbles' tip for today: the sense the student uses least, with one of
-  // its questions (a different one each day)
+  // its questions (a different one from Tell to Tell)
   const tipSense = leastUsedSense(used);
   const tipName = SENSE_NAMES[tipSense];
   const tips = SENSE_TIPS[tipSense];
-  const tip = tips[(next ?? 0) % tips.length];
+  const turn = (today?.key ?? 0) % tips.length;
+  const tip = tips[turn];
   // The stickers Scribbles wears: the senses in the student's approved
   // sentences. Only an approval counts, so nothing waiting or sent back does.
   const stickers = senseCoach ? SENSE_KEYS.filter((sense) => used[sense] > 0) : [];
@@ -97,7 +96,7 @@ function Today() {
   // same sense's questions, starting after the one on the card; else
   // general show tips. Nothing until the first press.
   const pokeTips = senseCoach ? tips : SHOW_TIPS;
-  const pokeStart = senseCoach ? ((next ?? 0) % tips.length) + 1 : 0;
+  const pokeStart = senseCoach ? turn + 1 : 0;
   const said = pokes > 0 ? pokeTips[(pokeStart + pokes - 1) % pokeTips.length] : "";
   // Something is waiting for review: Scribbles is "checking" it
   const checking = userSentences.some((sentence) => !sentence.approved && !sentence.toRedo);

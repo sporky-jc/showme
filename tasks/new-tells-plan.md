@@ -58,7 +58,7 @@ How the order was made:
 
 ## Pull request 1: the website follows the list (still 35 Tells)
 
-- `days.ts`: `nextTell(sentences, tells)` replaces `nextDay`. Today, Write and
+- `tells.ts`: `nextTell(sentences, tells)` replaces `nextDay` (`days.ts` goes). Today, Write and
   My sentences use it. A Tell counts as written when a sentence has its id as
   title, or (an old sentence with another title) has its words, with or without
   the "(Use a Simile)" part.
@@ -73,8 +73,9 @@ How the order was made:
 - "Sentence 7" on My sentences and Write comes from the day in the title, and new
   Tells have no day. The number becomes the sentence's place among the student's
   own, worked out before the page turns the list around and splits it. Not by
-  date: an edit resets the date. The server sorts the list by `_id`, which it
-  doesn't promise today. The same as today for a student with no gaps.
+  date: an edit resets the date. The server's list comes in that order
+  today without promising it; the promise (a sort by `_id`) goes in pull request 4,
+  which needs the security scan anyway. The same as today for a student with no gaps.
 - For a student with a gap: they get the Tell they missed, and "Sentence N" and
   the "Edit" names on My sentences change. Say so in the pull request, for QA
   Wolf.
@@ -131,6 +132,7 @@ No Tell has asked for a sound word or alliteration before.
   must not land on a brother or sister.
 - Today and Write wait for `session.checked` before they choose the Tell, or a
   quick reload could hold the wrong one.
+- `GET /MyPage` sorts by `_id` (see pull request 1).
 - The set isn't kept in the browser's saved copy (`persistConfig.ts`).
 - Test logins always get Beginner, unless a test asks for a new student, as
   `seenRefreshers` does. So most QA Wolf flows never meet the quiz card.
@@ -215,7 +217,7 @@ A starting quiz (sense words, kinds of figurative language, multiple choice)
 that recommends a set; skip it and pick one instead; change it later, a parent
 too. Beginner is grades 4 to 6, Intermediate 5 to 7, Advanced 6 to 7.
 
-## Questions for the owner
+## Questions for the owner (all three answered: as recommended)
 
 1. **Do kids see "Starter, Stretch, Leap" instead of "Beginner..."?**
    Recommended: yes, with no grades. Grown-ups see Beginner and the grades.
@@ -234,3 +236,5 @@ too. Beginner is grades 4 to 6, Intermediate 5 to 7, Advanced 6 to 7.
 ## The owner's OKs
 
 - "Plan the new sentences": Dec 27, in chat
+- "Build as recommended" (all six pull requests and the three answers above): Dec 27,
+  in chat

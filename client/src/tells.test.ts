@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askOf, classicId, hasIds, hintFor, tellById, withoutAsk } from "./tells";
+import { askOf, hasIds, hintFor, nextTell, tellById, withoutAsk } from "./tells";
 import type { TellSentence } from "./api/types";
 
 const tell = (id: string, words: string): TellSentence => ({
@@ -18,10 +18,6 @@ describe("tellById", () => {
     expect(tellById(tells, "t-snow")?.tell).toBe("Snow");
     expect(tellById(tells, "day3")).toBeUndefined();
     expect(tellById(tells, undefined)).toBeUndefined();
-  });
-
-  it("names Classic's days the way sentences do", () => {
-    expect(classicId(7)).toBe("day7");
   });
 });
 
@@ -46,6 +42,46 @@ describe("withoutAsk", () => {
   it("leaves other Tells alone", () => {
     expect(withoutAsk("It is cold outside.")).toBe("It is cold outside.");
     expect(withoutAsk("Describe Pikachu.")).toBe("Describe Pikachu.");
+  });
+});
+
+describe("nextTell", () => {
+  const list = [tell("day1", "One"), tell("t-snow", "Snow (Use a Simile)"), tell("day2", "Two")];
+  const wrote = (...titles: string[]) => titles.map((title) => ({ title, tell: "" }));
+  const next = (sentences: { title: string; tell: string }[]) => nextTell(sentences, list)?.id;
+
+  it("is the first on the list for a student who hasn't written yet", () => {
+    expect(next([])).toBe("day1");
+  });
+
+  it("follows the list's order, whatever the ids say", () => {
+    expect(next(wrote("day1"))).toBe("t-snow");
+    expect(next(wrote("day1", "t-snow"))).toBe("day2");
+  });
+
+  it("comes back to a Tell that was missed", () => {
+    expect(next(wrote("day2"))).toBe("day1");
+    expect(next(wrote("day2", "day1"))).toBe("t-snow");
+  });
+
+  it("doesn't skip a Tell for two sentences on one", () => {
+    expect(next(wrote("day1", "day1"))).toBe("t-snow");
+  });
+
+  it("counts an old sentence with another title for the Tell whose words it has, with or without the ask", () => {
+    expect(next([{ title: "The room was messy.", tell: "One" }])).toBe("t-snow");
+    expect(next([...wrote("day1"), { title: "Day 2", tell: "Snow" }])).toBe("day2");
+    expect(next([...wrote("day1"), { title: "Day 2", tell: "Snow (Use a Simile)" }])).toBe("day2");
+    expect(next([{ title: "Day 1", tell: "Something else" }])).toBe("day1");
+  });
+
+  it("goes by the title, not the words, when the title names a Tell", () => {
+    expect(next([{ title: "day1", tell: "Two" }, { title: "t-snow", tell: "Two" }])).toBe("day2");
+  });
+
+  it("is none once every Tell is written: all done", () => {
+    expect(next(wrote("t-snow", "day2", "day1"))).toBeUndefined();
+    expect(nextTell([], [])).toBeUndefined();
   });
 });
 

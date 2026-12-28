@@ -10,9 +10,6 @@ import type { Technique, TellSentence } from "./api/types";
 export const tellById = (tells: readonly TellSentence[], id: string | undefined) =>
   id === undefined ? undefined : tells.find((tell) => tell.id === id);
 
-// The id of a day's Tell on the Classic path
-export const classicId = (day: number) => `day${day}`;
-
 // Whether a Tell list can be looked up by id. A browser may still hold a list
 // saved before Tells had ids: that one has to be fetched again.
 export const hasIds = (tells: readonly Partial<TellSentence>[]) =>
@@ -23,6 +20,24 @@ export const hasIds = (tells: readonly Partial<TellSentence>[]) =>
 // it instead, so it's taken off here.
 const ASK = /\s*\(\s*use\s+(?:an?\s+)?[a-z]+\s*\)\s*$/i;
 export const withoutAsk = (tell: string) => tell.replace(ASK, "");
+
+// The next Tell to write: the first one on the list the student hasn't
+// written for, or undefined once they've written them all (all done). The
+// list's order is the road, so a Tell they missed comes up again.
+//
+// A sentence is for the Tell its title names. Some old sentences have another
+// title: those count for the Tell whose words they were stored with.
+export const nextTell = (
+  sentences: readonly { title: string; tell: string }[],
+  tells: readonly TellSentence[]
+): TellSentence | undefined => {
+  const ids = new Set(tells.map(({ id }) => id));
+  const written = new Set(sentences.map(({ title }) => title));
+  const oldWords = new Set(
+    sentences.filter(({ title }) => !ids.has(title)).map(({ tell }) => withoutAsk(tell).trim())
+  );
+  return tells.find(({ id, tell }) => !written.has(id) && !oldWords.has(withoutAsk(tell)));
+};
 
 // What the badge says a Tell asks for. Every Tell asks for the senses, so
 // those get no badge.
