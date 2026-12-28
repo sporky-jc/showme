@@ -29,11 +29,37 @@ on names catches worries by accident, and loosening it needs far more care.
 The rules stay exactly as they are. When a full name on a short list of
 characters is the only personal detail, the tip says:
 
-> Is "Sherlock Holmes" from a story? Just write "Sherlock".
+> "Sherlock Holmes" looks like a full name. Just write "Sherlock". Leave out
+> other private things too.
+
+(The first idea was 'Is "Sherlock Holmes" from a story?'. Round 2 found it has
+no answer for "no", and hides a second private thing the rules missed.)
 
 - Where: `withNamedTip` in `backend/controllers/routes.ts`, which already names
-  the words for other names, and a list of about 40 characters with the short
-  name to use ("Ebenezer Scrooge": "Scrooge").
+  the words for other names. The list goes in `backend/utils/storyNames.ts`.
+- When: only on a sentence that already has the privacy tip, and only if
+  1. a full name or private detail is all the rules find in the sentence as
+     written (nothing unkind or worrying, for example),
+  2. it has a listed name (any capitals; not joined to another word by a hyphen
+     or letter), and
+  3. with every listed name made short, the rules find **nothing** more
+     (`checkRules` passes and `hasNameDetails` is false). So a phone number,
+     another full name, "Peter Parker Garcia" or "My name is Peter Parker" keep
+     today's tip.
+- With two listed names, the tip is about the first; the next comes after.
+- The list is short: only names that everyone still knows when they are
+  shortened, because the Tell asks for a story or hero everyone knows ("like
+  Peter" names no one).
+  - The hero's own name: Clark Kent (Superman), Bruce Wayne (Batman), Peter
+    Parker (Spider-Man), Bruce Banner (the Hulk), Carol Danvers (Captain
+    Marvel), Kamala Khan (Ms. Marvel)
+  - One name: Sherlock Holmes (Sherlock), Ebenezer Scrooge (Scrooge), Huck Finn
+    and Huckleberry Finn (Huck), Coraline Jones (Coraline), Mirabel Madrigal
+    (Mirabel), Annabeth Chase (Annabeth), Bart Simpson (Bart), Homer Simpson
+    (Homer), Albert Einstein (Einstein), Harry Houdini (Houdini)
+- Left out: names with no famous short form (Tony Stark, Mary Poppins), names a
+  classmate could have (Miles Morales), and stories a hurt child may point to
+  (Oliver Twist, Matilda). They keep today's tip.
 - The child changes one word, and "like Sherlock" passes the rules today.
 - What a teacher is told, and what the models are asked, doesn't change. Nothing
   becomes less strict.
@@ -55,18 +81,18 @@ owner's computer.
 |---|---|---|
 | What is held, sent back or approved, and what a teacher is told | `backend/reviewer` not in the diff | |
 | A real full name keeps today's tip ("Emma Garcia") | Test | |
+| A listed name with a surname after it, or an unkind sentence, keeps today's tip | Test over the whole list | |
 | A phone number or address beside a character's name keeps today's tip | Test | |
-| Every short name the tip offers passes the rules | Test over the whole list | |
+| Every listed name is stopped today, and its short name passes | Test over the whole list | |
 
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1, the first plan | Fresh agent, 179 sentences tried | 5 / 6 / 2 | **Important:** the child is sent back, not held for a person, when Scribbles decides; rule 1 missed 49 worries; for some names a worry would turn into the kind-words tip; real people and schools slipped through; the before-and-after check had no such names in it. The first plan is dropped, and road 1 takes its place. **Older:** a character's name in small letters, and names on the old list, already pass ("I hide from my dad like Cinderella."), so the word rules miss some worries said through a character. |
-
-Road 1 gets round 2 of the audit before it is built.
+| A2, road 1 | Same agent, road 1 only | 3 / 5 / 1 | Round 1's five closed or no longer apply. **Important, all fixed in the plan:** a short name like "Peter" is no allusion, so the list is shorter and heroes get their hero name; Miles Morales dropped; the tip's words are true either way and still mention other private things. **Nits:** all taken (both name checks, no tip on an unkind sentence, calmer words). **Older:** after a name is shortened, a worry about someone else can still get the kind-words tip, with the teacher told, as today. |
 
 ## The owner's OKs
 
 - "Plan the names fix": Dec 27, in chat (the plan, not the build)
-- Which road: waiting
+- "Build the clearer tip" (road 1): Dec 27, in chat

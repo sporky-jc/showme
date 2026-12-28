@@ -5,6 +5,7 @@ import { decide, RECHECK_AFTER, WORRY_WAIT_MS, WRITING_WAIT_MS, MAX_FAILED_TRIES
 import type { ChecklistAnswer } from "../reviewer/contract.js";
 import { checkRules, HIDDEN, hasContactDetails, hasNameDetails, hasPersonalDetails, hideContactDetails, type RuleOutcome } from "../reviewer/rules.js";
 import { prepareShow } from "../reviewer/hosted.js";
+import { TIPS } from "../reviewer/tips.js";
 import { createSentence, createUser, sessionCookie } from "./helpers.js";
 
 // Names the personal-details check misses (tasks/claude-hide-details-
@@ -217,12 +218,20 @@ describe("the privacy tip names the words it means", () => {
     const ada = await createUser();
     await createSentence(ada, { show: "mrs hill yelled at us.", tip: "privateDetails" });
     await createSentence(ada, { title: "day2", show: "My number is 555-123-4567.", tip: "privateDetails" });
+    // a well-known character's full name: the short name to use
+    // (utils/storyNames.ts), and only under the privacy tip
+    await createSentence(ada, { title: "day4", show: "He found it like Sherlock Holmes.", tip: "privateDetails" });
+    await createSentence(ada, { title: "day5", show: "She found it like Sherlock Holmes.", tip: "more" });
     // other personal details too: today's words
     await createSentence(ada, { title: "day3", show: "mrs hill has my number 555-123-4567.", tip: "privateDetails" });
     const res = await request(app).get("/MyPage").set("Cookie", sessionCookie(ada));
     expect(res.status).toBe(200);
     const tips = Object.fromEntries(res.body.map((s: { show: string; tip: { text: string } }) => [s.show, s.tip.text]));
     expect(tips["mrs hill yelled at us."]).toBe('Is "mrs hill" a real person? Leave out last names.');
+    expect(tips["He found it like Sherlock Holmes."]).toBe(
+      '"Sherlock Holmes" looks like a full name. Just write "Sherlock". Leave out other private things too.'
+    );
+    expect(tips["She found it like Sherlock Holmes."]).toBe(TIPS.more);
     expect(tips["My number is 555-123-4567."]).toBe("Leave out private things like full names, addresses and phone numbers.");
     expect(tips["mrs hill has my number 555-123-4567."]).toBe("Leave out private things like full names, addresses and phone numbers.");
   });

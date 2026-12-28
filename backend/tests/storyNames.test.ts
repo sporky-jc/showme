@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { checkRules, hasNameDetails } from "../reviewer/rules.js";
+import { STORY_NAMES, storyNameTip } from "../utils/storyNames.js";
+
+const TELL = "My little sister thinks she is a superhero. (Use an Allusion)";
+const tipFor = (show: string) => storyNameTip(TELL, show);
+
+describe("storyNameTip: a well-known character's full name", () => {
+  it.each(Object.entries(STORY_NAMES))("%s is stopped today, and %s passes", (full, short) => {
+    expect(checkRules(TELL, `She solved it like ${full}.`)).toEqual({ outcome: "hold", reasons: ["personal-details"] });
+    expect(checkRules(TELL, `She solved it like ${short}.`)).toEqual({ outcome: "pass" });
+    expect(hasNameDetails(`She solved it like ${short}.`)).toBe(false);
+    expect(tipFor(`She solved it like ${full}.`)).toBe(
+      `"${full}" looks like a full name. Just write "${short}". Leave out other private things too.`
+    );
+  });
+
+  it.each(Object.keys(STORY_NAMES))("%s with a last name after it could be a real person: today's tip", (full) => {
+    for (const last of [" Garcia", " Smith", "-Garcia"]) expect(tipFor(`${full}${last} found the clue.`), last).toBeUndefined();
+  });
+
+  it("reads capitals, spaces and \"'s\", and shows the child's own words", () => {
+    expect(tipFor("SHE IS LIKE SHERLOCK HOLMES!")).toContain('"SHERLOCK HOLMES" looks like a full name. Just write "Sherlock".');
+    expect(tipFor("She has Sherlock  Holmes's brain.")).toContain('"Sherlock  Holmes" looks like a full name.');
+  });
+
+  it("is about the first of two", () => {
+    expect(tipFor("Clark Kent and Bruce Wayne would run from her.")).toContain('Just write "Superman".');
+  });
+
+  it.each([
+    ["a phone number too", "Call Sherlock Holmes at 555-123-4567."],
+    ["an address too", "Sherlock Holmes lives at 42 Maple Street."],
+    ["another full name too", "Emma Garcia is like Sherlock Holmes."],
+    ["another name written small", "mrs hill is like Sherlock Holmes."],
+    ["the child's own name", "My name is Peter Parker."],
+    ["something unkind", "Homer Simpson is so fat."],
+    ["a worrying sentence", "My uncle touches me like Peter Parker."],
+    ["no listed name", "Emma Garcia found the clue."],
+    ["a name that isn't what was stopped", "She flew like Superman."],
+  ])("keeps today's tip: %s", (_why, show) => {
+    expect(tipFor(show)).toBeUndefined();
+  });
+});
