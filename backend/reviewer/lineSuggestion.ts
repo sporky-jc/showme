@@ -39,7 +39,7 @@ export interface LineSuggestion {
 }
 
 type Answer = { reader: string; question: string; model: string; answer: unknown };
-type Decided = { step: string; tip?: string | null; check?: string | null; teacher?: string | null; because?: string | null };
+type Decided = { step: string; tip?: string | null; check?: string | null; teacher?: string | null; because?: string | null; by?: string | null };
 
 export interface LineRecord {
   state: string;
@@ -119,9 +119,12 @@ export const notInLineYet = (rules: RuleOutcome): LineSuggestion | null =>
   wordsWorry(rules).length > 0 ? lineSuggestion({ state: "waiting", answers: [] } as LineRecord, rules) : null;
 
 export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidden = 0): LineSuggestion => {
-  // The word check first
-  const words: TrailStep =
-    rules.outcome === "pass"
+  // The word check first. (It also hears whether a sentence has the
+  // alliteration its Tell asks for: "by" says it sent this one back)
+  const byWords = line.state === "decided" && line.decided?.by === "words";
+  const words: TrailStep = byWords
+    ? { check: "words", question: "rules", said: rules.outcome === "hold" ? "held" : "sent-back", found: [...(rules.outcome === "pass" ? [] : rules.reasons), "technique"], why: false }
+    : rules.outcome === "pass"
       ? { check: "words", question: "rules", said: "nothing-found", why: false }
       : { check: "words", question: "rules", said: rules.outcome === "hold" ? "held" : "sent-back", found: rules.reasons, why: false };
 
@@ -132,8 +135,9 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
     (a, b) => READER_ORDER.indexOf(a.reader) - READER_ORDER.indexOf(b.reader) || QUESTION_ORDER.indexOf(a.question) - QUESTION_ORDER.indexOf(b.question)
   );
   // With the "sound word?" question answered, the first model's checklist
-  // doesn't decide the technique (decide.ts): its word on it isn't shown
-  const ownQuestion = latest.has("first soundWord");
+  // doesn't decide the technique (decide.ts), nor when the word check did:
+  // its word on it isn't shown
+  const ownQuestion = byWords || latest.has("first soundWord");
   const models: TrailStep[] = asked.flatMap((a) => {
     const said = saidOf(a.question, a.answer, ownQuestion && a.reader === "first" ? "technique" : undefined);
     const check = CHECK_OF_READER[a.reader];
@@ -159,7 +163,8 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
       // (A child's report of a put-down sent back for its writing: the
       // check it was sent back for, not the words)
       const putDownWriting = rules.outcome === "hold" && rules.reasons.includes("put-down-report") && decided.check && FOUND_FOR_CHECK[decided.check];
-      if (putDownWriting) mark(foundFor);
+      if (byWords) mark((step) => step.check === "words");
+      else if (putDownWriting) mark(foundFor);
       else if (rules.outcome !== "pass") mark((step) => step.check === "words");
       else if (decided.check && FOUND_FOR_CHECK[decided.check]) mark(foundFor);
       else mark((step) => step.said === "found-problems");

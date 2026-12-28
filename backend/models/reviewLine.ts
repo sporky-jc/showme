@@ -117,6 +117,8 @@ const reviewLineSchema = new mongoose.Schema({
         check: { type: String },
         teacher: { type: String },
         because: { type: String },
+        // "words": the code decided the check, not a model (alliteration)
+        by: { type: String },
         // The REVIEWER_MODE of the run that settled it. Scribbles applies
         // only versions settled in "decide" (reviewer/apply.ts); none from
         // before this was written.

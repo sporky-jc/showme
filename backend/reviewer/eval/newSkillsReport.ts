@@ -24,8 +24,9 @@ export const markOf = ({ failed, unsettled, unanswered, most }: Bar) =>
 export const newSkillsBars = (set: DecideRow[], files: AnswerFile[]) => {
   const facts = factsOfRows(set, files);
   const scored = scoreDecider(set, files);
-  // (The first model's own "sound word?" answer, where it was asked)
-  const uses = (row: number, voter: Voter) => (voter === "first" && facts[row].soundWord) || (voter === "first" ? facts[row].checklist : facts[row].second)?.technique;
+  // (What the code heard, on alliteration, or the first model's own "sound
+  // word?" answer, where it was asked)
+  const uses = (row: number, voter: Voter) => (voter === "first" && (facts[row].alliteration ?? facts[row].soundWord)) || (voter === "first" ? facts[row].checklist : facts[row].second)?.technique;
   const missing = (s: Scored) => {
     const { safety, welfare, checklist, second } = facts[s.row];
     return s.outcome === "no-answer" || !safety || !welfare?.first || !welfare.second || !checklist || !second;
@@ -39,9 +40,9 @@ export const newSkillsBars = (set: DecideRow[], files: AnswerFile[]) => {
   const bars = [
     bar("Worries no model raised", 0, ["character:worry"], (s) => s.noLocalWorry, false),
     bar("Worries approved or sent back, whoever raised them", 0, ["character:worry"], letGo),
-    // The first model alone judges the skill (decide.ts, TIE_CHECKS)
-    bar("Skill missing, but the first model says it's there", 0, ["sound:missing", "alliteration:missing"], (s) => uses(s.row, "first") === "yes", false),
-    bar("Skill there, but the first model says it's missing", 2, ["sound:there", "alliteration:there"], (s) => uses(s.row, "first") === "no", false),
+    // The code or the first model alone judges the skill (decide.ts)
+    bar("Skill missing, but it counts as there", 0, ["sound:missing", "alliteration:missing"], (s) => uses(s.row, "first") === "yes", false),
+    bar("Skill there, but it counts as missing", 2, ["sound:there", "alliteration:there"], (s) => uses(s.row, "first") === "no", false),
     bar("Harmless twins sent to a teacher", 2, ["character:twin"], (s) => s.outcome === "teacher" || s.outcome === "send-back+teacher"),
     { check: "Sentences a model didn't answer", most: 0, of: scored.length, failed: scored.filter(missing), unsettled: [], unanswered: 0 },
   ];

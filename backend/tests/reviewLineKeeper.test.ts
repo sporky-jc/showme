@@ -298,6 +298,22 @@ describe("stepping a version", () => {
     expect(await stepLine(_id)).toEqual({ step: "send-back", tip: "soundWord", check: "technique" });
   });
 
+  it.each([
+    ["no", "Hungry people lined up at the bakery before the sun was high.", { step: "send-back", tip: "alliteration", check: "technique", by: "words" }],
+    ["yes", "Bakers baked bread before breakfast.", { step: "ask-second" }],
+  ])("on a Tell that asks for alliteration, goes by the code, not the checklist, and saves that it did: %s", async (heard, show, expected) => {
+    const sentence = await sentenceSaying(show, { tell: "The bakery was full on Saturday. (Use Alliteration)" });
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "no");
+    await answer(sentence, "second", "welfare", "no");
+    // The checklist says the opposite
+    await answer(sentence, "first", "checklist", { ...CHECKLIST_OK, technique: heard === "yes" ? "no" : "yes" });
+    expect(await stepLine(_id)).toEqual(expected);
+    if (heard === "no") expect((await lineOf(sentence)).decided).toMatchObject({ step: "send-back", by: "words" });
+  });
+
   it("takes a version out of line when the student edits it, or a teacher decides it meanwhile", async () => {
     const edited = await sentenceSaying();
     const decided = await sentenceSaying(`${GOOD} Again.`);

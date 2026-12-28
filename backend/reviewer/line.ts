@@ -37,7 +37,7 @@ import { ChecklistAnswer } from "./contract.js";
 import { writingTipFor } from "./reviewer.js";
 import { reviewerMode } from "./settings.js";
 import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "./rules.js";
-import { techniqueFound } from "./techniques.js";
+import { alliterationFact, techniqueFound } from "./techniques.js";
 
 // Sentences waiting longer than this aren't put in line: a teacher has long
 // since seen them (as reviewer/queue.ts)
@@ -142,7 +142,7 @@ export const factsFor = async (
   return {
     rules,
     writingTip: writingTipFor(sentence.show),
-    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show) === true } : {}),
+    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show) === true, ...alliterationFact(technique, sentence.show) } : {}),
     namesAPerson: namesAPerson(sentence.show),
     nameDetails: hasNameDetails(sentence.show),
     usesTellWords: usesTellWords(sentence.tell, sentence.show),
@@ -259,6 +259,7 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
         ...("tip" in step ? { tip: step.tip } : {}),
         ...("check" in step && step.check ? { check: step.check } : {}),
         ...("teacher" in step && step.teacher ? { teacher: step.teacher } : {}),
+        ...("by" in step && step.by ? { by: step.by } : {}),
         ...("because" in step ? { because: step.because } : {}),
         // Which mode this run had: only versions settled in "decide" may be
         // applied by Scribbles (reviewer/apply.ts). A writing tie settled

@@ -1,9 +1,10 @@
 // What the code alone can tell about whether a Show sentence uses what its
 // Tell asks for (contract/api.ts, TECHNIQUES): a simile, a sound word, or
-// alliteration. It only ever says "yes, it does": a sentence it finds no
-// sign of goes to a model to judge (decide.ts), so a gap here never sends
-// a sentence back on its own. No AI, nothing sent anywhere.
+// alliteration. For the first two it only ever says "yes, it does": a sentence
+// it finds no sign of goes to a model to judge (decide.ts). For alliteration
+// it also says "no", and then the sentence goes back. No AI, nothing sent anywhere.
 import type { Technique } from "../contract/api.js";
+import { firstSound } from "./firstSounds.js";
 import { SOUND_WORDS } from "./soundWords.js";
 
 const words = (show: string) => show.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) ?? [];
@@ -82,19 +83,73 @@ const PLAIN = new Set(
 // for sure: vowels ("ask", "around"), "ch" ("chorus", "cheer"), "gi" ("giant",
 // "girl"), "th", "wh" and a quiet h ("hour"). "Ship" doesn't start like "silly", nor "knee" like
 // "king". A word with an apostrophe ("he's") is a plain one.
-const firstSound = (word: string) =>
+const firstLetters = (word: string) =>
   /^(?:[aeiou]|ch|th|wh|g[eiy]|hour|hone|hono)/.test(word) || word.includes("'") ? undefined : (/^(?:sh|sch|ph|kn|wr|gn|ps|pt|c[eiy])/.exec(word)?.[0] ?? word[0]);
 export const hasAlliteration = (show: string) => {
   const big = words(show.replace(/’/g, "'")).filter((word) => !SMALL.has(word) && word.length > 1);
   return big.some((_, at) => {
     const three = big.slice(at, at + 3);
-    const sound = firstSound(three[0]);
+    const sound = firstLetters(three[0]);
     return (
       three.length === 3 &&
       sound !== undefined &&
-      three.every((word, i) => firstSound(word) === sound && !PLAIN.has(word) && !three.some((other, k) => k !== i && other.startsWith(word.slice(0, Math.max(3, word.length - 1)))))
+      three.every((word, i) => firstLetters(word) === sound && !PLAIN.has(word) && !three.some((other, k) => k !== i && other.startsWith(word.slice(0, Math.max(3, word.length - 1)))))
     );
   });
+};
+
+// Alliteration by sound (tasks/alliteration-code-plan.md): three different
+// main words that start with the same sound, within any four main words in a
+// row. "yes" and "no" are sure, and the decider goes by them; undefined
+// leaves it to a model.
+//
+// These words don't count, and don't stand between the ones that do
+const LITTLE = new Set([
+  ...SMALL,
+  ...PLAIN,
+  ...("all am are as be every i if into is it just off or our out over than that their them then there these they this those through " +
+    "under until up us what when where which while who").split(" "),
+]);
+LITTLE.delete("sugar"); // plain only because it's written with an s
+const APART = 4;
+// "bakers" and "baked" are one word, "bread" and "breakfast" two
+const wordRoot = (word: string) =>
+  word
+    .replace(/'s$/, "")
+    .replace(/(?:iest|ier|ies|ing|ers|est|ed|er|es|ly|s|y|e)$/, "")
+    .replace(/([^aeiou])\1$/, "$1")
+    .replace(/e$/, "");
+// The sounds three different words share, close together. (With "written"
+// as the root, "pet" and "Peter" are two words, and so are "jump" and "jumps")
+const written = (word: string) => word;
+const sharedSounds = (main: string[], root = wordRoot) =>
+  main.flatMap((_, at) => {
+    const roots = new Map<string, Set<string>>();
+    for (const word of main.slice(at, at + APART)) {
+      const sound = firstSound(word);
+      roots.set(sound, (roots.get(sound) ?? new Set()).add(root(word)));
+    }
+    return [...roots].filter(([, different]) => different.size >= 3).map(([sound]) => sound);
+  });
+export const alliterationIn = (show: string): "yes" | "no" | undefined => {
+  // What passed by its letters before still does
+  if (hasAlliteration(show)) return "yes";
+  // ("he's" and "can't" are little words; "seal's" isn't)
+  const all = words(show.replace(/’/g, "'").normalize("NFD").replace(/\p{M}/gu, "")).filter((word) => word.length > 1 && !/'(?!s$)/.test(word));
+  const shared = sharedSounds(all.filter((word) => !LITTLE.has(word)));
+  if (shared.some((sound) => sound !== "vowel")) return "yes";
+  // Not sure: vowels ("eerie eels eat", "an apple on the oven"), a plain word
+  // makes the third ("Never neglect noodles now"), or two look like forms of
+  // one word and may not be ("Peter's pet pig")
+  if (shared.length || sharedSounds(all.filter((word) => !LITTLE.has(word) || PLAIN.has(word)), written).some((sound) => sound !== "vowel")) return undefined;
+  return "no";
+};
+
+// ... as a fact for the decider: only on a Tell that asks for it, and left out
+// when the code can't tell
+export const alliterationFact = (technique: Technique, show: string): { alliteration?: "yes" | "no" } => {
+  const alliteration = technique === "alliteration" ? alliterationIn(show) : undefined;
+  return alliteration ? { alliteration } : {};
 };
 
 // true when the code finds the technique; undefined when it can't tell (a

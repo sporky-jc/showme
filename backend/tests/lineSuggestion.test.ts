@@ -50,6 +50,22 @@ describe("a line record as a card's suggestion", () => {
     }
   });
 
+  it("gives the word check as the reason when the code found no alliteration, never the checklist's word on it", () => {
+    const said = (by: object, technique: string, rules: Parameters<typeof lineSuggestion>[1] = PASS) =>
+      lineSuggestion(decided({ step: "send-back", tip: "alliteration", check: "technique", ...by }, [
+        ...LOCAL.filter((a) => a.question !== "checklist"),
+        answer("first", "checklist", "gemma4:e4b@dc35e8d9c606", { ...OK, technique }),
+      ]), rules).trail.filter((s) => s.question === "checklist" || s.question === "rules").map((s) => [s.question, s.said, s.found, s.why]);
+    for (const technique of ["yes", "no"]) {
+      expect(said({ by: "words" }, technique)).toEqual([["rules", "sent-back", ["technique"], true], ["checklist", "all-good", undefined, false]]);
+    }
+    // Held words the models cleared keep their own reason beside it
+    const held = { outcome: "hold", reasons: ["sensitive-words"] } as unknown as typeof PASS;
+    expect(said({ by: "words" }, "no", held)[0]).toEqual(["rules", "held", ["sensitive-words", "technique"], true]);
+    // One the model decided, and every one from before, reads as it did
+    expect(said({}, "no")).toEqual([["rules", "nothing-found", undefined, false], ["checklist", "found-problems", ["technique"], true]]);
+  });
+
   it("shows the hosted model's put-down answer in the trail, as worried or not (tasks/stage4-put-down-quiet-signs-plan.md)", () => {
     for (const [value, said] of [["yes", "worried"], ["no", "not-worried"]] as const) {
       const answers = [...LOCAL, answer("hosted", "put-down", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", value)];

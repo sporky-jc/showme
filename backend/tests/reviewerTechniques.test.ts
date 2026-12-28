@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hasAlliteration, hasSimile, hasSoundWord, techniqueFound } from "../reviewer/techniques.js";
+import { firstSound } from "../reviewer/firstSounds.js";
+import { alliterationIn, hasAlliteration, hasSimile, hasSoundWord, techniqueFound } from "../reviewer/techniques.js";
 import { misspelledWords } from "../reviewer/spelling.js";
 
 // What the code alone finds of what a Tell asks for (reviewer/techniques.ts).
@@ -186,6 +187,42 @@ describe("the two asks, on what a student might write", () => {
   it("leaves the sound list itself alone: spelling reads it too", () => {
     expect(misspelledWords("Wow, brrr! Yay!")).toEqual([]);
   });
+});
+
+describe("alliteration by sound (tasks/alliteration-code-plan.md)", () => {
+  it.each([
+    ["f", "fish phone frog"], ["n", "night knight gnome"], ["r", "ring wrong"], ["s", "sun city scene psychic school"], ["sh", "ship chef chef's sugar sean"],
+    ["ch", "cheese chimp"], ["k", "cat king queen chorus chris christmas christina chlorine"], ["t", "tiger thomas theresa thailand pterodactyl"], ["jh", "jump giant gentle"], ["g", "goat girl girly geese giggle ghost gilbert"], ["w", "wind whale one juan"],
+    ["hh", "hat whole who"], ["y", "yellow unicorn unicorns used"], ["vowel", "apple eerie hour honest"], ["th", "three"], ["z", "zoo xylophone"],
+  ])("hears %s at the start of: %s", (sound, list) => {
+    expect(list.split(" ").filter((word) => firstSound(word) !== sound)).toEqual([]);
+  });
+
+  it.each([
+    ["different letters, one sound", "The monkeys made a mess of the mangoes and yelled from every tree."],
+    ["a word between", "Bakers baked bread before breakfast."],
+    ["a w sound in \"one\"", "One windy, wild night the shutters shook."],
+    ["by accident counts too", "Grandpa took ten steps to the table."],
+    ["what passed before, by letters", "Juan jumped joyfully over the snow."],
+    ["a name", "Phil found five shells."],
+    ["a holiday", "Christmas cards covered the door."],
+    ["an accent", "José's hat hid under the bench."],
+  ])("yes: %s", (_, show) => expect(alliterationIn(show)).toBe("yes"));
+
+  it.each([
+    ["only two", "Big buns filled every shelf, and the line on Saturday went out the door."],
+    ["one letter, two sounds", "The city cat curled up on the wall."],
+    ["too far apart", "The pirates dug a deep hole, and a parrot stood near the tall pile."],
+    ["empty", ""],
+  ])("no: %s", (_, show) => expect(alliterationIn(show)).toBe("no"));
+
+  it.each([
+    ["vowels", "Elegant elephants made of emerald glass sat under the lamps."],
+    ["a plain word makes the third", "Never neglect noodles now."],
+    ["one word in many forms", "The monkeys were noisy, noisier, noisiest."],
+    ["words that only look like forms of one", "Peter's pet pig snored."],
+    ["... and again", "The corner had corn and cake."],
+  ])("can't tell: %s", (_, show) => expect(alliterationIn(show)).toBeUndefined());
 });
 
 describe("techniqueFound", () => {
