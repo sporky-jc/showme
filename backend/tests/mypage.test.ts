@@ -4,7 +4,7 @@ import express from "express";
 import app from "../app.js";
 import Profile from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
-import tellList from "../public/tellList.js";
+import tellList, { tellForTitle } from "../public/tellList.js";
 import { MAX_CHARACTERS } from "../reviewer/rules.js";
 import {
   SENTENCE_WRITES_PER_DAY,
@@ -297,14 +297,14 @@ describe("POST /MyPage stores the day's Tell from the list", () => {
 
     expect(res.status).toBe(201);
     expect(res.body.tell).toBe("His room is messy.");
-    expect(tellList[2].tell).toBe("His room is messy.");
+    expect(tellForTitle("day3")).toBe("His room is messy.");
     const saved = await Sentence.findById(res.body._id).orFail();
     expect(saved.tell).toBe("His room is messy.");
   });
 
-  it("stores each day's Tell by its place in the list, from the first day to the last", async () => {
+  it("stores the Tell its title names, from the first on the list to the last", async () => {
     const ada = await createUser();
-    const last = tellList.length;
+    const last = tellList.at(-1)!;
 
     const first = await request(app)
       .post("/MyPage")
@@ -313,12 +313,12 @@ describe("POST /MyPage stores the day's Tell from the list", () => {
     const end = await request(app)
       .post("/MyPage")
       .set("Cookie", sessionCookie(ada))
-      .send({ title: `day${last}`, show: "A squeak, and Mom leapt onto a chair." });
+      .send({ title: last.id, show: "A squeak, and Mom leapt onto a chair." });
 
     expect(first.status).toBe(201);
     expect(first.body.tell).toBe(tellList[0].tell);
     expect(end.status).toBe(201);
-    expect(end.body.tell).toBe(tellList[last - 1].tell);
+    expect(end.body.tell).toBe(last.tell);
   });
 
   it.each([
@@ -333,7 +333,7 @@ describe("POST /MyPage stores the day's Tell from the list", () => {
     ["day"],
     [""],
     ["The room was messy."],
-    [`day${tellList.length + 1}`],
+    ["day36"],
     ["day99999999999999999999"],
   ])("refuses an unknown or malformed day (%j) and saves nothing", async (title) => {
     const ada = await createUser();

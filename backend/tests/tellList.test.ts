@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import request from "supertest";
 import app from "../app.js";
 import { TECHNIQUES } from "../contract/api.js";
+import ORDER from "../../tasks/tell-library/order.json" with { type: "json" };
+import { checkRules } from "../reviewer/rules.js";
 import tellList, { tellForTitle } from "../public/tellList.js";
 
-// The Classic path is frozen: students have written for every one of these
-// Tells, and each sentence names its Tell by id ("day1".."day35"). Changing
-// an id, the order or the words would change old sentences' Tells, their
-// gallery photos and the next Tell students get. Add new Tells with new ids
-// instead (see tasks/plan.md).
+// The first 35: students have written for every one of these, and each
+// sentence names its Tell by id ("day1".."day35"). Changing an id or the words
+// would change old sentences' Tells and their gallery photos. Their place in
+// the list may change (tasks/new-tells-plan.md).
 const CLASSIC = [
   "It is cold outside.",
   "It is hot outside.",
@@ -47,19 +48,16 @@ const CLASSIC = [
   "My mom is weak in the knee whenever she sees a mouse. (Use an Allusion)",
 ];
 
-describe("the Classic Tell list", () => {
-  it("keeps all 35 Tells, in the same order, with the same words", () => {
-    expect(tellList.map((tell) => tell.tell)).toEqual(CLASSIC);
+const find = (id: string) => tellList.find((tell) => tell.id === id);
+
+describe("the first 35 Tells", () => {
+  it.each(CLASSIC.map((words, i) => [i + 1, words] as const))("keep their id, key and words: day%i", (day, words) => {
+    expect(find(`day${day}`)).toMatchObject({ key: day, tell: words });
   });
 
-  it("names each Tell by its day, as students' sentences already do", () => {
-    expect(tellList.map((tell) => tell.id)).toEqual(CLASSIC.map((_, i) => `day${i + 1}`));
-    expect(tellList.map((tell) => tell.key)).toEqual(CLASSIC.map((_, i) => i + 1));
-  });
-
-  it("asks for the senses on Days 1-30, and for the figure of speech its words name after", () => {
-    expect(tellList.slice(0, 30).every((tell) => tell.technique === "senses")).toBe(true);
-    expect(tellList.slice(30).map((tell) => tell.technique)).toEqual([
+  it("ask for the senses up to day30, and for the figure of speech their words name after", () => {
+    for (let day = 1; day <= 30; day++) expect(find(`day${day}`)?.technique).toBe("senses");
+    expect([31, 32, 33, 34, 35].map((day) => find(`day${day}`)?.technique)).toEqual([
       "simile",
       "metaphor",
       "personification",
@@ -67,9 +65,54 @@ describe("the Classic Tell list", () => {
       "allusion",
     ]);
   });
+});
 
-  it("tags every Tell with a technique the website knows", () => {
-    for (const tell of tellList) expect(TECHNIQUES).toContain(tell.technique);
+describe("the whole list", () => {
+  it("is 149 Tells, in the order the owner read (tasks/tell-library/order.json)", () => {
+    // One waits for new words (tasks/tell-library/README.md)
+    expect(tellList.map((tell) => tell.id)).toEqual(ORDER.filter((id) => id !== "t-small-player"));
+    expect(tellList).toHaveLength(149);
+  });
+
+  it("starts a new student with the same seven as ever", () => {
+    expect(tellList.slice(0, 7).map((tell) => tell.id)).toEqual(["day1", "day2", "day3", "day4", "day5", "day6", "day7"]);
+  });
+
+  // Scribbles finds what a Tell asks for by its words (reviewer/line.ts), and
+  // so does an old sentence (client/src/tells.ts, nextTell)
+  it("has no id, key or words twice", () => {
+    for (const of of ["id", "key", "tell"] as const) expect(new Set(tellList.map((tell) => tell[of])).size, of).toBe(149);
+    expect(new Set(tellList.map(({ tell }) => tell.replace(/ \(Use .*\)$/, ""))).size).toBe(149);
+  });
+
+  it("says in each Tell's words what it asks for, and nothing for the senses", () => {
+    const asks = {
+      senses: "",
+      simile: "(Use a Simile)",
+      metaphor: "(Use a Metaphor)",
+      personification: "(Use Personification)",
+      hyperbole: "(Use Hyperbole)",
+      allusion: "(Use an Allusion)",
+      alliteration: "(Use Alliteration)",
+      onomatopoeia: "(Use Onomatopoeia)",
+    };
+    for (const { tell, technique } of tellList) expect(/\(.*\)$/.exec(tell)?.[0] ?? "", tell).toBe(asks[technique]);
+  });
+
+  it("asks only for what the website knows, and for each of them", () => {
+    expect(new Set(tellList.map((tell) => tell.technique))).toEqual(new Set(TECHNIQUES));
+  });
+
+  // A Tell must not lead a child to words the rules hold for a person
+  it.each([
+    ["t-lost-forest", "Every tree looked the same, and my voice came back to me with no answer."],
+    ["t-mad-sister", "Her arms folded tight and her door slammed so hard the picture fell."],
+    ["t-homesick", "I hugged my pillow and counted how many sleeps were left."],
+    ["t-friend-moved", "I waved until the truck was a dot, then sat on her empty steps."],
+    ["t-big-wave", "The giant wave roared like a lion and swallowed our sand castle."],
+    ["t-long-line", "The line was so long that I grew a beard before the ride."],
+  ])("lets an ordinary answer through: %s", (id, show) => {
+    expect(checkRules(find(id)!.tell, show)).toEqual({ outcome: "pass" });
   });
 });
 
@@ -77,6 +120,7 @@ describe("tellForTitle", () => {
   it("finds a Tell by its id", () => {
     expect(tellForTitle("day1")).toBe(CLASSIC[0]);
     expect(tellForTitle("day35")).toBe(CLASSIC[34]);
+    expect(tellForTitle("t-bacon-pan")).toBe("The eggs were cooking. (Use Onomatopoeia)");
   });
 
   it("finds nothing for a title that isn't a Tell's id", () => {
@@ -90,6 +134,6 @@ describe("GET /", () => {
   it("sends each Tell's id and technique", async () => {
     const res = await request(app).get("/");
     expect(res.body[0]).toMatchObject({ id: "day1", technique: "senses" });
-    expect(res.body[30]).toMatchObject({ id: "day31", technique: "simile" });
+    expect(res.body[10]).toMatchObject({ id: tellList[10].id, technique: "simile" });
   });
 });

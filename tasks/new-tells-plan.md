@@ -236,6 +236,8 @@ too. Beginner is grades 4 to 6, Intermediate 5 to 7, Advanced 6 to 7.
 | C1, pull request 2 | Fresh agent | 2 / 4 / 0 | **Important, both fixed:** the code said yes to misses: "He's happy he's home." and "The giant girl giggled." (alliteration), "a buzz cut" (sound). **Nits:** practice sentences and the two tips' road through `decide()` added. One stays: on these two asks a sentence the code can't match may go back with the tip before the second model's "unkind" is read, as on the other techniques. |
 | C2, pull request 2 | Same agent, fixes only | 1 / 3 / 0 | **Important, fixed:** a shout at the end of a sentence counted ("The bees didn't buzz!"); now only a shout that comes first. **Nits:** most taken; names like "Sean" and "Jose" stay. All its sentences are tests now. This last fix was checked by those tests, not by a third round. |
 
+| C1, pull request 3 | Fresh agent | 1 / 5 / 1 | **Important, fixed:** "My little sister won the arm wrestling match." is left out for now: "My sister beat my dad" is held as a worry. The rule stays as strict as it was; the owner picks new words. **Nits:** real answers added to the test, comments put right. Later: `TELL_COMMON` in `rules.ts` was tuned to the old 35. **Older:** full names in allusions (Risks). |
+
 ## The owner's OKs
 
 - "Plan the new sentences": Dec 27, in chat
