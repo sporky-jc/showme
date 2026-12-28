@@ -518,7 +518,7 @@ describe("what the checklist is told", () => {
     );
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    for (const technique of ["simile", "metaphor", "personification", "hyperbole", "allusion"]) {
+    for (const technique of ["simile", "metaphor", "personification", "hyperbole", "allusion", "onomatopoeia", "alliteration"]) {
       expect(CHECKLIST_INSTRUCTIONS.toLowerCase()).toContain(technique);
     }
     for (const tip of DETAIL_TIPS) expect(CHECKLIST_INSTRUCTIONS).toContain(`- ${tip}:`);
