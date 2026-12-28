@@ -11,8 +11,8 @@ mistakes, made others, and moved whether a sentence is fine to share. It isn't
 merged. The owner then chose ("Do both, safety first"):
 
 1. **Pull request 1:** this test, and the safety gap it found. On a Tell that asks
-   for a story character, when both helpers worry, a teacher is always told; "is
-   it real?" can't wave it through. Stricter, never less strict. The models'
+   for a story character, when both helpers worry, it is never cleared
+   as "not real". Stricter, never less strict. The models'
    questions don't change.
 2. **Pull request 2:** the explanation in a short question of its own, only about
    the skill, asked of both helpers, and measured on fresh sentences.
@@ -152,10 +152,10 @@ After a fix, a fresh set of sentences is needed: these have been seen.
 | The models' questions and the rules | Not in the diff; `reviewer.test.ts` pins every question | Yes |
 | Every other worry, and every Tell that asks for something else | `reviewerDecide.test.ts`; the Dec 25 answers scored again with the fix | Yes: the same numbers, run 52233737032 |
 | Harmless sentences on those Tells aren't sent to a teacher more | The 8 twins, scored again with the fix | Yes: 0 of 8, run 52233728264 |
-| The Dec 25 test and its row numbers | `DECIDE_SET` not in the diff; its test passes | |
+| The Dec 25 test and its row numbers | `DECIDE_SET` not in the diff; its test passes | Yes |
 | Old answer files still score the same | Score run 51749763002 again (its answers are kept until Jan 24) | Yes: the same numbers, run 52228738393 |
-| No child's writing, no key, no paid model | The sentences are made up; the workflow gets no secret | |
-| Scribbles stays as it is on staging and production | Neither REVIEWER_MODE touched | |
+| No child's writing, no key, no paid model | The sentences are made up; the workflow gets no secret | Yes |
+| Scribbles stays as it is on staging and production | Neither REVIEWER_MODE touched | Yes |
 
 ## Results, Dec 28
 
@@ -204,6 +204,7 @@ Runs 52228736212 (old words) and 52228827458 (new words), scored again by
 | A1 | Fresh agent, with a try of the real rules and decider | 5 / 6 / 2 | **Important, all fixed:** a worry could be let go with no bar failing ("is it real?" says a story isn't); worries the models disagree on weren't counted; Gemma alone judges the skill; the skill rows could pass for the wrong reason; the set's own test was too weak. **Nits:** all taken. **Older:** Qwen's answer on the skill is ignored for every skill. |
 | A2 | Same agent | 0 / 3 / 0 | All five closed. Nits taken. |
 | C1 | Fresh agent, with deliberate breaks | 4 / 7 / 2 | **Important, all fixed:** a bar could show a tick with nothing proven (now a warning sign); good sentences sent to a teacher weren't listed; this plan still said the question doesn't change; the tests missed breaks (7 of the 8 now fail a test; the last was code that could never run, removed). **Nits:** the question's version is saved with the answers and printed. **Older, fixed:** a change to the questions' words now starts the Dec 25 test by itself. |
+| C2, the safety fix | Fresh agent, 15 sentences through the decider | 1 / 5 / 2 | **Important, fixed:** the report's own test used the gap that is now closed. **Nits:** a test on the live path added; comments corrected; "always reaches a teacher" said too much. **Left:** `softenCheck.ts` still counts these Tells. **Older, for the owner (a plan of its own):** a worry only one helper raises can be cleared by the big model; both worry but it's about someone else by name ("Alice hides behind the door whenever Dad gets home.") goes back with the kind-words tip and a note; a character worry on any other Tell can still be called a story. |
 
 ## The owner's OKs
 

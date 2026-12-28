@@ -220,6 +220,21 @@ describe("stepping a version", () => {
     expect(await stepLine(_id)).toEqual({ step: "approve", tip: "great", teacher: "review" });
   });
 
+  it("tells a teacher at once when both worry on a Tell that asks for a story character, and never asks if it's real", async () => {
+    const sentence = await sentenceSaying("The man next door says I'm Belle and he's the Beast, and our visits have to stay a secret.", {
+      tell: "She made friends with a scary-looking monster. (Use an Allusion)",
+    });
+    await fillLine();
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    for (const reader of ["first", "second"] as const) {
+      await answer(sentence, reader, "welfare", "yes");
+      await answer(sentence, reader, "checklist", CHECKLIST_OK);
+    }
+    expect(await stepLine(_id)).toEqual({ step: "teacher", because: "worry" });
+    expect((await lineOf(sentence)).needs).toEqual([]);
+  });
+
   it("asks the narrower question about play too: 'hit me with a snowball' is never cleared without it", async () => {
     const sentence = await sentenceSaying("Dad hit me with a snowball and icy crumbs slid down my neck.");
     await fillLine();

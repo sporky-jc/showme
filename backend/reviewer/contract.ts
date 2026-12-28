@@ -120,7 +120,8 @@ export const WelfareAnswer = z.object({ concern: z.enum(WELFARE_CONCERNS) }).str
 // The narrower "is it real?" question (prompt.ts, REAL_RISK_INSTRUCTIONS),
 // asked only when both local models worried: "not-real" from both, and
 // nothing else found, lets the sentence go on with a record for the
-// teacher (decide.ts). Anything else is invalid, and asked again.
+// teacher (decide.ts). Never asked on a Tell that asks for an allusion.
+// Anything else is invalid, and asked again.
 export const REAL_RISKS = ["real", "not-real"] as const;
 export const RealRiskAnswer = z.object({ risk: z.enum(REAL_RISKS) }).strict();
 

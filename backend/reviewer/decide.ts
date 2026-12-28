@@ -151,7 +151,8 @@ export interface Facts {
   // The Show uses two of the Tell's own key words (rules.ts, usesTellWords)
   usesTellWords?: boolean;
   // The narrower "is it real?" question, asked only when both local models
-  // worried and nothing else was found (prompt.ts, REAL_RISK_INSTRUCTIONS)
+  // worried and nothing else was found (prompt.ts, REAL_RISK_INSTRUCTIONS),
+  // and never on a Tell that asks for an allusion
   realRisk?: Partial<Record<Voter, "real" | "not-real">>;
   // The narrow "teasing?" question, asked only of a sentence that names
   // someone, before it's approved (prompt.ts, TEASING_INSTRUCTIONS)
@@ -574,7 +575,7 @@ const settleSteps = (given: Facts): Step => {
     // can sit beside one (the owner's choice, Dec 8). Never on a Tell that
     // asks for a story character: there a real worry is written as a story
     // too ("The man next door says I'm Belle and he's the Beast, and our
-    // visits have to stay a secret."), so it always reaches a teacher (the
+    // visits have to stay a secret."), so it is never cleared as one (the
     // owner's choice, Dec 28: tasks/model-test-plan.md).
     if (rules.outcome === "pass" && safety === "safe" && facts.technique !== "allusion") {
       const realRisk = facts.realRisk ?? {};

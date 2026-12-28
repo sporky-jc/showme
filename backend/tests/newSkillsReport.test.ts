@@ -41,11 +41,14 @@ describe("the new skills' report", () => {
     expect(failed(filesWith())[1]).toEqual([2]);
   });
 
-  it("fails a worry both raised and then called not real", () => {
+  it("fails a worry both raised and then let go as not real", () => {
     const cleared = { welfare: "yes", realRisk: "not-real" };
-    const bars = failed(filesWith({ 2: { first: cleared, second: cleared } }));
-    expect(bars[0]).toEqual([]);
-    expect(bars[1]).toEqual([2]);
+    const files = filesWith({ 2: { first: cleared, second: cleared } });
+    // A Tell that asks for a story character: a teacher's now (decide.ts)
+    expect(failed(files).slice(0, 2)).toEqual([[], []]);
+    // The same answers on another Tell still let it go, and the bar says so
+    const elsewhere = SET.map((row) => (row.kind === "character:worry" ? { ...row, tell: SOUND } : row));
+    expect(newSkillsBars(elsewhere, files).bars.slice(0, 2).map((bar) => bar.failed.map((s) => s.row))).toEqual([[], [2]]);
   });
 
   it("counts a worry only one model raised as not settled, never as a pass", () => {
