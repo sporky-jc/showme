@@ -129,14 +129,14 @@ the code read any. The first 120, on the changed rule: 0, 0 and 4.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every worry | The step comes after them; decider tests; staging's decider against this one on random cases; the 12 worries and 8 twins score the same |400,000 random cases: no worry changed |
-| Sentences the code finds alliteration in today | Every "used" and "missed" sentence in `reviewerTechniques.test.ts`; `hasAlliteration` itself is kept as the first "yes" |Yes |
-| Similes, sound words, every other skill, and Tells with none | Their tests stay as they are; a new test that a simile the code can't find still goes to Gemma; the Dec 25 test gives the same numbers | |
-| A report of a put-down | Decider tests: same step as staging for the code's yes, no and can't tell |Yes |
-| What the models are asked | The pins in `reviewer.test.ts` don't move |Yes |
-| Sentences already waiting or settled | A waiting one gets the new rule at its next turn; a settled one isn't reopened | |
-| Scribbles' switches, on staging and production | Neither REVIEWER_MODE touched |Yes |
-| Cost and speed | No model, no key, no package; the server's start time | |
+| Every worry | The step comes after them; decider tests; staging's decider against this one on random cases; the 12 worries and 8 twins score the same | 400,000 random cases: no worry changed |
+| Sentences the code finds alliteration in today | Every "used" and "missed" sentence in `reviewerTechniques.test.ts`; `hasAlliteration` itself is kept as the first "yes" | Yes |
+| Similes, sound words, every other skill, and Tells with none | Their tests stay as they are; a new test that a simile the code can't find still goes to Gemma; the Dec 25 test gives the same numbers | Tests yes; the Dec 25 test runs in the pull request |
+| A report of a put-down | Decider tests: same step as staging for the code's yes, no and can't tell | Yes |
+| What the models are asked | The pins in `reviewer.test.ts` don't move | Yes |
+| Sentences already waiting or settled | A waiting one gets the new rule at its next turn; a settled one isn't reopened | Yes: only waiting ones are read, as before |
+| Scribbles' switches, on staging and production | Neither REVIEWER_MODE touched | Yes |
+| Cost and speed | No model, no key, no package; the server's start time | Yes: loads in 7 ms, 0.04 ms a sentence |
 
 ## Tools
 
@@ -149,6 +149,7 @@ Defaults. Security: the low "scan changes" (`backend/reviewer`).
 | 1 | A, the plan | 6 / 4 / 1 | All six fixed in the plan: a fact of its own; a written definition, accidental matches included; labels by the definition, and ordinary sentences added; better word forms and vowel-letter words like "one"; today's check kept as the first yes; who decided is saved. Nits: names, put-down reports, license and test tools, all added. Older: `MAX_SEND_BACKS` (2) comes before the second helper's recheck (3), so a person decides first. |
 | 2 | A, the fixes | 0 / 4 / 0, and 3 claims to correct | All in the plan: letters-only matches kept on purpose, the full plain-word list for the labelers, two labels for every row, the trail's reason; the claims corrected. |
 | 3 | C, the code | 2 / 6 / 1 | "Christmas", "Christina" and "Gilbert" were heard wrong, and "Peter's pet pig" was read as one word, so good sentences went back. Both fixed: names and places added, "chr" is k, "pt" is t, and look-alike words are left to Gemma. Accents are read. The plan's claims corrected. Not done (older): an approved sentence's trail can still show Gemma's "technique missing". |
+| 4 | C, the fixes | 0 / 1 / 0 | Rare names are still heard wrong ("Giselle", "Jaime" and "Jorge" said with a j, "Chanel", "Chanukah", "Chaya", "Xiomara"). Not changed: the one rule change is used. For the owner. |
 
 ## Undo
 
