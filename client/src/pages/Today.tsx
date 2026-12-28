@@ -95,7 +95,7 @@ function Today() {
   // (A list saved before there were sets has none)
   const hasSets = tellSentences.some((tell) => tell.level);
   // null: the server says nobody has picked. Missing: a server from before sets.
-  const unplaced = hasSets && user.startSet === null && userSentences.length === 0;
+  const unplaced = hasSets && !user.isAdmin && user.startSet === null && userSentences.length === 0;
   // What the next Tell asks for beyond the senses, as a badge (see tells.ts)
   const ask = askOf(today?.technique);
   const approved = userSentences.filter((sentence) => sentence.approved);

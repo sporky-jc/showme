@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router";
 import { useSelector } from "react-redux";
 import PageLoading from "../components/PageLoading";
@@ -11,6 +11,10 @@ import Scribbles from "../scribbles";
 import { SETS, SET_ORDER, tellsIn } from "../sets";
 import { QUESTIONS, suggestSet } from "../startQuiz";
 import { nextTell } from "../tells";
+
+// A double tap on an answer must not answer the next question too: its buttons
+// come up under the same finger. Presses this soon after a new one are ignored.
+const SETTLE_MS = 400;
 
 // The starting quiz: a few questions, then a set to try first. No timer, no
 // score, and nothing about right or wrong. The answers stay in this page's
@@ -27,6 +31,15 @@ function Quiz() {
   useEffect(() => {
     if (right.length > 0) heading.current?.focus();
   }, [right]);
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = Date.now();
+  }, [right, loaded]);
+  const notTooSoon = (event: MouseEvent) => {
+    if (Date.now() - shownAt.current >= SETTLE_MS) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
 
   if (Object.keys(user).length === 0) return <SignInPrompt>Sign in to take the quiz.</SignInPrompt>;
   if (loaded === "loading") return <PageLoading />;
@@ -34,11 +47,14 @@ function Quiz() {
 
   const found = suggestSet(right);
   if (found) {
-    // Someone who has written it all already is sent on to the next one
-    const left = SET_ORDER.slice(SET_ORDER.indexOf(found)).find((set) => nextTell(userSentences, tellsIn(tellSentences, set)));
+    // Someone who has written it all already gets the next set with a Tell left
+    const from = SET_ORDER.indexOf(found);
+    const left = [...SET_ORDER.slice(from), ...SET_ORDER.slice(0, from)].find((set) =>
+      nextTell(userSentences, tellsIn(tellSentences, set))
+    );
     const suggested = left ?? found;
     return (
-      <div className="paper-sets">
+      <div className="paper-sets" onClickCapture={notTooSoon}>
         <div className="paper-quiz__top">
           <div>
             <h1 ref={heading} tabIndex={-1}>
@@ -64,14 +80,14 @@ function Quiz() {
   const question = QUESTIONS[right.length];
   const answer = (choice?: number) => setRight([...right, choice === question.answer]);
   return (
-    <div className="paper-quiz">
+    <div className="paper-quiz" onClickCapture={notTooSoon}>
       <div className="paper-card paper-quiz__card">
         {/* (Not "1 of 6": it often stops after three) */}
-        <p className="paper-status paper-status--turn">{right.length < 3 ? "A few quick questions" : "Just three more"}</p>
-        <h1 ref={heading} tabIndex={-1} id="quiz-question">
+        <p className="paper-status paper-status--turn" id="quiz-part">{right.length < 3 ? "A few quick questions" : "Just three more"}</p>
+        <h1 ref={heading} tabIndex={-1} id="quiz-question" aria-describedby={question.line ? "quiz-part quiz-line" : "quiz-part"}>
           {question.q}
         </h1>
-        {question.line && <p className="paper-quiz__line">{question.line}</p>}
+        {question.line && <p className="paper-quiz__line" id="quiz-line">{question.line}</p>}
         <div className="paper-quiz__choices" role="group" aria-labelledby="quiz-question" key={right.length}>
           {question.choices.map((words, choice) => (
             <button key={words} type="button" className="paper-btn paper-quiz__choice" onClick={() => answer(choice)}>

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import type { InternalAxiosRequestConfig } from "axios";
 import { Route, Routes } from "react-router";
@@ -38,8 +38,16 @@ const open = ({ route = "/Quiz", startSet = null as TellSet | null | undefined, 
   );
   return { ...view, asked };
 };
+// A person takes a moment between presses; a double tap doesn't
+const now = Date.now;
+let later = 0;
+beforeEach(() => {
+  vi.spyOn(Date, "now").mockImplementation(() => now() + later);
+});
+afterEach(() => vi.restoreAllMocks());
 const press = async (name: string) => {
   const button = await screen.findByRole("button", { name });
+  later += 1000;
   await act(async () => button.click());
 };
 const right = (at: number) => press(QUESTIONS[at].choices[QUESTIONS[at].answer]);
@@ -69,6 +77,27 @@ describe("the starting quiz", () => {
     expect(sent.map((config) => JSON.parse(config.data))).toEqual([{ set: "intermediate", from: "g-ada" }]);
   });
 
+  it("takes a double tap as one answer", async () => {
+    const { asked } = open();
+    await right(0);
+    await screen.findByRole("heading", { name: QUESTIONS[1].q });
+    await act(async () => screen.getAllByRole("button")[1].click());
+    expect(screen.getByRole("heading", { name: QUESTIONS[1].q })).toBeInTheDocument();
+    // Nor does it pick a set on the result
+    await unsure();
+    await unsure();
+    await screen.findByRole("heading", { name: "Try Starter first" });
+    await act(async () => screen.getByRole("button", { name: "Start with Starter" }).click());
+    expect(asked.filter((config) => config.method !== "get")).toEqual([]);
+  });
+
+  it("puts the suggested set first", async () => {
+    open();
+    for (let at = 0; at < 6; at++) await right(at);
+    await screen.findByRole("heading", { name: "Try Leap first" });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((name) => name.textContent)).toEqual(["Leap", "Starter", "Stretch"]);
+  });
+
   it("moves the keyboard to each new question", async () => {
     open();
     await right(0);
@@ -77,6 +106,12 @@ describe("the starting quiz", () => {
     await right(1);
     await unsure();
     expect(screen.getByText("Just three more")).toBeInTheDocument();
+  });
+
+  it("goes back to an earlier set when the later ones are written", async () => {
+    open({ mine: [{ ...wrote[0], title: "advanced", tell: "Tell of advanced" }], startSet: "advanced" });
+    for (let at = 0; at < 6; at++) await right(at);
+    expect(await screen.findByRole("heading", { name: "Try Starter first" })).toBeInTheDocument();
   });
 
   it("doesn't suggest a set with nothing left to write", async () => {
@@ -106,6 +141,13 @@ describe("the quiz card on Today", () => {
     // (`startSet: undefined` is a missing one, not the default)
     const view = open({ route: "/", ...how });
     if ("startSet" in how && how.startSet === undefined) act(() => void view.store.dispatch({ type: "FIND_USER", payload: ada }));
+    await screen.findByText("Your next Tell");
+    expect(screen.queryByText("Find your starting place")).not.toBeInTheDocument();
+  });
+
+  it("isn't shown to a teacher", async () => {
+    const view = open({ route: "/" });
+    act(() => void view.store.dispatch({ type: "FIND_USER", payload: { ...ada, isAdmin: true, startSet: null } }));
     await screen.findByText("Your next Tell");
     expect(screen.queryByText("Find your starting place")).not.toBeInTheDocument();
   });

@@ -5639,6 +5639,7 @@ html.paper-film-open {
 
 .paper-quiz__card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 14px;
   padding: 22px 18px;
@@ -5651,6 +5652,8 @@ html.paper-film-open {
 
 .paper-quiz__card h1 {
   font-size: 1.7rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .paper-quiz__line {
