@@ -10,7 +10,7 @@ import type { Types } from "mongoose";
 import Profile from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
-import tellList from "../public/tellList.js";
+import { tellForTitle } from "../public/tellList.js";
 import { PRAISE, type TipId } from "../reviewer/tips.js";
 
 export const SEED_DOMAIN = "@seed.example";
@@ -37,7 +37,7 @@ type StudentId = (typeof SAMPLE_STUDENTS)[number]["id"];
 type Waiting = "ready" | "spelling" | "capitals" | "punctuation" | "grammar" | "off-topic" | "personal" | "check-in" | "your-call";
 export type SampleState = { approved: true } | { redo: TipId | null } | { waiting: Waiting };
 
-// [student, day of the Tell (tellList), show sentence, state]
+// [student, day of the Tell (day1..day35), show sentence, state]
 type SampleSentence = [student: StudentId, day: number, show: string, state: SampleState];
 
 export const SAMPLE_SENTENCES: SampleSentence[] = [
@@ -128,7 +128,7 @@ export const seedSampleData = async (now = Date.now()) => {
     const tip = approved ? PRAISE : "redo" in state ? state.redo : null;
     const sentence = await Sentence.create({
       title: `day${day}`,
-      tell: tellList[day - 1].tell,
+      tell: tellForTitle(`day${day}`)!,
       show,
       author: author._id,
       GID: author.id,
@@ -208,7 +208,7 @@ export const seedDemoAccount = async (email: string, now = Date.now()) => {
     const tip = approved ? PRAISE : "redo" in state ? state.redo : null;
     const sentence = await Sentence.create({
       title: `day${day}`,
-      tell: tellList[day - 1].tell,
+      tell: tellForTitle(`day${day}`)!,
       show,
       author: profile._id,
       GID: profile.id,

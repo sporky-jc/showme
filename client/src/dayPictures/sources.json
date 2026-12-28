@@ -69,29 +69,9 @@
       840
     ]
   },
-  "day8": {
-    "image": "/sentenceimages/day 8 - That class was boring.jpg",
-    "print": "49000472",
-    "width": 1000,
-    "height": 667,
-    "copies": [
-      480,
-      840
-    ]
-  },
   "day9": {
     "image": "/sentenceimages/day 9 - I am so tired.jpg",
     "print": "d37a4d52",
-    "width": 1000,
-    "height": 667,
-    "copies": [
-      480,
-      840
-    ]
-  },
-  "day10": {
-    "image": "/sentenceimages/day 10 - I can't fall asleep.jpg",
-    "print": "0379f8c7",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -109,9 +89,9 @@
       840
     ]
   },
-  "day12": {
-    "image": "/sentenceimages/day 12 - The students were very loud.jpg",
-    "print": "b62652a3",
+  "day17": {
+    "image": "/sentenceimages/day 17 - The car is super fast.jpg",
+    "print": "2367c75c",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -119,29 +99,9 @@
       840
     ]
   },
-  "day13": {
-    "image": "/sentenceimages/day 13 - late for train.JPG",
-    "print": "801e4c67",
-    "width": 1000,
-    "height": 667,
-    "copies": [
-      480,
-      840
-    ]
-  },
-  "day14": {
-    "image": "/sentenceimages/day 14 - She almost drowned in the pool.jpg",
-    "print": "ffa5d59a",
-    "width": 1000,
-    "height": 667,
-    "copies": [
-      480,
-      840
-    ]
-  },
-  "day15": {
-    "image": "/sentenceimages/day 15 - Godzilla.jpg",
-    "print": "d26f6c1d",
+  "t-hungry-dog": {
+    "image": "/sentenceimages/t-hungry-dog.jpg",
+    "print": "9321eb2f",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -159,9 +119,9 @@
       840
     ]
   },
-  "day17": {
-    "image": "/sentenceimages/day 17 - The car is super fast.jpg",
-    "print": "2367c75c",
+  "t-slippery-floor": {
+    "image": "/sentenceimages/t-slippery-floor.jpg",
+    "print": "4f59ae2d",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -179,9 +139,9 @@
       840
     ]
   },
-  "day19": {
-    "image": "/sentenceimages/day 19 - Scary movie.jpg",
-    "print": "3dde1ccf",
+  "t-shy-new-boy": {
+    "image": "/sentenceimages/t-shy-new-boy.jpg",
+    "print": "ab9744c2",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -189,29 +149,9 @@
       840
     ]
   },
-  "day20": {
-    "image": "/sentenceimages/day 20 - This meal was delicious.jpg",
-    "print": "5ec9b1b5",
-    "width": 1000,
-    "height": 667,
-    "copies": [
-      480,
-      840
-    ]
-  },
-  "day21": {
-    "image": "/sentenceimages/day 21 - Our lunch was gross.jpg",
-    "print": "71eb0745",
-    "width": 1000,
-    "height": 667,
-    "copies": [
-      480,
-      840
-    ]
-  },
-  "day22": {
-    "image": "/sentenceimages/day 22 - foggy.jpg",
-    "print": "8f776590",
+  "t-bacon-pan": {
+    "image": "/sentenceimages/t-bacon-pan.jpg",
+    "print": "7656694d",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -229,9 +169,19 @@
       840
     ]
   },
-  "day24": {
-    "image": "/sentenceimages/day 24 - My leg hurts.jpg",
-    "print": "e4d38b5a",
+  "t-excited-trip": {
+    "image": "/sentenceimages/t-excited-trip.jpg",
+    "print": "296d8c0b",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-bouncing-ball": {
+    "image": "/sentenceimages/t-bouncing-ball.jpg",
+    "print": "1c5acc09",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -249,9 +199,49 @@
       840
     ]
   },
-  "day26": {
-    "image": "/sentenceimages/day 26 - This test is hard.jpg",
-    "print": "c23e7d11",
+  "t-surprised": {
+    "image": "/sentenceimages/t-surprised.jpg",
+    "print": "a4884fe2",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-castle-door": {
+    "image": "/sentenceimages/t-castle-door.jpg",
+    "print": "ceefe058",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day20": {
+    "image": "/sentenceimages/day 20 - This meal was delicious.jpg",
+    "print": "5ec9b1b5",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-slow-turtle": {
+    "image": "/sentenceimages/t-slow-turtle.jpg",
+    "print": "dde850ce",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-mad-sister": {
+    "image": "/sentenceimages/t-mad-sister.jpg",
+    "print": "ed8fd6be",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -268,9 +258,9 @@
       480
     ]
   },
-  "day28": {
-    "image": "/sentenceimages/day 28 - The flood was devastating.jpg",
-    "print": "b54d31d6",
+  "t-garden-bees": {
+    "image": "/sentenceimages/t-garden-bees.jpg",
+    "print": "dcd6f428",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -278,9 +268,9 @@
       840
     ]
   },
-  "day29": {
-    "image": "/sentenceimages/day 29 - Fourth of July.jpg",
-    "print": "a11aba78",
+  "t-strong-robot": {
+    "image": "/sentenceimages/t-strong-robot.jpg",
+    "print": "b021e8f9",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -298,6 +288,226 @@
       840
     ]
   },
+  "t-busy-beach": {
+    "image": "/sentenceimages/t-busy-beach.jpg",
+    "print": "362a4b66",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-popcorn": {
+    "image": "/sentenceimages/t-popcorn.jpg",
+    "print": "a9eabf51",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-creepy-attic": {
+    "image": "/sentenceimages/t-creepy-attic.jpg",
+    "print": "397c02c6",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-cold-lake": {
+    "image": "/sentenceimages/t-cold-lake.jpg",
+    "print": "cfe122ee",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day21": {
+    "image": "/sentenceimages/day 21 - Our lunch was gross.jpg",
+    "print": "71eb0745",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-happy-gift": {
+    "image": "/sentenceimages/t-happy-gift.jpg",
+    "print": "9c4b75cd",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-dry-leaves": {
+    "image": "/sentenceimages/t-dry-leaves.jpg",
+    "print": "a6ea52ea",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-sour-lemonade": {
+    "image": "/sentenceimages/t-sour-lemonade.jpg",
+    "print": "459c0eaf",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-fast-sister": {
+    "image": "/sentenceimages/t-fast-sister.jpg",
+    "print": "6d57be16",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-big-wave": {
+    "image": "/sentenceimages/t-big-wave.jpg",
+    "print": "93d591ae",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-leaky-faucet": {
+    "image": "/sentenceimages/t-leaky-faucet.jpg",
+    "print": "c5032b75",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-huge-dragon": {
+    "image": "/sentenceimages/t-huge-dragon.jpg",
+    "print": "f0571cb5",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-melting-snowman": {
+    "image": "/sentenceimages/t-melting-snowman.jpg",
+    "print": "3234e94b",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-shiny-bike": {
+    "image": "/sentenceimages/t-shiny-bike.jpg",
+    "print": "b8991171",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-old-clock": {
+    "image": "/sentenceimages/t-old-clock.jpg",
+    "print": "0e76d3c8",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-fresh-pizza": {
+    "image": "/sentenceimages/t-fresh-pizza.jpg",
+    "print": "643bc4fd",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-new-puppy": {
+    "image": "/sentenceimages/t-new-puppy.jpg",
+    "print": "88da1d4e",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-bright-moon": {
+    "image": "/sentenceimages/t-bright-moon.jpg",
+    "print": "5a94ea80",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-loud-lunchroom": {
+    "image": "/sentenceimages/t-loud-lunchroom.jpg",
+    "print": "7131ad77",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-puddle-jump": {
+    "image": "/sentenceimages/t-puddle-jump.jpg",
+    "print": "ab80d6e1",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-cozy-blanket": {
+    "image": "/sentenceimages/t-cozy-blanket.jpg",
+    "print": "e1260251",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day10": {
+    "image": "/sentenceimages/day 10 - I can't fall asleep.jpg",
+    "print": "0379f8c7",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
   "day31": {
     "image": "/sentenceimages/day 31 - mouse trap.jpg",
     "print": "ce314de4",
@@ -308,9 +518,9 @@
       840
     ]
   },
-  "day32": {
-    "image": "/sentenceimages/day 32 - hot soup.jpg",
-    "print": "0b3d6a7d",
+  "t-close-thunder": {
+    "image": "/sentenceimages/t-close-thunder.jpg",
+    "print": "f2d29680",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -318,9 +528,159 @@
       840
     ]
   },
-  "day33": {
-    "image": "/sentenceimages/day 33 - flowers in the wind.jpg",
-    "print": "c8cc0f1f",
+  "day8": {
+    "image": "/sentenceimages/day 8 - That class was boring.jpg",
+    "print": "49000472",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-pirate-treasure": {
+    "image": "/sentenceimages/t-pirate-treasure.jpg",
+    "print": "7e27c97d",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day19": {
+    "image": "/sentenceimages/day 19 - Scary movie.jpg",
+    "print": "3dde1ccf",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-quiet-owl": {
+    "image": "/sentenceimages/t-quiet-owl.jpg",
+    "print": "57b3877c",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-proud-painting": {
+    "image": "/sentenceimages/t-proud-painting.jpg",
+    "print": "885768d6",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day15": {
+    "image": "/sentenceimages/day 15 - Godzilla.jpg",
+    "print": "d26f6c1d",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-full-bakery": {
+    "image": "/sentenceimages/t-full-bakery.jpg",
+    "print": "f6c93fe3",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day22": {
+    "image": "/sentenceimages/day 22 - foggy.jpg",
+    "print": "8f776590",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-huge-sandwich": {
+    "image": "/sentenceimages/t-huge-sandwich.jpg",
+    "print": "e58f30a5",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-broken-robot": {
+    "image": "/sentenceimages/t-broken-robot.jpg",
+    "print": "c5aa7949",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-long-beard": {
+    "image": "/sentenceimages/t-long-beard.jpg",
+    "print": "bbbf6c35",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-old-car": {
+    "image": "/sentenceimages/t-old-car.jpg",
+    "print": "e6442769",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-storm-coming": {
+    "image": "/sentenceimages/t-storm-coming.jpg",
+    "print": "1c6648ff",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-messy-hair": {
+    "image": "/sentenceimages/t-messy-hair.jpg",
+    "print": "5986f41e",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-left-toy": {
+    "image": "/sentenceimages/t-left-toy.jpg",
+    "print": "359b5d80",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-noisy-monkeys": {
+    "image": "/sentenceimages/t-noisy-monkeys.jpg",
+    "print": "9bdeafbe",
     "width": 1000,
     "height": 667,
     "copies": [
@@ -338,9 +698,799 @@
       840
     ]
   },
+  "t-farmers-market": {
+    "image": "/sentenceimages/t-farmers-market.jpg",
+    "print": "9f228cc5",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-hail": {
+    "image": "/sentenceimages/t-hail.jpg",
+    "print": "fd5ea68e",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-burned-toast": {
+    "image": "/sentenceimages/t-burned-toast.jpg",
+    "print": "f3519e02",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day13": {
+    "image": "/sentenceimages/day 13 - late for train.JPG",
+    "print": "801e4c67",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-roller-coaster": {
+    "image": "/sentenceimages/t-roller-coaster.jpg",
+    "print": "63fd0519",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day29": {
+    "image": "/sentenceimages/day 29 - Fourth of July.jpg",
+    "print": "a11aba78",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-wedding-fun": {
+    "image": "/sentenceimages/t-wedding-fun.jpg",
+    "print": "1b87371f",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-long-line": {
+    "image": "/sentenceimages/t-long-line.jpg",
+    "print": "e12bdf1c",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-new-school": {
+    "image": "/sentenceimages/t-new-school.jpg",
+    "print": "0fc661fb",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-sunrise": {
+    "image": "/sentenceimages/t-sunrise.jpg",
+    "print": "0df61102",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-bike-chain": {
+    "image": "/sentenceimages/t-bike-chain.jpg",
+    "print": "db136e0b",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day24": {
+    "image": "/sentenceimages/day 24 - My leg hurts.jpg",
+    "print": "e4d38b5a",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-windy-night": {
+    "image": "/sentenceimages/t-windy-night.jpg",
+    "print": "41dc8667",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-magic-trick": {
+    "image": "/sentenceimages/t-magic-trick.jpg",
+    "print": "22405d82",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day26": {
+    "image": "/sentenceimages/day 26 - This test is hard.jpg",
+    "print": "c23e7d11",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-last-leaf": {
+    "image": "/sentenceimages/t-last-leaf.jpg",
+    "print": "b2059817",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-tired-hikers": {
+    "image": "/sentenceimages/t-tired-hikers.jpg",
+    "print": "4461a658",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day12": {
+    "image": "/sentenceimages/day 12 - The students were very loud.jpg",
+    "print": "b62652a3",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day33": {
+    "image": "/sentenceimages/day 33 - flowers in the wind.jpg",
+    "print": "c8cc0f1f",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-wanting-cat": {
+    "image": "/sentenceimages/t-wanting-cat.jpg",
+    "print": "46e28360",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-grandmas-kitchen": {
+    "image": "/sentenceimages/t-grandmas-kitchen.jpg",
+    "print": "43c01b0b",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-loud-snore": {
+    "image": "/sentenceimages/t-loud-snore.jpg",
+    "print": "c0e27fd3",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-jealous": {
+    "image": "/sentenceimages/t-jealous.jpg",
+    "print": "ea46a0c4",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-lost-cave": {
+    "image": "/sentenceimages/t-lost-cave.jpg",
+    "print": "1d99e29f",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-marching-band": {
+    "image": "/sentenceimages/t-marching-band.jpg",
+    "print": "736ec764",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-much-homework": {
+    "image": "/sentenceimages/t-much-homework.jpg",
+    "print": "5d0aaf1e",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-campfire": {
+    "image": "/sentenceimages/t-campfire.jpg",
+    "print": "76fae8d2",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-quick-river": {
+    "image": "/sentenceimages/t-quick-river.jpg",
+    "print": "d1157b5c",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-seal-swim": {
+    "image": "/sentenceimages/t-seal-swim.jpg",
+    "print": "d3b2909d",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-close-game": {
+    "image": "/sentenceimages/t-close-game.jpg",
+    "print": "3beae2d4",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-desert-night": {
+    "image": "/sentenceimages/t-desert-night.jpg",
+    "print": "29bbf4a0",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-hill-house": {
+    "image": "/sentenceimages/t-hill-house.jpg",
+    "print": "65c6205b",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-called-my-name": {
+    "image": "/sentenceimages/t-called-my-name.jpg",
+    "print": "9dd19e3b",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-snowy-town": {
+    "image": "/sentenceimages/t-snowy-town.jpg",
+    "print": "307f64d4",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day32": {
+    "image": "/sentenceimages/day 32 - hot soup.jpg",
+    "print": "0b3d6a7d",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-surprise-party": {
+    "image": "/sentenceimages/t-surprise-party.jpg",
+    "print": "256def5f",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day28": {
+    "image": "/sentenceimages/day 28 - The flood was devastating.jpg",
+    "print": "b54d31d6",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-many-stars": {
+    "image": "/sentenceimages/t-many-stars.jpg",
+    "print": "97300d79",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-blacksmith": {
+    "image": "/sentenceimages/t-blacksmith.jpg",
+    "print": "702a3a6f",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-old-piano": {
+    "image": "/sentenceimages/t-old-piano.jpg",
+    "print": "840ce54c",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-lost-game": {
+    "image": "/sentenceimages/t-lost-game.jpg",
+    "print": "14991ba8",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-love-reading": {
+    "image": "/sentenceimages/t-love-reading.jpg",
+    "print": "15c30915",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-many-questions": {
+    "image": "/sentenceimages/t-many-questions.jpg",
+    "print": "8ff1a343",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-old-house": {
+    "image": "/sentenceimages/t-old-house.jpg",
+    "print": "75bd08e8",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-night-market": {
+    "image": "/sentenceimages/t-night-market.jpg",
+    "print": "95abe157",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-waterfall": {
+    "image": "/sentenceimages/t-waterfall.jpg",
+    "print": "99893dbc",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-before-speech": {
+    "image": "/sentenceimages/t-before-speech.jpg",
+    "print": "e8252ed7",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-winter-garden": {
+    "image": "/sentenceimages/t-winter-garden.jpg",
+    "print": "e3141c22",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-slow-last-week": {
+    "image": "/sentenceimages/t-slow-last-week.jpg",
+    "print": "5bd5ec2e",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-friend-moved": {
+    "image": "/sentenceimages/t-friend-moved.jpg",
+    "print": "711380c2",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-packed-hallway": {
+    "image": "/sentenceimages/t-packed-hallway.jpg",
+    "print": "ff53a537",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-chess-match": {
+    "image": "/sentenceimages/t-chess-match.jpg",
+    "print": "66a0a2c9",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
   "day35": {
     "image": "/sentenceimages/day 35 - mom is afraid of mouse.jpg",
     "print": "f0b99266",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-detective": {
+    "image": "/sentenceimages/t-detective.jpg",
+    "print": "9895822d",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-hidden-anger": {
+    "image": "/sentenceimages/t-hidden-anger.jpg",
+    "print": "a8652a4d",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-animal-friend": {
+    "image": "/sentenceimages/t-animal-friend.jpg",
+    "print": "27c20544",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-closed-park": {
+    "image": "/sentenceimages/t-closed-park.jpg",
+    "print": "9c5bb009",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-subway": {
+    "image": "/sentenceimages/t-subway.jpg",
+    "print": "20a57884",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-brave": {
+    "image": "/sentenceimages/t-brave.jpg",
+    "print": "8e7325c7",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-long-way-home": {
+    "image": "/sentenceimages/t-long-way-home.jpg",
+    "print": "96787717",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "day14": {
+    "image": "/sentenceimages/day 14 - She almost drowned in the pool.jpg",
+    "print": "ffa5d59a",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-hard-mountain": {
+    "image": "/sentenceimages/t-hard-mountain.jpg",
+    "print": "d28fd5ce",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-monster-friend": {
+    "image": "/sentenceimages/t-monster-friend.jpg",
+    "print": "30b835a7",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-bad-haircut": {
+    "image": "/sentenceimages/t-bad-haircut.jpg",
+    "print": "46e293ab",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-homesick": {
+    "image": "/sentenceimages/t-homesick.jpg",
+    "print": "56a04043",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-secret-door": {
+    "image": "/sentenceimages/t-secret-door.jpg",
+    "print": "bd9615c7",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-old-photo": {
+    "image": "/sentenceimages/t-old-photo.jpg",
+    "print": "dfe1fb20",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-helpful-brother": {
+    "image": "/sentenceimages/t-helpful-brother.jpg",
+    "print": "c27f82cb",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-party-cleanup": {
+    "image": "/sentenceimages/t-party-cleanup.jpg",
+    "print": "3bb9b627",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-sorry": {
+    "image": "/sentenceimages/t-sorry.jpg",
+    "print": "47abe68d",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-city-traffic": {
+    "image": "/sentenceimages/t-city-traffic.jpg",
+    "print": "e2025f94",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-deep-ocean": {
+    "image": "/sentenceimages/t-deep-ocean.jpg",
+    "print": "2fa5d361",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-small-player": {
+    "image": "/sentenceimages/t-small-player.jpg",
+    "print": "3b71ec53",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-lost-forest": {
+    "image": "/sentenceimages/t-lost-forest.jpg",
+    "print": "9fe942e6",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-lost-by-a-lot": {
+    "image": "/sentenceimages/t-lost-by-a-lot.jpg",
+    "print": "99d9f032",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-never-grow-up": {
+    "image": "/sentenceimages/t-never-grow-up.jpg",
+    "print": "87009656",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-far-from-home": {
+    "image": "/sentenceimages/t-far-from-home.jpg",
+    "print": "0523e456",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-city-night": {
+    "image": "/sentenceimages/t-city-night.jpg",
+    "print": "203f14a8",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-grumpy-uncle": {
+    "image": "/sentenceimages/t-grumpy-uncle.jpg",
+    "print": "a9124f8e",
+    "width": 1000,
+    "height": 667,
+    "copies": [
+      480,
+      840
+    ]
+  },
+  "t-great-idea": {
+    "image": "/sentenceimages/t-great-idea.jpg",
+    "print": "6d342864",
     "width": 1000,
     "height": 667,
     "copies": [
