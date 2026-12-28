@@ -247,9 +247,11 @@ too. Beginner is grades 4 to 6, Intermediate 5 to 7, Advanced 6 to 7.
 | C2, pull request 5 | Same agent, fixes only | 0 / 2 / 0 | All closed, double taps tried in a real browser. **Nits, left:** two small gaps in tests; a suggested set they are already in says "You are here", with no button. |
 | C1, pull request 6 | Fresh agent | 2 / 6 / 0 | **Important, fixed:** picking a set the kid has finished said one thing and showed another; and no test caught a server that ignored what the kid wrote. **Nits fixed:** a kid being removed is refused, and tested. Left: with two cards open the choices share names (each group says whose it is). |
 | C2, pull request 6 | Same agent, fixes only | 1 / 1 / 0 | Both of round 1's closed. **Important, fixed:** the new line "has written every Starter sentence" could go stale after the kid changed sets; it now shows only while the answer to that pick still holds, and a test covers it. (That last fix was checked by tests only.) |
+| C1, the 150th Tell | Fresh agent | 0 / 3 / 2 | The arm wrestling Tell is now "My little sister thinks she is a superhero." **Nits, all fixed:** the picture's crop, the library's README, this row. **Older:** a hero's everyday name ("Peter Parker", "Clark Kent") and "I am Iron Man" are held as a personal detail (Risks); "beat my dad" is still held as a worry, on purpose. |
 
 ## The owner's OKs
 
 - "Plan the new sentences": Dec 27, in chat
 - "Build as recommended" (all six pull requests and the three answers above): Dec 27,
   in chat
+- "Use the superhero one" (the 150th Tell's words): Dec 27, in chat

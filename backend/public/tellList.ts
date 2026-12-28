@@ -1299,6 +1299,15 @@ const tellList: TellSentence[] = [
     image: "/sentenceimages/t-deep-ocean.jpg",
   },
   {
+    key: 143,
+    id: "t-small-player",
+    technique: "allusion",
+    level: "advanced",
+    title: "Tell 143",
+    tell: "My little sister thinks she is a superhero. (Use an Allusion)",
+    image: "/sentenceimages/t-small-player.jpg",
+  },
+  {
     key: 144,
     id: "t-lost-forest",
     technique: "metaphor",

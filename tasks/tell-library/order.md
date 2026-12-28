@@ -153,7 +153,7 @@ starts at 1 and moves down.
 140. Saying sorry was hard. **new**
 141. The traffic was terrible. *(a simile)* **new**
 142. Strange fish live deep in the ocean. *(alliteration)* **new**
-143. My little sister won the arm wrestling match. *(an allusion)* **new**
+143. My little sister thinks she is a superhero. *(an allusion)* **new**
 144. It was easy to get lost in the forest. *(a metaphor)* **new**
 145. Our team lost by a lot. *(hyperbole)* **new**
 146. My little cousin never wants to grow up. *(an allusion)* **new**
