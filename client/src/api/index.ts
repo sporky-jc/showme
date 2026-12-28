@@ -30,6 +30,7 @@ import type {
   PausedFamily,
   SeenBody,
   SetBody,
+  TellSet,
   UnpauseBody,
   ReviewerStatus,
   ReviewerSwitchBody,
@@ -275,6 +276,7 @@ export const renewKidSecret = (kidId: string) => API.post<{ secret: string }>(`/
 export const renameKid = (kidId: string) => API.post<Family>(`/Family/kids/${kidId}/name`);
 export const setKidPrivate = (kidId: string, keepPrivate: boolean) =>
   API.put<Family>(`/Family/kids/${kidId}/private`, { private: keepPrivate });
+export const setKidSet = (kidId: string, set: TellSet) => API.put<Family>(`/Family/kids/${kidId}/set`, { set });
 export const forgetKidDevices = (kidId: string) => API.delete<Family>(`/Family/kids/${kidId}/devices`);
 // "Remove" a kid and "Delete my account": each press sets a date 7 days on,
 // and "Keep" takes it off again. (The server only takes these with a JSON

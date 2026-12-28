@@ -6067,6 +6067,23 @@ html.paper-film-open {
   transform: none;
 }
 
+/* Their set of Tells (components/KidSet.tsx) */
+.paper-kids__set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.paper-kids__set p {
+  margin: 0;
+}
+
+.paper-kids__set p,
+.paper-kids__set .paper-btn {
+  text-wrap: balance;
+}
+
 /* "Keep this notebook private": the whole line is the label */
 .paper-kids__private {
   display: flex;

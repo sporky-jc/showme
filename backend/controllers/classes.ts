@@ -7,6 +7,7 @@ import {
   KidIdParam,
   KidPrivateBody,
   KidSecret,
+  KidSetBody,
 } from "../contract/api.js";
 import { newKidId } from "../config/kidAccounts.js";
 import { isTestAccount } from "../config/testAccounts.js";
@@ -16,6 +17,8 @@ import { cantBeDeleted } from "./deleteAccount.js";
 import { isStagingServer } from "./testLogin.js";
 import { BEING_DELETED } from "../middlewares/grownUp.js";
 import Profile from "../models/profile.js";
+import { Sentence } from "../models/sentences.js";
+import { setOf } from "../public/tellList.js";
 import { isOwnerEmail } from "../middlewares/owner.js";
 import { answer } from "../utils/answer.js";
 import { failed, firstProblem } from "../utils/errors.js";
@@ -68,9 +71,14 @@ const withKids = async <
 >(
   family: T
 ) => {
-  const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1, removeAt: 1 })
+  const kids = await Profile.find({ classId: family._id }, { id: 1, firstName: 1, devices: 1, keepPrivate: 1, signedIn: 1, removeAt: 1, startSet: 1 })
     .sort({ dateJoined: 1, _id: 1 })
     .lean();
+  // Which Tells each has written: their titles only, never their words
+  const written = new Map<string, Set<string>>();
+  for (const { GID, title } of await Sentence.find({ GID: { $in: kids.map((kid) => kid.id) } }, { _id: 0, GID: 1, title: 1 }).lean()) {
+    written.set(GID, (written.get(GID) ?? new Set()).add(title));
+  }
   const owner = await Profile.findOne({ _id: family.owner }, { deleteAt: 1, saidYes: 1 }).lean();
   const saidYes = owner?.saidYes;
   const now = Date.now();
@@ -89,6 +97,7 @@ const withKids = async <
       devices: (kid.devices ?? []).filter((device) => device.until.getTime() > now).length,
       private: kid.keepPrivate === true,
       canRename: kid.signedIn !== true,
+      set: kid.startSet || written.has(kid.id) ? setOf(written.get(kid.id) ?? new Set(), kid.startSet ?? undefined) : null,
       // When "Remove" is due, if it was pressed
       removeAt: kid.removeAt?.toISOString(),
     })),
@@ -261,6 +270,22 @@ export const setKidPrivate = async (req: Request, res: Response) => {
     const kid = await myKid(req, res);
     if (!kid) return;
     await Profile.updateOne({ _id: kid._id, ...notBeingRemoved }, { $set: { keepPrivate: body.data.private } });
+    await answerFamilyOf(res, kid);
+  } catch (error) {
+    failed(res, error);
+  }
+};
+
+// PUT /Family/kids/:id/set: which set of Tells the kid starts at. The kid can
+// change it too, and the newest choice wins.
+export const setKidSet = async (req: Request, res: Response) => {
+  try {
+    const body = KidSetBody.safeParse(req.body ?? {});
+    if (!body.success) return res.status(400).json({ message: firstProblem(body.error) });
+    const kid = await myKid(req, res);
+    if (!kid) return;
+    const { matchedCount } = await Profile.updateOne({ _id: kid._id, ...notBeingRemoved }, { $set: { startSet: body.data.set } });
+    if (matchedCount === 0) return res.status(409).json({ message: BEING_REMOVED });
     await answerFamilyOf(res, kid);
   } catch (error) {
     failed(res, error);

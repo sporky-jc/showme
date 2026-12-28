@@ -13,7 +13,7 @@ import type { Outcome } from "../test/testUtils";
 // name until the kid's first sign-in, see and end the kid's devices, keep a
 // notebook private, and make a new code.
 
-type Kid = { id: string; name: string; devices: number; private: boolean; canRename: boolean; removeAt?: string };
+type Kid = { id: string; name: string; devices: number; private: boolean; canRename: boolean; set?: "beginner" | "intermediate" | "advanced" | null; removeAt?: string };
 const otter: Kid = { id: "kid-1", name: "Brave Otter", devices: 0, private: false, canRename: true };
 const fox: Kid = { id: "kid-2", name: "Quiet Fox", devices: 2, private: false, canRename: false };
 const family = (kids: Kid[] = [otter], code = "BCDF2345") => ({ _id: "f1", code, kids });
@@ -52,6 +52,66 @@ const card = async (name: string) => {
 const said = () => screen.getAllByRole("status").map((el) => el.textContent).join(" ");
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("A kid's set on My kids", () => {
+  it("says the kid's word and the grown-up's, or that none is picked", async () => {
+    renderKids(undefined, { status: 200, data: [family([{ ...otter, set: null }, { ...fox, set: "intermediate" }])] });
+    expect(await shutCard("Brave Otter")).toHaveTextContent("Set: Not picked yet");
+    expect(await shutCard("Quiet Fox")).toHaveTextContent("Set: Stretch (Intermediate, grades 5 to 7)");
+  });
+
+  it("changes it, says so, and gives the keyboard back", async () => {
+    const { requests } = renderKids(
+      (config) => (config.url === "/Family/kids/kid-1/set" ? { status: 200, data: family([{ ...otter, set: "advanced" }]) } : undefined),
+      { status: 200, data: [family([{ ...otter, set: null }])] }
+    );
+    const kidCard = await shutCard("Brave Otter");
+    fireEvent.click(within(kidCard).getByRole("button", { name: "Change set for Brave Otter" }));
+    expect(within(kidCard).getByText(/Which set fits Brave Otter/)).toHaveFocus();
+    fireEvent.click(within(kidCard).getByRole("button", { name: "Leap (Advanced, grades 6 to 7)" }));
+    await waitFor(() => expect(within(kidCard).getByRole("button", { name: "Change set for Brave Otter" })).toHaveFocus());
+    expect(kidCard).toHaveTextContent("Set: Leap (Advanced, grades 6 to 7)");
+    expect(said()).toContain("Brave Otter starts at Leap now.");
+    const put = requests.find((r) => r.method === "put")!;
+    expect(JSON.parse(put.data)).toEqual({ set: "advanced" });
+  });
+
+  it("says so when the picked set is all written, on the card too, while it is so", async () => {
+    let kidsNow: Kid["set"] = "intermediate";
+    renderKids(
+      (config) => (config.method === "put" ? { status: 200, data: family([{ ...otter, set: kidsNow }]) } : undefined),
+      { status: 200, data: [family([{ ...otter, set: "intermediate" }])] }
+    );
+    const kidCard = await shutCard("Brave Otter");
+    fireEvent.click(within(kidCard).getByRole("button", { name: "Change set for Brave Otter" }));
+    fireEvent.click(within(kidCard).getByRole("button", { name: /^Starter/ }));
+    const words = "Brave Otter has written every Starter sentence, so their next one is from Stretch.";
+    expect(await within(kidCard).findByText(words)).toBeInTheDocument();
+    expect(said()).toContain(words);
+
+    // The kid has changed it since, on their own device: the line is gone
+    kidsNow = "advanced";
+    await card("Brave Otter");
+    fireEvent.click(within(kidCard).getByRole("checkbox"));
+    await waitFor(() => expect(kidCard).toHaveTextContent("Set: Leap"));
+    expect(within(kidCard).queryByText(/has written every/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the question open and says why when it couldn't be saved", async () => {
+    renderKids((config) => (config.method === "put" ? 500 : undefined), { status: 200, data: [family([{ ...otter, set: "beginner" }])] });
+    const kidCard = await shutCard("Brave Otter");
+    fireEvent.click(within(kidCard).getByRole("button", { name: "Change set for Brave Otter" }));
+    fireEvent.click(within(kidCard).getByRole("button", { name: /^Stretch/ }));
+    expect(await within(kidCard).findByRole("alert")).toBeInTheDocument();
+    expect(kidCard).toHaveTextContent("Set: Starter");
+    expect(within(kidCard).getByRole("button", { name: /^Stretch/ })).toBeInTheDocument();
+  });
+
+  it("isn't there with a server from before sets", async () => {
+    renderKids();
+    expect(await shutCard("Brave Otter")).not.toHaveTextContent("Set:");
+  });
+});
 
 describe("My kids", () => {
   it("has one button with no kids yet: Add your first kid", async () => {

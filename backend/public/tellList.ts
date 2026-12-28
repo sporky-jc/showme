@@ -14,7 +14,7 @@
 //
 // `level` is the set it is in. The three sets come one after the other, and a
 // student can start at any of them (Profile.startSet).
-import type { TellSentence } from "../contract/api.js";
+import type { TellSentence, TellSet } from "../contract/api.js";
 
 const tellList: TellSentence[] = [
   // ---- Beginner: 4th to 6th grade ----
@@ -1368,5 +1368,16 @@ const tellList: TellSentence[] = [
 // stores this Tell with a student's sentence, never one sent in a request.
 export const tellForTitle = (title: string): string | undefined =>
   tellList.find((tell) => tell.id === title)?.tell;
+
+// The set a student is in: their next Tell's, worked out as the website does
+// (nextTell in client/src/tells.ts): the first one they haven't written from
+// their set on, then the ones before it. `written`: their sentences' titles,
+// which for a kid are always a Tell's id.
+// Once every Tell is written, the set they started at.
+export const setOf = (written: ReadonlySet<string>, startSet: TellSet = "beginner"): TellSet => {
+  const start = tellList.findIndex((tell) => tell.level === startSet);
+  const next = [...tellList.slice(start), ...tellList.slice(0, start)].find((tell) => !written.has(tell.id));
+  return next?.level ?? startSet;
+};
 
 export default tellList;

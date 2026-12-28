@@ -4,7 +4,7 @@ import app from "../app.js";
 import { SETS, TECHNIQUES } from "../contract/api.js";
 import ORDER from "../../tasks/tell-library/order.json" with { type: "json" };
 import { checkRules } from "../reviewer/rules.js";
-import tellList, { tellForTitle } from "../public/tellList.js";
+import tellList, { setOf, tellForTitle } from "../public/tellList.js";
 
 // The first 35: students have written for every one of these, and each
 // sentence names its Tell by id ("day1".."day35"). Changing an id or the words
@@ -139,5 +139,16 @@ describe("GET /", () => {
     const res = await request(app).get("/");
     expect(res.body[0]).toMatchObject({ id: "day1", technique: "senses" });
     expect(res.body[10]).toMatchObject({ id: tellList[10].id, technique: "simile" });
+  });
+
+  it("knows which set a student is in: their next Tell's, not the one they started at", () => {
+    const ids = (from: number, to: number) => new Set(tellList.slice(from, to).map((tell) => tell.id));
+    expect(setOf(new Set())).toBe("beginner");
+    expect(setOf(new Set(), "advanced")).toBe("advanced");
+    expect(setOf(ids(0, 49))).toBe("beginner");
+    expect(setOf(ids(0, 50))).toBe("intermediate");
+    // Everything from Stretch on is written: back to the ones they jumped over
+    expect(setOf(ids(50, tellList.length), "intermediate")).toBe("beginner");
+    expect(setOf(ids(0, tellList.length), "intermediate")).toBe("intermediate");
   });
 });
