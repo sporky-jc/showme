@@ -43,6 +43,7 @@ on:
       - backend/scripts/collect-answers.ts
       - backend/reviewer/eval/collect.ts
       - backend/reviewer/providers/local.ts
+      - backend/reviewer/prompt.ts
 
 permissions:
   contents: read

@@ -15,6 +15,7 @@
 // between jobs; the score script joins the files back up. SET is which
 // made-up set (reviewer/eval/sets.ts), the decider's own when left out.
 import { appendFileSync, renameSync, writeFileSync } from "node:fs";
+import { questionVersion } from "../reviewer/asks.js";
 import { READERS, type Reader } from "../reviewer/decide.js";
 import { collectAnswers, summaryOf, type Asker } from "../reviewer/eval/collect.js";
 import { setFor } from "../reviewer/eval/sets.js";
@@ -65,7 +66,7 @@ const asker: Asker =
 // Written to a side file, then renamed over the answer file: a rename is
 // all or nothing, so a job stopped mid-save keeps its last whole save
 const save = (answers: unknown[]) => {
-  writeFileSync(`${file}.tmp`, JSON.stringify({ reader, model, digest, set: chosen.rows.length, setName: chosen.name, answers }, null, 1));
+  writeFileSync(`${file}.tmp`, JSON.stringify({ reader, model, digest, set: chosen.rows.length, setName: chosen.name, checklistVersion: questionVersion("checklist"), answers }, null, 1));
   renameSync(`${file}.tmp`, file);
 };
 

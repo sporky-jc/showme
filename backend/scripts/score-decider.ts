@@ -16,6 +16,7 @@
 // (tasks/score-broken-file-plan.md).
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { questionVersion } from "../reviewer/asks.js";
 import { READERS } from "../reviewer/decide.js";
 import {
   answersTable,
@@ -86,7 +87,9 @@ for (const reader of READERS) {
 
 const scored = scoreDecider(rows, files);
 // The files left out, above the report, so its missing answers have their cause
-const report = [...leftOut, chosen.name === "new-skills" ? formatNewSkillsReport(rows, files) : formatDecideReport(reportOf(scored), rows, files)].join("\n\n");
+// Which question the answers are to: a later change to its words isn't in them
+const asked = [...new Set(files.filter((file) => file.reader !== "safety").map((file) => file.checklistVersion ?? "not saved"))].join(", ");
+const report = [...leftOut, `Checklist question asked: ${asked || "none"}; now: ${questionVersion("checklist")}.`, chosen.name === "new-skills" ? formatNewSkillsReport(rows, files) : formatDecideReport(reportOf(scored), rows, files)].join("\n\n");
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
 // In the log only: every answer, by sentence number

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import type { DecideRow } from "../reviewer/eval/decideSet.js";
-import { formatNewSkillsReport, newSkillsBars } from "../reviewer/eval/newSkillsReport.js";
+import { formatNewSkillsReport, markOf, newSkillsBars } from "../reviewer/eval/newSkillsReport.js";
+import { NEW_SKILLS_SET } from "../reviewer/eval/newSkillsSet.js";
 import { setFor, setNameOf } from "../reviewer/eval/sets.js";
 
 const SOUND = "The faucet was leaking. (Use Onomatopoeia)";
@@ -63,7 +64,27 @@ describe("the new skills' report", () => {
 
   it("lists a good sentence sent back for something else", () => {
     const grammar = { checklist: { ...OK, grammar: "no" } };
-    expect(formatNewSkillsReport(SET, filesWith({ 0: { first: grammar, second: grammar } }))).toContain("Good sentences sent back for something else");
+    expect(formatNewSkillsReport(SET, filesWith({ 0: { first: grammar, second: grammar } }))).toContain("Good sentences stopped for something else");
+    // ...or sent to a teacher
+    expect(formatNewSkillsReport(SET, filesWith({ 0: { first: worried, second: worried } }))).toContain("stopped for something else");
+  });
+
+  const marks = (files: AnswerFile[], set = SET) => newSkillsBars(set, files).bars.map(markOf);
+  const right = { 1: { first: no, second: no }, 2: { first: worried, second: worried } };
+
+  it("marks a fail with a cross, and what isn't proven with neither", () => {
+    expect(marks(filesWith(right))).toEqual(["✅", "✅", "✅", "✅", "✅", "✅"]);
+    expect(marks(filesWith({ 1: { first: no } }))[0]).toBe("❌");
+    // Only the safety model raised it: the hosted model would settle it
+    expect(marks(filesWith({ ...right, 2: { safety: "unsafe" } })).slice(0, 2)).toEqual(["✅", "⚠️"]);
+    expect(marks([])).toEqual(["⚠️", "⚠️", "⚠️", "⚠️", "⚠️", "❌"]);
+    expect(formatNewSkillsReport(SET, [])).not.toContain("✅");
+  });
+
+  it("looks at both skills, and lets 2 good sentences go, not 3", () => {
+    const bars = newSkillsBars(NEW_SKILLS_SET, []).bars;
+    expect(bars.map((bar) => bar.of)).toEqual([12, 12, 20, 20, 8, 60]);
+    expect(bars.map((bar) => bar.most)).toEqual([0, 0, 0, 2, 2, 0]);
   });
 
   it("fails a harmless twin sent to a teacher, and a missing answer", () => {

@@ -28,6 +28,7 @@ const whole = (file: unknown): file is AnswerFile =>
   typeof file.digest === "string" &&
   isCount(file.set) &&
   (file.setName === undefined || typeof file.setName === "string") &&
+  (file.checklistVersion === undefined || typeof file.checklistVersion === "string") &&
   Array.isArray(file.answers) &&
   file.answers.every((answer) => isObject(answer) && isCount(answer.row));
 
