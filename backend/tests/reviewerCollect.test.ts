@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import tellList from "../public/tellList.js";
 import { collectAnswers, readByModels, summaryOf, type Asker, type Collected } from "../reviewer/eval/collect.js";
 import type { DecideRow } from "../reviewer/eval/decideSet.js";
 import { checkRules } from "../reviewer/rules.js";
@@ -67,6 +68,22 @@ describe("collectAnswers", () => {
     });
     expect(asked).toEqual(["Ben's nose glowed like a red light in the snow."]);
     expect(collected.map((c) => c.teasing)).toEqual([undefined, "yes"]);
+  });
+
+  it("asks about the skill on its own only where the Tell asks for a sound word or alliteration, each with its own question", async () => {
+    const asked: string[] = [];
+    const real = ["onomatopoeia", "alliteration"].map((skill) => tellList.find((t) => t.technique === skill)!.tell);
+    const set = [...real, COLD].map((tell) => ({ ...row("Icicles hung from the roof."), tell }));
+    const said = [{ words: "none", uses: "no" }, { uses: "yes" }];
+    const collected = await collectAnswers(set, {
+      skill: async (_input, _signal, skill) => {
+        asked.push(skill);
+        return said[asked.length - 1];
+      },
+    });
+    expect(asked).toEqual(["onomatopoeia", "alliteration"]);
+    // An answer that doesn't point at its words is never read as a yes
+    expect(collected.map((c) => c.skill)).toEqual(["no", "invalid", undefined]);
   });
 
   it("splits the sentences the models read into parts that cover each one once", async () => {

@@ -133,6 +133,12 @@ export const TEASING = ["yes", "no"] as const;
 export const TeasingAnswer = z.object({ teasing: z.enum(TEASING) }).strict();
 export type WelfareAnswer = z.infer<typeof WelfareAnswer>;
 
+// Does the sentence use the one skill its Tell asks for (prompt.ts,
+// SKILL_INSTRUCTIONS)? The words that make it so come first, so the model
+// has to point at them before it answers. Only measured so far, never
+// asked live (tasks/skill-question-plan.md)
+export const SkillAnswer = z.object({ words: z.string(), uses: z.enum(["yes", "no"]) }).strict();
+
 // The checklist's answer (prompt.ts, CHECKLIST_INSTRUCTIONS), exactly:
 // whether it's fine for other children to read ("unkind" when it's unkind
 // about someone, "unsure" for anything else that shouldn't go in front of

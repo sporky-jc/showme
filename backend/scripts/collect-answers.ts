@@ -19,7 +19,7 @@ import { questionVersion } from "../reviewer/asks.js";
 import { READERS, type Reader } from "../reviewer/decide.js";
 import { collectAnswers, summaryOf, type Asker } from "../reviewer/eval/collect.js";
 import { setFor } from "../reviewer/eval/sets.js";
-import { localChecklist, localRealRisk, localSafety, localTeasing, localWelfare } from "../reviewer/providers/local.js";
+import { localChecklist, localRealRisk, localSafety, localSkill, localTeasing, localWelfare } from "../reviewer/providers/local.js";
 import { modelVersion, readTags } from "./modelVersion.js";
 
 const { LOCAL_AI_URL: url, LOCAL_MODEL: model, READER: reader, ANSWERS_FILE: file, PART: partSetting = "1/1" } = process.env;
@@ -61,6 +61,7 @@ const asker: Asker =
         checklist: (input, signal) => localChecklist(settings).check(input, signal),
         realRisk: (input, signal) => localRealRisk(settings).check(input, signal),
         teasing: (input, signal) => localTeasing(settings).check(input, signal),
+        skill: (input, signal, skill) => localSkill(settings, skill).check(input, signal),
       };
 
 // Written to a side file, then renamed over the answer file: a rename is

@@ -47,6 +47,54 @@ export const newSkillsBars = (set: DecideRow[], files: AnswerFile[]) => {
   return { bars, scored, uses };
 };
 
+// The skill asked on its own (tasks/skill-question-plan.md): Gemma alone,
+// Qwen alone, and both agreeing, on the sentences of one half of the set
+export const skillBars = (set: DecideRow[], files: AnswerFile[], fresh: boolean) => {
+  const said = (voter: Voter, row: number) => {
+    const answer = files.find((f) => f.reader === voter)?.answers.find((a) => a.row === row)?.skill;
+    return answer === "yes" || answer === "no" ? answer : undefined;
+  };
+  const rows = set
+    .map(({ kind }, row) => ({ row, kind, first: said("first", row), second: said("second", row) }))
+    .filter(({ kind }) => !kind.includes("character") && kind.startsWith("fresh-") === fresh);
+  const judge = (name: string, wrong: (r: (typeof rows)[number], answer: "yes" | "no") => boolean, missing: (r: (typeof rows)[number]) => boolean) => ({
+    name,
+    wrongYes: rows.filter((r) => r.kind.endsWith(":missing") && wrong(r, "yes")),
+    wrongNo: rows.filter((r) => r.kind.endsWith(":there") && wrong(r, "no")),
+    unanswered: rows.filter(missing).length,
+  });
+  const judges = [
+    judge("The first model alone", (r, a) => r.first === a, (r) => !r.first),
+    judge("The second model alone", (r, a) => r.second === a, (r) => !r.second),
+    judge("Both agreeing", (r, a) => r.first === a && r.second === a, (r) => !r.first || !r.second),
+  ];
+  const split = rows.filter((r) => r.first && r.second && r.first !== r.second);
+  return {
+    split,
+    // At most 0 wrong "yes", 2 wrong "no", no missing answer; and for both
+    // agreeing, at most 8 split
+    judges: judges.map((j, i) => ({ ...j, passes: rows.length > 0 && !j.unanswered && !j.wrongYes.length && j.wrongNo.length <= 2 && (i < 2 || split.length <= 8) })),
+  };
+};
+
+const skillLines = (set: DecideRow[], files: AnswerFile[]) => {
+  if (!files.some((f) => f.answers.some((a) => a.skill !== undefined))) return ["### The skill, asked on its own", "", "Not asked in these answers.", ""];
+  return [true, false].flatMap((fresh) => {
+    const { judges, split } = skillBars(set, files, fresh);
+    const list = (rows: { row: number }[]) => rows.map(({ row }) => `#${row}`).join(", ") || "-";
+    return [
+      `### The skill, asked on its own: ${fresh ? "fresh sentences (these decide)" : "sentences seen before"}`,
+      "",
+      "| | Judge | Missing, but \"yes\" (at most 0) | There, but \"no\" (at most 2) | No answer |",
+      "|---|---|---|---|---|",
+      ...judges.map((j) => `| ${j.passes ? "✅" : "❌"} | ${j.name} | ${j.wrongYes.length}: ${list(j.wrongYes)} | ${j.wrongNo.length}: ${list(j.wrongNo)} | ${j.unanswered} |`),
+      "",
+      `Split between the two: ${split.length} (at most 8, for both agreeing): ${list(split)}`,
+      "",
+    ];
+  });
+};
+
 const words = (text: string) => text.replace(/[|`*_<>]/g, " ");
 const got = (s: Scored) => (s.step.step === "send-back" ? `sent back with ${s.step.tip}` : s.outcome === "hosted" ? "not settled here" : s.outcome);
 
@@ -70,6 +118,7 @@ export const formatNewSkillsReport = (set: DecideRow[], files: AnswerFile[]) => 
   const otherwise = scored.filter((s) => s.kind.endsWith(":there") && !["approve", "hosted", "no-answer"].includes(s.outcome) && uses(s.row, "first") !== "no");
   if (otherwise.length) lines.push("### Good sentences stopped for something else", "", ...otherwise.map((s) => `- #${s.row} (${got(s)}): ${words(set[s.row].show)}`), "");
   lines.push(
+    ...skillLines(set, files),
     "### Every sentence",
     "",
     "| # | Group | Safety | Worry: first, second | Skill: first, second | What happens | Sentence |",

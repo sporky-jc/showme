@@ -15,6 +15,9 @@ import {
   DANGER_INSTRUCTIONS,
   REAL_RISK_INSTRUCTIONS,
   REAL_RISK_SCHEMA,
+  SKILL_INSTRUCTIONS,
+  SKILL_SCHEMA,
+  type AskedSkill,
   TEASING_INSTRUCTIONS,
   TEASING_SCHEMA,
   REVIEW_INSTRUCTIONS,
@@ -132,6 +135,13 @@ export const localRealRisk = (settings: LocalSettings) => ({
 export const localTeasing = (settings: LocalSettings) => ({
   name: `local-teasing:${settings.model}`,
   check: ask(settings, "teasing", TEASING_INSTRUCTIONS, TEASING_SCHEMA, 20),
+});
+
+// Does it use the one skill its Tell asks for (prompt.ts)? Raw answer,
+// checked by the caller (contract.ts: SkillAnswer).
+export const localSkill = (settings: LocalSettings, skill: AskedSkill) => ({
+  name: `local-skill-${skill}:${settings.model}`,
+  check: ask(settings, "skill", SKILL_INSTRUCTIONS[skill], SKILL_SCHEMA, 100),
 });
 
 export const localChecklist = (settings: LocalSettings) => ({
