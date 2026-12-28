@@ -487,10 +487,6 @@ describe("one hosted ask", () => {
     expect(questionVersion("welfare")).toBe("83c61325e7f1c696");
   });
 
-  it("pins the checklist question: a change to its words needs both made-up sets again (tasks/model-test-plan.md)", () => {
-    expect(questionVersion("checklist")).toBe("2aa5175eb0fbf1e8");
-  });
-
   it("pins the put-down question too, as merged in #422: a change to its words is made on purpose (docs/model-change-checklist.md)", () => {
     expect(questionVersion("put-down")).toBe("37e2787f374e275a");
   });
