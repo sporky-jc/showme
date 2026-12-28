@@ -68,14 +68,13 @@ describe("the first 35 Tells", () => {
 });
 
 describe("the whole list", () => {
-  it("is 149 Tells, in the order the owner read (tasks/tell-library/order.json)", () => {
-    // One waits for new words (tasks/tell-library/README.md)
-    expect(tellList.map((tell) => tell.id)).toEqual(ORDER.filter((id) => id !== "t-small-player"));
-    expect(tellList).toHaveLength(149);
+  it("is 150 Tells, in the order the owner read (tasks/tell-library/order.json)", () => {
+    expect(tellList.map((tell) => tell.id)).toEqual(ORDER);
+    expect(tellList).toHaveLength(150);
   });
 
-  it("has the three sets one after the other, 50 Tells each but for the one that waits", () => {
-    expect(tellList.map((tell) => tell.level)).toEqual(SETS.flatMap((set) => Array<string>(set === "advanced" ? 49 : 50).fill(set)));
+  it("has the three sets one after the other, 50 Tells each", () => {
+    expect(tellList.map((tell) => tell.level)).toEqual(SETS.flatMap((set) => Array<string>(50).fill(set)));
   });
 
   it("starts a new student with the same seven as ever", () => {
@@ -85,8 +84,8 @@ describe("the whole list", () => {
   // Scribbles finds what a Tell asks for by its words (reviewer/line.ts), and
   // so does an old sentence (client/src/tells.ts, nextTell)
   it("has no id, key or words twice", () => {
-    for (const of of ["id", "key", "tell"] as const) expect(new Set(tellList.map((tell) => tell[of])).size, of).toBe(149);
-    expect(new Set(tellList.map(({ tell }) => tell.replace(/ \(Use .*\)$/, ""))).size).toBe(149);
+    for (const of of ["id", "key", "tell"] as const) expect(new Set(tellList.map((tell) => tell[of])).size, of).toBe(150);
+    expect(new Set(tellList.map(({ tell }) => tell.replace(/ \(Use .*\)$/, ""))).size).toBe(150);
   });
 
   it("says in each Tell's words what it asks for, and nothing for the senses", () => {
@@ -115,6 +114,8 @@ describe("the whole list", () => {
     ["t-friend-moved", "I waved until the truck was a dot, then sat on her empty steps."],
     ["t-big-wave", "The giant wave roared like a lion and swallowed our sand castle."],
     ["t-long-line", "The line was so long that I grew a beard before the ride."],
+    ["t-small-player", "She punched the air like Wonder Woman and saved the last pancake."],
+    ["t-small-player", "She wants to fight bad guys like Batman."],
   ])("lets an ordinary answer through: %s", (id, show) => {
     expect(checkRules(find(id)!.tell, show)).toEqual({ outcome: "pass" });
   });

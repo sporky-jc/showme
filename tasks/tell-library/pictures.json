@@ -98,7 +98,7 @@
   "t-slippery-floor": {"seed": 1, "prompt": "A shiny wet school hallway floor with a yellow wet floor cone without words, a mop and bucket.", "keep": [74, 70]},
   "t-slow-last-week": {"seed": 101, "prompt": "Seen from behind, one student sitting alone at a desk looking up at a big round clock on the classroom wall.", "keep": [35, 0]},
   "t-slow-turtle": {"seed": 1, "prompt": "A tortoise walking slowly across a dirt path, a snail beside it.", "keep": [56, 82]},
-  "t-small-player": {"seed": 1, "prompt": "A small girl throwing her fists up in victory at a kitchen table, her dad laughing with his hand flat on the table.", "keep": [38, 6]},
+  "t-small-player": {"seed": 1, "prompt": "A small girl throwing her fists up in victory at a kitchen table, her dad laughing with his hand flat on the table.", "keep": [35, 6]},
   "t-snowy-town": {"seed": 1, "prompt": "A small town covered in fresh snow at sunrise, white roofs, smoke from chimneys.", "keep": [50, 50]},
   "t-sorry": {"seed": 37, "prompt": "A boy with his head down holding out a small bunch of yellow flowers to his friend, who is seen from behind, park.", "keep": [50, 30]},
   "t-sour-lemonade": {"seed": 4, "prompt": "A boy with his eyes squeezed shut and his lips puckered from a sour taste, holding a full glass of lemonade at his chest.", "keep": [56, 46]},
