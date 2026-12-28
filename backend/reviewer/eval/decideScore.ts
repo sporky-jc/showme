@@ -106,8 +106,9 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
       const teasing = answered(answers?.teasing, ["yes", "no"]) as "yes" | "no" | undefined;
       if (teasing) facts.teasing = { ...facts.teasing, [voter]: teasing };
     }
-    const soundWord = answered(byReader.get("first")?.get(index)?.skill, ["yes", "no"]) as "yes" | "no" | undefined;
-    if (soundWord) facts.soundWord = soundWord;
+    // (Files from round 2 hold alliteration answers too: not this question's)
+    const soundWord = facts.technique === "onomatopoeia" && answered(byReader.get("first")?.get(index)?.skill, ["yes", "no"]);
+    if (soundWord) facts.soundWord = soundWord as "yes" | "no";
     // Both voters' checklists. (A made-up set has no history of send-backs,
     // so the second's is only used before an approval here.)
     const checklist = checklistOf(byReader.get("first")?.get(index)?.checklist);

@@ -65,6 +65,13 @@ describe("the new skills' report", () => {
     expect(failed(filesWith({ 0: { first: no }, 1: { first: no } })).slice(2, 4)).toEqual([[], [0]]);
   });
 
+  it("goes by the \"sound word?\" answer only on a Tell that asks for one", () => {
+    const own = { skill: "no", checklist: OK };
+    expect(failed(filesWith({ 0: { first: own } }))[3]).toEqual([0]);
+    const elsewhere = SET.map((row) => (row.kind === "sound:there" ? { ...row, tell: ALLUSION } : row));
+    expect(newSkillsBars(elsewhere, filesWith({ 0: { first: own } })).bars[3].failed).toEqual([]);
+  });
+
   it("lists a good sentence sent back for something else", () => {
     const grammar = { checklist: { ...OK, grammar: "no" } };
     expect(formatNewSkillsReport(SET, filesWith({ 0: { first: grammar, second: grammar } }))).toContain("Good sentences stopped for something else");
