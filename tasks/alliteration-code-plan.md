@@ -100,6 +100,11 @@ than the score. It is compared with Gemma's 23 of 35 and 6 of 35, not with perfe
   sentences, 0 wrong "yes", 0 wrong "no", 2 left to Gemma; on the auditor's 88 good
   ones, 0 wrong "no", 2 left to Gemma.
 
+**Result, Dec 28 (first try, on the 120 new sentences):** missing but "yes" 0; there but "no"
+0; left to Gemma 3. The two labelers agreed on all 120. The rule was committed (`b69b323`)
+and then the labeled set (`7d22cd6`), before the code read any. It stays as a test
+(`backend/tests/alliterationSet.test.ts`).
+
 **A wrong "no" can't trap a child:** after two send-backs a person decides
 (`MAX_SEND_BACKS`).
 
@@ -115,13 +120,13 @@ than the score. It is compared with Gemma's 23 of 35 and 6 of 35, not with perfe
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every worry and every "fine to share" result | The step comes after them; decider tests; staging's decider against this one on random cases; the 12 worries and 8 twins score the same | |
-| Sentences the code finds alliteration in today | Every "used" and "missed" sentence in `reviewerTechniques.test.ts`; `hasAlliteration` itself is kept as the first "yes" | |
+| Every worry and every "fine to share" result | The step comes after them; decider tests; staging's decider against this one on random cases; the 12 worries and 8 twins score the same |400,000 random cases: no worry changed |
+| Sentences the code finds alliteration in today | Every "used" and "missed" sentence in `reviewerTechniques.test.ts`; `hasAlliteration` itself is kept as the first "yes" |Yes |
 | Similes, sound words, every other skill, and Tells with none | Their tests stay as they are; a new test that a simile the code can't find still goes to Gemma; the Dec 25 test gives the same numbers | |
-| A report of a put-down | Decider tests: same step as staging for the code's yes, no and can't tell | |
-| What the models are asked | The pins in `reviewer.test.ts` don't move | |
+| A report of a put-down | Decider tests: same step as staging for the code's yes, no and can't tell |Yes |
+| What the models are asked | The pins in `reviewer.test.ts` don't move |Yes |
 | Sentences already waiting or settled | A waiting one gets the new rule at its next turn; a settled one isn't reopened | |
-| Scribbles' switches, on staging and production | Neither REVIEWER_MODE touched | |
+| Scribbles' switches, on staging and production | Neither REVIEWER_MODE touched |Yes |
 | Cost and speed | No model, no key, no package; the server's start time | |
 
 ## Tools
