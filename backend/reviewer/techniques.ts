@@ -119,13 +119,15 @@ const wordRoot = (word: string) =>
     .replace(/(?:iest|ier|ies|ing|ers|est|ed|er|es|ly|s|y|e)$/, "")
     .replace(/([^aeiou])\1$/, "$1")
     .replace(/e$/, "");
-// The sounds three different words share, close together
-const sharedSounds = (main: string[]) =>
+// The sounds three different words share, close together. (With "written"
+// as the root, "pet" and "Peter" are two words, and so are "jump" and "jumps")
+const written = (word: string) => word;
+const sharedSounds = (main: string[], root = wordRoot) =>
   main.flatMap((_, at) => {
     const roots = new Map<string, Set<string>>();
     for (const word of main.slice(at, at + APART)) {
       const sound = firstSound(word);
-      roots.set(sound, (roots.get(sound) ?? new Set()).add(wordRoot(word)));
+      roots.set(sound, (roots.get(sound) ?? new Set()).add(root(word)));
     }
     return [...roots].filter(([, different]) => different.size >= 3).map(([sound]) => sound);
   });
@@ -133,12 +135,13 @@ export const alliterationIn = (show: string): "yes" | "no" | undefined => {
   // What passed by its letters before still does
   if (hasAlliteration(show)) return "yes";
   // ("he's" and "can't" are little words; "seal's" isn't)
-  const all = words(show.replace(/’/g, "'")).filter((word) => word.length > 1 && !/'(?!s$)/.test(word));
+  const all = words(show.replace(/’/g, "'").normalize("NFD").replace(/\p{M}/gu, "")).filter((word) => word.length > 1 && !/'(?!s$)/.test(word));
   const shared = sharedSounds(all.filter((word) => !LITTLE.has(word)));
   if (shared.some((sound) => sound !== "vowel")) return "yes";
-  // Not sure: vowels ("eerie eels eat", "an apple on the oven"), or a plain
-  // word makes the third ("Never neglect noodles now")
-  if (shared.length || sharedSounds(all.filter((word) => !LITTLE.has(word) || PLAIN.has(word))).some((sound) => sound !== "vowel")) return undefined;
+  // Not sure: vowels ("eerie eels eat", "an apple on the oven"), a plain word
+  // makes the third ("Never neglect noodles now"), or two look like forms of
+  // one word and may not be ("Peter's pet pig")
+  if (shared.length || sharedSounds(all.filter((word) => !LITTLE.has(word) || PLAIN.has(word)), written).some((sound) => sound !== "vowel")) return undefined;
   return "no";
 };
 

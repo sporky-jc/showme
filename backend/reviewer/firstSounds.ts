@@ -5,6 +5,7 @@ const RULES: [RegExp, string][] = [
   [/^[aeiou]/, "vowel"],
   [/^sch/, "s"],
   [/^sh/, "sh"],
+  [/^ch[lr]/, "k"],
   [/^ch/, "ch"],
   [/^ph/, "f"],
   [/^[kgp]n/, "n"],
@@ -13,6 +14,7 @@ const RULES: [RegExp, string][] = [
   [/^wh/, "w"],
   [/^th/, "th"],
   [/^ps/, "s"],
+  [/^pt/, "t"],
   [/^c[eiy]/, "s"],
   [/^g[eiy]/, "jh"],
   [/^[ckq]/, "k"],
@@ -26,8 +28,8 @@ export const bySpelling = (word: string) => RULES.find(([starts]) => starts.test
 // ("chef", "girl", "hour", "one", "unicorn"), by the sound they do start
 // with. Picked once from the CMU Pronouncing Dictionary
 // (github.com/cmusphinx/cmudict): each word there that our spelling check
-// knows and the rules above get wrong, less rare and medical words. Its
-// notice:
+// knows and the rules above get wrong, less rare and medical words, plus
+// first names and places, and a few words by hand ("girly"). Its notice:
 //
 // Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
 //
@@ -64,51 +66,54 @@ export const bySpelling = (word: string) => RULES.find(([starts]) => starts.test
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 const EXCEPTIONS: Record<string, string> = {
   ch:
-    "cellist cello ciao",
+    "cellist cello ciao czech",
   dh:
     "than that the thee their theirs them themselves then there these they this those thou though thous thus thy thyself",
   g:
-    "gear gearbox gearboxes geared gearing gears gecko geckos geek geeks geeky geese geisha gesundheit get getaway getaways " +
-    "gets getting geyser geysers gibberish gibbon gibbons gibson giddy gift gifted gifting gifts gig gigabyte gigabytes " +
-    "gigging giggle giggled giggles giggling giggly gigs gill gills gimme gimmick gimmickry gimmicks gimmicky gingham girdle " +
-    "girl girlfriend girlfriends girlhood girlish girlishly girls girth give giveaway giveaways giveback givebacks given " +
-    "givens giver givers gives giving gizmo gizmos",
+    "gear gearbox gearboxes geared gearing gears gecko geckos geek geeks geeky geese geisha gertrude gesundheit get getaway " +
+    "getaways gets getting geyser geysers gibberish gibbon gibbons gibson giddy giddyup gideon gift gifted gifting gifts gig " +
+    "gigabyte gigabytes gigging giggle giggled giggles giggling giggly gigs gil gilbert gill gills gimme gimmick gimmickry " +
+    "gimmicks gimmicky gingham girdle girl girlfriend girlfriends girlhood girlish girlishly girls girly girth give giveaway " +
+    "giveaways giveback givebacks given givens giver givers gives giving gizmo gizmos",
   hh:
-    "jalapeno jalapenos jojoba jose",
+    "jaime jalapeno jalapenos javier jojoba jorge jose",
+  jh:
+    "djinn",
   k:
     "chameleon chamomile chaos chaotic character characteristic characteristically characteristics characterization " +
     "characterizations characterize characterized characterizes characterizing characters charisma charismatic charismatics " +
-    "chasm chem chemical chemically chemicals chemist chemistry chemists chemo chemotherapy chloe chloride chlorinate " +
-    "chlorinated chlorinating chlorine chloroform chlorophyll chloroplast chloroplasts choir choirs cholesterol choral " +
+    "chasm chem chemical chemically chemicals chemist chemistry chemists chemo chemotherapy choir choirs cholesterol choral " +
     "chorale chorals chord chordates chords choreograph choreographed choreographer choreographers choreographic " +
-    "choreographing choreography chorus choruses chris christen christened christening christian christopher chromatography " +
-    "chrome chromium chromosomal chromosome chromosomes chronic chronically chronicle chronicled chronicler chroniclers " +
-    "chronicles chronicling chronological chronologically chronologies chronology chrysalis chrysanthemum chrysanthemums",
+    "choreographing choreography chorus choruses",
+  m:
+    "hmong",
   n:
     "mnemonic mnemonics",
   sh:
-    "chagrin chagrined champagne champagnes chandelier chandeliers chaperone chaperones chaperoning charade charades " +
-    "charlotte chartreuse chateau chateaux chauffeur chauffeured chauffeurs chef chefs chevron chic chiffon chivalry chute " +
-    "chutes schadenfreude schmaltz schmooze schmoozing schnauzer schnook schnooks sean sugar sugarcane sugared sugars sugary " +
-    "sure surely surer surest",
+    "chagrin chagrined champagne champagnes chandelier chandeliers chandra chaperone chaperones chaperoning charade charades " +
+    "charlene charlotte charmaine chartreuse chateau chateaux chauffeur chauffeured chauffeurs chef chefs cheri cherie cheryl " +
+    "chevron cheyenne chic chicago chiffon chivalry chute chutes schadenfreude schmaltz schmooze schmoozing schnauzer schnook " +
+    "schnooks sean siobhan sugar sugarcane sugared sugars sugary sure surely surer surest",
   t:
-    "thomas",
+    "thai thailand thames theresa thomas",
   vowel:
     "heir heiress heiresses heirloom heirlooms heirs herb herbal herbalist herbalists herbs honest honestly honesty honor " +
     "honorable honorably honorary honored honoring honors honour honourable honourably honoured hour hourglass hourglasses " +
-    "hourly hours",
+    "hourly hours yvette yvonne",
   w:
-    "juan once one oneness ones oneself onetime whoa whoop whooped whoopee whooping whoops whoosh whopper whoppers whopping",
+    "joaquin juan juana juanita once one oneness ones oneself onetime whoa whoop whooped whoopee whooping whoops whoosh " +
+    "whopper whoppers whopping",
   y:
-    "eucalyptus eugenic eugenics eulogies eulogize eulogized eulogy eureka euro europium euros ewe ewer ewers ewes ubiquitous " +
-    "ubiquity ukulele unicorn unicorns unicycle unicycles unified uniform uniformed uniformity uniformly uniforms unify " +
-    "unifying union unique uniquely uniqueness unison unit unitary unite united unites uniting units unity universal " +
-    "universality universally universe universes universities university uranium usable use used useful usefully usefulness " +
-    "useless user username usernames users uses using usual usually utensil utensils utilities utility utopia utopias",
+    "eucalyptus eugene eugenia eugenic eugenics eulogies eulogize eulogized eulogy eunice eureka euro europe european " +
+    "europeans europium euros ewe ewer ewers ewes ubiquitous ubiquity uganda ukraine ukrainian ukulele unicorn unicorns " +
+    "unicycle unicycles unified uniform uniformed uniformity uniformly uniforms unify unifying union unique uniquely " +
+    "uniqueness unison unit unitary unite united unites uniting units unity universal universality universally universe " +
+    "universes universities university uranium uranus uruguay usable use used useful usefully usefulness useless user " +
+    "username usernames users uses using usual usually utah utensil utensils utilities utility utopia utopias",
   z:
     "czar czarist czars tsar",
   zh:
-    "genre genres",
+    "genre genres giselle jacques",
 };
 const SOUND_OF = new Map(Object.entries(EXCEPTIONS).flatMap(([sound, words]) => words.split(" ").map((word) => [word, sound] as const)));
 

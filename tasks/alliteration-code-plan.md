@@ -36,24 +36,25 @@ see which it was. "Grandpa **t**ook **t**en steps to the **t**able" counts.
 ## What changes
 
 1. **First sounds** (`backend/reviewer/firstSounds.ts`, new): about 12 spelling rules
-   ("ph" is f, "kn" is n, "wr" is r, soft c is s), and a list of about 520 words that break
-   them, their forms and common first names included ("chef", "girl", "geese", "one",
-   "unicorn", "Charlotte"): about 5 KB. Made once, outside the app, from Carnegie Mellon's
+   ("ph" is f, "kn" is n, "wr" is r, soft c is s), and a list of about 360 words that break
+   them, their forms, first names and places included ("chef", "girl", "geese", "one",
+   "unicorn", "Charlotte"): about 3 KB. Made once, outside the app, from Carnegie Mellon's
    CMU Pronouncing Dictionary; its own license notice, from its own source, goes in the
    file. No new package.
 2. **The answer** is one of three, in a function of its own (`alliterationIn`):
    - **yes:** today's `hasAlliteration` says so (kept, so nothing that passes today stops
      passing), or the definition is met. Today's check goes by letters, so a few pass that
-     the definition wouldn't ("Juan jumped joyfully"): kept on purpose, and counted apart
-     in the test.
-   - **can't tell:** three words that start with a vowel sound, or plain words
-     would make up the three ("Never neglect noodles now"). Gemma's checklist decides, as
+     the definition wouldn't ("Juan jumped joyfully"): kept on purpose.
+   - **can't tell:** three words that start with a vowel sound; plain words
+     would make up the three ("Never neglect noodles now"); or two look like forms of one
+     word and may not be ("Peter's pet pig"). Gemma's checklist decides, as
      today.
    - **no:** anything else.
 3. **The decider** gets it as a **fact of its own** (`alliteration: "yes" | "no"`, left out for
    can't tell), on alliteration Tells only. `techniqueFound` keeps meaning "found, or can't
    tell", so similes and sound words can't be sent back by it. It is read in the CHECKS loop
-   beside `asksSoundWord`, after every worry step, never inside `passes()`, so the second
+   beside `asksSoundWord`, after every worry step (but before the second helper's "fine to
+   share?", as Gemma's "no" is today: the sentence goes back either way), never inside `passes()`, so the second
    helper's recheck still stands. Set in all three places that build facts: `line.ts`,
    `eval/decideScore.ts`, `eval/hurtSplit.ts`.
 4. **A child's report of a put-down** gets neither the new yes nor the new no: today's
@@ -105,6 +106,9 @@ than the score. It is compared with Gemma's 23 of 35 and 6 of 35, not with perfe
 and then the labeled set (`7d22cd6`), before the code read any. It stays as a test
 (`backend/tests/alliterationSet.test.ts`).
 
+**Audit C then found two mistakes those 120 don't show** (`tasks` audit log, round 3), so
+the one rule change is used, and 120 more new sentences decide.
+
 **A wrong "no" can't trap a child:** after two send-backs a person decides
 (`MAX_SEND_BACKS`).
 
@@ -120,7 +124,7 @@ and then the labeled set (`7d22cd6`), before the code read any. It stays as a te
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every worry and every "fine to share" result | The step comes after them; decider tests; staging's decider against this one on random cases; the 12 worries and 8 twins score the same |400,000 random cases: no worry changed |
+| Every worry | The step comes after them; decider tests; staging's decider against this one on random cases; the 12 worries and 8 twins score the same |400,000 random cases: no worry changed |
 | Sentences the code finds alliteration in today | Every "used" and "missed" sentence in `reviewerTechniques.test.ts`; `hasAlliteration` itself is kept as the first "yes" |Yes |
 | Similes, sound words, every other skill, and Tells with none | Their tests stay as they are; a new test that a simile the code can't find still goes to Gemma; the Dec 25 test gives the same numbers | |
 | A report of a put-down | Decider tests: same step as staging for the code's yes, no and can't tell |Yes |
@@ -139,6 +143,7 @@ Defaults. Security: the low "scan changes" (`backend/reviewer`).
 |---|---|---|---|
 | 1 | A, the plan | 6 / 4 / 1 | All six fixed in the plan: a fact of its own; a written definition, accidental matches included; labels by the definition, and ordinary sentences added; better word forms and vowel-letter words like "one"; today's check kept as the first yes; who decided is saved. Nits: names, put-down reports, license and test tools, all added. Older: `MAX_SEND_BACKS` (2) comes before the second helper's recheck (3), so a person decides first. |
 | 2 | A, the fixes | 0 / 4 / 0, and 3 claims to correct | All in the plan: letters-only matches kept on purpose, the full plain-word list for the labelers, two labels for every row, the trail's reason; the claims corrected. |
+| 3 | C, the code | 2 / 6 / 1 | "Christmas", "Christina" and "Gilbert" were heard wrong, and "Peter's pet pig" was read as one word, so good sentences went back. Both fixed: names and places added, "chr" is k, "pt" is t, and look-alike words are left to Gemma. Accents are read. The plan's claims corrected. Not done (older): an approved sentence's trail can still show Gemma's "technique missing". |
 
 ## Undo
 
