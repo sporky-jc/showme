@@ -20,6 +20,8 @@ export interface AnswerFile {
   model: string;
   digest: string;
   set: number;
+  // Which set (sets.ts); none means the decider's own
+  setName?: string;
   answers: Collected[];
 }
 

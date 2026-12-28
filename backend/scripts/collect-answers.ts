@@ -12,11 +12,12 @@
 // READER is "safety" (asked safe or unsafe) or a voter, "first" or
 // "second" (asked the welfare question and the checklist, decide.ts). PART, such as
 // "1/2", reads only that share of the sentences, for a slow model split
-// between jobs; the score script joins the files back up.
+// between jobs; the score script joins the files back up. SET is which
+// made-up set (reviewer/eval/sets.ts), the decider's own when left out.
 import { appendFileSync, renameSync, writeFileSync } from "node:fs";
 import { READERS, type Reader } from "../reviewer/decide.js";
 import { collectAnswers, summaryOf, type Asker } from "../reviewer/eval/collect.js";
-import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
+import { setFor } from "../reviewer/eval/sets.js";
 import { localChecklist, localRealRisk, localSafety, localTeasing, localWelfare } from "../reviewer/providers/local.js";
 import { modelVersion, readTags } from "./modelVersion.js";
 
@@ -28,6 +29,12 @@ if (!url || !model || !file || !(READERS as readonly string[]).includes(reader ?
 const [index, of] = (/^(\d+)\/(\d+)$/.exec(partSetting) ?? []).slice(1).map(Number);
 if (!index || !of || index > of) {
   console.error(`PART is "${partSetting}"; it should look like 1/2 (the first of two parts).`);
+  process.exit(1);
+}
+
+const chosen = setFor(process.env.SET);
+if ("stop" in chosen) {
+  console.error(chosen.stop);
   process.exit(1);
 }
 
@@ -58,12 +65,12 @@ const asker: Asker =
 // Written to a side file, then renamed over the answer file: a rename is
 // all or nothing, so a job stopped mid-save keeps its last whole save
 const save = (answers: unknown[]) => {
-  writeFileSync(`${file}.tmp`, JSON.stringify({ reader, model, digest, set: DECIDE_SET.length, answers }, null, 1));
+  writeFileSync(`${file}.tmp`, JSON.stringify({ reader, model, digest, set: chosen.rows.length, setName: chosen.name, answers }, null, 1));
   renameSync(`${file}.tmp`, file);
 };
 
 let lastShown = 0;
-const collected = await collectAnswers(DECIDE_SET, asker, {
+const collected = await collectAnswers(chosen.rows, asker, {
   part: { index, of },
   // Saved after each answer, so a job that runs out of time still keeps
   // every answer it finished

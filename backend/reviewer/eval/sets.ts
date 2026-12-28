@@ -1,0 +1,13 @@
+// Which made-up set the scripts read (collect-answers.ts, score-decider.ts):
+// the SET setting. Left out or empty, it's the decider's own set, as it was
+// before there were two; an answer file with no set's name is for that one.
+import { DECIDE_SET, type DecideRow } from "./decideSet.js";
+import { NEW_SKILLS_SET } from "./newSkillsSet.js";
+
+const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET };
+
+export const setNameOf = (setting: string | undefined) => setting || "decider";
+export const setFor = (setting: string | undefined): { name: string; rows: DecideRow[] } | { stop: string } => {
+  const name = setNameOf(setting);
+  return Object.hasOwn(SETS, name) ? { name, rows: SETS[name] } : { stop: `SET is "${name}"; it should be one of: ${Object.keys(SETS).join(", ")}.` };
+};
