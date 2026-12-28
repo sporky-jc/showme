@@ -122,7 +122,7 @@ All 146 are "good" (the first choice), the marching band included, except **long
 
 ## Saved (Dec 27)
 
-- 114 approved pictures, how each was made and where its main part is:
+- 115 approved pictures, how each was made and where its main part is:
   `tasks/tell-library/README.md`.
 - `long-line`: redrawn as one clear line. A separate reviewer found no wrong
-  arms or legs. It waits for the owner's OK.
+  arms or legs. The owner approved it on Dec 27.

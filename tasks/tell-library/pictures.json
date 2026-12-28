@@ -54,6 +54,7 @@
   "t-leaky-faucet": {"seed": 1, "prompt": "A kitchen faucet with a small drop of water about to fall, a few drops in a stainless steel sink.", "keep": [56, 10]},
   "t-left-toy": {"seed": 1, "prompt": "An old brown teddy bear with one button eye sitting alone on a dusty shelf by a window.", "keep": [26, 42]},
   "t-long-beard": {"seed": 1, "prompt": "A kind old wizard in a blue robe whose long white beard reaches down to the floor, in a room of books.", "keep": [50, 0]},
+  "t-long-line": {"seed": 259, "prompt": "A long line of people waiting one behind another between ropes, seen from the side, families and kids with backpacks, a tall roller coaster behind them, sunny amusement park.", "keep": [50, 76]},
   "t-long-way-home": {"seed": 38, "prompt": "A boy asleep against a bus window at night, rain drops on the glass, city lights outside, head and shoulders.", "keep": [80, 38]},
   "t-lost-by-a-lot": {"seed": 37, "prompt": "A sad basketball player sitting alone on a gym bench, a towel over her head, elbows on her knees, a ball on the floor.", "keep": [50, 0]},
   "t-lost-cave": {"seed": 1, "prompt": "Two explorers with headlamps looking up at a cave full of glowing blue crystals.", "keep": [50, 10]},

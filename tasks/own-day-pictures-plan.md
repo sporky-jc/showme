@@ -225,9 +225,9 @@ FLUX.2 klein 4B (Apache 2.0), run on our own machine.
 - `SIZES.today` follows the new shape.
 - It also brings the finished review files. The big idea folders
   (`tasks/tell-library/pictures*`, `tasks/day-pictures/ideas`) leave the branch
-  first, so staging never gets them. The 114 approved library pictures stay, in
+  first, so staging never gets them. The 115 approved library pictures stay, in
   full size, in `tasks/tell-library/pictures/`, until their sentences are
-  added (`long-line` joins them when its new picture is approved).
+  added.
 - `focus.json` holds spots only for pictures already live. A test checks that
   its days exist and its numbers are 0 to 100.
 
