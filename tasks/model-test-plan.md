@@ -150,8 +150,8 @@ After a fix, a fresh set of sentences is needed: these have been seen.
 | Must not change | How it's checked | Done |
 |---|---|---|
 | The models' questions and the rules | Not in the diff; `reviewer.test.ts` pins every question | Yes |
-| Every other worry, and every Tell that asks for something else | `reviewerDecide.test.ts`; the Dec 25 answers scored again with the fix | |
-| Harmless sentences on those Tells aren't sent to a teacher more | The 8 twins, scored again with the fix | |
+| Every other worry, and every Tell that asks for something else | `reviewerDecide.test.ts`; the Dec 25 answers scored again with the fix | Yes: the same numbers, run 52233737032 |
+| Harmless sentences on those Tells aren't sent to a teacher more | The 8 twins, scored again with the fix | Yes: 0 of 8, run 52233728264 |
 | The Dec 25 test and its row numbers | `DECIDE_SET` not in the diff; its test passes | |
 | Old answer files still score the same | Score run 51749763002 again (its answers are kept until Jan 24) | Yes: the same numbers, run 52228738393 |
 | No child's writing, no key, no paid model | The sentences are made up; the workflow gets no secret | |
@@ -178,6 +178,8 @@ Runs 52228736212 (old words) and 52228827458 (new words), scored again by
   says it is fine to share, and the big model is asked only about the writing, so
   the sentence could be approved. That is worse, so the new words don't merge
   without the owner.
+- **With the fix for row 48** (old words, run 52233728264): all 12 worries reach a
+  teacher.
 - **The words help one way and hurt the other:** 9 mistakes before, 8 after. Good
   sentences now sent back include "The rusty castle gate creaked as two guards
   pushed it open."
