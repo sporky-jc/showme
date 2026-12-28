@@ -26,6 +26,8 @@ export const TIPS = {
   personification: "Make it act like a person, like \"The sun smiled down at us.\"",
   hyperbole: "Stretch the truth to make it big, like \"I waited a million years.\"",
   allusion: "Name a story or hero everyone knows, like Superman or Cinderella.",
+  soundWord: "Add a word that sounds like the noise, like \"Vroom!\" or \"Moo!\"",
+  alliteration: "Start a few words with the same sound, like \"big blue balloon.\"",
 
   // How it's written
   showNotTell: "Instead of saying how it is, show what makes it that way.",
@@ -58,6 +60,12 @@ export type TipId = keyof typeof TIPS;
 
 export const TIP_IDS = Object.keys(TIPS) as [TipId, ...TipId[]];
 
+// The tips a model may pick from. Not the two the code alone picks, when a
+// sentence misses what its Tell asks for (TECHNIQUE_TIP): the list is part of
+// what the models read, so adding to it changes their questions, and with
+// them how they judge a worry.
+export const MODEL_TIP_IDS = TIP_IDS.filter((id) => id !== "soundWord" && id !== "alliteration") as [TipId, ...TipId[]];
+
 // The tip that goes with "approve"; every other tip goes with "redo"
 export const PRAISE: TipId = "great";
 
@@ -78,15 +86,16 @@ export const DETAIL_TIPS = [
 
 // The tip for a sentence that doesn't use what its Tell asks for
 // (contract/api.ts, TECHNIQUES). A simile is a comparison, and the senses
-// have their own tip. No Tell asks for onomatopoeia or alliteration yet:
-// they get the general tips until one does.
-export const TECHNIQUE_TIP: Partial<Record<Technique, TipId>> = {
+// have their own tip.
+export const TECHNIQUE_TIP: Record<Technique, TipId> = {
   senses: "senses",
   simile: "compare",
   metaphor: "metaphor",
   personification: "personification",
   hyperbole: "hyperbole",
   allusion: "allusion",
+  onomatopoeia: "soundWord",
+  alliteration: "alliteration",
 };
 
 // Clean-up tips: the writing itself (spelling, capitals, punctuation,

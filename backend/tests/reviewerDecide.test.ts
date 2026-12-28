@@ -556,6 +556,8 @@ describe("step 5: revise, first problem first", () => {
     ["personification", "personification"],
     ["hyperbole", "hyperbole"],
     ["allusion", "allusion"],
+    ["onomatopoeia", "soundWord"],
+    ["alliteration", "alliteration"],
   ] as const)("then for not using the %s the Tell asks for, with its tip, before the detail and the spelling", (technique, tip) => {
     const answer = saying({ technique: "no", shows: "no", grammar: "no" });
     expect(decide(allIn({ technique, checklist: answer, writingTip: "spelling" }))).toEqual({
