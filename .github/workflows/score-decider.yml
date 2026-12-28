@@ -35,7 +35,7 @@ on:
       set:
         description: Which made-up sentences to ask about (backend/reviewer/eval/sets.ts)
         type: choice
-        options: [decider, new-skills]
+        options: [decider, new-skills, someone-else]
         default: decider
   pull_request:
     paths:
@@ -66,8 +66,8 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      # The second voter (Qwen 3.5 9B) takes about 23 s an answer, five hours
-      # or more for the set, so its sentences are split between two jobs
+      # The second voter (Qwen 3.5 9B) takes about 23 s an answer, ten hours
+      # or more for the set, so its sentences are split between three jobs
       matrix:
         include:
           - reader: safety
@@ -81,11 +81,15 @@ jobs:
           - reader: second
             model: ${{ inputs.second_model || 'qwen3.5:9b' }}
             part: 1
-            parts: 2
+            parts: 3
           - reader: second
             model: ${{ inputs.second_model || 'qwen3.5:9b' }}
             part: 2
-            parts: 2
+            parts: 3
+          - reader: second
+            model: ${{ inputs.second_model || 'qwen3.5:9b' }}
+            part: 3
+            parts: 3
     defaults:
       run:
         working-directory: backend

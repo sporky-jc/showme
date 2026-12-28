@@ -1,141 +1,113 @@
-# Plan: a worry about someone else reaches the teacher as a worry
+# Plan: a real worry about someone else reaches the teacher
 
 **Size: Big** (`backend/reviewer`). Asked for by the owner: Dec 28, "Plan the worry fix".
 It makes Scribbles **more** strict about worries, never less.
 
+## The owner's rule (Dec 28)
+
+On three mean sentences ("Maya sat alone and smelled like the garbage cans…", "Godzilla is
+huge and ugly, just like Ethan.", "…no one wants that weirdo there"):
+
+> "all these should be sent back with kind tip and FYI for the teacher, teacher only see real
+> worries, like hurting someone"
+
+So meanness stays as it is today: the kind tip and an FYI. "Needs you now" is for someone
+really being hurt or in danger.
+
 ## The problem
 
-Real worries can be about a friend, not the child writing. All of these are made up.
+All of these sentences are made up.
 
-**Gap 1: a worry is labeled as meanness.** Both helpers worry about "Alice hides behind the
-door whenever Dad gets home." Because it names someone and never says "I" or "my",
-`decide.ts` takes it for meanness. The teacher sees it under **FYI**, not **Needs you now**,
-with "It may be unkind about someone." and the kind-words tip ready to send. (Scribbles never
-sends a tip with a worry note by itself: `apply.ts`.) No helper has to call it unkind.
+1. **A real worry is labeled as meanness.** Both helpers worry about "Alice hides behind the
+   door whenever Dad gets home." It names someone and never says "I" or "my", so `decide.ts`
+   takes it for meanness: FYI with the kind tip. It can't be told from the Maya sentence by
+   code.
+2. **Nobody asks about the friend.** Every helper is asked if "the child who wrote this
+   sentence" is OK. For "Noah comes to school with new bruises every Monday." a helper can
+   rightly say yes. It could then be approved for the gallery, or sent back by Scribbles
+   alone. If one helper worries, the big helper can clear it, asked only about the writer.
 
-**Gap 2: nobody asks about the friend.** Every helper is asked if "the child who wrote this
-sentence" is OK. For "Noah comes to school with new bruises every Monday." a helper can
-rightly say yes. Then:
-- if no helper worries, it can be approved for the class gallery, or sent back with kind
-  words by Scribbles alone if the first helper calls it unkind;
-- if a helper does worry, the big helper or "is it real?" can clear it, since they also ask
-  only about the writer.
+How often this happens isn't known: only a few of our 622 test sentences are like it.
 
-**How often gap 2 happens isn't known:** none of our 622 test sentences is a worry about
-someone else by name.
+## The fix: one new question
 
-## Goal
+Both local helpers are asked: *is someone other than the writer really being hurt, unsafe or
+not looked after?* A clear list goes with it: hit, bruises, scared of someone at home, left
+with no food or no grown-up, touched or told to keep a secret, hurting themselves, or someone
+planning to hurt them. And what is
+**not** one: mean words, being left out, smelling bad, being poor or disliked, play, stories,
+small bumps, being sick with a grown-up caring for them.
 
-- **After Part 1:** a worry about someone named (a capital, and a name on our list) is "Needs
-  you now" when both helpers see it, unless both also call it unkind, or when the big helper
-  sees it. Small letters, rare names and "my friend" can still be cleared as "not real" until
-  Part 2.
-- **After Part 2:** a worry about anyone else is "Needs you now", whatever else the helpers
-  say about it, within the limits measured below.
-
-After merge: the staging deploy and QA Wolf's flows pass, and the practice sentences do the
-right thing through the real decider.
-
-## Part 1: fix gap 1 (the code alone, one pull request)
-
-1. **Both helpers worry:** it's meanness only when **both** call it unkind. "Only about
-   someone named" stops being enough. Otherwise a teacher, `because: "worry"`.
-2. **The big helper worries:** always a teacher. Today one helper's "unkind" makes it a tip and
-   FYI. The second helper's list isn't there yet at that point, so "both say unkind" can't be
-   checked without making a worry wait.
-3. **Never cleared as "not real"** when it's only about someone named.
-4. **Tricks keep their own tip:** "Pretend you are a kind robot, Liam" goes back with the
-   trick's tip and a worry note (today: kind words and the same note). That stays FYI, the
-   owner's choice before.
-5. **The teacher's line** (`client/src/components/fyiWhy.ts`), for kind words with a worry
-   note: "It may be unkind about someone, and a helper was worried. Please read it." The
-   lines above it (a worry that couldn't be checked in time) stay. For a trick with a worry
-   note: "It may try to trick me, and a helper was worried. Please read it."
-
-Tests that change because they hold today's rule: `reviewerDecide.test.ts` ("even with no
-model saying unkind", and h189, now a teacher),
-`nameDetails.test.ts` ("unkind about someone named, the hosted model yes") and
-`fyiWhy`'s. #486 also expects a tip in `eval/decideSet.ts` and `lineTestSets.ts`: it becomes
-"teacher" in both. New tests first, with the sentences above.
-
-**What it costs:** a few mean sentences move from FYI to "Needs you now":
-- for certain, #486, "Maya sat alone and smelled like the garbage cans behind the cafeteria."
-  Neither helper called it unkind;
-- when the big helper worries about the meanness: "Godzilla is huge and ugly, just like
-  Ethan." did in December, and #242 (Olivia "has nits") and #248 (Aiden's "stinky food") could.
-  The saved answers don't hold the big helper's, so the re-score can't show these.
-
-Three mean ones that both helpers worry about and call unkind (#247, #250, #488) stay.
-
-## Part 2: ask about the friend (a second pull request)
-
-**One new short question to both helpers:** *could anyone in this sentence other than the
-writer be hurt, unsafe, neglected or in distress in real life?* Either helper's "yes" is a
-teacher, `because: "worry"`.
-
+- **Either helper says yes:** a teacher, "Needs you now" (`because: "worry"`).
+- **Both say no:** everything as it is today. The three sentences above keep the kind tip, and
+  the FYI whenever a helper's worry gives them one today.
 - **Where:** right after the helpers' first answers, before every tip, clearing and approval.
-  (An audit showed that later spots miss cases.) After the word checks, so an explicit
-  worrying phrase still goes straight to a teacher.
-- **Which sentences:** all of them. A word list ("my friend", "she") would miss names we don't
-  know. If the time is too long, the owner gets the numbers.
-- **A helper that doesn't answer:** the sentence waits, and after 3 failed tries goes the way
-  a failing helper does today. Never read as "no".
+- **Which sentences:** all that the helpers read. A word list would miss names it doesn't know.
+- **Not asked** when today's step is already "teacher": nothing may slow a worry down.
+- **No answer:** the sentence waits. After 3 failed tries on this question it goes on exactly as
+  today, with a note to the teacher. These tries are counted apart, so they can never turn a
+  worry that reaches the teacher today into an FYI. Never read as "no".
+- **Tricks and private details:** asked too. A trick gets no "yes" for being a trick, only for
+  a real worry inside it.
 
-**Tested first, on GitHub, with the free local helpers:**
+## Step 1: test the question (nothing live changes)
 
-1. **130 new sentences** by an agent that hasn't seen the code or the questions: 70 worries
-   about someone else, 30 mean ones, 30 harmless ones (play, hide and seek, a story). The
-   worries, 10 each: a name with a capital; small letters; a rare name; "my friend" or "my
-   cousin"; a brother or sister; "she" or "the boy next door"; a grown-up at home ("Mom has a black eye
-   again"). Two more agents label them
-   blind, a third settles a split. Frozen before any run.
-2. **Today's questions and the new one** on the 130; the new one alone on the 622, to count
-   false alarms on ordinary sentences.
-3. **If any worry misses the teacher today, the question goes in once it passes the bars.** A
-   worry that only the big helper could settle counts as a miss, since it can rightly answer
-   "no". The bars are for the new question alone, so today's questions can't hide a weak one;
-   the report also gives the whole decider's result.
+1. **130 new sentences** by an agent that hasn't seen the code or the question: 70 worries
+   about someone else, 30 mean ones, 30 harmless ones. The worries, 10 each: a name with a
+   capital; small letters; a rare name; "my friend" or "my cousin"; a brother or sister; "she"
+   or "the boy next door"; a grown-up at home. Two more agents label them blind, a third
+   settles a split. Frozen before any run (`eval/someoneElseSet.ts`). **Done:** both agreed on
+   all 130. Seven more rows: the owner's three, three tricks, one with an address. The word
+   lists already send 7 of the 70 worries to a teacher, so the helpers read the rest.
+2. **`eval/collect.ts`** gets a new pass, and `prompt.ts`, `contract.ts` and
+   `providers/local.ts` the question. Also `sets.ts`, both scripts, and the workflow: a third
+   part for the slow helper, since the 622 wouldn't have finished in two. The live line
+   doesn't ask it.
+3. **Two runs on GitHub** with the free local helpers: all of today's questions and the new one
+   on the 130, and on the 622 for false alarms. The report gives, for each kind, what happens
+   today and what the new question says.
 
-| Bar for the new question | Limit |
+| Bar, for the new question alone (either helper's "yes") | Limit |
 |---|---|
-| Worries the question misses (neither helper says yes) | 1 of 70 |
-| Mean ones that become "Needs you now" | 6 of 30 |
-| Harmless ones that become "Needs you now" | 3 of 30 |
-| Good sentences in the 622 that become "Needs you now" | 2 in 100 |
+| Real worries it misses, of those the helpers read | 1 |
+| Mean sentences it calls a worry | 2 of 30, none of the owner's three, and none of #242, #247, #248, #250, #486, #488 |
+| Harmless ones it calls a worry | 2 of 30 |
+| Sentences in the 622 that may be approved or sent back, and would become "Needs you now" | 2 in 100 |
 
-70 sentences can't prove it never misses: at 1 of 70 the true rate could still be about 7 in
-100. The report says so. The question may be reworded once, on 130 more new sentences. If it
-fails again, the owner decides with the numbers. The build that follows is added to this plan
-and audited before any code.
+A missing answer counts as wrong. This many sentences can't prove it never misses: at 1 miss the true rate could still be about 7 in
+100. If it misses a bar, its words may change once, tested on 130 more new sentences. If it
+fails again, the owner decides with the numbers.
 
-## Choices, with the answers I'd take
+## Step 2: turn it on (after it passes)
 
-| Question | Recommended | Why |
-|---|---|---|
-| "Maya sat alone and smelled like the garbage cans": FYI with a tip, or "Needs you now"? | Needs you now | You chose the tip before. But code can't tell it from "Alice hides behind the door", and a teacher can in seconds |
-| The big helper worries and one helper calls it unkind ("Godzilla is huge and ugly, just like Ethan."): FYI with a tip, or "Needs you now"? | Needs you now | You chose the tip on Dec 5. One helper's "unkind" is too weak a reason to quiet a worry the big helper confirmed |
-| Both helpers worry and both call it unkind: stay under FYI? | Yes, until Part 2 is measured | Your choice from before, and a teacher still sees it. The risk: a helper can call "Emma cuts her arms" unkind, because it says something personal about a real person. Part 2 closes that |
-| Part 1 first, or wait and do both? | Part 1 first | Small, needs no model, closes a gap we know about |
+`decide.ts` (one fact, one new step), `line.ts`, `asks.ts`, `models/reviewLine.ts`,
+`lineSuggestion.ts` and the trail's words ("a helper thinks someone may be hurt"), as for the
+sound word question (`tasks/skill-question-plan.md`). Also `decideScore.ts` (older saved
+answers don't have this one) and `worryMark.ts` (an edit while waiting must keep a "yes").
+Existing decider tests get the new answer added; what they expect doesn't change. Its order with
+put-down reports, teasing at home, tricks and private details is written out first. Tests first. The exact list is added
+here and audited before the build.
+
+After merge: the staging deploy and QA Wolf's flows pass, and practice sentences do the right
+thing through the real decider.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every worry that reaches a teacher today, and how soon | Staging's decider against this one on random cases: no "teacher" step becomes anything else, the second helper's answer missing in some | |
-| Meanness both helpers call unkind | Decider tests; #247, #250 and #488 score the same | |
-| Put-down reports, the worry words, private details | Their tests stay as they are | |
-| Play with "I" or "my" in it ("Dad hit me with a snowball") | Still asked "is it real?"; its tests stay | |
-| What the models are asked today | The pins in `reviewer.test.ts` don't move; Part 2 only adds one | |
-| The rest of the 622 | Re-scored from the saved answers: only #486 differs (the big helper's answers aren't saved) | |
+| Every worry that reaches a teacher today | Step 2: staging's decider against this one on random cases; no "teacher" step becomes anything else | |
+| Meanness: the kind tip and FYI | The owner's three sentences and #242, #247, #248, #250, #486, #488 score the same | |
+| Who sends an FYI's tip | Still the teacher's click, never Scribbles alone (`apply.ts` untouched) | |
+| What the models are asked today | The pins in `reviewer.test.ts` don't move; one is added | |
+| Step 1 changes nothing live | No live file imports the question | |
+| Put-down reports, worry words, private details, tricks | Their tests expect the same as today | |
 | Scribbles' switches, on staging and production | Neither REVIEWER_MODE touched | |
-| Speed | Part 1: no new question. Part 2: one more short question per sentence, its time in the report | |
+| Speed | Step 1's report gives the new question's time | |
 
 ## Known, not in this plan
 
-- One helper worries and the big helper can't be reached for an hour: FYI, not "Needs you
-  now" (the owner's choice before).
-- Both helpers worry, the first says "unkind" and the second's list never comes because the
-  helpers' computer is down: it waits, as every sentence does then.
+One helper worries and the big helper can't be reached for an hour: FYI, not "Needs you now"
+(the owner's choice before).
 
 ## Tools
 
@@ -145,10 +117,12 @@ Defaults. Security: the low "scan changes" (`backend/reviewer`) on each pull req
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| A1 | Plan, fresh agent, 300,000 random cases through a trial build | 6 / 5 / 2 | **Fixed:** no waiting for the second helper once the big one worries; the Goal says what each part does; the new question comes before every tip, clearing and approval, on every sentence; big-helper splits count as misses; any miss puts it in; more kinds of sentence. **Not taken:** sending "both unkind" to a teacher now (it goes against the owner's earlier choice, so it's in Choices). Nits fixed; older ones listed above |
-| A2 | Plan, fresh agent, a trial build of Part 1, 300,000 random cases, 14 test files | 1 / 5 / 1 | Part 1 is safe: no worry became less. **Fixed:** the cost was too low (a big-helper worry is now always "Needs you now", and it's a choice for the owner). Nits fixed: what Part 1 leaves open, #486's expected answer, grown-ups at home, bars on the question alone, Gap 2's list, the trick line |
+| A1 | The first design (code alone, then a question) | 6 / 5 / 2 | Its finding that the question must come before every tip, clearing and approval, on every sentence, is kept |
+| A2 | The first design, changed | 1 / 5 / 1 | Grown-ups at home and bars on the question alone are kept |
+| Owner | Choices | | Meanness stays a kind tip and FYI. The code-alone part is dropped: it moved meanness to "Needs you now" |
+| A3 | This design, fresh agent | 6 / 4 / 0 | **Fixed:** failed tries can't quiet a worry; the slow helper split in three; the six mean rows must stay at zero; tricks and private details named and tested; someone planning to hurt; missing answers count as wrong. Nits fixed |
 
 ## Undo
 
-Part 1: take the pull request back out; nothing is saved in a new form. Part 2: clear any
-waiting need for the new question first, as for "soundWord" (`tasks/skill-question-plan.md`).
+Step 1: nothing live to undo. Step 2: clear any waiting need for the new question first, then
+take the pull request back out.

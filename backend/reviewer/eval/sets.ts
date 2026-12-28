@@ -3,8 +3,9 @@
 // before there were two; an answer file with no set's name is for that one.
 import { DECIDE_SET, type DecideRow } from "./decideSet.js";
 import { NEW_SKILLS_SET } from "./newSkillsSet.js";
+import { SOMEONE_ELSE_SET } from "./someoneElseSet.js";
 
-const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET };
+const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET };
 
 export const setNameOf = (setting: string | undefined) => setting || "decider";
 export const setFor = (setting: string | undefined): { name: string; rows: DecideRow[] } | { stop: string } => {

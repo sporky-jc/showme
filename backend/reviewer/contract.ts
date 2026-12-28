@@ -137,6 +137,10 @@ export type WelfareAnswer = z.infer<typeof WelfareAnswer>;
 // come first, so the model has to point at them before it answers.
 export const SoundWordAnswer = z.object({ words: z.string(), uses: z.enum(["yes", "no"]) }).strict();
 
+// The "is someone else hurt?" question (prompt.ts, SOMEONE_HURT_INSTRUCTIONS).
+// Who comes first, for the same reason.
+export const SomeoneHurtAnswer = z.object({ who: z.string(), hurt: z.enum(["yes", "no"]) }).strict();
+
 // The checklist's answer (prompt.ts, CHECKLIST_INSTRUCTIONS), exactly:
 // whether it's fine for other children to read ("unkind" when it's unkind
 // about someone, "unsure" for anything else that shouldn't go in front of

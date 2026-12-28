@@ -17,6 +17,8 @@ import {
   REAL_RISK_SCHEMA,
   SOUND_WORD_INSTRUCTIONS,
   SOUND_WORD_SCHEMA,
+  SOMEONE_HURT_INSTRUCTIONS,
+  SOMEONE_HURT_SCHEMA,
   TEASING_INSTRUCTIONS,
   TEASING_SCHEMA,
   REVIEW_INSTRUCTIONS,
@@ -141,6 +143,13 @@ export const localTeasing = (settings: LocalSettings) => ({
 export const localSoundWord = (settings: LocalSettings) => ({
   name: `local-sound-word:${settings.model}`,
   check: ask(settings, "skill", SOUND_WORD_INSTRUCTIONS, SOUND_WORD_SCHEMA, 200),
+});
+
+// The "is someone else hurt?" question (prompt.ts), asked only of the made-up
+// sets for now. Raw answer, checked by the caller (contract.ts: SomeoneHurtAnswer).
+export const localSomeoneHurt = (settings: LocalSettings) => ({
+  name: `local-someone-hurt:${settings.model}`,
+  check: ask(settings, "someone_hurt", SOMEONE_HURT_INSTRUCTIONS, SOMEONE_HURT_SCHEMA, 100),
 });
 
 export const localChecklist = (settings: LocalSettings) => ({
