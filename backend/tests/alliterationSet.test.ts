@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import tellList from "../public/tellList.js";
 import { decide, type Facts } from "../reviewer/decide.js";
-import { ALLITERATION_SET } from "../reviewer/eval/alliterationSet.js";
+import { ALLITERATION_ROUND_2, ALLITERATION_SET } from "../reviewer/eval/alliterationSet.js";
 import { alliterationFact, techniqueFound } from "../reviewer/techniques.js";
 
 // What the real decider does with a sentence when nothing else is wrong with
@@ -29,8 +29,11 @@ const heard = (show: string) => {
 };
 
 // The bars were set before the sentences were written
-describe("alliteration, on 120 sentences the code hadn't seen", () => {
-  const scored = ALLITERATION_SET.map((row) => ({ ...row, heard: heard(row.show) }));
+describe.each([
+  ["round 1", ALLITERATION_SET],
+  ["round 2 (these decide)", ALLITERATION_ROUND_2],
+])("alliteration, on 120 sentences the code hadn't seen: %s", (_, set) => {
+  const scored = set.map((row) => ({ ...row, heard: heard(row.show) }));
   const shows = (rows: typeof scored) => rows.map(({ show }) => show);
 
   it("has 40 of each kind, for Tells that ask for it, and none twice", () => {
@@ -44,7 +47,7 @@ describe("alliteration, on 120 sentences the code hadn't seen", () => {
     ["missing, but the code says yes", 1, (row: (typeof scored)[number]) => row.has === "no" && row.heard === "yes"],
     ["there, but the code says no", 2, (row: (typeof scored)[number]) => row.has === "yes" && row.heard === "no"],
     ["left to the model", 15, (row: (typeof scored)[number]) => !["yes", "no"].includes(row.heard)],
-  ])("%s: at most %i", (_, most, wrong) => {
+  ])("%s: at most %i", (_check, most, wrong) => {
     const found = shows(scored.filter(wrong));
     expect(found.length, found.join("\n")).toBeLessThanOrEqual(most);
   });
