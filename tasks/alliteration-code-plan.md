@@ -109,6 +109,11 @@ and then the labeled set (`7d22cd6`), before the code read any. It stays as a te
 **Audit C then found two mistakes those 120 don't show** (`tasks` audit log, round 3), so
 the one rule change is used, and 120 more new sentences decide.
 
+**Result, round 2, which decides (the changed rule, 120 more new sentences):** missing but
+"yes" 0; there but "no" 0; left to Gemma 2 (one word in many forms). Again the labelers
+agreed on all 120, and the rule (`7d7438a`) and the set (`6035ae2`) were committed before
+the code read any. The first 120, on the changed rule: 0, 0 and 4.
+
 **A wrong "no" can't trap a child:** after two send-backs a person decides
 (`MAX_SEND_BACKS`).
 
