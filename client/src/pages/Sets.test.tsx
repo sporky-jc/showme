@@ -142,6 +142,15 @@ describe("Pick your set", () => {
     expect(screen.queryByText(/You picked/)).not.toBeInTheDocument();
   });
 
+  it("doesn't pull them back from another page when the answer comes late", async () => {
+    let done: (outcome: Outcome) => void = () => {};
+    open({ save: () => new Promise<Outcome>((answer) => (done = answer)) });
+    await press("Start with Leap");
+    await act(async () => void go("/elsewhere"));
+    await act(async () => done({ status: 200, data: { ...ada, startSet: "advanced" } }));
+    expect(screen.queryByText(/You picked/)).not.toBeInTheDocument();
+  });
+
   it("sends one choice, however often it is pressed", async () => {
     let done: (outcome: Outcome) => void = () => {};
     const { choices } = open({ save: () => new Promise<Outcome>((answer) => (done = answer)) });

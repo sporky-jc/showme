@@ -92,6 +92,10 @@ function Today() {
 
   // The first Tell they haven't written for (see tells.ts), or none: all done
   const today = nextTell(userSentences, tellSentences, user.startSet);
+  // (A list saved before there were sets has none)
+  const hasSets = tellSentences.some((tell) => tell.level);
+  // null: the server says nobody has picked. Missing: a server from before sets.
+  const unplaced = hasSets && !user.isAdmin && user.startSet === null && userSentences.length === 0;
   // What the next Tell asks for beyond the senses, as a badge (see tells.ts)
   const ask = askOf(today?.technique);
   const approved = userSentences.filter((sentence) => sentence.approved);
@@ -140,6 +144,25 @@ function Today() {
         <p className="paper-today__picked" ref={pickedLine} tabIndex={-1}>
           You picked {SETS[picked].name}. Here is your next Tell.
         </p>
+      )}
+
+      {/* Someone new, who hasn't picked a set or written yet. Only offered:
+          their first Tell stays right under it, and writing it means Starter. */}
+      {unplaced && (
+        <section className="paper-card paper-today__quiz" aria-labelledby="today-quiz">
+          <div>
+            <h2 id="today-quiz">Find your starting place</h2>
+            <p>Answer a few quick questions, and Scribbles will find sentences that fit you.</p>
+          </div>
+          <div className="paper-today__quiz-ways">
+            <Link to="/Quiz" className="paper-btn paper-btn--action">
+              Take the quiz
+            </Link>
+            <Link to="/Sets" className="paper-btn">
+              Pick for myself
+            </Link>
+          </div>
+        </section>
       )}
 
       {/* The card, and Scribbles: beside it on a wide screen, under it on a phone */}
@@ -279,7 +302,7 @@ function Today() {
         </section>
       )}
 
-      {tellSentences.some((tell) => tell.level) && (
+      {hasSets && !unplaced && (
         <section className="paper-card paper-today__films" aria-labelledby="today-sets">
           <div>
             <h2 id="today-sets">Sets</h2>

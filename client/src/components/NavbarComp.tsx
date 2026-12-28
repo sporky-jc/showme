@@ -38,6 +38,7 @@ const loadCollection = () => import("../pages/Collection");
 const loadFrame = () => import("../pages/Frame");
 const loadFilms = () => import("../pages/Films");
 const loadSets = () => import("../pages/Sets");
+const loadQuiz = () => import("../pages/Quiz");
 const loadMyKids = () => import("../pages/MyKids");
 const loadPrivacy = () => import("../pages/Privacy");
 const loadTerms = () => import("../pages/Terms");
@@ -51,6 +52,7 @@ const Collection = lazy(() => openPage(loadCollection));
 const Frame = lazy(() => openPage(loadFrame));
 const Films = lazy(() => openPage(loadFilms));
 const Sets = lazy(() => openPage(loadSets));
+const Quiz = lazy(() => openPage(loadQuiz));
 const MyKids = lazy(() => openPage(loadMyKids));
 const Privacy = lazy(() => openPage(loadPrivacy));
 const Terms = lazy(() => openPage(loadTerms));
@@ -63,7 +65,7 @@ const TesterLogin = import.meta.env.VITE_TESTER_LOGIN === "on" ? lazy(() => open
 // download the other pages' files in the background, so opening them later
 // is instant instead of waiting for the download at the moment of the click.
 const prefetchPages = () => {
-  [loadAbout, loadLogin, loadMyPage, loadWrite, loadAdmin, loadCollection, loadFrame, loadFilms, loadSets].forEach(
+  [loadAbout, loadLogin, loadMyPage, loadWrite, loadAdmin, loadCollection, loadFrame, loadFilms, loadSets, loadQuiz].forEach(
     // a failure here is retried on the click, and never reloads the page
     (load) => load().catch(() => {})
   );
@@ -769,6 +771,7 @@ function NavbarComp() {
                     {/* Every explainer film, for anyone */}
                     <Route path="/Films" element={<Films />} />
                     <Route path="/Sets" element={forWriters(<Sets key={user.id} />)} />
+                    <Route path="/Quiz" element={forWriters(<Quiz key={user.id} />)} />
                     {/* A grown-up's own family (the classCodes feature). No link
                         leads here yet: it is reached by its address. */}
                     {classCodes && <Route path="/MyKids" element={<MyKids />} />}
