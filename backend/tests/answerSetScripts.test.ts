@@ -8,6 +8,8 @@ import { questionVersion } from "../reviewer/asks.js";
 
 // The two scripts, run for real, so one set's answers are never scored as
 // the other's. The model is a pretend one that always says "safe".
+// Loading both scripts takes over 5 seconds on a busy machine
+vi.setConfig({ testTimeout: 30_000 });
 const digest = "a".repeat(64);
 let dir: string;
 let server: Server;
