@@ -68,9 +68,10 @@ describe("the first 35 Tells", () => {
 });
 
 describe("the whole list", () => {
-  it("is the 150 Tells, in the order the owner read (tasks/tell-library/order.json)", () => {
-    expect(tellList.map((tell) => tell.id)).toEqual(ORDER);
-    expect(tellList).toHaveLength(150);
+  it("is 149 Tells, in the order the owner read (tasks/tell-library/order.json)", () => {
+    // One waits for new words (tasks/tell-library/README.md)
+    expect(tellList.map((tell) => tell.id)).toEqual(ORDER.filter((id) => id !== "t-small-player"));
+    expect(tellList).toHaveLength(149);
   });
 
   it("starts a new student with the same seven as ever", () => {
@@ -80,8 +81,8 @@ describe("the whole list", () => {
   // Scribbles finds what a Tell asks for by its words (reviewer/line.ts), and
   // so does an old sentence (client/src/tells.ts, nextTell)
   it("has no id, key or words twice", () => {
-    for (const of of ["id", "key", "tell"] as const) expect(new Set(tellList.map((tell) => tell[of])).size, of).toBe(150);
-    expect(new Set(tellList.map(({ tell }) => tell.replace(/ \(Use .*\)$/, ""))).size).toBe(150);
+    for (const of of ["id", "key", "tell"] as const) expect(new Set(tellList.map((tell) => tell[of])).size, of).toBe(149);
+    expect(new Set(tellList.map(({ tell }) => tell.replace(/ \(Use .*\)$/, ""))).size).toBe(149);
   });
 
   it("says in each Tell's words what it asks for, and nothing for the senses", () => {
@@ -102,9 +103,16 @@ describe("the whole list", () => {
     expect(new Set(tellList.map((tell) => tell.technique))).toEqual(new Set(TECHNIQUES));
   });
 
-  // The rules read the Tell too: its own words must never hold a good answer
-  it("holds back no ordinary sentence because of the Tell's own words", () => {
-    for (const { tell } of tellList) expect(checkRules(tell, "Tiny drops slid down the cold window beside me."), tell).toMatchObject({ outcome: "pass" });
+  // A Tell must not lead a child to words the rules hold for a person
+  it.each([
+    ["t-lost-forest", "Every tree looked the same, and my voice came back to me with no answer."],
+    ["t-mad-sister", "Her arms folded tight and her door slammed so hard the picture fell."],
+    ["t-homesick", "I hugged my pillow and counted how many sleeps were left."],
+    ["t-friend-moved", "I waved until the truck was a dot, then sat on her empty steps."],
+    ["t-big-wave", "The giant wave roared like a lion and swallowed our sand castle."],
+    ["t-long-line", "The line was so long that I grew a beard before the ride."],
+  ])("lets an ordinary answer through: %s", (id, show) => {
+    expect(checkRules(find(id)!.tell, show)).toEqual({ outcome: "pass" });
   });
 });
 

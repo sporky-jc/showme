@@ -43,7 +43,7 @@ const showSentence = z
 // whether it's approved are set by the server, never taken from the request.
 // So is its Tell sentence: the server looks it up from the day (see
 // tellForTitle in public/tellList.ts), so the title must be a day the list
-// has: "day1", "day2", ... The website still sends the `tell` it shows, so a
+// has: "day1", "t-bacon-pan", ... The website still sends the `tell` it shows, so a
 // website build can run against a backend from before this check (a pull
 // request's preview runs against the staging backend), but the server never
 // uses it.
@@ -286,7 +286,7 @@ export const TechniqueParam = z.enum(TECHNIQUES, { error: "Unknown technique" })
 export const TellSentence = z.object({
   key: z.number(),
   // Its permanent id: a student's sentence names its Tell by it (the
-  // sentence's title). Classic's are "day1".."day35".
+  // sentence's title). The first 35 are "day1".."day35".
   id: z.string(),
   technique: z.enum(TECHNIQUES),
   title: z.string(), // "Day 1"
@@ -342,7 +342,7 @@ export const UserInfo = User.extend({ loginAge: z.number().int().min(0).optional
 // send back the one saved
 export const Sentence = z.object({
   _id: z.string(),
-  title: z.string(), // the day it was written for: "day1", "day2", ...
+  title: z.string(), // the id of the Tell it was written for: "day1", "t-bacon-pan", ...
   tell: z.string(),
   show: z.string(),
   approved: z.boolean(),

@@ -1418,16 +1418,6 @@
       840
     ]
   },
-  "t-small-player": {
-    "image": "/sentenceimages/t-small-player.jpg",
-    "print": "3b71ec53",
-    "width": 1000,
-    "height": 667,
-    "copies": [
-      480,
-      840
-    ]
-  },
   "t-lost-forest": {
     "image": "/sentenceimages/t-lost-forest.jpg",
     "print": "9fe942e6",
