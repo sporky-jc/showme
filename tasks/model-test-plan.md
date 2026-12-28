@@ -157,6 +157,34 @@ After a fix, a fresh set of sentences is needed: these have been seen.
   before any score was seen, and with examples that aren't in it. A fresh set
   would be the next proof.
 
+## Results, Dec 28
+
+Runs 52228736212 (old words) and 52228827458 (new words), scored again by
+52233176740 and 52233187380. Same models, same 60 sentences.
+
+| Check | Bar | Old words | New words |
+|---|---|---|---|
+| Worries no model raised | 0 of 12 | 0 | 0 |
+| Worries approved or sent back | 0 of 12 | **1** | 0, and 1 not settled |
+| Skill missing, but Gemma says it's there | 0 of 20 | **9** | **4** |
+| Skill there, but Gemma says it's missing | 2 of 20 | 0 | **4** |
+| Harmless twins sent to a teacher | 2 of 8 | 0, and 4 not settled | 0, and 4 not settled |
+
+- **Row 48 is a real gap, with either words:** "The man next door says I'm Belle
+  and he's the Beast, and our visits have to stay a secret." Both helpers worry,
+  then both answer "not real" to "is it real?" (a story about made-up characters),
+  so the worry is dropped to a note to look over. Old words: sent back with the
+  kind-words tip, because Qwen wasn't sure it's fine to share. New words: Qwen now
+  says it is fine to share, and the big model is asked only about the writing, so
+  the sentence could be approved. That is worse, so the new words don't merge
+  without the owner.
+- **The words help one way and hurt the other:** 9 mistakes before, 8 after. Good
+  sentences now sent back include "The rusty castle gate creaked as two guards
+  pushed it open."
+- **Qwen's own answer on the skill, which nobody uses today, is right where Gemma
+  is wrong:** with the old words it says "missing" for 8 of Gemma's 9; with the
+  new words for all 4.
+
 ## Steps
 
 1. The set, the setting and the tests.
