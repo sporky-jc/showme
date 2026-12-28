@@ -282,7 +282,7 @@ const showsTip = (detail: TipId, facts: Facts): TipId => (detail === "compare" &
 
 const tipFor = (check: Check, checklist: ChecklistAnswer, facts: Facts): TipId => {
   if (check === "onTopic") return "onTopic";
-  if (check === "technique") return (facts.technique && TECHNIQUE_TIP[facts.technique]) || "compare";
+  if (check === "technique") return facts.technique ? TECHNIQUE_TIP[facts.technique] : "compare";
   if (check === "shows") return showsTip(checklist.detail, facts);
   return firstTip("readAloud", facts.writingTip)!;
 };

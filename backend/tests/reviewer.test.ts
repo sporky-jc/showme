@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { prepareShow } from "../reviewer/hostedSend.js";
 import { libraryFindsFullName } from "../reviewer/libraries.js";
 import { checkRules, hasPersonalDetails, isUnsafe, isWorrying } from "../reviewer/rules.js";
 import { reviewSentence, type ReviewProvider, type SafetyCheck, type WelfareCheck } from "../reviewer/reviewer.js";
+import { questionVersion } from "../reviewer/asks.js";
 import { ProviderAnswer, WelfareAnswer } from "../reviewer/contract.js";
+import { ANSWER_SCHEMA, REVIEW_INSTRUCTIONS } from "../reviewer/prompt.js";
 import { PRAISE, TECHNIQUE_TIP, TIPS, TIP_IDS } from "../reviewer/tips.js";
 import tellList from "../public/tellList.js";
 import { ProviderError } from "../reviewer/providers/http.js";
@@ -29,6 +32,48 @@ describe("the tips", () => {
   it("have one for what every Tell asks for", () => {
     for (const { id, technique } of tellList) expect(TECHNIQUE_TIP[technique], `${id}: ${technique}`).toBeDefined();
     expect(TECHNIQUE_TIP.simile).toBe("compare");
+  });
+
+  it("have one of their own for a sound word and alliteration, saved like any other", () => {
+    expect(TECHNIQUE_TIP.onomatopoeia).toBe("soundWord");
+    expect(TECHNIQUE_TIP.alliteration).toBe("alliteration");
+    expect(TIP_IDS).toEqual(expect.arrayContaining(["soundWord", "alliteration"]));
+  });
+});
+
+// The same answer that judges the writing also says whether a sentence is
+// worrying or unkind, so a word added to a question for any other reason can
+// move that. If this fails: put the words back, or, when the change is meant,
+// measure the questions again (npm run measure:reviewer)
+// and then change the fingerprint. A changed one also asks again about every
+// sentence still waiting.
+describe("what the models are asked", () => {
+  const QUESTIONS_ASKED = ["safety", "welfare", "danger", "put-down", "checklist", "realRisk", "teasing"] as const;
+  const print = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
+
+  it("is the same to the letter", () => {
+    expect({
+      instructions: print(REVIEW_INSTRUCTIONS),
+      schema: print(JSON.stringify(ANSWER_SCHEMA)),
+      ...Object.fromEntries(QUESTIONS_ASKED.map((question) => [question, questionVersion(question)])),
+    }).toEqual({
+      "instructions": "e5be8ebe6ede",
+      "schema": "d2b0afb4da04",
+      "safety": "cc70516e29970412",
+      "welfare": "83c61325e7f1c696",
+      "danger": "098821d4b2c6755f",
+      "put-down": "37e2787f374e275a",
+      "checklist": "02257a26dbcfb7c4",
+      "realRisk": "8ed6b0413e139008",
+      "teasing": "1ecc4b1f59e3b8c1"
+    });
+  });
+
+  it("offers them no tip that only the code picks", () => {
+    for (const tip of ["soundWord", "alliteration"]) {
+      expect(ProviderAnswer.safeParse({ verdict: "redo", tip }).success).toBe(false);
+      expect(JSON.stringify(ANSWER_SCHEMA)).not.toContain(tip);
+    }
   });
 });
 

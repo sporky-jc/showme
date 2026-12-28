@@ -4,7 +4,7 @@
 // thrown away if it is anything else (extra fields, free text, an unknown
 // tip): nothing a model writes is ever shown, stored as text or run.
 import { z } from "zod";
-import { DETAIL_TIPS, PRAISE, TIP_IDS } from "./tips.js";
+import { DETAIL_TIPS, MODEL_TIP_IDS, PRAISE, type TipId } from "./tips.js";
 import type { MechanicsIssue } from "./mechanics.js";
 
 // Longer than any Show sentence. The rule checks hold anything longer (see
@@ -100,7 +100,7 @@ export type AttemptOutcome = (typeof ATTEMPT_OUTCOMES)[number];
 export const ProviderAnswer = z
   .object({
     verdict: z.enum(VERDICTS),
-    tip: z.enum(TIP_IDS),
+    tip: z.enum(MODEL_TIP_IDS),
   })
   .strict()
   // Praise only goes with approve, and approve only with praise; "unsure"
@@ -157,7 +157,7 @@ export type ChecklistAnswer = z.infer<typeof ChecklistAnswer>;
 export interface Suggestion {
   verdict: Verdict;
   // The tip a student would see (null for unsure)
-  tip: (typeof TIP_IDS)[number] | null;
+  tip: TipId | null;
   reasons: Reason[];
   // Which layer decided: "rules", a provider's name, or "none"
   decidedBy: string;

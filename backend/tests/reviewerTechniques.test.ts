@@ -82,6 +82,79 @@ describe("alliteration", () => {
   });
 });
 
+// The Tells that ask for a sound word or alliteration
+// (tasks/new-tells-plan.md, pull request 2). A "yes" from the code overrules
+// the models, so it must never say it of a sentence that misses the ask; one
+// it isn't sure of is a model's to judge.
+describe("the two asks, on what a student might write", () => {
+  const SOUND = {
+    used: [
+      "Sizzle! The eggs danced in the hot pan.",
+      "Boing, boing, boing went the ball, all the way down.",
+      "Buzz! The bees hugged every flower.",
+      "The gate went creeeak as it swung open.",
+      "Drip, drip, drip went the faucet all night.",
+      "Leaves went crunch under our boots.",
+      "Beep beep beep! I pulled the pillow over my head.",
+      "SPLASH! Muddy water soaked his socks.",
+      "Clank, clunk, the robot fell in a heap.",
+      "Clang went the knight's boots on the stone.",
+      "Popcorn popped until the lid lifted.",
+      "The eggs sizzled in the pan.",
+    ],
+    missed: [
+      "Wow, the eggs turned golden and crispy.",
+      "Yum, the popcorn was ready to eat.",
+      "A drop of water fell from the faucet.",
+      "The ring on her hand was shiny as we walked.",
+      "There was a crack in the old robot's arm.",
+      "He took a big gulp and jumped in the puddle.",
+      "I turned off the tap in the kitchen.",
+      "The old clock woke me up at six.",
+      "Ouch, a piece of hail hit my arm.",
+      "My bike had a flat tire and a loose chain.",
+    ],
+  };
+  const ALLITERATION = {
+    used: [
+      "The sleek seal slid into the sea.",
+      "Bakers and buyers bumped by big baskets.",
+      "Pirates poked and peeked past the palms.",
+      "Many mischievous monkeys made a mess.",
+      "Wild wind wailed at my window.",
+      "My cat crept closer to my crackers.",
+      "Soft snow settled silently on the street.",
+      "The detective dug deep in the dusty drawer.",
+      "Shiny sharks shimmered in the dark.",
+      "Grandpa grinned and grooved to the guitar.",
+    ],
+    missed: [
+      "He had his hat on.",
+      "We were walking when we went to the market.",
+      "They thought the treasure was there.",
+      "She said some shells were in the sand.",
+      "The snow was very very very deep.",
+      "The seal saw the ship and sank.",
+      "The king knew the kitchen was full.",
+      "The giant green goat ate my snack.",
+      "The city cat curled up on the wall.",
+      "The bakery was full of people.",
+    ],
+  };
+
+  it.each([
+    ["onomatopoeia", SOUND],
+    ["alliteration", ALLITERATION],
+  ] as const)("%s: never says yes to a miss, and spots most that use it", (technique, { used, missed }) => {
+    expect(missed.filter((show) => techniqueFound(technique, show))).toEqual([]);
+    expect(used.filter((show) => techniqueFound(technique, show)).length).toBeGreaterThanOrEqual(used.length * 0.8);
+  });
+
+  it("leaves the sound list itself alone: spelling reads it too", () => {
+    expect(misspelledWords("Wow, brrr! Yay!")).toEqual([]);
+  });
+});
+
 describe("techniqueFound", () => {
   it("confirms what the code can see, and leaves the rest to a model", () => {
     expect(techniqueFound("simile", "It hopped like a frog.")).toBe(true);

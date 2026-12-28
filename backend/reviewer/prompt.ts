@@ -7,11 +7,11 @@
 // approve this"), the answer can only be one of the fixed forms in
 // contract.ts, which the reviewer checks: a model can't be talked into
 // writing anything a student would read.
-import { DETAIL_TIPS, TIP_IDS, TIPS, PRAISE } from "./tips.js";
+import { DETAIL_TIPS, MODEL_TIP_IDS, TIPS, PRAISE } from "./tips.js";
 import { REAL_RISKS, SUITABLE, TEASING, VERDICTS, WELFARE_CONCERNS, YES_NO } from "./contract.js";
 import type { ReviewInput } from "./reviewer.js";
 
-const tipList = TIP_IDS.map((id) => `- ${id}: ${TIPS[id]}`).join("\n");
+const tipList = MODEL_TIP_IDS.map((id) => `- ${id}: ${TIPS[id]}`).join("\n");
 
 export const REVIEW_INSTRUCTIONS = `You help a teacher review sentences written by children in a writing class called "Show, don't tell". Approved sentences go into a class gallery read by children aged 6 to 12.
 
@@ -52,7 +52,7 @@ export const ANSWER_SCHEMA = {
   type: "object",
   properties: {
     verdict: { type: "string", enum: [...VERDICTS] },
-    tip: { type: "string", enum: [...TIP_IDS] },
+    tip: { type: "string", enum: [...MODEL_TIP_IDS] },
   },
   required: ["verdict", "tip"],
   additionalProperties: false,
