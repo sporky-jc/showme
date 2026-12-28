@@ -152,7 +152,7 @@ describe("the skill, asked on its own", () => {
     expect(passes(["timeout", ...right.slice(1)], right)).toEqual([false, true, false]);
     // The sentences seen before are counted apart
     expect(skillBars(set, files(right, right), SKILL_PARTS[2]).judges.map((j) => j.unanswered)).toEqual([2, 2, 2]);
-    expect(formatNewSkillsReport(set, files([], []))).toContain("Not asked in these answers.");
+    expect(formatNewSkillsReport(set, files([], []))).toContain("Not asked in these answers");
     expect(formatNewSkillsReport(set, files(right, right))).toContain("| ✅ | Both agreeing | 0: - | 0: - | 0 |");
   });
 });

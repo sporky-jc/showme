@@ -124,21 +124,28 @@ sent to one, as before.
 
 | Must not change | How it's checked | OK? |
 |---|---|---|
-| Every worry and every "fine to share" result | The question is asked after them; decider tests; the 12 worries and 8 twins score the same | |
-| Every other question's words | `reviewer.test.ts` pins stay as they are; one new pin | |
-| Every other skill, and Tells with none | Decider tests; the Dec 25 test gives the same numbers | |
-| A missing answer is never read as "yes" or "no" | Decider tests, and a live-path test in `reviewLineKeeper.test.ts` | |
-| Sentences already waiting or settled | A waiting one gets the new question at its next turn; a settled one isn't reopened | |
-| Old answer files | The Dec 25 ones score as before; the old new-skills ones say the question wasn't asked | |
-| Scribbles stays as it is on staging and production | Neither REVIEWER_MODE touched | |
-| Cost | The free local models; the big model only on a split; no key, no paid model | |
+| Every worry and every "fine to share" result | Decider tests; Audit C ran 400,000 made-up cases through staging's decider and this one: the same step for the same skill answer; the 12 worries and 8 twins score the same | Yes |
+| A report of a put-down | Never asked the new question; a decider test | Yes |
+| Every other question's words | `reviewer.test.ts` pins are as they were; one new pin | Yes |
+| Every other skill, and Tells with none | Decider tests; the Dec 25 test gives the same numbers (it has no sound-word Tell, so it says nothing about the new question) | Tests yes; Dec 25 in the pull request |
+| A missing answer is never read as "yes" or "no" | Decider tests, and a live-path test in `reviewLineKeeper.test.ts` | Yes |
+| Sentences already waiting or settled | A waiting one gets the new question at its next turn; a settled one isn't reopened | Yes |
+| Old answer files | The Dec 25 ones score as before; the old new-skills ones say the question wasn't asked | Yes |
+| Scribbles stays as it is on staging and production | Neither REVIEWER_MODE touched | Yes |
+| Cost | The free local model, one more question on these Tells; nothing new for the big model, no key, no paid model | Yes |
 
 ## Audit log
 
 | Audit | Who | Important / nits / older | What happened |
 |---|---|---|---|
 | A, the plan | Fresh agent | 5 / 5 / 0 | **Fixed in the plan:** where it is asked, how a tie settles, a version for each wording, rows added at the end, the trail's reason. Then made smaller: measured first, and wired only if it passes. |
+| C1, the change | Fresh agent | 0 / 7 / 1 | **Fixed:** put-down reports keep their old path; the undo steps below; a comment; the model-change checklist; the report's words; this table. **Left:** an answer that says "none" but "yes" counts as yes (the test's files don't keep the words, so refusing it can't be measured on them), and a sentence sent back for its topic can still show the checklist's "technique missing" in the teacher's trail. **Older:** the second helper's "technique missing" can show on an approved sentence. |
 
 ## Undo
 
-Take the pull request back out. Saved answers to it are then ignored; a waiting sentence is asked the old way at its next turn.
+Take the pull request back out. Saved answers to it are then ignored, and a waiting
+sentence is asked the old way at its next turn. But the old code doesn't know the new
+question's name: until the line keeper's next run (every 5 minutes), a sentence still
+waiting for it makes the first helper's hand-out fail, for every sentence. So take it out
+when no sentence waits for "soundWord", or clear those needs first. Nothing is lost:
+those sentences wait, and a teacher can still read them.

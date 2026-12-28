@@ -87,7 +87,7 @@ export const skillBars = (set: DecideRow[], files: AnswerFile[], part: (typeof S
 };
 
 const skillLines = (set: DecideRow[], files: AnswerFile[]) => {
-  if (!files.some((f) => f.answers.some((a) => a.skill !== undefined))) return ["### The skill, asked on its own", "", "Not asked in these answers.", ""];
+  if (!files.some((f) => f.answers.some((a) => a.skill !== undefined))) return ["### The skill, asked on its own", "", "Not asked in these answers, so every sentence that needs it counts as not answered above.", ""];
   const list = (rows: { row: number }[]) => rows.map(({ row }) => `#${row}`).join(", ") || "-";
   return SKILL_PARTS.filter(({ kind }) => set.some((row) => row.kind.startsWith(kind))).flatMap((part) => {
     const { judges, split } = skillBars(set, files, part);

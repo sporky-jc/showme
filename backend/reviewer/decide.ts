@@ -282,8 +282,11 @@ const passes = (check: Check, answer: ChecklistAnswer, facts: Facts) => {
   return answer[check] === "yes";
 };
 
-// The Tell asks for a sound word, and the code didn't find one
-const asksSoundWord = (facts: Facts) => facts.technique === "onomatopoeia" && !facts.techniqueFound;
+// The Tell asks for a sound word, and the code didn't find one. (Not for a
+// child's report of a put-down: that one's path stays as it was, so nothing
+// new can come between it and its card for the teacher.)
+const asksSoundWord = (facts: Facts) =>
+  facts.technique === "onomatopoeia" && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report");
 
 // A model's tip for a sentence that doesn't show. "Compare" is for a Tell
 // that asks for a simile; on any other Tell, a sentence that only tells

@@ -1020,6 +1020,14 @@ describe("a Tell that asks for a sound word (tasks/skill-question-plan.md)", () 
     expect(decide(sound({ soundWord: "yes", second: saying({ suitable: "unkind" }) }))).toMatchObject({ step: "send-back", tip: "kindWords" });
   });
 
+  it("leaves a report of a put-down as it was: never asked, and still the teacher's card", () => {
+    const report = { rules: hold("put-down-report"), checklist: GOOD };
+    for (const soundWord of [undefined, "yes", "no"] as const) {
+      expect(decide(sound({ ...report, soundWord }))).toEqual({ step: "teacher", because: "put-down-report" });
+      expect(decide(sound({ ...report, soundWord, checklist: saying({ technique: "no" }) }))).toEqual({ ...missing, teacher: "review" });
+    }
+  });
+
   it("needs the second model's no too, once the child has been sent back for it often", () => {
     const often = { soundWord: "no", sentBackFor: { technique: RECHECK_AFTER } } as const;
     expect(decide(sound({ ...often, second: undefined }))).toEqual({ step: "ask-second" });

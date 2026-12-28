@@ -64,7 +64,10 @@ account gets 10,000 free a day, reset at midnight UTC.
 7. **Score the decider** (`score-decider.yml`, live, not
    `answers_from_run`). Free, takes hours. Pass: Checkpoint A
    (`decideScore.ts:222-233`): every reader answered, no wrong approvals, no
-   missed worries, at most 1 in 8 sent to the hosted model.
+   missed worries, at most 1 in 8 sent to the hosted model. Then again with
+   `set` on `new-skills`, the only set with Tells that ask for a sound word.
+   Pass: "sound words, round 2", the first model alone, has a tick, and no
+   worry is missed.
 8. **Measure the tagger** (`measure-tagger.yml`). About 6,900 Neurons on
    sense. Pass: both sets "ready". It runs every Sunday anyway.
 

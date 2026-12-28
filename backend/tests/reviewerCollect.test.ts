@@ -83,7 +83,7 @@ describe("collectAnswers", () => {
       },
     });
     expect(asked).toEqual([plain, `${plain} Again.`]);
-    // An answer that doesn't point at its words is never read as a yes
+    // An answer that leaves out its words is never read as a yes
     expect(collected.map((c) => c.skill)).toEqual(["no", "invalid", undefined, undefined, undefined]);
   });
 
