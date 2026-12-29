@@ -101,8 +101,7 @@ Shown to the owner with the failed bar, who said (Dec 29): **"Build it if 622 pa
 renamed `decideToday`; the new `decide` calls it and changes only what isn't urgent:
 
 1. **Today's step is returned as it is** when it's:
-   - a teacher step, except a put-down report's card and "writing not checked" (neither is
-     "Needs you now");
+   - a teacher step, except a put-down report's card and "writing not checked";
    - `ask-local`, `ask-real-risk`, or `ask-hosted` about a worry: today's worry questions
      always go first, so none waits longer than now;
    - a sentence far too long, which no helper reads.
@@ -114,19 +113,28 @@ renamed `decideToday`; the new `decide` calls it and changes only what isn't urg
    "yes", today's step goes on, with a "review" note if no teacher would be told. A helper that
    already failed 3 times on the other questions isn't asked either.
 
+4. **An FYI never waits long:** when today's step already tells a teacher (an FYI or a card), it
+   goes on as today an hour after the question was first asked (`hurtAskedAt` on the line,
+   `WORRY_WAIT_MS`), even if the helpers' computer is down.
+
 `Facts.someoneHurt` is an object when the caller asks the question (`line.ts` always does) and
-left out when it doesn't (older saved answers, the other checks): then nothing changes. So
+left out when it doesn't (`factsFor`'s return type makes it a must there) (older saved answers, the other checks): then nothing changes. So
 today's tests and scores hold as they are.
 
 **Failed tries counted apart:** a new `hurtTries: { first, second }` on the review line
 (`models/reviewLine.ts`). `recordFailure` adds to it, and not to `failedTries`, while the line's
 only open question to that reader is `someoneHurt`. Set back to 0 where `failedTries` is.
+`hosted.ts` must load both new fields, or a writing tie would stall.
+
+**The card says who** (`NoteBody.tsx`): for this worry, someone in the sentence may need help, not
+the writer. **After failed tries** the FYI says "My helpers couldn't check if someone else is
+hurt." (`fyiWhy.ts`), and never replaces a note that's already there.
 
 **Files:** `decide.ts`; `line.ts` (the fact, the step's needs, the question's version);
-`asks.ts`; `models/reviewLine.ts`; `contract.ts` and `lineSuggestion.ts` (the trail: "worried" or
+`asks.ts`; `hosted.ts`; `models/reviewLine.ts`; `contract.ts` and `lineSuggestion.ts` (the trail: "worried" or
 "not worried", so an edit while it waits keeps the worry mark: `worryMark.ts`);
-`SuggestionTrail.tsx` ("Is someone else hurt?"); `eval/decideScore.ts` (reads the answers when a
-file has them); `docs/model-change-checklist.md`. The worker needs no release: the server sends
+`SuggestionTrail.tsx` ("Is someone else hurt?"); `eval/decideScore.ts` (the fact is set
+when a reader's file has the question at all, so a failed answer isn't read as "not asked"); `docs/model-change-checklist.md`. The worker needs no release: the server sends
 it each question.
 
 **Tests first:** the decider (each rule above, the owner's three sentences, put-down card, tricks,
@@ -166,8 +174,9 @@ Defaults. Security: the low "scan changes" (`backend/reviewer`) on each pull req
 | A2 | The first design, changed | 1 / 5 / 1 | Grown-ups at home and bars on the question alone are kept |
 | Owner | Choices | | Meanness stays a kind tip and FYI. The code-alone part is dropped: it moved meanness to "Needs you now" |
 | A3 | This design, fresh agent | 6 / 4 / 0 | **Fixed:** failed tries can't quiet a worry; the slow helper split in three; the six mean rows must stay at zero; tricks and private details named and tested; someone planning to hurt; missing answers count as wrong. Nits fixed |
+| A4 | Step 2, fresh agent, 1.5 million random cases | 3 / 5 / 1 | No worry was lost. **Fixed:** an FYI waits an hour at most; `hosted.ts` loads the new fields; the card names the right child. Nits fixed. Older, left: a failing helper after a confirmed worry shows in "Your call" |
 
 ## Undo
 
-Step 1: nothing live to undo. Step 2: clear any waiting need for the new question first, then
-take the pull request back out.
+Step 1: nothing live to undo. Step 2: take the pull request back out first, then
+clear any waiting need for the new question (the other way round, the line puts them back).
