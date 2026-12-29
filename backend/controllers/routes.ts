@@ -283,6 +283,7 @@ export const setSentenceLook = async (req: Request, res: Response) => {
 // PUT /Login/refreshers/:technique: the signed-in student has seen this
 // refresher, so it won't open by itself again. Repeating it changes nothing.
 // Answers with the student, as GET /Login does.
+// (Not from another student's page: middlewares/pageOf.ts)
 export const markRefresherSeen = async (req: Request, res: Response) => {
   // Only a known technique goes into the profile (see the contract)
   const technique = TechniqueParam.safeParse(req.params.technique);

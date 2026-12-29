@@ -99,14 +99,17 @@ export const chooseSet =
 
 // The student has seen a refresher: noted on screen at once, then on the
 // server (their profile, so it holds on any device). If the server can't be
-// told, it may open by itself once more next time; nothing else is lost.
+// told, it may open by itself once more next time; nothing else is lost. The
+// same if it refuses, because someone else has signed in in another tab: the
+// student asked for nothing here, so the page says nothing (their next save
+// or list asks who is there).
 export const markRefresherSeen =
   (technique: Technique): AppThunk =>
   async (dispatch, getState) => {
     const { id } = getState().user;
     dispatch({ type: "SAW_REFRESHER", payload: technique });
     try {
-      const { data } = await api.markRefresherSeen(technique);
+      const { data } = await api.markRefresherSeen(id ?? "", technique);
       // They logged out meanwhile: the answer mustn't bring them back
       if (getState().user.id !== id) return;
       // The student as the server has them now (an older server may answer

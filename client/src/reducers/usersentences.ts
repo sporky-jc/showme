@@ -18,7 +18,7 @@ const usersentences = (
       return [...usersentences, action.payload];
     case "EDIT":
       return usersentences.map((sentence) => {
-        if (sentence.title === action.payload.title) {
+        if (sentence._id === action.payload._id) {
           return action.payload;
         }
         return sentence;

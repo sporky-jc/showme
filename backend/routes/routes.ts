@@ -141,7 +141,7 @@ router.put("/MyPage/:id/look", lookRateLimit, auth, setSentenceLook);
 // Route for getting user info
 router.get("/Login", signedInRateLimit, auth, getUserInfo);
 // The student has seen a refresher, so it won't open by itself again
-router.put("/Login/refreshers/:technique", refresherRateLimit, auth, markRefresherSeen);
+router.put("/Login/refreshers/:technique", refresherRateLimit, auth, pageOf, markRefresherSeen);
 // The student picks the set of Tells they start at
 router.put("/Login/set", jsonOnly, setRateLimit, auth, writer, chooseSet);
 

@@ -3,9 +3,11 @@ import { configureStore } from "@reduxjs/toolkit";
 import type { AxiosResponse } from "axios";
 import reducers from "../reducers";
 import { API } from "../api";
+import { setupInterceptors } from "../api/interceptors";
 import { forgetLetIn } from "../gate";
 import type { UserState } from "../reducers/user";
 import type { AppThunk } from "../reducers/types";
+import { fakeNetwork } from "../test/testUtils";
 import { checkSession, fetchUser, logoutUser, markRefresherSeen } from "./user";
 
 // An answer the page was still waiting for when the student logged out never
@@ -114,5 +116,21 @@ it("a refresher seen never turns the page into someone else's who signed in mean
   await asked(SEEN);
   answer[SEEN]({ ...ben, seenRefreshers: ["senses"] });
   await waiting;
+  expect(store.getState().user).toEqual({ ...mia, seenRefreshers: ["senses"] });
+});
+
+// ...and it says whose page it is, so the server doesn't save it on them. The
+// refusal is quiet: the student asked for nothing, so nothing is asked of them
+it("a refresher seen says whose page it is, and a refusal changes nothing on it", async () => {
+  const store = startApp(mia);
+  const asked: [string | undefined, unknown][] = [];
+  API.defaults.adapter = fakeNetwork((config) => {
+    asked.push([config.url, config.headers.get("X-Page-Of")]);
+    return { status: 403, data: { message: "Someone else is signed in here now.", wrongWriter: true } };
+  });
+  const rule = setupInterceptors(store);
+  await store.dispatch(markRefresherSeen("senses"));
+  API.interceptors.response.eject(rule);
+  expect(asked).toEqual([[SEEN, mia.id]]);
   expect(store.getState().user).toEqual({ ...mia, seenRefreshers: ["senses"] });
 });

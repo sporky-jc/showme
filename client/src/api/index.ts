@@ -181,8 +181,8 @@ async function whileLeaving<T>(ask: () => Promise<T>) {
 }
 
 // The student has seen a refresher, so it won't open by itself again
-export const markRefresherSeen = (technique: Technique) =>
-  API.put<User>(`/Login/refreshers/${encodeURIComponent(technique)}`);
+export const markRefresherSeen = (student: string, technique: Technique) =>
+  API.put<User>(`/Login/refreshers/${encodeURIComponent(technique)}`, undefined, pageOf(student));
 
 // The set of Tells this student starts at. `from` is whose page this is: the
 // server refuses it when someone else is signed in by now.
