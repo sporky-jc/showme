@@ -15,7 +15,6 @@ describe("a simile", () => {
     "He zipped past every trap like a ninja and grabbed the cheese.",
     "My breath puffed out like a little cloud.",
     "The mouse was as quick as lightning.",
-    "The wind sounded like a whistle.",
     "She ran like the wind past the traps.",
     "My fingers were as cold as ice.",
     "He ran as fast as a cheetah past the traps.",
@@ -76,6 +75,12 @@ describe("a simile", () => {
     // A simile, but shaped like a guess: a model judges it too
     "The pond looked like glass.",
     "I felt like I was flying.",
+    "The wind sounded like a whistle.",
+    // Naming where it came from, or giving an example
+    "It sounded just like the back door.",
+    "The kitchen smelled like the soup on the stove.",
+    "I saw what looked like a dog.",
+    "I packed a few things, like the lamp and the map.",
   ])("isn't found in %s", (show) => {
     expect(hasSimile(show)).toBe(false);
   });

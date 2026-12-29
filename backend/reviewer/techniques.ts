@@ -33,10 +33,16 @@ const SIMILE = [
 // polished penny" is a thing)
 const HAPPENS = /^(?:(?!\b(?:and|but|as|when|while|until|because|so|who|that)\b)[^.,;:!?])*\b(?:am|is|are|was|were|be|been|has|have|had|do|does|did|will|would|can|could|should|might|may|must|goes|went|got|gets|told|said|says|wants?|needs?|always|just|(?<!^|\b(?:an?|the) )\w{3,}ed)\b/i;
 const NOT = /\b(?:not|never|nothing|no|(?:is|are|was|were|do|does|did|has|have|had|would|could|should|wo|ca)n['’]?t)\b[^.;!?]*$/i;
+// Before "like": naming where a sound, smell or taste really came from
+// ("sounded like the attic door"), what someone took it for ("what looked
+// like a dog"), or giving an example ("places I loved, like the attic")
+const GUESS_BEFORE = /(?:\b(?:sound|smell|taste)(?:s|ed|ing)?\s+|\bwhat (?:\w+\s+){1,3}|\w,\s+)(?:(?:just|kind of|sort of|a lot|a little|more|exactly)\s+)?$/i;
 export const hasSimile = (show: string) =>
   SIMILE.some((pattern) => {
     const found = pattern.exec(show);
-    return found !== null && !HAPPENS.test(found[1]) && !NOT.test(show.slice(0, found.index));
+    if (!found) return false;
+    const before = show.slice(0, found.index);
+    return !HAPPENS.test(found[1]) && !NOT.test(before) && !(/^like/i.test(found[0]) && GUESS_BEFORE.test(before));
   });
 
 // As it was before: "looked like" and any "as ... as" count. Only for a
