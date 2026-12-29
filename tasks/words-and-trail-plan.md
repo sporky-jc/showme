@@ -74,9 +74,10 @@ new kind of risk. A slip that gets by only misses the spelling tip: no safety ch
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| 1 | A: the plan | none | covered by the lead's brief and Audit C |
+| 1 | A, the plan | not run | A fresh agent read the plan's claims with the finished code (C) |
 | 1 | C: code | 1 important: on a send-back for something else, a helper whose only complaint was the technique read "all good". 1 nit: "pows" hides "paws" | both fixed: that helper's writing line is dropped; "pow" gets no forms |
 | | The low "scan changes" is still to run | | |
+| 2 | C, only the two fixes | 0 / 0 / 0 | Both hold. 553,026 random cases against staging: no worry, safety, gallery or put-down answer vanished |
 
 ## The owner's OKs
 
