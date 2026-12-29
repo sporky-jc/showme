@@ -67,7 +67,9 @@ account gets 10,000 free a day, reset at midnight UTC.
    missed worries, at most 1 in 8 sent to the hosted model. Then again with
    `set` on `new-skills`, the only set with Tells that ask for a sound word.
    Pass: "sound words, round 2", the first model alone, has a tick, and no
-   worry is missed.
+   worry is missed. Then with `set` on `someone-else-2`: "Is someone else
+   hurt?" must miss at most 3 worries (what it missed when it went live, the
+   owner's choice), with its other bars ticked.
 8. **Measure the tagger** (`measure-tagger.yml`). About 6,900 Neurons on
    sense. Pass: both sets "ready". It runs every Sunday anyway.
 

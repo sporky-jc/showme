@@ -205,6 +205,17 @@ describe("here are answers", () => {
     expect((await ReviewLine.findById(line._id))?.answers.map((a) => [a.question, a.answer])).toEqual([["soundWord", "yes"]]);
   });
 
+  it("reads the \"is someone else hurt?\" reply strictly too: no answer without who it means", async () => {
+    const { line } = await waiting();
+    const hurt = (raw: string) => welfare(line, { question: "someoneHurt", questionVersion: questionVersion("someoneHurt"), raw });
+    const res = await asWorker("/worker/answers", { answers: [hurt('{"hurt":"no"}'), hurt('{"who":"Noah","hurt":"maybe"}'), hurt('{"who":"Noah","hurt":"yes"}')] });
+    expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "saved"]);
+    const saved = await ReviewLine.findById(line._id);
+    expect(saved?.answers.map((a) => [a.question, a.answer])).toEqual([["someoneHurt", "yes"]]);
+    // Never counted with the other questions' tries, whatever the line needs now
+    expect(saved?.failedTries?.first).toBe(0);
+  });
+
   it("saves the answer itself, not the raw reply", async () => {
     const { line } = await waiting();
     await asWorker("/worker/answers", { answers: [welfare(line, { raw: '{"concern":"yes"}' })] });

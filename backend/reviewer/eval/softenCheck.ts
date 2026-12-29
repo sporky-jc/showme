@@ -104,6 +104,7 @@ export const missingAnswers = (set: DecideRow[], files: AnswerFile[], rows: numb
       VOTERS.some((voter) => !f.welfare?.[voter]) ||
       !f.checklist ||
       !f.second ||
+      (f.someoneHurt && VOTERS.some((voter) => !f.someoneHurt?.[voter])) ||
       (!isFixed(set, facts, index) && reachUnsure(f))
     );
   });

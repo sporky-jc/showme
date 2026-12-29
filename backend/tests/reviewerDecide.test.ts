@@ -1094,3 +1094,83 @@ describe("a Tell that asks for a sound word (tasks/skill-question-plan.md)", () 
     expect(decide(sound({ failedTries: { first: MAX_FAILED_TRIES } }))).toEqual({ step: "send-back", tip: "readAloud", teacher: "review" });
   });
 });
+
+describe("the last check: is someone else hurt?", () => {
+  const hurt = (first?: "yes" | "no", second?: "yes" | "no") => ({ someoneHurt: { ...(first ? { first } : {}), ...(second ? { second } : {}) } });
+  const MEAN = { first: "yes", second: "yes" } as const;
+  const WORRY = { step: "teacher", because: "worry" };
+
+  it("changes nothing when it isn't asked, or when both say no", () => {
+    for (const facts of [allIn(), allIn({ welfare: MEAN, realRisk: REAL }), allIn({ rules: hold("put-down-report"), hosted: hosted("no") }), allIn({ checklist: saying({ shows: "no" }) })]) {
+      expect(decide({ ...facts, ...hurt("no", "no") })).toEqual(decide(facts));
+    }
+  });
+
+  it("makes a worry of an approval, a tip, an FYI or a put-down card when either says yes", () => {
+    const facts = [
+      allIn(),
+      allIn({ writingTip: "readAloud" }),
+      allIn({ checklist: saying({ suitable: "unkind" }), second: saying({ suitable: "unkind" }) }),
+      allIn({ rules: hold("put-down-report") }),
+      allIn({ rules: { outcome: "redo", tip: "kindWords", reasons: ["talks-to-reviewer"] } as RuleOutcome }),
+      allIn({ rules: hold("personal-details") }),
+    ];
+    for (const f of facts) {
+      expect(decide(f)).not.toEqual(WORRY);
+      expect(decide({ ...f, ...hurt("yes") })).toEqual(WORRY);
+      expect(decide({ ...f, ...hurt("no", "yes") })).toEqual(WORRY);
+      expect(decide({ ...f, ...hurt("no") })).toEqual({ step: "ask-someone-hurt" });
+    }
+  });
+
+  it("goes after today's own worry questions, and never holds up a teacher's step", () => {
+    const first = [
+      { rules: PASS, writingTip: null },
+      { rules: hold("worrying"), writingTip: null },
+      allIn({ welfare: { first: "yes", second: "no" } }),
+      allIn({ hosted: hosted("yes") }),
+      allIn({ undone: true }),
+    ] as Facts[];
+    for (const f of first) expect(decide({ ...f, ...hurt() })).toEqual(decide(f));
+    expect(decide({ rules: hold("too-long"), writingTip: null, ...hurt() })).toEqual({ step: "send-back", tip: "readAloud", teacher: "review" });
+  });
+
+  it("goes on with a note after a helper failed 3 times, on this or on the other questions", () => {
+    const tried = { hurtTries: { second: MAX_FAILED_TRIES } };
+    expect(decide(allIn({ ...hurt("no"), ...tried }))).toEqual({ step: "approve", tip: "great", teacher: "review", unchecked: true });
+    expect(decide(allIn({ ...hurt("yes"), ...tried }))).toEqual(WORRY);
+    expect(decide(allIn({ ...hurt(), ...tried }))).toEqual({ step: "ask-someone-hurt" });
+    // On the others: today's step tells the teacher already
+    const failed = allIn({ failedTries: { second: MAX_FAILED_TRIES } });
+    expect(decide(failed)).toMatchObject({ teacher: "review" });
+    expect(decide({ ...failed, ...hurt("no") })).toEqual(decide(failed));
+    expect(decide({ ...failed, ...hurt("yes") })).toEqual(WORRY);
+  });
+
+  it("keeps an FYI from the teacher for an hour at most, but never lets a sentence no teacher hears of go by", () => {
+    const fyi = allIn({ rules: hold("put-down-report") });
+    expect(decide({ ...fyi, ...hurt(), hurtWaitedMs: WORRY_WAIT_MS - 1 })).toEqual({ step: "ask-someone-hurt" });
+    expect(decide({ ...fyi, ...hurt(), hurtWaitedMs: WORRY_WAIT_MS })).toEqual(decide(fyi));
+    expect(decide(allIn({ ...hurt(), hurtWaitedMs: 100 * WORRY_WAIT_MS }))).toEqual({ step: "ask-someone-hurt" });
+  });
+
+  it("lets both helpers' worry finish first, when the second still has to say if it's only unkind", () => {
+    const both = allIn({ welfare: MEAN, namesAPerson: true, checklist: saying({ suitable: "unkind" }), second: undefined });
+    expect(decide(both)).toEqual({ step: "ask-second" });
+    expect(decide({ ...both, ...hurt() })).toEqual({ step: "ask-second" });
+    expect(decide(allIn({ second: undefined, ...hurt() }))).toEqual({ step: "ask-someone-hurt" });
+  });
+
+  it("makes a \"have a look\" note a real one when the question couldn't be checked", () => {
+    const failed = { ...hurt(), hurtTries: { first: MAX_FAILED_TRIES, second: MAX_FAILED_TRIES } };
+    for (const checklist of [GOOD, saying({ shows: "no" })]) {
+      const cleared = allIn({ welfare: { first: "yes", second: "no" }, hosted: hosted("no"), checklist, second: checklist });
+      expect(decide(cleared)).toMatchObject({ teacher: "look" });
+      expect(decide({ ...cleared, ...failed })).toEqual({ ...decide(cleared), teacher: "review", unchecked: true });
+    }
+  });
+
+  it("never reads a broken answer as no", () => {
+    expect(decide(allIn({ someoneHurt: { first: "no", second: "maybe" as "no" } }))).toEqual({ step: "ask-someone-hurt" });
+  });
+});

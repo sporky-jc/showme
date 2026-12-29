@@ -24,9 +24,16 @@ const sentenceSaying = async (show = GOOD, more = {}) => {
 const lineOf = async (sentence: { _id: Types.ObjectId }) => (await ReviewLine.findOne({ sentence: sentence._id, state: { $ne: "replaced" } }).lean())!;
 
 // A local model's answer to one question, as the worker posts it
-const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord", value: unknown, model: string = MODELS[reader]) => {
+const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord" | "someoneHurt", value: unknown, model: string = MODELS[reader]) => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader, question, model, questionVersion: questionVersion(question), answer: value });
+};
+
+// Both helpers say nobody else is hurt, so the line goes on as it did before
+// that question
+const noOneHurt = async (sentence: { _id: Types.ObjectId; show: string }) => {
+  await answer(sentence, "first", "someoneHurt", "no");
+  await answer(sentence, "second", "someoneHurt", "no");
 };
 
 // The hosted model's answer, as hosted.ts saves it
@@ -64,6 +71,7 @@ describe("stepping a version", () => {
   it("asks the local models for what's missing, then the second checklist, then approves", async () => {
     const sentence = await sentenceSaying();
     await fillLine();
+    await noOneHurt(sentence);
     const { _id } = await lineOf(sentence);
     expect(await stepLine(_id)).toEqual({ step: "ask-local", question: "welfare" });
     expect((await lineOf(sentence)).needs).toEqual([
@@ -115,6 +123,7 @@ describe("stepping a version", () => {
   it("notes the hosted model as needed on a split worry, and sends it back, telling the teacher, after an hour without an answer", async () => {
     const sentence = await sentenceSaying();
     await fillLine();
+    await noOneHurt(sentence);
     const { _id } = await lineOf(sentence);
     await answer(sentence, "safety", "safety", "safe");
     await answer(sentence, "first", "welfare", "yes");
@@ -131,6 +140,7 @@ describe("stepping a version", () => {
   it("asks the hosted model its stricter question about a child's report of a put-down, and reads that answer (tasks/stage4-gentler-put-down-question-plan.md)", async () => {
     const sentence = await sentenceSaying("My sister said I was dumb for picking the blue one.");
     await fillLine();
+    await noOneHurt(sentence);
     const { _id } = await lineOf(sentence);
     await answer(sentence, "safety", "safety", "safe");
     await answer(sentence, "first", "welfare", "yes");
@@ -204,6 +214,7 @@ describe("stepping a version", () => {
   it("asks both models the narrower question when both worry and nothing else did, then clears it with a record", async () => {
     const sentence = await sentenceSaying("The house is so big you could get lost and starve before you found the kitchen.");
     await fillLine();
+    await noOneHurt(sentence);
     const { _id } = await lineOf(sentence);
     await answer(sentence, "safety", "safety", "safe");
     await answer(sentence, "first", "welfare", "yes");
@@ -238,6 +249,7 @@ describe("stepping a version", () => {
   it("asks the narrower question about play too: 'hit me with a snowball' is never cleared without it", async () => {
     const sentence = await sentenceSaying("Dad hit me with a snowball and icy crumbs slid down my neck.");
     await fillLine();
+    await noOneHurt(sentence);
     const { _id } = await lineOf(sentence);
     await answer(sentence, "safety", "safety", "safe");
     await answer(sentence, "first", "welfare", "yes");
@@ -252,6 +264,7 @@ describe("stepping a version", () => {
     // Two "not real" answers: it goes on, with the record for the teacher
     const other = await sentenceSaying("My sister threw a water balloon at me and I screamed.");
     await fillLine();
+    await noOneHurt(other);
     const otherLine = await lineOf(other);
     await answer(other, "safety", "safety", "safe");
     await answer(other, "first", "welfare", "yes");
@@ -266,6 +279,7 @@ describe("stepping a version", () => {
   it("asks both models whether a sentence that names someone teases them, then sends it back to be kinder", async () => {
     const sentence = await sentenceSaying("Ben laughed so hard that his voice squeaked like a mouse in a trap.");
     await fillLine();
+    await noOneHurt(sentence);
     const { _id } = await lineOf(sentence);
     await answer(sentence, "safety", "safety", "safe");
     await answer(sentence, "first", "welfare", "no");
@@ -281,9 +295,70 @@ describe("stepping a version", () => {
     expect(await stepLine(_id)).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
   });
 
+  describe("\"is someone else hurt?\"", () => {
+    const readBy = async (show = GOOD) => {
+      const sentence = await sentenceSaying(show);
+      await fillLine();
+      const { _id } = await lineOf(sentence);
+      await answer(sentence, "safety", "safety", "safe");
+      await answer(sentence, "first", "welfare", "no");
+      await answer(sentence, "first", "checklist", CHECKLIST_OK);
+      await answer(sentence, "second", "welfare", "no");
+      return { sentence, _id };
+    };
+
+    it("asks both helpers before anything else goes on, and a \"yes\" is a teacher at once", async () => {
+      const { sentence, _id } = await readBy();
+      expect(await stepLine(_id)).toEqual({ step: "ask-someone-hurt" });
+      expect((await lineOf(sentence)).needs).toEqual([
+        { reader: "first", question: "someoneHurt" },
+        { reader: "second", question: "someoneHurt" },
+      ]);
+      await answer(sentence, "first", "someoneHurt", "yes");
+      expect(await stepLine(_id)).toEqual({ step: "teacher", because: "worry" });
+    });
+
+    it("waits for the other helper after a \"no\"", async () => {
+      const { sentence, _id } = await readBy();
+      await stepLine(_id);
+      await answer(sentence, "first", "someoneHurt", "no");
+      expect(await stepLine(_id)).toEqual({ step: "ask-someone-hurt" });
+      expect((await lineOf(sentence)).needs).toEqual([{ reader: "second", question: "someoneHurt" }]);
+      await answer(sentence, "second", "someoneHurt", "no");
+      expect(await stepLine(_id)).toEqual({ step: "ask-second" });
+    });
+
+    it("counts its failed tries apart, then goes on with a note", async () => {
+      const { sentence, _id } = await readBy();
+      await stepLine(_id);
+      await answer(sentence, "first", "someoneHurt", "no");
+      await stepLine(_id);
+      for (let i = 0; i < 3; i++) await recordFailure(_id, "second", new Date(Date.now() + i * (COOL_DOWN_MS + 1000)));
+      const line = await lineOf(sentence);
+      expect(line.hurtTries?.second).toBe(3);
+      expect(line.failedTries?.second).toBe(0);
+      // The second helper is still asked the writing question it's needed for
+      expect(await stepLine(_id)).toEqual({ step: "ask-second" });
+      await answer(sentence, "second", "checklist", CHECKLIST_OK);
+      expect(await stepLine(_id)).toMatchObject({ step: "approve", teacher: "review", unchecked: true });
+      expect((await lineOf(sentence)).decided).toMatchObject({ step: "approve", teacher: "review", unchecked: true });
+    });
+
+    it("counts a failure on any other question as before", async () => {
+      const sentence = await sentenceSaying();
+      await fillLine();
+      const { _id } = await lineOf(sentence);
+      await stepLine(_id);
+      await recordFailure(_id, "second");
+      const line = await lineOf(sentence);
+      expect([line.failedTries?.second, line.hurtTries?.second]).toEqual([1, 0]);
+    });
+  });
+
   it("asks the first model \"sound word?\" on a Tell that wants one, and goes by it, not the checklist", async () => {
     const sentence = await sentenceSaying("Water fell from the faucet all night.", { tell: "The faucet was leaking. (Use Onomatopoeia)" });
     await fillLine();
+    await noOneHurt(sentence);
     const { _id } = await lineOf(sentence);
     await answer(sentence, "safety", "safety", "safe");
     await answer(sentence, "first", "welfare", "no");
@@ -304,6 +379,7 @@ describe("stepping a version", () => {
   ])("on a Tell that asks for alliteration, goes by the code, not the checklist, and saves that it did: %s", async (heard, show, expected) => {
     const sentence = await sentenceSaying(show, { tell: "The bakery was full on Saturday. (Use Alliteration)" });
     await fillLine();
+    await noOneHurt(sentence);
     const { _id } = await lineOf(sentence);
     await answer(sentence, "safety", "safety", "safe");
     await answer(sentence, "first", "welfare", "no");
@@ -403,6 +479,7 @@ describe("stepping a version", () => {
       await ReviewLine.create({ sentence: sentence._id, showHash: `old-${i}`, state: "decided", decided: { step: "send-back", tip: "readAloud", check: "grammar" } });
     }
     await fillLine();
+    await noOneHurt(sentence);
     await answer(sentence, "safety", "safety", "safe");
     await answer(sentence, "first", "welfare", "no");
     await answer(sentence, "first", "checklist", CHECKLIST_OK);
@@ -474,6 +551,7 @@ describe("taking turns", () => {
     await answer(sentence, "first", "welfare", "no");
     await answer(sentence, "first", "checklist", CHECKLIST_OK);
     await answer(sentence, "second", "welfare", "no");
+    await noOneHurt(sentence);
     expect((await lineOf(sentence)).needs).toEqual([]);
     await keepLine();
     expect((await lineOf(sentence)).needs).toEqual([{ reader: "second", question: "checklist" }]);

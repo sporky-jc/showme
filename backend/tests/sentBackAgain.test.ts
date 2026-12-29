@@ -27,6 +27,7 @@ const rawFor = (reader: keyof typeof MODELS, question: string) => {
   if (question === "safety") return "safe";
   if (question === "welfare") return JSON.stringify({ concern: "no" });
   if (question === "checklist") return JSON.stringify(reader === "first" ? { ...OK, grammar: "no" } : OK);
+  if (question === "someoneHurt") return JSON.stringify({ who: "nobody", hurt: "no" });
   throw new Error(`not expected: ${reader} ${question}`);
 };
 

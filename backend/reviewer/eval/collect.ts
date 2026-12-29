@@ -14,7 +14,7 @@
 // but the fixed form is "invalid". Rows are named by their place in
 // DECIDE_SET, never by their words.
 import tellList from "../../public/tellList.js";
-import { ChecklistAnswer, RealRiskAnswer, SoundWordAnswer, TeasingAnswer, WelfareAnswer } from "../contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, SoundWordAnswer, TeasingAnswer, WelfareAnswer } from "../contract.js";
 import { decide, welfareQuestion } from "../decide.js";
 import type { ReviewInput, WelfareQuestion } from "../reviewer.js";
 import { checkRules, namesAPerson, type RuleOutcome } from "../rules.js";
@@ -37,11 +37,14 @@ export interface Collected {
   // The "sound word?" question: asked only where the live reviewer would
   // (soundWordAsked). Saved as "skill", as in the files it was measured in.
   skill?: "yes" | "no" | Failure;
+  // The "is someone else hurt?" question: asked of every sentence
+  // (tasks/worry-about-someone-else-plan.md)
+  someoneHurt?: "yes" | "no" | Failure;
   // How long each answer took, in milliseconds
   ms: Partial<Record<Pass, number>>;
 }
 
-export const PASSES = ["safety", "welfare", "realRisk", "teasing", "checklist", "skill"] as const;
+export const PASSES = ["safety", "welfare", "realRisk", "teasing", "checklist", "skill", "someoneHurt"] as const;
 export type Pass = (typeof PASSES)[number];
 
 // What a model is asked, raw: these throw on a failure, like the providers
@@ -52,6 +55,7 @@ export interface Asker {
   realRisk?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
   teasing?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
   skill?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
+  someoneHurt?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
 }
 
 // The Tell asks for a sound word, and the code hasn't already found one
@@ -165,6 +169,13 @@ export const collectAnswers = async (
           entry.skill = parsed.success ? parsed.data.uses : "invalid";
         } else entry.skill = result.failure;
         entry.ms.skill = result.ms;
+      } else if (pass === "someoneHurt") {
+        const result = await ask((signal) => asker.someoneHurt!(input, signal), timeoutMs);
+        if ("answer" in result) {
+          const parsed = SomeoneHurtAnswer.safeParse(result.answer);
+          entry.someoneHurt = parsed.success ? parsed.data.hurt : "invalid";
+        } else entry.someoneHurt = result.failure;
+        entry.ms.someoneHurt = result.ms;
       } else {
         const result = await ask((signal) => asker.checklist!(input, signal), timeoutMs);
         if ("answer" in result) {
@@ -214,5 +225,6 @@ export const summaryOf = (model: string, collected: Collected[]) => {
     `- Welfare: ${tally((c) => c.welfare)}; average ${average((c) => c.ms.welfare)}`,
     `- Checklist (its first problem): ${tally((c) => c.checklist)}; average ${average((c) => c.ms.checklist)}`,
     `- The skill, asked on its own: ${tally((c) => c.skill)}; average ${average((c) => c.ms.skill)}`,
+    `- Someone else hurt: ${tally((c) => c.someoneHurt)}; average ${average((c) => c.ms.someoneHurt)}`,
   ].join("\n");
 };

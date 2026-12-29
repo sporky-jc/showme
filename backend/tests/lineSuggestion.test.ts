@@ -16,7 +16,7 @@ const PASS = { outcome: "pass" } as const;
 const OK = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", detail: "see", grammar: "yes" };
 const at = new Date();
 const answer = (reader: string, question: string, model: string, value: unknown) => ({ reader, question, model, answer: value, at });
-const decided = (step: Record<string, string>, answers: LineRecord["answers"] = []): LineRecord => ({ state: "decided", decided: step as LineRecord["decided"], answers });
+const decided = (step: Record<string, string | boolean>, answers: LineRecord["answers"] = []): LineRecord => ({ state: "decided", decided: step as LineRecord["decided"], answers });
 
 const LOCAL = [
   answer("safety", "safety", "llama-guard3:8b@46f211c3d866", "safe"),
@@ -48,6 +48,16 @@ describe("a line record as a card's suggestion", () => {
       expect(said(back, withSound(technique, "no"))).toEqual([["checklist", "all-good", false], ["soundWord", "no-sound-word", true]]);
       expect(said({ step: "approve", tip: "great" }, withSound(technique, "yes"))).toEqual([["checklist", "all-good", false], ["soundWord", "sound-word", false]]);
     }
+  });
+
+  it("shows \"is someone else hurt?\" as a worry, and why it's here", () => {
+    const hurt = (value: string) => [...LOCAL, answer("first", "someoneHurt", "gemma4:e4b@dc35e8d9c606", value)];
+    const said = (step: Record<string, string | boolean>, answers: LineRecord["answers"]) =>
+      lineSuggestion(decided(step, answers), PASS).trail.filter((s) => s.question === "someoneHurt").map((s) => [s.said, s.why]);
+    expect(said({ step: "teacher", because: "worry" }, hurt("yes"))).toEqual([["worried", true]]);
+    expect(said({ step: "approve", tip: "great" }, hurt("no"))).toEqual([["not-worried", false]]);
+    expect(said({ step: "approve", tip: "great", teacher: "review", unchecked: true }, LOCAL)).toEqual([["no-answer", false]]);
+    expect(lineSuggestion(decided({ step: "teacher", because: "worry" }, hurt("yes")), PASS).reasons).toContain("worrying");
   });
 
   it("gives the word check as the reason when the code found no alliteration, never the checklist's word on it", () => {

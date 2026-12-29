@@ -39,7 +39,7 @@ export interface LineSuggestion {
 }
 
 type Answer = { reader: string; question: string; model: string; answer: unknown };
-type Decided = { step: string; tip?: string | null; check?: string | null; teacher?: string | null; because?: string | null; by?: string | null };
+type Decided = { step: string; tip?: string | null; check?: string | null; teacher?: string | null; because?: string | null; by?: string | null; unchecked?: boolean | null };
 
 export interface LineRecord {
   state: string;
@@ -49,7 +49,7 @@ export interface LineRecord {
 
 const CHECK_OF_READER: Record<string, TrailStep["check"]> = { safety: "safety", first: "helper", second: "helper", hosted: "big-helper" };
 const READER_ORDER = ["safety", "first", "second", "hosted"];
-const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord"];
+const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "someoneHurt"];
 
 // "gemma4:e4b@dc35e8d9c606" → name and short version; a name that starts
 // with "@" (the hosted model's) has no version
@@ -80,6 +80,7 @@ const saidOf = (question: string, value: unknown, without?: string): Pick<TrailS
     case "welfare":
     case "danger":
     case "put-down":
+    case "someoneHurt":
       return value === "yes" ? { said: "worried" } : value === "no" ? { said: "not-worried" } : undefined;
     case "realRisk":
       return value === "real" ? { said: "real" } : value === "not-real" ? { said: "not-real" } : undefined;
@@ -145,7 +146,8 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
     const hidden = a.reader === "hosted" && hostedHidden > 0 ? { hidden: hostedHidden } : {};
     return [{ check, question: a.question as TrailStep["question"], ...said, ...splitModel(a.model), ...hidden, why: false }];
   });
-  const trail = [words, ...models];
+  const unchecked: TrailStep[] = line.state === "decided" && line.decided?.unchecked ? [{ check: "helper", question: "someoneHurt", said: "no-answer", why: false }] : [];
+  const trail = [words, ...models, ...unchecked];
 
   const decided = line.state === "decided" ? line.decided : null;
   if (!decided) return { verdict: "unsure", tip: null, reasons: wordsWorry(rules), waiting: true, trail };

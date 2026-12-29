@@ -122,13 +122,16 @@ const inLine = async (show: string, answers: Partial<Record<"safety" | "firstWel
   const sentence = await createSentence(user, { show });
   await fillLine();
   const line = (await ReviewLine.findOne({ sentence: sentence._id }).lean())!;
-  const save = (reader: "safety" | "first" | "second", question: "safety" | "welfare" | "checklist", answer: unknown) =>
+  const save = (reader: "safety" | "first" | "second", question: "safety" | "welfare" | "checklist" | "someoneHurt", answer: unknown) =>
     saveAnswer({ line: line._id, showHash: hashShow(show), reader, question, model: MODELS[reader], questionVersion: questionVersion(question), answer });
   await save("safety", "safety", answers.safety ?? "safe");
   await save("first", "welfare", answers.firstWelfare ?? "no");
   await save("first", "checklist", CHECKLIST_OK);
   await save("second", "welfare", answers.secondWelfare ?? "no");
   if (answers.secondChecklist) await save("second", "checklist", answers.secondChecklist);
+  // Nobody else is hurt, so the line goes on as before that question
+  await save("first", "someoneHurt", "no");
+  await save("second", "someoneHurt", "no");
   await stepLine(line._id);
   return { sentence, lineId: line._id as Types.ObjectId, gid: user.id };
 };

@@ -112,13 +112,16 @@ const inLine = async (
   const sentence = await createSentence(user, { show });
   await fillLine(now);
   const line = (await ReviewLine.findOne({ sentence: sentence._id }).lean())!;
-  const save = (reader: "safety" | "first" | "second", question: "safety" | "welfare" | "checklist", answer: unknown) =>
+  const save = (reader: "safety" | "first" | "second", question: "safety" | "welfare" | "checklist" | "someoneHurt", answer: unknown) =>
     saveAnswer({ line: line._id, showHash: hashShow(show), reader, question, model: MODELS[reader], questionVersion: questionVersion(question), answer }, now);
   await save("safety", "safety", "safe");
   await save("first", "welfare", firstWelfare);
   await save("first", "checklist", GOOD);
   await save("second", "welfare", "no");
   await save("second", "checklist", secondChecklist);
+  // Nobody else is hurt, so the line goes on as before that question
+  await save("first", "someoneHurt", "no");
+  await save("second", "someoneHurt", "no");
   await stepLine(line._id, { now });
   return { sentence, user, lineId: line._id as Types.ObjectId };
 };

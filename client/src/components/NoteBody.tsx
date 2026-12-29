@@ -52,6 +52,13 @@ export function NoteBody({ suggestion, firstName }: { suggestion: ScribblesSugge
   let said: string;
   switch (kind) {
     case "check-in":
+      // A worry about someone else in the sentence, not about its writer
+      // (backend/reviewer/decide.ts, "is someone else hurt?")
+      if (!suggestion.reasons.includes("words-changed") && suggestion.trail?.some((step) => step.question === "someoneHurt" && step.said === "worried")) {
+        title = "Someone may need help.";
+        said = `Someone in this sentence may be hurt or not safe, so I held it just for you. Please read it and talk with ${firstName}.`;
+        break;
+      }
       title = `${firstName} may need help.`;
       // The kid changed words that worried (a worry mark): the card shows both.
       // Held by the welfare check, an AI read it; held by the rules, none did

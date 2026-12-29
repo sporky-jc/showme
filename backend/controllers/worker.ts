@@ -118,7 +118,7 @@ export const postAnswers = async (req: Request, res: Response) => {
       // Not in the question's exact form: a failed try, never an answer
       const answer = readAnswer(item.question, raw);
       if (answer === undefined) {
-        await recordFailure(item.line, item.reader, new Date(), { ifWorking: true });
+        await recordFailure(item.line, item.reader, new Date(), { ifWorking: true, question: item.question });
         results.push({ ...said, result: "invalid" });
         continue;
       }

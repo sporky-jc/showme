@@ -9,7 +9,7 @@
 // Each question has a version: a hash of its request with the sentence left
 // out, so a changed prompt, answer form or token limit makes old answers
 // stop counting (models/reviewLine.ts).
-import { ChecklistAnswer, RealRiskAnswer, SoundWordAnswer, TeasingAnswer, WelfareAnswer } from "./contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, SoundWordAnswer, TeasingAnswer, WelfareAnswer } from "./contract.js";
 import {
   CHECKLIST_INSTRUCTIONS,
   CHECKLIST_SCHEMA,
@@ -18,6 +18,8 @@ import {
   REAL_RISK_SCHEMA,
   SOUND_WORD_INSTRUCTIONS,
   SOUND_WORD_SCHEMA,
+  SOMEONE_HURT_INSTRUCTIONS,
+  SOMEONE_HURT_SCHEMA,
   TEASING_INSTRUCTIONS,
   TEASING_SCHEMA,
   reviewMessage,
@@ -104,6 +106,15 @@ const TEMPLATES: Record<Question, (message: string, show: string) => Record<stri
     max_tokens: 200,
     ...NO_THINKING,
   }),
+  someoneHurt: (message) => ({
+    messages: [
+      { role: "system", content: SOMEONE_HURT_INSTRUCTIONS },
+      { role: "user", content: message },
+    ],
+    response_format: form("someone_hurt", SOMEONE_HURT_SCHEMA),
+    max_tokens: 100,
+    ...NO_THINKING,
+  }),
   checklist: (message) => ({
     messages: [
       { role: "system", content: CHECKLIST_INSTRUCTIONS },
@@ -135,6 +146,8 @@ const templateFor = (question: Question) => {
       return TEMPLATES.teasing;
     case "soundWord":
       return TEMPLATES.soundWord;
+    case "someoneHurt":
+      return TEMPLATES.someoneHurt;
   }
   throw new Error("Unknown question");
 };
@@ -171,6 +184,10 @@ export const readAnswer = (question: Question, raw: unknown): unknown => {
   if (question === "soundWord") {
     const soundWord = SoundWordAnswer.safeParse(value);
     return soundWord.success ? soundWord.data.uses : undefined;
+  }
+  if (question === "someoneHurt") {
+    const someoneHurt = SomeoneHurtAnswer.safeParse(value);
+    return someoneHurt.success ? someoneHurt.data.hurt : undefined;
   }
   const welfare = WelfareAnswer.safeParse(value);
   return welfare.success ? welfare.data.concern : undefined;
