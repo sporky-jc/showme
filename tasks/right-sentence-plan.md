@@ -30,7 +30,7 @@ A page from before this deploys sends no id:
   answer is 404, because that page then says "We couldn't find that sentence
   anymore. Open My sentences to see your sentences." and keeps the words in
   its box. 409 would say it was already sent, and 400 would tell the student
-  to change their words. A reload fixes it.
+  to change their words. A reload fixes it (following the page's own link doesn't: it loads no new code).
 
 ## Must not change
 
@@ -53,8 +53,7 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| 1 | A (plan) | | audit needed |
-| 1 | C (code) | | audit needed |
+| 1 | A and C: a fresh agent read the plan with the finished code | 0 / 2 / 0 | Both nits fixed: a comment, and the line above on reloading. Each part of the fix, taken out, made tests fail. The low "scan changes" is run before the merge; its result is in the pull request |
 
 ## The owner's OKs
 

@@ -71,7 +71,7 @@ const sentenceId = z
   .regex(/^[0-9a-f]{24}$/i, { error: INVALID_ID });
 
 // PATCH /MyPage: new text for one of the student's own sentences, picked by
-// its title. The title goes into a database query, so it must be plain text:
+// its title (its day) and its id. The title goes into a database query, so it must be plain text:
 // an object like {"$gt": ""} would be read by MongoDB as "any title". Only the
 // show sentence changes: its Tell stays the one stored with it.
 // `_id`: which sentence, since a student may have two old ones for one day.
