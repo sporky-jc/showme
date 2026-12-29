@@ -415,7 +415,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
     // someone else is signed in by now (in another tab)
     const from = user.id;
     const result = editing
-      ? await dispatch(editSentences({ from, title: editing.title, show: text }))
+      ? await dispatch(editSentences({ from, _id: editing._id, title: editing.title, show: text }))
       : // The Tell goes along only for an older backend; the server looks it up itself
         await dispatch(createSentence({ from, title: tellEntry?.id ?? "", show: text, tell: storedTell }));
     setSaving(false);

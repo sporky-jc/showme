@@ -13,7 +13,7 @@ import {
   sentenceWritesPerMinuteStore,
 } from "../middlewares/rateLimit.js";
 import { saveOwnerSettings } from "../models/ownerSettings.js";
-import { DAY_ALREADY_WRITTEN, WRONG_WRITER } from "../controllers/routes.js";
+import { DAY_ALREADY_WRITTEN, WHICH_SENTENCE, WRONG_WRITER } from "../controllers/routes.js";
 import Class from "../models/class.js";
 import {
   BUDGET_SPENT,
@@ -819,6 +819,71 @@ describe("PATCH /MyPage", () => {
       expect(saved.show).toBe("Keep me.");
     }
   );
+});
+
+// Sentences from before each day could have only one may share a day
+describe("PATCH /MyPage with two sentences for one day", () => {
+  const twoOnDay1 = async (user: Awaited<ReturnType<typeof createUser>>) => [
+    await createSentence(user, { title: "day1", show: "The first one." }),
+    await createSentence(user, { title: "day1", show: "The second one." }),
+  ];
+  const edit = (user: { id: string }, body: object) =>
+    request(app).patch("/MyPage").set("Cookie", sessionCookie(user)).send({ from: user.id, title: "day1", show: "New words.", ...body });
+  const showOf = async (sentence: { _id: unknown }) => (await Sentence.findById(sentence._id).orFail()).show;
+
+  it.each([
+    [0, ["New words.", "The second one."]],
+    [1, ["The first one.", "New words."]],
+  ])("changes only the one the page names (%i)", async (which, shows) => {
+    const ada = await createUser();
+    const both = await twoOnDay1(ada);
+
+    const res = await edit(ada, { _id: String(both[which]!._id) });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ _id: String(both[which]!._id), show: "New words." });
+    expect(await Promise.all(both.map(showOf))).toEqual(shows);
+  });
+
+  // A page loaded before pages sent the id
+  it("changes neither when the page doesn't say which, and takes nothing from a kid's daily budget", async () => {
+    const otter = await createUser({ id: "kid-1", firstName: "Brave Otter", lastName: undefined, email: undefined, role: "kid" } as never);
+    const both = await twoOnDay1(otter);
+
+    const res = await edit(otter, {});
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ message: WHICH_SENTENCE });
+    expect(await Promise.all(both.map(showOf))).toEqual(["The first one.", "The second one."]);
+    expect((await Profile.findOne({ id: otter.id }))?.savesToday).toBe(0);
+  });
+
+  it("never changes another student's by its id, nor the student's own instead (404)", async () => {
+    const ada = await createUser();
+    const alan = await otherUser();
+    const adas = await createSentence(ada, { title: "day1", show: "Ada's words." });
+    const alans = await createSentence(alan, { title: "day1", show: "Alan's words." });
+
+    expect((await edit(ada, { _id: String(alans._id) })).status).toBe(404);
+
+    expect([await showOf(adas), await showOf(alans)]).toEqual(["Ada's words.", "Alan's words."]);
+  });
+
+  it("refuses an id that names another day's sentence (404): it would get the wrong Tell", async () => {
+    const ada = await createUser();
+    const other = await createSentence(ada, { title: "day2", show: "Day 2 words." });
+
+    expect((await edit(ada, { _id: String(other._id) })).status).toBe(404);
+    expect(await showOf(other)).toBe("Day 2 words.");
+  });
+
+  it.each([[{ $ne: null }], ["s1"], [""], [null]])("refuses an id that isn't one (%j)", async (_id) => {
+    const ada = await createUser();
+    const mine = await createSentence(ada, { title: "day1", show: "Keep me." });
+
+    expect((await edit(ada, { _id })).status).toBe(400);
+    expect(await showOf(mine)).toBe("Keep me.");
+  });
 });
 
 describe("default timestamps", () => {
