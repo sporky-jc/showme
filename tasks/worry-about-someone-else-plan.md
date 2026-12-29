@@ -88,18 +88,53 @@ come as FYI today.
 out: both labelers said it wasn't a worry), made and labeled before the rewording and not read
 by whoever did it. The bars stay the same.
 
-## Step 2: turn it on (after it passes)
+**Round 2 (Dec 29, runs 52445719733, 52445735293 and 52445750862):** on the fresh set it missed
+3 of 63 worries (limit 1, so that bar **failed**); 0 of the owner's 3, 0 of 30 mean and 1 of 33
+harmless called a worry (all pass). With today's checks beside it, over both sets: 123 of 127
+worries reach "Needs you now" (99 today), 2 wait on the big helper (13), 2 don't reach it (15).
+Shown to the owner with the failed bar, who said (Dec 29): **"Build it if 622 pass"**. The 622:
+*(pending)*.
 
-`decide.ts` (one fact, one new step), `line.ts`, `asks.ts`, `models/reviewLine.ts`,
-`lineSuggestion.ts` and the trail's words ("a helper thinks someone may be hurt"), as for the
-sound word question (`tasks/skill-question-plan.md`). Also `decideScore.ts` (older saved
-answers don't have this one) and `worryMark.ts` (an edit while waiting must keep a "yes").
-Existing decider tests get the new answer added; what they expect doesn't change. Its order with
-put-down reports, teasing at home, tricks and private details is written out first. Tests first. The exact list is added
-here and audited before the build.
+## Step 2: turn it on (only if the 622 pass)
 
-After merge: the staging deploy and QA Wolf's flows pass, and practice sentences do the right
-thing through the real decider.
+**A last check around today's decider** (`decide.ts`). Today's `decide` keeps its rules and is
+renamed `decideToday`; the new `decide` calls it and changes only what isn't urgent:
+
+1. **Today's step is returned as it is** when it's:
+   - a teacher step, except a put-down report's card and "writing not checked" (neither is
+     "Needs you now");
+   - `ask-local`, `ask-real-risk`, or `ask-hosted` about a worry: today's worry questions
+     always go first, so none waits longer than now;
+   - a sentence far too long, which no helper reads.
+2. **Otherwise** (any approval, tip, card, or writing question):
+   - either helper's "yes": `{ step: "teacher", because: "worry" }`;
+   - an answer missing: the new step `ask-someone-hurt`, of the helpers that haven't answered;
+   - both "no": today's step.
+3. **A helper that failed 3 times on this question** isn't asked again. If the other doesn't say
+   "yes", today's step goes on, with a "review" note if no teacher would be told. A helper that
+   already failed 3 times on the other questions isn't asked either.
+
+`Facts.someoneHurt` is an object when the caller asks the question (`line.ts` always does) and
+left out when it doesn't (older saved answers, the other checks): then nothing changes. So
+today's tests and scores hold as they are.
+
+**Failed tries counted apart:** a new `hurtTries: { first, second }` on the review line
+(`models/reviewLine.ts`). `recordFailure` adds to it, and not to `failedTries`, while the line's
+only open question to that reader is `someoneHurt`. Set back to 0 where `failedTries` is.
+
+**Files:** `decide.ts`; `line.ts` (the fact, the step's needs, the question's version);
+`asks.ts`; `models/reviewLine.ts`; `contract.ts` and `lineSuggestion.ts` (the trail: "worried" or
+"not worried", so an edit while it waits keeps the worry mark: `worryMark.ts`);
+`SuggestionTrail.tsx` ("Is someone else hurt?"); `eval/decideScore.ts` (reads the answers when a
+file has them); `docs/model-change-checklist.md`. The worker needs no release: the server sends
+it each question.
+
+**Tests first:** the decider (each rule above, the owner's three sentences, put-down card, tricks,
+private details, writing tie); the line (asks both, saves, decides; 3 failures counted apart); a
+random comparison with staging's decider; the 622 and both new sets scored from saved answers.
+
+After merge: the staging deploy and QA Wolf's flows pass. Practice sentences go through the real
+decider with the saved answers.
 
 ## Must not change
 
