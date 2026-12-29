@@ -46,10 +46,11 @@ export const worriedAbout = async (old: Old): Promise<boolean> => {
 // between are read, not overwritten unmarked. Its last try writes without
 // matching, so a save is never lost: only three races in a row get past.
 // Returns the sentence as saved, or null when there's none.
-export const editWords = async (filter: { GID: string; title: string }, show: string, tell: string | undefined, now = new Date()) => {
+// (`_id`: which one, when the student has two old ones for one day)
+export const editWords = async (filter: { GID: string; title: string; _id?: string }, show: string, tell: string | undefined, now = new Date()) => {
   const update = newWordsUpdate(show, tell, now);
   for (let tries = 0; tries < 3; tries++) {
-    const old = await Sentence.findOne({ GID: { $eq: filter.GID }, title: { $eq: filter.title } })
+    const old = await Sentence.findOne({ GID: { $eq: filter.GID }, title: { $eq: filter.title }, ...(filter._id === undefined ? {} : { _id: { $eq: filter._id } }) })
       .select("_id tell show decidedBy +teacherMark")
       .lean<Old & { decidedBy?: string; teacherMark?: { kind?: string; words?: string[] } }>();
     const mark =

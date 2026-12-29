@@ -133,6 +133,9 @@ const fromSignedIn = (from: string | undefined, user: { id: string; role?: strin
 export const DAY_ALREADY_WRITTEN =
   "You already wrote a sentence for this day. Edit that one instead.";
 
+// What an edit is told when its day has two sentences and it doesn't say which
+export const WHICH_SENTENCE = "You have two sentences for this day. Reload the page, then try again.";
+
 export const createNewUserSentence = async (req: Request, res: Response) => {
   try {
     // Only the sentence text comes from the browser. Who wrote it comes from
@@ -212,7 +215,7 @@ export const editUserSentence = async (req: Request, res: Response) => {
     if (!body.success) {
       return res.status(400).json({ message: firstProblem(body.error) });
     }
-    const { title, show } = body.data;
+    const { _id, title, show } = body.data;
     // A sentence for a day on the list gets that day's Tell back, mending
     // any Tell a request supplied before the server looked it up itself.
     // (An older sentence whose title isn't a day keeps the Tell it has.)
@@ -223,9 +226,19 @@ export const editUserSentence = async (req: Request, res: Response) => {
     if (!writer || !fromSignedIn(body.data.from, writer)) {
       return res.status(403).json({ message: WRONG_WRITER, wrongWriter: true });
     }
+    // Always the student's own: the id alone never picks a sentence
+    const found = await Sentence.countDocuments({
+      GID: writer.id,
+      title: { $eq: title },
+      ...(_id === undefined ? {} : { _id: { $eq: _id } }),
+    });
+    // A page from before the id was sent: with two old sentences for the day,
+    // a guess could write over the wrong one's words, so neither changes. (404:
+    // that page says it couldn't find the sentence, and keeps the words.)
+    if (found > 1) return res.status(404).json({ message: WHICH_SENTENCE });
     if (
       writer.role === "kid" &&
-      (await Sentence.exists({ GID: writer.id, title: { $eq: title } })) &&
+      found > 0 &&
       !(await spendSave(writer))
     ) {
       return res.status(429).json({ message: BUDGET_SPENT });
@@ -235,7 +248,7 @@ export const editUserSentence = async (req: Request, res: Response) => {
     // the new words (Mongoose saves only the fields it sees change). What it
     // sets: models/sentenceWrites.ts; and words that worried are kept for
     // the teacher (reviewer/worryMark.ts).
-    const updateSentence = await editWords({ GID: String(req.userId), title }, show, tell);
+    const updateSentence = await editWords({ GID: writer.id, title, ...(_id === undefined ? {} : { _id }) }, show, tell);
 
     if (!updateSentence) {
       return res.status(404).json({ message: "Sentence not found" });

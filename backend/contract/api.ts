@@ -63,22 +63,25 @@ export const NewSentenceBody = z.object({
   tell: z.string().optional(), // ignored: see above
 });
 
-// PATCH /MyPage: new text for one of the student's own sentences, picked by
-// its title. The title goes into a database query, so it must be plain text:
-// an object like {"$gt": ""} would be read by MongoDB as "any title". Only the
-// show sentence changes: its Tell stays the one stored with it.
-export const EditSentenceBody = z.object({
-  from: writerId,
-  title: z.string({ error: TITLE_NOT_TEXT }),
-  show: showSentence,
-});
-
 // A sentence's id, sent as text: 24 hexadecimal digits. Ids from a request go
 // into database queries, so anything else (like the object {"$ne": null},
 // which MongoDB reads as "any sentence") is refused.
 const sentenceId = z
   .string({ error: INVALID_ID })
   .regex(/^[0-9a-f]{24}$/i, { error: INVALID_ID });
+
+// PATCH /MyPage: new text for one of the student's own sentences, picked by
+// its title. The title goes into a database query, so it must be plain text:
+// an object like {"$gt": ""} would be read by MongoDB as "any title". Only the
+// show sentence changes: its Tell stays the one stored with it.
+// `_id`: which sentence, since a student may have two old ones for one day.
+// Only a page loaded before pages sent it leaves it out.
+export const EditSentenceBody = z.object({
+  from: writerId,
+  _id: sentenceId.optional(),
+  title: z.string({ error: TITLE_NOT_TEXT }),
+  show: showSentence,
+});
 
 // PATCH /Admin: an admin's decision on a sentence in the review queue. The id
 // goes into a database query, so it must be a real id written as text (24

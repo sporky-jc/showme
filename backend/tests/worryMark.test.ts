@@ -55,6 +55,25 @@ const answer = (reader: string, question: string, value: string) => ({
   at: new Date(),
 });
 
+// Two from before each day could have only one
+it.each([true, false])("an edit of the second sentence of a day looks at the second's words (it worried: %s)", async (second) => {
+  const kid = await newKid();
+  const [one, two] = [
+    await createSentence(kid, { title: "day1", show: second ? NOW : WORRYING }),
+    await createSentence(kid, { title: "day1", show: second ? WORRYING : NOW }),
+  ];
+  const res = await request(app)
+    .patch("/MyPage")
+    .set("Cookie", sessionCookie(kid))
+    .send({ _id: String(two._id), title: "day1", show: "Rain drummed on the roof." });
+  expect(res.status).toBe(201);
+
+  expect(await markOf(one._id)).toBeUndefined();
+  if (second) expect(await markOf(two._id)).toMatchObject({ kind: "worry", words: [WORRYING] });
+  else expect(await markOf(two._id)).toBeUndefined();
+  expect((await Sentence.findById(one._id).orFail()).show).toBe(second ? NOW : WORRYING);
+});
+
 describe.each(["old", "line"])("a worry that stays when the words change (cards from the %s reviewer)", (source) => {
   it("an edit of words the word check holds keeps the sentence in Check in, with the earlier words", async () => {
     vi.stubEnv("SUGGESTIONS_FROM", source);

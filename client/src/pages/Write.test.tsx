@@ -1141,7 +1141,7 @@ describe("Write", () => {
       expect(saves()).toHaveLength(1);
       expect(saves()[0].method).toBe("patch");
       // The server puts it back to waiting to be checked
-      expect(JSON.parse(saves()[0].data)).toEqual({ from: "g-ada", title: "day2", show: "Better 2" });
+      expect(JSON.parse(saves()[0].data)).toEqual({ from: "g-ada", _id: "s2", title: "day2", show: "Better 2" });
       expect(screen.getByText("Better 2")).toBeInTheDocument();
     });
 
