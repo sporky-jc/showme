@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { misspelledWords } from "../reviewer/spelling.js";
+import { isWrittenSound, misspelledWords } from "../reviewer/spelling.js";
+import { NOISES, formsOf } from "../reviewer/soundWords.js";
 import { reviewSentence, type ReviewProvider, type SafetyCheck, type WelfareCheck } from "../reviewer/reviewer.js";
 import { REVIEW_INSTRUCTIONS } from "../reviewer/prompt.js";
 import { TIPS } from "../reviewer/tips.js";
@@ -70,6 +71,39 @@ describe("the spelling check", () => {
     "Nooooo, my snowman melted!",
   ])("accepts sound words: %s", (show) => {
     expect(misspelledWords(show)).toEqual([]);
+  });
+
+  // ... and so are the forms of a noise: -s, -ed, -ing, the last letter
+  // doubled where English doubles it (tasks/words-and-trail-plan.md)
+  it.each([
+    "Rain plinked on the tin roof.",
+    "Plink, plink! The rain is plinking and it plinks all night.",
+    "Pebbles plipped and plopped, plipping and plopping into the pond.",
+    "The train clacked, the bees buzzed, and the puddle splished.",
+    "The race car vroomed past and the rocket kabooms.",
+    "The path zigs and zags, so we zigged and zagged.",
+    "The race car vrooooomed past.",
+    "My boots sploosh, splooshed and splooshes.",
+  ])("accepts the forms of a sound word: %s", (show) => {
+    expect(misspelledWords(show)).toEqual([]);
+  });
+
+  it("knows every form of every noise on the list, and no form of a cry", () => {
+    const wrong = [...NOISES].flatMap(formsOf).filter((form) => misspelledWords(`It ${form}.`).length > 0);
+    expect(wrong).toEqual([]);
+    // One letter from "head", "news", "was", "says", "tasks", "weeks",
+    // "moms", "has", "wheels", "paws", "plowed": more likely a slip than a sound
+    const slips = ["haed", "ews", "aws", "yays", "tsks", "eeks", "noms", "hahs", "whees", "pows", "powed", "powing"];
+    expect(slips.filter((slip) => misspelledWords(`It ${slip}.`).length === 0)).toEqual([]);
+  });
+
+  it("still finds a form that's spelled wrong", () => {
+    expect(misspelledWords("It pliped, plinkt, plinkd, splishs, zaged and vroming.")).toEqual(["pliped", "plinkt", "plinkd", "splishs", "zaged", "vroming"]);
+  });
+
+  it("leaves the repeated-word check to the sounds themselves", () => {
+    expect(isWrittenSound("plink")).toBe(true);
+    expect(isWrittenSound("plinked")).toBe(false);
   });
 
   it.each([

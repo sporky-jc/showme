@@ -129,9 +129,10 @@ const NOT_HEAR = {
 describe("Scribbles' sound words", () => {
   it("are all Hear words, except the ones that aren't a sound", () => {
     const source = readFileSync(resolve(process.cwd(), "../backend/reviewer/soundWords.ts"), "utf8");
-    const set = source.slice(source.indexOf("new Set(["));
+    // Both lists, the cries and the noises, without the notes between them
+    const set = source.slice(source.indexOf("const CRIES = ["), source.indexOf("export const SOUND_WORDS")).replace(/\/\/.*/g, "");
     const words = [...set.matchAll(/"([a-z]+)"/g)].map((match) => match[1]);
-    expect(words.length).toBeGreaterThan(100);
+    expect(words.length).toBeGreaterThan(160);
     const skipped = new Set(Object.values(NOT_HEAR).flat());
     const missing = words.filter((word) => !skipped.has(word) && !sensesOf(word).includes("hear"));
     expect(missing).toEqual([]);

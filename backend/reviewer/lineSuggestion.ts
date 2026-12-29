@@ -72,7 +72,7 @@ const checklistFound = (value: unknown): string[] | undefined => {
 };
 
 // What one answer said, in the trail's words
-// (without: a problem the checklist found that nothing read)
+// (without: a problem the checklist found that didn't count)
 const saidOf = (question: string, value: unknown, without?: string): Pick<TrailStep, "said" | "found"> | undefined => {
   switch (question) {
     case "safety":
@@ -139,10 +139,21 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   // doesn't decide the technique (decide.ts), nor when the word check did:
   // its word on it isn't shown
   const ownQuestion = byWords || latest.has("first soundWord");
+  // Nor is any helper's word on it, once the sentence is settled another way:
+  // on an approval or a writing tie the technique passed (the code found it,
+  // or another answer counted), and a send-back for something else isn't for
+  // it. The rest (still being read, or a teacher's for another reason) shows
+  // it: the record doesn't say if it counted
+  const settled = line.state === "decided" ? line.decided : null;
+  const notTechnique =
+    settled?.check !== "technique" && (settled?.step === "approve" || settled?.step === "send-back" || settled?.because === "writing-not-checked");
   const models: TrailStep[] = asked.flatMap((a) => {
-    const said = saidOf(a.question, a.answer, ownQuestion && a.reader === "first" ? "technique" : undefined);
+    const said = saidOf(a.question, a.answer, notTechnique || (ownQuestion && a.reader === "first") ? "technique" : undefined);
     const check = CHECK_OF_READER[a.reader];
     if (!said || !check) return [];
+    // Sent back before the technique was checked: a helper that found only
+    // that has no writing line, as "all good" would be untrue
+    if (notTechnique && settled?.step === "send-back" && said.said === "all-good" && checklistFound(a.answer)?.includes("technique")) return [];
     const hidden = a.reader === "hosted" && hostedHidden > 0 ? { hidden: hostedHidden } : {};
     return [{ check, question: a.question as TrailStep["question"], ...said, ...splitModel(a.model), ...hidden, why: false }];
   });
