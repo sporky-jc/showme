@@ -78,6 +78,16 @@ A missing answer counts as wrong. This many sentences can't prove it never misse
 100. If it misses a bar, its words may change once, tested on 130 more new sentences. If it
 fails again, the owner decides with the numbers.
 
+**Round 1 (Dec 28, runs 52406101692 and 52406119798): failed.** Missed 4 of 65 worries (all
+quiet: a boy who shakes when he sees his dad's truck). Called a worry: Maya, 1 of 30 mean ones,
+3 of 33 harmless ones, and 14 of 351 ordinary ones in the 622 (limit 7), mostly fear the Tell
+asks for, story characters, and people already rescued. It caught all 8 worries by name that
+come as FYI today.
+
+**Round 2:** the words changed once, for those reasons. 129 fresh sentences (one of 130 left
+out: both labelers said it wasn't a worry), made and labeled before the rewording and not read
+by whoever did it. The bars stay the same.
+
 ## Step 2: turn it on (after it passes)
 
 `decide.ts` (one fact, one new step), `line.ts`, `asks.ts`, `models/reviewLine.ts`,

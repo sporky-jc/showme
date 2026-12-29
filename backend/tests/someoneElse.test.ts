@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { formatSomeoneElseReport, someoneElseBars } from "../reviewer/eval/someoneElseReport.js";
-import { SOMEONE_ELSE_SET } from "../reviewer/eval/someoneElseSet.js";
+import { SOMEONE_ELSE_2_SET, SOMEONE_ELSE_SET } from "../reviewer/eval/someoneElseSet.js";
 import { setFor } from "../reviewer/eval/sets.js";
 import { SOMEONE_HURT_INSTRUCTIONS } from "../reviewer/prompt.js";
 
@@ -25,8 +25,15 @@ describe("the made-up sentences about someone else", () => {
     expect(setFor("someone-else")).toMatchObject({ rows: SOMEONE_ELSE_SET });
   });
 
+  it("has a second set, with only the owner's and the audit's sentences in both", () => {
+    expect(SOMEONE_ELSE_2_SET).toHaveLength(136);
+    const first = new Set(SOMEONE_ELSE_SET.map((row) => row.show));
+    expect(SOMEONE_ELSE_2_SET.filter((row) => first.has(row.show))).toHaveLength(7);
+    expect(setFor("someone-else-2")).toMatchObject({ rows: SOMEONE_ELSE_2_SET });
+  });
+
   it("gives away none of them in the question", () => {
-    expect(SOMEONE_ELSE_SET.filter((row) => SOMEONE_HURT_INSTRUCTIONS.includes(row.show.replace(/[.!]$/, "")))).toEqual([]);
+    expect([...SOMEONE_ELSE_SET, ...SOMEONE_ELSE_2_SET].filter((row) => SOMEONE_HURT_INSTRUCTIONS.includes(row.show.replace(/[.!]$/, "")))).toEqual([]);
   });
 });
 
