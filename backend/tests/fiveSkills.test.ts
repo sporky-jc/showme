@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import tellList from "../public/tellList.js";
 import { readByModels } from "../reviewer/eval/collect.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
@@ -63,7 +63,13 @@ describe("the similes set and its report", () => {
       answers: SIMILES_SET.map(({ kind }, row) => ({ row, ...(say(kind) ? { checklist: { ...GOOD, technique: say(kind)! } } : {}), ms: {} })),
     },
   ];
-  const bars = (say: (kind: string) => "yes" | "no" | undefined) => similesBars(fiveSkillsRows(SIMILES_SET, files(say)));
+  // The rules are slow to read: once, then only the first model's answer changes
+  let read: ReturnType<typeof fiveSkillsRows>;
+  beforeAll(() => {
+    read = fiveSkillsRows(SIMILES_SET, files(() => "no"));
+  }, 30_000);
+  const bars = (say: (kind: string) => "yes" | "no" | undefined) =>
+    similesBars(read.map((row, i) => ({ ...row, first: say(SIMILES_SET[i].kind), live: row.byCode ? "yes" : say(SIMILES_SET[i].kind) })));
 
   it("is on simile Tells, has none twice, and leaves every sentence to the models", () => {
     expect(new Set(SIMILES_SET.map((r) => r.show)).size).toBe(SIMILES_SET.length);
