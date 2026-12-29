@@ -29,4 +29,14 @@ describe("the student's list of sentences", () => {
 
     expect(list).toEqual([day1]);
   });
+
+  // Sentences from before each day could have only one may share a day
+  it("puts an edited sentence in its own place, not over another from the same day", () => {
+    const older = { ...day1, _id: "s0", show: "My nose turned to ice." };
+    const edited = { ...day1, show: "Frost bit my fingers." };
+
+    const list = usersentences([older, day1, day2], { type: "EDIT", payload: edited });
+
+    expect(list).toEqual([older, edited, day2]);
+  });
 });
