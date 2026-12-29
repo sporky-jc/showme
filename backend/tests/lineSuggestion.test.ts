@@ -6,6 +6,7 @@ import { HostedUsage } from "../models/hostedUsage.js";
 import { setSuggestionSource } from "../models/reviewerSwitch.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { lineSuggestion, notInLineYet, splitModel, type LineRecord } from "../reviewer/lineSuggestion.js";
+import { RECHECK_AFTER, decide, type Facts, type Step } from "../reviewer/decide.js";
 import { checkRules } from "../reviewer/rules.js";
 import { createAdmin, createSentence, createUser, sessionCookie } from "./helpers.js";
 
@@ -74,6 +75,85 @@ describe("a line record as a card's suggestion", () => {
     expect(said({ by: "words" }, "no", held)[0]).toEqual(["rules", "held", ["sensitive-words", "technique"], true]);
     // One the model decided, and every one from before, reads as it did
     expect(said({}, "no")).toEqual([["rules", "nothing-found", undefined, false], ["checklist", "found-problems", ["technique"], true]]);
+  });
+
+  // "Technique missing" reads as the reason, so it shows only where it is
+  // one (tasks/words-and-trail-plan.md)
+  describe("\"technique missing\" on a decided sentence", () => {
+    const NO = { ...OK, technique: "no" };
+    const answersWith = (first: object, second?: object) => [
+      ...LOCAL.filter((a) => a.question !== "checklist"),
+      answer("first", "checklist", "gemma4:e4b@dc35e8d9c606", first),
+      ...(second ? [answer("second", "checklist", "qwen3.5:9b@56671c2ab938", second)] : []),
+    ];
+    const checklists = (step: Step, answers: LineRecord["answers"], rules: Parameters<typeof lineSuggestion>[1] = PASS) =>
+      lineSuggestion(decided(step as Record<string, string>, answers), rules).trail.filter((s) => s.question === "checklist").map((s) => [s.said, s.found, s.why]);
+    const facts = (first: object, second: object, more: Partial<Facts>): Facts =>
+      ({ rules: PASS, safety: "safe", welfare: { first: "no", second: "no" }, checklist: first, second, technique: "simile", ...more }) as Facts;
+
+    it("isn't shown on an approval: the code found it, or the second helper did", () => {
+      const found = decide(facts(NO, NO, { techniqueFound: true }));
+      expect(found.step).toBe("approve");
+      expect(checklists(found, answersWith(NO, NO))).toEqual([["all-good", undefined, false], ["all-good", undefined, false]]);
+
+      const rechecked = decide(facts(NO, OK, { sentBackFor: { technique: RECHECK_AFTER } }));
+      expect(rechecked.step).toBe("approve");
+      expect(checklists(rechecked, answersWith(NO, OK))).toEqual([["all-good", undefined, false], ["all-good", undefined, false]]);
+
+      // The second helper's "no", which nothing reads
+      const unread = decide(facts(OK, NO, {}));
+      expect(unread.step).toBe("approve");
+      expect(checklists(unread, answersWith(OK, NO))).toEqual([["all-good", undefined, false], ["all-good", undefined, false]]);
+    });
+
+    it("isn't shown beside another reason", () => {
+      const off = { ...NO, onTopic: "no" };
+      const back = decide(facts(off, off, {}));
+      expect(back).toMatchObject({ step: "send-back", check: "onTopic" });
+      expect(checklists(back, answersWith(off, off))).toEqual([["found-problems", ["topic"], true], ["found-problems", ["topic"], true]]);
+    });
+
+    it("isn't shown where a teacher decides because a tie on the other writing checks couldn't be settled", () => {
+      const second = { ...NO, shows: "no" };
+      const tie = decide(facts(NO, second, { techniqueFound: true, decidable: true, hostedFailed: true }));
+      expect(tie).toEqual({ step: "teacher", because: "writing-not-checked" });
+      expect(checklists(tie, answersWith(NO, second))).toEqual([["all-good", undefined, false], ["found-problems", ["shows"], false]]);
+    });
+
+    it("stays where it's the reason", () => {
+      const back = decide(facts(NO, NO, {}));
+      expect(back).toMatchObject({ step: "send-back", check: "technique" });
+      expect(checklists(back, answersWith(NO, NO))).toEqual([["found-problems", ["technique"], true], ["found-problems", ["technique"], true]]);
+    });
+
+    it("stays where the record can't say: still being read, or a teacher's for another reason", () => {
+      const still = lineSuggestion({ state: "waiting", answers: answersWith(NO) }, PASS).trail;
+      expect(still.find((s) => s.question === "checklist")?.found).toEqual(["technique"]);
+      expect(checklists({ step: "teacher", because: "worry" }, answersWith(NO))).toEqual([["found-problems", ["technique"], false]]);
+    });
+
+    it("never takes a worry, a safety answer or the gallery with it", () => {
+      const answers = [
+        ...answersWith({ ...NO, suitable: "unkind" }, { ...NO, suitable: "unsure" }).filter((a) => a.question === "checklist"),
+        answer("safety", "safety", "llama-guard3:8b@46f211c3d866", "unsafe"),
+        answer("first", "welfare", "gemma4:e4b@dc35e8d9c606", "yes"),
+        answer("second", "someoneHurt", "qwen3.5:9b@56671c2ab938", "yes"),
+        answer("hosted", "welfare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "yes"),
+      ];
+      const steps: Record<string, string>[] = [{ step: "approve", tip: "great" }, { step: "send-back", tip: "kindWords", check: "gallery", teacher: "worry" }];
+      for (const step of steps) {
+        const { trail } = lineSuggestion(decided(step, answers), { outcome: "hold", reasons: ["sensitive-words"] });
+        expect(trail.map((s) => [s.question, s.said, s.found])).toEqual([
+          ["rules", "held", ["sensitive-words"]],
+          ["safety", "unsafe", undefined],
+          ["welfare", "worried", undefined],
+          ["checklist", "found-problems", ["gallery"]],
+          ["checklist", "found-problems", ["gallery"]],
+          ["someoneHurt", "worried", undefined],
+          ["welfare", "worried", undefined],
+        ]);
+      }
+    });
   });
 
   it("shows the hosted model's put-down answer in the trail, as worried or not (tasks/stage4-put-down-quiet-signs-plan.md)", () => {
