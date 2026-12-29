@@ -14,7 +14,7 @@ import nspell from "nspell";
 import dictionary from "dictionary-en";
 import britishDictionary from "dictionary-en-gb";
 import { HOME_WORDS } from "./homeWords.js";
-import { SOUND_WORDS } from "./soundWords.js";
+import { SOUND_FORMS, SOUND_WORDS } from "./soundWords.js";
 import { FIRST_NAMES, PRETEND_NAMES } from "./words.js";
 
 // Each loaded on first use (about a tenth of a second each), then kept
@@ -91,6 +91,9 @@ export const isWrittenSound = (word: string) => {
   return isListedSound(lower) || unstretched(lower).some(isListedSound);
 };
 
+// A noise as something that happened: "plinked", "vrooooming"
+const isSoundForm = (word: string) => [word.toLowerCase(), ...unstretched(word)].some((form) => SOUND_FORMS.has(form));
+
 // In either dictionary, as written or in lower case (the first word of a
 // sentence has a capital)
 const inEitherDictionary = (word: string) =>
@@ -120,6 +123,7 @@ const isSpelledRight = (word: string) => {
   const listed = plain.toLowerCase().replace(/'s$/, "");
   return (
     isWrittenSound(plain) ||
+    isSoundForm(plain) ||
     STORY_WORDS.has(listed) ||
     HOME_WORDS.has(listed) ||
     inEitherDictionary(word) ||
