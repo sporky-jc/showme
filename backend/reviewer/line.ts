@@ -143,7 +143,7 @@ export const factsFor = async (
   return {
     rules,
     writingTip: writingTipFor(sentence.show),
-    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show) === true, ...alliterationFact(technique, sentence.show) } : {}),
+    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show, rules.outcome === "hold") === true, ...alliterationFact(technique, sentence.show) } : {}),
     namesAPerson: namesAPerson(sentence.show),
     nameDetails: hasNameDetails(sentence.show),
     usesTellWords: usesTellWords(sentence.tell, sentence.show),

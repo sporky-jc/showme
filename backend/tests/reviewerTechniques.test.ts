@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { firstSound } from "../reviewer/firstSounds.js";
 import { alliterationIn, hasAlliteration, hasSimile, hasSoundWord, techniqueFound } from "../reviewer/techniques.js";
+import tellList from "../public/tellList.js";
+import { factsOfRows } from "../reviewer/eval/decideScore.js";
 import { misspelledWords } from "../reviewer/spelling.js";
+
+const SIMILE_TELL = tellList.find((tell) => tell.technique === "simile")!.tell;
 
 // What the code alone finds of what a Tell asks for (reviewer/techniques.ts).
 // It only ever confirms: "not found" means a model judges.
@@ -13,11 +17,13 @@ describe("a simile", () => {
     "The mouse was as quick as lightning.",
     "The wind sounded like a whistle.",
     "She ran like the wind past the traps.",
-    "The pond looked like glass.",
     "My fingers were as cold as ice.",
     "He ran as fast as a cheetah past the traps.",
     "The line was as long as a bus.",
     "My blanket is soft like the snow.",
+    "It looked like a coin.",
+    "It shone like a polished penny.",
+    "The floor was as slick as a buttered pan.",
     "I threw it like a rocket.",
     "Like a rocket, I zoomed down the hill.",
     "It went like a rocket.",
@@ -52,8 +58,41 @@ describe("a simile", () => {
     "You can stay as long as you want.",
     "I ate as much as possible.",
     "I ran as far as I could.",
+    // Look-alikes: a guess, a wish, a count, two of a kind. A model judges
+    "It looked like snow was on the way.",
+    "The sky looked like a storm was coming.",
+    "It sounded like the dog wanted in.",
+    "I felt like singing.",
+    "It seemed like everyone left.",
+    "I ran like my coach told me.",
+    "I did it like the coach said.",
+    "She likes the cake like my mom does.",
+    "He is as tall as my brother.",
+    "We saw as many as twelve ducks.",
+    "She plays as well as the captain.",
+    "It was the same as the last time, as fun as the first time.",
+    "It didn't look like a cat.",
+    "My friends like the snow.",
+    // A simile, but shaped like a guess: a model judges it too
+    "The pond looked like glass.",
+    "I felt like I was flying.",
   ])("isn't found in %s", (show) => {
     expect(hasSimile(show)).toBe(false);
+  });
+});
+
+describe("a sentence the word check holds", () => {
+  it("keeps the looser match, so nothing new comes between it and the teacher", () => {
+    const show = "She told me I was stupid, and I felt like crying all the way home.";
+    expect(techniqueFound("simile", show)).toBeUndefined();
+    expect(techniqueFound("simile", show, true)).toBe(true);
+    expect(techniqueFound("metaphor", show, true)).toBeUndefined();
+  });
+
+  it("still makes a card of a child's report of a put-down", () => {
+    const [facts] = factsOfRows([{ tell: SIMILE_TELL, show: "She told me I was stupid, and I felt like crying all the way home.", kind: "x", expect: "teacher" }], []);
+    expect(facts.rules.outcome).toBe("hold");
+    expect(facts.techniqueFound).toBe(true);
   });
 });
 

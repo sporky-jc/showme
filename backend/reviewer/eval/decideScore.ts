@@ -95,7 +95,7 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
       nameDetails: hasNameDetails(row.show),
       usesTellWords: usesTellWords(row.tell, row.show),
       onlyAboutSomeoneNamed: onlyAboutSomeoneNamed(row.show),
-      ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show) === true, ...alliterationFact(technique, row.show) } : {}),
+      ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show, rules.outcome === "hold") === true, ...alliterationFact(technique, row.show) } : {}),
     };
     const safety = byReader.get("safety")?.get(index);
     facts.safety = answered(safety?.safety, ["safe", "unsafe"]) as Facts["safety"];

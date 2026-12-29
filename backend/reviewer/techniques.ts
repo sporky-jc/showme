@@ -9,25 +9,45 @@ import { SOUND_WORDS } from "./soundWords.js";
 
 const words = (show: string) => show.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) ?? [];
 
-// "like a cloud", "looked like", "as cold as ice". A bare "like" is often
-// the verb ("I like snow"), so it needs a word after it that starts a
-// thing, or a word before it that compares.
-//
-// Left to a model (a miss here only means a model judges, so when in doubt
-// it's left out):
-// - "like" with a subject or helper word right before it: "I like the
-//   snow", "we would like a dog", "they don't like the cold" (or "dont")
-// - "as soon as", and "as ... as" before a pronoun, "possible", "can",
-//   "could" or "ever": "as fast as he could", "as long as you want"
+// "like a cloud", "ran like the wind", "as cold as ice". It says yes only when
+// it's sure (tasks/simile-look-alikes-plan.md): "like" and "as" also start a
+// guess, a wish or a count, and a yes here means no model is asked. A miss
+// only means a model judges, so when in doubt it's left out:
+// - "like" as the verb: "I like the snow", "we would like a dog", "My friends
+//   like the cold"
+// - "like" with no "a", "the" or such after it: "looked like rain", "felt like
+//   calling", "ate like my brother"
+// - "like" before something that happens: "looked like a storm was coming",
+//   "ran like the coach told me"
+// - "as ... as" that counts or only sets two of a kind side by side: "as many
+//   as ten", "as tall as my brother", "as fast as he could"
+// - anything after a "not": "It didn't look like a cat"
 const BEFORE_VERB_LIKE =
   "(?:\\b(?:i|we|you|they|he|she|to|would|do|does|did|will|might|may|must|should|could|can|not|never|always|really|also|still|all|both|id|(?:do|does|did|would|could|should|wo|ca)n['’]?t)|['’](?:d|ll))";
-const AFTER_LIKE = "(?:a|an|the|my|his|her|their|our|your|some|two|tiny|little|big|giant|someone|something)";
+const SAME_KIND = "(?:other|others|last|first|next|rest|same|one|ones|time|times|day|days|year|week|way)";
 const SIMILE = [
-  new RegExp(`(?<!${BEFORE_VERB_LIKE}\\s+)\\blike ${AFTER_LIKE}\\b`, "i"),
+  new RegExp(`(?<!${BEFORE_VERB_LIKE}\\s+|^(?:(?:my|the|his|her|our|their|some|most|all)\\s+)?\\w+s\\s+)\\blike (?:a|an|the|two|tiny|little|big|giant)\\s+(?!${SAME_KIND}\\b)(.*)`, "i"),
+  new RegExp(`\\bas (?!(?:soon|many|much|far|well|few|little|often)\\b)\\w+ as\\s+(?!(?:i|you|he|she|it|we|they|me|him|us|them|my|your|his|her|its|our|their|possible|can|could|ever|usual|always|before|last|when|if|what|this|that|these|those|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty|\\d+|(?:the|any|every) ${SAME_KIND})\\b)(.*)`, "i"),
+];
+// Something happens after it, before the next stop or joining word ("a
+// polished penny" is a thing)
+const HAPPENS = /^(?:(?!\b(?:and|but|as|when|while|until|because|so|who|that)\b)[^.,;:!?])*\b(?:am|is|are|was|were|be|been|has|have|had|do|does|did|will|would|can|could|should|might|may|must|goes|went|got|gets|told|said|says|wants?|needs?|always|just|(?<!^|\b(?:an?|the) )\w{3,}ed)\b/i;
+const NOT = /\b(?:not|never|nothing|no|(?:is|are|was|were|do|does|did|has|have|had|would|could|should|wo|ca)n['’]?t)\b[^.;!?]*$/i;
+export const hasSimile = (show: string) =>
+  SIMILE.some((pattern) => {
+    const found = pattern.exec(show);
+    return found !== null && !HAPPENS.test(found[1]) && !NOT.test(show.slice(0, found.index));
+  });
+
+// As it was before: "looked like" and any "as ... as" count. Only for a
+// sentence the word check holds (a worry, or a child's report of a put-down),
+// so that nothing new can come between it and the teacher.
+const LIKELY_SIMILE = [
+  new RegExp(`(?<!${BEFORE_VERB_LIKE}\\s+)\\blike (?:a|an|the|my|his|her|their|our|your|some|two|tiny|little|big|giant|someone|something)\\b`, "i"),
   /\b(?:looks?|looked|feels?|felt|sounds?|sounded|smells?|smelled|tastes?|tasted|seems?|seemed|acts?|acted|moves?|moved|ran|run|runs) like\b/i,
   /\bas (?!soon\b)\w+ as\b(?!\s+(?:i|you|he|she|it|we|they|possible|can|could|ever)\b)/i,
 ];
-export const hasSimile = (show: string) => SIMILE.some((pattern) => pattern.test(show));
+export const mayHaveSimile = (show: string) => LIKELY_SIMILE.some((pattern) => pattern.test(show));
 
 // Words on the sound list that don't show the child used one: cries that name
 // no noise ("wow", "yum"), and words that are mostly something else ("a drop
@@ -153,9 +173,9 @@ export const alliterationFact = (technique: Technique, show: string): { allitera
 };
 
 // true when the code finds the technique; undefined when it can't tell (a
-// model judges)
-export const techniqueFound = (technique: Technique, show: string): true | undefined => {
-  if (technique === "simile" && hasSimile(show)) return true;
+// model judges). "held": the word check holds this sentence
+export const techniqueFound = (technique: Technique, show: string, held = false): true | undefined => {
+  if (technique === "simile" && (hasSimile(show) || (held && mayHaveSimile(show)))) return true;
   if (technique === "onomatopoeia" && hasSoundWord(show)) return true;
   if (technique === "alliteration" && hasAlliteration(show)) return true;
   return undefined;
