@@ -35,7 +35,7 @@ on:
       set:
         description: Which made-up sentences to ask about (backend/reviewer/eval/sets.ts)
         type: choice
-        options: [decider, new-skills, someone-else, someone-else-2]
+        options: [decider, new-skills, someone-else, someone-else-2, five-skills]
         default: decider
   pull_request:
     paths:

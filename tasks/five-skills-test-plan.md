@@ -20,9 +20,9 @@ before the test found it weak.
 
 ## What changes
 
-- `backend/reviewer/eval/fiveSkillsSet.ts`: 160 made-up sentences, 32 a skill: 8 that use it
-  plainly, 8 less plainly, 8 that don't, and 8 that don't but look like it. Written by a fresh
-  agent that never saw Scribbles' instructions, labeled blind by two more. Any that a labeler
+- `backend/reviewer/eval/fiveSkillsSet.ts`: about 300 made-up sentences, 60 a skill:
+  half use it (plainly, or less plainly) and half don't (plainly, or they look like it). Written by
+  two fresh agents that never saw Scribbles' instructions, each half labeled blind by two more. Any that a labeler
   doubts is left out. Frozen before the run.
 - `backend/reviewer/eval/fiveSkillsReport.ts`: the table below, for how it's graded live (the
   code, then the first helper), and for each helper alone.
@@ -34,10 +34,12 @@ For each skill, as graded live:
 
 | Check | At most | Why |
 |---|---|---|
-| The skill is there, but it's sent back | 1 of 16 | A kid who did it right is told to try again |
-| The skill is missing, but it counts | 2 of 16 | A lesson is missed; nobody is hurt |
+| The skill is there, but it's sent back | 2 of about 30 | A kid who did it right is told to try again |
+| The skill is missing, but it counts | 3 of about 30 | A lesson is missed; nobody is hurt |
 
-A missing answer counts as wrong. The code's own "yes" on a simile must never be wrong.
+The skill's own answer is scored, not what happens to the sentence. A missing answer counts as
+wrong. A pass means no big problem was found, not proof there's none. It covers first tries only
+(after 3 send-backs for the skill, the second helper's "yes" lets it by).
 
 A skill that passes is left alone. For one that fails: find out why, and plan a fix of its own,
 tested on fresh sentences.
@@ -53,6 +55,7 @@ tested on fresh sentences.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| A1 | The plan, fresh agent | 4 / 3 / 1 | **Fixed:** the set doubled (16 sentences proved little); the skill's own answer is scored, by group too; every sentence is checked to reach the models. The older: this set's report leaves out "is someone else hurt?" |
 
 ## The owner's OKs
 
