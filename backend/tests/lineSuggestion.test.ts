@@ -113,6 +113,17 @@ describe("a line record as a card's suggestion", () => {
       expect(checklists(back, answersWith(off, off))).toEqual([["found-problems", ["topic"], true], ["found-problems", ["topic"], true]]);
     });
 
+    // The decider stopped before the technique, so "all good" would be untrue
+    it("drops a helper's writing line on a send-back for something else, when technique was all it found", () => {
+      for (const more of [{ nameDetails: true }, { namesAPerson: true, teasing: { first: "yes", second: "no" } }] as Partial<Facts>[]) {
+        const back = decide(facts(NO, NO, more));
+        expect(back).toMatchObject({ step: "send-back", check: more.nameDetails ? "privacy" : "gallery" });
+        expect(checklists(back, answersWith(NO, NO))).toEqual([]);
+        // A helper that found nothing at all still says so
+        expect(checklists(back, answersWith(NO, OK))).toEqual([["all-good", undefined, false]]);
+      }
+    });
+
     it("isn't shown where a teacher decides because a tie on the other writing checks couldn't be settled", () => {
       const second = { ...NO, shows: "no" };
       const tie = decide(facts(NO, second, { techniqueFound: true, decidable: true, hostedFailed: true }));

@@ -92,8 +92,8 @@ describe("the spelling check", () => {
     const wrong = [...NOISES].flatMap(formsOf).filter((form) => misspelledWords(`It ${form}.`).length > 0);
     expect(wrong).toEqual([]);
     // One letter from "head", "news", "was", "says", "tasks", "weeks",
-    // "moms", "has", "wheels": more likely a slip than a sound
-    const slips = ["haed", "ews", "aws", "yays", "tsks", "eeks", "noms", "hahs", "whees"];
+    // "moms", "has", "wheels", "paws", "plowed": more likely a slip than a sound
+    const slips = ["haed", "ews", "aws", "yays", "tsks", "eeks", "noms", "hahs", "whees", "pows", "powed", "powing"];
     expect(slips.filter((slip) => misspelledWords(`It ${slip}.`).length === 0)).toEqual([]);
   });
 

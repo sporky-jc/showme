@@ -151,6 +151,9 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
     const said = saidOf(a.question, a.answer, notTechnique || (ownQuestion && a.reader === "first") ? "technique" : undefined);
     const check = CHECK_OF_READER[a.reader];
     if (!said || !check) return [];
+    // Sent back before the technique was checked: a helper that found only
+    // that has no writing line, as "all good" would be untrue
+    if (notTechnique && settled?.step === "send-back" && said.said === "all-good" && checklistFound(a.answer)?.includes("technique")) return [];
     const hidden = a.reader === "hosted" && hostedHidden > 0 ? { hidden: hostedHidden } : {};
     return [{ check, question: a.question as TrailStep["question"], ...said, ...splitModel(a.model), ...hidden, why: false }];
   });

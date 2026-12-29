@@ -23,11 +23,13 @@ const CRIES = [
   "mm", "munch", "nom", "oof", "ooh", "oops", "ouch", "ow", "phew", "pff", "psst", "puff",
   "shh", "shush", "sigh", "slurp", "sniff", "snore", "sob", "tsk", "ugh", "uh", "um", "whew",
   "whoa", "wow", "yay", "yawn", "yikes", "yippee", "yuck", "yum", "zz", "whee",
+  // ... and a bang whose forms hide a slip too ("pows" for "paws")
+  "pow",
 ];
 export const NOISES = [
   // Bangs, crashes and hits
   "bam", "bang", "bash", "biff", "bonk", "boom", "bop", "clang", "clank", "clatter", "clonk",
-  "crack", "crash", "creak", "kaboom", "kapow", "kerplunk", "knock", "pow", "smack",
+  "crack", "crash", "creak", "kaboom", "kapow", "kerplunk", "knock", "smack",
   "smash", "splat", "thud", "thump", "thunk", "thwack", "wallop", "wham", "whack", "whomp",
   // Water, snow and weather
   "crunch", "drip", "drop", "gurgle", "patter", "pitter", "plink", "plip", "plonk", "plop",
