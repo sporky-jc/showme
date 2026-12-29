@@ -61,8 +61,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | Build | the builder's own note | 0 / 0 / 1 | Older: PATCH /MyPage finds the sentence by its day, so with two for one day it changes the first, even when the student opened the second. Left for its own change. |
-| 1 | A (plan) | | audit needed |
-| 1 | C (code) | | audit needed |
+| 1 | A and C: a fresh agent read the plan with the finished code | 0 / 1 / 1 | Nit: the plan didn't mention the low "scan changes"; it's run before the merge, and its result is in the pull request. Older: the one above. Taking the fix out made exactly the three new tests fail |
 
 ## The owner's OKs
 
