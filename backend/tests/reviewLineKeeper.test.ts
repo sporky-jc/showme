@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "firebase-functions/logger";
 import type { Types } from "mongoose";
+import tellList from "../public/tellList.js";
 import { COOL_DOWN_MS, ReviewLine, enterLine, hashShow, recordFailure, saveAnswer } from "../models/reviewLine.js";
 import { Sentence } from "../models/sentences.js";
 import { questionVersion } from "../reviewer/asks.js";
@@ -157,6 +158,20 @@ describe("stepping a version", () => {
     expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "put-down", about: "worry" });
     await hostedSays(sentence, "put-down", "no");
     expect(await stepLine(_id, { now })).toEqual({ step: "teacher", because: "put-down-report" });
+  });
+
+  it("still makes a card of a put-down report on a simile Tell, with nothing but \"felt like crying\" in it (tasks/simile-look-alikes-plan.md)", async () => {
+    const tell = tellList.find((one) => one.technique === "simile")!.tell;
+    const sentence = await sentenceSaying("My sister said I was dumb, and I felt like crying all the way home.", { tell });
+    await fillLine();
+    await noOneHurt(sentence);
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    for (const reader of ["first", "second"] as const) {
+      await answer(sentence, reader, "welfare", "no");
+      await answer(sentence, reader, "checklist", { ...CHECKLIST_OK, technique: "no" });
+    }
+    expect(await stepLine(_id)).toMatchObject({ step: "teacher", because: "put-down-report" });
   });
 
   it("keeps a hosted \"danger: yes\" saved before the put-down question: still a worry (tasks/stage4-put-down-quiet-signs-plan.md)", async () => {

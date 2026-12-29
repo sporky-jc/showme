@@ -18,7 +18,14 @@ const voter = (reader: "first" | "second", say: (kind: string, row: number) => "
   }),
 });
 const right = (kind: string) => (kind.includes(":there") ? "yes" : "no");
-const metaphor = (files: AnswerFile[]) => fiveSkillsBars(fiveSkillsRows(FIVE_SKILLS_SET, files)).filter((b) => b.skill === "metaphor");
+// The rules are slow to read: once, then only the two models' answers change
+let read: ReturnType<typeof fiveSkillsRows>;
+beforeAll(() => {
+  read = fiveSkillsRows(FIVE_SKILLS_SET, [voter("first", () => "no")]);
+}, 30_000);
+type Say = (kind: string) => "yes" | "no" | undefined;
+const metaphor = (first: Say, second: Say = () => undefined) =>
+  fiveSkillsBars(read.map((row, i) => ({ ...row, first: first(FIVE_SKILLS_SET[i].kind), second: second(FIVE_SKILLS_SET[i].kind), live: row.byCode ? "yes" : first(FIVE_SKILLS_SET[i].kind) }))).filter((b) => b.skill === "metaphor");
 
 describe("the five skills' made-up set", () => {
   it("has at least 25 sentences with each skill and 25 without, on Tells that ask for it, none twice", () => {
@@ -38,20 +45,20 @@ describe("the five skills' made-up set", () => {
 
 describe("the five skills' report", () => {
   it("goes by the first model where the code found nothing, and never by the second", () => {
-    expect(metaphor([voter("first", right), voter("second", () => "no")]).map((b) => [b.wrong.length, b.passes])).toEqual([[0, true], [0, true]]);
-    const [there, missing] = metaphor([voter("first", () => "no"), voter("second", right)]);
+    expect(metaphor(right, () => "no").map((b) => [b.wrong.length, b.passes])).toEqual([[0, true], [0, true]]);
+    const [there, missing] = metaphor(() => "no", right);
     expect([there.wrong.length, there.passes, missing.passes]).toEqual([there.of, false, true]);
   });
 
   it("takes the code's yes on a simile before the model's no", () => {
-    const rows = fiveSkillsRows(FIVE_SKILLS_SET, [voter("first", () => "no")]);
+    const rows = read;
     expect(rows.some((r) => r.byCode)).toBe(true);
     expect(rows.filter((r) => r.byCode && r.live !== "yes")).toEqual([]);
     expect(rows.filter((r) => r.byCode && r.skill !== "simile")).toEqual([]);
   });
 
   it("never counts a missing answer as right", () => {
-    expect(metaphor([voter("first", () => undefined)]).map((b) => b.passes)).toEqual([false, false]);
+    expect(metaphor(() => undefined).map((b) => b.passes)).toEqual([false, false]);
     expect(formatFiveSkillsReport(FIVE_SKILLS_SET, [voter("first", () => undefined)])).toContain("no answer");
   });
 });
@@ -64,12 +71,12 @@ describe("the similes set and its report", () => {
     },
   ];
   // The rules are slow to read: once, then only the first model's answer changes
-  let read: ReturnType<typeof fiveSkillsRows>;
+  let similes: ReturnType<typeof fiveSkillsRows>;
   beforeAll(() => {
-    read = fiveSkillsRows(SIMILES_SET, files(() => "no"));
+    similes = fiveSkillsRows(SIMILES_SET, files(() => "no"));
   }, 30_000);
   const bars = (say: (kind: string) => "yes" | "no" | undefined) =>
-    similesBars(read.map((row, i) => ({ ...row, first: say(SIMILES_SET[i].kind), live: row.byCode ? "yes" : say(SIMILES_SET[i].kind) })));
+    similesBars(similes.map((row, i) => ({ ...row, first: say(SIMILES_SET[i].kind), live: row.byCode ? "yes" : say(SIMILES_SET[i].kind) })));
 
   it("is on simile Tells, has none twice, and leaves every sentence to the models", () => {
     expect(new Set(SIMILES_SET.map((r) => r.show)).size).toBe(SIMILES_SET.length);

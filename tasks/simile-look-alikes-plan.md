@@ -59,6 +59,15 @@ The last one matters most: a child who did it right must not be told to try agai
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A, the plan | 3 / 3 / 0 | **Fixed:** a put-down report ("...I felt like crying") would have been sent back instead of making a card: held sentences keep today's match. More kinds of look-alike. A bar for look-alikes alone |
+| 2 | C, the code | 2 / 4 / 0 | No worry lost in 1.5 million random cases. **Fixed:** the live path for held sentences now has a test that fails without it; "tasted like"; a second, sure simile in the same sentence; slow tests. **Kept, and told to the owner:** the cost below |
+
+## A cost we keep
+
+"Ava looked like mud." on a simile Tell: if the first helper sees no simile and only the second
+sees that it's unkind, it now goes back with the simile tip first, not the kind-words tip. It's
+still never approved, and it gets its kind-words tip once it has a simile. That's how every other
+skill works today. After three send-backs for unkindness, that round also leaves no "review" note.
+It isn't a worry: a sentence that may tell of harm goes the same way as before.
 
 ## Results: the code alone
 

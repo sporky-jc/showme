@@ -22,6 +22,8 @@ describe("a simile", () => {
     "My blanket is soft like the snow.",
     "It looked like a coin.",
     "It shone like a polished penny.",
+    "I wasn't scared, and I roared like a lion.",
+    "It sounded like a train, and I ran like a rocket.",
     "The floor was as slick as a buttered pan.",
     "I threw it like a rocket.",
     "Like a rocket, I zoomed down the hill.",
@@ -78,6 +80,8 @@ describe("a simile", () => {
     "The wind sounded like a whistle.",
     // Naming where it came from, or giving an example
     "It sounded just like the back door.",
+    "It tasted like the soup at school.",
+    "It looked like the bus broke down.",
     "The kitchen smelled like the soup on the stove.",
     "I saw what looked like a dog.",
     "I packed a few things, like the lamp and the map.",

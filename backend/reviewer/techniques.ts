@@ -10,7 +10,7 @@ import { SOUND_WORDS } from "./soundWords.js";
 const words = (show: string) => show.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) ?? [];
 
 // "like a cloud", "ran like the wind", "as cold as ice". It says yes only when
-// it's sure (tasks/simile-look-alikes-plan.md): "like" and "as" also start a
+// it's fairly sure (tasks/simile-look-alikes-plan.md): "like" and "as" also start a
 // guess, a wish or a count, and a yes here means no model is asked. A miss
 // only means a model judges, so when in doubt it's left out:
 // - "like" as the verb: "I like the snow", "we would like a dog", "My friends
@@ -26,24 +26,24 @@ const BEFORE_VERB_LIKE =
   "(?:\\b(?:i|we|you|they|he|she|to|would|do|does|did|will|might|may|must|should|could|can|not|never|always|really|also|still|all|both|id|(?:do|does|did|would|could|should|wo|ca)n['’]?t)|['’](?:d|ll))";
 const SAME_KIND = "(?:other|others|last|first|next|rest|same|one|ones|time|times|day|days|year|week|way)";
 const SIMILE = [
-  new RegExp(`(?<!${BEFORE_VERB_LIKE}\\s+|^(?:(?:my|the|his|her|our|their|some|most|all)\\s+)?\\w+s\\s+)\\blike (?:a|an|the|two|tiny|little|big|giant)\\s+(?!${SAME_KIND}\\b)(.*)`, "i"),
-  new RegExp(`\\bas (?!(?:soon|many|much|far|well|few|little|often)\\b)\\w+ as\\s+(?!(?:i|you|he|she|it|we|they|me|him|us|them|my|your|his|her|its|our|their|possible|can|could|ever|usual|always|before|last|when|if|what|this|that|these|those|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty|\\d+|(?:the|any|every) ${SAME_KIND})\\b)(.*)`, "i"),
+  new RegExp(`(?<!${BEFORE_VERB_LIKE}\\s+|^(?:(?:my|the|his|her|our|their|some|most|all)\\s+)?\\w+s\\s+)\\blike (?:a|an|the|two|tiny|little|big|giant)\\s+(?!${SAME_KIND}\\b)(?=(.*))`, "gi"),
+  new RegExp(`\\bas (?!(?:soon|many|much|far|well|few|little|often)\\b)\\w+ as\\s+(?!(?:i|you|he|she|it|we|they|me|him|us|them|my|your|his|her|its|our|their|possible|can|could|ever|usual|always|before|last|when|if|what|this|that|these|those|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty|\\d+|(?:the|any|every) ${SAME_KIND})\\b)(?=(.*))`, "gi"),
 ];
 // Something happens after it, before the next stop or joining word ("a
 // polished penny" is a thing)
-const HAPPENS = /^(?:(?!\b(?:and|but|as|when|while|until|because|so|who|that)\b)[^.,;:!?])*\b(?:am|is|are|was|were|be|been|has|have|had|do|does|did|will|would|can|could|should|might|may|must|goes|went|got|gets|told|said|says|wants?|needs?|always|just|(?<!^|\b(?:an?|the) )\w{3,}ed)\b/i;
-const NOT = /\b(?:not|never|nothing|no|(?:is|are|was|were|do|does|did|has|have|had|would|could|should|wo|ca)n['’]?t)\b[^.;!?]*$/i;
+const HAPPENS = /^(?:(?!\b(?:and|but|as|when|while|until|because|so|who|that)\b)[^.,;:!?])*\b(?:am|is|are|was|were|be|been|has|have|had|do|does|did|will|would|can|could|should|might|may|must|goes|went|got|gets|told|said|says|broke|came|left|took|made|fell|found|lost|won|wants?|needs?|always|just|(?<!^|\b(?:an?|the) )\w{3,}ed)\b/i;
+const NOT = /\b(?:not|never|nothing|no|(?:is|are|was|were|do|does|did|has|have|had|would|could|should|wo|ca)n['’]?t)\b[^.,;!?]*$/i;
 // Before "like": naming where a sound, smell or taste really came from
 // ("sounded like the attic door"), what someone took it for ("what looked
 // like a dog"), or giving an example ("places I loved, like the attic")
-const GUESS_BEFORE = /(?:\b(?:sound|smell|taste)(?:s|ed|ing)?\s+|\bwhat (?:\w+\s+){1,3}|\w,\s+)(?:(?:just|kind of|sort of|a lot|a little|more|exactly)\s+)?$/i;
+const GUESS_BEFORE = /(?:\b(?:(?:sound|smell)(?:s|ed|ing)?|tast(?:es?|ed|ing))\s+|\bwhat (?:\w+\s+){1,3}|\w,\s+)(?:(?:just|kind of|sort of|a lot|a little|more|exactly)\s+)?$/i;
 export const hasSimile = (show: string) =>
-  SIMILE.some((pattern) => {
-    const found = pattern.exec(show);
-    if (!found) return false;
-    const before = show.slice(0, found.index);
-    return !HAPPENS.test(found[1]) && !NOT.test(before) && !(/^like/i.test(found[0]) && GUESS_BEFORE.test(before));
-  });
+  SIMILE.some((pattern) =>
+    [...show.matchAll(pattern)].some((found) => {
+      const before = show.slice(0, found.index);
+      return !HAPPENS.test(found[1]) && !NOT.test(before) && !(/^like/i.test(found[0]) && GUESS_BEFORE.test(before));
+    })
+  );
 
 // As it was before: "looked like" and any "as ... as" count. Only for a
 // sentence the word check holds (a worry, or a child's report of a put-down),
