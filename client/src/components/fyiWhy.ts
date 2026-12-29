@@ -46,6 +46,7 @@ export const fyiWhy = (suggestion: ScribblesSuggestion) => {
     return "One of my helpers was worried about it, but I couldn't check it in time.";
   }
   if (putDown) return PUT_DOWN;
+  if (suggestion.trail?.some((step) => step.question === "someoneHurt" && step.said === "no-answer")) return "My helpers couldn't check if someone else is hurt.";
   if ((tip === "readAloud" || rulesSentBack) && !worried) return "My helpers couldn't read it properly.";
   return worried ? "My helpers were worried at first, then agreed it's play or a story." : "My helpers didn't agree on it.";
 };

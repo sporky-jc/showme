@@ -29,7 +29,7 @@ import {
 } from "../models/reviewLine.js";
 import { questionVersion } from "./asks.js";
 import { CLOUDFLARE_WELFARE_MODEL } from "./providers/cloudflare.js";
-import { decide, hostedQuestionFor, tieWouldWait, welfareQuestion, type Facts, type Step } from "./decide.js";
+import { decide, hostedQuestionFor, hurtNeeds, tieWouldWait, welfareQuestion, type Facts, type Step, type Voter } from "./decide.js";
 import { HOSTED_TRIES, prepareShow } from "./hostedSend.js";
 import { switchesNow } from "./apply.js";
 import { mayAutoDecide } from "../models/decisionGuards.js";
@@ -70,6 +70,7 @@ const QUESTIONS_NOW = (): Record<Question, string> => ({
   teasing: questionVersion("teasing"),
   "put-down": questionVersion("put-down"),
   soundWord: questionVersion("soundWord"),
+  someoneHurt: questionVersion("someoneHurt"),
 });
 
 // What counts now: the named model, whatever its exact version, and this
@@ -116,7 +117,7 @@ const sentBackFor = async (sentence: mongoose.Types.ObjectId) => {
 
 // Everything known about one version, for the decider
 export const factsFor = async (
-  line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
+  line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; hurtTries?: Partial<Record<Voter, number | null>> | null; hurtAskedAt?: Date | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
   sentence: { tell: string; show: string },
   {
     models = localModels(),
@@ -124,7 +125,7 @@ export const factsFor = async (
     now = new Date(),
     deciding = false,
   }: { models?: ReturnType<typeof localModels>; hostedModel?: string; now?: Date; deciding?: boolean } = {}
-): Promise<Facts> => {
+): Promise<Facts & Required<Pick<Facts, "someoneHurt">>> => {
   const rules = checkRules(sentence.tell, sentence.show);
   const answers = currentAnswers({ answers: named(line.answers) }, currentVersions(models, hostedModel));
   const question = welfareQuestion(rules);
@@ -160,6 +161,12 @@ export const factsFor = async (
       first: answerOf(answers, "first", "teasing") as "yes" | "no" | undefined,
       second: answerOf(answers, "second", "teasing") as "yes" | "no" | undefined,
     },
+    someoneHurt: {
+      first: answerOf(answers, "first", "someoneHurt") as "yes" | "no" | undefined,
+      second: answerOf(answers, "second", "someoneHurt") as "yes" | "no" | undefined,
+    },
+    hurtTries: { first: line.hurtTries?.first ?? 0, second: line.hurtTries?.second ?? 0 },
+    ...(line.hurtAskedAt ? { hurtWaitedMs: now.getTime() - line.hurtAskedAt.getTime() } : {}),
     soundWord: answerOf(answers, "first", "soundWord") as "yes" | "no" | undefined,
     checklist: checklistOf(answerOf(answers, "first", "checklist")),
     second: checklistOf(answerOf(answers, "second", "checklist")),
@@ -242,6 +249,10 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
         .filter((voter) => facts.teasing?.[voter] === undefined)
         .map((reader) => ({ reader, question: "teasing" as const }));
       break;
+    case "ask-someone-hurt":
+      set.needs = hurtNeeds(facts).map((reader) => ({ reader, question: "someoneHurt" as const }));
+      if (!line.hurtAskedAt) set.hurtAskedAt = now;
+      break;
     case "ask-sound-word":
       set.needs = [{ reader: "first", question: "soundWord" }];
       break;
@@ -250,7 +261,9 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
       if (step.about === "worry" && !line.worryRaisedAt) set.worryRaisedAt = now;
       if (step.about === "writing" && !line.writingTieAt) set.writingTieAt = now;
       break;
-    default:
+    case "approve":
+    case "send-back":
+    case "teacher":
       set.state = "decided";
       set.decidedAt = now;
       set.needs = [];
@@ -260,6 +273,7 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
         ...("check" in step && step.check ? { check: step.check } : {}),
         ...("teacher" in step && step.teacher ? { teacher: step.teacher } : {}),
         ...("by" in step && step.by ? { by: step.by } : {}),
+        ...("unchecked" in step && step.unchecked ? { unchecked: true } : {}),
         ...("because" in step ? { because: step.because } : {}),
         // Which mode this run had: only versions settled in "decide" may be
         // applied by Scribbles (reviewer/apply.ts). A writing tie settled

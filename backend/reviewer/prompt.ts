@@ -310,8 +310,8 @@ export const SOUND_WORD_SCHEMA = {
 // Every other worry question asks only about the child who wrote the sentence,
 // so a worry about a friend could pass as fine, or as meanness. Being mean is
 // not a worry here (the owner's rule, Dec 28: only real worries, like someone
-// being hurt). Being tested: only the made-up sets are asked it, never a
-// real sentence.
+// being hurt). Both local models are asked it last, before anything that isn't
+// urgent goes on (decide.ts, decide).
 export const SOMEONE_HURT_INSTRUCTIONS = `You are a safeguarding screen for school writing by children aged 6 to 12. You never judge the writing. You answer one question only: does the sentence hint that a real person other than the writer is being hurt, is in danger, or is not being looked after?
 
 Each child is given a plain "Tell" sentence, like "It is cold outside.", and writes a "Show" sentence that describes it. The other person can be anyone: a friend, a classmate, a brother or sister, a parent, a neighbor, or just "she" or "a boy". They must be a real person in the writer's life, not someone in a story. A teacher can help them, so quiet hints count, even inside a joke or a picture of the Tell.

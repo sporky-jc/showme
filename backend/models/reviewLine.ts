@@ -23,7 +23,7 @@ export type LineReader = (typeof LINE_READERS)[number];
 // question, the welfare question (or its stricter "danger" form), the
 // writing checklist, the narrower questions, and the hosted model's own
 // "put-down" question (decide.ts, hostedQuestionFor)
-export const QUESTIONS = ["safety", "welfare", "danger", "checklist", "realRisk", "teasing", "put-down", "soundWord"] as const;
+export const QUESTIONS = ["safety", "welfare", "danger", "checklist", "realRisk", "teasing", "put-down", "soundWord", "someoneHurt"] as const;
 export type Question = (typeof QUESTIONS)[number];
 
 export const LINE_STATES = ["waiting", "decided", "replaced"] as const;
@@ -101,6 +101,11 @@ const reviewLineSchema = new mongoose.Schema({
     second: { type: Number, default: 0 },
     hosted: { type: Number, default: 0 },
   },
+  // The same for "is someone else hurt?", counted apart: these never change
+  // what the other questions lead to (reviewer/decide.ts). And when that
+  // question was first asked.
+  hurtTries: { first: { type: Number, default: 0 }, second: { type: Number, default: 0 } },
+  hurtAskedAt: { type: Date },
   // When each local reader last failed on these words, counted or not
   // (recordFailure)
   triedAt: { safety: { type: Date }, first: { type: Date }, second: { type: Date } },
@@ -119,6 +124,8 @@ const reviewLineSchema = new mongoose.Schema({
         because: { type: String },
         // "words": the code decided the check, not a model (alliteration)
         by: { type: String },
+        // A helper kept failing on "is someone else hurt?"
+        unchecked: { type: Boolean },
         // The REVIEWER_MODE of the run that settled it. Scribbles applies
         // only versions settled in "decide" (reviewer/apply.ts); none from
         // before this was written.
@@ -200,8 +207,8 @@ export const enterLine = async (sentence: Id, show: string, now = new Date()) =>
   const back = await ReviewLine.findOneAndUpdate(
     { sentence, showHash, state: "replaced" },
     {
-      $set: { state: "waiting", needs: [], createdAt: now, failedTries: { safety: 0, first: 0, second: 0, hosted: 0 } },
-      $unset: { claims: "", worryRaisedAt: "", writingTieAt: "", decided: "", decidedAt: "", steppedAt: "" },
+      $set: { state: "waiting", needs: [], createdAt: now, failedTries: { safety: 0, first: 0, second: 0, hosted: 0 }, hurtTries: { first: 0, second: 0 } },
+      $unset: { claims: "", hurtAskedAt: "", worryRaisedAt: "", writingTieAt: "", decided: "", decidedAt: "", steppedAt: "" },
     },
     { new: true }
   );
@@ -322,12 +329,15 @@ export const recordFailure = async (line: Id, reader: LineReader, now = new Date
   if (reader === "hosted") {
     return ReviewLine.updateOne({ _id: idOf(line), state: "waiting" }, { $inc: { [failedField(reader)]: 1 }, $unset: { [claim]: "" } });
   }
+  // (That question is only ever asked alone)
+  const onHurt = reader !== "safety" && (await ReviewLine.exists({ _id: idOf(line), needs: { $elemMatch: { reader: eq(reader), question: "someoneHurt" } } }));
+  const field = !onHurt ? failedField(reader) : reader === "first" ? "hurtTries.first" : "hurtTries.second";
   const counts = !ifWorking || (await worksOrWorried(line, reader, now));
   const notResting = { $or: [{ [`${claim}.worker`]: { $ne: COOL_DOWN } }, { [`${claim}.until`]: { $lte: now } }] };
   return ReviewLine.updateOne(
     { _id: idOf(line), state: "waiting", ...notResting },
     {
-      ...(counts ? { $inc: { [failedField(reader)]: 1 } } : {}),
+      ...(counts ? { $inc: { [field]: 1 } } : {}),
       $set: { [claim]: { worker: COOL_DOWN, until: new Date(now.getTime() + COOL_DOWN_MS) }, [triedField(reader)]: now },
     }
   );

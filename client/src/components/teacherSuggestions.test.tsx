@@ -108,6 +108,20 @@ describe("the parts under a card", () => {
     expect(screen.getByRole("list")).toHaveTextContent("Sound word? found none. This is why it's here.");
   });
 
+  it("says someone else may need help, not the writer, when that's the worry", () => {
+    const trail = [step("helper", "someoneHurt", "worried", { model: "gemma4:e4b", version: "dc35e8d9", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
+    render(<ScribblesNote suggestion={suggestion({ verdict: "unsure", tip: null, reasons: ["worrying", "welfare-check"], trail })} firstName="Sam" />);
+    expect(screen.getByText("Someone may need help.")).toBeInTheDocument();
+    expect(screen.queryByText("Sam may need help.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "How Scribbles decided" }));
+    expect(screen.getByRole("list")).toHaveTextContent("Is someone else hurt? worried. This is why it's here.");
+  });
+
+  it("says when a helper couldn't check if someone else is hurt", () => {
+    const trail = [step("helper", "someoneHurt", "no-answer")] as NonNullable<ScribblesSuggestion["trail"]>;
+    expect(fyiWhy(suggestion({ verdict: "approve", tip: KIND, teacher: "review", trail }))).toBe("My helpers couldn't check if someone else is hurt.");
+  });
+
   it("names the \"teasing?\" question in the trail", () => {
     const teasing = [step("helper", "teasing", "teasing", { model: "qwen3.5:9b", version: "56671c2a", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
     render(<ScribblesNote suggestion={suggestion({ verdict: "redo", tip: KIND, trail: teasing })} firstName="Ava" />);

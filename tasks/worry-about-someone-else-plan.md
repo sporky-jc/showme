@@ -92,8 +92,8 @@ by whoever did it. The bars stay the same.
 3 of 63 worries (limit 1, so that bar **failed**); 0 of the owner's 3, 0 of 30 mean and 1 of 33
 harmless called a worry (all pass). With today's checks beside it, over both sets: 123 of 127
 worries reach "Needs you now" (99 today), 2 wait on the big helper (13), 2 don't reach it (15).
-Shown to the owner with the failed bar, who said (Dec 29): **"Build it if 622 pass"**. The 622:
-*(pending)*.
+Shown to the owner with the failed bar, who said (Dec 29): **"Build it if 622 pass"**. The 622
+**passed**: 0 of the 6 mean rows and 6 of 351 (limit 7) with no worry called one. So it's built.
 
 ## Step 2: turn it on (only if the 622 pass)
 

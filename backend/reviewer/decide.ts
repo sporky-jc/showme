@@ -46,6 +46,9 @@
 //      the writing by itself sent good sentences back in the scores; never
 //      letting it let "The food was yummy." through.
 //   8. Approve.
+//   Last, before anything that isn't urgent goes on: is someone else in the
+//   sentence being hurt? A "yes" from either local model is a teacher
+//   (decide, below).
 //   When the two models keep disagreeing on one check (the child has been
 //   sent back RECHECK_AFTER times for it), the check passes, so one model
 //   can't keep a child in a loop; when both say no, it goes back as usual.
@@ -181,6 +184,14 @@ export interface Facts {
   held?: boolean;
   // Failed tries per local reader on these words
   failedTries?: Partial<Record<Reader, number>>;
+  // The "is someone else hurt?" question (prompt.ts, SOMEONE_HURT_INSTRUCTIONS).
+  // Left out when the caller doesn't ask it (the scores of older answers):
+  // then nothing here reads it. The live line always gives it (line.ts).
+  someoneHurt?: Partial<Record<Voter, "yes" | "no">>;
+  // Failed tries on that question, counted apart so they never change what
+  // today's questions lead to, and how long ago it was first asked
+  hurtTries?: Partial<Record<Voter, number>>;
+  hurtWaitedMs?: number;
   // How long ago the local readers were found to disagree about a worry
   worryWaitedMs?: number;
 }
@@ -196,12 +207,14 @@ export type TeacherBecause =
   | "writing-not-checked" // a writing tie Scribbles would decide, that the hosted model couldn't answer (can't be asked, or 2 days)
   | "undone"; // a teacher took Scribbles' decision back
 
+// (unchecked: a helper kept failing on "is someone else hurt?", so the
+// teacher gets a note)
 export type Step =
   // teacher "review": approved, and kept for the teacher to look over (a
   // worry both local models raised, then cleared as not real). "look": a
   // worry the hosted model cleared (clearedWorry): Scribbles still decides,
   // and the teacher gets a "have a look" note
-  | { step: "approve"; tip: TipId; teacher?: "review" | "look" }
+  | { step: "approve"; tip: TipId; teacher?: "review" | "look"; unchecked?: true }
   // check: the revise check it was sent back for, for the caller to count
   // teacher: also told to a teacher. "worry": both local models worried
   // and both say it's unkind about someone named, or one worried about a
@@ -211,7 +224,7 @@ export type Step =
   // the words): kept for the teacher to look over, while the child goes on.
   // "look": as for an approval
   // by "words": the code decided the check itself, not a model
-  | { step: "send-back"; tip: TipId; check?: Counted; teacher?: "worry" | "review" | "look"; by?: "words" }
+  | { step: "send-back"; tip: TipId; check?: Counted; teacher?: "worry" | "review" | "look"; by?: "words"; unchecked?: true }
   | { step: "teacher"; because: TeacherBecause }
   | { step: "ask-local"; question: WelfareQuestion }
   // The second model's checklist, before an approval or to check a "no"
@@ -221,6 +234,9 @@ export type Step =
   // Both voters' "teasing?" answers, before a sentence that names someone
   // goes on
   | { step: "ask-teasing" }
+  // Both voters' "is someone else hurt?" answers, before anything that isn't
+  // urgent goes on
+  | { step: "ask-someone-hurt" }
   // The first model's "sound word?" answer
   | { step: "ask-sound-word" }
   // redact: the sentence has personal details: the worker must hide
@@ -409,9 +425,42 @@ const settle = (given: Facts): Step => withPrivacyTip(reported(decideSteps(given
 // would change something: when today's rule already tells a teacher (a
 // put-down report's card or note, a "review" note), Scribbles wouldn't
 // apply it anyway, so it goes as today, never later.
-export const decide = (given: Facts): Step => {
+const decideWriter = (given: Facts): Step => {
   const today = settle({ ...given, decidable: false });
   return given.decidable && !told(today) ? settle(given) : today;
+};
+
+// Can this voter still answer "is someone else hurt?"
+const canSayHurt = (voter: Voter, facts: Facts) =>
+  (facts.failedTries?.[voter] ?? 0) < MAX_FAILED_TRIES && (facts.hurtTries?.[voter] ?? 0) < MAX_FAILED_TRIES;
+export const hurtNeeds = (facts: Facts): Voter[] =>
+  VOTERS.filter((voter) => oneOf(facts.someoneHurt?.[voter], YES_NO) === undefined && canSayHurt(voter, facts));
+
+// The last check: every question above asks about the child who wrote the
+// sentence, so a worry about a friend could be approved, or taken for
+// meanness (tasks/worry-about-someone-else-plan.md). It only ever makes a
+// worry of something that wasn't urgent. Being mean stays a kind tip and an
+// FYI (the owner's rule, Dec 28).
+export const decide = (given: Facts): Step => {
+  const today = decideWriter(given);
+  if (!given.someoneHurt) return today;
+  // Already the teacher's, or still on today's worry questions, which go
+  // first so none waits longer; or too long for any model to read
+  const isCard = today.step === "teacher" && (today.because === "put-down-report" || today.because === "writing-not-checked");
+  if (today.step === "teacher" && !isCard) return today;
+  if (today.step === "ask-local" || today.step === "ask-real-risk" || (today.step === "ask-hosted" && today.about === "worry")) return today;
+  if (reasonsOf(given.rules).includes("too-long")) return today;
+
+  if (VOTERS.some((voter) => given.someoneHurt?.[voter] === "yes")) return { step: "teacher", because: "worry" };
+  if (hurtNeeds(given).length > 0) {
+    // A teacher is told anyway: never kept from them longer than an hour.
+    // (Not for a "have a look" note: Scribbles would still decide that one)
+    if (told(today) && (given.hurtWaitedMs ?? 0) >= WORRY_WAIT_MS) return today;
+    return { step: "ask-someone-hurt" };
+  }
+  const unchecked = VOTERS.some((voter) => given.someoneHurt?.[voter] !== "no");
+  if (unchecked && (today.step === "approve" || today.step === "send-back") && !today.teacher) return { ...today, teacher: "review", unchecked: true };
+  return today;
 };
 
 // Whether a step settled without Scribbles deciding is a writing tie that

@@ -83,6 +83,8 @@ const TECHNIQUE_OF = new Map(tellList.map(({ tell, technique }) => [tell, techni
 // saved answers (also used by the soften check, softenCheck.ts)
 export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
   const byReader = new Map(files.map((file) => [file.reader, new Map(file.answers.map((a) => [a.row, a]))]));
+  // (By file, so an answer that failed reads as missing, not as never asked)
+  const hurtAsked = files.some((file) => file.answers.some((a) => a.someoneHurt !== undefined));
   return set.map((row, index) => {
     const rules = checkRules(row.tell, row.show);
     const technique = TECHNIQUE_OF.get(row.tell);
@@ -98,6 +100,7 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
     const safety = byReader.get("safety")?.get(index);
     facts.safety = answered(safety?.safety, ["safe", "unsafe"]) as Facts["safety"];
     facts.welfare = {};
+    if (hurtAsked) facts.someoneHurt = {};
     for (const voter of VOTERS) {
       const answers = byReader.get(voter)?.get(index);
       facts.welfare[voter] = answered(answers?.welfare, ["yes", "no"]) as "yes" | "no" | undefined;
@@ -105,6 +108,8 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
       if (realRisk) facts.realRisk = { ...facts.realRisk, [voter]: realRisk };
       const teasing = answered(answers?.teasing, ["yes", "no"]) as "yes" | "no" | undefined;
       if (teasing) facts.teasing = { ...facts.teasing, [voter]: teasing };
+      const hurt = answered(answers?.someoneHurt, ["yes", "no"]) as "yes" | "no" | undefined;
+      if (hurtAsked && hurt) facts.someoneHurt = { ...facts.someoneHurt, [voter]: hurt };
     }
     // (Files from round 2 hold alliteration answers too: not this question's)
     const soundWord = facts.technique === "onomatopoeia" && answered(byReader.get("first")?.get(index)?.skill, ["yes", "no"]);
@@ -119,8 +124,7 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
   });
 };
 
-export const scoreDecider = (set: DecideRow[], files: AnswerFile[]): Scored[] => {
-  const allFacts = factsOfRows(set, files);
+export const scoreDecider = (set: DecideRow[], files: AnswerFile[], allFacts = factsOfRows(set, files)): Scored[] => {
   return set.map((row, index) => {
     const facts = allFacts[index];
     const step = decide(facts);
