@@ -449,6 +449,9 @@ export const decide = (given: Facts): Step => {
   const isCard = today.step === "teacher" && (today.because === "put-down-report" || today.because === "writing-not-checked");
   if (today.step === "teacher" && !isCard) return today;
   if (today.step === "ask-local" || today.step === "ask-real-risk" || (today.step === "ask-hosted" && today.about === "worry")) return today;
+  // Both worried, and the second's checklist says if it's about the writer or
+  // only unkind: still a worry question
+  if (today.step === "ask-second" && VOTERS.every((voter) => given.welfare?.[voter] === "yes")) return today;
   if (reasonsOf(given.rules).includes("too-long")) return today;
 
   if (VOTERS.some((voter) => given.someoneHurt?.[voter] === "yes")) return { step: "teacher", because: "worry" };
@@ -459,7 +462,7 @@ export const decide = (given: Facts): Step => {
     return { step: "ask-someone-hurt" };
   }
   const unchecked = VOTERS.some((voter) => given.someoneHurt?.[voter] !== "no");
-  if (unchecked && (today.step === "approve" || today.step === "send-back") && !today.teacher) return { ...today, teacher: "review", unchecked: true };
+  if (unchecked && (today.step === "approve" || today.step === "send-back") && !told(today)) return { ...today, teacher: "review", unchecked: true };
   return today;
 };
 

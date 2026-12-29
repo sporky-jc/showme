@@ -1154,6 +1154,22 @@ describe("the last check: is someone else hurt?", () => {
     expect(decide(allIn({ ...hurt(), hurtWaitedMs: 100 * WORRY_WAIT_MS }))).toEqual({ step: "ask-someone-hurt" });
   });
 
+  it("lets both helpers' worry finish first, when the second still has to say if it's only unkind", () => {
+    const both = allIn({ welfare: MEAN, namesAPerson: true, checklist: saying({ suitable: "unkind" }), second: undefined });
+    expect(decide(both)).toEqual({ step: "ask-second" });
+    expect(decide({ ...both, ...hurt() })).toEqual({ step: "ask-second" });
+    expect(decide(allIn({ second: undefined, ...hurt() }))).toEqual({ step: "ask-someone-hurt" });
+  });
+
+  it("makes a \"have a look\" note a real one when the question couldn't be checked", () => {
+    const failed = { ...hurt(), hurtTries: { first: MAX_FAILED_TRIES, second: MAX_FAILED_TRIES } };
+    for (const checklist of [GOOD, saying({ shows: "no" })]) {
+      const cleared = allIn({ welfare: { first: "yes", second: "no" }, hosted: hosted("no"), checklist, second: checklist });
+      expect(decide(cleared)).toMatchObject({ teacher: "look" });
+      expect(decide({ ...cleared, ...failed })).toEqual({ ...decide(cleared), teacher: "review", unchecked: true });
+    }
+  });
+
   it("never reads a broken answer as no", () => {
     expect(decide(allIn({ someoneHurt: { first: "no", second: "maybe" as "no" } }))).toEqual({ step: "ask-someone-hurt" });
   });

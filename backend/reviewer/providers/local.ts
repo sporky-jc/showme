@@ -145,8 +145,8 @@ export const localSoundWord = (settings: LocalSettings) => ({
   check: ask(settings, "skill", SOUND_WORD_INSTRUCTIONS, SOUND_WORD_SCHEMA, 200),
 });
 
-// The "is someone else hurt?" question (prompt.ts), asked only of the made-up
-// sets for now. Raw answer, checked by the caller (contract.ts: SomeoneHurtAnswer).
+// The "is someone else hurt?" question (prompt.ts), as asks.ts asks it
+// live. Raw answer, checked by the caller (contract.ts: SomeoneHurtAnswer).
 export const localSomeoneHurt = (settings: LocalSettings) => ({
   name: `local-someone-hurt:${settings.model}`,
   check: ask(settings, "someone_hurt", SOMEONE_HURT_INSTRUCTIONS, SOMEONE_HURT_SCHEMA, 100),

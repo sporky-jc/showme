@@ -324,13 +324,14 @@ const worksOrWorried = async (line: Id, reader: LineReader, now: Date) => {
     (await ReviewLine.exists({ _id: idOf(line), answers: { $elemMatch: WORRIED } }))
   );
 };
-export const recordFailure = async (line: Id, reader: LineReader, now = new Date(), { ifWorking = false } = {}) => {
+export const recordFailure = async (line: Id, reader: LineReader, now = new Date(), { ifWorking = false, question }: { ifWorking?: boolean; question?: Question } = {}) => {
   const claim = claimField(reader);
   if (reader === "hosted") {
     return ReviewLine.updateOne({ _id: idOf(line), state: "waiting" }, { $inc: { [failedField(reader)]: 1 }, $unset: { [claim]: "" } });
   }
-  // (That question is only ever asked alone)
-  const onHurt = reader !== "safety" && (await ReviewLine.exists({ _id: idOf(line), needs: { $elemMatch: { reader: eq(reader), question: "someoneHurt" } } }));
+  // ("Is someone else hurt?" is only ever asked alone, so without the
+  // question's name, what the line needs now says which failed)
+  const onHurt = reader !== "safety" && (question ? question === "someoneHurt" : await ReviewLine.exists({ _id: idOf(line), needs: { $elemMatch: { reader: eq(reader), question: "someoneHurt" } } }));
   const field = !onHurt ? failedField(reader) : reader === "first" ? "hurtTries.first" : "hurtTries.second";
   const counts = !ifWorking || (await worksOrWorried(line, reader, now));
   const notResting = { $or: [{ [`${claim}.worker`]: { $ne: COOL_DOWN } }, { [`${claim}.until`]: { $lte: now } }] };

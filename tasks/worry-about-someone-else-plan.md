@@ -102,7 +102,8 @@ renamed `decideToday`; the new `decide` calls it and changes only what isn't urg
 
 1. **Today's step is returned as it is** when it's:
    - a teacher step, except a put-down report's card and "writing not checked";
-   - `ask-local`, `ask-real-risk`, or `ask-hosted` about a worry: today's worry questions
+   - `ask-local`, `ask-real-risk`, `ask-hosted` about a worry, or `ask-second` when both
+     helpers worried: today's worry questions
      always go first, so none waits longer than now;
    - a sentence far too long, which no helper reads.
 2. **Otherwise** (any approval, tip, card, or writing question):
@@ -175,6 +176,7 @@ Defaults. Security: the low "scan changes" (`backend/reviewer`) on each pull req
 | Owner | Choices | | Meanness stays a kind tip and FYI. The code-alone part is dropped: it moved meanness to "Needs you now" |
 | A3 | This design, fresh agent | 6 / 4 / 0 | **Fixed:** failed tries can't quiet a worry; the slow helper split in three; the six mean rows must stay at zero; tricks and private details named and tested; someone planning to hurt; missing answers count as wrong. Nits fixed |
 | A4 | Step 2, fresh agent, 1.5 million random cases | 3 / 5 / 1 | No worry was lost. **Fixed:** an FYI waits an hour at most; `hosted.ts` loads the new fields; the card names the right child. Nits fixed. Older, left: a failing helper after a confirmed worry shows in "Your call" |
+| C1 | The code, fresh agent | 2 / 3 / 0 | **Fixed:** both helpers' worry finishes before the new question; a "have a look" note becomes a real one when a helper couldn't answer. Nits fixed |
 
 ## Undo
 
