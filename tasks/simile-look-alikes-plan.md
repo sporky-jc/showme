@@ -22,8 +22,12 @@ similes on simile Tells.
 - `backend/reviewer/techniques.ts`, `hasSimile`: when it isn't sure, it leaves the sentence to
   the helper:
   - "felt like calling", "looked like we would miss it", "looked like rain": a wish or a guess
-  - "as many as ten": a count
-- Its tests, and `eval/similesSet.ts`: fresh sentences, written by an agent that never saw the
+  - "looked like a storm was coming", "ran like my coach told me": something happens after it
+  - "as many as ten", "as tall as my brother": a count, or two of a kind
+  - "sounded like the back door", "a few things, like the lamp": where it came from, an example
+- A sentence the word check holds (a worry, or a child's report of a put-down) keeps today's
+  looser match, so nothing new comes between it and the teacher.
+- Its tests, and `eval/similesSet.ts` (with its report and the workflow's list): fresh sentences, written by an agent that never saw the
   code or the test above, labeled blind by two more. The fix is never changed to fit them: if
   it fails, the next try gets new ones.
 
@@ -36,8 +40,9 @@ On the fresh sentences, as graded live (the code, then the first helper):
 | Check | At most |
 |---|---|
 | The code alone says "found it" on a look-alike | 1 of about 40 |
-| A look-alike, or a plain sentence, counts as a simile | 8 of about 80 (1 in 10) |
-| A real simile is sent back | 4 of about 80 (1 in 20), and no more than today + 2 |
+| A look-alike counts as a simile | 1 in 10 |
+| A plain sentence counts as a simile | 1 of 40 |
+| A real simile is sent back | 1 in 20, and no more than today + 2 |
 
 The last one matters most: a child who did it right must not be told to try again.
 
@@ -45,7 +50,7 @@ The last one matters most: a child who did it right must not be told to try agai
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| What happens to a worry | Only `hasSimile` changes; `decide.ts` isn't touched; the 622 before and after | |
+| What happens to a worry | `decide.ts` isn't touched; held sentences keep today's match (tested); random cases, before and after; the 622 | |
 | Every other skill | `techniqueFound` for them is untouched; their tests pass unchanged | |
 | "I like the snow" is still not found | Today's tests | |
 
@@ -53,6 +58,14 @@ The last one matters most: a child who did it right must not be told to try agai
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A, the plan | 3 / 3 / 0 | **Fixed:** a put-down report ("...I felt like crying") would have been sent back instead of making a card: held sentences keep today's match. More kinds of look-alike. A bar for look-alikes alone |
+
+## Results: the code alone
+
+| Fresh sentences | Look-alikes it was fooled by, before | Now |
+|---|---|---|
+| Batch 1 | 16 of 39 | 3 of 39: failed, over the limit of 1. Fixed: a sound's source, and examples |
+| Batch 2, never seen by the fix | 11 of 48 | **0 of 48** |
 
 ## The owner's OKs
 

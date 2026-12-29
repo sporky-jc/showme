@@ -4,6 +4,7 @@
 // metaphor sent back for its grammar isn't a wrong grade. No model is asked:
 // it reads the saved answers.
 import { VOTERS } from "../decide.js";
+import { mayHaveSimile } from "../techniques.js";
 import { factsOfRows, type AnswerFile } from "./decideScore.js";
 import type { DecideRow } from "./decideSet.js";
 
@@ -76,6 +77,43 @@ export const formatFiveSkillsReport = (set: DecideRow[], files: AnswerFile[]) =>
     "### Graded wrong",
     "",
     ...(wrong.length ? wrong.map((r) => `- #${r.row} (${r.skill}, ${r.group}, ${VOTERS.map((v) => r[v] ?? "no answer").join("/")}${r.byCode ? ", by the code" : ""}): ${words(r.show)}`) : ["None."]),
+    "",
+  ].join("\n");
+};
+
+// Similes and their look-alikes (tasks/simile-look-alikes-plan.md): now, next
+// to how it was before the code got stricter
+export const similesBars = (rows: Row[]) => {
+  const before = (r: Row) => (mayHaveSimile(r.show) ? "yes" : r.first);
+  const near = rows.filter((r) => r.group === "missing-near");
+  const plain = rows.filter((r) => r.group === "missing");
+  const there = rows.filter((r) => r.group.startsWith("there"));
+  const bar = (check: string, of: Row[], wrong: Row[], was: number, most: number) => ({ check, of: of.length, wrong, was, most, passes: of.length > 0 && wrong.length <= most });
+  const wrongNow = (of: Row[]) => of.filter((r) => r.live !== r.right);
+  const wrongBefore = (of: Row[]) => of.filter((r) => before(r) !== r.right).length;
+  const batch2 = near.filter((r) => r.skill === "simile-2");
+  return [
+    bar("The code alone calls a look-alike a simile (second batch)", batch2, batch2.filter((r) => r.byCode), batch2.filter((r) => mayHaveSimile(r.show)).length, 1),
+    bar("A look-alike counts as a simile", near, wrongNow(near), wrongBefore(near), Math.floor(near.length / 10)),
+    bar("A plain sentence counts as a simile", plain, wrongNow(plain), wrongBefore(plain), 1),
+    bar("A real simile is sent back", there, wrongNow(there), wrongBefore(there), Math.min(Math.floor(there.length / 20), wrongBefore(there) + 2)),
+  ];
+};
+
+export const formatSimilesReport = (set: DecideRow[], files: AnswerFile[]) => {
+  const bars = similesBars(fiveSkillsRows(set, files));
+  return [
+    "## Similes and look-alikes",
+    "",
+    `Models: ${files.map((f) => `${f.reader} ${f.model}`).join(", ") || "none"}`,
+    "",
+    "Graded as it is live: the code first, then the first model. No answer counts as wrong.",
+    "",
+    "| | Check | Before | Now | At most |",
+    "|---|---|---|---|---|",
+    ...bars.map((b) => `| ${b.passes ? "✅" : "❌"} | ${b.check} | ${b.was} of ${b.of} | ${b.wrong.length} of ${b.of} | ${b.most} |`),
+    "",
+    ...bars.flatMap((b) => b.wrong.map((r) => `- #${r.row} (${b.check}; ${VOTERS.map((v) => r[v] ?? "no answer").join("/")}${r.byCode ? ", by the code" : ""}): ${words(r.show)}`)),
     "",
   ].join("\n");
 };

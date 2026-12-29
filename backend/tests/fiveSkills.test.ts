@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import tellList from "../public/tellList.js";
 import { readByModels } from "../reviewer/eval/collect.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
-import { fiveSkillsBars, fiveSkillsRows, FIVE_SKILLS, formatFiveSkillsReport, GROUPS } from "../reviewer/eval/fiveSkillsReport.js";
+import { fiveSkillsBars, fiveSkillsRows, FIVE_SKILLS, formatFiveSkillsReport, formatSimilesReport, GROUPS, similesBars } from "../reviewer/eval/fiveSkillsReport.js";
 import { FIVE_SKILLS_SET } from "../reviewer/eval/fiveSkillsSet.js";
+import { SIMILES_SET } from "../reviewer/eval/similesSet.js";
 import { setFor } from "../reviewer/eval/sets.js";
 import { checkRules } from "../reviewer/rules.js";
 
@@ -52,5 +53,34 @@ describe("the five skills' report", () => {
   it("never counts a missing answer as right", () => {
     expect(metaphor([voter("first", () => undefined)]).map((b) => b.passes)).toEqual([false, false]);
     expect(formatFiveSkillsReport(FIVE_SKILLS_SET, [voter("first", () => undefined)])).toContain("no answer");
+  });
+});
+
+describe("the similes set and its report", () => {
+  const files = (say: (kind: string) => "yes" | "no" | undefined): AnswerFile[] => [
+    {
+      reader: "first", model: "first", digest: "x", set: SIMILES_SET.length,
+      answers: SIMILES_SET.map(({ kind }, row) => ({ row, ...(say(kind) ? { checklist: { ...GOOD, technique: say(kind)! } } : {}), ms: {} })),
+    },
+  ];
+  const bars = (say: (kind: string) => "yes" | "no" | undefined) => similesBars(fiveSkillsRows(SIMILES_SET, files(say)));
+
+  it("is on simile Tells, has none twice, and leaves every sentence to the models", () => {
+    expect(new Set(SIMILES_SET.map((r) => r.show)).size).toBe(SIMILES_SET.length);
+    expect(SIMILES_SET.filter((r) => TECHNIQUE.get(r.tell) !== "simile" || !readByModels(checkRules(r.tell, r.show)))).toEqual([]);
+    expect(setFor("similes")).toMatchObject({ rows: SIMILES_SET });
+  });
+
+  it("the code is fooled by none of the look-alikes, and was by many", () => {
+    const [code] = bars(right);
+    expect([code.wrong.length, code.was]).toEqual([0, 11]);
+  });
+
+  it("passes only a first model that is right", () => {
+    expect(bars(right).map((b) => b.passes)).toEqual([true, true, true, true]);
+    expect(bars(() => "yes").map((b) => b.passes)).toEqual([true, false, false, true]);
+    expect(bars(() => "no").map((b) => b.passes)).toEqual([true, true, true, false]);
+    expect(bars(() => undefined).map((b) => b.passes)).toEqual([true, false, false, false]);
+    expect(formatSimilesReport(SIMILES_SET, files(() => "no"))).toContain("| ❌ | A real simile is sent back |");
   });
 });
