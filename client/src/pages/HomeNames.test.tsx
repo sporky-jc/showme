@@ -123,7 +123,8 @@ describe("one kid", () => {
     await heading("Welcome back, Brave Otter!");
     press("Start writing");
 
-    expect(await heading("Hi Brave Otter!", 1)).toHaveFocus();
+    const hi = await heading("Hi Brave Otter!", 1);
+    await waitFor(() => expect(hi).toHaveFocus());
     expect(store.getState().user.id).toBe("kid-1");
     expect(sent("/auth/tap")).toEqual([{ kidId: "kid-1" }]);
   });
@@ -225,7 +226,8 @@ describe("coming back to the page", () => {
     known = [];
     await back();
 
-    expect(await screen.findByRole("button", { name: "Let's write" })).toHaveFocus();
+    const write = await screen.findByRole("button", { name: "Let's write" });
+    await waitFor(() => expect(write).toHaveFocus());
     expect(screen.queryByText("Brave Otter")).not.toBeInTheDocument();
   });
 
@@ -262,7 +264,8 @@ describe("coming back to the page", () => {
     known = [{ ...OTTER, paused: true }, FOX];
     await back();
 
-    expect(await heading("Welcome back, Sunny Fox!")).toHaveFocus();
+    const fox = await heading("Welcome back, Sunny Fox!");
+    await waitFor(() => expect(fox).toHaveFocus());
   });
 
   it("the pop-up closing asks again", async () => {
@@ -299,7 +302,8 @@ describe("the greeting", () => {
     open();
     await heading("Welcome back, Brave Otter!");
     press("Start writing");
-    expect(await heading("Hi Brave Otter!", 1)).toHaveFocus();
+    const hi = await heading("Hi Brave Otter!", 1);
+    await waitFor(() => expect(hi).toHaveFocus());
     fireEvent.click(screen.getAllByRole("link", { name: "Gallery" })[0]);
     await waitFor(() => expect(screen.queryByRole("heading", { level: 1, name: "Hi Brave Otter!" })).not.toBeInTheDocument());
     (document.activeElement as HTMLElement).blur();
@@ -315,7 +319,7 @@ describe("the greeting", () => {
     await heading("Welcome back, Brave Otter!");
     press("Start writing");
     const again = await screen.findByRole("button", { name: "Try again" });
-    expect(screen.getByText(/We couldn't load your next sentence/)).toHaveFocus();
+    await waitFor(() => expect(screen.getByText(/We couldn't load your next sentence/)).toHaveFocus());
     down = false;
     again.focus();
     fireEvent.click(again);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import Today from "./Today";
 import { renderWithApp } from "../test/testUtils";
 import type { Outcome, Respond } from "../test/testUtils";
@@ -462,7 +462,9 @@ describe("Today", () => {
       vi.unstubAllGlobals();
     });
     // The student is away for 2 minutes, long enough for a nap, then comes back
-    const comeBack = () => {
+    const comeBack = async () => {
+      // The page can be drawn a moment before he starts watching for them
+      await act(async () => {});
       vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 60_000 });
       fireEvent.pointerMove(window);
       return document.querySelector("canvas")!.dataset.state;
@@ -471,26 +473,26 @@ describe("Today", () => {
     it("is there while there's a Tell to write", async () => {
       renderToday({ mine: shows(1, { approved: true }) });
       await screen.findByText("“Tell 2”");
-      expect(comeBack()).toBe("sleep");
+      expect(await comeBack()).toBe("sleep");
     });
 
     it("never comes while a sentence is being checked", async () => {
       renderToday({ mine: shows(1) });
       await screen.findByText("“Tell 2”");
-      expect(comeBack()).toBeUndefined();
+      expect(await comeBack()).toBeUndefined();
     });
 
     it("never comes over a celebration", async () => {
       window.localStorage.setItem("showme:seen-approved:g1", "[]");
       renderToday({ who: { id: "g1", firstName: "Maya", isAdmin: false }, mine: shows(1, { approved: true }) });
       await screen.findByText("Yay! Your sentence is in the gallery!");
-      expect(comeBack()).toBeUndefined();
+      expect(await comeBack()).toBeUndefined();
     });
 
     it("never comes once every Tell is written for", async () => {
       renderToday({ tellCount: 1, mine: shows(1, { approved: true }) });
       await screen.findByText("You showed every sentence!");
-      expect(comeBack()).toBeUndefined();
+      expect(await comeBack()).toBeUndefined();
     });
   });
 
