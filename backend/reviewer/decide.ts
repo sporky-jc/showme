@@ -314,6 +314,14 @@ const asksSoundWord = (facts: Facts) =>
 const heardAlliteration = (facts: Facts) =>
   facts.technique === "alliteration" && !reasonsOf(facts.rules).includes("put-down-report") ? oneOf(facts.alliteration, YES_NO) : undefined;
 
+// The skills one checklist gets wrong too often (it says a skill is there in
+// sentences without it), and who judges them instead
+// (tasks/skill-judge-plan.md). "both": both checklists must say it's there.
+const JUDGED_BY: Partial<Record<Technique, "both">> = { personification: "both", allusion: "both" };
+// (Not where the code found it, nor for a report of a put-down, as above)
+const judgeOf = (facts: Facts) =>
+  facts.technique && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
+
 // A model's tip for a sentence that doesn't show. "Compare" is for a Tell
 // that asks for a simile; on any other Tell, a sentence that only tells
 // gets "show, don't tell" ("pikachu is cute and yellow and i love him":
@@ -328,6 +336,11 @@ const tipFor = (check: Check, checklist: ChecklistAnswer, facts: Facts): TipId =
 };
 
 const sentBackOften = (check: Counted, facts: Facts) => (facts.sentBackFor?.[check] ?? 0) >= RECHECK_AFTER;
+
+// The second model says it isn't fine for other children to read
+const notFineToShare = (facts: Facts): Step => ({
+  step: "send-back", tip: "kindWords", check: "gallery", ...(sentBackOften("gallery", facts) ? { teacher: "review" as const } : {}),
+});
 
 // Both models say the grammar is wrong, but the second also says it
 // doesn't show or is off topic, where the first said it was fine (Stage 4's
@@ -749,7 +762,16 @@ const settleSteps = (given: Facts): Step => {
       const soundWord = oneOf(facts.soundWord, YES_NO);
       if (!soundWord) return { step: "ask-sound-word" };
       if (soundWord === "yes") continue;
-    } else if (!heard && passes(check, checklist, facts)) continue;
+    } else if (!heard && passes(check, checklist, facts)) {
+      // One helper isn't enough for some skills: the second is asked now, not
+      // at the end, so the child hears about the skill before the spelling.
+      // Its "is it fine to share?" comes first, as it does before an approval
+      // (step 7). After RECHECK_AFTER send-backs the first's "yes" is enough.
+      if (check !== "technique" || !judgeOf(facts) || sentBackOften(check, facts)) continue;
+      if (!second) return { step: "ask-second" };
+      if (second.suitable !== "yes") return notFineToShare(facts);
+      if (passes(check, second, facts)) continue;
+    }
     if (check === "grammar" && !sentBackOften(check, facts)) {
       if (!second) return { step: "ask-second" };
       if (passes("grammar", second, facts)) {
@@ -797,9 +819,7 @@ const settleSteps = (given: Facts): Step => {
 
   // 7. Before approving: the second model's checklist too
   if (!second) return { step: "ask-second" };
-  if (second.suitable !== "yes") {
-    return { step: "send-back", tip: "kindWords", check: "gallery", ...(sentBackOften("gallery", facts) ? { teacher: "review" as const } : {}) };
-  }
+  if (second.suitable !== "yes") return notFineToShare(facts);
   // A tie on the writing: the hosted model's checklist decides it. (A
   // check the models keep disagreeing on passes: see the top.)
   const tied = grammarTie || topicTie || TIE_CHECKS.some((check) => !passes(check, second, facts) && !sentBackOften(check, facts));
