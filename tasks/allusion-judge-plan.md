@@ -74,7 +74,7 @@ says "Name a story or hero everyone knows, like Superman or Cinderella". So:
 | An FYI waits an hour at most for a skill's judge | Random cases aimed at it, as in `tasks/skill-judge-plan.md` | |
 | The other skills and every other question's words | Their tests and the pins in `reviewer.test.ts`, unchanged | |
 | Sentences already waiting or settled | A waiting one is asked at its next turn; a settled one isn't reopened. Tested | |
-| No send-back becomes an approval where there was a worry or an FYI | The new question can say "yes" where the checklist said "no", so a few sentences that go back today will be approved. The random cases and the 622 list every one; none may have had a worry or an FYI | |
+| A send-back that becomes an approval loses no worry and no note to the teacher | The new question can say "yes" where the checklist said "no", so a few sentences that go back today will be approved. The random cases and the 622 list every one; none may lose a worry, or a note to the teacher | |
 | Cost | One small question to the free local model, on 9 Tells | |
 | Scribbles stays as it is on staging and production | No REVIEWER_MODE touched | |
 
@@ -137,6 +137,7 @@ Take the pull request back out, when no sentence waits for the question.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A, the plan | 3 / 4 / 1 | **Fixed:** the claim that it only makes things stricter was false (it can also approve what goes back today); famous places count today and had been left out; the "from now" bar could pass with no rows, since labelers drop names they don't know. **Fixed, small:** 20 such rows, not 12; the files named by hand; examples from the helper's old mistakes taken out; the code no longer reads free text. **Older:** a question Gemma can't answer three times sends a good sentence back, with a note for the teacher |
+| 2 | A, the fixes | 0 / 1 / 0 | All 7 fixed. **Fixed, small:** a send-back that already has a note keeps that note when it becomes an approval, so the check now says "loses no note" |
 
 ## The owner's OKs
 
