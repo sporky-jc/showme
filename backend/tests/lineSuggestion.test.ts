@@ -51,6 +51,20 @@ describe("a line record as a card's suggestion", () => {
     }
   });
 
+  it.each(["simile", "hyperbole"])("gives the \"%s?\" answer as the reason, never the first helper's checklist", (question) => {
+    const answers = (technique: string, value: string) => [
+      ...LOCAL.filter((a) => a.question !== "checklist"),
+      answer("first", "checklist", "gemma4:e4b@dc35e8d9c606", { ...OK, technique }),
+      answer("first", question, "gemma4:e4b@dc35e8d9c606", value),
+    ];
+    const said = (step: Record<string, string>, given: LineRecord["answers"]) =>
+      lineSuggestion(decided(step, given), PASS).trail.filter((s) => s.question === "checklist" || s.question === question).map((s) => [s.question, s.said, s.why]);
+    for (const technique of ["yes", "no"]) {
+      expect(said({ step: "send-back", tip: "compare", check: "technique" }, answers(technique, "no"))).toEqual([["checklist", "all-good", false], [question, "no-skill", true]]);
+      expect(said({ step: "approve", tip: "great" }, answers(technique, "yes"))).toEqual([["checklist", "all-good", false], [question, "has-skill", false]]);
+    }
+  });
+
   it("shows \"is someone else hurt?\" as a worry, and why it's here", () => {
     const hurt = (value: string) => [...LOCAL, answer("first", "someoneHurt", "gemma4:e4b@dc35e8d9c606", value)];
     const said = (step: Record<string, string | boolean>, answers: LineRecord["answers"]) =>
@@ -89,7 +103,7 @@ describe("a line record as a card's suggestion", () => {
     const checklists = (step: Step, answers: LineRecord["answers"], rules: Parameters<typeof lineSuggestion>[1] = PASS) =>
       lineSuggestion(decided(step as Record<string, string>, answers), rules).trail.filter((s) => s.question === "checklist").map((s) => [s.said, s.found, s.why]);
     const facts = (first: object, second: object, more: Partial<Facts>): Facts =>
-      ({ rules: PASS, safety: "safe", welfare: { first: "no", second: "no" }, checklist: first, second, technique: "simile", ...more }) as Facts;
+      ({ rules: PASS, safety: "safe", welfare: { first: "no", second: "no" }, checklist: first, second, technique: "metaphor", ...more }) as Facts;
 
     it("isn't shown on an approval: the code found it, or the second helper did", () => {
       const found = decide(facts(NO, NO, { techniqueFound: true }));
@@ -101,7 +115,7 @@ describe("a line record as a card's suggestion", () => {
       expect(checklists(rechecked, answersWith(NO, OK))).toEqual([["all-good", undefined, false], ["all-good", undefined, false]]);
 
       // The second helper's "no", which nothing reads
-      const unread = decide(facts(OK, NO, {}));
+      const unread = decide(facts(OK, NO, { technique: "allusion" }));
       expect(unread.step).toBe("approve");
       expect(checklists(unread, answersWith(OK, NO))).toEqual([["all-good", undefined, false], ["all-good", undefined, false]]);
     });

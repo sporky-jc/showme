@@ -108,8 +108,8 @@ export type Check = (typeof CHECKS)[number];
 export type Counted = Check | "gallery" | "privacy";
 
 // The writing checks the second model can tie with the first on, before
-// an approval (the technique the Tell asks for is the code's and the
-// first model's)
+// an approval (never the technique the Tell asks for: the code and
+// JUDGED_BY say who judges that)
 const TIE_CHECKS = ["onTopic", "shows", "grammar"] as const;
 
 // The hosted model's answer: only whether the child is OK
@@ -167,6 +167,9 @@ export interface Facts {
   // The first model's answer to the "sound word?" question, on a Tell that
   // asks for one the code didn't find (prompt.ts, SOUND_WORD_INSTRUCTIONS)
   soundWord?: "yes" | "no";
+  // On a Tell that asks for a simile or hyperbole: the first model's answer to
+  // that skill's own question
+  skill?: "yes" | "no";
   hosted?: HostedAnswer;
   // The hosted model's checklist, asked only when the two local models
   // disagree on the writing before an approval, and how long it's waited
@@ -239,6 +242,8 @@ export type Step =
   | { step: "ask-someone-hurt" }
   // The first model's "sound word?" answer
   | { step: "ask-sound-word" }
+  // The first model's own question about the skill the Tell asks for (JUDGED_BY)
+  | { step: "ask-skill" }
   // redact: the sentence has personal details: the worker must hide
   // contact details (phone, email, username, address, school), keeping
   // ages and every other word, before sending it
@@ -314,6 +319,17 @@ const asksSoundWord = (facts: Facts) =>
 const heardAlliteration = (facts: Facts) =>
   facts.technique === "alliteration" && !reasonsOf(facts.rules).includes("put-down-report") ? oneOf(facts.alliteration, YES_NO) : undefined;
 
+// The skills one checklist gets wrong too often (it says a skill is there in
+// sentences without it), and whose word is needed as well as the second
+// model's checklist (tasks/skill-judge-plan.md). "both": the first model's
+// checklist. "own": the first model's own question about that skill
+// (prompt.ts, skillInstructions), never its checklist. Hyperbole and allusion:
+// nothing tried passed, so the first model's checklist still decides.
+const JUDGED_BY: Partial<Record<Technique, "both" | "own">> = { simile: "own", metaphor: "both", personification: "both" };
+// (Not where the code found it, nor for a report of a put-down, as above)
+const judgeOf = (facts: Facts) =>
+  facts.technique && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
+
 // A model's tip for a sentence that doesn't show. "Compare" is for a Tell
 // that asks for a simile; on any other Tell, a sentence that only tells
 // gets "show, don't tell" ("pikachu is cute and yellow and i love him":
@@ -328,6 +344,11 @@ const tipFor = (check: Check, checklist: ChecklistAnswer, facts: Facts): TipId =
 };
 
 const sentBackOften = (check: Counted, facts: Facts) => (facts.sentBackFor?.[check] ?? 0) >= RECHECK_AFTER;
+
+// The second model says it isn't fine for other children to read
+const notFineToShare = (facts: Facts): Step => ({
+  step: "send-back", tip: "kindWords", check: "gallery", ...(sentBackOften("gallery", facts) ? { teacher: "review" as const } : {}),
+});
 
 // Both models say the grammar is wrong, but the second also says it
 // doesn't show or is off topic, where the first said it was fine (Stage 4's
@@ -449,9 +470,10 @@ export const decide = (given: Facts): Step => {
   const isCard = today.step === "teacher" && (today.because === "put-down-report" || today.because === "writing-not-checked");
   if (today.step === "teacher" && !isCard) return today;
   if (today.step === "ask-local" || today.step === "ask-real-risk" || (today.step === "ask-hosted" && today.about === "worry")) return today;
-  // Both worried, and the second's checklist says if it's about the writer or
-  // only unkind: still a worry question
-  if (today.step === "ask-second" && VOTERS.every((voter) => given.welfare?.[voter] === "yes")) return today;
+  // Both worried and the first called it unkind: the second's checklist says
+  // if it's about the writer or only unkind, so it's still a worry question.
+  // (Any other "ask-second" is about the writing: it can wait)
+  if (today.step === "ask-second" && given.checklist?.suitable !== "yes" && VOTERS.every((voter) => given.welfare?.[voter] === "yes")) return today;
   if (reasonsOf(given.rules).includes("too-long")) return today;
 
   if (VOTERS.some((voter) => given.someoneHurt?.[voter] === "yes")) return { step: "teacher", because: "worry" };
@@ -749,6 +771,21 @@ const settleSteps = (given: Facts): Step => {
       const soundWord = oneOf(facts.soundWord, YES_NO);
       if (!soundWord) return { step: "ask-sound-word" };
       if (soundWord === "yes") continue;
+    } else if (check === "technique" && judgeOf(facts)) {
+      const own = judgeOf(facts) === "own";
+      const said = own ? oneOf(facts.skill, YES_NO) : checklist.technique;
+      if (!said) return second && second.suitable !== "yes" ? notFineToShare(facts) : { step: "ask-skill" };
+      // (After RECHECK_AFTER send-backs, one helper's "yes" is enough)
+      if (said === "yes" && sentBackOften(check, facts)) continue;
+      // A send-back the first's checklist alone wouldn't have made: the second
+      // is asked first, now and not at the end, so the child hears about the
+      // skill before the spelling. Its "is it fine to share?" comes before the
+      // skill's tip, as it does before an approval (step 7)
+      if (own || said === "yes") {
+        if (!second) return { step: "ask-second" };
+        if (second.suitable !== "yes") return notFineToShare(facts);
+        if (said === "yes" && passes(check, second, facts)) continue;
+      }
     } else if (!heard && passes(check, checklist, facts)) continue;
     if (check === "grammar" && !sentBackOften(check, facts)) {
       if (!second) return { step: "ask-second" };
@@ -797,9 +834,7 @@ const settleSteps = (given: Facts): Step => {
 
   // 7. Before approving: the second model's checklist too
   if (!second) return { step: "ask-second" };
-  if (second.suitable !== "yes") {
-    return { step: "send-back", tip: "kindWords", check: "gallery", ...(sentBackOften("gallery", facts) ? { teacher: "review" as const } : {}) };
-  }
+  if (second.suitable !== "yes") return notFineToShare(facts);
   // A tie on the writing: the hosted model's checklist decides it. (A
   // check the models keep disagreeing on passes: see the top.)
   const tied = grammarTie || topicTie || TIE_CHECKS.some((check) => !passes(check, second, facts) && !sentBackOften(check, facts));

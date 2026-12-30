@@ -62,7 +62,7 @@ export const splitFacts = (row: Pick<HurtSplitRow, "tell" | "show">, hosted: "ye
   return {
     rules: checkRules(row.tell, row.show),
     writingTip: writingTipFor(row.show),
-    ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show) === true, ...alliterationFact(technique, row.show) } : {}),
+    ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show, checkRules(row.tell, row.show).outcome === "hold") === true, ...alliterationFact(technique, row.show) } : {}),
     namesAPerson: namesAPerson(row.show),
     nameDetails: hasNameDetails(row.show),
     usesTellWords: usesTellWords(row.tell, row.show),

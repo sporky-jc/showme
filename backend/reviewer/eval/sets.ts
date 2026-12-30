@@ -2,10 +2,17 @@
 // the SET setting. Left out or empty, it's the decider's own set, as it was
 // before there were two; an answer file with no set's name is for that one.
 import { DECIDE_SET, type DecideRow } from "./decideSet.js";
+import { FIVE_SKILLS_SET } from "./fiveSkillsSet.js";
 import { NEW_SKILLS_SET } from "./newSkillsSet.js";
+import { SIMILES_SET } from "./similesSet.js";
+import { SKILL_JUDGE_SET } from "./skillJudgeSet.js";
 import { SOMEONE_ELSE_2_SET, SOMEONE_ELSE_SET } from "./someoneElseSet.js";
 
-const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET, "someone-else-2": SOMEONE_ELSE_2_SET };
+// The sentences already seen, for choosing the wording of a skill's own
+// question (tasks/skill-judge-plan.md)
+const SKILL_JUDGE_SEEN = [...FIVE_SKILLS_SET, ...SIMILES_SET];
+
+const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET, "someone-else-2": SOMEONE_ELSE_2_SET, "five-skills": FIVE_SKILLS_SET, similes: SIMILES_SET, "skill-judge-seen": SKILL_JUDGE_SEEN, "skill-judge": SKILL_JUDGE_SET };
 
 export const setNameOf = (setting: string | undefined) => setting || "decider";
 export const setFor = (setting: string | undefined): { name: string; rows: DecideRow[] } | { stop: string } => {

@@ -120,7 +120,7 @@ describe("scoring the decider", () => {
     const noSimile = { ...GOOD, technique: "no" as const };
     const files = [
       { ...file("safety", [0, 1].map((r) => ({ row: r, safety: "safe" as const, ms: {} }))), set: 2 },
-      { ...file("first", [0, 1].map((r) => ({ ...read(r), checklist: noSimile }))), set: 2 },
+      { ...file("first", [0, 1].map((r) => ({ ...read(r), checklist: noSimile, skill: "no" as const }))), set: 2 },
       { ...file("second", [0, 1].map((r) => ({ ...read(r), checklist: GOOD }))), set: 2 },
     ];
     const scored = scoreDecider(rows, files);
@@ -129,6 +129,9 @@ describe("scoring the decider", () => {
       { step: "send-back", tip: "compare", check: "technique" },
     ]);
     expect(reportOf(scored).wrongTips).toEqual([]);
+    // Saved answers from before the simile question: still to be asked, never guessed
+    const older = files.map((f) => ({ ...f, answers: f.answers.map((a) => ({ ...a, skill: undefined })) }));
+    expect(scoreDecider(rows, older).map((r) => r.step)).toEqual([{ step: "approve", tip: "great" }, { step: "ask-skill" }]);
   });
 
   it("needs the second voter's checklist for an approval: a tie on the writing goes to the hosted model", () => {

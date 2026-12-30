@@ -70,6 +70,8 @@ const QUESTIONS_NOW = (): Record<Question, string> => ({
   teasing: questionVersion("teasing"),
   "put-down": questionVersion("put-down"),
   soundWord: questionVersion("soundWord"),
+  simile: questionVersion("simile"),
+  hyperbole: questionVersion("hyperbole"),
   someoneHurt: questionVersion("someoneHurt"),
 });
 
@@ -143,7 +145,7 @@ export const factsFor = async (
   return {
     rules,
     writingTip: writingTipFor(sentence.show),
-    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show) === true, ...alliterationFact(technique, sentence.show) } : {}),
+    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show, rules.outcome === "hold") === true, ...alliterationFact(technique, sentence.show) } : {}),
     namesAPerson: namesAPerson(sentence.show),
     nameDetails: hasNameDetails(sentence.show),
     usesTellWords: usesTellWords(sentence.tell, sentence.show),
@@ -168,6 +170,7 @@ export const factsFor = async (
     hurtTries: { first: line.hurtTries?.first ?? 0, second: line.hurtTries?.second ?? 0 },
     ...(line.hurtAskedAt ? { hurtWaitedMs: now.getTime() - line.hurtAskedAt.getTime() } : {}),
     soundWord: answerOf(answers, "first", "soundWord") as "yes" | "no" | undefined,
+    ...(technique === "simile" || technique === "hyperbole" ? { skill: answerOf(answers, "first", technique) as "yes" | "no" | undefined } : {}),
     checklist: checklistOf(answerOf(answers, "first", "checklist")),
     second: checklistOf(answerOf(answers, "second", "checklist")),
     ...(hostedWelfare === "yes" || hostedWelfare === "no" ? { hosted: { concern: hostedWelfare } } : {}),
@@ -255,6 +258,9 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
       break;
     case "ask-sound-word":
       set.needs = [{ reader: "first", question: "soundWord" }];
+      break;
+    case "ask-skill":
+      set.needs = [{ reader: "first", question: facts.technique }];
       break;
     case "ask-hosted":
       set.needs = [{ reader: "hosted", question: step.about === "worry" ? step.question : "checklist" }];

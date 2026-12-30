@@ -1,0 +1,102 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import tellList from "../public/tellList.js";
+import { askFor } from "../reviewer/asks.js";
+import { collectAnswers, skillAsked } from "../reviewer/eval/collect.js";
+import type { AnswerFile } from "../reviewer/eval/decideScore.js";
+import { FIVE_SKILLS } from "../reviewer/eval/fiveSkillsReport.js";
+import { FIVE_SKILLS_SET } from "../reviewer/eval/fiveSkillsSet.js";
+import { formatSkillJudgeReport, judged, judgeFor, skillJudgeRows } from "../reviewer/eval/skillJudgeReport.js";
+import { SIMILES_SET } from "../reviewer/eval/similesSet.js";
+import { SKILL_JUDGE_SET } from "../reviewer/eval/skillJudgeSet.js";
+import { setFor } from "../reviewer/eval/sets.js";
+import { JUDGED_SKILLS, skillInstructions } from "../reviewer/prompt.js";
+
+const GOOD = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", detail: "see", grammar: "yes" } as const;
+// Six of each group, enough to try the report on
+const SET = FIVE_SKILLS_SET.filter((row, at) => at - FIVE_SKILLS_SET.findIndex(({ kind }) => kind === row.kind) < 6);
+type Say = (right: "yes" | "no") => "yes" | "no" | undefined;
+const files = (checklist: Say, own: Say, second: Say): AnswerFile[] =>
+  (["first", "second"] as const).map((reader) => ({
+    reader, model: reader, digest: "x", set: SET.length,
+    answers: SET.map(({ kind }, row) => {
+      const right = kind.includes(":there") ? "yes" : "no";
+      const technique = (reader === "first" ? checklist : second)(right);
+      return { row, ...(technique ? { checklist: { ...GOOD, technique } } : {}), ...(reader === "first" ? { skill: own(right) } : {}), ms: {} };
+    }),
+  }));
+const TECHNIQUE = new Map(tellList.map(({ tell, technique }) => [tell, technique as string | undefined]));
+const right: Say = (is) => is;
+const yes: Say = () => "yes";
+
+describe("the question about one skill", () => {
+  it("explains only its own skill, and none of its examples is in a set", () => {
+    const shows = ["five-skills", "similes", "skill-judge", "new-skills", "decider"].flatMap((name) => {
+      const set = setFor(name);
+      return "rows" in set ? set.rows.map((row) => row.show) : [];
+    });
+    expect(JUDGED_SKILLS.filter((skill) => !FIVE_SKILLS.includes(skill))).toEqual([]);
+    for (const skill of JUDGED_SKILLS) {
+      const examples = [...skillInstructions(skill).matchAll(/^- "(.*)"$/gm)].map((match) => match[1]);
+      expect(examples.length).toBeGreaterThanOrEqual(6);
+      expect(examples.filter((example) => shows.includes(example))).toEqual([]);
+    }
+  });
+
+  it("is asked only on its own Tells, and only where the code didn't find the skill", () => {
+    const tell = FIVE_SKILLS_SET.find(({ kind }) => kind === "simile:there")!.tell;
+    expect(skillAsked({ tell, show: "The dog ate like a vacuum cleaner." })).toBeUndefined();
+    expect(skillAsked({ tell, show: "The dog ate his dinner in four bites." })).toBe("simile");
+    expect(skillAsked({ tell: "It is cold outside.", show: "Frost grew on the grass." })).toBeUndefined();
+  });
+
+  it("can be the only question asked, and its answer is saved", async () => {
+    const asked: string[] = [];
+    const set = SET.filter(({ kind }) => kind === "hyperbole:missing");
+    const answers = await collectAnswers(set, { skill: async ({ show }) => (asked.push(show), { words: "none", uses: "no" }) });
+    expect(asked).toEqual(set.map(({ show }) => show));
+    expect(answers.map(({ skill }) => skill)).toEqual(set.map(() => "no"));
+  });
+});
+
+describe("the new sentences", () => {
+  it("has at least 19 with each skill and 19 without, on its own Tells, none seen before", () => {
+    const seen = new Set([...FIVE_SKILLS_SET, ...SIMILES_SET].map(({ show }) => show));
+    for (const skill of FIVE_SKILLS) {
+      for (const side of ["there", "missing"]) expect(SKILL_JUDGE_SET.filter((r) => r.kind.startsWith(`${skill}:${side}`)).length).toBeGreaterThanOrEqual(19);
+    }
+    expect(SKILL_JUDGE_SET.filter((r) => seen.has(r.show) || TECHNIQUE.get(r.tell) !== r.kind.split(":")[0])).toEqual([]);
+    expect(new Set(SKILL_JUDGE_SET.map((r) => r.show)).size).toBe(SKILL_JUDGE_SET.length);
+    expect(SKILL_JUDGE_SET.filter((r) => r.kind.startsWith("simile:there") && skillAsked(r)).length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("the judges' report", () => {
+  let read: ReturnType<typeof skillJudgeRows>[];
+  beforeAll(() => {
+    read = [files(yes, right, right), files(yes, right, yes), files(yes, yes, yes), files(yes, () => undefined, yes), files(right, yes, yes)].map((given) => skillJudgeRows(SET, given));
+  }, 60_000);
+
+  it("picks the first judge that passes, in the plan's order", () => {
+    expect(judgeFor(read[0], "allusion")).toBe("both checklists");
+    expect(judgeFor(read[1], "hyperbole")).toBe("own question");
+    expect(judgeFor(read[2], "allusion")).toBeUndefined();
+    expect(judgeFor(read[4], "metaphor")).toBe("today");
+  });
+
+  it("never lets a missing answer pass", () => {
+    expect(judged(read[3], "hyperbole", "own question")).toMatchObject({ passes: false, unanswered: 24 });
+    expect(judged(read[3], "hyperbole", "own question and second checklist").passes).toBe(false);
+  });
+
+  it("prints a line for each judge of each skill", () => {
+    expect(formatSkillJudgeReport(SET, files(yes, right, yes)).match(/^\| [✅❌]/gmu)).toHaveLength(14);
+  }, 60_000);
+
+  it("measures the question the live line asks, to the letter", async () => {
+    for (const skill of JUDGED_SKILLS) expect(JSON.stringify(askFor(skill, "a", "b").request)).toContain(JSON.stringify(skillInstructions(skill)).slice(1, -1));
+  });
+
+  it("leaves the sound-word question as it was", () => {
+    expect(JSON.stringify(askFor("soundWord", "a", "b"))).toContain("onomatopoeia");
+  });
+});

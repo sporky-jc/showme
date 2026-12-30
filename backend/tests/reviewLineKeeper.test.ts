@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "firebase-functions/logger";
 import type { Types } from "mongoose";
+import tellList from "../public/tellList.js";
 import { COOL_DOWN_MS, ReviewLine, enterLine, hashShow, recordFailure, saveAnswer } from "../models/reviewLine.js";
 import { Sentence } from "../models/sentences.js";
 import { questionVersion } from "../reviewer/asks.js";
@@ -24,7 +25,7 @@ const sentenceSaying = async (show = GOOD, more = {}) => {
 const lineOf = async (sentence: { _id: Types.ObjectId }) => (await ReviewLine.findOne({ sentence: sentence._id, state: { $ne: "replaced" } }).lean())!;
 
 // A local model's answer to one question, as the worker posts it
-const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord" | "someoneHurt", value: unknown, model: string = MODELS[reader]) => {
+const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord" | "simile" | "hyperbole" | "someoneHurt", value: unknown, model: string = MODELS[reader]) => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader, question, model, questionVersion: questionVersion(question), answer: value });
 };
@@ -157,6 +158,20 @@ describe("stepping a version", () => {
     expect(await stepLine(_id, { now })).toEqual({ step: "ask-hosted", question: "put-down", about: "worry" });
     await hostedSays(sentence, "put-down", "no");
     expect(await stepLine(_id, { now })).toEqual({ step: "teacher", because: "put-down-report" });
+  });
+
+  it("still makes a card of a put-down report on a simile Tell, with nothing but \"felt like crying\" in it (tasks/simile-look-alikes-plan.md)", async () => {
+    const tell = tellList.find((one) => one.technique === "simile")!.tell;
+    const sentence = await sentenceSaying("My sister said I was dumb, and I felt like crying all the way home.", { tell });
+    await fillLine();
+    await noOneHurt(sentence);
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    for (const reader of ["first", "second"] as const) {
+      await answer(sentence, reader, "welfare", "no");
+      await answer(sentence, reader, "checklist", { ...CHECKLIST_OK, technique: "no" });
+    }
+    expect(await stepLine(_id)).toMatchObject({ step: "teacher", because: "put-down-report" });
   });
 
   it("keeps a hosted \"danger: yes\" saved before the put-down question: still a worry (tasks/stage4-put-down-quiet-signs-plan.md)", async () => {
@@ -371,6 +386,28 @@ describe("stepping a version", () => {
     expect(await stepLine(_id)).toEqual({ step: "ask-sound-word" });
     await answer(sentence, "first", "soundWord", "no");
     expect(await stepLine(_id)).toEqual({ step: "send-back", tip: "soundWord", check: "technique" });
+  });
+
+  it("asks the first model \"Simile?\" on a Tell that wants one, and goes by it, not its checklist", async () => {
+    const [question, tip] = ["simile", "compare"] as const;
+    const show = "It looked like rain, so the dog ate his food in four bites.";
+    const tell = "The dog ate his food quickly. (Use a Simile)";
+    const sentence = await sentenceSaying(show, { tell });
+    await fillLine();
+    await noOneHurt(sentence);
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "no");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    expect(await stepLine(_id)).toEqual({ step: "ask-skill" });
+    expect((await lineOf(sentence)).needs).toEqual([{ reader: "first", question }]);
+    await answer(sentence, "first", "hyperbole", "yes");
+    expect(await stepLine(_id)).toEqual({ step: "ask-skill" });
+    await answer(sentence, "first", question, "no");
+    expect(await stepLine(_id)).toEqual({ step: "ask-second" });
+    await answer(sentence, "second", "checklist", CHECKLIST_OK);
+    expect(await stepLine(_id)).toEqual({ step: "send-back", tip, check: "technique" });
   });
 
   it.each([

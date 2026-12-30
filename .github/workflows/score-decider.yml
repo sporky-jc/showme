@@ -35,8 +35,13 @@ on:
       set:
         description: Which made-up sentences to ask about (backend/reviewer/eval/sets.ts)
         type: choice
-        options: [decider, new-skills, someone-else, someone-else-2]
+        options: [decider, new-skills, someone-else, someone-else-2, five-skills, similes, skill-judge-seen, skill-judge]
         default: decider
+      only:
+        description: Ask only this question (backend/reviewer/eval/collect.ts, PASSES); empty asks them all
+        type: choice
+        options: ['', skill]
+        default: ''
   pull_request:
     paths:
       - .github/workflows/score-decider.yml
@@ -147,6 +152,7 @@ jobs:
           LOCAL_MODEL: ${{ matrix.model }}
           READER: ${{ matrix.reader }}
           SET: ${{ inputs.set }}
+          ONLY: ${{ inputs.only }}
           PART: ${{ matrix.part }}/${{ matrix.parts }}
           ANSWERS_FILE: answers-${{ matrix.reader }}-${{ matrix.part }}.json
         # Stops before the job's own limit, so the answers saved so far are

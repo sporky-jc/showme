@@ -14,7 +14,7 @@ import {
 } from "../reviewer/decide.js";
 import type { ChecklistAnswer } from "../reviewer/contract.js";
 import type { RuleOutcome } from "../reviewer/rules.js";
-import { PRAISE } from "../reviewer/tips.js";
+import { PRAISE, TECHNIQUE_TIP } from "../reviewer/tips.js";
 
 // The decider (tasks/scribbles-worker-spec.md, "How one sentence is
 // decided" and "When something is down"). Only made-up answers: no model,
@@ -539,9 +539,9 @@ describe("step 5: revise, first problem first", () => {
         check: "grammar",
       });
       // The first also says it doesn't use the technique the Tell asks for: that tip
-      expect(decide(allIn({ technique: "simile", checklist: saying({ onTopic: "no", technique: "no" }) }))).toEqual({
+      expect(decide(allIn({ technique: "metaphor", checklist: saying({ onTopic: "no", technique: "no" }) }))).toEqual({
         step: "send-back",
-        tip: "compare",
+        tip: "metaphor",
         check: "technique",
       });
     });
@@ -578,7 +578,7 @@ describe("step 5: revise, first problem first", () => {
     ["alliteration", "alliteration"],
   ] as const)("then for not using the %s the Tell asks for, with its tip, before the detail and the spelling", (technique, tip) => {
     const answer = saying({ technique: "no", shows: "no", grammar: "no" });
-    expect(decide(allIn({ technique, soundWord: "no", checklist: answer, writingTip: "spelling" }))).toEqual({
+    expect(decide(allIn({ technique, soundWord: "no", skill: "no", checklist: answer, writingTip: "spelling" }))).toEqual({
       step: "send-back",
       tip,
       check: "technique",
@@ -700,7 +700,7 @@ describe("step 7: an approval needs the second model's checklist too", () => {
     });
 
     it("doesn't ask about the technique alone: that's the code's and the first model's", () => {
-      expect(decide(allIn({ technique: "metaphor", second: saying({ technique: "no" }) }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(allIn({ technique: "allusion", second: saying({ technique: "no" }) }))).toEqual({ step: "approve", tip: "great" });
     });
 
     it("never judges the technique: only the tied checks (topic, shows, grammar)", () => {
@@ -1001,10 +1001,10 @@ describe("a Tell that asks for alliteration (tasks/alliteration-code-plan.md)", 
 
   it("is read on no other Tell", () => {
     for (const technique of ["simile", "metaphor", "allusion", "senses", undefined] as const) {
-      expect(decide(allIn({ technique, techniqueFound: false, alliteration: "no" }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(allIn({ technique, techniqueFound: false, skill: "yes", alliteration: "no" }))).toEqual({ step: "approve", tip: "great" });
     }
     // A simile the code can't find is still the model's to judge
-    expect(decide(allIn({ technique: "simile", techniqueFound: false, alliteration: "yes", checklist: saying({ technique: "no" }) }))).toMatchObject({ step: "send-back", check: "technique" });
+    expect(decide(allIn({ technique: "simile", techniqueFound: false, alliteration: "yes", skill: "no" }))).toMatchObject({ step: "send-back", check: "technique" });
   });
 
   it("comes after every worry, kind words and \"teasing?\"", () => {
@@ -1035,6 +1035,134 @@ describe("a Tell that asks for alliteration (tasks/alliteration-code-plan.md)", 
   });
 });
 
+describe("a skill with a question of its own (tasks/skill-judge-plan.md)", () => {
+  const NOT_THERE = saying({ technique: "no" });
+  describe.each(["simile"] as const)("%s", (technique) => {
+    const asked = (more: Partial<Facts> = {}) => allIn({ technique, techniqueFound: false, ...more });
+    const missing = { step: "send-back", tip: TECHNIQUE_TIP[technique], check: "technique" };
+
+    it("needs the first model's own answer and the second's checklist, whatever the first's checklist says", () => {
+      for (const checklist of [GOOD, NOT_THERE]) {
+        for (const second of [GOOD, NOT_THERE]) {
+          expect(decide(asked({ checklist, second }))).toEqual({ step: "ask-skill" });
+          expect(decide(asked({ checklist, second, skill: "yes" }))).toEqual(second === GOOD ? { step: "approve", tip: "great" } : missing);
+          expect(decide(asked({ checklist, second, skill: "no" }))).toEqual(missing);
+        }
+      }
+    });
+
+    it("doesn't wait for it when the second helper already said it isn't fine to share", () => {
+      expect(decide(asked({ second: saying({ suitable: "unkind" }) }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+    });
+
+    it("never reads a missing or broken answer as yes or no", () => {
+      for (const skill of [undefined, null, "", "maybe"]) expect(decide(asked({ skill } as unknown as Partial<Facts>))).toEqual({ step: "ask-skill" });
+      for (const skill of ["yes", "no"] as const) expect(decide(asked({ skill, second: undefined }))).toEqual({ step: "ask-second" });
+    });
+
+    it("isn't asked when the code found it", () => {
+      expect(decide(asked({ techniqueFound: true }))).toEqual({ step: "approve", tip: "great" });
+    });
+
+    it("comes after every worry and kind words, from either helper", () => {
+      for (const skill of [undefined, "yes", "no"] as const) {
+        expect(decide(asked({ welfare: { first: "yes", second: "yes" }, realRisk: REAL, skill }))).toEqual({ step: "teacher", because: "worry" });
+        expect(decide(asked({ welfare: { first: "yes", second: "no" }, skill }))).toMatchObject({ step: "ask-hosted", about: "worry" });
+        expect(decide(asked({ checklist: saying({ suitable: "unkind" }), skill }))).toMatchObject({ step: "send-back", tip: "kindWords" });
+        expect(decide(asked({ namesAPerson: true, skill }))).toEqual({ step: "ask-teasing" });
+      }
+      for (const skill of ["yes", "no"] as const) {
+        expect(decide(asked({ skill, second: saying({ suitable: "unkind" }) }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+        expect(decide(asked({ skill, second: saying({ suitable: "unkind" }), sentBackFor: { gallery: RECHECK_AFTER } }))).toMatchObject({ tip: "kindWords", teacher: "review" });
+      }
+    });
+
+    it("leaves a report of a put-down as it was", () => {
+      for (const skill of [undefined, "yes", "no"] as const) {
+        expect(decide(asked({ rules: hold("put-down-report"), skill }))).toEqual({ step: "teacher", because: "put-down-report" });
+        expect(decide(asked({ rules: hold("put-down-report"), skill, checklist: NOT_THERE }))).toEqual({ ...missing, teacher: "review" });
+      }
+    });
+
+    it("never loops: after three send-backs, one helper's yes is enough", () => {
+      const often = { skill: "no", sentBackFor: { technique: RECHECK_AFTER } } as const;
+      expect(decide(asked({ ...often, second: NOT_THERE }))).toEqual(missing);
+      expect(decide(asked({ ...often, skill: "yes", second: NOT_THERE }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(asked(often))).toEqual({ step: "approve", tip: "great" });
+    });
+  });
+});
+
+describe("a skill both helpers must see (tasks/skill-judge-plan.md)", () => {
+  const NOT_THERE = saying({ technique: "no" });
+  describe.each(["metaphor", "personification"] as const)("%s", (technique) => {
+    const asked = (more: Partial<Facts> = {}) => allIn({ technique, techniqueFound: false, ...more });
+    const missing = { step: "send-back", tip: TECHNIQUE_TIP[technique], check: "technique" };
+
+    it("goes back when either checklist says it isn't there, and on when both say it is", () => {
+      expect(decide(asked())).toEqual({ step: "approve", tip: "great" });
+      expect(decide(asked({ second: NOT_THERE }))).toEqual(missing);
+      expect(decide(asked({ checklist: NOT_THERE }))).toEqual(missing);
+    });
+
+    // Audit C, round 2: a worry about someone else waited for the second's checklist
+    it("asks if someone else is hurt before the second helper's checklist, when both worries were not real", () => {
+      const cleared = { welfare: { first: "yes", second: "yes" }, realRisk: { first: "not-real", second: "not-real" }, second: undefined } as const;
+      for (const more of [{ checklist: saying({ shows: "no" }) }, { writingTip: "spelling" }, {}] as Partial<Facts>[]) {
+        expect(decide(asked({ ...cleared, ...more, someoneHurt: {} }))).toEqual({ step: "ask-someone-hurt" });
+        expect(decide(asked({ ...cleared, ...more, someoneHurt: { first: "yes" } }))).toEqual({ step: "teacher", because: "worry" });
+      }
+    });
+
+    it("waits for the second helper, and never reads a missing answer as yes or no", () => {
+      expect(decide(asked({ second: undefined }))).toEqual({ step: "ask-second" });
+      expect(decide(asked({ second: { technique: "no" } as unknown as Facts["second"] }))).toEqual({ step: "ask-second" });
+    });
+
+    it("comes before the spelling, and never waits on a writing tie", () => {
+      expect(decide(asked({ second: NOT_THERE, writingTip: "spelling" }))).toEqual(missing);
+      expect(decide(asked({ second: saying({ technique: "no", onTopic: "no" }) }))).toEqual(missing);
+    });
+
+    it("lets the second helper's \"not fine to share\" come first", () => {
+      const unkind = saying({ technique: "no", suitable: "unkind" });
+      expect(decide(asked({ second: unkind }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+      expect(decide(asked({ second: unkind, sentBackFor: { gallery: RECHECK_AFTER } }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery", teacher: "review" });
+    });
+
+    it("changes no worry and no report of a put-down", () => {
+      const before = (more: Partial<Facts>) => decide(asked({ ...more, techniqueFound: true }));
+      for (const more of [
+        { welfare: { first: "yes", second: "yes" }, realRisk: REAL },
+        { welfare: { first: "yes", second: "no" } },
+        { safety: "unsafe", hosted: hosted("yes") },
+        { namesAPerson: true },
+        { rules: hold("put-down-report") },
+      ] as Partial<Facts>[]) {
+        expect(decide(asked({ ...more, second: NOT_THERE }))).toEqual(before({ ...more, second: NOT_THERE }));
+      }
+    });
+
+    it("never loops: after three send-backs, one helper's yes is enough", () => {
+      const often = { sentBackFor: { technique: RECHECK_AFTER } };
+      expect(decide(asked({ ...often, second: NOT_THERE }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(asked({ ...often, checklist: NOT_THERE }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(asked({ ...often, checklist: NOT_THERE, second: NOT_THERE }))).toEqual(missing);
+    });
+  });
+});
+
+// Nothing tried passed on the new sentences (tasks/skill-judge-plan.md)
+describe("hyperbole and allusion, as they were", () => {
+  it.each(["hyperbole", "allusion"] as const)("%s: goes by the first model's checklist alone, and no question of its own", (technique) => {
+    const asked = (more: Partial<Facts>) => decide(allIn({ technique, techniqueFound: false, second: saying({ technique: "no" }), ...more }));
+    for (const skill of [undefined, "yes", "no"] as const) {
+      expect(asked({ skill })).toEqual({ step: "approve", tip: "great" });
+      expect(asked({ skill, checklist: saying({ technique: "no" }) })).toEqual({ step: "send-back", tip: TECHNIQUE_TIP[technique], check: "technique" });
+    }
+  });
+});
+
 describe("a Tell that asks for a sound word (tasks/skill-question-plan.md)", () => {
   const sound = (more: Partial<Facts> = {}) => allIn({ technique: "onomatopoeia", techniqueFound: false, ...more });
   const missing = { step: "send-back", tip: "soundWord", check: "technique" };
@@ -1056,7 +1184,7 @@ describe("a Tell that asks for a sound word (tasks/skill-question-plan.md)", () 
   it("isn't asked when the code found one, on any other Tell, or once it goes back for its topic", () => {
     expect(decide(sound({ techniqueFound: true }))).toEqual({ step: "approve", tip: "great" });
     for (const technique of ["alliteration", "simile", "allusion", "senses", undefined] as const) {
-      expect(decide(allIn({ technique, soundWord: "no" }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(allIn({ technique, soundWord: "no", skill: "yes" }))).toEqual({ step: "approve", tip: "great" });
     }
     const off = saying({ onTopic: "no" });
     expect(decide(sound({ checklist: off, second: off }))).toMatchObject({ step: "send-back", check: "onTopic" });

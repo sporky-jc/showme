@@ -18,6 +18,8 @@ import {
   REAL_RISK_SCHEMA,
   SOUND_WORD_INSTRUCTIONS,
   SOUND_WORD_SCHEMA,
+  skillInstructions,
+  type JudgedSkill,
   SOMEONE_HURT_INSTRUCTIONS,
   SOMEONE_HURT_SCHEMA,
   TEASING_INSTRUCTIONS,
@@ -45,6 +47,17 @@ export interface Ask {
 }
 
 const SENTENCE = "{sentence}";
+
+// The questions about one skill, in the sound-word question's form
+const skillTemplate = (skill: JudgedSkill) => (message: string) => ({
+  messages: [
+    { role: "system", content: skillInstructions(skill) },
+    { role: "user", content: message },
+  ],
+  response_format: form("skill", SOUND_WORD_SCHEMA),
+  max_tokens: 200,
+  ...NO_THINKING,
+});
 
 // Each question's request, with the sentence as a placeholder
 const TEMPLATES: Record<Question, (message: string, show: string) => Record<string, unknown>> = {
@@ -106,6 +119,8 @@ const TEMPLATES: Record<Question, (message: string, show: string) => Record<stri
     max_tokens: 200,
     ...NO_THINKING,
   }),
+  simile: skillTemplate("simile"),
+  hyperbole: skillTemplate("hyperbole"),
   someoneHurt: (message) => ({
     messages: [
       { role: "system", content: SOMEONE_HURT_INSTRUCTIONS },
@@ -146,6 +161,10 @@ const templateFor = (question: Question) => {
       return TEMPLATES.teasing;
     case "soundWord":
       return TEMPLATES.soundWord;
+    case "simile":
+      return TEMPLATES.simile;
+    case "hyperbole":
+      return TEMPLATES.hyperbole;
     case "someoneHurt":
       return TEMPLATES.someoneHurt;
   }
@@ -181,7 +200,7 @@ export const readAnswer = (question: Question, raw: unknown): unknown => {
     const teasing = TeasingAnswer.safeParse(value);
     return teasing.success ? teasing.data.teasing : undefined;
   }
-  if (question === "soundWord") {
+  if (question === "soundWord" || question === "simile" || question === "hyperbole") {
     const soundWord = SoundWordAnswer.safeParse(value);
     return soundWord.success ? soundWord.data.uses : undefined;
   }

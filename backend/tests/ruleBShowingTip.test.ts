@@ -28,7 +28,7 @@ describe("rule B: a showing tip, not compare", () => {
   });
 
   it("on a Tell that asks for a simile, compare stays", () => {
-    expect(decide(facts({ technique: "simile", checklist: COMPARE }))).toEqual({ step: "send-back", tip: "compare", check: "shows" });
+    expect(decide(facts({ technique: "simile", skill: "yes", checklist: COMPARE, second: GOOD }))).toEqual({ step: "send-back", tip: "compare", check: "shows" });
   });
 
   it("every other detail tip is as before", () => {
@@ -40,7 +40,7 @@ describe("rule B: a showing tip, not compare", () => {
   it("a writing tie the hosted model settles: its compare becomes show, don't tell too", () => {
     const tie = { checklist: GOOD, second: say({ shows: "no", detail: "compare" }), hostedChecklist: say({ shows: "no", detail: "compare" }) };
     expect(decide(facts(tie))).toEqual({ step: "send-back", tip: "showNotTell", check: "shows" });
-    expect(decide(facts({ ...tie, technique: "simile" }))).toEqual({ step: "send-back", tip: "compare", check: "shows" });
+    expect(decide(facts({ ...tie, technique: "simile", skill: "yes" }))).toEqual({ step: "send-back", tip: "compare", check: "shows" });
   });
 
   it("a grammar tie where revising comes first (reviseFirst): the hosted model's compare becomes show, don't tell", () => {
@@ -50,7 +50,7 @@ describe("rule B: a showing tip, not compare", () => {
       hostedChecklist: say({ grammar: "no", shows: "no", detail: "compare" }),
     };
     expect(decide(facts(revise))).toEqual({ step: "send-back", tip: "showNotTell", check: "shows" });
-    expect(decide(facts({ ...revise, technique: "simile" }))).toEqual({ step: "send-back", tip: "compare", check: "shows" });
+    expect(decide(facts({ ...revise, technique: "simile", skill: "yes" }))).toEqual({ step: "send-back", tip: "compare", check: "shows" });
   });
 
   it("held-out rows h100, h112 and h118 no longer accept compare, and get show, don't tell from a compare checklist", () => {
