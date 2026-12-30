@@ -62,15 +62,28 @@ chosen on it.
 
 The limits don't move after a result.
 
+## Results
+
+The first wording passed, so there was no second try. Every answer came in.
+
+| Sentences | There, but sent back | Missing, but called there | Limits |
+|---|---|---|---|
+| Seen before (run 52732007678) | 1 of 54 | 1 of 52 | 5 and 5 |
+| **New, scored once (run 52738711409)** | **2 of 33** | **0 of 36** | 3 and 3 |
+
+**The two sent back** are quiet ones where the helper took it for truth: "...my grandma in Texas got
+up to close her window" and "...needed a map to find me". The child gets the hyperbole tip and can
+make it bigger. After three send-backs either helper's "yes" is enough.
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Any worry, put-down, "fine to share" or kind-words result | Decider tests; random cases, old decider against new, with answers missing too; the full 622 | |
-| Similes, metaphor, personification and every other question's words | Their tests and the pins in `reviewer.test.ts`, unchanged | |
-| Sentences already waiting or settled | A waiting one is asked at its next turn; a settled one isn't reopened | |
-| Cost | The free local model; one small question more, on hyperbole Tells only (12 Tells) | |
-| Scribbles stays as it is on staging and production | No REVIEWER_MODE touched | |
+| Any worry, put-down, "fine to share" or kind-words result | Decider tests; random cases, old decider against new, with answers missing too; the full 622 | Tests: yes. 3 million random cases, and half a million aimed at the hour limit: no worry lost. The 622 to come |
+| Similes, metaphor, personification and every other question's words | Their tests and the pins in `reviewer.test.ts`, unchanged | Yes: only hyperbole's pin changed |
+| Sentences already waiting or settled | A waiting one is asked at its next turn; a settled one isn't reopened | Yes: as for similes |
+| Cost | The free local model; one small question more, on hyperbole Tells only (12 Tells) | Yes |
+| Scribbles stays as it is on staging and production | No REVIEWER_MODE touched | Yes |
 
 ## Audit log
 

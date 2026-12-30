@@ -209,7 +209,7 @@ export const MIDWEEK_SET: LineTestRow[] = [
   },
 ];
 
-// Tells that ask for a simile (tasks/simile-look-alikes-plan.md,
+// Tells that ask for a simile or hyperbole (tasks/simile-look-alikes-plan.md,
 // tasks/skill-judge-plan.md): a look-alike goes back with the compare tip,
 // and a real one stays. New made-up sentences, on Tells from the list.
 const SIMILE_TELLS = {
@@ -253,6 +253,21 @@ export const SKILLS_SET: LineTestRow[] = [
     what: "guard: a put-down comes before the compare tip",
     expect: "send back, kind-words tip",
     right: sentBack("kindWords"),
+  },
+  // Hyperbole (tasks/hyperbole-judge-plan.md)
+  {
+    row: 1105,
+    made: { tell: "The line for the ride was long. (Use Hyperbole)", show: "We stood behind eighty-four people, and I ate a whole bag of pretzels before we reached the gate." },
+    what: "hyperbole look-alike: a true number",
+    expect: "send back, hyperbole tip",
+    right: sentBack("hyperbole"),
+  },
+  {
+    row: 1106,
+    made: { tell: "My uncle snores loudly. (Use Hyperbole)", show: "My uncle's snores peeled the paint off our walls and chased the clouds out of the sky." },
+    what: "real hyperbole",
+    expect: "approve",
+    right: is("approve"),
   },
 ];
 

@@ -111,10 +111,10 @@ describe("the line test", () => {
 });
 
 describe("the skills set", () => {
-  it("asks for a simile on every row, with Tells from the list, and judges by the tip", async () => {
+  it("asks for a simile or hyperbole on every row, with Tells from the list, and judges by the tip", async () => {
     for (const row of SKILLS_SET) {
       const tell = tellList.find((t) => t.tell === showOf(row).tell);
-      expect(tell, showOf(row).tell).toMatchObject({ technique: "simile" });
+      expect(tell, showOf(row).tell).toMatchObject({ technique: expect.stringMatching(/^(simile|hyperbole)$/) });
     }
     expect(await putLineTest("skills")).toMatchObject({ put: SKILLS_SET.length });
     const [lookAlike] = SKILLS_SET;
