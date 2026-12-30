@@ -1,6 +1,7 @@
 // Which judge to use for each of five skills (tasks/skill-judge-plan.md): the
 // first model's checklist (as before), both checklists, the first model's own question about the skill, or that question
 // and the second model's checklist. No model is asked: it reads the saved answers.
+import { JUDGED_BY } from "../decide.js";
 import { factsOfRows, type AnswerFile } from "./decideScore.js";
 import type { DecideRow } from "./decideSet.js";
 import { JUDGED_SKILLS } from "../prompt.js";
@@ -50,11 +51,27 @@ export const judged = (rows: Row[], skill: string, judge: Judge) => {
 };
 export const judgeFor = (rows: Row[], skill: string) => judgesOf(skill).find((judge) => judged(rows, skill, judge).passes);
 
+// The judge the live line uses (decide.ts, JUDGED_BY). Allusion has none
+// that passes, so it's only measured (tasks/skill-judge-plan.md)
+const IN_USE: Record<NonNullable<(typeof JUDGED_BY)["simile"]>, Judge> = { both: "both checklists", own: "own question and second checklist", alone: "own question" };
+const inUse = (rows: Row[], skill: (typeof FIVE_SKILLS)[number]) => {
+  const by = JUDGED_BY[skill];
+  const judge = by ? IN_USE[by] : "today";
+  const { there, missing, unanswered, passes } = judged(rows, skill, judge);
+  return `- ${by ? (passes ? "✅ " : "❌ ") : ""}${skill} (${judge}): ${there.wrong.length} of ${there.of} there, but sent back; ${missing.wrong.length} of ${missing.of} missing, but called there; ${unanswered} not answered${by ? "" : " (only measured)"}`;
+};
+
 const words = (text: string) => text.replace(/[|`*_<>]/g, " ");
 export const formatSkillJudgeReport = (set: DecideRow[], files: AnswerFile[]) => {
   const rows = skillJudgeRows(set, files);
   const skills = FIVE_SKILLS.filter((skill) => rows.some((row) => row.skill === skill));
   return [
+    "## The judges in use",
+    "",
+    "For a new model, every skill with a mark needs a ✅ (docs/model-change-checklist.md).",
+    "",
+    ...skills.map((skill) => inUse(rows, skill)),
+    "",
     "## A judge for each skill",
     "",
     `Models: ${files.map((f) => `${f.reader} ${f.model}`).join(", ") || "none"}`,
