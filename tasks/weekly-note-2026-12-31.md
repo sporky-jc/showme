@@ -98,8 +98,10 @@ Added after this draft:
    go back with a kind tip and an FYI. In our two test sets, 5 of 60 mean
    ones went to "Needs you now" even without #657. Moving them is less
    strict, so it needs your OK.
-   *Recommended:* yes, only where both helpers say nobody is hurt. You see
-   the test numbers before it merges.
+   *Recommended, corrected on Dec 30:* not the rule this note first gave
+   ("only where both helpers say nobody is hurt"). Checked on 790 sentences,
+   it would have moved 21 real worries too, most about the writer. Test a
+   question made for this first: `tasks/kind-tip-plan.md`.
 2. **Try "decide" on staging, with made-up kids.** Scribbles would approve or
    send back plain sentences by himself; worries still go to a teacher. It
    changes REVIEWER_MODE, so only you can do it.
