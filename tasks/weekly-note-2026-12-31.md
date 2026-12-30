@@ -11,6 +11,21 @@ Added after this draft:
 - **#659** Editing one sentence never overwrites another.
 - **#660** Sound words like "plinked" aren't marked as spelling mistakes, and
   "technique missing" shows on a card only where it counted.
+- **#661** Look-alikes no longer count as a **simile, metaphor or
+  personification**.
+  - *What it gives:* on 229 new sentences, wrong passes fell from 17 to 2 of
+    30 for similes, 3 to 1 of 22 for metaphor and 7 to 0 of 22 for
+    personification. 1 of 70 real ones went back. The full 622 ended the same
+    for every sentence.
+  - *On staging:* 4 of 5 right. One look-alike still passed: "ran exactly like
+    our coach showed her". Both helpers took it for a simile.
+  - *Not fixed yet:* hyperbole (11 of 21 without it still pass). A new try is
+    being tested. Allusion stays as it was.
+- **#663** The staging line test has simile sentences of its own.
+- **#664** #661 could hold a teacher's FYI for more than an hour when the
+  second helper was away. Fixed the same day. No worry was held up.
+  - *Older, still there:* with that helper away and nothing to send back, an
+    FYI waits until it's back.
 
 ## Merged into staging
 
