@@ -118,6 +118,23 @@ limit 3), and both checklists fail here.
 
 Our own check too, run again on the final code, old decider against new: 1 million made-up cases with every answer in, and 2 million with answers missing (the first check had none missing, so it couldn't see round 2's finding). All changes are on the three skills, or "is someone else hurt?" asked sooner. None lost or delayed a worry, a put-down report or a kind-words tip.
 
+## After the merge: an FYI could wait too long (Dec 30)
+
+Found by the audit of the hyperbole plan. A teacher's FYI waits an hour at most for "is someone
+else hurt?". With pull request 661, where both helpers worried and then both said "not real", on a
+simile, metaphor or personification Tell, and the second helper was away, there was no limit: the
+skill's judge was still waiting, so the code didn't see that an FYI was owed. No worry was
+affected: those go to the teacher first.
+
+**The fix** (`decide.ts`): after that hour, the first helper's checklist decides the skill, as it did
+before 661, and the FYI goes out. A sentence with no note owed still waits.
+
+Checked with a test that failed first, and 2 million random cases that now vary that wait (the
+first checks never did): 17 held-up FYIs before the fix, 0 after; nothing else changes.
+
+**Kept, small:** when that question is answered and only the skill's own question is left, an FYI
+still waits for it (30 in 2 million). The first helper answers it at its next turn, as for sound words.
+
 ## Undo
 
 Take the pull request back out. If a new question is used, do it when no sentence waits for the new question (as for sound words,
