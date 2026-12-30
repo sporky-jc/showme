@@ -13,13 +13,14 @@
 // "second" (asked the welfare question and the checklist, decide.ts). PART, such as
 // "1/2", reads only that share of the sentences, for a slow model split
 // between jobs; the score script joins the files back up. SET is which
-// made-up set (reviewer/eval/sets.ts), the decider's own when left out.
+// made-up set (reviewer/eval/sets.ts), the decider's own when left out. ONLY
+// is one question to ask (reviewer/eval/collect.ts, PASSES), all when left out.
 import { appendFileSync, renameSync, writeFileSync } from "node:fs";
 import { questionVersion } from "../reviewer/asks.js";
 import { READERS, type Reader } from "../reviewer/decide.js";
-import { collectAnswers, summaryOf, type Asker } from "../reviewer/eval/collect.js";
+import { collectAnswers, PASSES, skillAsked, summaryOf, type Asker, type Pass } from "../reviewer/eval/collect.js";
 import { setFor } from "../reviewer/eval/sets.js";
-import { localChecklist, localRealRisk, localSafety, localSomeoneHurt, localSoundWord, localTeasing, localWelfare } from "../reviewer/providers/local.js";
+import { localChecklist, localRealRisk, localSafety, localSkill, localSomeoneHurt, localSoundWord, localTeasing, localWelfare } from "../reviewer/providers/local.js";
 import { modelVersion, readTags } from "./modelVersion.js";
 
 const { LOCAL_AI_URL: url, LOCAL_MODEL: model, READER: reader, ANSWERS_FILE: file, PART: partSetting = "1/1" } = process.env;
@@ -61,9 +62,18 @@ const asker: Asker =
         checklist: (input, signal) => localChecklist(settings).check(input, signal),
         realRisk: (input, signal) => localRealRisk(settings).check(input, signal),
         teasing: (input, signal) => localTeasing(settings).check(input, signal),
-        skill: (input, signal) => localSoundWord(settings).check(input, signal),
+        skill: (input, signal) => {
+          const skill = skillAsked(input);
+          return (skill ? localSkill(settings, skill) : localSoundWord(settings)).check(input, signal);
+        },
         someoneHurt: (input, signal) => localSomeoneHurt(settings).check(input, signal),
       };
+
+const only = process.env.ONLY;
+if (only && !(PASSES as readonly string[]).includes(only)) {
+  console.error(`ONLY is "${only}"; it should be one of: ${PASSES.join(", ")}.`);
+  process.exit(1);
+}
 
 // Written to a side file, then renamed over the answer file: a rename is
 // all or nothing, so a job stopped mid-save keeps its last whole save
@@ -73,7 +83,7 @@ const save = (answers: unknown[]) => {
 };
 
 let lastShown = 0;
-const collected = await collectAnswers(chosen.rows, asker, {
+const collected = await collectAnswers(chosen.rows, only ? { [only]: asker[only as Pass] } : asker, {
   part: { index, of },
   // Saved after each answer, so a job that runs out of time still keeps
   // every answer it finished

@@ -7,7 +7,11 @@ import { NEW_SKILLS_SET } from "./newSkillsSet.js";
 import { SIMILES_SET } from "./similesSet.js";
 import { SOMEONE_ELSE_2_SET, SOMEONE_ELSE_SET } from "./someoneElseSet.js";
 
-const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET, "someone-else-2": SOMEONE_ELSE_2_SET, "five-skills": FIVE_SKILLS_SET, similes: SIMILES_SET };
+// The sentences already seen, for choosing the wording of a skill's own
+// question (tasks/skill-judge-plan.md)
+const SKILL_JUDGE_SEEN = [...FIVE_SKILLS_SET, ...SIMILES_SET];
+
+const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET, "someone-else-2": SOMEONE_ELSE_2_SET, "five-skills": FIVE_SKILLS_SET, similes: SIMILES_SET, "skill-judge-seen": SKILL_JUDGE_SEEN };
 
 export const setNameOf = (setting: string | undefined) => setting || "decider";
 export const setFor = (setting: string | undefined): { name: string; rows: DecideRow[] } | { stop: string } => {

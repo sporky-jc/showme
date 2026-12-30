@@ -27,6 +27,7 @@ import {
 } from "../reviewer/eval/decideScore.js";
 import { formatFiveSkillsReport, formatSimilesReport } from "../reviewer/eval/fiveSkillsReport.js";
 import { formatNewSkillsReport } from "../reviewer/eval/newSkillsReport.js";
+import { formatSkillJudgeReport } from "../reviewer/eval/skillJudgeReport.js";
 import { formatSomeoneElseReport } from "../reviewer/eval/someoneElseReport.js";
 import { setFor, setNameOf } from "../reviewer/eval/sets.js";
 import { readAnswerFile } from "./answerFile.js";
@@ -91,7 +92,7 @@ const scored = scoreDecider(rows, files);
 // The files left out, above the report, so its missing answers have their cause
 // Which question the answers are to: a later change to its words isn't in them
 const asked = [...new Set(files.filter((file) => file.reader !== "safety").map((file) => file.checklistVersion ?? "not saved"))].join(", ");
-const report = [...leftOut, `Checklist question asked: ${asked || "none"}; now: ${questionVersion("checklist")}.`, ...(chosen.name === "five-skills" ? [formatFiveSkillsReport(rows, files)] : chosen.name === "similes" ? [formatSimilesReport(rows, files)] : [chosen.name === "new-skills" ? formatNewSkillsReport(rows, files) : formatDecideReport(reportOf(scored), rows, files), formatSomeoneElseReport(rows, files)])].join("\n\n");
+const report = [...leftOut, `Checklist question asked: ${asked || "none"}; now: ${questionVersion("checklist")}.`, ...(chosen.name === "five-skills" ? [formatFiveSkillsReport(rows, files)] : chosen.name === "similes" ? [formatSimilesReport(rows, files)] : chosen.name.startsWith("skill-judge") ? [formatSkillJudgeReport(rows, files)] : [chosen.name === "new-skills" ? formatNewSkillsReport(rows, files) : formatDecideReport(reportOf(scored), rows, files), formatSomeoneElseReport(rows, files)])].join("\n\n");
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
 // In the log only: every answer, by sentence number

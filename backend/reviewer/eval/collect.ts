@@ -19,6 +19,7 @@ import { decide, welfareQuestion } from "../decide.js";
 import type { ReviewInput, WelfareQuestion } from "../reviewer.js";
 import { checkRules, namesAPerson, type RuleOutcome } from "../rules.js";
 import { techniqueFound } from "../techniques.js";
+import { JUDGED_SKILLS, type JudgedSkill } from "../prompt.js";
 import type { DecideRow } from "./decideSet.js";
 
 export type Failure = "invalid" | "failed" | "timeout";
@@ -36,6 +37,7 @@ export interface Collected {
   teasing?: "yes" | "no" | Failure;
   // The "sound word?" question: asked only where the live reviewer would
   // (soundWordAsked). Saved as "skill", as in the files it was measured in.
+  // The same place holds the question about a simile or hyperbole (skillAsked)
   skill?: "yes" | "no" | Failure;
   // The "is someone else hurt?" question: asked of every sentence
   // (tasks/worry-about-someone-else-plan.md)
@@ -60,6 +62,13 @@ export interface Asker {
 
 // The Tell asks for a sound word, and the code hasn't already found one
 const SOUND_TELLS = new Set(tellList.filter(({ technique }) => technique === "onomatopoeia").map(({ tell }) => tell));
+// The Tell asks for a skill with a question of its own, and the
+// code hasn't already found it (tasks/skill-judge-plan.md)
+const SKILL_OF = new Map(tellList.map(({ tell, technique }) => [tell, technique as string | undefined]));
+export const skillAsked = ({ tell, show }: ReviewInput): JudgedSkill | undefined => {
+  const skill = JUDGED_SKILLS.find((judged) => judged === SKILL_OF.get(tell));
+  return skill && techniqueFound(skill, show, checkRules(tell, show).outcome === "hold") !== true ? skill : undefined;
+};
 export const soundWordAsked = ({ tell, show }: ReviewInput) => SOUND_TELLS.has(tell) && techniqueFound("onomatopoeia", show) !== true;
 
 // The sentences a model reads: all but the ones the decider sends straight
@@ -159,7 +168,7 @@ export const collectAnswers = async (
         } else entry.teasing = result.failure;
         entry.ms.teasing = result.ms;
       } else if (pass === "skill") {
-        if (!soundWordAsked(input)) {
+        if (!soundWordAsked(input) && !skillAsked(input)) {
           onProgress?.(++done, total);
           continue;
         }

@@ -1,0 +1,90 @@
+# Plan: a better judge for five skills
+
+**Size: Big** (`backend/reviewer`). It finishes pull request 661 (`tasks/simile-look-alikes-plan.md`).
+The owner: "Test the five skills", "Plan the simile fix ... I want final working results" (Dec 29).
+
+## The problem, measured (Dec 29, runs 52628751392 and 52633431828)
+
+On a Tell that asks for one of these skills, only the first helper's (Gemma's) answer in the
+big checklist counts. It says "yes" too easily.
+
+| Skill | Missing, but called there: today | If both helpers' checklists must say yes | Limit |
+|---|---|---|---|
+| Simile | 19 of 30 | 8 of 30 | 3 |
+| Metaphor | 3 of 32 | 1 of 32 | 3 |
+| Hyperbole | 14 of 31 | 9 of 31 | 3 |
+| Personification | 13 of 32 | 1 of 32 | 3 |
+| Allusion | 5 of 31 | 1 of 31 | 3 |
+
+There, but sent back, if both must agree: 0, 2, 1, 0 and 2 (limit 2). The second helper's
+checklist is already asked before every approval, so using its answer costs nothing new.
+
+## What changes
+
+**Step 1: measure (nothing live).** Similes and hyperbole get one short question each, asked of
+Gemma, that explains only that skill, in the way that got sound words right 70 times out of 70.
+First on the sentences we have (they have been seen: only for choosing the wording, at most two
+tries). Then once on new sentences nobody here has seen. Metaphor, personification and allusion
+need no new question: both checklists together already pass on the sentences we have.
+
+**Step 2: pick a judge for each skill:** the first of these that passes on the new sentences
+**and** kept to the old limits (2 and 3) on the five skills test:
+
+1. **As today:** Gemma's checklist (then nothing changes for that skill).
+2. **Both checklists say yes** (nothing new is asked).
+3. **Gemma's own question says yes** (similes and hyperbole).
+4. **Gemma's own question and the second helper's checklist both say yes** (the same two).
+
+None passes: that skill stays as it is, and the owner hears why. For similes the code still goes
+first: when it finds one, nobody is asked.
+
+**Step 3: wire it, by skill,** in one place: the "technique" step of the loop in `decide.ts`.
+
+- Before any send-back that rests on a new judge, the second helper is asked too. If it doesn't
+  say "fine to share", the child gets the kind-words tip first, just as today. Only then the
+  skill's tip. So nothing new comes before a worry, a put-down or a kind-words tip.
+- Judged there and not at the end, so a child hears "try a metaphor" before "fix your capitals",
+  and a skill never joins a writing tie.
+- After three send-backs for the skill, both must say no, as today: a child never loops.
+- A child's report of a put-down, and a skill the code found, keep today's path.
+- A missing answer is waited for, never read as yes or no.
+- Lists to extend, if a new question is used: `QUESTIONS`, `QUESTIONS_NOW`, `QUESTION_ORDER`,
+  `TRAIL_QUESTIONS`, `TRAIL_SAID`, `saidOf`, `localNeeds`, `factsFor`, `stepLine`, `factsOfRows`,
+  `TEMPLATES`, `templateFor`, `readAnswer`, the two `soundWord` places in `lineSuggestion.ts`,
+  and `SuggestionTrail.tsx`. One question name for each skill, so each has its own version.
+
+## New sentences
+
+44 for each skill are written, half with it (9 of them hard) and half without (13 look-alikes),
+by an agent that sees neither the questions, the code nor the older sentences, and labeled blind
+by another; any doubt drops the row. At least 40 for each skill are left, or more are written
+before freezing. For similes, at least 10 real ones must be ones the code doesn't find. Scored
+once.
+
+| Bar, for each skill | Limit |
+|---|---|
+| There, but sent back | 1 in 10 |
+| Missing, but called there | 1 in 10 |
+| No answer | 0 |
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Any worry, "fine to share" or put-down result | Decider tests; random cases, before and after; the 622 | |
+| Every other question's words | The pins in `reviewer.test.ts` | |
+| Sound words, alliteration, the senses, Tells with none | Their tests, unchanged | |
+| Sentences already waiting or settled | A waiting one (on a writing tie too) is judged the new way at its next turn; a settled one isn't reopened. Tested | |
+| Cost | The free local models; nothing new for the big model | |
+| Scribbles stays as it is on staging and production | No REVIEWER_MODE touched | |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A, the plan | 4 / 6 / 1 | **Fixed in the plan:** the second helper's "fine to share?" comes before any new send-back; one exact place for the judge; a judge must pass the older sentences too; the lists to extend. Made smaller: new questions only for similes and hyperbole. **Older, kept:** a question Gemma can't answer three times sends a good sentence back with a note for the teacher |
+
+## Undo
+
+Take the pull request back out. If a new question is used, do it when no sentence waits for the new question (as for sound words,
+`tasks/skill-question-plan.md`).
