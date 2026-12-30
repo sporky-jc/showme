@@ -100,8 +100,9 @@ Added after this draft:
    strict, so it needs your OK.
    *Recommended, corrected on Dec 30:* not the rule this note first gave
    ("only where both helpers say nobody is hurt"). Checked on 790 sentences,
-   it would have moved 21 real worries too, most about the writer. Test a
-   question made for this first: `tasks/kind-tip-plan.md`.
+   it would have moved 21 real worries too, most about the writer. A second
+   idea can't help either: both helpers say "real" about all 5. So leave it
+   as it is: `tasks/kind-tip-plan.md`.
 2. **Try "decide" on staging, with made-up kids.** Scribbles would approve or
    send back plain sentences by himself; worries still go to a teacher. It
    changes REVIEWER_MODE, so only you can do it.
