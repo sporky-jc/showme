@@ -49,7 +49,7 @@ export interface Ask {
 
 const SENTENCE = "{sentence}";
 
-// The questions about one skill, in the sound-word question's form
+// The questions about one skill, each in its own form (prompt.ts, skillSchema)
 const skillTemplate = (skill: JudgedSkill) => (message: string) => ({
   messages: [
     { role: "system", content: skillInstructions(skill) },

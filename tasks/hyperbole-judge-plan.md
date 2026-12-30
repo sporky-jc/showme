@@ -71,7 +71,7 @@ The first wording passed, so there was no second try. Every answer came in.
 | Seen before (run 52732007678) | 1 of 54 | 1 of 52 | 5 and 5 |
 | **New, scored once (run 52738711409)** | **2 of 33** | **0 of 36** | 3 and 3 |
 
-**The two sent back** are quiet ones where the helper took it for truth: "...my grandma in Texas got
+**The two sent back** are 2 of the 12 quiet ones (1 in 6, so a quiet one goes back more often) where the helper took it for truth: "...my grandma in Texas got
 up to close her window" and "...needed a map to find me". The child gets the hyperbole tip and can
 make it bigger. After three send-backs either helper's "yes" is enough.
 
@@ -90,6 +90,7 @@ make it bigger. After three send-backs either helper's "yes" is enough.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A, the plan | 2 / 6 / 1 | **Fixed in the plan:** one form and one reader for the live line and the test. **Fixed first, in its own pull request:** the hour limit on an FYI, which similes had lost too (`tasks/skill-judge-plan.md`, "After the merge"). **Fixed, small:** the bars, the trail, saving both answers, undo. **Kept, small:** an everyday exaggeration that could be plain truth ("I'm starving") may go back for a bigger one |
+| 2 | C, the change | 1 / 4 / 1 | **Fixed:** after three send-backs, the teacher's trail could say "all good" for a second helper that said it's missing; now its word shows, never as the reason. **Fixed, small:** the test compares the whole request, a stale comment, the quiet ones' share above. **Kept, small:** with every "is it real?" and "is someone else hurt?" answered, an FYI can wait for the second helper, as similes' does. **Older:** after the hour limit a card can show "has the skill" on a send-back for it |
 
 ## Undo
 

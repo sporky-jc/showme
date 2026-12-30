@@ -142,8 +142,6 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   // doesn't decide the technique (decide.ts), nor when the word check did:
   // its word on it isn't shown
   const ownQuestion = byWords || ["soundWord", "simile", "hyperbole"].some((question) => latest.has(`first ${question}`));
-  // On hyperbole, the second's doesn't count either (decide.ts, JUDGED_BY)
-  const ownAlone = latest.has("first hyperbole");
   // Nor is any helper's word on it, once the sentence is settled another way:
   // on an approval or a writing tie the technique passed (the code found it,
   // or another answer counted), and a send-back for something else isn't for
@@ -153,7 +151,7 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   const notTechnique =
     settled?.check !== "technique" && (settled?.step === "approve" || settled?.step === "send-back" || settled?.because === "writing-not-checked");
   const models: TrailStep[] = asked.flatMap((a) => {
-    const said = saidOf(a.question, a.answer, notTechnique || ownAlone || (ownQuestion && a.reader === "first") ? "technique" : undefined);
+    const said = saidOf(a.question, a.answer, notTechnique || (ownQuestion && a.reader === "first") ? "technique" : undefined);
     const check = CHECK_OF_READER[a.reader];
     if (!said || !check) return [];
     // Sent back before the technique was checked: a helper that found only
@@ -170,8 +168,11 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
 
   const teacher = decided.teacher === "worry" || decided.teacher === "review" || decided.teacher === "look" ? decided.teacher : undefined;
   const tip = (decided.tip ?? null) as TipId | null;
+  // On hyperbole, the first model's own answer is the reason, never a
+  // checklist (decide.ts, JUDGED_BY)
+  const ownAlone = decided.check === "technique" && latest.has("first hyperbole");
   const foundFor = (step: TrailStep) =>
-    step.found?.includes(FOUND_FOR_CHECK[decided.check!]) === true || (decided.check === "technique" && (step.said === "no-sound-word" || step.said === "no-skill"));
+    (!ownAlone && step.found?.includes(FOUND_FOR_CHECK[decided.check!]) === true) || (decided.check === "technique" && (step.said === "no-sound-word" || step.said === "no-skill"));
   const mark = (pick: (step: TrailStep) => boolean) => trail.forEach((step) => (step.why = pick(step)));
 
   switch (decided.step) {

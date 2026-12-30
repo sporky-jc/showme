@@ -86,14 +86,16 @@ describe("hyperbole's own question (tasks/hyperbole-judge-plan.md)", () => {
   });
 
   it("is asked, and read, the same way in the test as live", async () => {
-    const live = askFor("hyperbole", "a", "b").request as { response_format: unknown };
+    const live = askFor("hyperbole", "a", "b").request;
     expect(JSON.stringify(live.response_format)).toContain(JSON.stringify(HYPERBOLE_SCHEMA));
     const sent: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => (sent.push(String(init.body)), Response.json({ choices: [{ message: { content: "{}" } }] }))));
     await localSkill({ url: "http://localhost", model: "m" } as LocalSettings, "hyperbole").check({ tell: "a", show: "b" }, AbortSignal.timeout(1000)).catch(() => undefined);
     vi.unstubAllGlobals();
     const { model, ...measured } = JSON.parse(sent[0]);
-    expect(measured).toMatchObject({ response_format: live.response_format });
+    expect(model).toBe("m");
+    // All of it: the words, the form and the limits
+    expect(measured).toEqual(live);
     const reply = '{"words":"x","couldBeTrue":"yes","uses":"yes"}';
     expect(readAnswer("hyperbole", reply)).toBe("no");
     const [row] = HYPERBOLE_SET;

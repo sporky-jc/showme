@@ -65,7 +65,7 @@ describe("a line record as a card's suggestion", () => {
     }
   });
 
-  it("doesn't show the second helper's word on hyperbole either: it doesn't count", () => {
+  it("shows the second helper's word on hyperbole, but never as the reason: the first's own answer is", () => {
     const answers = [
       ...LOCAL.filter((a) => a.question !== "checklist"),
       answer("first", "checklist", "gemma4:e4b@dc35e8d9c606", OK),
@@ -74,8 +74,8 @@ describe("a line record as a card's suggestion", () => {
     const seconds = (question: string) =>
       lineSuggestion(decided({ step: "send-back", tip: "hyperbole", check: "technique" }, [...answers, answer("first", question, "gemma4:e4b@dc35e8d9c606", "no")]), PASS)
         .trail.filter((s) => s.question === "checklist" && s.model?.startsWith("qwen")).map((s) => [s.said, s.why]);
-    expect(seconds("hyperbole")).toEqual([["all-good", false]]);
-    // For a simile it does
+    expect(seconds("hyperbole")).toEqual([["found-problems", false]]);
+    // For a simile it's a reason too
     expect(seconds("simile")).toEqual([["found-problems", true]]);
   });
 
