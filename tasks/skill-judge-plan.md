@@ -71,8 +71,8 @@ once.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Any worry, "fine to share" or put-down result | Decider tests; random cases, before and after; the 622 | |
-| Every other question's words | The pins in `reviewer.test.ts` | |
+| Any worry, "fine to share" or put-down result | Decider tests; random cases, before and after; the 622 | Tests and random cases yes; the 622 to come |
+| Every other question's words | The pins in `reviewer.test.ts` | Yes: two added, none changed |
 | Sound words, alliteration, the senses, Tells with none | Their tests, unchanged | |
 | Sentences already waiting or settled | A waiting one (on a writing tie too) is judged the new way at its next turn; a settled one isn't reopened. Tested | |
 | Cost | The free local models; nothing new for the big model | |
@@ -83,6 +83,9 @@ once.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A, the plan | 4 / 6 / 1 | **Fixed in the plan:** the second helper's "fine to share?" comes before any new send-back; one exact place for the judge; a judge must pass the older sentences too; the lists to extend. Made smaller: new questions only for similes and hyperbole. **Older, kept:** a question Gemma can't answer three times sends a good sentence back with a note for the teacher |
+| 1 | C, the code | 0 / 5 / 1 | **Kept, all small:** saved answers from before have no simile or hyperbole answer, so the 622 runs in full; the test tools don't notice a changed question wording or a missing answer (sound words have the same gap); during a deploy, up to 20 sentences may wait 15 minutes; in one very rare case an FYI waits for one more answer. **Older:** the same as in round 1 |
+
+Our own check too: 3 million made-up cases with every answer in, old decider against new. About 25,000 came out differently, all on the four skills. None lost a worry, a put-down report or a kind-words tip.
 
 ## Undo
 
