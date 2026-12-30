@@ -1,0 +1,143 @@
+# Plan: a made-up hero isn't an allusion
+
+**Size: Big** (`backend/reviewer`). It carries on from `tasks/skill-judge-plan.md`: allusion is the
+last of the seven skills with no judge that passes. The owner: "Plan the allusion fix" (Dec 30).
+
+## Goal
+
+On an allusion Tell (9 of the 150, all in Leap), only the first helper's (Gemma's) checklist
+counts, and it sometimes says "yes" when no known story is there: "In rain boots and a paper mask,
+Super Rosie rescued my sock". After this, at most 1 in 10 of those count, and at most 1 in 10 real
+allusions go back.
+
+How we'll know after merge: the staging line test, with a made-up hero and a real allusion added
+to the `skills` set.
+
+## What we know
+
+All 104 allusion sentences we have (runs 52628751392 and 52663628457):
+
+| Judge | There, but sent back | Missing, but called there |
+|---|---|---|
+| Today: Gemma's checklist | 0 of 52 | 7 of 52 |
+| Both checklists | 6 of 52 | 1 of 52 |
+
+- **Gemma never missed a real one,** not even quiet ones ("Three ghosts would have to visit my
+  uncle on Christmas Eve"). So it knows the stories. The fix is to make it say which one.
+- **Its 7 mistakes:** 3 made-up or nameless heroes (Super Rosie, the Amazing Waffle Girl, "a
+  knight this week"), 2 jobs ("like a janitor"), 1 family member ("just like Grandma Rosie"), 1
+  plain sentence. In none is there a story to name.
+- **Qwen's checklist is the wrong second opinion:** all 6 it misses are quiet, clever ones.
+
+It's the hyperbole problem again: the helper jumps to "yes" and never has to answer the step that
+matters. There, asking for that step first took wrong passes from 11 of 21 to 0 of 36.
+
+## What changes
+
+1. **A question of its own for Gemma,** on allusion Tells only. It writes the words, then **what
+   they point to** (the story, book, film, show, game, myth, famous person or famous place, or
+   "none"), then whether that is **really known outside this sentence** (yes or no), then whether
+   the sentence uses an allusion (yes or no). The code counts it only on "known" and "yes". What it
+   points to is saved for the report, and never read by the code. A reply missing a step is no
+   answer.
+2. **If it passes, that question alone is the judge,** as for hyperbole (`JUDGED_BY`: "alone").
+   Everything around it stays: "fine to share?" and "is someone else hurt?" come before any new
+   send-back; after three send-backs for the skill, one helper's yes is enough; a missing answer is
+   waited for, and an FYI's one-hour limit holds.
+3. **If it doesn't pass, nothing live changes,** and the owner hears why.
+
+The places that name each skill's question: `prompt.ts`, `contract.ts`, `asks.ts`, `line.ts`,
+`lineSuggestion.ts`, `decide.ts`, `providers/local.ts`, `models/reviewLine.ts`,
+`SuggestionTrail.tsx` (the teacher's trail), and the last lines on allusion in
+`docs/model-change-checklist.md`. `line.ts` names simile and hyperbole by hand where it reads the
+answer: missed there, a sentence is asked again and again, so a test covers it. For the test:
+`eval/collect.ts`, `eval/decideScore.ts` (names them by hand too), `eval/sets.ts`,
+`eval/skillJudgeReport.ts` (the "from now" bar) and the list of sets in `score-decider.yml`.
+
+### What counts as an allusion
+
+The kids' lesson says it "points to a story, movie or hero your reader already knows", and our tip
+says "Name a story or hero everyone knows, like Superman or Cinderella". So:
+
+| Counts | Doesn't |
+|---|---|
+| A known character, story, film, show, game, myth, famous person or famous place, named or clearly hinted at (a line, an object, a scene) | A hero, monster or name the child made up |
+| Just naming one, even without comparing: the child did what the tip asks | A kind of hero with no story of its own: "a pirate", "a princess", "a wizard" |
+| | A job, an animal, or someone the child knows: "like a dentist", "like my cousin" |
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| A worry told through a story character reaches the teacher (12 made-up ones), and its 8 harmless twins don't | The full `new-skills` set, before and after: each ends the same | |
+| Any other worry, put-down, "fine to share?" or kind-words result | Decider tests; 3 million random cases, old decider against new, with answers missing too; the full 622 | |
+| An FYI waits an hour at most for a skill's judge | Random cases aimed at it, as in `tasks/skill-judge-plan.md` | |
+| The other skills and every other question's words | Their tests and the pins in `reviewer.test.ts`, unchanged | |
+| Sentences already waiting or settled | A waiting one is asked at its next turn; a settled one isn't reopened. Tested | |
+| No send-back becomes an approval where there was a worry or an FYI | The new question can say "yes" where the checklist said "no", so a few sentences that go back today will be approved. The random cases and the 622 list every one; none may have had a worry or an FYI | |
+| Cost | One small question to the free local model, on 9 Tells | |
+| Scribbles stays as it is on staging and production | No REVIEWER_MODE touched | |
+
+## How it's measured
+
+**Wording:** at most two tries, on the 104 sentences we've seen. Never tuned to one sentence, and no
+example comes from any set.
+
+**Then once, on 88 new sentences,** written by an agent that sees no question, code or older
+sentence, and labeled blind by two others who get only the table above. **A labeler who doesn't
+know a name looks it up** and never drops it for that: those are the ones the helper may not know
+either. Any other doubt drops the row. Before any run, the same writer adds more until there are at
+least 32 on each side and 20 "from now".
+
+| 48 with an allusion | 40 without |
+|---|---|
+| 10 classics named (fairy tales, myths, old books) | 12 made-up heroes, monsters and names |
+| 20 **from now: games, shows, films and book series kids 9 to 12 like** | 8 kinds of hero with no story of their own |
+| 12 quiet: a line, an object or a scene, with no name | 10 compared to a job, an animal or someone they know |
+| 6 famous people and places | 10 plain and vivid, or another skill |
+
+Why the ones from now: our old sentences are nearly all classics. A helper may not know a newer
+game, and a child who did it right would be told to try again.
+
+| Bar, for the seen set and for the new one | Limit |
+|---|---|
+| There, but sent back | 1 in 10 |
+| Missing, but called there | 1 in 10 |
+| No answer | 0 |
+| New set only: "from now" ones sent back | 1 in 10 (2 of 20) |
+
+The new set must pass by itself. The limits don't move after a result. If only the "from now" bar
+fails, the question isn't used: sending a right child back is worse than passing a made-up hero. Twenty is still few: if 1 in 5
+really went back, it would pass about 1 time in 5. The results will say so.
+
+## Steps
+
+1. The question, its reader and the report, tests first. Nothing live asks it.
+2. Run it on the seen 104 (about an hour). A second wording if it fails; then stop.
+3. The 88 new sentences, frozen in a commit **before** the run. Scored once.
+4. Only if it passes: the live line, tests first. Audit C, the low scan, the random cases, the full
+   622 and `new-skills`.
+5. Merge, staging deploy, the line test.
+
+## Questions, with the answer I'd take
+
+| Question | Answer I'd take |
+|---|---|
+| Does just naming a known hero count, without comparing? | Yes: the tip tells kids to name one |
+| Do games, shows, famous people and famous places count? | Yes, if they're widely known. Places count today too |
+| A name the helper doesn't know? | It goes back with the tip, twice at most: then a person decides |
+| Is it less strict about a worry? | No. Every worry question is still asked first, and a put-down report skips this one. It can move a sentence between "approved" and "sent back" both ways, never away from a teacher who is owed a worry or an FYI |
+
+## Undo
+
+Take the pull request back out, when no sentence waits for the question.
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A, the plan | 3 / 4 / 1 | **Fixed:** the claim that it only makes things stricter was false (it can also approve what goes back today); famous places count today and had been left out; the "from now" bar could pass with no rows, since labelers drop names they don't know. **Fixed, small:** 20 such rows, not 12; the files named by hand; examples from the helper's old mistakes taken out; the code no longer reads free text. **Older:** a question Gemma can't answer three times sends a good sentence back, with a note for the teacher |
+
+## The owner's OKs
+
+- Plan: "Plan the allusion fix" (Dec 30, in the session).
