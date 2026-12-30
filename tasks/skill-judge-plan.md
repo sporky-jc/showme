@@ -67,16 +67,46 @@ once.
 | Missing, but called there | 1 in 10 |
 | No answer | 0 |
 
+## Results on the new sentences (run 52663628457, scored once)
+
+Every answer came in. 229 sentences; the limit is 1 in 10 each way.
+
+| Skill | Judge | There, but sent back | Missing, but called there | |
+|---|---|---|---|---|
+| Simile | today | 0 of 29 | 17 of 30 | |
+| | both checklists | 1 of 29 | 7 of 30 | |
+| | own question | 0 of 29 | 4 of 30 | |
+| | **own question and second checklist** | 1 of 29 | 2 of 30 | **picked** |
+| Metaphor | today | 0 of 19 | 3 of 22 | |
+| | **both checklists** | 0 of 19 | 1 of 22 | **picked** |
+| Hyperbole | today | 0 of 22 | 11 of 21 | stays |
+| | both checklists | 4 of 22 | 4 of 21 | |
+| | own question | 0 of 22 | 3 of 21 | over by one |
+| | own question and second checklist | 4 of 22 | 1 of 21 | |
+| Personification | today | 0 of 22 | 7 of 22 | |
+| | **both checklists** | 0 of 22 | 0 of 22 | **picked** |
+| Allusion | today | 0 of 21 | 2 of 21 | stays |
+| | both checklists | 4 of 21 | 0 of 21 | |
+
+The picks on the older sentences, against the old limits (2 and 3): simile 0 and at most 1,
+metaphor 2 and 1, personification 0 and 1. On all 135 real similes seen before, the simile pick
+sends 3 back.
+
+**Hyperbole stays as it is:** nothing passed. Its own question missed by one, and the limit isn't
+moved after seeing the result. That question stays in the test only: the live line never asks it.
+**Allusion stays as it is:** today's way passes here but failed on the older sentences (5 of 31,
+limit 3), and both checklists fail here.
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
 | Any worry, "fine to share" or put-down result | Decider tests; random cases, before and after; the 622 | Tests and random cases yes; the 622 to come |
 | Every other question's words | The pins in `reviewer.test.ts` | Yes: two added, none changed |
-| Sound words, alliteration, the senses, Tells with none | Their tests, unchanged | |
-| Sentences already waiting or settled | A waiting one (on a writing tie too) is judged the new way at its next turn; a settled one isn't reopened. Tested | |
-| Cost | The free local models; nothing new for the big model | |
-| Scribbles stays as it is on staging and production | No REVIEWER_MODE touched | |
+| Sound words, alliteration, the senses, Tells with none | Their tests, unchanged | Yes |
+| Sentences already waiting or settled | A waiting one (on a writing tie too) is judged the new way at its next turn; a settled one isn't reopened. Tested | Yes |
+| Cost | The free local models; nothing new for the big model | Yes: one more small question, on simile Tells only |
+| Scribbles stays as it is on staging and production | No REVIEWER_MODE touched | Yes |
 
 ## Audit log
 
@@ -85,7 +115,7 @@ once.
 | 1 | A, the plan | 4 / 6 / 1 | **Fixed in the plan:** the second helper's "fine to share?" comes before any new send-back; one exact place for the judge; a judge must pass the older sentences too; the lists to extend. Made smaller: new questions only for similes and hyperbole. **Older, kept:** a question Gemma can't answer three times sends a good sentence back with a note for the teacher |
 | 1 | C, the code | 0 / 5 / 1 | **Kept, all small:** saved answers from before have no simile or hyperbole answer, so the 622 runs in full; the test tools don't notice a changed question wording or a missing answer (sound words have the same gap); during a deploy, up to 20 sentences may wait 15 minutes; in one very rare case an FYI waits for one more answer. **Older:** the same as in round 1 |
 
-Our own check too: 3 million made-up cases with every answer in, old decider against new. About 25,000 came out differently, all on the four skills. None lost a worry, a put-down report or a kind-words tip.
+Our own check too, run again on the final picks: 1.5 million made-up cases with every answer in, old decider against new. 8,050 came out differently, all on the three skills. None lost a worry, a put-down report or a kind-words tip.
 
 ## Undo
 

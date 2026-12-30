@@ -44,12 +44,25 @@ wrong. A pass means no big problem was found, not proof there's none. It covers 
 A skill that passes is left alone. For one that fails: find out why, and plan a fix of its own,
 tested on fresh sentences.
 
+## Results (run 52628751392, Dec 29)
+
+| | Skill | There, but sent back | Missing, but called there |
+|---|---|---|---|
+| ❌ | Simile | 0 of 25 | 19 of 30 |
+| ✅ | Metaphor | 1 of 26 | 3 of 32 |
+| ❌ | Hyperbole | 1 of 32 | 14 of 31 |
+| ❌ | Personification | 0 of 32 | 13 of 32 |
+| ❌ | Allusion | 0 of 31 | 5 of 31 |
+
+A child who did it right is almost never sent back, but a sentence without the skill often
+counts. The fix is planned in `tasks/skill-judge-plan.md`.
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Any question's words, any rule | No file outside `eval/`, the scripts, tests and the workflow's list | |
-| The other sets' reports | Their tests pass unchanged | |
+| Any question's words, any rule | No file outside `eval/`, the scripts, tests and the workflow's list | Yes |
+| The other sets' reports | Their tests pass unchanged | Yes |
 
 ## Audit log
 

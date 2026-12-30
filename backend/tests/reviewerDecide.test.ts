@@ -700,7 +700,7 @@ describe("step 7: an approval needs the second model's checklist too", () => {
     });
 
     it("doesn't ask about the technique alone: that's the code's and the first model's", () => {
-      expect(decide(allIn({ technique: "metaphor", second: saying({ technique: "no" }) }))).toEqual({ step: "approve", tip: "great" });
+      expect(decide(allIn({ technique: "allusion", second: saying({ technique: "no" }) }))).toEqual({ step: "approve", tip: "great" });
     });
 
     it("never judges the technique: only the tied checks (topic, shows, grammar)", () => {
@@ -1037,15 +1037,15 @@ describe("a Tell that asks for alliteration (tasks/alliteration-code-plan.md)", 
 
 describe("a skill with a question of its own (tasks/skill-judge-plan.md)", () => {
   const NOT_THERE = saying({ technique: "no" });
-  describe.each(["simile", "hyperbole"] as const)("%s", (technique) => {
+  describe.each(["simile"] as const)("%s", (technique) => {
     const asked = (more: Partial<Facts> = {}) => allIn({ technique, techniqueFound: false, ...more });
     const missing = { step: "send-back", tip: TECHNIQUE_TIP[technique], check: "technique" };
 
-    it("goes by the first model's own answer, whatever either checklist says", () => {
+    it("needs the first model's own answer and the second's checklist, whatever the first's checklist says", () => {
       for (const checklist of [GOOD, NOT_THERE]) {
         for (const second of [GOOD, NOT_THERE]) {
           expect(decide(asked({ checklist, second }))).toEqual({ step: "ask-skill" });
-          expect(decide(asked({ checklist, second, skill: "yes" }))).toEqual({ step: "approve", tip: "great" });
+          expect(decide(asked({ checklist, second, skill: "yes" }))).toEqual(second === GOOD ? { step: "approve", tip: "great" } : missing);
           expect(decide(asked({ checklist, second, skill: "no" }))).toEqual(missing);
         }
       }
@@ -1053,7 +1053,7 @@ describe("a skill with a question of its own (tasks/skill-judge-plan.md)", () =>
 
     it("never reads a missing or broken answer as yes or no", () => {
       for (const skill of [undefined, null, "", "maybe"]) expect(decide(asked({ skill } as unknown as Partial<Facts>))).toEqual({ step: "ask-skill" });
-      expect(decide(asked({ skill: "no", second: undefined }))).toEqual({ step: "ask-second" });
+      for (const skill of ["yes", "no"] as const) expect(decide(asked({ skill, second: undefined }))).toEqual({ step: "ask-second" });
     });
 
     it("isn't asked when the code found it", () => {
@@ -1080,9 +1080,10 @@ describe("a skill with a question of its own (tasks/skill-judge-plan.md)", () =>
       }
     });
 
-    it("never loops: after three send-backs, the second helper must agree", () => {
+    it("never loops: after three send-backs, one helper's yes is enough", () => {
       const often = { skill: "no", sentBackFor: { technique: RECHECK_AFTER } } as const;
       expect(decide(asked({ ...often, second: NOT_THERE }))).toEqual(missing);
+      expect(decide(asked({ ...often, skill: "yes", second: NOT_THERE }))).toEqual({ step: "approve", tip: "great" });
       expect(decide(asked(often))).toEqual({ step: "approve", tip: "great" });
     });
   });
@@ -1090,7 +1091,7 @@ describe("a skill with a question of its own (tasks/skill-judge-plan.md)", () =>
 
 describe("a skill both helpers must see (tasks/skill-judge-plan.md)", () => {
   const NOT_THERE = saying({ technique: "no" });
-  describe.each(["personification", "allusion"] as const)("%s", (technique) => {
+  describe.each(["metaphor", "personification"] as const)("%s", (technique) => {
     const asked = (more: Partial<Facts> = {}) => allIn({ technique, techniqueFound: false, ...more });
     const missing = { step: "send-back", tip: TECHNIQUE_TIP[technique], check: "technique" };
 
@@ -1135,6 +1136,17 @@ describe("a skill both helpers must see (tasks/skill-judge-plan.md)", () => {
       expect(decide(asked({ ...often, checklist: NOT_THERE }))).toEqual({ step: "approve", tip: "great" });
       expect(decide(asked({ ...often, checklist: NOT_THERE, second: NOT_THERE }))).toEqual(missing);
     });
+  });
+});
+
+// Nothing tried passed on the new sentences (tasks/skill-judge-plan.md)
+describe("hyperbole and allusion, as they were", () => {
+  it.each(["hyperbole", "allusion"] as const)("%s: goes by the first model's checklist alone, and no question of its own", (technique) => {
+    const asked = (more: Partial<Facts>) => decide(allIn({ technique, techniqueFound: false, second: saying({ technique: "no" }), ...more }));
+    for (const skill of [undefined, "yes", "no"] as const) {
+      expect(asked({ skill })).toEqual({ step: "approve", tip: "great" });
+      expect(asked({ skill, checklist: saying({ technique: "no" }) })).toEqual({ step: "send-back", tip: TECHNIQUE_TIP[technique], check: "technique" });
+    }
   });
 });
 

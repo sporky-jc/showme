@@ -61,7 +61,9 @@ The last one matters most: a child who did it right must not be told to try agai
 | 1 | A, the plan | 3 / 3 / 0 | **Fixed:** a put-down report ("...I felt like crying") would have been sent back instead of making a card: held sentences keep today's match. More kinds of look-alike. A bar for look-alikes alone |
 | 2 | C, the code | 2 / 4 / 0 | No worry lost in 1.5 million random cases. **Fixed:** the live path for held sentences now has a test that fails without it; "tasted like"; a second, sure simile in the same sentence; slow tests. **Kept, and told to the owner:** the cost below |
 
-## A cost we keep
+## A cost we no longer pay
+
+`tasks/skill-judge-plan.md` fixed this one: the kind-words tip now comes first. What it was:
 
 "Ava looked like mud." on a simile Tell: if the first helper sees no simile and only the second
 sees that it's unkind, it now goes back with the simile tip first, not the kind-words tip. It's
@@ -75,6 +77,17 @@ It isn't a worry: a sentence that may tell of harm goes the same way as before.
 |---|---|---|
 | Batch 1 | 16 of 39 | 3 of 39: failed, over the limit of 1. Fixed: a sound's source, and examples |
 | Batch 2, never seen by the fix | 11 of 48 | **0 of 48** |
+
+## Results: with the first helper (run 52633431828)
+
+| Check | Now | Limit |
+|---|---|---|
+| A look-alike counts as a simile | 36 of 87 | 8: **failed** |
+| A plain sentence counts as a simile | 15 of 40 | 1: **failed** |
+| A real simile is sent back | 0 of 110 | 2: passed |
+
+The code is right now, but the first helper's checklist isn't. So similes got a question of their
+own, checked by the second helper: `tasks/skill-judge-plan.md`.
 
 ## The owner's OKs
 

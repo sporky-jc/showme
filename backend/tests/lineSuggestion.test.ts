@@ -115,7 +115,7 @@ describe("a line record as a card's suggestion", () => {
       expect(checklists(rechecked, answersWith(NO, OK))).toEqual([["all-good", undefined, false], ["all-good", undefined, false]]);
 
       // The second helper's "no", which nothing reads
-      const unread = decide(facts(OK, NO, {}));
+      const unread = decide(facts(OK, NO, { technique: "allusion" }));
       expect(unread.step).toBe("approve");
       expect(checklists(unread, answersWith(OK, NO))).toEqual([["all-good", undefined, false], ["all-good", undefined, false]]);
     });

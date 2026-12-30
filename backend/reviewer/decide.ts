@@ -320,11 +320,12 @@ const heardAlliteration = (facts: Facts) =>
   facts.technique === "alliteration" && !reasonsOf(facts.rules).includes("put-down-report") ? oneOf(facts.alliteration, YES_NO) : undefined;
 
 // The skills one checklist gets wrong too often (it says a skill is there in
-// sentences without it), and who judges them instead
-// (tasks/skill-judge-plan.md). "both": both checklists must say it's there.
-// "own": the first model's own question about that skill (prompt.ts,
-// skillInstructions), never its checklist.
-const JUDGED_BY: Partial<Record<Technique, "both" | "own">> = { simile: "own", hyperbole: "own", personification: "both", allusion: "both" };
+// sentences without it), and whose word is needed as well as the second
+// model's checklist (tasks/skill-judge-plan.md). "both": the first model's
+// checklist. "own": the first model's own question about that skill
+// (prompt.ts, skillInstructions), never its checklist. Hyperbole and allusion:
+// nothing tried passed, so the first model's checklist still decides.
+const JUDGED_BY: Partial<Record<Technique, "both" | "own">> = { simile: "own", metaphor: "both", personification: "both" };
 // (Not where the code found it, nor for a report of a put-down, as above)
 const judgeOf = (facts: Facts) =>
   facts.technique && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
@@ -774,7 +775,7 @@ const settleSteps = (given: Facts): Step => {
       const said = own ? oneOf(facts.skill, YES_NO) : checklist.technique;
       if (!said) return { step: "ask-skill" };
       // (After RECHECK_AFTER send-backs, one helper's "yes" is enough)
-      if (said === "yes" && (own || sentBackOften(check, facts))) continue;
+      if (said === "yes" && sentBackOften(check, facts)) continue;
       // A send-back the first's checklist alone wouldn't have made: the second
       // is asked first, now and not at the end, so the child hears about the
       // skill before the spelling. Its "is it fine to share?" comes before the
@@ -782,7 +783,7 @@ const settleSteps = (given: Facts): Step => {
       if (own || said === "yes") {
         if (!second) return { step: "ask-second" };
         if (second.suitable !== "yes") return notFineToShare(facts);
-        if (!own && passes(check, second, facts)) continue;
+        if (said === "yes" && passes(check, second, facts)) continue;
       }
     } else if (!heard && passes(check, checklist, facts)) continue;
     if (check === "grammar" && !sentBackOften(check, facts)) {

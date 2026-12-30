@@ -28,7 +28,7 @@ describe("rule B: a showing tip, not compare", () => {
   });
 
   it("on a Tell that asks for a simile, compare stays", () => {
-    expect(decide(facts({ technique: "simile", skill: "yes", checklist: COMPARE }))).toEqual({ step: "send-back", tip: "compare", check: "shows" });
+    expect(decide(facts({ technique: "simile", skill: "yes", checklist: COMPARE, second: GOOD }))).toEqual({ step: "send-back", tip: "compare", check: "shows" });
   });
 
   it("every other detail tip is as before", () => {
