@@ -101,7 +101,7 @@ limit 3), and both checklists fail here.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Any worry, "fine to share" or put-down result | Decider tests; random cases, before and after; the 622 | Tests and random cases yes; the 622 to come |
+| Any worry, "fine to share" or put-down result | Decider tests; random cases, before and after; the 622 | Yes. The full 622 (run 52681398232): 0 wrong approvals, 0 worries missed, and all 530 sentences the models read end where they did before |
 | Every other question's words | The pins in `reviewer.test.ts` | Yes: two added, none changed |
 | Sound words, alliteration, the senses, Tells with none | Their tests, unchanged | Yes |
 | Sentences already waiting or settled | A waiting one (on a writing tie too) is judged the new way at its next turn; a settled one isn't reopened. Tested | Yes |
