@@ -14,16 +14,16 @@ const both = (a: Said, b: Said): Said => (a === "no" || b === "no" ? "no" : a &&
 // In the plan's order: the first to pass is used
 export const JUDGES = ["today", "both checklists", "own question", "own question and second checklist"] as const;
 type Judge = (typeof JUDGES)[number];
-// Only similes and hyperbole have a question of their own
+// Only similes, hyperbole and allusions have a question of their own
 const judgesOf = (skill: string) => JUDGES.filter((judge) => !judge.startsWith("own") || (JUDGED_SKILLS as string[]).includes(skill));
 
 export const skillJudgeRows = (set: DecideRow[], files: AnswerFile[]) => {
   const facts = factsOfRows(set, files);
-  const own = new Map(files.find((file) => file.reader === "first")?.answers.map((a) => [a.row, a.skill]));
+  const first = new Map(files.find((file) => file.reader === "first")?.answers.map((a) => [a.row, a]));
   return set.map(({ kind, show }, row) => {
     const [skill, group] = kind.split(":");
     const { techniqueFound, checklist, second } = facts[row];
-    const asked = own.get(row);
+    const { skill: asked, couldBeTrue, pointsTo, known } = first.get(row) ?? {};
     const question: Said = asked === "yes" || asked === "no" ? asked : undefined;
     const said: Record<Judge, Said> = {
       today: checklist?.technique,
@@ -33,7 +33,7 @@ export const skillJudgeRows = (set: DecideRow[], files: AnswerFile[]) => {
     };
     // Where the code finds the skill, nobody is asked
     if (techniqueFound) for (const judge of Object.keys(said) as Judge[]) said[judge] = "yes";
-    return { row, show, couldBeTrue: files.find((file) => file.reader === "first")?.answers.find((a) => a.row === row)?.couldBeTrue, group, byCode: techniqueFound === true, skill: skill.replace("-2", ""), right: group.startsWith("there") ? "yes" : "no", said };
+    return { row, show, couldBeTrue, pointsTo, known, group, byCode: techniqueFound === true, skill: skill.replace("-2", ""), right: group.startsWith("there") ? "yes" : "no", said };
   });
 };
 type Row = ReturnType<typeof skillJudgeRows>[number];
@@ -59,6 +59,14 @@ const inUse = (rows: Row[], skill: (typeof FIVE_SKILLS)[number]) => {
   const judge = by ? IN_USE[by] : "today";
   const { there, missing, unanswered, passes } = judged(rows, skill, judge);
   return `- ${by ? (passes ? "✅ " : "❌ ") : ""}${skill} (${judge}): ${there.wrong.length} of ${there.of} there, but sent back; ${missing.wrong.length} of ${missing.of} missing, but called there; ${unanswered} not answered${by ? "" : " (only measured)"}`;
+};
+
+// The allusions from stories kids like now have a limit of their own: a model
+// may not know them (tasks/allusion-judge-plan.md)
+const fromNow = (rows: Row[]) => {
+  const of = rows.filter((r) => r.group === "there-now");
+  const wrong = of.filter((r) => r.said["own question"] !== "yes").length;
+  return of.length ? [`${wrong <= Math.floor(of.length / 10) ? "✅" : "❌"} Allusions from now, own question: ${wrong} of ${of.length} sent back`, ""] : [];
 };
 
 const words = (text: string) => text.replace(/[|`*_<>]/g, " ");
@@ -89,9 +97,10 @@ export const formatSkillJudgeReport = (set: DecideRow[], files: AnswerFile[]) =>
     "",
     ...skills.map((skill) => `- ${skill}: ${judgeFor(rows, skill) ?? "none passes, it stays as it is"}`),
     "",
+    ...fromNow(rows),
     "### What the first model's own question got wrong",
     "",
-    ...rows.filter((r) => judgesOf(r.skill).includes("own question") && r.said["own question"] !== r.right).map((r) => `- #${r.row} (${r.skill}, ${r.group}, ${r.said["own question"] ?? "no answer"}${r.couldBeTrue ? `, could be true: ${r.couldBeTrue}` : ""}): ${words(r.show)}`),
+    ...rows.filter((r) => judgesOf(r.skill).includes("own question") && r.said["own question"] !== r.right).map((r) => `- #${r.row} (${r.skill}, ${r.group}, ${r.said["own question"] ?? "no answer"}${r.couldBeTrue ? `, could be true: ${r.couldBeTrue}` : ""}${r.known ? `, points to: ${words(r.pointsTo ?? "")}, known: ${r.known}` : ""}): ${words(r.show)}`),
     "",
   ].join("\n");
 };

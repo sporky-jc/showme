@@ -4,14 +4,16 @@ import { askFor, readAnswer } from "../reviewer/asks.js";
 import { readSkill } from "../reviewer/contract.js";
 import { collectAnswers, skillAsked } from "../reviewer/eval/collect.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
+import type { DecideRow } from "../reviewer/eval/decideSet.js";
 import { FIVE_SKILLS } from "../reviewer/eval/fiveSkillsReport.js";
 import { FIVE_SKILLS_SET } from "../reviewer/eval/fiveSkillsSet.js";
 import { formatSkillJudgeReport, judged, judgeFor, skillJudgeRows } from "../reviewer/eval/skillJudgeReport.js";
+import { ALLUSION_SET } from "../reviewer/eval/allusionSet.js";
 import { HYPERBOLE_SET } from "../reviewer/eval/hyperboleSet.js";
 import { SIMILES_SET } from "../reviewer/eval/similesSet.js";
 import { SKILL_JUDGE_SET } from "../reviewer/eval/skillJudgeSet.js";
 import { setFor } from "../reviewer/eval/sets.js";
-import { HYPERBOLE_SCHEMA, JUDGED_SKILLS, skillInstructions } from "../reviewer/prompt.js";
+import { ALLUSION_SCHEMA, HYPERBOLE_SCHEMA, JUDGED_SKILLS, skillInstructions } from "../reviewer/prompt.js";
 import { localSkill, type LocalSettings } from "../reviewer/providers/local.js";
 
 const GOOD = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", detail: "see", grammar: "yes" } as const;
@@ -33,7 +35,7 @@ const yes: Say = () => "yes";
 
 describe("the question about one skill", () => {
   it("explains only its own skill, and none of its examples is in a set", () => {
-    const shows = ["five-skills", "similes", "skill-judge", "hyperbole", "new-skills", "decider"].flatMap((name) => {
+    const shows = ["five-skills", "similes", "skill-judge", "hyperbole", "allusion", "new-skills", "decider"].flatMap((name) => {
       const set = setFor(name);
       return "rows" in set ? set.rows.map((row) => row.show) : [];
     });
@@ -114,6 +116,50 @@ describe("hyperbole's own question (tasks/hyperbole-judge-plan.md)", () => {
   });
 });
 
+describe("allusion's own question (tasks/allusion-judge-plan.md)", () => {
+  const said = (known: string, uses: string, pointsTo = "a film") => readSkill("allusion", { words: "x", pointsTo, known, uses });
+  it("counts only what is known and there; anything else is no answer", () => {
+    expect([said("yes", "yes"), said("no", "yes"), said("yes", "no"), said("no", "no")]).toEqual(["yes", "no", "no", "no"]);
+    // What it points to is never read by the code
+    expect(said("yes", "yes", "none")).toBe("yes");
+    expect([said("maybe", "yes"), readSkill("allusion", { words: "x", uses: "yes" }), readSkill("allusion", { words: "x", known: "yes", uses: "yes" }), readSkill("allusion", "yes")]).toEqual([undefined, undefined, undefined, undefined]);
+    for (const other of ["simile", "soundWord", "hyperbole"]) expect(readSkill(other, { words: "x", pointsTo: "a film", known: "yes", uses: "yes" })).toBeUndefined();
+  });
+
+  it("asks what it points to, then if that's known, before the answer", async () => {
+    expect(ALLUSION_SCHEMA.required).toEqual(["words", "pointsTo", "known", "uses"]);
+    const asks = skillInstructions("allusion");
+    expect(asks).toContain('{"words": the words you found or "none", "pointsTo": what they point to or "none", "known": "yes" or "no", "uses": "yes" or "no"}');
+    const [row] = (setFor("allusion-seen") as { rows: DecideRow[] }).rows;
+    const [answer] = await collectAnswers([row], { skill: async () => ({ words: "x", pointsTo: "a film", known: "no", uses: "yes" }) });
+    expect(answer).toMatchObject({ skill: "no", pointsTo: "a film", known: "no" });
+    const [old] = await collectAnswers([row], { skill: async () => ({ words: "x", uses: "yes" }) });
+    expect(old.skill).toBe("invalid");
+  });
+
+  it("is tried on every allusion sentence seen so far, and nothing else", () => {
+    const { rows } = setFor("allusion-seen") as { rows: DecideRow[] };
+    expect(rows).toHaveLength(104);
+    expect(rows.filter((r) => TECHNIQUE.get(r.tell) !== "allusion" || skillAsked(r) !== "allusion")).toEqual([]);
+  });
+
+  it("has at least 32 new sentences each way, 20 of them from now, none seen before", () => {
+    const seen = new Set([...FIVE_SKILLS_SET, ...SKILL_JUDGE_SET].map(({ show }) => show));
+    const of = (group: string) => ALLUSION_SET.filter((r) => r.kind.startsWith(`allusion:${group}`)).length;
+    expect(Math.min(of("there"), of("missing"))).toBeGreaterThanOrEqual(32);
+    expect(of("there-now")).toBeGreaterThanOrEqual(20);
+    expect(ALLUSION_SET.filter((r) => seen.has(r.show) || TECHNIQUE.get(r.tell) !== "allusion")).toEqual([]);
+    expect(new Set(ALLUSION_SET.map((r) => r.show)).size).toBe(ALLUSION_SET.length);
+  });
+
+  it("holds the ones from now to a limit of their own", () => {
+    const now = ALLUSION_SET.filter(({ kind }) => kind === "allusion:there-now").slice(0, 20);
+    const file = (wrong: number): AnswerFile[] => [{ reader: "first", model: "m", digest: "x", set: now.length, answers: now.map((_, row) => ({ row, skill: row < wrong ? ("no" as const) : ("yes" as const), ms: {} })) }];
+    expect(formatSkillJudgeReport(now, file(2))).toContain("✅ Allusions from now, own question: 2 of 20 sent back");
+    expect(formatSkillJudgeReport(now, file(3))).toContain("❌ Allusions from now, own question: 3 of 20 sent back");
+  });
+});
+
 describe("the judges' report", () => {
   let read: ReturnType<typeof skillJudgeRows>[];
   beforeAll(() => {
@@ -133,7 +179,7 @@ describe("the judges' report", () => {
   });
 
   it("prints a line for each judge of each skill", () => {
-    expect(formatSkillJudgeReport(SET, files(yes, right, yes)).match(/^\| [✅❌]/gmu)).toHaveLength(14);
+    expect(formatSkillJudgeReport(SET, files(yes, right, yes)).match(/^\| [✅❌]/gmu)).toHaveLength(16);
   }, 60_000);
 
   it("says first how the judge in use did, and only measures allusion", () => {
@@ -147,7 +193,8 @@ describe("the judges' report", () => {
   }, 60_000);
 
   it("measures the question the live line asks, to the letter", async () => {
-    for (const skill of JUDGED_SKILLS) expect(JSON.stringify(askFor(skill, "a", "b").request)).toContain(JSON.stringify(skillInstructions(skill)).slice(1, -1));
+    // (Allusion's isn't asked live: tasks/allusion-judge-plan.md)
+    for (const skill of JUDGED_SKILLS) if (skill !== "allusion") expect(JSON.stringify(askFor(skill, "a", "b").request)).toContain(JSON.stringify(skillInstructions(skill)).slice(1, -1));
   });
 
   it("leaves the sound-word question as it was", () => {

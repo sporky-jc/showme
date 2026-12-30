@@ -138,9 +138,17 @@ export type WelfareAnswer = z.infer<typeof WelfareAnswer>;
 export const SoundWordAnswer = z.object({ words: z.string(), uses: z.enum(["yes", "no"]) }).strict();
 // Hyperbole's own question: could it be plain truth, before the answer
 export const HyperboleAnswer = z.object({ words: z.string(), couldBeTrue: z.enum(["yes", "no"]), uses: z.enum(["yes", "no"]) }).strict();
+// Allusion's: what it points to (saved for the report, never read by the
+// code), and if that's really known, before the answer
+export const AllusionAnswer = z.object({ words: z.string(), pointsTo: z.string(), known: z.enum(["yes", "no"]), uses: z.enum(["yes", "no"]) }).strict();
 // What a skill's own question said, live and in the tests alike. Hyperbole
-// needs both: it couldn't be true, and it's there.
+// needs both: it couldn't be true, and it's there. So does an allusion: it's
+// known, and it's there.
 export const readSkill = (question: string, value: unknown): "yes" | "no" | undefined => {
+  if (question === "allusion") {
+    const said = AllusionAnswer.safeParse(value).data;
+    return said && (said.known === "yes" && said.uses === "yes" ? "yes" : "no");
+  }
   if (question !== "hyperbole") return SoundWordAnswer.safeParse(value).data?.uses;
   const said = HyperboleAnswer.safeParse(value).data;
   return said && (said.couldBeTrue === "no" && said.uses === "yes" ? "yes" : "no");
