@@ -3,6 +3,7 @@
 // before there were two; an answer file with no set's name is for that one.
 import { DECIDE_SET, type DecideRow } from "./decideSet.js";
 import { FIVE_SKILLS_SET } from "./fiveSkillsSet.js";
+import { HYPERBOLE_SET } from "./hyperboleSet.js";
 import { NEW_SKILLS_SET } from "./newSkillsSet.js";
 import { SIMILES_SET } from "./similesSet.js";
 import { SKILL_JUDGE_SET } from "./skillJudgeSet.js";
@@ -12,7 +13,10 @@ import { SOMEONE_ELSE_2_SET, SOMEONE_ELSE_SET } from "./someoneElseSet.js";
 // question (tasks/skill-judge-plan.md)
 const SKILL_JUDGE_SEEN = [...FIVE_SKILLS_SET, ...SIMILES_SET];
 
-const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET, "someone-else-2": SOMEONE_ELSE_2_SET, "five-skills": FIVE_SKILLS_SET, similes: SIMILES_SET, "skill-judge-seen": SKILL_JUDGE_SEEN, "skill-judge": SKILL_JUDGE_SET };
+// The same for hyperbole (tasks/hyperbole-judge-plan.md)
+const HYPERBOLE_SEEN = [...FIVE_SKILLS_SET, ...SKILL_JUDGE_SET].filter(({ kind }) => kind.startsWith("hyperbole:"));
+
+const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET, "someone-else-2": SOMEONE_ELSE_2_SET, "five-skills": FIVE_SKILLS_SET, similes: SIMILES_SET, "skill-judge-seen": SKILL_JUDGE_SEEN, "skill-judge": SKILL_JUDGE_SET, "hyperbole-seen": HYPERBOLE_SEEN, hyperbole: HYPERBOLE_SET };
 
 export const setNameOf = (setting: string | undefined) => setting || "decider";
 export const setFor = (setting: string | undefined): { name: string; rows: DecideRow[] } | { stop: string } => {

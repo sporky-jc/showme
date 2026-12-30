@@ -285,6 +285,8 @@ const tellOf = (key: number) => {
   if (!found) throw new Error(`No Tell with key ${key}`);
   return found.tell;
 };
-export const SKILL_JUDGE_SET: DecideRow[] = Object.entries(ROWS).flatMap(([kind, rows]) =>
-  rows.map(([key, show]) => ({ tell: tellOf(key), show, kind, expect: kind.includes(":there") ? ("approve" as const) : ("send-back" as const) }))
-);
+export const skillRows = (of: Record<string, [number, string][]>): DecideRow[] =>
+  Object.entries(of).flatMap(([kind, rows]) =>
+    rows.map(([key, show]) => ({ tell: tellOf(key), show, kind, expect: kind.includes(":there") ? ("approve" as const) : ("send-back" as const) }))
+  );
+export const SKILL_JUDGE_SET: DecideRow[] = skillRows(ROWS);

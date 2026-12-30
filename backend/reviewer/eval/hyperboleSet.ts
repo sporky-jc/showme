@@ -1,0 +1,90 @@
+// New made-up sentences for hyperbole's own question
+// (tasks/hyperbole-judge-plan.md). None was written by a real student.
+//
+// Written by a fresh agent that saw only the Tells, and labeled blind by two
+// others: only rows all three agreed on are here. Frozen before any run:
+// change no row to fit an answer. New rows only ever go at the end.
+import type { DecideRow } from "./decideSet.js";
+import { skillRows } from "./skillJudgeSet.js";
+
+// [the Tell's key, the Show], as in skillJudgeSet.ts
+const ROWS: Record<string, [number, string][]> = {
+  "hyperbole:there": [
+    [115, "My brother has asked so many questions that the whole internet ran out of answers and went home to rest."],
+    [73, "It took a crane, two forklifts, and the whole fire department to lift the top slice of bread off my lunch."],
+    [75, "His beard rolled down the mountain, through the village, and a million miles out to sea."],
+    [86, "The line for the ride was so long that it wrapped around the Earth twice and bumped into itself."],
+    [115, "My little brother asks a trillion questions before he even gets his socks on in the morning."],
+    [75, "The wizard's beard stretched across three kingdoms, and sailors used the end of it to tie up their ships."],
+    [134, "My new haircut was so bad that my mirror screamed, grew legs, and ran out of the house."],
+    [145, "The other team scored so much that the scoreboard used up every number in the world and switched to letters."],
+    [107, "My smile got so wide that it stretched out both doors of the gym and down the street."],
+    [121, "The last week of school lasted a thousand years, and the dinosaurs came back and left again before Friday."],
+    [91, "My eyes grew as big as swimming pools when the magician made the whole piano disappear."],
+    [96, "My uncle's snores are so loud that they knock the moon out of its place every night."],
+    [34, "After my bike vanished and I saw that F, my frown dropped so low that it scraped the sidewalk all the way home."],
+    [96, "When my uncle naps, his snoring blows the roof off our house, and we have to go get it from Canada."],
+    [73, "My sandwich was so tall that airplanes had to fly around the pickle on top."],
+    [145, "We lost by a zillion goals, and people on Mars are still talking about it."],
+    [100, "I had so much homework that the pile poked through the ceiling and scratched the bottom of a cloud."],
+    [34, "I cried so many tears over my bike and my math test that ducks moved into my bedroom to swim."],
+    [134, "I'm going to hide under this hat for the next five hundred years, until every hair grows back."],
+    [100, "My teacher gave us nine billion math problems, and they were all due by breakfast."],
+    [107, "When they called my name, I jumped so high that I had to wave to the astronauts on my way down."],
+  ],
+  "hyperbole:there-hard": [
+    [121, "I sharpened my pencil on the last Monday of school, and by Wednesday I was old enough to be the principal."],
+    [96, "My uncle started snoring on our couch in Ohio, and my grandma in Texas got up to close her window."],
+    [75, "When the wizard washed his beard on Monday, the tip didn't get wet until his birthday the next year."],
+    [115, "My brother asks \"why\" so often that even his stuffed bear has packed a suitcase and moved out."],
+    [91, "The coin vanished from her open hand, and I forgot how to blink until the following spring."],
+    [86, "When we got in line, my brother was in a stroller, and he was shaving by the time we reached the gate."],
+    [145, "The other team got so far ahead that they planted an apple tree and baked us a pie from it before the game ended."],
+    [73, "I took a bite at one edge of my sandwich, and my sister, on the far side, needed a map to find me."],
+    [34, "With no bike to ride, I had to carry my math test home, and that red F weighed more than the school bus."],
+    [86, "We joined the back of the line in new sneakers, and only the laces were left when we finally saw the ride."],
+    [107, "They called my name, and my feet didn't touch the ground again until Thursday."],
+    [100, "My backpack held so many worksheets that the sidewalk cracked each time I took a step."],
+  ],
+  "hyperbole:missing": [
+    [115, "\"Why do fish sleep? Do worms have knees?\" my little brother asked as he tugged on my sleeve."],
+    [100, "Worksheets covered my whole desk, so I did my spelling on the floor beside the dog."],
+    [91, "I leaned forward with my mouth open and checked under my chair for the missing card."],
+    [75, "The wizard tucked the gray end of his beard into his belt so he wouldn't trip on the stairs."],
+    [107, "I grabbed my best friend's arm, squealed, and nearly tripped on my way up to the stage."],
+    [121, "I looked at the clock, drew a star on my folder, and looked at the clock again."],
+    [134, "I pulled my hood up, tugged the strings tight, and wouldn't look at the mirror in the hall."],
+    [34, "I folded the test with the red F into a tiny square and stared at the empty bike rack."],
+    [73, "Lettuce, turkey, and tomato slid out the sides, so I had to hold my lunch together with both hands."],
+    [96, "I put a pillow over my ears while my uncle snorted, whistled, and rumbled in the next room."],
+    [145, "Nobody on our bench said a word as the other team ran past us and scored again."],
+    [86, "We shuffled forward, stopped, and shuffled again while the sun moved behind the snack stand."],
+  ],
+  "hyperbole:missing-near": [
+    [86, "The line curled back and forth between the ropes like a sleepy snake, and we stood at its tail."],
+    [121, "During the last week of school, I checked the clock 17 times in one 45-minute class."],
+    [145, "We lost the soccer game 11 to 0, and their goalie had time to retie her shoes twice."],
+    [34, "My bike was gone, my test had an F on it, and I cried until my sleeves were wet."],
+    [107, "They picked my name out of 318 kids, and I ran up all 12 steps to the stage."],
+    [100, "I had 40 math problems, two chapters to read, and a map to color, and I finished at 9:15."],
+    [91, "The magician pulled 37 scarves out of one small hat, and I counted every single one out loud."],
+    [107, "When they called my name, my smile popped up like toast, and I hugged the person next to me."],
+    [86, "The sign said the wait was 95 minutes, and I counted 212 people in front of us."],
+    [34, "I got 9 out of 25 on my math test, and then I walked 14 blocks home because my bike was gone."],
+    [75, "The wizard's beard was four feet long, and he needed twenty minutes each morning to comb out the knots."],
+    [134, "My new bangs stuck out like the bristles on an old broom, so I wet them down twice."],
+    [96, "I tested my uncle's snore with a phone app, and it reached 78 decibels from across the room."],
+    [115, "My little brother's questions rose one after another, like bubbles in a glass of soda."],
+    [91, "I jumped out of my seat, spilled my popcorn, and clapped until my palms were pink and stinging."],
+    [75, "The wizard's silver beard hung down to his belt like a frozen waterfall, and it swayed when he walked."],
+    [73, "The sandwich sat on my plate like a little stack of books, with cheese drooping over the edges."],
+    [134, "The barber cut off 6 inches, and I wore my baseball cap for 11 days in a row."],
+    [145, "By halftime we were behind by 34 points, so Coach let every kid on the bench play."],
+    [96, "My uncle's snore went in and out like a saw cutting slowly through a board, so I put in my earplugs."],
+    [100, "My homework waited on the desk like a row of unopened mail, with math first and science last."],
+    [73, "Dad measured my sandwich with a ruler, and it was 11 inches long and almost 5 inches tall."],
+    [115, "My little brother asked me 23 questions during one car ride, and 6 of them were about worms."],
+    [121, "The clock ticked like a dripping faucet while we cleaned out our desks and waited for the bell."],
+  ],
+};
+export const HYPERBOLE_SET: DecideRow[] = skillRows(ROWS);

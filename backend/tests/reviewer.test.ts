@@ -68,7 +68,7 @@ describe("what the models are asked", () => {
       "teasing": "1ecc4b1f59e3b8c1",
       "soundWord": "b06bbddd89fc5cd0",
       "simile": "d556aefb5fcaa3fc",
-      "hyperbole": "54fe6d5222eb30eb",
+      "hyperbole": "cab796d0ff965b9b",
       "someoneHurt": "3e7594e8a4d05a7f"
     });
   });

@@ -32,9 +32,12 @@ it never has to answer that.
    hyperbole only when it says "couldn't be true" **and** "yes". The wording also says that a
    number, a size, a time or a score that could be real is a fact, and that a thing acting like a
    person, a comparison or magic is not hyperbole by itself.
+   One form and one reader, `readSkill` in `contract.ts`, serve the live line and the test alike. A
+   reply without the new step is no answer. The step is saved apart, so the report shows it.
 2. **If it passes, hyperbole is judged by that question alone** (not the second checklist, which
    sends back 4 of 22 real ones). It uses the same place in `decide.ts` as similes (`JUDGED_BY`), with one
-   new kind, "own alone". Everything around it is the same: the second helper's "fine to share?"
+   new kind, "own alone": a "yes" goes on at once, and a "no" asks the second helper first. The
+   teacher's trail doesn't give the second checklist's word as a reason where it didn't count. Everything around it is the same: the second helper's "fine to share?"
    and "is someone else hurt?" come before any new send-back; after three send-backs for the
    skill one helper's yes is enough; a missing answer is waited for.
 3. **If it doesn't pass, nothing live changes,** and the owner hears why.
@@ -43,13 +46,15 @@ it never has to answer that.
 
 - **Wording:** at most two tries, on the sentences we've seen (the five skills and the skill
   judge sets). Never tuned to one sentence, and no example comes from any set.
-- **Then once, on 60 new sentences:** 30 with it, 12 of them quiet ones, and 30 without, 20 of
-  them look-alikes: true facts with numbers, strong but possible things, similes, metaphors and
-  personification with no exaggeration. Written by an agent that sees no question, code or older
-  sentence; labeled blind by another; any doubt drops the row. At least 25 of each are left, or
-  more are written before freezing.
+- **Then once, on new sentences:** 72 written, 36 with it (14 quiet ones) and 36 without (24
+  look-alikes: true facts with numbers, strong but possible things, similes, metaphors and
+  personification with no exaggeration). Written by an agent that sees no question, code or older
+  sentence; labeled blind by two others; any doubt drops the row. 69 are left: 33 with it and 36 without.
 
-| Bar, on the new sentences, and on the seen ones together | Limit |
+The new set must pass by itself. The seen one must too, but it's weaker proof: the wording was
+chosen on it.
+
+| Bar, for each of the two sets | Limit |
 |---|---|
 | There, but sent back | 1 in 10 |
 | Missing, but called there | 1 in 10 |
@@ -71,7 +76,8 @@ The limits don't move after a result.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A, the plan | 2 / 6 / 1 | **Fixed in the plan:** one form and one reader for the live line and the test. **Fixed first, in its own pull request:** the hour limit on an FYI, which similes had lost too (`tasks/skill-judge-plan.md`, "After the merge"). **Fixed, small:** the bars, the trail, saving both answers, undo. **Kept, small:** an everyday exaggeration that could be plain truth ("I'm starving") may go back for a bigger one |
 
 ## Undo
 
-Take the pull request back out.
+Take the pull request back out, when no sentence waits for the question.
