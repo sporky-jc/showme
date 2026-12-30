@@ -7,6 +7,11 @@ worry. No merge turned Scribbles on anywhere.
 
 Added after this draft:
 
+- **#658** On a shared computer, refreshers are saved for the right student.
+- **#659** Editing one sentence never overwrites another.
+- **#660** Sound words like "plinked" aren't marked as spelling mistakes, and
+  "technique missing" shows on a card only where it counted.
+
 ## Merged into staging
 
 **Worries and Scribbles' checks**
