@@ -79,11 +79,17 @@ make it bigger. After three send-backs either helper's "yes" is enough.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Any worry, put-down, "fine to share" or kind-words result | Decider tests; random cases, old decider against new, with answers missing too; the full 622 | Tests: yes. 3 million random cases, and half a million aimed at the hour limit: no worry lost. The 622 to come |
+| Any worry, put-down, "fine to share" or kind-words result | Decider tests; random cases, old decider against new, with answers missing too; the full 622 | Tests: yes. 3 million random cases, and half a million aimed at the hour limit: no worry lost. The full 622 (run 52745325034): every bar passes, and every sentence ends as before |
 | Similes, metaphor, personification and every other question's words | Their tests and the pins in `reviewer.test.ts`, unchanged | Yes: only hyperbole's pin changed |
 | Sentences already waiting or settled | A waiting one is asked at its next turn; a settled one isn't reopened | Yes: as for similes |
 | Cost | The free local model; one small question more, on hyperbole Tells only (12 Tells) | Yes |
 | Scribbles stays as it is on staging and production | No REVIEWER_MODE touched | Yes |
+
+## On staging, after the merge (Dec 30)
+
+The line test's `skills` set: 6 of 7 right. The true number ("eighty-four people") went back with
+the hyperbole tip and the real hyperbole was approved. The miss is the simile look-alike that also
+got through before (`tasks/simile-look-alikes-plan.md`).
 
 ## Audit log
 
