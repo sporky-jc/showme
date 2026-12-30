@@ -326,9 +326,11 @@ const heardAlliteration = (facts: Facts) =>
 // sentences without it), and whose word is needed as well as the second
 // model's checklist (tasks/skill-judge-plan.md). "both": the first model's
 // checklist. "own": the first model's own question about that skill
-// (prompt.ts, skillInstructions), never its checklist. Hyperbole and allusion:
-// nothing tried passed, so the first model's checklist still decides.
-const JUDGED_BY: Partial<Record<Technique, "both" | "own">> = { simile: "own", metaphor: "both", personification: "both" };
+// (prompt.ts, skillInstructions), never its checklist. "alone": that question
+// without the second's checklist, which misses quiet hyperbole
+// (tasks/hyperbole-judge-plan.md). Allusion: nothing tried passed, so the
+// first model's checklist still decides.
+const JUDGED_BY: Partial<Record<Technique, "both" | "own" | "alone">> = { simile: "own", metaphor: "both", personification: "both", hyperbole: "alone" };
 // (Not where the code found it, nor for a report of a put-down, as above)
 const judgeOf = (facts: Facts) =>
   facts.technique && !facts.noSkillJudge && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
@@ -781,16 +783,16 @@ const settleSteps = (given: Facts): Step => {
       if (!soundWord) return { step: "ask-sound-word" };
       if (soundWord === "yes") continue;
     } else if (check === "technique" && judgeOf(facts)) {
-      const own = judgeOf(facts) === "own";
-      const said = own ? oneOf(facts.skill, YES_NO) : checklist.technique;
+      const judge = judgeOf(facts);
+      const said = judge === "both" ? checklist.technique : oneOf(facts.skill, YES_NO);
       if (!said) return second && second.suitable !== "yes" ? notFineToShare(facts) : { step: "ask-skill" };
       // (After RECHECK_AFTER send-backs, one helper's "yes" is enough)
-      if (said === "yes" && sentBackOften(check, facts)) continue;
+      if (said === "yes" && (judge === "alone" || sentBackOften(check, facts))) continue;
       // A send-back the first's checklist alone wouldn't have made: the second
       // is asked first, now and not at the end, so the child hears about the
       // skill before the spelling. Its "is it fine to share?" comes before the
       // skill's tip, as it does before an approval (step 7)
-      if (own || said === "yes") {
+      if (judge !== "both" || said === "yes") {
         if (!second) return { step: "ask-second" };
         if (second.suitable !== "yes") return notFineToShare(facts);
         if (said === "yes" && passes(check, second, facts)) continue;

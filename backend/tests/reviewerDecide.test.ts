@@ -1152,9 +1152,51 @@ describe("a skill both helpers must see (tasks/skill-judge-plan.md)", () => {
   });
 });
 
+describe("hyperbole: the first model's own question alone (tasks/hyperbole-judge-plan.md)", () => {
+  const NOT_THERE = saying({ technique: "no" });
+  const asked = (more: Partial<Facts> = {}) => allIn({ technique: "hyperbole", techniqueFound: false, ...more });
+  const missing = { step: "send-back", tip: "hyperbole", check: "technique" };
+
+  it("goes by that answer, whatever either checklist says", () => {
+    for (const checklist of [GOOD, NOT_THERE]) {
+      for (const second of [GOOD, NOT_THERE]) {
+        expect(decide(asked({ checklist, second }))).toEqual({ step: "ask-skill" });
+        expect(decide(asked({ checklist, second, skill: "yes" }))).toEqual({ step: "approve", tip: "great" });
+        expect(decide(asked({ checklist, second, skill: "no" }))).toEqual(missing);
+      }
+    }
+  });
+
+  it("never reads a missing or broken answer as yes or no, and a \"yes\" waits for nobody", () => {
+    for (const skill of [undefined, null, "", "maybe"]) expect(decide(asked({ skill } as unknown as Partial<Facts>))).toEqual({ step: "ask-skill" });
+    expect(decide(asked({ skill: "yes", second: undefined, checklist: saying({ shows: "no" }) }))).toMatchObject({ step: "send-back", check: "shows" });
+    expect(decide(asked({ skill: "no", second: undefined }))).toEqual({ step: "ask-second" });
+  });
+
+  it("comes after every worry and kind words, from either helper", () => {
+    const unkind = saying({ suitable: "unkind" });
+    expect(decide(asked({ second: unkind }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+    for (const skill of [undefined, "yes", "no"] as const) {
+      expect(decide(asked({ welfare: { first: "yes", second: "yes" }, realRisk: REAL, skill }))).toEqual({ step: "teacher", because: "worry" });
+      expect(decide(asked({ welfare: { first: "yes", second: "no" }, skill }))).toMatchObject({ step: "ask-hosted", about: "worry" });
+      expect(decide(asked({ checklist: unkind, skill }))).toMatchObject({ step: "send-back", tip: "kindWords" });
+      expect(decide(asked({ second: unkind, skill }))).toMatchObject({ step: "send-back", tip: "kindWords" });
+      expect(decide(asked({ namesAPerson: true, skill }))).toEqual({ step: "ask-teasing" });
+      expect(decide(asked({ rules: hold("put-down-report"), skill }))).toEqual({ step: "teacher", because: "put-down-report" });
+    }
+  });
+
+  it("never loops: after three send-backs, one helper's yes is enough", () => {
+    const often = { skill: "no", sentBackFor: { technique: RECHECK_AFTER } } as const;
+    expect(decide(asked({ ...often, second: NOT_THERE }))).toEqual(missing);
+    expect(decide(asked(often))).toEqual({ step: "approve", tip: "great" });
+    expect(decide(asked({ ...often, skill: "yes", second: NOT_THERE }))).toEqual({ step: "approve", tip: "great" });
+  });
+});
+
 // Nothing tried passed on the new sentences (tasks/skill-judge-plan.md)
-describe("hyperbole and allusion, as they were", () => {
-  it.each(["hyperbole", "allusion"] as const)("%s: goes by the first model's checklist alone, and no question of its own", (technique) => {
+describe("allusion, as it was", () => {
+  it.each(["allusion"] as const)("%s: goes by the first model's checklist alone, and no question of its own", (technique) => {
     const asked = (more: Partial<Facts>) => decide(allIn({ technique, techniqueFound: false, second: saying({ technique: "no" }), ...more }));
     for (const skill of [undefined, "yes", "no"] as const) {
       expect(asked({ skill })).toEqual({ step: "approve", tip: "great" });

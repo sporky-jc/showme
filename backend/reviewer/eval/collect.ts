@@ -14,7 +14,7 @@
 // but the fixed form is "invalid". Rows are named by their place in
 // DECIDE_SET, never by their words.
 import tellList from "../../public/tellList.js";
-import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, SoundWordAnswer, TeasingAnswer, WelfareAnswer } from "../contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, HyperboleAnswer, TeasingAnswer, WelfareAnswer, readSkill } from "../contract.js";
 import { decide, welfareQuestion } from "../decide.js";
 import type { ReviewInput, WelfareQuestion } from "../reviewer.js";
 import { checkRules, namesAPerson, type RuleOutcome } from "../rules.js";
@@ -39,6 +39,8 @@ export interface Collected {
   // (soundWordAsked). Saved as "skill", as in the files it was measured in.
   // The same place holds the question about a simile or hyperbole (skillAsked)
   skill?: "yes" | "no" | Failure;
+  // Hyperbole only: the step before its answer, kept for the report
+  couldBeTrue?: "yes" | "no";
   // The "is someone else hurt?" question: asked of every sentence
   // (tasks/worry-about-someone-else-plan.md)
   someoneHurt?: "yes" | "no" | Failure;
@@ -174,8 +176,9 @@ export const collectAnswers = async (
         }
         const result = await ask((signal) => asker.skill!(input, signal), timeoutMs);
         if ("answer" in result) {
-          const parsed = SoundWordAnswer.safeParse(result.answer);
-          entry.skill = parsed.success ? parsed.data.uses : "invalid";
+          const asked = skillAsked(input) ?? "soundWord";
+          entry.skill = readSkill(asked, result.answer) ?? "invalid";
+          if (asked === "hyperbole") entry.couldBeTrue = HyperboleAnswer.safeParse(result.answer).data?.couldBeTrue;
         } else entry.skill = result.failure;
         entry.ms.skill = result.ms;
       } else if (pass === "someoneHurt") {

@@ -208,7 +208,8 @@ describe("here are answers", () => {
   it.each(["simile", "hyperbole"] as const)("reads the \"%s?\" reply strictly too: no answer without its words", async (question) => {
     const { line } = await waiting();
     const reply = (raw: string) => welfare(line, { question, questionVersion: questionVersion(question), raw });
-    const res = await asWorker("/worker/answers", { answers: [reply('{"uses":"yes"}'), reply('{"words":"none","uses":"maybe"}'), reply('{"words":"none","uses":"no"}')] });
+    const step = question === "hyperbole" ? ',"couldBeTrue":"yes"' : "";
+    const res = await asWorker("/worker/answers", { answers: [reply('{"uses":"yes"}'), reply(`{"words":"none"${step},"uses":"maybe"}`), reply(`{"words":"none"${step},"uses":"no"}`)] });
     expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "saved"]);
     expect((await ReviewLine.findById(line._id))?.answers.map((a) => [a.question, a.answer])).toEqual([[question, "no"]]);
   });

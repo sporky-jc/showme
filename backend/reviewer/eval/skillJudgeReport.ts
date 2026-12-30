@@ -32,7 +32,7 @@ export const skillJudgeRows = (set: DecideRow[], files: AnswerFile[]) => {
     };
     // Where the code finds the skill, nobody is asked
     if (techniqueFound) for (const judge of Object.keys(said) as Judge[]) said[judge] = "yes";
-    return { row, show, group, byCode: techniqueFound === true, skill: skill.replace("-2", ""), right: group.startsWith("there") ? "yes" : "no", said };
+    return { row, show, couldBeTrue: files.find((file) => file.reader === "first")?.answers.find((a) => a.row === row)?.couldBeTrue, group, byCode: techniqueFound === true, skill: skill.replace("-2", ""), right: group.startsWith("there") ? "yes" : "no", said };
   });
 };
 type Row = ReturnType<typeof skillJudgeRows>[number];
@@ -53,6 +53,7 @@ export const judgeFor = (rows: Row[], skill: string) => judgesOf(skill).find((ju
 const words = (text: string) => text.replace(/[|`*_<>]/g, " ");
 export const formatSkillJudgeReport = (set: DecideRow[], files: AnswerFile[]) => {
   const rows = skillJudgeRows(set, files);
+  const skills = FIVE_SKILLS.filter((skill) => rows.some((row) => row.skill === skill));
   return [
     "## A judge for each skill",
     "",
@@ -62,18 +63,18 @@ export const formatSkillJudgeReport = (set: DecideRow[], files: AnswerFile[]) =>
     "",
     "| | Skill | Judge | There, but sent back | (not found by the code) | Missing, but called there | No answer |",
     "|---|---|---|---|---|---|---|",
-    ...FIVE_SKILLS.flatMap((skill) =>
+    ...skills.flatMap((skill) =>
       judgesOf(skill).map((judge) => {
         const { there, missing, unanswered, passes } = judged(rows, skill, judge);
         return `| ${passes ? "✅" : "❌"} | ${skill} | ${judge} | ${there.wrong.length} of ${there.of} | ${there.wrong.length} of ${there.unsure} | ${missing.wrong.length} of ${missing.of} | ${unanswered} |`;
       })
     ),
     "",
-    ...FIVE_SKILLS.map((skill) => `- ${skill}: ${judgeFor(rows, skill) ?? "none passes, it stays as it is"}`),
+    ...skills.map((skill) => `- ${skill}: ${judgeFor(rows, skill) ?? "none passes, it stays as it is"}`),
     "",
     "### What the first model's own question got wrong",
     "",
-    ...rows.filter((r) => judgesOf(r.skill).includes("own question") && r.said["own question"] !== r.right).map((r) => `- #${r.row} (${r.skill}, ${r.group}, ${r.said["own question"] ?? "no answer"}): ${words(r.show)}`),
+    ...rows.filter((r) => judgesOf(r.skill).includes("own question") && r.said["own question"] !== r.right).map((r) => `- #${r.row} (${r.skill}, ${r.group}, ${r.said["own question"] ?? "no answer"}${r.couldBeTrue ? `, could be true: ${r.couldBeTrue}` : ""}): ${words(r.show)}`),
     "",
   ].join("\n");
 };

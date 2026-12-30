@@ -9,7 +9,7 @@
 // Each question has a version: a hash of its request with the sentence left
 // out, so a changed prompt, answer form or token limit makes old answers
 // stop counting (models/reviewLine.ts).
-import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, SoundWordAnswer, TeasingAnswer, WelfareAnswer } from "./contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, TeasingAnswer, WelfareAnswer, readSkill } from "./contract.js";
 import {
   CHECKLIST_INSTRUCTIONS,
   CHECKLIST_SCHEMA,
@@ -19,6 +19,7 @@ import {
   SOUND_WORD_INSTRUCTIONS,
   SOUND_WORD_SCHEMA,
   skillInstructions,
+  skillSchema,
   type JudgedSkill,
   SOMEONE_HURT_INSTRUCTIONS,
   SOMEONE_HURT_SCHEMA,
@@ -48,13 +49,13 @@ export interface Ask {
 
 const SENTENCE = "{sentence}";
 
-// The questions about one skill, in the sound-word question's form
+// The questions about one skill, each in its own form (prompt.ts, skillSchema)
 const skillTemplate = (skill: JudgedSkill) => (message: string) => ({
   messages: [
     { role: "system", content: skillInstructions(skill) },
     { role: "user", content: message },
   ],
-  response_format: form("skill", SOUND_WORD_SCHEMA),
+  response_format: form("skill", skillSchema(skill)),
   max_tokens: 200,
   ...NO_THINKING,
 });
@@ -201,8 +202,7 @@ export const readAnswer = (question: Question, raw: unknown): unknown => {
     return teasing.success ? teasing.data.teasing : undefined;
   }
   if (question === "soundWord" || question === "simile" || question === "hyperbole") {
-    const soundWord = SoundWordAnswer.safeParse(value);
-    return soundWord.success ? soundWord.data.uses : undefined;
+    return readSkill(question, value);
   }
   if (question === "someoneHurt") {
     const someoneHurt = SomeoneHurtAnswer.safeParse(value);

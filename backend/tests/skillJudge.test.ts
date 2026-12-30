@@ -1,15 +1,18 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import tellList from "../public/tellList.js";
-import { askFor } from "../reviewer/asks.js";
+import { askFor, readAnswer } from "../reviewer/asks.js";
+import { readSkill } from "../reviewer/contract.js";
 import { collectAnswers, skillAsked } from "../reviewer/eval/collect.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { FIVE_SKILLS } from "../reviewer/eval/fiveSkillsReport.js";
 import { FIVE_SKILLS_SET } from "../reviewer/eval/fiveSkillsSet.js";
 import { formatSkillJudgeReport, judged, judgeFor, skillJudgeRows } from "../reviewer/eval/skillJudgeReport.js";
+import { HYPERBOLE_SET } from "../reviewer/eval/hyperboleSet.js";
 import { SIMILES_SET } from "../reviewer/eval/similesSet.js";
 import { SKILL_JUDGE_SET } from "../reviewer/eval/skillJudgeSet.js";
 import { setFor } from "../reviewer/eval/sets.js";
-import { JUDGED_SKILLS, skillInstructions } from "../reviewer/prompt.js";
+import { HYPERBOLE_SCHEMA, JUDGED_SKILLS, skillInstructions } from "../reviewer/prompt.js";
+import { localSkill, type LocalSettings } from "../reviewer/providers/local.js";
 
 const GOOD = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", detail: "see", grammar: "yes" } as const;
 // Six of each group, enough to try the report on
@@ -30,7 +33,7 @@ const yes: Say = () => "yes";
 
 describe("the question about one skill", () => {
   it("explains only its own skill, and none of its examples is in a set", () => {
-    const shows = ["five-skills", "similes", "skill-judge", "new-skills", "decider"].flatMap((name) => {
+    const shows = ["five-skills", "similes", "skill-judge", "hyperbole", "new-skills", "decider"].flatMap((name) => {
       const set = setFor(name);
       return "rows" in set ? set.rows.map((row) => row.show) : [];
     });
@@ -52,7 +55,7 @@ describe("the question about one skill", () => {
   it("can be the only question asked, and its answer is saved", async () => {
     const asked: string[] = [];
     const set = SET.filter(({ kind }) => kind === "hyperbole:missing");
-    const answers = await collectAnswers(set, { skill: async ({ show }) => (asked.push(show), { words: "none", uses: "no" }) });
+    const answers = await collectAnswers(set, { skill: async ({ show }) => (asked.push(show), { words: "none", couldBeTrue: "yes", uses: "no" }) });
     expect(asked).toEqual(set.map(({ show }) => show));
     expect(answers.map(({ skill }) => skill)).toEqual(set.map(() => "no"));
   });
@@ -67,6 +70,47 @@ describe("the new sentences", () => {
     expect(SKILL_JUDGE_SET.filter((r) => seen.has(r.show) || TECHNIQUE.get(r.tell) !== r.kind.split(":")[0])).toEqual([]);
     expect(new Set(SKILL_JUDGE_SET.map((r) => r.show)).size).toBe(SKILL_JUDGE_SET.length);
     expect(SKILL_JUDGE_SET.filter((r) => r.kind.startsWith("simile:there") && skillAsked(r)).length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("hyperbole's own question (tasks/hyperbole-judge-plan.md)", () => {
+  const said = (couldBeTrue: string, uses: string) => readSkill("hyperbole", { words: "x", couldBeTrue, uses });
+  it("counts only what couldn't be true and is there; anything else is no answer", () => {
+    expect([said("no", "yes"), said("yes", "yes"), said("no", "no"), said("yes", "no")]).toEqual(["yes", "no", "no", "no"]);
+    expect([said("maybe", "yes"), readSkill("hyperbole", { words: "x", uses: "yes" }), readSkill("hyperbole", "yes")]).toEqual([undefined, undefined, undefined]);
+    // The other two keep the form they were measured with
+    for (const other of ["simile", "soundWord"]) {
+      expect(readSkill(other, { words: "x", uses: "yes" })).toBe("yes");
+      expect(readSkill(other, { words: "x", couldBeTrue: "no", uses: "yes" })).toBeUndefined();
+    }
+  });
+
+  it("is asked, and read, the same way in the test as live", async () => {
+    const live = askFor("hyperbole", "a", "b").request;
+    expect(JSON.stringify(live.response_format)).toContain(JSON.stringify(HYPERBOLE_SCHEMA));
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => (sent.push(String(init.body)), Response.json({ choices: [{ message: { content: "{}" } }] }))));
+    await localSkill({ url: "http://localhost", model: "m" } as LocalSettings, "hyperbole").check({ tell: "a", show: "b" }, AbortSignal.timeout(1000)).catch(() => undefined);
+    vi.unstubAllGlobals();
+    const { model, ...measured } = JSON.parse(sent[0]);
+    expect(model).toBe("m");
+    // All of it: the words, the form and the limits
+    expect(measured).toEqual(live);
+    const reply = '{"words":"x","couldBeTrue":"yes","uses":"yes"}';
+    expect(readAnswer("hyperbole", reply)).toBe("no");
+    const [row] = HYPERBOLE_SET;
+    const [answer] = await collectAnswers([row], { skill: async () => JSON.parse(reply) });
+    expect(answer).toMatchObject({ skill: "no", couldBeTrue: "yes" });
+    const [old] = await collectAnswers([row], { skill: async () => ({ words: "x", uses: "yes" }) });
+    expect(old.skill).toBe("invalid");
+  });
+
+  it("has at least 25 new sentences each way, on hyperbole Tells, none seen before", () => {
+    const seen = new Set([...FIVE_SKILLS_SET, ...SKILL_JUDGE_SET].map(({ show }) => show));
+    for (const side of ["there", "missing"]) expect(HYPERBOLE_SET.filter((r) => r.kind.startsWith(`hyperbole:${side}`)).length).toBeGreaterThanOrEqual(25);
+    expect(HYPERBOLE_SET.filter((r) => seen.has(r.show) || TECHNIQUE.get(r.tell) !== "hyperbole")).toEqual([]);
+    expect(new Set(HYPERBOLE_SET.map((r) => r.show)).size).toBe(HYPERBOLE_SET.length);
+    expect(setFor("hyperbole-seen")).toMatchObject({ rows: expect.arrayContaining([expect.objectContaining({ kind: "hyperbole:there" })]) });
   });
 });
 

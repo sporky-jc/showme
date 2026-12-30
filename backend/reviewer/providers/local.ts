@@ -18,6 +18,7 @@ import {
   SOUND_WORD_INSTRUCTIONS,
   SOUND_WORD_SCHEMA,
   skillInstructions,
+  skillSchema,
   type JudgedSkill,
   SOMEONE_HURT_INSTRUCTIONS,
   SOMEONE_HURT_SCHEMA,
@@ -148,10 +149,10 @@ export const localSoundWord = (settings: LocalSettings) => ({
 });
 
 // The question about a simile, or about hyperbole (prompt.ts, skillInstructions),
-// answered in the sound-word question's form
+// answered in that skill's form (contract.ts: readSkill)
 export const localSkill = (settings: LocalSettings, skill: JudgedSkill) => ({
   name: `local-skill-${skill}:${settings.model}`,
-  check: ask(settings, "skill", skillInstructions(skill), SOUND_WORD_SCHEMA, 200),
+  check: ask(settings, "skill", skillInstructions(skill), skillSchema(skill), 200),
 });
 
 // The "is someone else hurt?" question (prompt.ts), as asks.ts asks it
