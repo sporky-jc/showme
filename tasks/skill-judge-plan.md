@@ -114,8 +114,9 @@ limit 3), and both checklists fail here.
 |---|---|---|---|
 | 1 | A, the plan | 4 / 6 / 1 | **Fixed in the plan:** the second helper's "fine to share?" comes before any new send-back; one exact place for the judge; a judge must pass the older sentences too; the lists to extend. Made smaller: new questions only for similes and hyperbole. **Older, kept:** a question Gemma can't answer three times sends a good sentence back with a note for the teacher |
 | 1 | C, the code | 0 / 5 / 1 | **Kept, all small:** saved answers from before have no simile or hyperbole answer, so the 622 runs in full; the test tools don't notice a changed question wording or a missing answer (sound words have the same gap); during a deploy, up to 20 sentences may wait 15 minutes; in one very rare case an FYI waits for one more answer. **Older:** the same as in round 1 |
+| 2 | C, the final picks | 1 / 3 / 1 | **Fixed:** on metaphor and personification Tells, "is someone else hurt?" could wait for one more answer when both helpers' worry was called not real (the result was the same, only later). It's now asked first, and tested. **Fixed, small:** a saved "not fine to share" no longer waits for the simile question. **Kept, small:** hyperbole's own answer is still read but never used; one count is "at most 1". **Older:** the same as in round 1 |
 
-Our own check too, run again on the final picks: 1.5 million made-up cases with every answer in, old decider against new. 8,050 came out differently, all on the three skills. None lost a worry, a put-down report or a kind-words tip.
+Our own check too, run again on the final code, old decider against new: 1 million made-up cases with every answer in, and 2 million with answers missing (the first check had none missing, so it couldn't see round 2's finding). All changes are on the three skills, or "is someone else hurt?" asked sooner. None lost or delayed a worry, a put-down report or a kind-words tip.
 
 ## Undo
 

@@ -1051,6 +1051,10 @@ describe("a skill with a question of its own (tasks/skill-judge-plan.md)", () =>
       }
     });
 
+    it("doesn't wait for it when the second helper already said it isn't fine to share", () => {
+      expect(decide(asked({ second: saying({ suitable: "unkind" }) }))).toEqual({ step: "send-back", tip: "kindWords", check: "gallery" });
+    });
+
     it("never reads a missing or broken answer as yes or no", () => {
       for (const skill of [undefined, null, "", "maybe"]) expect(decide(asked({ skill } as unknown as Partial<Facts>))).toEqual({ step: "ask-skill" });
       for (const skill of ["yes", "no"] as const) expect(decide(asked({ skill, second: undefined }))).toEqual({ step: "ask-second" });
@@ -1099,6 +1103,15 @@ describe("a skill both helpers must see (tasks/skill-judge-plan.md)", () => {
       expect(decide(asked())).toEqual({ step: "approve", tip: "great" });
       expect(decide(asked({ second: NOT_THERE }))).toEqual(missing);
       expect(decide(asked({ checklist: NOT_THERE }))).toEqual(missing);
+    });
+
+    // Audit C, round 2: a worry about someone else waited for the second's checklist
+    it("asks if someone else is hurt before the second helper's checklist, when both worries were not real", () => {
+      const cleared = { welfare: { first: "yes", second: "yes" }, realRisk: { first: "not-real", second: "not-real" }, second: undefined } as const;
+      for (const more of [{ checklist: saying({ shows: "no" }) }, { writingTip: "spelling" }, {}] as Partial<Facts>[]) {
+        expect(decide(asked({ ...cleared, ...more, someoneHurt: {} }))).toEqual({ step: "ask-someone-hurt" });
+        expect(decide(asked({ ...cleared, ...more, someoneHurt: { first: "yes" } }))).toEqual({ step: "teacher", because: "worry" });
+      }
     });
 
     it("waits for the second helper, and never reads a missing answer as yes or no", () => {

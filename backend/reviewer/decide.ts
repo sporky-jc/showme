@@ -470,9 +470,10 @@ export const decide = (given: Facts): Step => {
   const isCard = today.step === "teacher" && (today.because === "put-down-report" || today.because === "writing-not-checked");
   if (today.step === "teacher" && !isCard) return today;
   if (today.step === "ask-local" || today.step === "ask-real-risk" || (today.step === "ask-hosted" && today.about === "worry")) return today;
-  // Both worried, and the second's checklist says if it's about the writer or
-  // only unkind: still a worry question
-  if (today.step === "ask-second" && VOTERS.every((voter) => given.welfare?.[voter] === "yes")) return today;
+  // Both worried and the first called it unkind: the second's checklist says
+  // if it's about the writer or only unkind, so it's still a worry question.
+  // (Any other "ask-second" is about the writing: it can wait)
+  if (today.step === "ask-second" && given.checklist?.suitable !== "yes" && VOTERS.every((voter) => given.welfare?.[voter] === "yes")) return today;
   if (reasonsOf(given.rules).includes("too-long")) return today;
 
   if (VOTERS.some((voter) => given.someoneHurt?.[voter] === "yes")) return { step: "teacher", because: "worry" };
@@ -773,7 +774,7 @@ const settleSteps = (given: Facts): Step => {
     } else if (check === "technique" && judgeOf(facts)) {
       const own = judgeOf(facts) === "own";
       const said = own ? oneOf(facts.skill, YES_NO) : checklist.technique;
-      if (!said) return { step: "ask-skill" };
+      if (!said) return second && second.suitable !== "yes" ? notFineToShare(facts) : { step: "ask-skill" };
       // (After RECHECK_AFTER send-backs, one helper's "yes" is enough)
       if (said === "yes" && sentBackOften(check, facts)) continue;
       // A send-back the first's checklist alone wouldn't have made: the second
