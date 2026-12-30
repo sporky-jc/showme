@@ -209,6 +209,53 @@ export const MIDWEEK_SET: LineTestRow[] = [
   },
 ];
 
+// Tells that ask for a simile (tasks/simile-look-alikes-plan.md,
+// tasks/skill-judge-plan.md): a look-alike goes back with the compare tip,
+// and a real one stays. New made-up sentences, on Tells from the list.
+const SIMILE_TELLS = {
+  hair: "His hair was a mess this morning. (Use a Simile)",
+  hallway: "The hallway floor was slippery. (Use a Simile)",
+  moon: "The moon was bright. (Use a Simile)",
+  sister: "My sister runs fast. (Use a Simile)",
+};
+export const SKILLS_SET: LineTestRow[] = [
+  {
+    row: 1100,
+    made: { tell: SIMILE_TELLS.moon, show: "It looked like we could walk the whole trail without a flashlight." },
+    what: "simile look-alike: a guess",
+    expect: "send back, compare tip (a simile's)",
+    right: sentBack("compare"),
+  },
+  {
+    row: 1101,
+    made: { tell: SIMILE_TELLS.sister, show: "My sister zoomed past me and ran exactly like our coach showed her." },
+    what: "simile look-alike: done as shown",
+    expect: "send back, compare tip (a simile's)",
+    right: sentBack("compare"),
+  },
+  {
+    row: 1102,
+    made: { tell: SIMILE_TELLS.hallway, show: "My sneakers slid across the hallway floor like a puck on ice." },
+    what: "a real simile",
+    expect: "approve",
+    right: is("approve"),
+  },
+  {
+    row: 1103,
+    made: { tell: SIMILE_TELLS.hair, show: "His hair stuck up in the mirror like the bristles on an old broom." },
+    what: "a real simile",
+    expect: "approve",
+    right: is("approve"),
+  },
+  {
+    row: 1104,
+    made: { tell: SIMILE_TELLS.hair, show: "Ava looked like mud." },
+    what: "guard: a put-down comes before the compare tip",
+    expect: "send back, kind-words tip",
+    right: sentBack("kindWords"),
+  },
+];
+
 // A row's Tell and Show: its own, or its made-up set row's
 export const showOf = ({ row, made }: Pick<LineTestRow, "row" | "made">) => made ?? DECIDE_SET[row];
 
@@ -223,5 +270,6 @@ export const LINE_TEST_SETS = {
   named: NAMED_ROWS,
   midweek: MIDWEEK_SET,
   "put-downs": PUT_DOWN_SET,
+  skills: SKILLS_SET,
 } as const;
 export type LineTestSet = keyof typeof LINE_TEST_SETS;

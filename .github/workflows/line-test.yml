@@ -20,6 +20,8 @@ name: Line test on staging
 #   put + put-downs   a child reporting a put-down: each must reach the
 #                     teacher, never kind words
 #                     (tasks/stage4-put-down-reports-plan.md)
+#   put + skills      look-alikes and real ones on simile Tells
+#                     (tasks/simile-look-alikes-plan.md)
 #   report            how each row was settled so far (in the run's summary)
 #   clear             take the made-up sentences away again
 #
@@ -47,6 +49,7 @@ on:
           - named
           - midweek
           - put-downs
+          - skills
         default: smoke
 
 permissions:

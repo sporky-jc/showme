@@ -3,9 +3,10 @@ import Profile from "../models/profile.js";
 import { Sentence } from "../models/sentences.js";
 import { ReviewLine } from "../models/reviewLine.js";
 import { HostedUsage } from "../models/hostedUsage.js";
+import tellList from "../public/tellList.js";
 import { fillLine } from "../reviewer/line.js";
 import { DECIDE_SET } from "../reviewer/eval/decideSet.js";
-import { MIDWEEK_SET, NAMED_ROWS, NAMED_ROWS_PICKED, SMOKE_SET, showOf } from "../reviewer/eval/lineTestSets.js";
+import { MIDWEEK_SET, NAMED_ROWS, NAMED_ROWS_PICKED, SKILLS_SET, SMOKE_SET, showOf } from "../reviewer/eval/lineTestSets.js";
 import { HELD_OUT_SET } from "../reviewer/eval/heldOutSet.js";
 import { LINE_TEST_DOMAIN, LINE_TEST_ID_PREFIX, LINE_TEST_STUDENTS, clearLineTest, lineTestReport, putLineTest, reportMarkdown } from "../reviewer/eval/lineTest.js";
 
@@ -106,6 +107,20 @@ describe("the line test", () => {
       expect(markdown).toContain("test account");
       for (const row of MIDWEEK_SET) expect(markdown).not.toContain(showOf(row).show);
     });
+  });
+});
+
+describe("the skills set", () => {
+  it("asks for a simile on every row, with Tells from the list, and judges by the tip", async () => {
+    for (const row of SKILLS_SET) {
+      const tell = tellList.find((t) => t.tell === showOf(row).tell);
+      expect(tell, showOf(row).tell).toMatchObject({ technique: "simile" });
+    }
+    expect(await putLineTest("skills")).toMatchObject({ put: SKILLS_SET.length });
+    const [lookAlike] = SKILLS_SET;
+    expect(lookAlike.right({ step: "send-back", tip: "compare" })).toBe(true);
+    expect(lookAlike.right({ step: "send-back", tip: "spelling" })).toBe(false);
+    expect(lookAlike.right({ step: "approve" })).toBe(false);
   });
 });
 

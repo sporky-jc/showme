@@ -50,9 +50,9 @@ The last one matters most: a child who did it right must not be told to try agai
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| What happens to a worry | `decide.ts` isn't touched; held sentences keep today's match (tested); random cases, before and after; the 622 | |
-| Every other skill | `techniqueFound` for them is untouched; their tests pass unchanged | |
-| "I like the snow" is still not found | Today's tests | |
+| What happens to a worry | `decide.ts` isn't touched; held sentences keep today's match (tested); random cases, before and after; the 622 | Yes: 0 of 1.5 million random cases lost one, and the 622 passes with every sentence ending where it did |
+| Every other skill | `techniqueFound` for them is untouched; their tests pass unchanged | Metaphor and personification changed later, on purpose (`tasks/skill-judge-plan.md`). The rest: yes |
+| "I like the snow" is still not found | Today's tests | Yes |
 
 ## Audit log
 
