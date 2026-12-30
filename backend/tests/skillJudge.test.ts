@@ -92,6 +92,10 @@ describe("the judges' report", () => {
     expect(formatSkillJudgeReport(SET, files(yes, right, yes)).match(/^\| [✅❌]/gmu)).toHaveLength(14);
   }, 60_000);
 
+  it("measures the question the live line asks, to the letter", async () => {
+    for (const skill of JUDGED_SKILLS) expect(JSON.stringify(askFor(skill, "a", "b").request)).toContain(JSON.stringify(skillInstructions(skill)).slice(1, -1));
+  });
+
   it("leaves the sound-word question as it was", () => {
     expect(JSON.stringify(askFor("soundWord", "a", "b"))).toContain("onomatopoeia");
   });

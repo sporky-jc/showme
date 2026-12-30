@@ -181,7 +181,7 @@ export interface Suggestion {
 // The review line's trail on the Teacher page (reviewer/lineSuggestion.ts):
 // which check read the sentence, what it was asked, and what it said
 export const TRAIL_CHECKS = ["words", "safety", "helper", "big-helper"] as const;
-export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "someoneHurt"] as const;
+export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "someoneHurt"] as const;
 export const TRAIL_SAID = [
   // The word check (our rules)
   "nothing-found",
@@ -202,6 +202,9 @@ export const TRAIL_SAID = [
   // "Sound word?"
   "sound-word",
   "no-sound-word",
+  // "Simile?" and "Hyperbole?"
+  "has-skill",
+  "no-skill",
   // The writing checklist
   "all-good",
   "found-problems",

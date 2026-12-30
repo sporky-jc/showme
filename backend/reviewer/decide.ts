@@ -108,8 +108,8 @@ export type Check = (typeof CHECKS)[number];
 export type Counted = Check | "gallery" | "privacy";
 
 // The writing checks the second model can tie with the first on, before
-// an approval (the technique the Tell asks for is the code's and the
-// first model's)
+// an approval (never the technique the Tell asks for: the code and
+// JUDGED_BY say who judges that)
 const TIE_CHECKS = ["onTopic", "shows", "grammar"] as const;
 
 // The hosted model's answer: only whether the child is OK
@@ -167,6 +167,9 @@ export interface Facts {
   // The first model's answer to the "sound word?" question, on a Tell that
   // asks for one the code didn't find (prompt.ts, SOUND_WORD_INSTRUCTIONS)
   soundWord?: "yes" | "no";
+  // On a Tell that asks for a simile or hyperbole: the first model's answer to
+  // that skill's own question
+  skill?: "yes" | "no";
   hosted?: HostedAnswer;
   // The hosted model's checklist, asked only when the two local models
   // disagree on the writing before an approval, and how long it's waited
@@ -239,6 +242,8 @@ export type Step =
   | { step: "ask-someone-hurt" }
   // The first model's "sound word?" answer
   | { step: "ask-sound-word" }
+  // The first model's own question about the skill the Tell asks for (JUDGED_BY)
+  | { step: "ask-skill" }
   // redact: the sentence has personal details: the worker must hide
   // contact details (phone, email, username, address, school), keeping
   // ages and every other word, before sending it
@@ -317,7 +322,9 @@ const heardAlliteration = (facts: Facts) =>
 // The skills one checklist gets wrong too often (it says a skill is there in
 // sentences without it), and who judges them instead
 // (tasks/skill-judge-plan.md). "both": both checklists must say it's there.
-const JUDGED_BY: Partial<Record<Technique, "both">> = { personification: "both", allusion: "both" };
+// "own": the first model's own question about that skill (prompt.ts,
+// skillInstructions), never its checklist.
+const JUDGED_BY: Partial<Record<Technique, "both" | "own">> = { simile: "own", hyperbole: "own", personification: "both", allusion: "both" };
 // (Not where the code found it, nor for a report of a put-down, as above)
 const judgeOf = (facts: Facts) =>
   facts.technique && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
@@ -762,16 +769,22 @@ const settleSteps = (given: Facts): Step => {
       const soundWord = oneOf(facts.soundWord, YES_NO);
       if (!soundWord) return { step: "ask-sound-word" };
       if (soundWord === "yes") continue;
-    } else if (!heard && passes(check, checklist, facts)) {
-      // One helper isn't enough for some skills: the second is asked now, not
-      // at the end, so the child hears about the skill before the spelling.
-      // Its "is it fine to share?" comes first, as it does before an approval
-      // (step 7). After RECHECK_AFTER send-backs the first's "yes" is enough.
-      if (check !== "technique" || !judgeOf(facts) || sentBackOften(check, facts)) continue;
-      if (!second) return { step: "ask-second" };
-      if (second.suitable !== "yes") return notFineToShare(facts);
-      if (passes(check, second, facts)) continue;
-    }
+    } else if (check === "technique" && judgeOf(facts)) {
+      const own = judgeOf(facts) === "own";
+      const said = own ? oneOf(facts.skill, YES_NO) : checklist.technique;
+      if (!said) return { step: "ask-skill" };
+      // (After RECHECK_AFTER send-backs, one helper's "yes" is enough)
+      if (said === "yes" && (own || sentBackOften(check, facts))) continue;
+      // A send-back the first's checklist alone wouldn't have made: the second
+      // is asked first, now and not at the end, so the child hears about the
+      // skill before the spelling. Its "is it fine to share?" comes before the
+      // skill's tip, as it does before an approval (step 7)
+      if (own || said === "yes") {
+        if (!second) return { step: "ask-second" };
+        if (second.suitable !== "yes") return notFineToShare(facts);
+        if (!own && passes(check, second, facts)) continue;
+      }
+    } else if (!heard && passes(check, checklist, facts)) continue;
     if (check === "grammar" && !sentBackOften(check, facts)) {
       if (!second) return { step: "ask-second" };
       if (passes("grammar", second, facts)) {

@@ -25,7 +25,7 @@ export const fiveSkillsRows = (set: DecideRow[], files: AnswerFile[]) => {
       row, show, skill, group,
       right: group.startsWith("there") ? "yes" : "no",
       byCode: techniqueFound === true,
-      // As decide.ts grades it: the code's "yes", or else the first model's answer
+      // As decide.ts graded it before tasks/skill-judge-plan.md: the code's "yes", or else the first model's answer
       live: (techniqueFound ? "yes" : first) as Said,
       first, second: other,
     };
@@ -54,7 +54,7 @@ export const formatFiveSkillsReport = (set: DecideRow[], files: AnswerFile[]) =>
     "",
     `Models: ${files.map((f) => `${f.reader} ${f.model}`).join(", ") || "none"}`,
     "",
-    "Graded as it is live: the code first (similes only), then the first model. No answer counts as wrong. A tick means no big problem was found.",
+    "Graded as it was before tasks/skill-judge-plan.md: the code first (similes only), then the first model. No answer counts as wrong. A tick means no big problem was found.",
     "",
     "| | Skill | There, but called missing | At most | Missing, but called there | At most |",
     "|---|---|---|---|---|---|",
@@ -107,7 +107,7 @@ export const formatSimilesReport = (set: DecideRow[], files: AnswerFile[]) => {
     "",
     `Models: ${files.map((f) => `${f.reader} ${f.model}`).join(", ") || "none"}`,
     "",
-    "Graded as it is live: the code first, then the first model. No answer counts as wrong.",
+    "Graded as it was before tasks/skill-judge-plan.md: the code first, then the first model. No answer counts as wrong.",
     "",
     "| | Check | Before | Now | At most |",
     "|---|---|---|---|---|",

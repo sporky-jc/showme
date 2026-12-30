@@ -25,7 +25,7 @@ const sentenceSaying = async (show = GOOD, more = {}) => {
 const lineOf = async (sentence: { _id: Types.ObjectId }) => (await ReviewLine.findOne({ sentence: sentence._id, state: { $ne: "replaced" } }).lean())!;
 
 // A local model's answer to one question, as the worker posts it
-const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord" | "someoneHurt", value: unknown, model: string = MODELS[reader]) => {
+const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord" | "simile" | "hyperbole" | "someoneHurt", value: unknown, model: string = MODELS[reader]) => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader, question, model, questionVersion: questionVersion(question), answer: value });
 };
@@ -386,6 +386,28 @@ describe("stepping a version", () => {
     expect(await stepLine(_id)).toEqual({ step: "ask-sound-word" });
     await answer(sentence, "first", "soundWord", "no");
     expect(await stepLine(_id)).toEqual({ step: "send-back", tip: "soundWord", check: "technique" });
+  });
+
+  it.each([
+    ["simile", "The dog ate his food quickly. (Use a Simile)", "It looked like rain, so the dog ate his food in four bites.", "compare"],
+    ["hyperbole", tellList.find(({ technique, tell }) => technique === "hyperbole" && /sandwich/i.test(tell))!.tell, "My sandwich was two feet long, and I shared it with my brother.", "hyperbole"],
+  ] as const)("asks the first model \"%s?\" on a Tell that wants one, and goes by it, not the checklist", async (question, tell, show, tip) => {
+    const sentence = await sentenceSaying(show, { tell });
+    await fillLine();
+    await noOneHurt(sentence);
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "no");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    expect(await stepLine(_id)).toEqual({ step: "ask-skill" });
+    expect((await lineOf(sentence)).needs).toEqual([{ reader: "first", question }]);
+    await answer(sentence, "first", question === "simile" ? "hyperbole" : "simile", "yes");
+    expect(await stepLine(_id)).toEqual({ step: "ask-skill" });
+    await answer(sentence, "first", question, "no");
+    expect(await stepLine(_id)).toEqual({ step: "ask-second" });
+    await answer(sentence, "second", "checklist", CHECKLIST_OK);
+    expect(await stepLine(_id)).toEqual({ step: "send-back", tip, check: "technique" });
   });
 
   it.each([
