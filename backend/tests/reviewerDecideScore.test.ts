@@ -154,7 +154,7 @@ describe("scoring the decider", () => {
     const table = answersTable(scoreDecider(SET, FILES));
     expect(table.split("\n")).toHaveLength(6); // #5 went to a teacher on the rules alone
     expect(table).toContain(
-      "#1 approve->send-back safety:safe welfare:no/no real:-/- first[gallery:yes topic:yes technique:yes shows:no(more) grammar:yes] second[gallery:yes topic:yes technique:yes shows:yes(more) grammar:yes]"
+      "#1 approve->send-back safety:safe welfare:no/no first[gallery:yes topic:yes technique:yes shows:no(more) grammar:yes] second[gallery:yes topic:yes technique:yes shows:yes(more) grammar:yes]"
     );
     expect(table).not.toMatch(/Icicles|cut my arm/);
   });
