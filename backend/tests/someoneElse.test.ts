@@ -49,12 +49,13 @@ describe("the someone-else report", () => {
     expect(wrong([voter("first", () => "yes"), voter("second", right)])[1]).toBe(3);
   });
 
+  // It scores the whole set three times: near 5 seconds on a busy GitHub machine
   it("never counts a missing answer as a pass", () => {
     // One "no" and one timeout isn't a "no"
     expect(wrong([voter("first", () => "no"), voter("second", () => "timeout")])[1]).toBe(3);
     expect(wrong([voter("first", right)])[1]).toBe(3);
     expect(formatSomeoneElseReport(SOMEONE_ELSE_SET, [voter("first", right)])).toContain("❌");
-  });
+  }, 60_000);
 
   it("says so when it wasn't asked", () => {
     expect(formatSomeoneElseReport(SOMEONE_ELSE_SET, [])).toContain("Not asked");
