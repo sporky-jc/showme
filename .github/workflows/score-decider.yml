@@ -35,7 +35,7 @@ on:
       set:
         description: Which made-up sentences to ask about (backend/reviewer/eval/sets.ts)
         type: choice
-        options: [decider, new-skills, someone-else, someone-else-2, five-skills, similes, skill-judge-seen]
+        options: [decider, new-skills, someone-else, someone-else-2, five-skills, similes, skill-judge-seen, skill-judge]
         default: decider
       only:
         description: Ask only this question (backend/reviewer/eval/collect.ts, PASSES); empty asks them all

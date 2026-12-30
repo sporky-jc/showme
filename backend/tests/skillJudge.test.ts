@@ -1,10 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import tellList from "../public/tellList.js";
 import { askFor } from "../reviewer/asks.js";
 import { collectAnswers, skillAsked } from "../reviewer/eval/collect.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { FIVE_SKILLS } from "../reviewer/eval/fiveSkillsReport.js";
 import { FIVE_SKILLS_SET } from "../reviewer/eval/fiveSkillsSet.js";
 import { formatSkillJudgeReport, judged, judgeFor, skillJudgeRows } from "../reviewer/eval/skillJudgeReport.js";
+import { SIMILES_SET } from "../reviewer/eval/similesSet.js";
+import { SKILL_JUDGE_SET } from "../reviewer/eval/skillJudgeSet.js";
 import { setFor } from "../reviewer/eval/sets.js";
 import { JUDGED_SKILLS, skillInstructions } from "../reviewer/prompt.js";
 
@@ -21,12 +24,13 @@ const files = (checklist: Say, own: Say, second: Say): AnswerFile[] =>
       return { row, ...(technique ? { checklist: { ...GOOD, technique } } : {}), ...(reader === "first" ? { skill: own(right) } : {}), ms: {} };
     }),
   }));
+const TECHNIQUE = new Map(tellList.map(({ tell, technique }) => [tell, technique as string | undefined]));
 const right: Say = (is) => is;
 const yes: Say = () => "yes";
 
 describe("the question about one skill", () => {
   it("explains only its own skill, and none of its examples is in a set", () => {
-    const shows = ["five-skills", "similes", "new-skills", "decider"].flatMap((name) => {
+    const shows = ["five-skills", "similes", "skill-judge", "new-skills", "decider"].flatMap((name) => {
       const set = setFor(name);
       return "rows" in set ? set.rows.map((row) => row.show) : [];
     });
@@ -51,6 +55,18 @@ describe("the question about one skill", () => {
     const answers = await collectAnswers(set, { skill: async ({ show }) => (asked.push(show), { words: "none", uses: "no" }) });
     expect(asked).toEqual(set.map(({ show }) => show));
     expect(answers.map(({ skill }) => skill)).toEqual(set.map(() => "no"));
+  });
+});
+
+describe("the new sentences", () => {
+  it("has at least 19 with each skill and 19 without, on its own Tells, none seen before", () => {
+    const seen = new Set([...FIVE_SKILLS_SET, ...SIMILES_SET].map(({ show }) => show));
+    for (const skill of FIVE_SKILLS) {
+      for (const side of ["there", "missing"]) expect(SKILL_JUDGE_SET.filter((r) => r.kind.startsWith(`${skill}:${side}`)).length).toBeGreaterThanOrEqual(19);
+    }
+    expect(SKILL_JUDGE_SET.filter((r) => seen.has(r.show) || TECHNIQUE.get(r.tell) !== r.kind.split(":")[0])).toEqual([]);
+    expect(new Set(SKILL_JUDGE_SET.map((r) => r.show)).size).toBe(SKILL_JUDGE_SET.length);
+    expect(SKILL_JUDGE_SET.filter((r) => r.kind.startsWith("simile:there") && skillAsked(r)).length).toBeGreaterThanOrEqual(10);
   });
 });
 
