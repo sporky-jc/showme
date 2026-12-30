@@ -195,6 +195,9 @@ export interface Facts {
   // today's questions lead to, and how long ago it was first asked
   hurtTries?: Partial<Record<Voter, number>>;
   hurtWaitedMs?: number;
+  // A teacher's note has waited long enough: the first model's checklist
+  // decides the skill, not its judge (JUDGED_BY). Only decide() sets it
+  noSkillJudge?: boolean;
   // How long ago the local readers were found to disagree about a worry
   worryWaitedMs?: number;
 }
@@ -328,7 +331,7 @@ const heardAlliteration = (facts: Facts) =>
 const JUDGED_BY: Partial<Record<Technique, "both" | "own">> = { simile: "own", metaphor: "both", personification: "both" };
 // (Not where the code found it, nor for a report of a put-down, as above)
 const judgeOf = (facts: Facts) =>
-  facts.technique && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
+  facts.technique && !facts.noSkillJudge && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
 
 // A model's tip for a sentence that doesn't show. "Compare" is for a Tell
 // that asks for a simile; on any other Tell, a sentence that only tells
@@ -480,7 +483,13 @@ export const decide = (given: Facts): Step => {
   if (hurtNeeds(given).length > 0) {
     // A teacher is told anyway: never kept from them longer than an hour.
     // (Not for a "have a look" note: Scribbles would still decide that one)
-    if (told(today) && (given.hurtWaitedMs ?? 0) >= WORRY_WAIT_MS) return today;
+    // Where a skill's judge is still waiting for a helper, a send-back with a
+    // note goes by the first model's checklist, as before it had a judge
+    if ((given.hurtWaitedMs ?? 0) >= WORRY_WAIT_MS) {
+      if (told(today)) return today;
+      const now = decideWriter({ ...given, noSkillJudge: true });
+      if (now.step === "send-back" && told(now)) return now;
+    }
     return { step: "ask-someone-hurt" };
   }
   const unchecked = VOTERS.some((voter) => given.someoneHurt?.[voter] !== "no");

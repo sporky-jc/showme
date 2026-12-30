@@ -1282,6 +1282,26 @@ describe("the last check: is someone else hurt?", () => {
     expect(decide(allIn({ ...hurt(), hurtWaitedMs: 100 * WORRY_WAIT_MS }))).toEqual({ step: "ask-someone-hurt" });
   });
 
+  it("keeps that hour too where the skill has a judge of its own, with the second helper away", () => {
+    const calm = { welfare: { first: "yes", second: "yes" }, realRisk: { first: "not-real", second: "not-real" }, second: undefined } as const;
+    for (const technique of ["simile", "metaphor", "personification", "hyperbole"] as const) {
+      for (const checklist of [saying({ technique: "no" }), saying({ shows: "no" })]) {
+        const waiting = allIn({ ...calm, technique, techniqueFound: false, checklist, ...hurt("no") });
+        expect(decide({ ...waiting, hurtWaitedMs: WORRY_WAIT_MS - 1 })).toEqual({ step: "ask-someone-hurt" });
+        expect(decide({ ...waiting, hurtWaitedMs: WORRY_WAIT_MS })).toMatchObject({ step: "send-back", teacher: "review" });
+        expect(decide({ ...waiting, ...hurt("yes"), hurtWaitedMs: WORRY_WAIT_MS })).toEqual(WORRY);
+      }
+      // With no note owed, it still waits: nothing goes by unread
+      const plain = allIn({ technique, techniqueFound: false, checklist: saying({ technique: "no" }), second: undefined, ...hurt("no") });
+      expect(decide({ ...plain, hurtWaitedMs: 100 * WORRY_WAIT_MS })).toEqual({ step: "ask-someone-hurt" });
+    }
+    // Only a send-back: an approval still waits for the simile question, and a
+    // card about the writing for the judge's own tip
+    const approval = allIn({ ...calm, second: GOOD, technique: "simile", techniqueFound: false, ...hurt("no"), hurtWaitedMs: WORRY_WAIT_MS });
+    const card = allIn({ second: saying({ technique: "no", shows: "no" }), decidable: true, hostedFailed: true, technique: "metaphor", techniqueFound: false, ...hurt("no"), hurtWaitedMs: WORRY_WAIT_MS });
+    for (const facts of [approval, card]) expect(decide(facts)).toEqual({ step: "ask-someone-hurt" });
+  });
+
   it("lets both helpers' worry finish first, when the second still has to say if it's only unkind", () => {
     const both = allIn({ welfare: MEAN, namesAPerson: true, checklist: saying({ suitable: "unkind" }), second: undefined });
     expect(decide(both)).toEqual({ step: "ask-second" });

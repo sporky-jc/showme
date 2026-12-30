@@ -118,6 +118,30 @@ limit 3), and both checklists fail here.
 
 Our own check too, run again on the final code, old decider against new: 1 million made-up cases with every answer in, and 2 million with answers missing (the first check had none missing, so it couldn't see round 2's finding). All changes are on the three skills, or "is someone else hurt?" asked sooner. None lost or delayed a worry, a put-down report or a kind-words tip.
 
+## After the merge: an FYI could wait too long (Dec 30)
+
+Found by the audit of the hyperbole plan. A teacher's FYI waits an hour at most for "is someone
+else hurt?". With pull request 661, where both helpers worried and then both said "not real", on a
+simile, metaphor or personification Tell, and the second helper was away, there was no limit: the
+skill's judge was still waiting, so the code didn't see that an FYI was owed. No worry was
+affected: those go to the teacher first.
+
+**The fix** (`decide.ts`): after that hour, a send-back that owes an FYI goes by the first helper's
+checklist, as it did before 661. An approval, a card about the writing, and a sentence with no FYI
+owed still wait.
+
+Checked with tests that failed first, and half a million random cases aimed at this spot: 17,802
+send-backs held up their FYI before the fix, 0 after, and nothing else changed. In 4 million cases
+of every kind, 1 changed, and it was this one.
+
+**Kept, small:** an FYI can still wait for one more answer when only the skill's own question or the
+second checklist is missing. The helper that owes it is working, so it comes at its next turn.
+**Older:** the second helper away, and the first's checklist finding no problem: the FYI waits until
+that helper is back, on every Tell. It was so before 661.
+
+Audit C on this fix: 0 important, 2 nits (both fixed: the first version also changed two rare
+cases with no FYI held up), 1 older (above).
+
 ## Undo
 
 Take the pull request back out. If a new question is used, do it when no sentence waits for the new question (as for sound words,
