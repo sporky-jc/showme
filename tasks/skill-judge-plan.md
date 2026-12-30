@@ -126,14 +126,21 @@ simile, metaphor or personification Tell, and the second helper was away, there 
 skill's judge was still waiting, so the code didn't see that an FYI was owed. No worry was
 affected: those go to the teacher first.
 
-**The fix** (`decide.ts`): after that hour, the first helper's checklist decides the skill, as it did
-before 661, and the FYI goes out. A sentence with no note owed still waits.
+**The fix** (`decide.ts`): after that hour, a send-back that owes an FYI goes by the first helper's
+checklist, as it did before 661. An approval, a card about the writing, and a sentence with no FYI
+owed still wait.
 
-Checked with a test that failed first, and 2 million random cases that now vary that wait (the
-first checks never did): 17 held-up FYIs before the fix, 0 after; nothing else changes.
+Checked with tests that failed first, and half a million random cases aimed at this spot: 17,802
+send-backs held up their FYI before the fix, 0 after, and nothing else changed. In 4 million cases
+of every kind, 1 changed, and it was this one.
 
-**Kept, small:** when that question is answered and only the skill's own question is left, an FYI
-still waits for it (30 in 2 million). The first helper answers it at its next turn, as for sound words.
+**Kept, small:** an FYI can still wait for one more answer when only the skill's own question or the
+second checklist is missing. The helper that owes it is working, so it comes at its next turn.
+**Older:** the second helper away, and the first's checklist finding no problem: the FYI waits until
+that helper is back, on every Tell. It was so before 661.
+
+Audit C on this fix: 0 important, 2 nits (both fixed: the first version also changed two rare
+cases with no FYI held up), 1 older (above).
 
 ## Undo
 

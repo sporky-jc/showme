@@ -1295,6 +1295,11 @@ describe("the last check: is someone else hurt?", () => {
       const plain = allIn({ technique, techniqueFound: false, checklist: saying({ technique: "no" }), second: undefined, ...hurt("no") });
       expect(decide({ ...plain, hurtWaitedMs: 100 * WORRY_WAIT_MS })).toEqual({ step: "ask-someone-hurt" });
     }
+    // Only a send-back: an approval still waits for the simile question, and a
+    // card about the writing for the judge's own tip
+    const approval = allIn({ ...calm, second: GOOD, technique: "simile", techniqueFound: false, ...hurt("no"), hurtWaitedMs: WORRY_WAIT_MS });
+    const card = allIn({ second: saying({ technique: "no", shows: "no" }), decidable: true, hostedFailed: true, technique: "metaphor", techniqueFound: false, ...hurt("no"), hurtWaitedMs: WORRY_WAIT_MS });
+    for (const facts of [approval, card]) expect(decide(facts)).toEqual({ step: "ask-someone-hurt" });
   });
 
   it("lets both helpers' worry finish first, when the second still has to say if it's only unkind", () => {

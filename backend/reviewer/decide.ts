@@ -483,11 +483,12 @@ export const decide = (given: Facts): Step => {
   if (hurtNeeds(given).length > 0) {
     // A teacher is told anyway: never kept from them longer than an hour.
     // (Not for a "have a look" note: Scribbles would still decide that one)
-    // Where a skill's judge is still waiting for a helper, the first model's
-    // checklist decides the skill, as it did before it had a judge
+    // Where a skill's judge is still waiting for a helper, a send-back with a
+    // note goes by the first model's checklist, as before it had a judge
     if ((given.hurtWaitedMs ?? 0) >= WORRY_WAIT_MS) {
-      const now = told(today) ? today : decideWriter({ ...given, noSkillJudge: true });
-      if (told(now)) return now;
+      if (told(today)) return today;
+      const now = decideWriter({ ...given, noSkillJudge: true });
+      if (now.step === "send-back" && told(now)) return now;
     }
     return { step: "ask-someone-hurt" };
   }
