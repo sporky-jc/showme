@@ -71,6 +71,14 @@ still never approved, and it gets its kind-words tip once it has a simile. That'
 skill works today. After three send-backs for unkindness, that round also leaves no "review" note.
 It isn't a worry: a sentence that may tell of harm goes the same way as before.
 
+## On staging, after the merge (Dec 30)
+
+The line test's `skills` set: 4 of 5 right. A guess ("It looked like we could...") went back, two
+real similes were approved, and "Ava looked like mud." got the kind-words tip first. **One
+look-alike passed:** "ran exactly like our coach showed her": the first helper's own question and
+the second's checklist both took it for a simile. On the new sentences 2 of 30 got through, so a
+few will. The rule isn't changed to fit this one sentence.
+
 ## Results: the code alone
 
 | Fresh sentences | Look-alikes it was fooled by, before | Now |
