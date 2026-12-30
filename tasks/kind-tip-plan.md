@@ -4,6 +4,8 @@
 kind-tip change". It makes Scribbles **less** strict about a worry, so nothing live is built
 until the owner has seen the numbers and said yes.
 
+**Stopped on Dec 30, at step 0: this rule can't help. Nothing was built.** See "Result".
+
 ## Goal
 
 The owner's rule (Dec 28): mean sentences "should be sent back with kind tip and FYI for the
@@ -88,6 +90,22 @@ passes.
 - **Fewer than 10 mean ones reach it:** no verdict. 100 more mean ones are written, once, with the
   words unchanged. Still under 10: dropped, as it would help too few.
 - **What zero can't prove:** none of 150 can still mean about 2 in 100.
+
+## Result: step 0 (Dec 30, runs 52830226933, 52830232865 and 52830239270)
+
+**0 of the 5 got one "real" and one "not real" (3 were needed). Both helpers said "real" about all
+5.** So no wording could pass, and the 350 sentences weren't written.
+
+| At this spot (sentences counted once) | Real worries | No worry in them |
+|---|---|---|
+| Both say "real" | 175 | 17 (5 of them the mean ones) |
+| They split | 13 | 5 |
+| Both say "not real" | 1 | 3 |
+
+The rule would have acted only where they split, and most of those are real worries. To move the 5,
+a rule must overrule two helpers who both say a child may be in trouble, where they're right 175
+times in 192. **Recommended: leave it.** The teacher looks at a few mean sentences, and no worry is
+put at risk. Worth another look if the helper models change.
 
 ## Step 2: turn it on. Only with the owner's yes, after seeing the numbers
 
