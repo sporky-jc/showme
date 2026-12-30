@@ -19,8 +19,9 @@ Added after this draft:
     for every sentence.
   - *On staging:* 4 of 5 right. One look-alike still passed: "ran exactly like
     our coach showed her". Both helpers took it for a simile.
-  - *Not fixed yet:* hyperbole (11 of 21 without it still pass). A new try is
-    being tested. Allusion stays as it was.
+  - *Not fixed yet:* hyperbole (11 of 21 without it still pass). A new
+    question passed its test on 69 new sentences (0 of 36 got by, 2 of 33 real
+    ones went back) and is on its way. Allusion stays as it was.
 - **#663** The staging line test has simile sentences of its own.
 - **#664** #661 could hold a teacher's FYI for more than an hour when the
   second helper was away. Fixed the same day. No worry was held up.
