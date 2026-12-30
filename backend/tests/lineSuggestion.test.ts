@@ -65,6 +65,20 @@ describe("a line record as a card's suggestion", () => {
     }
   });
 
+  it("doesn't show the second helper's word on hyperbole either: it doesn't count", () => {
+    const answers = [
+      ...LOCAL.filter((a) => a.question !== "checklist"),
+      answer("first", "checklist", "gemma4:e4b@dc35e8d9c606", OK),
+      answer("second", "checklist", "qwen3.5:9b@56671c2ab938", { ...OK, technique: "no" }),
+    ];
+    const seconds = (question: string) =>
+      lineSuggestion(decided({ step: "send-back", tip: "hyperbole", check: "technique" }, [...answers, answer("first", question, "gemma4:e4b@dc35e8d9c606", "no")]), PASS)
+        .trail.filter((s) => s.question === "checklist" && s.model?.startsWith("qwen")).map((s) => [s.said, s.why]);
+    expect(seconds("hyperbole")).toEqual([["all-good", false]]);
+    // For a simile it does
+    expect(seconds("simile")).toEqual([["found-problems", true]]);
+  });
+
   it("shows \"is someone else hurt?\" as a worry, and why it's here", () => {
     const hurt = (value: string) => [...LOCAL, answer("first", "someoneHurt", "gemma4:e4b@dc35e8d9c606", value)];
     const said = (step: Record<string, string | boolean>, answers: LineRecord["answers"]) =>
