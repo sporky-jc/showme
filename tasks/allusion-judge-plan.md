@@ -116,6 +116,7 @@ really went back, it would pass about 1 time in 5. The results will say so.
 |---|---|---|---|
 | First wording, the seen 104 | 1 of 52 | 1 of 52 | |
 | First wording, the 103 new ones, once | **6 of 57** | **6 of 46** | 0 of 24 |
+| Second wording, all 207 seen | 6 of 109 | **13 of 98** | 0 of 24 |
 
 **It missed on the new ones, both ways, so the first wording isn't used.** The limits stay where
 they were. Its 12 mistakes are of two sorts, and none is a name the child made up or a newer story:
@@ -132,6 +133,14 @@ labelers counted them.
 It's tried on every sentence seen so far, now 207: the 103 aren't new anymore. If it passes, it's
 scored once on a **fresh** new set, made the same way by a writer and labelers who get the same
 table, with the same bars. If it misses either, allusion stays as it is.
+
+**It missed too, so we stop: allusion stays as it is, and nothing live changed.** Told to look for
+clues, the helper found them everywhere: any detective became Sherlock Holmes, a cousin who wants
+to stay six became Peter Pan, and an uncle like a sleepy bear became Winnie the Pooh. It still
+called pirates and elves "famous", and it still missed the same quiet hints (*Shrek*, *Charlotte's
+Web*). Pushing it to find more makes it invent more, so another wording isn't the way.
+
+The question's code was taken back out. The 103 sentences stay, as the `allusion` set.
 
 ## Steps
 

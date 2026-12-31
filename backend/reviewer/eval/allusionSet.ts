@@ -1,4 +1,5 @@
-// New made-up sentences for allusion's own question
+// New made-up sentences for allusion, made to try a question of its own that
+// missed, so none asks it now
 // (tasks/allusion-judge-plan.md). None was written by a real student.
 //
 // Written by a fresh agent that saw only the Tells and what counts, and
