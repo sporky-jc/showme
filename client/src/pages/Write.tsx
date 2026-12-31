@@ -301,13 +301,17 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const number = editing ? userSentences.indexOf(editing) + 1 : undefined;
   // Its Tell in the list: the one the edited sentence's title names, or the
   // next one
-  const tellEntry = editing ? tellById(tellSentences, editing.title) : (heldTell ?? nextTell(userSentences, tellSentences, user.startSet));
+  // (The held one as the list has it now: the fresh list may come after, and
+  // a Tell saved in this browser earlier can lack its stories to pick from)
+  const held = heldTell && (tellById(tellSentences, heldTell.id) ?? heldTell);
+  const tellEntry = editing ? tellById(tellSentences, editing.title) : (held ?? nextTell(userSentences, tellSentences, user.startSet));
   if (!id && tellEntry && !heldTell) setHeldTell(tellEntry);
   // The Tell's words as stored with the sentence (or the list's, for a new
   // one), and as shown: without the "(Use a Simile)" ask, which the badge says
   const storedTell = editing ? editing.tell : tellEntry?.tell;
   const tell = storedTell === undefined ? undefined : withoutAsk(storedTell);
   const ask = askOf(tellEntry?.technique);
+  const picks = tellEntry?.picks ?? [];
   // Its refresher ("What's a simile?", see RefresherButton). It opens by
   // itself the first time the student writes for a Tell that asks for a
   // technique they haven't seen: on Day 1, the senses. Not while editing,
@@ -529,7 +533,21 @@ function WriteSentence({ id }: { id: string | undefined }) {
             </div>
             {ask && (
               <div className="paper-write__asks">
-                <p className="paper-status paper-status--turn paper-write__ask">{ask}</p>
+                <p id="show-ask" className="paper-status paper-status--turn paper-write__ask">{ask}</p>
+              </div>
+            )}
+            {/* An allusion Tell's stories and heroes to use one of. Words to
+                read, not buttons: writing one in is the exercise */}
+            {picks.length > 0 && (
+              <div className="paper-write__picks">
+                <p id="show-choose">Choose one name. Write it in your sentence:</p>
+                <ul role="list">
+                  {picks.map(({ name, why }, i) => (
+                    <li key={name}>
+                      <strong id={`show-pick-${i}`}>{name}:</strong> {why}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -588,7 +606,12 @@ function WriteSentence({ id }: { id: string | undefined }) {
               rows={4}
               value={text}
               placeholder="Don't just tell me, instead SHOW ME!"
-              aria-describedby={openedOnLeftWords ? "show-left show-count" : "show-count"}
+              aria-describedby={[
+                openedOnLeftWords && "show-left",
+                ask && "show-ask",
+                ...(picks.length > 0 ? ["show-choose", ...picks.map((_, i) => `show-pick-${i}`)] : []),
+                "show-count",
+              ].filter(Boolean).join(" ")}
               maxLength={MAX_LENGTH}
               data-after-sign-in={(backIn && text.trim() === "") || undefined}
               onChange={(event) => {

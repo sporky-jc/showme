@@ -277,7 +277,7 @@ export const REFRESHERS: Record<Technique, Refresher> = {
     ask: "What’s an allusion?",
     meaning:
       "An allusion (say it: uh-LOO-zhun) points to a story, movie or hero your reader already knows, so they get the picture fast.",
-    clue: "Look for a name from a story everyone knows.",
+    clue: "Look for a name from a story everyone knows. Each allusion Tell gives you four to choose from.",
     tell: "My little brother never tells the truth.",
     before: "My little brother ",
     phrase: "is a real Pinocchio",

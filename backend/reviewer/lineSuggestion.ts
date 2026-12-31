@@ -49,7 +49,7 @@ export interface LineRecord {
 
 const CHECK_OF_READER: Record<string, TrailStep["check"]> = { safety: "safety", first: "helper", second: "helper", hosted: "big-helper" };
 const READER_ORDER = ["safety", "first", "second", "hosted"];
-const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "someoneHurt"];
+const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "allusion", "someoneHurt"];
 
 // "gemma4:e4b@dc35e8d9c606" → name and short version; a name that starts
 // with "@" (the hosted model's) has no version
@@ -90,6 +90,7 @@ const saidOf = (question: string, value: unknown, without?: string): Pick<TrailS
       return value === "yes" ? { said: "sound-word" } : value === "no" ? { said: "no-sound-word" } : undefined;
     case "simile":
     case "hyperbole":
+    case "allusion":
       return value === "yes" ? { said: "has-skill" } : value === "no" ? { said: "no-skill" } : undefined;
     case "checklist": {
       const found = checklistFound(value)?.filter((problem) => problem !== without);
@@ -124,10 +125,11 @@ export const notInLineYet = (rules: RuleOutcome): LineSuggestion | null =>
 
 export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidden = 0): LineSuggestion => {
   // The word check first. (It also hears whether a sentence has the
-  // alliteration its Tell asks for: "by" says it sent this one back)
+  // alliteration, or one of the picks, its Tell asks for: "by" says it sent
+  // this one back)
   const byWords = line.state === "decided" && line.decided?.by === "words";
   const words: TrailStep = byWords
-    ? { check: "words", question: "rules", said: rules.outcome === "hold" ? "held" : "sent-back", found: [...(rules.outcome === "pass" ? [] : rules.reasons), "technique"], why: false }
+    ? { check: "words", question: "rules", said: rules.outcome === "hold" ? "held" : "sent-back", found: [...(rules.outcome === "pass" ? [] : rules.reasons), line.decided?.tip === "allusion" ? "pick" : "technique"], why: false }
     : rules.outcome === "pass"
       ? { check: "words", question: "rules", said: "nothing-found", why: false }
       : { check: "words", question: "rules", said: rules.outcome === "hold" ? "held" : "sent-back", found: rules.reasons, why: false };
@@ -138,10 +140,11 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   const asked = [...latest.values()].sort(
     (a, b) => READER_ORDER.indexOf(a.reader) - READER_ORDER.indexOf(b.reader) || QUESTION_ORDER.indexOf(a.question) - QUESTION_ORDER.indexOf(b.question)
   );
-  // With the "sound word?" (or "simile?", "hyperbole?") question answered, the first model's checklist
+  // With the "sound word?" (or "simile?", "hyperbole?", "allusion?") question
+  // answered, the first model's checklist
   // doesn't decide the technique (decide.ts), nor when the word check did:
   // its word on it isn't shown
-  const ownQuestion = byWords || ["soundWord", "simile", "hyperbole"].some((question) => latest.has(`first ${question}`));
+  const ownQuestion = byWords || ["soundWord", "simile", "hyperbole", "allusion"].some((question) => latest.has(`first ${question}`));
   // Nor is any helper's word on it, once the sentence is settled another way:
   // on an approval or a writing tie the technique passed (the code found it,
   // or another answer counted), and a send-back for something else isn't for
@@ -168,9 +171,9 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
 
   const teacher = decided.teacher === "worry" || decided.teacher === "review" || decided.teacher === "look" ? decided.teacher : undefined;
   const tip = (decided.tip ?? null) as TipId | null;
-  // On hyperbole, the first model's own answer is the reason, never a
+  // On hyperbole and allusion, the first model's own answer is the reason, never a
   // checklist (decide.ts, JUDGED_BY)
-  const ownAlone = decided.check === "technique" && latest.has("first hyperbole");
+  const ownAlone = decided.check === "technique" && (latest.has("first hyperbole") || latest.has("first allusion"));
   const foundFor = (step: TrailStep) =>
     (!ownAlone && step.found?.includes(FOUND_FOR_CHECK[decided.check!]) === true) || (decided.check === "technique" && (step.said === "no-sound-word" || step.said === "no-skill"));
   const mark = (pick: (step: TrailStep) => boolean) => trail.forEach((step) => (step.why = pick(step)));

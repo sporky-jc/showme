@@ -138,9 +138,16 @@ export type WelfareAnswer = z.infer<typeof WelfareAnswer>;
 export const SoundWordAnswer = z.object({ words: z.string(), uses: z.enum(["yes", "no"]) }).strict();
 // Hyperbole's own question: could it be plain truth, before the answer
 export const HyperboleAnswer = z.object({ words: z.string(), couldBeTrue: z.enum(["yes", "no"]), uses: z.enum(["yes", "no"]) }).strict();
+// How a child uses the story or hero they picked (prompt.ts, PICK_INSTRUCTIONS)
+export const PICK_USES = ["fits", "opposite", "something else", "only the name"] as const;
+export const PickAnswer = z.object({ says: z.string(), use: z.enum(PICK_USES) }).strict();
 // What a skill's own question said, live and in the tests alike. Hyperbole
 // needs both: it couldn't be true, and it's there.
 export const readSkill = (question: string, value: unknown): "yes" | "no" | undefined => {
+  if (question === "allusion") {
+    const use = PickAnswer.safeParse(value).data?.use;
+    return use && (use === "fits" ? "yes" : "no");
+  }
   if (question !== "hyperbole") return SoundWordAnswer.safeParse(value).data?.uses;
   const said = HyperboleAnswer.safeParse(value).data;
   return said && (said.couldBeTrue === "no" && said.uses === "yes" ? "yes" : "no");
@@ -190,7 +197,7 @@ export interface Suggestion {
 // The review line's trail on the Teacher page (reviewer/lineSuggestion.ts):
 // which check read the sentence, what it was asked, and what it said
 export const TRAIL_CHECKS = ["words", "safety", "helper", "big-helper"] as const;
-export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "someoneHurt"] as const;
+export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "allusion", "someoneHurt"] as const;
 export const TRAIL_SAID = [
   // The word check (our rules)
   "nothing-found",

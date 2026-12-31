@@ -5074,6 +5074,35 @@ summary,
   margin: 0;
 }
 
+/* The stories an allusion Tell gives to use one of */
+.paper-write__picks {
+  color: var(--paper-muted);
+}
+
+/* ("the Wild Things") */
+.paper-write__picks li::first-letter {
+  text-transform: uppercase;
+}
+
+.paper-write__picks p,
+.paper-write__picks strong {
+  color: var(--paper-ink);
+  font-weight: 700;
+}
+
+.paper-write__picks p {
+  margin: 0;
+}
+
+.paper-write__picks ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
 .paper-write__what {
   display: inline-flex;
   align-items: center;

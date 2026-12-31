@@ -12,6 +12,10 @@
 // speech its words name, like "(Use a Simile)". The website shows that ask as
 // a badge with its refresher, and the reviewer still reads it in the words.
 //
+// `picks`, on every Tell that asks for an allusion: the four stories or heroes
+// to use one of, so what counts is ours to choose (tasks/allusion-picks-plan.md).
+// These may change; other ways to write one are in reviewer/picks.ts.
+//
 // `level` is the set it is in. The three sets come one after the other, and a
 // student can start at any of them (Profile.startSet).
 import type { TellSentence, TellSet } from "../contract/api.js";
@@ -1126,6 +1130,12 @@ const tellList: TellSentence[] = [
     title: "Day 35",
     tell: "My mom is weak in the knee whenever she sees a mouse. (Use an Allusion)",
     image: "/sentenceimages/day 35 - mom is afraid of mouse.jpg",
+    picks: [
+      { name: "Superman", why: "kryptonite makes him weak" },
+      { name: "Achilles", why: "only his heel could be hurt" },
+      { name: "Scooby-Doo", why: "he shakes and hides when he’s scared" },
+      { name: "the Cowardly Lion", why: "he is big but scared" },
+    ],
   },
   {
     key: 125,
@@ -1153,6 +1163,12 @@ const tellList: TellSentence[] = [
     title: "Tell 127",
     tell: "My sister talks to every animal she meets. (Use an Allusion)",
     image: "/sentenceimages/t-animal-friend.jpg",
+    picks: [
+      { name: "Dr. Dolittle", why: "he can talk with animals" },
+      { name: "Mowgli", why: "he grew up with wolves" },
+      { name: "Tarzan", why: "the jungle animals are his family" },
+      { name: "the Wild Robot", why: "she learned the animals’ languages" },
+    ],
   },
   {
     key: 128,
@@ -1189,6 +1205,12 @@ const tellList: TellSentence[] = [
     title: "Tell 131",
     tell: "The trip home took much longer than we planned. (Use an Allusion)",
     image: "/sentenceimages/t-long-way-home.jpg",
+    picks: [
+      { name: "Odysseus", why: "he took ten years to get home" },
+      { name: "Dorothy", why: "she had to cross Oz to get home" },
+      { name: "Moana", why: "she crossed a whole ocean" },
+      { name: "Nemo", why: "his way home was a very long swim" },
+    ],
   },
   {
     key: 14,
@@ -1216,6 +1238,12 @@ const tellList: TellSentence[] = [
     title: "Tell 133",
     tell: "She made friends with a scary-looking monster. (Use an Allusion)",
     image: "/sentenceimages/t-monster-friend.jpg",
+    picks: [
+      { name: "Beauty and the Beast", why: "she saw he was kind inside" },
+      { name: "Shrek", why: "he is a grumpy ogre with a good heart" },
+      { name: "Toothless", why: "he is a scary dragon who became a best friend" },
+      { name: "the Wild Things", why: "they roared, and then they played" },
+    ],
   },
   {
     key: 134,
@@ -1243,6 +1271,12 @@ const tellList: TellSentence[] = [
     title: "Tell 136",
     tell: "She found a hidden door behind the bookcase. (Use an Allusion)",
     image: "/sentenceimages/t-secret-door.jpg",
+    picks: [
+      { name: "Narnia", why: "a wardrobe led to it" },
+      { name: "Wonderland", why: "Alice fell in through a rabbit hole" },
+      { name: "Hogwarts", why: "it is full of secret rooms" },
+      { name: "the Batcave", why: "it is Batman’s secret place" },
+    ],
   },
   {
     key: 137,
@@ -1270,6 +1304,12 @@ const tellList: TellSentence[] = [
     title: "Tell 139",
     tell: "She had to clean up after the whole party by herself. (Use an Allusion)",
     image: "/sentenceimages/t-party-cleanup.jpg",
+    picks: [
+      { name: "Cinderella", why: "she did all the cleaning alone" },
+      { name: "WALL-E", why: "he cleaned up a whole planet by himself" },
+      { name: "SpongeBob", why: "he mops the restaurant floor" },
+      { name: "Rapunzel", why: "she did her chores alone in a tower" },
+    ],
   },
   {
     key: 140,
@@ -1306,6 +1346,12 @@ const tellList: TellSentence[] = [
     title: "Tell 143",
     tell: "My little sister thinks she is a superhero. (Use an Allusion)",
     image: "/sentenceimages/t-small-player.jpg",
+    picks: [
+      { name: "Wonder Woman", why: "she is strong and brave" },
+      { name: "Superman", why: "he can fly in his cape" },
+      { name: "Spider-Man", why: "he climbs walls and swings on webs" },
+      { name: "Batman", why: "he wears a mask and saves the city" },
+    ],
   },
   {
     key: 144,
@@ -1333,6 +1379,12 @@ const tellList: TellSentence[] = [
     title: "Tell 146",
     tell: "My little cousin never wants to grow up. (Use an Allusion)",
     image: "/sentenceimages/t-never-grow-up.jpg",
+    picks: [
+      { name: "Peter Pan", why: "he stays a boy forever" },
+      { name: "Bluey", why: "she is always a kid who plays" },
+      { name: "Baby Yoda", why: "he is 50 and still a baby" },
+      { name: "Winnie the Pooh", why: "he plays in the woods all day" },
+    ],
   },
   {
     key: 147,
@@ -1360,6 +1412,12 @@ const tellList: TellSentence[] = [
     title: "Tell 149",
     tell: "My uncle is grumpy about the holidays. (Use an Allusion)",
     image: "/sentenceimages/t-grumpy-uncle.jpg",
+    picks: [
+      { name: "Scrooge", why: "he says “Bah, humbug!”" },
+      { name: "the Grinch", why: "he tried to stop Christmas" },
+      { name: "Squidward", why: "he grumbles at all the fun" },
+      { name: "Oscar the Grouch", why: "he likes being grumpy" },
+    ],
   },
   {
     key: 150,

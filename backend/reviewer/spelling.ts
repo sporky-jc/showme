@@ -112,6 +112,10 @@ export const STORY_WORDS = new Set([
   "minecraft", "fortnite", "hercules", "achilles", "rapunzel", "cinderella", "pinocchio",
   "superman", "batman", "spiderman", "wakanda", "asgard", "mjolnir", "hulk", "elsa", "moana",
   "simba", "hakuna", "matata", "oompa", "loompa", "loompas", "wonka", "hobbit", "hobbits",
+  // The picks on allusion Tells (public/tellList.ts)
+  "scooby", "dolittle", "mowgli", "roz", "odysseus", "nemo", "shrek", "batcave", "spongebob",
+  "neverland", "bluey", "grogu", "yoda", "squidward", "tarzan", "pooh", "grinch",
+  "scrooge", "narnia", "moana",
 ]);
 
 // Without its accents: the dictionaries have "cafe", "naive" and "pinata",
@@ -160,7 +164,9 @@ const isNameWithCapital = (word: string) => /^\p{Lu}/u.test(word) && NAMES.has(w
 // way (one character, or a letter and its accent): a word is never split
 // at an accent.
 export const misspelledWords = (given: string): string[] => {
-  const text = given.normalize("NFC");
+  // (In these names every word is right in small letters; alone, "doo" is a
+  // slip for "do", and "oscar" may be a friend)
+  const text = given.normalize("NFC").replace(/\b(?:scooby[\s-]+doo|oscar the grouch|winnie the pooh)\b/gi, (name) => "pooh".padEnd(name.length));
   // Where the echoing sound pairs are, so their halves aren't checked
   const inPairs = new Set<number>();
   for (const pair of text.matchAll(/(?<![\p{L}'’-])\p{L}+-\p{L}+(?![\p{L}'’-])/gu)) {

@@ -5,6 +5,7 @@ import { readSkill } from "../reviewer/contract.js";
 import { collectAnswers, skillAsked } from "../reviewer/eval/collect.js";
 import type { AnswerFile } from "../reviewer/eval/decideScore.js";
 import { FIVE_SKILLS } from "../reviewer/eval/fiveSkillsReport.js";
+import { ALLUSION_SET } from "../reviewer/eval/allusionSet.js";
 import { FIVE_SKILLS_SET } from "../reviewer/eval/fiveSkillsSet.js";
 import { formatSkillJudgeReport, judged, judgeFor, skillJudgeRows } from "../reviewer/eval/skillJudgeReport.js";
 import { HYPERBOLE_SET } from "../reviewer/eval/hyperboleSet.js";
@@ -38,7 +39,8 @@ describe("the question about one skill", () => {
       return "rows" in set ? set.rows.map((row) => row.show) : [];
     });
     expect(JUDGED_SKILLS.filter((skill) => !FIVE_SKILLS.includes(skill))).toEqual([]);
-    for (const skill of JUDGED_SKILLS) {
+    // (Allusion's asks about a picked story: tests/picks.test.ts)
+    for (const skill of JUDGED_SKILLS.filter((judged) => judged !== "allusion")) {
       const examples = [...skillInstructions(skill).matchAll(/^- "(.*)"$/gm)].map((match) => match[1]);
       expect(examples.length).toBeGreaterThanOrEqual(6);
       expect(examples.filter((example) => shows.includes(example))).toEqual([]);
@@ -111,6 +113,18 @@ describe("hyperbole's own question (tasks/hyperbole-judge-plan.md)", () => {
     expect(HYPERBOLE_SET.filter((r) => seen.has(r.show) || TECHNIQUE.get(r.tell) !== "hyperbole")).toEqual([]);
     expect(new Set(HYPERBOLE_SET.map((r) => r.show)).size).toBe(HYPERBOLE_SET.length);
     expect(setFor("hyperbole-seen")).toMatchObject({ rows: expect.arrayContaining([expect.objectContaining({ kind: "hyperbole:there" })]) });
+  });
+});
+
+describe("the new allusion sentences (tasks/allusion-judge-plan.md)", () => {
+  it("are at least 32 each way, 20 of them from now, none seen before", () => {
+    const seen = new Set([...FIVE_SKILLS_SET, ...SKILL_JUDGE_SET].map(({ show }) => show));
+    const of = (group: string) => ALLUSION_SET.filter((r) => r.kind.startsWith(`allusion:${group}`)).length;
+    expect(Math.min(of("there"), of("missing"))).toBeGreaterThanOrEqual(32);
+    expect(of("there-now")).toBeGreaterThanOrEqual(20);
+    expect(ALLUSION_SET.filter((r) => seen.has(r.show) || TECHNIQUE.get(r.tell) !== "allusion")).toEqual([]);
+    expect(new Set(ALLUSION_SET.map((r) => r.show)).size).toBe(ALLUSION_SET.length);
+    expect(setFor("allusion")).toMatchObject({ rows: ALLUSION_SET });
   });
 });
 

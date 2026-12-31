@@ -1,3 +1,4 @@
+import { pickFact, pickTip } from "../reviewer/picks.js";
 import { checkRules, hasNameDetails } from "../reviewer/rules.js";
 
 // Well-known characters whose full name the rules stop as a real person's,
@@ -21,6 +22,7 @@ export const STORY_NAMES: Record<string, string> = {
   "Homer Simpson": "Homer",
   "Albert Einstein": "Einstein",
   "Harry Houdini": "Houdini",
+  "Sponge Bob": "SpongeBob",
 };
 
 const SHORT = new Map(Object.entries(STORY_NAMES).map(([full, short]) => [full.toLowerCase(), short]));
@@ -38,5 +40,7 @@ export const storyNameTip = (tell: string, show: string): string | undefined => 
   const onlyDetails = now.outcome === "hold" ? now.reasons.every((reason) => reason === "personal-details") : hasNameDetails(show);
   const short = show.replace(FULL, shortOf);
   if (!onlyDetails || checkRules(tell, short).outcome !== "pass" || hasNameDetails(short)) return undefined;
+  // Not one of the stories this Tell gives: the short name would only come back
+  if (pickFact(tell, short).pick === "no") return `"${first}" looks like a full name. ${pickTip(tell, short)} Leave out other private things too.`;
   return `"${first}" looks like a full name. Just write "${shortOf(first)}". Leave out other private things too.`;
 };

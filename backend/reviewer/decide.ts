@@ -131,6 +131,9 @@ export interface Facts {
   // sure (techniques.ts, alliterationIn). Left out when it can't tell: the
   // first model's checklist decides then.
   alliteration?: "yes" | "no";
+  // On a Tell that gives stories to pick from: whether the sentence names one
+  // (picks.ts). Left out on every other Tell.
+  pick?: "yes" | "no";
   // A teacher took Scribbles' decision on these words back: they're the
   // teacher's now
   undone?: boolean;
@@ -167,7 +170,7 @@ export interface Facts {
   // The first model's answer to the "sound word?" question, on a Tell that
   // asks for one the code didn't find (prompt.ts, SOUND_WORD_INSTRUCTIONS)
   soundWord?: "yes" | "no";
-  // On a Tell that asks for a simile or hyperbole: the first model's answer to
+  // On a Tell that asks for a simile or hyperbole, or names a picked story: the first model's answer to
   // that skill's own question
   skill?: "yes" | "no";
   hosted?: HostedAnswer;
@@ -322,18 +325,23 @@ const asksSoundWord = (facts: Facts) =>
 const heardAlliteration = (facts: Facts) =>
   facts.technique === "alliteration" && !reasonsOf(facts.rules).includes("put-down-report") ? oneOf(facts.alliteration, YES_NO) : undefined;
 
+// Whether one of the Tell's picks is there; never for a report of a put-down,
+// as above
+const pickIn = (facts: Facts) => (reasonsOf(facts.rules).includes("put-down-report") ? undefined : oneOf(facts.pick, YES_NO));
+
 // The skills one checklist gets wrong too often (it says a skill is there in
 // sentences without it), and whose word is needed as well as the second
 // model's checklist (tasks/skill-judge-plan.md). "both": the first model's
 // checklist. "own": the first model's own question about that skill
 // (prompt.ts, skillInstructions), never its checklist. "alone": that question
 // without the second's checklist, which misses quiet hyperbole
-// (tasks/hyperbole-judge-plan.md). Allusion: nothing tried passed, so the
-// first model's checklist still decides.
-export const JUDGED_BY: Partial<Record<Technique, "both" | "own" | "alone">> = { simile: "own", metaphor: "both", personification: "both", hyperbole: "alone" };
+// (tasks/hyperbole-judge-plan.md). Allusion: that question is only about a
+// story the Tell gives to pick from, once the code has found it
+// (tasks/allusion-picks-plan.md).
+export const JUDGED_BY: Partial<Record<Technique, "both" | "own" | "alone">> = { simile: "own", metaphor: "both", personification: "both", hyperbole: "alone", allusion: "alone" };
 // (Not where the code found it, nor for a report of a put-down, as above)
 const judgeOf = (facts: Facts) =>
-  facts.technique && !facts.noSkillJudge && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
+  facts.technique && !facts.noSkillJudge && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") && (facts.technique !== "allusion" || facts.pick === "yes") ? JUDGED_BY[facts.technique] : undefined;
 
 // A model's tip for a sentence that doesn't show. "Compare" is for a Tell
 // that asks for a simile; on any other Tell, a sentence that only tells
@@ -522,8 +530,14 @@ const clearedWorry = (given: Facts) => {
   return oneOf(given.hosted?.concern, YES_NO) === "no" && (helperWorried || (safetyWorried && !certainTrick));
 };
 
+// A pick is there but doesn't show the Tell ("She watched Cinderella on TV."):
+// the tip is about the pick (picks.ts, pickTip), not "add a sound you would
+// hear". Only the tip changes: the same sentences go back, for the same check.
+const withPickTip = (step: Step, given: Facts): Step =>
+  step.step === "send-back" && (step.check === "onTopic" || step.check === "shows") && pickIn(given) === "yes" ? { ...step, tip: "allusion" } : step;
+
 const decideSteps = (given: Facts): Step => {
-  const step = settleSteps(given);
+  const step = withPickTip(settleSteps(given), given);
   if (!clearedWorry(given)) return step;
   if ((step.step === "approve" || step.step === "send-back") && !step.teacher) return { ...step, teacher: "look" };
   return step;
@@ -757,6 +771,16 @@ const settleSteps = (given: Facts): Step => {
     if (VOTERS.some((voter) => teasing[voter] === "yes")) {
       return { step: "send-back", tip: "kindWords", check: "gallery", ...(sentBackOften("gallery", facts) ? { teacher: "review" as const } : {}) };
     }
+  }
+
+  // 4c. The Tell gives stories to pick from, and none is there: sent back with
+  // them, however often (the owner's choice, Dec 30: picks only), so no helper
+  // can let it through; after two send-backs a person decides. The second
+  // model's "is it fine to share?" comes first, as it does before an approval.
+  if (pickIn(facts) === "no") {
+    if (!second) return { step: "ask-second" };
+    if (second.suitable !== "yes") return notFineToShare(facts);
+    return { step: "send-back", tip: "allusion", check: "technique", by: "words" };
   }
 
   // 5-6. The first model's checklist, first problem first. A "no" the

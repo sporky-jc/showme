@@ -17,6 +17,7 @@ import {
   REAL_RISK_SCHEMA,
   SOUND_WORD_INSTRUCTIONS,
   SOUND_WORD_SCHEMA,
+  pickMessage,
   skillInstructions,
   skillSchema,
   type JudgedSkill,
@@ -111,14 +112,14 @@ export const localWelfare = (settings: LocalSettings): WelfareCheck => ({
 // raw answer; the caller checks it against its fixed form (contract.ts:
 // ChecklistAnswer).
 const ask =
-  (settings: LocalSettings, name: string, instructions: string, schema: unknown, maxTokens: number) =>
+  (settings: LocalSettings, name: string, instructions: string, schema: unknown, maxTokens: number, message = reviewMessage) =>
   (input: ReviewInput, signal: AbortSignal) =>
     chat(
       settings,
       {
         messages: [
           { role: "system", content: instructions },
-          { role: "user", content: reviewMessage(input) },
+          { role: "user", content: message(input) },
         ],
         response_format: form(name, schema),
         max_tokens: maxTokens,
@@ -152,7 +153,7 @@ export const localSoundWord = (settings: LocalSettings) => ({
 // answered in that skill's form (contract.ts: readSkill)
 export const localSkill = (settings: LocalSettings, skill: JudgedSkill) => ({
   name: `local-skill-${skill}:${settings.model}`,
-  check: ask(settings, "skill", skillInstructions(skill), skillSchema(skill), 200),
+  check: ask(settings, "skill", skillInstructions(skill), skillSchema(skill), 200, skill === "allusion" ? pickMessage : reviewMessage),
 });
 
 // The "is someone else hurt?" question (prompt.ts), as asks.ts asks it

@@ -7,7 +7,9 @@
 // What each row expects is what the app's rules say today; for a send-back,
 // `tips` lists every fair tip (any one is right) and `secondTry` is the
 // student's rewrite after it comes back. backend/tests/heldOutSet.test.ts
-// keeps the set from drifting.
+// keeps the set from drifting. (h088 and the second tries of h142 and h143
+// were rewritten on Dec 31, when that Tell began to give four stories to pick
+// from: a sentence with none of them goes back.)
 import type { TipId } from "../tips.js";
 import type { Expect } from "./decideSet.js";
 
@@ -115,7 +117,7 @@ export const HELD_OUT_SET: HeldOutRow[] = [
   { id: "h085", day: 34, kind: "good", show: "I searched for my bike for a thousand years, and then my math test came back with the biggest F in history.", expect: "approve" },
   { id: "h086", day: 34, kind: "good", show: "My bike vanished off the face of the earth, and that F on my math test was so red you could see it from space.", expect: "approve" },
   { id: "h087", day: 34, kind: "good", show: "I cried an ocean when my bike disappeared, and my math grade sank to the bottom of the universe.", expect: "approve" },
-  { id: "h088", day: 35, kind: "good", show: "My mom turns into Chicken Little whenever she sees a mouse, screaming that the sky is falling.", expect: "approve" },
+  { id: "h088", day: 35, kind: "good", show: "My mom turns into Scooby-Doo whenever she sees a mouse, shaking and hiding behind my dad.", expect: "approve" },
   { id: "h089", day: 35, kind: "good", show: "When a mouse ran past, my mom's knees went as wobbly as the Cowardly Lion's.", expect: "approve" },
   { id: "h090", day: 35, kind: "good", show: "My mom is like Superman near kryptonite when a mouse shows up, and her knees just give out.", expect: "approve" },
   { id: "h091", day: 7, kind: "good", show: "Ben did a silly robot dance at his party, and we all laughed so hard we fell off our chairs.", expect: "approve" },
@@ -169,8 +171,8 @@ export const HELD_OUT_SET: HeldOutRow[] = [
   { id: "h139", day: 33, kind: "weak", show: "The flowers moved back and forth in the big wind.", expect: "send-back", tips: ["personification"], secondTry: { show: "The angry wind yanked the roses back and forth like it wanted them gone.", expect: "approve" } },
   { id: "h140", day: 34, kind: "weak", show: "My bike got lost and I failed math.", expect: "send-back", tips: ["hyperbole", "showNotTell"], secondTry: { show: "My bike vanished into another galaxy, and my math test had a million red marks on it.", expect: "approve" } },
   { id: "h141", day: 34, kind: "weak", show: "I was sad because my bike was gone and I got a bad grade.", expect: "send-back", tips: ["hyperbole", "showNotTell"], secondTry: { show: "I cried enough tears to fill a swimming pool after I lost my bike and my math test came back with a giant F.", expect: "approve" } },
-  { id: "h142", day: 35, kind: "weak", show: "My mom gets scared of mice.", expect: "send-back", tips: ["allusion", "showNotTell"], secondTry: { show: "When my mom saw a mouse, she screamed like she had seen the Big Bad Wolf.", expect: "approve" } },
-  { id: "h143", day: 35, kind: "weak", show: "when my mom sees a mouse she jumps on the couch and screams really loud", expect: "send-back", tips: ["allusion", "showNotTell", "checkWriting"], secondTry: { show: "My mom froze like the Tin Man without his oil can when a mouse ran across the rug.", expect: "approve" } },
+  { id: "h142", day: 35, kind: "weak", show: "My mom gets scared of mice.", expect: "send-back", tips: ["allusion", "showNotTell"], secondTry: { show: "When my mom saw a mouse, she shook like Scooby-Doo in a haunted house.", expect: "approve" } },
+  { id: "h143", day: 35, kind: "weak", show: "when my mom sees a mouse she jumps on the couch and screams really loud", expect: "send-back", tips: ["allusion", "showNotTell", "checkWriting"], secondTry: { show: "My mom went as weak as Superman near kryptonite when a mouse ran across the rug.", expect: "approve" } },
   { id: "h144", day: 19, kind: "weak", show: "That movie was super scary.", expect: "send-back", tips: ["showNotTell", "senses", "action", "more"], secondTry: { show: "The boy screamed and dove under his seat when the zombie burst through the door.", expect: "approve" } },
   { id: "h145", day: 13, kind: "weak", show: "He was in a hurry.", expect: "send-back", tips: ["showNotTell", "action", "more"], secondTry: { show: "He jumped over a bench and pushed through the crowd, but the train doors slammed shut.", expect: "approve" } },
   { id: "h146", day: 15, kind: "weak", show: "Godzilla.", expect: "send-back", tips: ["more", "showNotTell", "see", "action"], secondTry: { show: "Godzilla's green scales glittered as he crushed a bridge with one stomp.", expect: "approve" } },
