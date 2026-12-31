@@ -541,7 +541,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 <ul role="list">
                   {picks.map(({ name, why }, i) => (
                     <li key={name}>
-                      <strong id={`show-pick-${i}`}>{name}</strong>: {why}
+                      <strong id={`show-pick-${i}`}>{name}:</strong> {why}
                     </li>
                   ))}
                 </ul>

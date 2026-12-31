@@ -170,7 +170,7 @@ describe("Write", () => {
     const show = await box();
     expect(screen.getByRole("list", { name: "" }).textContent).toContain("Cinderella: she did all the cleaning alone");
     expect(show).toHaveAccessibleDescription(
-      /^This Tell asks for an allusion Choose one name\. Write it in your sentence: Cinderella WALL-E 0 words/
+      /^This Tell asks for an allusion Choose one name\. Write it in your sentence: Cinderella: WALL-E: 0 words/
     );
     // Words to read, not buttons
     expect(screen.queryByRole("button", { name: /Cinderella/ })).not.toBeInTheDocument();
