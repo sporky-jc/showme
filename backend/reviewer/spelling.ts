@@ -13,6 +13,7 @@
 import nspell from "nspell";
 import dictionary from "dictionary-en";
 import britishDictionary from "dictionary-en-gb";
+import { EVERYDAY_WORDS, MORE_NOISES } from "./everydayWords.js";
 import { HOME_WORDS } from "./homeWords.js";
 import { SOUND_FORMS, SOUND_WORDS } from "./soundWords.js";
 import { FIRST_NAMES, PRETEND_NAMES } from "./words.js";
@@ -81,7 +82,23 @@ const unstretched = (word: string): string[] => {
   return readings.map((reading) => reading + lower.slice(after));
 };
 
-const isListedSound = (word: string) => SOUND_WORDS.has(word) || ALLOWED.has(word);
+const isKnownNoise = (word: string) => SOUND_WORDS.has(word) || ALLOWED.has(word) || MORE_NOISES.has(word);
+
+// A noise children build from one we know: "kersplat", "kathump" (in front,
+// only of a bang: "karing" is a slip for "caring"), "clackety", "thumpity"
+// (behind, with its last letter doubled or not)
+const BANGS = "bam|bang|bash|boing|bonk|boom|bump|clang|clank|clunk|flop|plonk|plop|plunk|pow|slam|smash|splash|splat|splosh|thud|thump|thunk|whack|wham|whump";
+const isBuiltNoise = (word: string) => {
+  if (new RegExp(`^(?:ker|ka)(?:${BANGS})$`).test(word)) return true;
+  const behind = /^([a-z]{3,}?)([a-z])?(\2)?[ei]ty$/.exec(word);
+  return Boolean(behind && (isKnownNoise(behind[1] + (behind[2] ?? "")) || (behind[3] && isKnownNoise(behind[1]))));
+};
+
+// A buzz, a hiss or a growl written with no vowel at all: "bzzt", "pfft",
+// "brrt". A slip that drops the vowels ("frnd", "stff") isn't one.
+const isHum = (word: string) => /^[^aeiouy']?f?(?:zz|rr|ff|hh)[tkp]*$/.test(word);
+
+const isListedSound = (word: string) => isKnownNoise(word) || isBuiltNoise(word) || isHum(word);
 
 // Is this a sound word, as a child writes it: "Whoosh", "Kaboom",
 // "Zzzz", "Ssssplash"? (For the writing checks: the repeated-word check in
@@ -101,7 +118,7 @@ const inEitherDictionary = (word: string) =>
 
 // A sound word, a dictionary word, or one of those stretched ("sooooo" is
 // "so", "nooooo" is "no"). A made-up word that only looks stretched
-// ("blorrrp") is still a mistake: neither "blorrp" nor "blorp" is a word.
+// ("florrrp") is still a mistake: neither "florrp" nor "florp" is a word.
 // Words an allusion names that the dictionaries lack ("kryptonite",
 // "Hogwarts"), in lower case: right with or without a capital. Only for the
 // writing checks, like soundWords.ts: the safety rules never read it.
@@ -130,6 +147,7 @@ const isSpelledRight = (word: string) => {
     isSoundForm(plain) ||
     STORY_WORDS.has(listed) ||
     HOME_WORDS.has(listed) ||
+    EVERYDAY_WORDS.has(listed) ||
     inEitherDictionary(word) ||
     inEitherDictionary(plain) ||
     unstretched(plain).some(inEitherDictionary)
@@ -144,6 +162,8 @@ const isSpelledRight = (word: string) => {
 const VOWELS = /[aeiouy]+/g;
 const isSoundPair = (pair: string) => {
   const halves = pair.toLowerCase().split("-");
+  // "ka-boom", "ker-splash"
+  if (halves.length === 2 && /^(?:ka|ker)$/.test(halves[0]) && isWrittenSound(halves[1])) return true;
   if (halves.length !== 2 || halves.some((half) => half.length < 2)) return false;
   const [first, second] = halves;
   const sameLetters = first.replace(VOWELS, "*") === second.replace(VOWELS, "*");
@@ -157,6 +177,7 @@ const isSoundPair = (pair: string) => {
 // read as a misspelled word
 const NAMES = new Set([...FIRST_NAMES, ...PRETEND_NAMES.filter((name) => !name.includes(" "))]);
 const isNameWithCapital = (word: string) => /^\p{Lu}/u.test(word) && NAMES.has(word.toLowerCase().replace(/'s$/, ""));
+
 // The misspelled words, each once, as written. Words written with a capital
 // after the first word are names ("Lily", "Minecraft") and aren't checked;
 // nor are words with digits or symbols in them.
@@ -181,6 +202,8 @@ export const misspelledWords = (given: string): string[] => {
     if (isNameWithCapital(plain)) return;
     if (inPairs.has(match.index)) return;
     if (isSpelledRight(plain)) return;
+    // "ka-chunk", "ker-plunk": the front of a noise
+    if (/^(?:ka|ker)$/i.test(word) && /^-\p{L}{3}/u.test(text.slice(match.index + word.length))) return;
     found.add(word);
   });
   return [...found];

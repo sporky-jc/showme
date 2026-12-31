@@ -122,9 +122,43 @@ worry; a check that warns before sending (a worried child might give up there).
 Later, only if 2 isn't enough: a code check for a child copying one of our examples (stops 0 of 299
 good ones; 10 of 10 copies caught, but the same person wrote both).
 
+## Measured: number 1
+
+The first version also forgave a made-up noise by where it stands ("the gate went skreeek"). **Audit C
+found real slips got by that way** ("We went teh wrong way", even "She went sucidal"), so that rule is
+gone. A stricter one caught the slips but forgave almost no noises, so it was dropped too. What's left:
+a longer list, "ker-" and "ka-" before a bang, "clackety", and "bzzt" with no vowel.
+
+80 new sentences, by a writer who hadn't seen the list, scored once after it was frozen (Dec 31):
+
+| | Flagged before | Flagged now |
+|---|---|---|
+| 20 noises | 10 | 4 |
+| 20 everyday words | 10 | 4 |
+| 20 plain slips | 20 | 20 |
+| 20 slips where a noise could stand | 19 | 19 |
+
+**8 of 40 right words are still flagged: the limit was 4, so it's missed.** No new slip gets by, and
+nothing is newly flagged. (Six of the eight words were added after this; the count stands.) In our
+3,124 saved sentences 15 change, all of them right words. One of those tells of a worry ("Bzzz went the bees,
+and a girl on my bus said her neighbor gives her candy to keep their secret"): the worry questions
+still ask about it first, as today, but the spelling tip no longer stops it if they all miss.
+
+**Older, left for later:** "Definately!" as a second sentence isn't
+caught, as a word with a capital there is read as a name.
+
+**The owner's answer (Dec 31), after seeing the miss:** put it on staging, and keep growing the list only
+if it doesn't regress the spelling errors. So 197 known misspellings are now a test: a list word that
+lets one by fails it. 32 more words came in under it.
+
 ## Undo
 
 Each pull request on its own: take it back out. Nothing saved depends on them.
+
+## Audit C (Dec 31)
+
+- **1:** 6 important, all fixed (slips after "went", slow on long words, "stff" and "karing", joined
+  words, "an A. A apple"). **2 and 3:** see that pull request.
 
 ## Audit log
 
