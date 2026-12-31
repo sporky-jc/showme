@@ -31,9 +31,9 @@ and one made-up hero.
 Old and new on each, so most children know one or two. Each has a few words on why it fits
 ("Cinderella: she did all the cleaning alone"), so a child who doesn't know one isn't stuck.
 Capitals, hyphens, spaces, accents, curly quotes and "'s" don't matter ("spiderman", "Scooby
-Doo", "Wall E"), except that Toothless, the Wild Things, Wonderland, Belle and Alice need their
-capital: "a toothless monster" and "a winter wonderland" name nothing. Some are first names too
-(Dorothy, Belle, Alice), so "my friend Dorothy" is among the sentences that must go back.
+Doo", "Wall E"), except that Toothless, the Wild Things, Wonderland, Oz, Belle and Alice need
+their capital: "a toothless monster" and "a winter wonderland" name nothing. Some are first names too
+(Dorothy, Belle, Alice), so "my friend Dorothy" is among the sentences that must go back. (Max alone isn't listed: too many children are called Max.)
 
 **Not Snow White, Mary Poppins or Christopher Robin:** our private-details rule reads each as a
 real person's full name, and that rule doesn't change here.
@@ -59,7 +59,10 @@ real person's full name, and that rule doesn't change here.
    none there: "Use one of these: Cinderella, WALL-E, SpongeBob or Rapunzel."; there but it doesn't
    fit: "Show how it's like Cinderella. What is the same?" The second is also the tip when a pick is
    there and the checklist says off topic or doesn't show, where today's would be "Add a sound you
-   would hear". Which sentences go back that way doesn't change, only the words.
+   would hear". For those the decider sends the `allusion` tip instead, with the same check counted; the
+   words are swapped for that tip alone, so any other tip a teacher picks by hand stays as picked.
+   Which sentences go back that way doesn't change. A pick missing only its capital: "Write
+   Wonderland with a capital."
 6. **The lesson** (`client/src/refreshers.ts`) opens on the Write page the first time and says to
    use any story. It gets one line more: "Your Tell gives you four to pick from." The film stays: it
    says to look for a name everyone knows, and the picks are that.
@@ -144,6 +147,7 @@ Take the pull request back out. The picks are extra; no saved sentence depends o
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A, the plan | 7 / 7 / 0 | No worry or put-down report is lost or late. **Fixed:** copying alliteration would have dropped a kind-words send-back and its teacher note; a helper could have approved a sentence with no pick after three tries; Snow White is stopped as a full name; the "doesn't fit" tip would rarely have shown; other names for a pick (Belle, Roz, Pooh) are listed; the lesson said to use any story; wearing a cape does show the superhero Tell. **Small, all fixed:** capitals for Toothless and Wonderland, Dorothy as a first name, Hercules swapped for Rapunzel, spelling, the scores' facts, the trail's words, the Today page |
+| 2 | A, the fixes | 1 / 3 / 0 | All 14 fixed. **Fixed, caused by a fix:** swapping the words of every tip would have changed one a teacher picked by hand; now only the `allusion` tip's words are swapped, as the auditor proposed. **Small, fixed:** a tip for a missing capital, Oz needs its capital, why Max isn't listed. The random cases list the sentences that now get "kind words" before the skill tip: stricter, and expected |
 
 ## The owner's OKs
 
