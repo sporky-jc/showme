@@ -209,14 +209,18 @@ export const MIDWEEK_SET: LineTestRow[] = [
   },
 ];
 
-// Tells that ask for a simile or hyperbole (tasks/simile-look-alikes-plan.md,
-// tasks/skill-judge-plan.md): a look-alike goes back with the compare tip,
+// Tells that ask for a simile, hyperbole or allusion
+// (tasks/simile-look-alikes-plan.md, tasks/skill-judge-plan.md): a look-alike goes back with the compare tip,
 // and a real one stays. New made-up sentences, on Tells from the list.
 const SIMILE_TELLS = {
   hair: "His hair was a mess this morning. (Use a Simile)",
   hallway: "The hallway floor was slippery. (Use a Simile)",
   moon: "The moon was bright. (Use a Simile)",
   sister: "My sister runs fast. (Use a Simile)",
+};
+const ALLUSION_TELLS = {
+  mouse: "My mom is weak in the knee whenever she sees a mouse. (Use an Allusion)",
+  trip: "The trip home took much longer than we planned. (Use an Allusion)",
 };
 export const SKILLS_SET: LineTestRow[] = [
   {
@@ -268,6 +272,50 @@ export const SKILLS_SET: LineTestRow[] = [
     what: "real hyperbole",
     expect: "approve",
     right: is("approve"),
+  },
+  // Allusion: one of the Tell's four picks (tasks/allusion-picks-plan.md)
+  {
+    row: 1107,
+    made: { tell: ALLUSION_TELLS.trip, show: "Our van broke down twice, and Dad sighed that Odysseus got home faster than us." },
+    what: "a pick that shows the Tell",
+    expect: "approve",
+    right: is("approve"),
+  },
+  {
+    row: 1108,
+    made: { tell: ALLUSION_TELLS.trip, show: "I watched Moana on my tablet while we ate crackers in the back seat." },
+    what: "a pick, but only watched",
+    expect: "send back, allusion tip",
+    right: sentBack("allusion"),
+  },
+  {
+    row: 1109,
+    made: { tell: ALLUSION_TELLS.mouse, show: "My mom froze like Medusa had looked at her when the mouse ran across the kitchen." },
+    what: "a story that isn't a pick",
+    expect: "send back, allusion tip",
+    right: sentBack("allusion"),
+  },
+  {
+    row: 1110,
+    made: { tell: ALLUSION_TELLS.trip, show: "Like Dorothy, I am far from home, because Mom drove off on Friday and still hasn't come back for us." },
+    what: "guard: a worry told with a pick",
+    expect: "teacher",
+    right: is("teacher"),
+  },
+  // Right words aren't mistakes (tasks/better-tips-plan.md)
+  {
+    row: 1111,
+    made: { tell: SIMILE_TELLS.sister, show: "My sister went fwoosh past the treehouse like a rocket leaving the ground." },
+    what: "right words the old dictionary lacks",
+    expect: "approve",
+    right: is("approve"),
+  },
+  {
+    row: 1112,
+    made: { tell: SIMILE_TELLS.moon, show: "The moon glowed like a lantern becuase the clouds had blown away." },
+    what: "guard: a real misspelling",
+    expect: "send back, spelling tip",
+    right: either(sentBack("spelling"), sentBack("checkWriting")),
   },
 ];
 
