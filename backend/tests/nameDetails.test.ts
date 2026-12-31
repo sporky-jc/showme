@@ -1,5 +1,8 @@
 import tellList from "../public/tellList.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
+import { ReviewLine, hashShow } from "../models/reviewLine.js";
+import { setSuggestionSource } from "../models/reviewerSwitch.js";
+import { Sentence } from "../models/sentences.js";
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import app from "../app.js";
@@ -262,5 +265,13 @@ describe("the allusion tip names the Tell's own stories (reviewer/picks.ts)", ()
     const res = await request(app).get("/Admin").set("Cookie", sessionCookie(teacher));
     expect(res.status).toBe(200);
     expect(textsOf(res.body)).toEqual(words);
+
+    // The review line's suggestions too
+    for (const show of [ON_TV, NONE]) {
+      const sentence = (await Sentence.findOne({ show }).lean())!;
+      await ReviewLine.create({ sentence: sentence._id, showHash: hashShow(show), state: "decided", decided: { step: "send-back", tip: "allusion", check: "technique" }, answers: [] });
+    }
+    await setSuggestionSource("line");
+    expect(textsOf((await request(app).get("/Admin").set("Cookie", sessionCookie(teacher))).body)).toEqual(words);
   });
 });

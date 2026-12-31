@@ -5,11 +5,12 @@ import type { Pick } from "../contract/api.js";
 import tellList from "../public/tellList.js";
 
 // Other ways to write a pick, so a child who writes about the right story
-// isn't sent back for its name. ("Sponge Bob" reads as a full name, so it gets
-// the privacy tip, which says to write "SpongeBob": utils/storyNames.ts)
+// isn't sent back for its name. ("Sponge Bob", with its capitals, reads as a
+// full name: its tip says to write "SpongeBob", utils/storyNames.ts)
 export const ALSO: Record<string, string[]> = {
   Superman: ["Super Man", "Kryptonite"],
   Batman: ["Bat Man"],
+  SpongeBob: ["Sponge Bob"],
   "Scooby-Doo": ["Scooby"],
   "Dr. Dolittle": ["Dolittle"],
   "the Wild Robot": ["Roz"],
