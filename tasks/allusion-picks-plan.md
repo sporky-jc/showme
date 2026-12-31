@@ -153,6 +153,17 @@ teacher, so no helper reads it. The report names it. Pooh's reason on the page c
 "he only wants to play and eat honey" to "he plays in the woods all day": the honey shows nothing about
 not growing up.
 
+**Set 2, scored once (run 52926431442): it missed, by one.** The limits stay where they were.
+
+| Set 2 | Good, sent back (at most 6) | Bad, let by (at most 5) |
+|---|---|---|
+| The first helper's checklist (it decides the skill today) | 1 of 63 | 29 of 54 |
+| Both checklists | 15 of 63 | 11 of 54 |
+| The question, first wording | 1 of 63 | 10 of 54 |
+| The question, with the checklist's "on topic" and "shows" | 1 of 63 | **6 of 54** |
+
+So nothing goes live unless the owner, told all this, says so.
+
 ## Audit C (Dec 31)
 
 A fresh code review found 6 important things, all fixed, each with a test: the live wiring had none; the
