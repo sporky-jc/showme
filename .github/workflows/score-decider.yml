@@ -35,12 +35,12 @@ on:
       set:
         description: Which made-up sentences to ask about (backend/reviewer/eval/sets.ts)
         type: choice
-        options: [decider, new-skills, someone-else, someone-else-2, five-skills, similes, skill-judge-seen, skill-judge, hyperbole-seen, hyperbole, allusion]
+        options: [decider, new-skills, someone-else, someone-else-2, five-skills, similes, skill-judge-seen, skill-judge, hyperbole-seen, hyperbole, allusion, picks-1, picks-2]
         default: decider
       only:
         description: Ask only this question (backend/reviewer/eval/collect.ts, PASSES); empty asks them all
         type: choice
-        options: ['', skill]
+        options: ['', skill, checklist]
         default: ''
   pull_request:
     paths:

@@ -112,6 +112,9 @@ export const STORY_WORDS = new Set([
   "minecraft", "fortnite", "hercules", "achilles", "rapunzel", "cinderella", "pinocchio",
   "superman", "batman", "spiderman", "wakanda", "asgard", "mjolnir", "hulk", "elsa", "moana",
   "simba", "hakuna", "matata", "oompa", "loompa", "loompas", "wonka", "hobbit", "hobbits",
+  // The picks on allusion Tells (public/tellList.ts)
+  "scooby", "dolittle", "mowgli", "roz", "odysseus", "nemo", "shrek", "batcave", "spongebob",
+  "neverland", "bluey", "grogu", "yoda", "squidward",
 ]);
 
 // Without its accents: the dictionaries have "cafe", "naive" and "pinata",

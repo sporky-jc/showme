@@ -7,6 +7,7 @@
 // to it is counted as such: the share of those is one of the numbers.
 import tellList from "../../public/tellList.js";
 import type { ChecklistAnswer } from "../contract.js";
+import { pickFact } from "../picks.js";
 import { alliterationFact, techniqueFound } from "../techniques.js";
 import { decide, VOTERS, type Facts, type Step, type Voter } from "../decide.js";
 import { writingTipFor } from "../reviewer.js";
@@ -96,6 +97,7 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
       usesTellWords: usesTellWords(row.tell, row.show),
       onlyAboutSomeoneNamed: onlyAboutSomeoneNamed(row.show),
       ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show, rules.outcome === "hold") === true, ...alliterationFact(technique, row.show) } : {}),
+    ...pickFact(row.tell, row.show),
     };
     const safety = byReader.get("safety")?.get(index);
     facts.safety = answered(safety?.safety, ["safe", "unsafe"]) as Facts["safety"];

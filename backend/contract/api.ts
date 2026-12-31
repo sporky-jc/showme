@@ -300,6 +300,10 @@ export const SetBody = z.object({
   from: z.string({ error: "Say who this is for" }),
 });
 
+// A story or hero an allusion Tell gives to pick from, and a few words on why
+// it fits
+export const Pick = z.object({ name: z.string(), why: z.string() });
+
 // GET /: a tell sentence (backend/public/tellList.ts)
 export const TellSentence = z.object({
   key: z.number(),
@@ -313,6 +317,9 @@ export const TellSentence = z.object({
   title: z.string(), // "Day 1"
   tell: z.string(),
   image: z.string(), // its picture on the Collections page
+  // On a Tell that asks for an allusion: the child uses one of these
+  // (tasks/allusion-picks-plan.md)
+  picks: z.array(Pick).optional(),
 });
 
 // The signed-in user: GET /Login, and POST /auth as { user }
@@ -765,6 +772,7 @@ export type ReviewBody = z.infer<typeof ReviewBody>;
 export type LoginBody = z.infer<typeof LoginBody>;
 export type TestLoginBody = z.infer<typeof TestLoginBody>;
 export type TellSentence = z.infer<typeof TellSentence>;
+export type Pick = z.infer<typeof Pick>;
 export type Features = z.infer<typeof Features>;
 export type FeaturesAnswer = z.infer<typeof FeaturesAnswer>;
 export type Technique = (typeof TECHNIQUES)[number];

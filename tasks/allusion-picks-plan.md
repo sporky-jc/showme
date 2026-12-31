@@ -140,6 +140,7 @@ request, and changed in a commit of their own before the run. No other row's ans
 | Question | Answer I'd take |
 |---|---|
 | Must the child press a pick, or type it? | Type it. The picks are words to read, not buttons: writing it in is the exercise |
+| More than one pick, or a pick and another story? | Both fine: one pick that shows the Tell is enough, and whatever else is there is the child's to add (told to the owner, Dec 30) |
 | After repeated send-backs? | A sentence with no pick is never approved by Scribbles. After two send-backs a person decides |
 | Is it less strict about a worry? | No. Every worry check comes first and doesn't change |
 
@@ -158,3 +159,4 @@ Take the pull request back out. The picks are extra; no saved sentence depends o
 ## The owner's OKs
 
 - "plan picks only so that we have more control I think" (Dec 30, in the session).
+- Mockup, names and plan: "Build look B with these names" (Dec 30, in the session).

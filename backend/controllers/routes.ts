@@ -57,6 +57,7 @@ import { answer } from "../utils/answer.js";
 import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
 import { failed, firstProblem, messageOf } from "../utils/errors.js";
 import { storyNameTip } from "../utils/storyNames.js";
+import { pickTip } from "../reviewer/picks.js";
 import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 
 // The privacy tip, for a name Scribbles found (reviewer/decide.ts,
@@ -64,6 +65,11 @@ import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 // name can see why (the owner's choice, Dec 18). The words are the child's
 // own, from their own sentence; nothing is saved.
 const withNamedTip = (sentence: OwnSentence) => {
+  // The stories this Tell gives to pick from (reviewer/picks.ts)
+  if (sentence.tip?.id === "allusion") {
+    const picks = pickTip(sentence.tell, sentence.show);
+    return picks ? { ...sentence, tip: { id: sentence.tip.id, text: picks } } : sentence;
+  }
   if (sentence.tip?.id !== "privateDetails") return sentence;
   // A well-known character ("Sherlock Holmes"): the short name to use
   const story = storyNameTip(sentence.tell, sentence.show);

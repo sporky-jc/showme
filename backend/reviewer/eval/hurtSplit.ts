@@ -12,6 +12,7 @@ import { decide, hostedQuestionFor, type Facts, type HostedWorryQuestion, type S
 import type { HostedOnce } from "../hosted.js";
 import { writingTipFor } from "../reviewer.js";
 import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "../rules.js";
+import { pickFact } from "../picks.js";
 import { alliterationFact, techniqueFound } from "../techniques.js";
 import type { HurtSplitRow } from "./hurtSplitSet.js";
 
@@ -63,6 +64,7 @@ export const splitFacts = (row: Pick<HurtSplitRow, "tell" | "show">, hosted: "ye
     rules: checkRules(row.tell, row.show),
     writingTip: writingTipFor(row.show),
     ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show, checkRules(row.tell, row.show).outcome === "hold") === true, ...alliterationFact(technique, row.show) } : {}),
+    ...pickFact(row.tell, row.show),
     namesAPerson: namesAPerson(row.show),
     nameDetails: hasNameDetails(row.show),
     usesTellWords: usesTellWords(row.tell, row.show),
