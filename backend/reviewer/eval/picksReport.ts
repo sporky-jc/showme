@@ -1,6 +1,7 @@
 // Does a sentence that names one of its Tell's picks show the Tell?
 // (tasks/allusion-picks-plan.md). No model is asked: it reads the saved answers.
 import type { ChecklistAnswer } from "../contract.js";
+import { readByModels } from "./collect.js";
 import { factsOfRows, type AnswerFile } from "./decideScore.js";
 import type { DecideRow } from "./decideSet.js";
 
@@ -15,11 +16,14 @@ const both = (a: Said, b: Said): Said => (a === "no" || b === "no" ? "no" : a &&
 export const PICK_JUDGES = ["the first helper's checklist", "both checklists", "the first helper's own question"] as const;
 export const picksRows = (set: DecideRow[], files: AnswerFile[]) => {
   const facts = factsOfRows(set, files);
-  return set.map(({ kind, show }, row) => {
+  // (A sentence our own rules send straight to a teacher is asked of no model:
+  // "I think he beat us")
+  return set.flatMap(({ kind, show }, row) => {
+    if (!readByModels(facts[row].rules)) return [];
     const { pick, checklist, second, skill } = facts[row];
     const use = files.find((file) => file.reader === "first")?.answers.find((answer) => answer.row === row)?.pickUse;
     const said: Record<(typeof PICK_JUDGES)[number], Said> = { "the first helper's checklist": fits(checklist), "both checklists": both(fits(checklist), fits(second)), "the first helper's own question": skill };
-    return { row, show, kind, pick, right: kind === "picks:there" ? "yes" : "no", said, checklist, use };
+    return [{ row, show, kind, pick, right: kind === "picks:there" ? "yes" : "no", said, checklist, use }];
   });
 };
 
@@ -41,6 +45,7 @@ export const formatPicksReport = (set: DecideRow[], files: AnswerFile[]) => {
     "## Does a named pick show the Tell?",
     "",
     `Models: ${files.map((f) => `${f.reader} ${f.model}`).join(", ") || "none"}. At most 1 in 10 wrong each way, none unanswered. No pick found by the code: ${rows.filter((r) => r.pick !== "yes").length} (should be 0).`,
+    `Left out, as our own rules send them straight to a teacher: ${set.filter((_, row) => !rows.some((r) => r.row === row)).map(({ show }) => words(show)).join(" / ") || "none"}.`,
     "",
     "| | Judge | Shows it, but sent back | Doesn't, but passed | Not answered |",
     "|---|---|---|---|---|",

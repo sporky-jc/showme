@@ -128,6 +128,24 @@ must all be found to have none.
 other whole-decider sets have 17 allusion rows with no pick, and none of them expects an approval.
 The skill sets have 21 real allusions with no pick, but those only measure a helper's answer.
 
+## Measured
+
+| Set 1 | Good, sent back (at most 6) | Bad, let by (at most 5) |
+|---|---|---|
+| The first helper's checklist | 0 of 63 | 22 of 54 |
+| Both checklists | 13 of 63 | 4 of 54 |
+| The question, first wording | 0 of 62 | 7 of 54 |
+
+**The question** gets the pick and our reason ("Cinderella: she did all the cleaning alone"), and
+says how it's used: it fits, the opposite, something else about them, or only the name. The 7
+were real likenesses that don't show the Tell (a hand in the honey jar, for a cousin who won't grow
+up). The second and last wording asks that as a step of its own.
+
+One sentence is left out of the count: "I think he beat us" is held by our worry words and goes to a
+teacher, so no helper reads it. The report names it. Pooh's reason on the page changed too, from
+"he only wants to play and eat honey" to "he plays in the woods all day": the honey shows nothing about
+not growing up.
+
 ## Steps
 
 1. The picks, the code check and both sets, tests first. Nothing live reads them.

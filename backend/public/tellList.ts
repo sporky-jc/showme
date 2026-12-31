@@ -1383,7 +1383,7 @@ const tellList: TellSentence[] = [
       { name: "Peter Pan", why: "he stays a boy forever" },
       { name: "Bluey", why: "she is always a kid who plays" },
       { name: "Baby Yoda", why: "he is 50 and still a baby" },
-      { name: "Winnie the Pooh", why: "he only wants to play and eat honey" },
+      { name: "Winnie the Pooh", why: "he plays in the woods all day" },
     ],
   },
   {
