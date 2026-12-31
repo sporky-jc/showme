@@ -167,9 +167,9 @@ export const REFRESHERS: Record<Technique, Refresher> = {
     },
     check: {
       q: "Which one is personification?",
-      choices: ["The flowers danced in the wind.", "The flowers were pink."],
+      choices: ["The kite begged me to let go.", "The kite was pink."],
       answer: 0,
-      yes: "Yes! Flowers can’t really dance.",
+      yes: "Yes! Kites can’t really beg.",
       hint: "Look for a thing doing what people do.",
     },
   },
@@ -225,10 +225,10 @@ export const REFRESHERS: Record<Technique, Refresher> = {
     },
     finish: {
       q: "Finish it with a big stretch.",
-      start: "I waited in line",
-      choices: ["for a million years.", "for a long time.", "with my mom."],
+      start: "My dog snores so loudly",
+      choices: ["they hear him on the moon.", "I hear him at night.", "I shut my door."],
       answer: 0,
-      yes: "Yes! No one waits a million years. It shows how long it felt.",
+      yes: "Yes! No one on the moon can hear him. It shows how loud he is.",
       hint: "Pick the one that stretches the truth.",
     },
     check: {

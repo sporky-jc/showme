@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { z } from "zod";
 import {
   EditSentenceBody,
   Look,
@@ -7,7 +8,6 @@ import {
   GallerySentences,
   NewSentenceBody,
   OwnSentence,
-  OwnSentences,
   RecentDecisions,
   DecisionsQuery,
   type DecisionsQuery as DecisionsQueryType,
@@ -58,6 +58,7 @@ import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
 import { failed, firstProblem, messageOf } from "../utils/errors.js";
 import { storyNameTip } from "../utils/storyNames.js";
 import { pickTip } from "../reviewer/picks.js";
+import { noticedTip } from "../reviewer/noticedTips.js";
 import { isTestAccount, TEST_SENTENCES } from "./testLogin.js";
 
 // The privacy tip, for a name Scribbles found (reviewer/decide.ts,
@@ -81,6 +82,15 @@ const withNamedTip = (sentence: OwnSentence) => {
   return name ? { ...sentence, tip: { id: sentence.tip.id, text: `Is "${name.words}" a real person? Leave out last names.` } } : sentence;
 };
 
+// A student's sentence as their page reads it. Who chose the tip picks its
+// words (reviewer/noticedTips.ts: only Scribbles' own tips change), and is
+// never sent.
+const OwnSentenceToRead = OwnSentence.extend({ decidedBy: z.string().nullish() }).transform(({ decidedBy, ...sentence }) => {
+  const words =
+    sentence.toRedo && sentence.tip && decidedBy === "scribbles" ? noticedTip(sentence.tell, sentence.show, sentence.tip.id) : undefined;
+  return words ? { ...sentence, tip: { id: sentence.tip!.id, text: words } } : withNamedTip(sentence);
+});
+
 // Route for getting the Tell Sentences. The list lives in the code
 // (public/tellList.ts), so it's sent straight from memory with no database
 // round trips.
@@ -96,7 +106,7 @@ export const getUserSentences = async (req: Request, res: Response) => {
   try {
     const userSentences = await Sentence.find({ GID: req.userId }).sort({ _id: 1 });
 
-    answer(res, 200, OwnSentences.transform((list) => list.map(withNamedTip)), userSentences);
+    answer(res, 200, z.array(OwnSentenceToRead), userSentences);
   } catch (error) {
     failed(res, error);
   }

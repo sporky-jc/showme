@@ -116,6 +116,30 @@ describe("tips with the teacher's decision", () => {
     expect(mine.body[0]).toMatchObject({ toRedo: true, tip: { id: "hear", text: TIPS.hear } });
   });
 
+  // (reviewer/noticedTips.ts, tasks/better-tips-plan.md)
+  it.each([
+    ["Scribbles' own tip names the slip", "scribbles", 'Check how you spelled "wer" and "frozn".'],
+    ["a teacher's tip stays as they picked it", "teacher", TIPS.spelling],
+    ["a tip from before we kept who decided does too", undefined, TIPS.spelling],
+  ] as const)("%s, and the page never learns who decided", async (_why, decidedBy, text) => {
+    const student = await createUser();
+    await createSentence(student, { show: "The trees wer frozn.", toRedo: true, tip: "spelling", decidedBy });
+
+    const mine = await request(app).get("/MyPage").set("Cookie", sessionCookie(student));
+
+    expect(mine.body[0].tip).toEqual({ id: "spelling", text });
+    expect(mine.body[0]).not.toHaveProperty("decidedBy");
+  });
+
+  it("an approved sentence's tip isn't reworded", async () => {
+    const student = await createUser();
+    await createSentence(student, { show: "The trees wer frozn.", approved: true, toRedo: false, tip: "spelling", decidedBy: "scribbles" });
+
+    const mine = await request(app).get("/MyPage").set("Cookie", sessionCookie(student));
+
+    expect(mine.body[0].tip).toEqual({ id: "spelling", text: TIPS.spelling });
+  });
+
   it("an approval always carries the praise tip", async () => {
     const admin = await createAdmin();
     const student = await createUser();
