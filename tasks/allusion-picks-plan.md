@@ -162,7 +162,8 @@ not growing up.
 | The question, first wording | 1 of 63 | 10 of 54 |
 | The question, with the checklist's "on topic" and "shows" | 1 of 63 | **6 of 54** |
 
-So nothing goes live unless the owner, told all this, says so.
+So nothing goes live unless the owner, told all this, says so. **The owner, Dec 31: "Put picks on staging."** They were told about 1 in 9 weak allusions get by,
+against more than half today, and what a slip costs (a safe sentence with a weak allusion in the gallery).
 
 ## Audit C (Dec 31)
 

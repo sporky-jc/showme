@@ -75,8 +75,11 @@ account gets 10,000 free a day, reset at midnight UTC.
    Pass, in each: "The judges in use" has a ✅ for every skill with a mark: at
    most 1 in 10 wrong each way, none unanswered. Allusion is only
    measured there: its Tells give stories to pick from, so its test is `set` on
-   `picks-1` and `picks-2`. Pass, in each: "that question, with the first
-   checklist's on topic and shows" has a ✅ (`tasks/allusion-picks-plan.md`). Runs started
+   `picks-1` and `picks-2`. Pass: the row "that question, with the
+   first checklist's on topic and shows" sends back at most 6 good ones, lets by
+   at most 5 on `picks-1` and 6 on `picks-2`, and none are unanswered (6 is one
+   over the 1 in 10 limit: today's model got it, and the owner took it, Dec 31,
+   `tasks/allusion-picks-plan.md`). Runs started
    together don't stop each other. Not `five-skills` or `similes`: the same
    sentences, but graded the way they were before Dec 30.
 8. **Measure the tagger** (`measure-tagger.yml`). About 6,900 Neurons on
