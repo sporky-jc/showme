@@ -136,6 +136,16 @@ describe("the judges' report", () => {
     expect(formatSkillJudgeReport(SET, files(yes, right, yes)).match(/^\| [✅❌]/gmu)).toHaveLength(14);
   }, 60_000);
 
+  it("says first how the judge in use did, and only measures allusion", () => {
+    const report = formatSkillJudgeReport(SET, files(yes, right, yes));
+    const inUse = report.slice(0, report.indexOf("## A judge for each skill"));
+    expect(inUse).toMatch(/^- . simile \(own question and second checklist\)/mu);
+    expect(inUse).toMatch(/^- . metaphor \(both checklists\)/mu);
+    expect(inUse).toMatch(/^- . hyperbole \(own question\)/mu);
+    expect(inUse).toMatch(/^- . personification \(both checklists\)/mu);
+    expect(inUse).toMatch(/^- allusion \(today\).*only measured/mu);
+  }, 60_000);
+
   it("measures the question the live line asks, to the letter", async () => {
     for (const skill of JUDGED_SKILLS) expect(JSON.stringify(askFor(skill, "a", "b").request)).toContain(JSON.stringify(skillInstructions(skill)).slice(1, -1));
   });

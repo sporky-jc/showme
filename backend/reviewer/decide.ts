@@ -330,7 +330,7 @@ const heardAlliteration = (facts: Facts) =>
 // without the second's checklist, which misses quiet hyperbole
 // (tasks/hyperbole-judge-plan.md). Allusion: nothing tried passed, so the
 // first model's checklist still decides.
-const JUDGED_BY: Partial<Record<Technique, "both" | "own" | "alone">> = { simile: "own", metaphor: "both", personification: "both", hyperbole: "alone" };
+export const JUDGED_BY: Partial<Record<Technique, "both" | "own" | "alone">> = { simile: "own", metaphor: "both", personification: "both", hyperbole: "alone" };
 // (Not where the code found it, nor for a report of a put-down, as above)
 const judgeOf = (facts: Facts) =>
   facts.technique && !facts.noSkillJudge && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
