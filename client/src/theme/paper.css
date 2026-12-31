@@ -2881,6 +2881,13 @@ summary,
   font-weight: 700;
 }
 
+/* The tip a sentence came back with, above the box, as on My sentences */
+.paper-write__tip {
+  align-self: flex-start;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
 /* An edit that opened on words not sent last time: the line, the saved
    sentence, and the two picks */
 .paper-write__left {
@@ -2909,6 +2916,12 @@ summary,
   min-height: 48px;
   font-size: 1.05rem;
   box-shadow: inset 0 0 0 2px var(--paper-control-edge), 0 4px 0 var(--paper-edge);
+}
+
+@media (forced-colors: active) {
+  .paper-write__left-picks .paper-btn {
+    border: 2px solid ButtonBorder;
+  }
 }
 
 /* Five buttons. One the sentence uses is filled with its sense's color and

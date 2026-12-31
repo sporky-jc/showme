@@ -367,6 +367,10 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // up: `typed` is null only until the first key press.
   const openedOnLeftWords =
     editing && typed === null && leftWords === null && draft !== null && draft.trim() !== editing.show.trim();
+  // The box still holds the very words that came back: no praise for them
+  const cameBack = Boolean(editing?.toRedo) && text.trim() === editing?.show.trim();
+  // Why they came back, in the words My sentences shows (GET /MyPage)
+  const tip = editing?.toRedo ? editing.tip?.text : undefined;
   const words = countWords(text);
   const charactersLeft = MAX_LENGTH - text.length;
   // Calm while the sentence may tell of harm (see staysCalm), worked out as
@@ -379,17 +383,17 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const found = senseCoach ? senseWords(text) : NO_SENSES;
   const used = SENSES.filter(({ key }) => found[key]);
   const tellWord = repeatedTellWord(text, tell);
-  const cheer = cheerFor(words, calm, tellWord);
+  const cheer = cameBack && !calm && !tellWord ? "Make a change, then send it again." : cheerFor(words, calm, tellWord);
   // What Scribbles says and how he looks (see writeCoach.ts)
   const coach = coachFor({
     tip: sense && asking ? SENSES[sense.index].tips[sense.turn % SENSES[sense.index].tips.length] : null,
-    redoUntouched: Boolean(editing?.toRedo) && typed === null,
+    redoUntouched: !calm && (cameBack || (Boolean(editing?.toRedo) && typed === null)),
     tellWord,
     words,
     usedSenses: used.length,
     senseCoach,
     calm,
-    unsent: unsent === text,
+    unsent: cameBack || unsent === text,
   });
 
   // The Tell's photo: small beside the Tell on a phone, in a frame of its
@@ -563,7 +567,9 @@ function WriteSentence({ id }: { id: string | undefined }) {
             {openedOnLeftWords && (
               <div className="paper-write__notice paper-write__left" role="group" aria-labelledby="show-left">
                 <p id="show-left">The box has words you didn't send last time.</p>
-                <p className="paper-write__left-saved">Your saved sentence: “{editing.show}”</p>
+                <p id="show-saved" className="paper-write__left-saved">Your saved sentence: “{editing.show}”</p>
+                {/* The tip is about that sentence, not the words in the box */}
+                {tip && <p id="show-tip" className="paper-write__left-saved">Scribbles’ tip: {tip}</p>}
                 <div className="paper-write__left-picks">
                   <button
                     type="button"
@@ -596,6 +602,11 @@ function WriteSentence({ id }: { id: string | undefined }) {
               {leftWords === "kept" ? "These words stay." : leftWords === "saved" ? "Your saved sentence is in the box." : ""}
               {busyElsewhere && whySignIn?.said}
             </p>
+            {tip && !openedOnLeftWords && (
+              <p id="show-tip" className="paper-mine__tip-bubble paper-write__tip">
+                <span className="paper-mine__tip-label">Scribbles’ tip</span> {tip}
+              </p>
+            )}
             <label className="paper-write__label" htmlFor="show-sentence">
               Now show it
             </label>
@@ -608,6 +619,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
               placeholder="Don't just tell me, instead SHOW ME!"
               aria-describedby={[
                 openedOnLeftWords && "show-left",
+                tip && openedOnLeftWords && "show-saved",
+                tip && "show-tip",
                 ask && "show-ask",
                 ...(picks.length > 0 ? ["show-choose", ...picks.map((_, i) => `show-pick-${i}`)] : []),
                 "show-count",
