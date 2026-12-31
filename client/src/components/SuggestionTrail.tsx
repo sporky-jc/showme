@@ -30,6 +30,7 @@ const FOUND: Record<string, string> = {
   gallery: "not OK for the gallery",
   topic: "off topic",
   technique: "technique missing",
+  pick: "not one of the picks",
   shows: "doesn't show",
   grammar: "grammar",
 };

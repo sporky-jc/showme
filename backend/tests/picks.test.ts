@@ -8,6 +8,7 @@ import { PICKS_1_SET, PICKS_2_SET } from "../reviewer/eval/picksSet.js";
 import { FIVE_SKILLS_SET } from "../reviewer/eval/fiveSkillsSet.js";
 import { setFor } from "../reviewer/eval/sets.js";
 import { SKILL_JUDGE_SET } from "../reviewer/eval/skillJudgeSet.js";
+import { lineSuggestion } from "../reviewer/lineSuggestion.js";
 import { pickFact, picksIn, pickTip } from "../reviewer/picks.js";
 import { checkRules, hasNameDetails } from "../reviewer/rules.js";
 import { writingTipFor } from "../reviewer/reviewer.js";
@@ -86,6 +87,13 @@ const YES = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", d
 const facts = (more: Partial<Facts>): Facts => ({
   rules: { outcome: "pass" }, writingTip: null, technique: "allusion", techniqueFound: false, safety: "safe",
   welfare: { first: "no", second: "no" }, checklist: YES, second: YES, sentBackFor: {}, ...more,
+});
+
+describe("the teacher's trail", () => {
+  it("says the sentence has none of the picks", () => {
+    const line = { state: "decided", answers: [], decided: { step: "send-back", tip: "allusion", check: "technique", by: "words" } };
+    expect(lineSuggestion(line as never, { outcome: "pass" }).trail[0]).toMatchObject({ check: "words", said: "sent-back", found: ["pick"], why: true });
+  });
 });
 
 describe("the decider", () => {

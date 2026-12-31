@@ -5076,8 +5076,12 @@ summary,
 
 /* The stories an allusion Tell gives to use one of */
 .paper-write__picks {
-  margin-top: 12px;
   color: var(--paper-muted);
+}
+
+/* ("the Wild Things") */
+.paper-write__picks li::first-letter {
+  text-transform: uppercase;
 }
 
 .paper-write__picks p,

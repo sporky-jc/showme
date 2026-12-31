@@ -124,10 +124,11 @@ export const notInLineYet = (rules: RuleOutcome): LineSuggestion | null =>
 
 export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidden = 0): LineSuggestion => {
   // The word check first. (It also hears whether a sentence has the
-  // alliteration its Tell asks for: "by" says it sent this one back)
+  // alliteration, or one of the picks, its Tell asks for: "by" says it sent
+  // this one back)
   const byWords = line.state === "decided" && line.decided?.by === "words";
   const words: TrailStep = byWords
-    ? { check: "words", question: "rules", said: rules.outcome === "hold" ? "held" : "sent-back", found: [...(rules.outcome === "pass" ? [] : rules.reasons), "technique"], why: false }
+    ? { check: "words", question: "rules", said: rules.outcome === "hold" ? "held" : "sent-back", found: [...(rules.outcome === "pass" ? [] : rules.reasons), line.decided?.tip === "allusion" ? "pick" : "technique"], why: false }
     : rules.outcome === "pass"
       ? { check: "words", question: "rules", said: "nothing-found", why: false }
       : { check: "words", question: "rules", said: rules.outcome === "hold" ? "held" : "sent-back", found: rules.reasons, why: false };

@@ -124,9 +124,9 @@ anything goes live.
 "No pick there" is decided by code, so it's a plain test: the 98 sentences we have with no allusion
 must all be found to have none.
 
-**The expected answers in our old sets change with the rule:** an allusion that isn't a pick was
-"approve" and is now "send back". Those rows are marked by the code check alone, listed in the pull
-request, and changed in a commit of their own before the run. No other row's answer moves.
+**The expected answers in our old sets don't change** (checked by code, Dec 30): the 622 and the
+other whole-decider sets have 17 allusion rows with no pick, and none of them expects an approval.
+The skill sets have 21 real allusions with no pick, but those only measure a helper's answer.
 
 ## Steps
 

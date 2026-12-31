@@ -158,6 +158,32 @@ describe("Write", () => {
     expect(JSON.parse(saves()[0].data as string)).toMatchObject({ title: "day3" });
   });
 
+  it("shows an allusion Tell's picks, and a screen reader hears them at the box", async () => {
+    const list = tells(3);
+    const picks = [
+      { name: "Cinderella", why: "she did all the cleaning alone" },
+      { name: "WALL-E", why: "he cleaned up a whole planet by himself" },
+    ];
+    list[2] = { ...list[2], technique: "allusion", picks };
+    renderWrite({ mine: shows(2), tellList: list });
+
+    const show = await box();
+    expect(screen.getByRole("list", { name: "" }).textContent).toContain("Cinderella: she did all the cleaning alone");
+    expect(show).toHaveAccessibleDescription(
+      /^This Tell asks for an allusion Choose one name\. Write it in your sentence: Cinderella WALL-E 0 words/
+    );
+    // Words to read, not buttons
+    expect(screen.queryByRole("button", { name: /Cinderella/ })).not.toBeInTheDocument();
+  });
+
+  it("shows no picks on a Tell without them, as in a list this browser saved before", async () => {
+    const list = tells(3);
+    list[2] = { ...list[2], technique: "allusion" };
+    renderWrite({ mine: shows(2), tellList: list });
+    await box();
+    expect(screen.queryByText(/Choose one name/)).not.toBeInTheDocument();
+  });
+
   it("opens the Tell's refresher from its button, and puts the keyboard back on the button after", async () => {
     const user = userEvent.setup();
     const list = tells(3);
