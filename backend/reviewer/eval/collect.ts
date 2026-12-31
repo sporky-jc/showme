@@ -184,10 +184,7 @@ export const collectAnswers = async (
           const asked = skillAsked(input) ?? "soundWord";
           entry.skill = readSkill(asked, result.answer) ?? "invalid";
           if (asked === "hyperbole") entry.couldBeTrue = HyperboleAnswer.safeParse(result.answer).data?.couldBeTrue;
-          if (asked === "allusion") {
-            const said = PickAnswer.safeParse(result.answer).data;
-            if (said) entry.pickUse = `${said.use}, shows the Tell: ${said.showsTell}`;
-          }
+          if (asked === "allusion") entry.pickUse = PickAnswer.safeParse(result.answer).data?.use;
         } else entry.skill = result.failure;
         entry.ms.skill = result.ms;
       } else if (pass === "someoneHurt") {

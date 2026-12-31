@@ -135,11 +135,18 @@ The skill sets have 21 real allusions with no pick, but those only measure a hel
 | The first helper's checklist | 0 of 63 | 22 of 54 |
 | Both checklists | 13 of 63 | 4 of 54 |
 | The question, first wording | 0 of 62 | 7 of 54 |
+| The question, second wording | 0 of 62 | 11 of 54 |
+| **The first wording, with the checklist's "on topic" and "shows"** | **0 of 62** | **4 of 54** |
 
 **The question** gets the pick and our reason ("Cinderella: she did all the cleaning alone"), and
-says how it's used: it fits, the opposite, something else about them, or only the name. The 7
-were real likenesses that don't show the Tell (a hand in the honey jar, for a cousin who won't grow
-up). The second and last wording asks that as a step of its own.
+says how it's used: it fits, the opposite, something else about them, or only the name. The second
+wording asked as a step of its own if the likeness shows the Tell, and did worse.
+
+**Neither wording passed alone, and both tries are used up.** The last row is what the live line
+does with the question: it still needs the checklist to say on topic and shows. That judge wasn't in
+this plan's list. It was found by counting the saved answers again after the results, so the first set
+can't prove it: only the second set can, scored once, with every question asked. If it misses there,
+nothing goes live, and the owner hears.
 
 One sentence is left out of the count: "I think he beat us" is held by our worry words and goes to a
 teacher, so no helper reads it. The report names it. Pooh's reason on the page changed too, from

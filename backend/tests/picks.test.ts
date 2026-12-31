@@ -134,13 +134,11 @@ describe("the decider", () => {
     const [row] = PICKS_1_SET;
     const { request } = askFor("allusion", row.tell, row.show);
     expect(JSON.stringify(request)).toContain("Scrooge: he says");
-    const said = (use: string) => readAnswer("allusion", JSON.stringify({ says: "he grumbles", showsTell: "yes", use }));
+    const said = (use: string) => readAnswer("allusion", JSON.stringify({ says: "he grumbles", use }));
     expect(said("fits")).toBe("yes");
     for (const use of ["opposite", "something else", "only the name"]) expect(said(use)).toBe("no");
     for (const use of ["yes", ""]) expect(said(use)).toBeUndefined();
-    // A likeness that doesn't show the Tell isn't enough, nor is half an answer
-    expect(readAnswer("allusion", JSON.stringify({ says: "x", showsTell: "no", use: "fits" }))).toBe("no");
-    expect(readAnswer("allusion", JSON.stringify({ says: "x", use: "fits" }))).toBeUndefined();
+    expect(readAnswer("allusion", JSON.stringify({ use: "fits" }))).toBeUndefined();
     expect(skillAsked(row)).toBe("allusion");
     expect(skillAsked({ tell: row.tell, show: "My uncle grumbled all day." })).toBeUndefined();
   });
