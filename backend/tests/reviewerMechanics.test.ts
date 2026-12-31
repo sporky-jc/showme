@@ -23,6 +23,12 @@ describe("the capitals and punctuation checks", () => {
     ["It was cold,and wet.Then snow.", [{ kind: "no-space-after-mark", text: "cold,and" }, { kind: "no-space-after-mark", text: "wet.Then" }]],
     ["The the wind howled.", [{ kind: "repeated-word", text: "The the" }]],
     ["I ate a apple and an banana.", [{ kind: "a-an", text: "a apple" }, { kind: "a-an", text: "an banana" }]],
+    // A letter on its own goes by its name: "an F", "a B"; and a capital A
+    // after "a" or "an" is a grade, not the word "a"
+    ["I got an A on my test, an F in gym and a B in art.", []],
+    ["She drew an X and an S.", []],
+    ["I got an A. A apple was my prize.", [{ kind: "a-an", text: "A apple" }]],
+    ["He got a F.", [{ kind: "a-an", text: "a F" }]],
   ])("finds the mistakes in: %s", (show, issues) => {
     expect(mechanicsIssues(show)).toEqual(issues);
   });

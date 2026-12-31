@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isWrittenSound, misspelledWords } from "../reviewer/spelling.js";
-import { NOISES, formsOf } from "../reviewer/soundWords.js";
+import { NOISES, SOUND_WORDS, formsOf } from "../reviewer/soundWords.js";
+import { EVERYDAY_WORDS, MORE_NOISES } from "../reviewer/everydayWords.js";
 import { reviewSentence, type ReviewProvider, type SafetyCheck, type WelfareCheck } from "../reviewer/reviewer.js";
 import { REVIEW_INSTRUCTIONS } from "../reviewer/prompt.js";
 import { TIPS } from "../reviewer/tips.js";
@@ -110,9 +111,9 @@ describe("the spelling check", () => {
     ["I was late becuase my frend was wierd.", ["becuase", "frend", "wierd"]],
     ["He climed the hill.", ["climed"]],
     // Only looks stretched: neither "blorrp" nor "blorp" is a word
-    ["The slime went blorrrp.", ["blorrrp"]],
+    ["The slime went blorrrt.", ["blorrrt"]],
     // Echoes, but neither half is a word
-    ["The frog went zorp-zarp.", ["zorp", "zarp"]],
+    ["The frog went zelp-zarp.", ["zelp", "zarp"]],
     // Only a listed name with its capital: a misspelling at the start, or a
     // name without its capital, is still found
     ["Becuz it was cold, I ran.", ["Becuz"]],
@@ -215,5 +216,76 @@ describe("the reviewer and spelling", () => {
       { safety, welfare }
     );
     expect(suggestion).toEqual({ verdict: "approve", tip: "great", reasons: ["ai"], decidedBy: "ai" });
+  });
+});
+
+// A right word is never called a mistake (tasks/better-tips-plan.md)
+describe("everyday words and noises", () => {
+  it.each([
+    "My popsicle dripped on the countertop.",
+    "The wifi died in our treehouse.",
+    "Bzzt, clunk, the robot fell over.",
+    "The gate went fwoosh fwoosh.",
+    "Kersplat! The egg hit the floor.",
+    "Ker-splash went the frog, and ka-chunk went the door.",
+    "Clackety went the train.",
+    "Kathump! Kaboom! Pfft, brrt, bzzt.",
+    "Thumpity thump went the rabbit.",
+    "We made s'mores with our grandkids' marshmallows.",
+  ])("lets through: %s", (show) => {
+    expect(misspelledWords(show)).toEqual([]);
+  });
+
+  it.each([
+    ["We went hoem.", "hoem"],
+    ["He went skool.", "skool"],
+    ["They went swiming.", "swiming"],
+    ["Evryone went the wrong way.", "Evryone"],
+    ["Suprise!", "Suprise"],
+    ["Upstares went the puppy.", "Upstares"],
+    ["My frnd laughed.", "frnd"],
+    ["The strret was dark.", "strret"],
+    ["The plaity of it hurt.", "plaity"],
+    // Slips that look like a noise, or stand where one does
+    ["She went sucidal.", "sucidal"],
+    ["We went teh wrong way.", "teh"],
+    ["She goes allways first.", "allways"],
+    ["Goodmorning!", "Goodmorning"],
+    ["We hid behind the clff.", "clff"],
+    ["He put his stff away.", "stff"],
+    ["The blzzrd came.", "blzzrd"],
+    ["She was karing.", "karing"],
+    ["He had a kaugh.", "kaugh"],
+    ["Don't blam me.", "blam"],
+    ["My friend lola came over.", "lola"],
+    // A made-up noise no list can hold
+    ["Glorple went the drain.", "Glorple"],
+  ])("still catches: %s", (show, word) => {
+    expect(misspelledWords(show)).toEqual([word]);
+  });
+
+  // The owner's rule for adding words (Dec 31): the list may grow only if no
+  // misspelling gets by for it. Add slips here freely; never take one out to
+  // let a word in.
+  it("lets no known misspelling by, however long the lists get", () => {
+    const slips = (
+    "airplain allready allways alot amazeing arond awsome awya backwerds bak becuase becuz beggining beleive beutiful blak blam " +
+    "blankit blury blzzrd botes brekfast brrd bycicle choclate clff clim climbd climed congradulations coud cought craked crazzy " +
+    "cryed definately dffrnt diffrent dinasour dinosor dropt dwn elefant enuf evry evrywhere excitted exept favorit favrite feild " +
+    "fether finaly fone foto foward freazing freind freinds frozn frum fsst funy gess glitery gluvs goed goodmorning gren grrl " +
+    "hapened happend happybirthday hav hoem hom howm huged hungrey hury icecreem insid intresting jackit jumpd karing kaugh krazee " +
+    "krinkle kwiet laff laffed laghed lettus libary lisen loudley marshmellow minuts mitens nebor nife nite nock nothin nuckle " +
+    "outsid peeple peice peices poped prety probly quickley quikly quitely rane realy recieve recieved rinkle rong runing runn " +
+    "runned sandwitch scard screek screem sed seperate sheild shink shivring shoping shoud shrrt shunk skool skreech skrem skwid " +
+    "sliped slowley smel sno snoman somthing spagetti splach steped stff stomache stoped stpo straght strate streem sucidal " +
+    "sumtimes suprise swiming tast teh tempature thay thier thr throwed thruogh thuder togather tommorow tomorow tounge tru tryed " +
+    "tuch untill upstares upstayrs vegatable wer wether whach wheep whent whisle wich wierd windoe wisper woud wrawng wsa wus yeh"
+    ).split(" ");
+    expect(slips.filter((slip) => misspelledWords(`My ${slip} was there.`).length === 0)).toEqual([]);
+  });
+
+  it("keeps the new noises away from the sound-word check, which asks no helper", () => {
+    for (const noise of MORE_NOISES) expect(SOUND_WORDS.has(noise), noise).toBe(false);
+    for (const word of [...EVERYDAY_WORDS, ...MORE_NOISES]) expect(word).toBe(word.toLowerCase());
   });
 });

@@ -38,6 +38,8 @@ export const MECHANIC_TIP: Record<Mechanic, TipId> = {
 
 // "an" goes before a vowel sound: "an hour", but "a unicorn", "a one"
 const AN_BEFORE_CONSONANT = /^(hour|honest|honou?r|heir)/i;
+// ... and before a letter on its own, by how its name sounds: "an F", "a B"
+const AN_BEFORE_LETTER = /^[AEFHILMNORSX]$/;
 const A_BEFORE_VOWEL = /^(uni|use|usu|uti|ure|one|once|eu|ewe|u-|ufo)/i;
 
 // Words someone calls out twice when they speak: "No no!", "Help help!"
@@ -117,9 +119,13 @@ export const mechanicsIssues =(text: string): MechanicsIssue[] => {
     if (isSameWordAgain(i) && !isDeliberate(i)) add("repeated-word", `${before[0]} ${word[0]}`);
 
     // "a" or "an" before the next word
-    if (/^\s+$/.test(between) && /^(a|an)$/i.test(before[0]) && !/^[A-Z]{2,}$/.test(word[0])) {
+    // (A capital A after one of them is a grade: "I got an A on my test")
+    const isGrade = before[0] === "A" && i > 1 && /^(?:a|an)\s+A$/i.test(trimmed.slice(words[i - 2].index, before.index + 1));
+    if (/^\s+$/.test(between) && /^(a|an)$/i.test(before[0]) && !isGrade && !/^[A-Z]{2,}$/.test(word[0])) {
       const vowel = /^[aeiou]/i.test(word[0]);
-      const wantsAn = (vowel && !A_BEFORE_VOWEL.test(word[0])) || AN_BEFORE_CONSONANT.test(word[0]);
+      const wantsAn = /^[A-Z]$/.test(word[0])
+        ? AN_BEFORE_LETTER.test(word[0])
+        : (vowel && !A_BEFORE_VOWEL.test(word[0])) || AN_BEFORE_CONSONANT.test(word[0]);
       if (/^a$/i.test(before[0]) === wantsAn) add("a-an", `${before[0]} ${word[0]}`);
     }
   }
