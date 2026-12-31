@@ -16,22 +16,27 @@ and one made-up hero.
 
 ## The picks (the owner looks these over)
 
-| Tell | Picks |
-|---|---|
-| My mom is weak in the knee whenever she sees a mouse. | Superman, Achilles, Scooby-Doo, the Cowardly Lion |
-| My sister talks to every animal she meets. | Dr. Dolittle, Snow White, Mowgli, the Wild Robot |
-| The trip home took much longer than we planned. | Odysseus, Dorothy, Moana, Nemo |
-| She made friends with a scary-looking monster. | Beauty and the Beast, Shrek, Toothless, the Wild Things |
-| She found a hidden door behind the bookcase. | Narnia, Wonderland, Hogwarts, the Batcave |
-| She had to clean up after the whole party by herself. | Cinderella, WALL-E, SpongeBob, Hercules |
-| My little sister thinks she is a superhero. | Wonder Woman, Superman, Spider-Man, Batman |
-| My little cousin never wants to grow up. | Peter Pan, Bluey, Baby Yoda, Winnie the Pooh |
-| My uncle is grumpy about the holidays. | Scrooge, the Grinch, Squidward, Oscar the Grouch |
+| Tell | Picks | Also counts |
+|---|---|---|
+| My mom is weak in the knee whenever she sees a mouse. | Superman, Achilles, Scooby-Doo, the Cowardly Lion | kryptonite |
+| My sister talks to every animal she meets. | Dr. Dolittle, Mowgli, Tarzan, the Wild Robot | Doctor Dolittle, Roz |
+| The trip home took much longer than we planned. | Odysseus, Dorothy, Moana, Nemo | the Odyssey, Oz |
+| She made friends with a scary-looking monster. | Beauty and the Beast, Shrek, Toothless, the Wild Things | Belle |
+| She found a hidden door behind the bookcase. | Narnia, Wonderland, Hogwarts, the Batcave | Alice |
+| She had to clean up after the whole party by herself. | Cinderella, WALL-E, SpongeBob, Rapunzel | |
+| My little sister thinks she is a superhero. | Wonder Woman, Superman, Spider-Man, Batman | |
+| My little cousin never wants to grow up. | Peter Pan, Bluey, Baby Yoda, Winnie the Pooh | Neverland, the Lost Boys, Grogu, Pooh |
+| My uncle is grumpy about the holidays. | Scrooge, the Grinch, Squidward, Oscar the Grouch | |
 
-Old and new on each, so most children know one or two. None is a common first name by itself. Each
-has a few words on why it fits ("Cinderella: she did all the cleaning alone"), so a child who
-doesn't know one isn't stuck, and a few other ways to write it that count too ("kryptonite" for
-Superman, "Achilles' heel", "Neverland", "Doctor Dolittle", "Grogu").
+Old and new on each, so most children know one or two. Each has a few words on why it fits
+("Cinderella: she did all the cleaning alone"), so a child who doesn't know one isn't stuck.
+Capitals, hyphens, spaces, accents, curly quotes and "'s" don't matter ("spiderman", "Scooby
+Doo", "Wall E"), except that Toothless, the Wild Things, Wonderland, Belle and Alice need their
+capital: "a toothless monster" and "a winter wonderland" name nothing. Some are first names too
+(Dorothy, Belle, Alice), so "my friend Dorothy" is among the sentences that must go back.
+
+**Not Snow White, Mary Poppins or Christopher Robin:** our private-details rule reads each as a
+real person's full name, and that rule doesn't change here.
 
 ## What changes
 
@@ -40,16 +45,28 @@ Superman, "Achilles' heel", "Neverland", "Doctor Dolittle", "Grogu").
    the name and the why (`contract/api.ts`, optional, so an old saved list still reads).
 2. **The Write page** shows them under the badge "This Tell asks for an allusion", for a new
    sentence and an edit. How it looks: a mockup, which the owner picks.
-3. **Is a pick there?** Code, whole words, any capitals (`techniques.ts`). None: it goes back, as
-   alliteration does today ("no" from the code, after every worry, private-details and kind-words
-   check, never for a child's report of a put-down).
-4. **Does it show the Tell?** First choice: no new question. The first helper's checklist already
-   says if a sentence shows its Tell and uses its skill. If that misses the bar, one small question
+3. **Is a pick there?** Code (`techniques.ts`). None: it goes back, after every worry and
+   private-details check, and never for a child's report of a put-down. Not quite as alliteration
+   does: the second helper's "is it fine to share?" is read first, as for a simile, so a
+   kind-words send-back and its note to the teacher aren't lost. And no helper can overrule it
+   later: a sentence with no pick is never approved by Scribbles. After two send-backs a person
+   decides, as today.
+4. **Does it show the Tell?** First choice: no new question. It fits when the first helper's
+   checklist says yes to all three it already answers: on topic, uses the skill, shows. If that misses the bar, one small question
    to the same helper, only where a pick was found: how is this like Cinderella, and does that show
    the Tell? The order is fixed now: the first that passes is used.
 5. **The tip** uses the Tell's own picks, the way a story's full name does today (`storyNames.ts`):
-   none there: "Use one of these: Cinderella, WALL-E, SpongeBob or Hercules."; there but it doesn't
-   fit: "Show how it's like Cinderella. What is the same?"
+   none there: "Use one of these: Cinderella, WALL-E, SpongeBob or Rapunzel."; there but it doesn't
+   fit: "Show how it's like Cinderella. What is the same?" The second is also the tip when a pick is
+   there and the checklist says off topic or doesn't show, where today's would be "Add a sound you
+   would hear". Which sentences go back that way doesn't change, only the words.
+6. **The lesson** (`client/src/refreshers.ts`) opens on the Write page the first time and says to
+   use any story. It gets one line more: "Your Tell gives you four to pick from." The film stays: it
+   says to look for a name everyone knows, and the picks are that.
+7. **Small:** the picks the spelling check doesn't know as a first word go in `STORY_WORDS`; the
+   teacher's trail says "not one of the picks"; every place that builds the facts gets the code
+   check (`line.ts`, `eval/decideScore.ts`, `eval/hurtSplit.ts`), or the scores would test the old
+   rule. The Today page shows the Tell without picks, as it shows no lesson: Write always has them.
 
 Not built: a child's own choice of story (the owner: picks only), picks for other skills, fixing a
 misspelled pick (the tip shows the right spelling).
@@ -64,7 +81,8 @@ misspelled pick (the tip shows the right spelling).
 | Every model question's words | The pins in `reviewer.test.ts` | |
 | Every Tell's words, id, key and picture | `tellList.test.ts` | |
 | Names QA Wolf finds ("This Tell asks for an allusion", "Now show it", "Ask Scribbles") | Page tests | |
-| No pick is stopped by our own rules (private details, unkind words, spelling) | A test writes every pick and other spelling into a sentence and runs the rules and writing checks | |
+| "Is it fine to share?" and its note to the teacher, with no pick in the sentence | Tests of each mix of the two helpers' answers and earlier send-backs | |
+| No pick is stopped by our own rules (private details, unkind words, spelling) | A test writes every pick and other way to write it into a sentence and runs the rules and writing checks | |
 
 ## What a child notices
 
@@ -83,7 +101,12 @@ or older sentence, and each labeled blind by two others. Only rows all three agr
 | Each set, about 100 | |
 |---|---|
 | A pick that shows the Tell | 54, 6 a Tell, every pick at least once |
-| A pick that doesn't | 45, 5 a Tell: only watching or wearing it, a pet or friend with the name, the wrong thing about the story, the opposite of the Tell |
+| A pick that doesn't | 45, 5 a Tell: only watching it or owning a toy of it, a pet or friend with the name, the wrong thing about the story, the opposite of the Tell |
+
+On the superhero Tell, wearing the cape or playing the hero does show it, so it counts as fitting.
+After rows are dropped, each set needs at least 40 that fit and 35 that don't, with 3 a Tell each
+way; the same writer adds more until it does, before any run.
+
 
 The first set is for choosing (the checklist, or the question, at most two wordings). The second is
 frozen before any run and scored once. **Bars for each set:** at most 1 in 10 wrong each way, none
@@ -109,7 +132,7 @@ request, and changed in a commit of their own before the run. No other row's ans
 | Question | Answer I'd take |
 |---|---|
 | Must the child press a pick, or type it? | Type it. The picks are words to read, not buttons: writing it in is the exercise |
-| After three send-backs for the skill? | As for alliteration today: the code's "no" stands, and a person decides |
+| After repeated send-backs? | A sentence with no pick is never approved by Scribbles. After two send-backs a person decides |
 | Is it less strict about a worry? | No. Every worry check comes first and doesn't change |
 
 ## Undo
@@ -120,6 +143,7 @@ Take the pull request back out. The picks are extra; no saved sentence depends o
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A, the plan | 7 / 7 / 0 | No worry or put-down report is lost or late. **Fixed:** copying alliteration would have dropped a kind-words send-back and its teacher note; a helper could have approved a sentence with no pick after three tries; Snow White is stopped as a full name; the "doesn't fit" tip would rarely have shown; other names for a pick (Belle, Roz, Pooh) are listed; the lesson said to use any story; wearing a cape does show the superhero Tell. **Small, all fixed:** capitals for Toothless and Wonderland, Dorothy as a first name, Hercules swapped for Rapunzel, spelling, the scores' facts, the trail's words, the Today page |
 
 ## The owner's OKs
 
