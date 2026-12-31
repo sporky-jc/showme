@@ -116,6 +116,7 @@ really went back, it would pass about 1 time in 5. The results will say so.
 |---|---|---|---|
 | First wording, the seen 104 | 1 of 52 | 1 of 52 | |
 | First wording, the 103 new ones, once | **6 of 57** | **6 of 46** | 0 of 24 |
+| **Today's check, the same 103** | 7 of 57 | **23 of 46** | |
 | Second wording, all 207 seen | 6 of 109 | **13 of 98** | 0 of 24 |
 
 **It missed on the new ones, both ways, so the first wording isn't used.** The limits stay where
@@ -134,11 +135,25 @@ It's tried on every sentence seen so far, now 207: the 103 aren't new anymore. I
 scored once on a **fresh** new set, made the same way by a writer and labelers who get the same
 table, with the same bars. If it misses either, allusion stays as it is.
 
-**It missed too, so we stop: allusion stays as it is, and nothing live changed.** Told to look for
+**It missed too, so no third wording, and nothing live changed.** Told to look for
 clues, the helper found them everywhere: any detective became Sherlock Holmes, a cousin who wants
 to stay six became Peter Pan, and an uncle like a sleepy bear became Winnie the Pooh. It still
 called pirates and elves "famous", and it still missed the same quiet hints (*Shrek*, *Charlotte's
 Web*). Pushing it to find more makes it invent more, so another wording isn't the way.
+
+**But today's check is far worse on the new sentences** (run 52893277731, scored after both tries).
+We only knew it on our older ones, where it wrongly counted 7 of 52. The first wording was never
+fitted to these 103, so this is a fair comparison:
+
+| All 207 | There, but sent back | Missing, but counted |
+|---|---|---|
+| Today's check | 7 of 109 | 30 of 98 |
+| First wording | 7 of 109 | 7 of 98 |
+
+Our rule was "passes the bar, or isn't used", and by it the first wording isn't used. The rule
+never asked if it beats today's check. Changing it after seeing the results is the owner's call,
+not ours. If they say yes, the question is in commit c7baa90, the live step is step 4 as written,
+and allusion stays "only measured" in the model checklist, since it's over the limit.
 
 The question's code was taken back out. The 103 sentences stay, as the `allusion` set.
 
