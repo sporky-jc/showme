@@ -44,7 +44,12 @@ real person's full name, and that rule doesn't change here.
    other ways to write it. The Tell's own words, id and key don't change. The website's copy is sent
    the name and the why (`contract/api.ts`, optional, so an old saved list still reads).
 2. **The Write page** shows them under the badge "This Tell asks for an allusion", for a new
-   sentence and an edit. How it looks: a mockup, which the owner picks.
+   sentence and an edit, right after the badge. How it looks: a mockup, which the owner picks (A: just
+   the names; B: names and why, which I'd take). A screen reader hears the badge, "Choose one name.
+   Write it in your sentence:" and the four names on reaching the box (`aria-describedby`, both
+   ways it's written). For B: a `ul` with `role="list"`, name and reason on one line ("Cinderella:
+   she did all the cleaning alone"), and reasons that don't need the show ("he mops the restaurant
+   floor").
 3. **Is a pick there?** Code (`techniques.ts`). None: it goes back, after every worry and
    private-details check, and never for a child's report of a put-down. Not quite as alliteration
    does: the second helper's "is it fine to share?" is read first, as for a simile, so a
@@ -148,6 +153,7 @@ Take the pull request back out. The picks are extra; no saved sentence depends o
 |---|---|---|---|
 | 1 | A, the plan | 7 / 7 / 0 | No worry or put-down report is lost or late. **Fixed:** copying alliteration would have dropped a kind-words send-back and its teacher note; a helper could have approved a sentence with no pick after three tries; Snow White is stopped as a full name; the "doesn't fit" tip would rarely have shown; other names for a pick (Belle, Roz, Pooh) are listed; the lesson said to use any story; wearing a cape does show the superhero Tell. **Small, all fixed:** capitals for Toothless and Wonderland, Dorothy as a first name, Hercules swapped for Rapunzel, spelling, the scores' facts, the trail's words, the Today page |
 | 2 | A, the fixes | 1 / 3 / 0 | All 14 fixed. **Fixed, caused by a fix:** swapping the words of every tip would have changed one a teacher picked by hand; now only the `allusion` tip's words are swapped, as the auditor proposed. **Small, fixed:** a tip for a missing capital, Oz needs its capital, why Max isn't listed. The random cases list the sentences that now get "kind words" before the skill tip: stricter, and expected |
+| 1 | B, the mockup | A: 2 / 3 / 1, B: 1 / 5 / 1 | **Fixed in the plan:** a screen reader never heard the picks at the box; the older one too (the badge); the words, the list and one line each. A has no reasons, so a child who knows none of the four is stuck: another point for B. Not tested yet: VoiceOver, NVDA and a real phone keyboard |
 
 ## The owner's OKs
 
