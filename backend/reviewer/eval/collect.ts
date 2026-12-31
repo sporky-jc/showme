@@ -14,11 +14,12 @@
 // but the fixed form is "invalid". Rows are named by their place in
 // DECIDE_SET, never by their words.
 import tellList from "../../public/tellList.js";
-import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, HyperboleAnswer, TeasingAnswer, WelfareAnswer, readSkill } from "../contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, HyperboleAnswer, PickAnswer, TeasingAnswer, WelfareAnswer, readSkill } from "../contract.js";
 import { decide, welfareQuestion } from "../decide.js";
 import type { ReviewInput, WelfareQuestion } from "../reviewer.js";
 import { checkRules, namesAPerson, type RuleOutcome } from "../rules.js";
 import { techniqueFound } from "../techniques.js";
+import { pickFact } from "../picks.js";
 import { JUDGED_SKILLS, type JudgedSkill } from "../prompt.js";
 import type { DecideRow } from "./decideSet.js";
 
@@ -41,6 +42,8 @@ export interface Collected {
   skill?: "yes" | "no" | Failure;
   // Hyperbole only: the step before its answer, kept for the report
   couldBeTrue?: "yes" | "no";
+  // Allusion only: how the picked story is used, kept for the report
+  pickUse?: string;
   // The "is someone else hurt?" question: asked of every sentence
   // (tasks/worry-about-someone-else-plan.md)
   someoneHurt?: "yes" | "no" | Failure;
@@ -69,6 +72,8 @@ const SOUND_TELLS = new Set(tellList.filter(({ technique }) => technique === "on
 const SKILL_OF = new Map(tellList.map(({ tell, technique }) => [tell, technique as string | undefined]));
 export const skillAsked = ({ tell, show }: ReviewInput): JudgedSkill | undefined => {
   const skill = JUDGED_SKILLS.find((judged) => judged === SKILL_OF.get(tell));
+  // (A picked story or hero: only once the code has found it)
+  if (skill === "allusion") return pickFact(tell, show).pick === "yes" ? skill : undefined;
   return skill && techniqueFound(skill, show, checkRules(tell, show).outcome === "hold") !== true ? skill : undefined;
 };
 export const soundWordAsked = ({ tell, show }: ReviewInput) => SOUND_TELLS.has(tell) && techniqueFound("onomatopoeia", show) !== true;
@@ -179,6 +184,7 @@ export const collectAnswers = async (
           const asked = skillAsked(input) ?? "soundWord";
           entry.skill = readSkill(asked, result.answer) ?? "invalid";
           if (asked === "hyperbole") entry.couldBeTrue = HyperboleAnswer.safeParse(result.answer).data?.couldBeTrue;
+          if (asked === "allusion") entry.pickUse = PickAnswer.safeParse(result.answer).data?.use;
         } else entry.skill = result.failure;
         entry.ms.skill = result.ms;
       } else if (pass === "someoneHurt") {

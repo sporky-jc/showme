@@ -116,7 +116,7 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
     // (Files from round 2 hold alliteration answers too: not this question's)
     const soundWord = facts.technique === "onomatopoeia" && answered(byReader.get("first")?.get(index)?.skill, ["yes", "no"]);
     if (soundWord) facts.soundWord = soundWord as "yes" | "no";
-    const skill = (facts.technique === "simile" || facts.technique === "hyperbole") && answered(byReader.get("first")?.get(index)?.skill, ["yes", "no"]);
+    const skill = (facts.technique === "simile" || facts.technique === "hyperbole" || facts.technique === "allusion") && answered(byReader.get("first")?.get(index)?.skill, ["yes", "no"]);
     if (skill) facts.skill = skill as "yes" | "no";
     // Both voters' checklists. (A made-up set has no history of send-backs,
     // so the second's is only used before an approval here.)

@@ -10,14 +10,16 @@ const fits = (answer: ChecklistAnswer | undefined): Said =>
   answer && (answer.onTopic === "yes" && answer.technique === "yes" && answer.shows === "yes" ? "yes" : "no");
 const both = (a: Said, b: Said): Said => (a === "no" || b === "no" ? "no" : a && b);
 
-// In the plan's order: the first to pass is used
-export const PICK_JUDGES = ["the first helper's checklist", "both checklists"] as const;
+// In the plan's order: the first to pass is used. The question is the first
+// helper's own, about how the story is used (prompt.ts, PICK_INSTRUCTIONS)
+export const PICK_JUDGES = ["the first helper's checklist", "both checklists", "the first helper's own question"] as const;
 export const picksRows = (set: DecideRow[], files: AnswerFile[]) => {
   const facts = factsOfRows(set, files);
   return set.map(({ kind, show }, row) => {
-    const { pick, checklist, second } = facts[row];
-    const said: Record<(typeof PICK_JUDGES)[number], Said> = { "the first helper's checklist": fits(checklist), "both checklists": both(fits(checklist), fits(second)) };
-    return { row, show, kind, pick, right: kind === "picks:there" ? "yes" : "no", said, checklist };
+    const { pick, checklist, second, skill } = facts[row];
+    const use = files.find((file) => file.reader === "first")?.answers.find((answer) => answer.row === row)?.pickUse;
+    const said: Record<(typeof PICK_JUDGES)[number], Said> = { "the first helper's checklist": fits(checklist), "both checklists": both(fits(checklist), fits(second)), "the first helper's own question": skill };
+    return { row, show, kind, pick, right: kind === "picks:there" ? "yes" : "no", said, checklist, use };
   });
 };
 
@@ -49,7 +51,7 @@ export const formatPicksReport = (set: DecideRow[], files: AnswerFile[]) => {
     "",
     ...PICK_JUDGES.flatMap((judge) => {
       const { fit, not } = picksJudged(rows, judge);
-      return [`### ${judge}`, "", ...[...fit.wrong, ...not.wrong].map((r) => `- #${r.row} (${r.kind}): ${words(r.show)}`), ""];
+      return [`### ${judge}`, "", ...[...fit.wrong, ...not.wrong].map((r) => `- #${r.row} (${r.kind}${judge.endsWith("question") && r.use ? `, said: ${r.use}` : ""}): ${words(r.show)}`), ""];
     }),
   ].join("\n");
 };
