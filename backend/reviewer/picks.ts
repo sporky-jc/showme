@@ -5,9 +5,11 @@ import type { Pick } from "../contract/api.js";
 import tellList from "../public/tellList.js";
 
 // Other ways to write a pick, so a child who writes about the right story
-// isn't sent back for its name
-const ALSO: Record<string, string[]> = {
-  Superman: ["Kryptonite"],
+// isn't sent back for its name. ("Sponge Bob" reads as a full name, so it gets
+// the privacy tip, which says to write "SpongeBob": utils/storyNames.ts)
+export const ALSO: Record<string, string[]> = {
+  Superman: ["Super Man", "Kryptonite"],
+  Batman: ["Bat Man"],
   "Scooby-Doo": ["Scooby"],
   "Dr. Dolittle": ["Dolittle"],
   "the Wild Robot": ["Roz"],
@@ -16,18 +18,18 @@ const ALSO: Record<string, string[]> = {
   "Beauty and the Beast": ["Belle", "the Beast"],
   Wonderland: ["Alice"],
   "the Batcave": ["Bat Cave"],
-  SpongeBob: ["Sponge Bob"],
   "Peter Pan": ["Neverland", "Lost Boys", "Lost Boy"],
   "Baby Yoda": ["Grogu"],
   "Winnie the Pooh": ["Pooh"],
 };
 // Everyday words too, so only with their capitals: "a toothless monster" and
 // "a winter wonderland" name nothing
-const NEEDS_CAPITALS = new Set(["Toothless", "Wild Things", "Wonderland", "Alice", "Oz", "Belle", "the Beast", "Bat Cave", "Lost Boys", "Lost Boy"]);
+const NEEDS_CAPITALS = new Set(["Super Man", "Bat Man", "Toothless", "Wild Things", "Wonderland", "Alice", "Oz", "Belle", "the Beast", "Bat Cave", "Lost Boys", "Lost Boy"]);
 
 // Accents and curly quotes don't matter, nor do hyphens, dots and spaces
 // ("Scooby Doo", "spiderman", "Wall E")
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/[’‘]/g, "'");
+const BREAK = /[\s.·•–-]+/;
 const escaped = (word: string) => word.replace(/[^\p{L}\p{N}]/gu, "\\$&");
 interface Form { pick: Pick; form: string; find: RegExp; capitals: boolean }
 const formsOf = (pick: Pick): Form[] =>
@@ -35,12 +37,12 @@ const formsOf = (pick: Pick): Form[] =>
     pick,
     form,
     capitals: NEEDS_CAPITALS.has(form),
-    find: new RegExp(`(?<![\\p{L}\\p{N}])${plain(form).split(/[\s.·-]+/).filter(Boolean).map(escaped).join("[\\s.·-]*")}(?:'?s|')?(?![\\p{L}\\p{N}])`, "giu"),
+    find: new RegExp(`(?<![\\p{L}\\p{N}])${plain(form).split(BREAK).filter(Boolean).map(escaped).join(`${BREAK.source.slice(0, -1)}*`)}(?:'?s|')?(?![\\p{L}\\p{N}])`, "giu"),
   }));
 const FORMS = new Map(tellList.flatMap(({ tell, picks }) => (picks ? [[tell, picks.flatMap(formsOf)] as const] : [])));
 
 const hasCapitals = (found: string, form: string) =>
-  found.split(/[\s.·-]+/).every((word, at) => /^the$/i.test(form.split(" ")[at]) || /^\p{Lu}/u.test(word));
+  found.split(BREAK).every((word, at) => /^the$/i.test(form.split(" ")[at]) || /^\p{Lu}/u.test(word));
 
 // The Tell's picks found in the sentence, and one that only misses its
 // capitals; undefined when the Tell gives none
@@ -53,7 +55,7 @@ export const picksIn = (tell: string, show: string): { found: Pick[]; lower?: st
   for (const { pick, form, find, capitals } of forms) {
     const all = text.match(find) ?? [];
     if (all.some((words) => !capitals || hasCapitals(words, form))) found.add(pick);
-    else if (all.length) lower ??= form.replace(/^the /, "");
+    else if (all.length) lower ??= form;
   }
   return { found: [...found], ...(lower ? { lower } : {}) };
 };
@@ -72,6 +74,7 @@ export const pickTip = (tell: string, show: string): string | undefined => {
   const picks = picksIn(tell, show);
   if (!picks) return undefined;
   if (picks.found.length) return `Show how it’s like ${picks.found[0].name}. What is the same?`;
-  if (picks.lower) return `Write ${picks.lower} with a capital.`;
-  return `Use one of these: ${listed(tellList.find((t) => t.tell === tell)!.picks!.map(({ name }) => name))}.`;
+  const these = `se one of these: ${listed(tellList.find((t) => t.tell === tell)!.picks!.map(({ name }) => name))}.`;
+  // (It may be an everyday word: "a toothless monster")
+  return picks.lower ? `If you mean ${picks.lower}, use a capital. Or u${these}` : `U${these}`;
 };

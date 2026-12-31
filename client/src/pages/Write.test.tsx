@@ -176,6 +176,16 @@ describe("Write", () => {
     expect(screen.queryByRole("button", { name: /Cinderella/ })).not.toBeInTheDocument();
   });
 
+  it("shows the picks once the fresh list comes, on a Tell this browser saved without them", async () => {
+    const list = tells(3);
+    list[2] = { ...list[2], technique: "allusion" };
+    const { store } = renderWrite({ mine: shows(2), tellList: list });
+    await box();
+    const picks = [{ name: "Cinderella", why: "she did all the cleaning alone" }];
+    act(() => void store.dispatch({ type: "FETCH_TELL", payload: [...list.slice(0, 2), { ...list[2], picks }] }));
+    expect(screen.getByText("Cinderella:")).toBeInTheDocument();
+  });
+
   it("shows no picks on a Tell without them, as in a list this browser saved before", async () => {
     const list = tells(3);
     list[2] = { ...list[2], technique: "allusion" };

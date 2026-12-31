@@ -52,8 +52,9 @@ export const judged = (rows: Row[], skill: string, judge: Judge) => {
 };
 export const judgeFor = (rows: Row[], skill: string) => judgesOf(skill).find((judge) => judged(rows, skill, judge).passes);
 
-// The judge the live line uses (decide.ts, JUDGED_BY). Allusion has none
-// that passes, so it's only measured (tasks/skill-judge-plan.md)
+// The judge the live line uses (decide.ts, JUDGED_BY). Allusion's
+// judge needs a story the Tell gives, so the picks sets measure it, not
+// these (tasks/allusion-picks-plan.md)
 const IN_USE: Record<NonNullable<(typeof JUDGED_BY)["simile"]>, Judge> = { both: "both checklists", own: "own question and second checklist", alone: "own question" };
 const inUse = (rows: Row[], skill: (typeof FIVE_SKILLS)[number]) => {
   const by = skill === "allusion" ? undefined : JUDGED_BY[skill];

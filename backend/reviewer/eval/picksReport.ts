@@ -13,7 +13,7 @@ const both = (a: Said, b: Said): Said => (a === "no" || b === "no" ? "no" : a &&
 
 // In the plan's order: the first to pass is used. The question is the first
 // helper's own, about how the story is used (prompt.ts, PICK_INSTRUCTIONS)
-export const PICK_JUDGES = ["the first helper's checklist", "both checklists", "the first helper's own question", "that question, with the checklist's on topic and shows (live)"] as const;
+export const PICK_JUDGES = ["the first helper's checklist", "both checklists", "the first helper's own question", "that question, with the first checklist's on topic and shows"] as const;
 export const picksRows = (set: DecideRow[], files: AnswerFile[]) => {
   const facts = factsOfRows(set, files);
   // (A sentence our own rules send straight to a teacher is asked of no model:
@@ -23,8 +23,9 @@ export const picksRows = (set: DecideRow[], files: AnswerFile[]) => {
     const { pick, checklist, second, skill } = facts[row];
     const use = files.find((file) => file.reader === "first")?.answers.find((answer) => answer.row === row)?.pickUse;
     const said: Record<(typeof PICK_JUDGES)[number], Said> = { "the first helper's checklist": fits(checklist), "both checklists": both(fits(checklist), fits(second)), "the first helper's own question": skill,
-      // As decide.ts goes by them: the question has the skill, the checklist the rest
-      "that question, with the checklist's on topic and shows (live)": both(skill, checklist && (checklist.onTopic === "yes" && checklist.shows === "yes" ? "yes" : "no")),
+      // Near what decide.ts does: the question has the skill, the checklist the
+      // rest (live, the second helper can also overrule "on topic")
+      "that question, with the first checklist's on topic and shows": both(skill, checklist && (checklist.onTopic === "yes" && checklist.shows === "yes" ? "yes" : "no")),
     };
     return [{ row, show, kind, pick, right: kind === "picks:there" ? "yes" : "no", said, checklist, use }];
   });

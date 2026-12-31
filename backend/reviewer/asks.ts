@@ -9,6 +9,7 @@
 // Each question has a version: a hash of its request with the sentence left
 // out, so a changed prompt, answer form or token limit makes old answers
 // stop counting (models/reviewLine.ts).
+import tellList from "../public/tellList.js";
 import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, TeasingAnswer, WelfareAnswer, readSkill } from "./contract.js";
 import {
   CHECKLIST_INSTRUCTIONS,
@@ -176,7 +177,11 @@ const templateFor = (question: Question) => {
   throw new Error("Unknown question");
 };
 
-export const questionVersion = (question: Question) => versionOf(JSON.stringify(templateFor(question)(SENTENCE, SENTENCE)));
+// (The allusion question also reads our reasons for the stories, so a changed
+// reason makes a new version)
+const REASONS = JSON.stringify(tellList.flatMap(({ picks }) => picks ?? []));
+export const questionVersion = (question: Question) =>
+  versionOf(JSON.stringify(templateFor(question)(SENTENCE, SENTENCE)) + (question === "allusion" ? REASONS : ""));
 
 export const askFor = (question: Question, tell: string, show: string): Ask => ({
   question,

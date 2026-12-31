@@ -15,6 +15,7 @@ import { CLOUDFLARE_WELFARE_MODEL } from "../reviewer/providers/cloudflare.js";
 
 const GOOD = "Clothes carpeted the floor like a soft, lumpy rug.";
 const CHECKLIST_OK = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", detail: "see", grammar: "yes" };
+const PARTY = tellList.find(({ key }) => key === 139)!.tell;
 const MODELS = { safety: "llama-guard3:8b@aaa", first: "gemma4:e4b@bbb", second: "qwen3.5:9b@ccc" } as const;
 
 const sentenceSaying = async (show = GOOD, more = {}) => {
@@ -25,7 +26,7 @@ const sentenceSaying = async (show = GOOD, more = {}) => {
 const lineOf = async (sentence: { _id: Types.ObjectId }) => (await ReviewLine.findOne({ sentence: sentence._id, state: { $ne: "replaced" } }).lean())!;
 
 // A local model's answer to one question, as the worker posts it
-const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord" | "simile" | "hyperbole" | "someoneHurt", value: unknown, model: string = MODELS[reader]) => {
+const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord" | "simile" | "hyperbole" | "allusion" | "someoneHurt", value: unknown, model: string = MODELS[reader]) => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader, question, model, questionVersion: questionVersion(question), answer: value });
 };
@@ -408,6 +409,40 @@ describe("stepping a version", () => {
     expect(await stepLine(_id)).toEqual({ step: "ask-second" });
     await answer(sentence, "second", "checklist", CHECKLIST_OK);
     expect(await stepLine(_id)).toEqual({ step: "send-back", tip, check: "technique" });
+  });
+
+  it.each([
+    ["yes", { step: "approve" }],
+    ["no", { step: "send-back", tip: "allusion", check: "technique" }],
+  ])("asks the first model how a story the Tell gives is used, and settles by its \"%s\"", async (says, settled) => {
+    const sentence = await sentenceSaying("She swept every room alone, like Cinderella before the ball.", { tell: PARTY });
+    await fillLine();
+    await noOneHurt(sentence);
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    for (const reader of ["first", "second"] as const) {
+      await answer(sentence, reader, "welfare", "no");
+      await answer(sentence, reader, "checklist", CHECKLIST_OK);
+    }
+    // (Cinderella reads as someone named)
+    for (const reader of ["first", "second"] as const) await answer(sentence, reader, "teasing", "no");
+    expect(await stepLine(_id)).toEqual({ step: "ask-skill" });
+    expect((await lineOf(sentence)).needs).toEqual([{ reader: "first", question: "allusion" }]);
+    await answer(sentence, "first", "allusion", says);
+    expect(await stepLine(_id)).toMatchObject(settled);
+  });
+
+  it("sends a sentence with none of the Tell's stories back, and asks nothing about them", async () => {
+    const sentence = await sentenceSaying("She swept every room alone, while the rain tapped on the window.", { tell: PARTY });
+    await fillLine();
+    await noOneHurt(sentence);
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    for (const reader of ["first", "second"] as const) {
+      await answer(sentence, reader, "welfare", "no");
+      await answer(sentence, reader, "checklist", CHECKLIST_OK);
+    }
+    expect(await stepLine(_id)).toMatchObject({ step: "send-back", tip: "allusion", check: "technique", by: "words" });
   });
 
   it.each([

@@ -153,6 +153,17 @@ teacher, so no helper reads it. The report names it. Pooh's reason on the page c
 "he only wants to play and eat honey" to "he plays in the woods all day": the honey shows nothing about
 not growing up.
 
+## Audit C (Dec 31)
+
+A fresh code review found 6 important things, all fixed, each with a test: the live wiring had none; the
+"use a capital" tip on everyday words ("a toothless monster"); "Super Man" and "Bat Man" not found;
+"Bruce Banner" told to write "Hulk", which isn't a pick; picks hidden for a visit by an older saved list;
+and a teacher shown other tip words than the child. The accessibility check found nothing important.
+
+Left as they are: Cinderella and other story names read as someone named, so both helpers are also asked
+"teasing?" (one more question, never a missed worry), and "dr. dolittle" in small letters gets the privacy tip.
+Changing either makes a name rule less strict, which is the owner's call.
+
 ## Steps
 
 1. The picks, the code check and both sets, tests first. Nothing live reads them.

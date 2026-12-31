@@ -73,8 +73,10 @@ account gets 10,000 free a day, reset at midnight UTC.
    `set` on `skill-judge-seen`, `skill-judge` and `hyperbole` (836 different
    sentences on similes, metaphor, hyperbole, personification and allusion).
    Pass, in each: "The judges in use" has a ✅ for every skill with a mark: at
-   most 1 in 10 wrong each way, none unanswered. Allusion is only measured:
-   nothing tried has passed (`tasks/skill-judge-plan.md`). Runs started
+   most 1 in 10 wrong each way, none unanswered. Allusion is only
+   measured there: its Tells give stories to pick from, so its test is `set` on
+   `picks-1` and `picks-2`. Pass, in each: "that question, with the first
+   checklist's on topic and shows" has a ✅ (`tasks/allusion-picks-plan.md`). Runs started
    together don't stop each other. Not `five-skills` or `similes`: the same
    sentences, but graded the way they were before Dec 30.
 8. **Measure the tagger** (`measure-tagger.yml`). About 6,900 Neurons on

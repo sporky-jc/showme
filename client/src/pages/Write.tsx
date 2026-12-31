@@ -301,7 +301,10 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const number = editing ? userSentences.indexOf(editing) + 1 : undefined;
   // Its Tell in the list: the one the edited sentence's title names, or the
   // next one
-  const tellEntry = editing ? tellById(tellSentences, editing.title) : (heldTell ?? nextTell(userSentences, tellSentences, user.startSet));
+  // (The held one as the list has it now: the fresh list may come after, and
+  // a Tell saved in this browser earlier can lack its stories to pick from)
+  const held = heldTell && (tellById(tellSentences, heldTell.id) ?? heldTell);
+  const tellEntry = editing ? tellById(tellSentences, editing.title) : (held ?? nextTell(userSentences, tellSentences, user.startSet));
   if (!id && tellEntry && !heldTell) setHeldTell(tellEntry);
   // The Tell's words as stored with the sentence (or the list's, for a new
   // one), and as shown: without the "(Use a Simile)" ask, which the badge says

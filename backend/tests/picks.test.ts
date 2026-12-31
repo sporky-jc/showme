@@ -12,7 +12,7 @@ import { FIVE_SKILLS_SET } from "../reviewer/eval/fiveSkillsSet.js";
 import { setFor } from "../reviewer/eval/sets.js";
 import { SKILL_JUDGE_SET } from "../reviewer/eval/skillJudgeSet.js";
 import { lineSuggestion } from "../reviewer/lineSuggestion.js";
-import { pickFact, picksIn, pickTip } from "../reviewer/picks.js";
+import { ALSO, pickFact, picksIn, pickTip } from "../reviewer/picks.js";
 import { checkRules, hasNameDetails } from "../reviewer/rules.js";
 import { writingTipFor } from "../reviewer/reviewer.js";
 
@@ -41,9 +41,27 @@ describe("the picks (tasks/allusion-picks-plan.md)", () => {
     }
   });
 
+  it("are never stopped in their other forms either, nor in small letters where that's allowed", () => {
+    for (const { tell, picks } of ALLUSIONS) {
+      for (const { name } of picks!) {
+        for (const form of ALSO[name] ?? []) {
+          const show = `It was just like ${form} that night.`;
+          expect({ show, rules: checkRules(tell, show).outcome, name: hasNameDetails(show), found: names(tell, show) }).toEqual({ show, rules: "pass", name: false, found: [name] });
+        }
+        // (Our name rules ask about "dr. dolittle" in small letters: they stay strict)
+        if (name === "Dr. Dolittle") continue;
+        const small = `It was just like ${name.toLowerCase()} that night.`;
+        if (names(tell, small)!.length) expect({ small, name: hasNameDetails(small), tip: writingTipFor(small) }).toEqual({ small, name: false, tip: null });
+      }
+    }
+  });
+
   it.each([
     [MOUSE, "Mom froze like SCOOBY DOO.", "Scooby-Doo"],
     [MOUSE, "That mouse is Mom's kryptonite.", "Superman"],
+    [tellOf(143), "She flew off the couch like Super Man.", "Superman"],
+    [tellOf(143), "She hid in the dark like Bat Man.", "Batman"],
+    [CLEAN, "She was our own WALL•E.", "WALL-E"],
     [MOUSE, "It is her Achilles' heel.", "Achilles"],
     [CLEAN, "She was a real wall e.", "WALL-E"],
     [CLEAN, "It was Cinderella’s job all over again.", "Cinderella"],
@@ -61,6 +79,7 @@ describe("the picks (tasks/allusion-picks-plan.md)", () => {
     [TRIP, "We drank 8 oz of water."],
     [CLEAN, "She swept like Mary Poppins."],
     [CLEAN, "She cleaned the wallet."],
+    [tellOf(143), "She thinks she is a super man."],
     [MOUSE, "Mom ran like Nemo."],
   ])("aren't found in other words, or another Tell's: %s %s", (tell, show) => expect(names(tell, show)).toEqual([]));
 
@@ -81,7 +100,8 @@ describe("the tip", () => {
   it("names the Tell's own picks", () => {
     expect(pickTip(CLEAN, "She swept like Mary Poppins.")).toBe("Use one of these: Cinderella, WALL-E, SpongeBob or Rapunzel.");
     expect(pickTip(CLEAN, "She watched Cinderella on TV.")).toBe("Show how it’s like Cinderella. What is the same?");
-    expect(pickTip(DOOR, "It was like wonderland.")).toBe("Write Wonderland with a capital.");
+    expect(pickTip(DOOR, "It was like wonderland.")).toBe("If you mean Wonderland, use a capital. Or use one of these: Narnia, Wonderland, Hogwarts or the Batcave.");
+    expect(pickTip(MONSTER, "The beast growled.")).toMatch(/^If you mean the Beast, use a capital\. Or use one of these: Beauty/);
     expect(pickTip(tellList[0].tell, "Superman was cold.")).toBeUndefined();
   });
 });

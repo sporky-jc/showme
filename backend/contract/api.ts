@@ -446,10 +446,12 @@ export const GallerySentence = Sentence.extend({
 // students or the gallery
 export const ScribblesSuggestion = z.object({
   verdict: z.enum(VERDICTS),
+  // (With its own words when the student will see others than the list's:
+  // the stories a Tell gives to pick from, reviewer/picks.ts)
   tip: z
-    .enum(TIP_IDS)
+    .union([z.enum(TIP_IDS), z.object({ id: z.enum(TIP_IDS), text: z.string() })])
     .nullish()
-    .transform((id) => (id ? tipWithWords(id) : null)),
+    .transform((tip) => (typeof tip === "string" ? tipWithWords(tip) : (tip ?? null))),
   // Why: "worrying" means the student may need help
   reasons: z.array(z.enum(REASONS)),
   // Words not in the dictionary, and capitals and punctuation to fix

@@ -3,6 +3,7 @@ import { checkRules, hasNameDetails } from "../reviewer/rules.js";
 import { STORY_NAMES, storyNameTip } from "../utils/storyNames.js";
 
 const TELL = "My little sister thinks she is a superhero. (Use an Allusion)";
+const OTHER = "It is cold outside.";
 const tipFor = (show: string) => storyNameTip(TELL, show);
 
 describe("storyNameTip: a well-known character's full name", () => {
@@ -10,8 +11,13 @@ describe("storyNameTip: a well-known character's full name", () => {
     expect(checkRules(TELL, `She solved it like ${full}.`)).toEqual({ outcome: "hold", reasons: ["personal-details"] });
     expect(checkRules(TELL, `She solved it like ${short}.`)).toEqual({ outcome: "pass" });
     expect(hasNameDetails(`She solved it like ${short}.`)).toBe(false);
-    expect(tipFor(`She solved it like ${full}.`)).toBe(
+    expect(storyNameTip(OTHER, `She solved it like ${full}.`)).toBe(
       `"${full}" looks like a full name. Just write "${short}". Leave out other private things too.`
+    );
+    // A Tell that gives stories to pick from: never a name that would come back
+    const isPick = ["Superman", "Batman", "Spider-Man"].includes(short);
+    expect(tipFor(`She solved it like ${full}.`)).toBe(
+      `"${full}" looks like a full name. ${isPick ? `Just write "${short}".` : "Use one of these: Wonder Woman, Superman, Spider-Man or Batman."} Leave out other private things too.`
     );
   });
 
@@ -20,8 +26,8 @@ describe("storyNameTip: a well-known character's full name", () => {
   });
 
   it("reads capitals, spaces and \"'s\", and shows the child's own words", () => {
-    expect(tipFor("SHE IS LIKE SHERLOCK HOLMES!")).toContain('"SHERLOCK HOLMES" looks like a full name. Just write "Sherlock".');
-    expect(tipFor("She has Sherlock  Holmes's brain.")).toContain('"Sherlock  Holmes" looks like a full name. Just write "Sherlock".');
+    expect(storyNameTip(OTHER, "SHE IS LIKE SHERLOCK HOLMES!")).toContain('"SHERLOCK HOLMES" looks like a full name. Just write "Sherlock".');
+    expect(storyNameTip(OTHER, "She has Sherlock  Holmes's brain.")).toContain('"Sherlock  Holmes" looks like a full name. Just write "Sherlock".');
   });
 
   it("is there too for a name only the later name check stops", () => {

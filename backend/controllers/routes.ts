@@ -492,7 +492,7 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
       const suggestion = fromLine.get(String(sentence._id));
       return {
         ...sentence.toObject(),
-        suggestion: suggestion && withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0),
+        suggestion: suggestion && withPickTip(sentence, withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0)),
         ...tags.get(String(sentence._id)),
         ...marked(marks.get(String(sentence._id)), suggestion),
       };
@@ -517,7 +517,7 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
     const suggestion = forWords.get(`${String(sentence._id)} ${sentence.show}`);
     return {
       ...sentence.toObject(),
-      suggestion: suggestion && withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0),
+      suggestion: suggestion && withPickTip(sentence, withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0)),
       ...tags.get(String(sentence._id)),
       ...marked(marks.get(String(sentence._id)), suggestion),
     };
@@ -529,6 +529,12 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
 // ones (reviewer/worryMark.ts)
 const marked = (earlierShows: string[] | undefined, suggestion: object | undefined) =>
   !earlierShows?.length ? {} : { earlierShows, suggestion: markedSuggestion(suggestion) };
+
+// The "allusion" tip in the words the student will see (withNamedTip)
+const withPickTip = <T extends { tip?: TipId | null }>(sentence: Waiting, suggestion: T) => {
+  const text = suggestion.tip === "allusion" ? pickTip(sentence.tell, sentence.show) : undefined;
+  return text ? { ...suggestion, tip: { id: "allusion" as const, text } } : suggestion;
+};
 
 // A suggestion as the Teacher page reads it (the fields it's sent)
 type SavedSuggestion = { sentence: Types.ObjectId; show: string; verdict: Verdict; tip: TipId | null; reasons: Reason[] };

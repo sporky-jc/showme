@@ -171,9 +171,9 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
 
   const teacher = decided.teacher === "worry" || decided.teacher === "review" || decided.teacher === "look" ? decided.teacher : undefined;
   const tip = (decided.tip ?? null) as TipId | null;
-  // On hyperbole, the first model's own answer is the reason, never a
+  // On hyperbole and allusion, the first model's own answer is the reason, never a
   // checklist (decide.ts, JUDGED_BY)
-  const ownAlone = decided.check === "technique" && latest.has("first hyperbole");
+  const ownAlone = decided.check === "technique" && (latest.has("first hyperbole") || latest.has("first allusion"));
   const foundFor = (step: TrailStep) =>
     (!ownAlone && step.found?.includes(FOUND_FOR_CHECK[decided.check!]) === true) || (decided.check === "technique" && (step.said === "no-sound-word" || step.said === "no-skill"));
   const mark = (pick: (step: TrailStep) => boolean) => trail.forEach((step) => (step.why = pick(step)));

@@ -1,3 +1,5 @@
+import tellList from "../public/tellList.js";
+import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import app from "../app.js";
@@ -6,7 +8,7 @@ import type { ChecklistAnswer } from "../reviewer/contract.js";
 import { checkRules, HIDDEN, hasContactDetails, hasNameDetails, hasPersonalDetails, hideContactDetails, type RuleOutcome } from "../reviewer/rules.js";
 import { prepareShow } from "../reviewer/hosted.js";
 import { TIPS } from "../reviewer/tips.js";
-import { createSentence, createUser, sessionCookie } from "./helpers.js";
+import { createAdmin, createSentence, createUser, sessionCookie } from "./helpers.js";
 
 // Names the personal-details check misses (tasks/claude-hide-details-
 // lowercase-plan.md): spotted, hidden from the hosted model, and sent back
@@ -234,5 +236,31 @@ describe("the privacy tip names the words it means", () => {
     expect(tips["She found it like Sherlock Holmes."]).toBe(TIPS.more);
     expect(tips["My number is 555-123-4567."]).toBe("Leave out private things like full names, addresses and phone numbers.");
     expect(tips["mrs hill has my number 555-123-4567."]).toBe("Leave out private things like full names, addresses and phone numbers.");
+  });
+});
+
+describe("the allusion tip names the Tell's own stories (reviewer/picks.ts)", () => {
+  const PARTY = tellList.find(({ key }) => key === 139)!.tell;
+  const [ON_TV, NONE] = ["She watched Cinderella on TV.", "She swept like Mary Poppins."];
+  const words = { [ON_TV]: "Show how it’s like Cinderella. What is the same?", [NONE]: "Use one of these: Cinderella, WALL-E, SpongeBob or Rapunzel." };
+  const textsOf = (body: { show: string; tip?: { text: string }; suggestion?: { tip: { text: string } } }[]) =>
+    Object.fromEntries(body.map((s) => [s.show, (s.suggestion ?? s).tip!.text]));
+
+  it("on My sentences", async () => {
+    const ada = await createUser();
+    for (const show of [ON_TV, NONE]) await createSentence(ada, { title: "t-party-cleanup", tell: PARTY, show, tip: "allusion" });
+    expect(textsOf((await request(app).get("/MyPage").set("Cookie", sessionCookie(ada))).body)).toEqual(words);
+  });
+
+  it("and on the Teacher page, in the same words", async () => {
+    const ada = await createUser();
+    const teacher = await createAdmin();
+    for (const show of [ON_TV, NONE]) {
+      const sentence = await createSentence(ada, { title: "t-party-cleanup", tell: PARTY, show });
+      await ReviewSuggestion.create({ sentence: sentence._id, show, verdict: "redo", tip: "allusion", reasons: ["ai"], decidedBy: "ai" });
+    }
+    const res = await request(app).get("/Admin").set("Cookie", sessionCookie(teacher));
+    expect(res.status).toBe(200);
+    expect(textsOf(res.body)).toEqual(words);
   });
 });
