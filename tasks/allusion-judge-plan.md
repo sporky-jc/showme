@@ -110,11 +110,34 @@ The new set must pass by itself. The limits don't move after a result. If only t
 fails, the question isn't used: sending a right child back is worse than passing a made-up hero. Twenty is still few: if 1 in 5
 really went back, it would pass about 1 time in 5. The results will say so.
 
+## What happened (Dec 30)
+
+| Run | There, but sent back | Missing, but called there | From now, sent back |
+|---|---|---|---|
+| First wording, the seen 104 | 1 of 52 | 1 of 52 | |
+| First wording, the 103 new ones, once | **6 of 57** | **6 of 46** | 0 of 24 |
+
+**It missed on the new ones, both ways, so the first wording isn't used.** The limits stay where
+they were. Its 12 mistakes are of two sorts, and none is a name the child made up or a newer story:
+
+- **All 6 wrong passes are a kind of character:** a superhero, a knight, a dragon, an elf, pirates,
+  a wizard. "Is it known?" was the wrong step: everyone knows what a pirate is.
+- **All 6 wrong send-backs are hints with no name.** It wrote "none" before it looked.
+
+**The second and last wording** goes after those two causes. "Known, yes or no" becomes "what is it
+from": one famous story, a kind of character, made up here, or none, and only the first counts. And
+it is told to look for clues first, since children leave the name out. Rhymes are named, as the
+labelers counted them.
+
+It's tried on every sentence seen so far, now 207: the 103 aren't new anymore. If it passes, it's
+scored once on a **fresh** new set, made the same way by a writer and labelers who get the same
+table, with the same bars. If it misses either, allusion stays as it is.
+
 ## Steps
 
 1. The question, its reader and the report, tests first. Nothing live asks it.
-2. Run it on the seen 104 (about an hour). A second wording if it fails; then stop.
-3. The 88 new sentences, frozen in a commit **before** the run. Scored once.
+2. Run it on the seen 104. A second wording if it fails; then stop.
+3. The new sentences, frozen in a commit **before** the run. Scored once.
 4. Only if it passes: the live line, tests first. Audit C, the low scan, the random cases, the full
    622 and `new-skills`.
 5. Merge, staging deploy, the line test.

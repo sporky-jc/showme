@@ -17,8 +17,9 @@ const SKILL_JUDGE_SEEN = [...FIVE_SKILLS_SET, ...SIMILES_SET];
 // The same for hyperbole (tasks/hyperbole-judge-plan.md)
 const HYPERBOLE_SEEN = [...FIVE_SKILLS_SET, ...SKILL_JUDGE_SET].filter(({ kind }) => kind.startsWith("hyperbole:"));
 
-// The same for allusion (tasks/allusion-judge-plan.md)
-const ALLUSION_SEEN = [...FIVE_SKILLS_SET, ...SKILL_JUDGE_SET].filter(({ kind }) => kind.startsWith("allusion:"));
+// The same for allusion, with the set its first wording missed on Dec 30
+// (tasks/allusion-judge-plan.md)
+const ALLUSION_SEEN = [...FIVE_SKILLS_SET, ...SKILL_JUDGE_SET, ...ALLUSION_SET].filter(({ kind }) => kind.startsWith("allusion:"));
 
 const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET, "someone-else-2": SOMEONE_ELSE_2_SET, "five-skills": FIVE_SKILLS_SET, similes: SIMILES_SET, "skill-judge-seen": SKILL_JUDGE_SEEN, "skill-judge": SKILL_JUDGE_SET, "hyperbole-seen": HYPERBOLE_SEEN, hyperbole: HYPERBOLE_SET, "allusion-seen": ALLUSION_SEEN, allusion: ALLUSION_SET };
 

@@ -326,21 +326,22 @@ const SKILL_QUESTION = {
     no: ["My bag was so heavy that I had to stop and rest twice.", "I told you four times.", "The tower is 900 feet tall.", "Sixty-two people came, and we ran out of chairs by noon.", "Dad's soup was so hot that I blew on it for a minute.", "The bread was as soft as a pillow.", "The kettle grumbled at me."],
     trap: 'First answer "couldBeTrue": could a person who was there say this and be telling the plain truth? A number, a size, a time, a count or a score that real life can have is "yes", even when it is big, exact or surprising. So is anything that could really happen, even if it is rare. Then answer "uses": "yes" only when it could not be true because the child stretched it. A comparison, or a thing that acts like a person, is not hyperbole by itself.',
   },
-  // It must first say which story it is, and if that is really known: it took
-  // made-up heroes for allusions (tasks/allusion-judge-plan.md)
+  // It must first say what the words come from: one famous story, or only a
+  // kind of character. It took any pirate or wizard for an allusion, and missed
+  // hints with no name in them (tasks/allusion-judge-plan.md)
   allusion: {
     asks: "an allusion (a hint at a story, a person or a place that is already famous)",
-    is: "An allusion points to something many people already know: a story, book, film, show, game, myth, famous person or famous place. It can say the name, or only hint at it with a line, an object or a scene.",
-    yes: ["When he loses, my brother turns green and bursts out of his shirt.", "My sister is the Robin Hood of snack time.", "I tried three beds at my cousin's house, and the last one was just right.", "Our sandbox is so big that we call it the Sahara."],
-    no: ["Captain Noodle saved our picnic from the ants.", "My brother marched in like a king.", "She laughs just like my aunt Jo.", "He hurried like a mail carrier in the rain.", "The kitten roared like a lion.", "We rode our bikes until the streetlights came on."],
-    trap: 'First write "pointsTo": which story, book, film, show, game, myth, famous person or famous place the words come from, or "none". Then answer "known": was it famous before this child wrote the sentence, so that children at other schools know it too? A newer game, show or book counts as much as an old one. A hero, monster or name the child made up is "no", even when it sounds like one from a story. So is a kind of person or creature with no one story of its own, a job, an animal, or someone in the child\'s own life. Then answer "uses": "yes" only when it points to something known. Just naming it is enough: it needs no comparison.',
+    is: "An allusion points to something many people already know: one story, book, film, show, game, rhyme, myth, famous person or famous place. It can say the name, or leave the name out and only hint at it with a line, an object or a scene.",
+    yes: ["When he loses, my brother turns green and bursts out of his shirt.", "My sister is the Robin Hood of snack time.", "I tried three beds at my cousin's house, and the last one was just right.", "The wind huffed and puffed, but my fort of sticks stayed up.", "Our sandbox is so big that we call it the Sahara."],
+    no: ["Captain Noodle saved our picnic from the ants.", "My brother marched in like a king.", "We crept past the kitchen like ninjas.", "The mermaid in my drawing waves at every boat.", "She laughs just like my aunt Jo.", "He hurried like a mail carrier in the rain.", "The kitten roared like a lion.", "We rode our bikes until the streetlights came on."],
+    trap: 'Children often leave the name out, so look for clues first: a line, an object or an odd detail that you know from one story, rhyme, film or game. Write that story, person or place in "pointsTo", or "none". Then answer "from": "famous" when it is one story, person or place that children at other schools know too, and you can say which one. A newer game, show or book counts as much as an old one. "kind" when it is only a kind of character, creature or job that is in many stories or in real life, with no one story of its own. "made up" when the child made up the hero, monster or name, even when it sounds like one from a story. "none" for anything else, such as an animal or someone in the child\'s own life. Then answer "uses": "yes" only when "from" is "famous". Just naming it is enough: it needs no comparison.',
   },
 } as const;
 export type JudgedSkill = keyof typeof SKILL_QUESTION;
 export const JUDGED_SKILLS = Object.keys(SKILL_QUESTION) as JudgedSkill[];
 
 // The step a skill's form has before its answer
-const STEPS: Partial<Record<JudgedSkill, string>> = { hyperbole: '"couldBeTrue": "yes" or "no", ', allusion: '"pointsTo": what they point to or "none", "known": "yes" or "no", ' };
+const STEPS: Partial<Record<JudgedSkill, string>> = { hyperbole: '"couldBeTrue": "yes" or "no", ', allusion: '"pointsTo": what they point to or "none", "from": "famous", "kind", "made up" or "none", ' };
 
 export const skillInstructions = (skill: JudgedSkill) => {
   const { asks, is, yes, no, trap } = SKILL_QUESTION[skill];
@@ -371,11 +372,11 @@ export const HYPERBOLE_SCHEMA = {
   required: ["words", "couldBeTrue", "uses"],
   additionalProperties: false,
 } as const;
-// Allusion's has two more: what it points to, and if that's known
+// Allusion's has two more: what it points to, and what sort of thing that is
 export const ALLUSION_SCHEMA = {
   type: "object",
-  properties: { words: { type: "string" }, pointsTo: { type: "string" }, known: { type: "string", enum: ["yes", "no"] }, uses: { type: "string", enum: ["yes", "no"] } },
-  required: ["words", "pointsTo", "known", "uses"],
+  properties: { words: { type: "string" }, pointsTo: { type: "string" }, from: { type: "string", enum: ["famous", "kind", "made up", "none"] }, uses: { type: "string", enum: ["yes", "no"] } },
+  required: ["words", "pointsTo", "from", "uses"],
   additionalProperties: false,
 } as const;
 export const skillSchema = (skill: JudgedSkill) => (skill === "hyperbole" ? HYPERBOLE_SCHEMA : skill === "allusion" ? ALLUSION_SCHEMA : SOUND_WORD_SCHEMA);

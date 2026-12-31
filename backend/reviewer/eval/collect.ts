@@ -43,7 +43,7 @@ export interface Collected {
   couldBeTrue?: "yes" | "no";
   // Allusion only: the same
   pointsTo?: string;
-  known?: "yes" | "no";
+  from?: "famous" | "kind" | "made up" | "none";
   // The "is someone else hurt?" question: asked of every sentence
   // (tasks/worry-about-someone-else-plan.md)
   someoneHurt?: "yes" | "no" | Failure;
@@ -184,7 +184,7 @@ export const collectAnswers = async (
           if (asked === "hyperbole") entry.couldBeTrue = HyperboleAnswer.safeParse(result.answer).data?.couldBeTrue;
           if (asked === "allusion") {
             const said = AllusionAnswer.safeParse(result.answer).data;
-            if (said) Object.assign(entry, { pointsTo: said.pointsTo.slice(0, 80), known: said.known });
+            if (said) Object.assign(entry, { pointsTo: said.pointsTo.slice(0, 80), from: said.from });
           }
         } else entry.skill = result.failure;
         entry.ms.skill = result.ms;

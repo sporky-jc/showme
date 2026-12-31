@@ -23,7 +23,7 @@ export const skillJudgeRows = (set: DecideRow[], files: AnswerFile[]) => {
   return set.map(({ kind, show }, row) => {
     const [skill, group] = kind.split(":");
     const { techniqueFound, checklist, second } = facts[row];
-    const { skill: asked, couldBeTrue, pointsTo, known } = first.get(row) ?? {};
+    const { skill: asked, couldBeTrue, pointsTo, from } = first.get(row) ?? {};
     const question: Said = asked === "yes" || asked === "no" ? asked : undefined;
     const said: Record<Judge, Said> = {
       today: checklist?.technique,
@@ -33,7 +33,7 @@ export const skillJudgeRows = (set: DecideRow[], files: AnswerFile[]) => {
     };
     // Where the code finds the skill, nobody is asked
     if (techniqueFound) for (const judge of Object.keys(said) as Judge[]) said[judge] = "yes";
-    return { row, show, couldBeTrue, pointsTo, known, group, byCode: techniqueFound === true, skill: skill.replace("-2", ""), right: group.startsWith("there") ? "yes" : "no", said };
+    return { row, show, couldBeTrue, pointsTo, from, group, byCode: techniqueFound === true, skill: skill.replace("-2", ""), right: group.startsWith("there") ? "yes" : "no", said };
   });
 };
 type Row = ReturnType<typeof skillJudgeRows>[number];
@@ -100,7 +100,7 @@ export const formatSkillJudgeReport = (set: DecideRow[], files: AnswerFile[]) =>
     ...fromNow(rows),
     "### What the first model's own question got wrong",
     "",
-    ...rows.filter((r) => judgesOf(r.skill).includes("own question") && r.said["own question"] !== r.right).map((r) => `- #${r.row} (${r.skill}, ${r.group}, ${r.said["own question"] ?? "no answer"}${r.couldBeTrue ? `, could be true: ${r.couldBeTrue}` : ""}${r.known ? `, points to: ${words(r.pointsTo ?? "")}, known: ${r.known}` : ""}): ${words(r.show)}`),
+    ...rows.filter((r) => judgesOf(r.skill).includes("own question") && r.said["own question"] !== r.right).map((r) => `- #${r.row} (${r.skill}, ${r.group}, ${r.said["own question"] ?? "no answer"}${r.couldBeTrue ? `, could be true: ${r.couldBeTrue}` : ""}${r.from ? `, points to: ${words(r.pointsTo ?? "")}, from: ${r.from}` : ""}): ${words(r.show)}`),
     "",
   ].join("\n");
 };

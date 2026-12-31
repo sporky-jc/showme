@@ -117,29 +117,29 @@ describe("hyperbole's own question (tasks/hyperbole-judge-plan.md)", () => {
 });
 
 describe("allusion's own question (tasks/allusion-judge-plan.md)", () => {
-  const said = (known: string, uses: string, pointsTo = "a film") => readSkill("allusion", { words: "x", pointsTo, known, uses });
-  it("counts only what is known and there; anything else is no answer", () => {
-    expect([said("yes", "yes"), said("no", "yes"), said("yes", "no"), said("no", "no")]).toEqual(["yes", "no", "no", "no"]);
+  const said = (from: string, uses: string, pointsTo = "a film") => readSkill("allusion", { words: "x", pointsTo, from, uses });
+  it("counts only what is famous and there, never a kind of character; anything else is no answer", () => {
+    expect([said("famous", "yes"), said("kind", "yes"), said("made up", "yes"), said("none", "yes"), said("famous", "no")]).toEqual(["yes", "no", "no", "no", "no"]);
     // What it points to is never read by the code
-    expect(said("yes", "yes", "none")).toBe("yes");
-    expect([said("maybe", "yes"), readSkill("allusion", { words: "x", uses: "yes" }), readSkill("allusion", { words: "x", known: "yes", uses: "yes" }), readSkill("allusion", "yes")]).toEqual([undefined, undefined, undefined, undefined]);
-    for (const other of ["simile", "soundWord", "hyperbole"]) expect(readSkill(other, { words: "x", pointsTo: "a film", known: "yes", uses: "yes" })).toBeUndefined();
+    expect(said("famous", "yes", "none")).toBe("yes");
+    expect([said("maybe", "yes"), readSkill("allusion", { words: "x", uses: "yes" }), readSkill("allusion", { words: "x", from: "famous", uses: "yes" }), readSkill("allusion", "yes")]).toEqual([undefined, undefined, undefined, undefined]);
+    for (const other of ["simile", "soundWord", "hyperbole"]) expect(readSkill(other, { words: "x", pointsTo: "a film", from: "famous", uses: "yes" })).toBeUndefined();
   });
 
-  it("asks what it points to, then if that's known, before the answer", async () => {
-    expect(ALLUSION_SCHEMA.required).toEqual(["words", "pointsTo", "known", "uses"]);
+  it("asks what it points to, then if that's one famous story, before the answer", async () => {
+    expect(ALLUSION_SCHEMA.required).toEqual(["words", "pointsTo", "from", "uses"]);
     const asks = skillInstructions("allusion");
-    expect(asks).toContain('{"words": the words you found or "none", "pointsTo": what they point to or "none", "known": "yes" or "no", "uses": "yes" or "no"}');
+    expect(asks).toContain('{"words": the words you found or "none", "pointsTo": what they point to or "none", "from": "famous", "kind", "made up" or "none", "uses": "yes" or "no"}');
     const [row] = (setFor("allusion-seen") as { rows: DecideRow[] }).rows;
-    const [answer] = await collectAnswers([row], { skill: async () => ({ words: "x", pointsTo: "a film", known: "no", uses: "yes" }) });
-    expect(answer).toMatchObject({ skill: "no", pointsTo: "a film", known: "no" });
+    const [answer] = await collectAnswers([row], { skill: async () => ({ words: "x", pointsTo: "pirates", from: "kind", uses: "yes" }) });
+    expect(answer).toMatchObject({ skill: "no", pointsTo: "pirates", from: "kind" });
     const [old] = await collectAnswers([row], { skill: async () => ({ words: "x", uses: "yes" }) });
     expect(old.skill).toBe("invalid");
   });
 
   it("is tried on every allusion sentence seen so far, and nothing else", () => {
     const { rows } = setFor("allusion-seen") as { rows: DecideRow[] };
-    expect(rows).toHaveLength(104);
+    expect(rows).toHaveLength(207);
     expect(rows.filter((r) => TECHNIQUE.get(r.tell) !== "allusion" || skillAsked(r) !== "allusion")).toEqual([]);
   });
 
