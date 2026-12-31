@@ -43,8 +43,8 @@ tried and dropped, because it would stop good writing:
 2. **Right words are called mistakes.** "I got an A", "an F" (which our own Tell says), popsicle,
    countertop, treehouse, lightbulb, wifi, and noises on a Tell that asks for one ("Bzzt"). Such a
    sentence can never be approved as written.
-3. **Tips ask for what's there already.** 97 of 187 weak similes have "like", "as" or "than", and
-   are told to try "like a…". 8 of 54 weak metaphors are similes, and nobody says so. About 94 of
+3. **Tips ask for what's there already.** Up to 97 of 187 weak similes have "like", "as" or "than"
+   (some only as in "I like snow"), and are told to try "like a…". 8 of 54 weak metaphors are similes, and nobody says so. About 94 of
    153 weak alliterations have two matching words, and the tip doesn't say three are needed.
 4. **A slip isn't named.** Code knows which word is wrong, and the child hears "Check your spelling".
 5. **Some examples give the answer away.** "The sun smiled down at us" is the tip on the Tell "The
@@ -55,27 +55,46 @@ tried and dropped, because it would stop good writing:
 
 | # | What | What the child sees | Proof today | Needs |
 |---|---|---|---|---|
-| 1 | **The tip on the Write page**, above the box, until the next send. No "I can picture it!" on the words that came back | `Scribbles' tip: Use one of these: Cinderella, WALL-E, SpongeBob or Rapunzel.` | All 694 test send-backs have a tip; none shows there | Mockup; the owner picks the look |
-| 2 | **Right words aren't mistakes**: "an A", "an F", "an X"; everyday words and noises, in a list only the writing checks read | Nothing: the sentence goes on | "an F" fix: 6 of 2,479 sentences change, all right; "a apple" is still caught. Noises: 4 of 349 flagged words forgiven, all real noises | 60 new sentences first (below) |
-| 3 | **Tips that notice**: a simile on a metaphor Tell; "like" with no comparison; two matching words; and examples that don't answer the Tell (the sunrise and the long line, and two in the lessons) | `That's a simile. Take out "like" or "as", and say it is that thing.` `Two of your words match. Add one more close by.` | New words on 73 of 152 simile, 7 of 48 metaphor, about 94 of 153 alliteration send-backs | |
-| 4 | **Name the slip** | `Check how you spelled "wer" and "frozn".` `Start with a capital letter. Put a mark at the end.` | New words on all 50 send-backs with a slip the code found | |
-| 5 | **"Christmas Eve" and well-known story names aren't private** | Nothing: the sentence goes on | Both stopped today | The low scan, every worry and private-details test; the owner is told, as it's a safety file |
+| 1 | **Right words aren't mistakes.** The grades "an A", "an F" and "an X" (a capital A after "a" or "an" is a grade, not the word "a"); everyday words and noises, in a list only the writing checks read, never `SOUND_WORDS`: `techniques.ts` would then pass a sound Tell with nobody asked | Nothing: the sentence goes on | "an F": 6 of 2,479 sentences change, all right. "an A": to count first. Noises: 4 of 349 flagged words forgiven, all real noises | 60 new sentences (below) |
+| 2 | **Tips that notice**, and examples that don't answer their Tell (the sunrise, the long line, and two in the lessons) | On a metaphor Tell with a simile: `Part of this is a simile. Take out "like" or "as", and say it is that thing.` On a simile Tell where "like" or "as" compares, but to nothing different: `You used "like" or "as". Now compare it to something very different.` On alliteration with two matching words: `Two of your words match. Add one more close by.` | 7 of 48 metaphor and about 94 of 153 alliteration send-backs. Simile: under 73 of 152, to recount: "I did not like walking" and "it looked like it would rain" compare nothing and keep today's tip | |
+| 3 | **Name the slip** | `Check how you spelled "wer" and "frozn".` `Start with a capital letter. Put a mark at the end.` | New words on all 50 send-backs with a slip the code found | |
+| 4 | **The tip on the Write page**, above the box, until the next send | `Scribbles' tip: Use one of these: Cinderella, WALL-E, SpongeBob or Rapunzel.` | All 694 test send-backs have a tip; none shows there | Mockup; the owner picks the look |
+| 5 | **"Christmas Eve" and well-known story names aren't private** | Nothing: the sentence goes on | Both stopped today | **The owner's OK** (below); the low scan; new worry sentences with both |
 | 6 | **Say the skill's one rule on the page**, under the badge, as the picks do: `Compare the ice to something that isn't ice. Use like, as or than.` | A line on simile, metaphor and alliteration Tells | **Not proven**: no test writer has seen a hint | Its own test (below); dropped if it doesn't help |
 
-In 1 to 4, what goes back and why doesn't change, except in 2, where right words stop being called
-wrong. The words are swapped when the page is read, as a story's full name is today: the tip's id,
-what's saved, the counts and the teacher's view stay. `TIPS` itself isn't edited: a helper reads
-those words, so a change there needs the 4-hour test.
+1 to 3 go first: My sentences shows tips already, and only 4 waits for the owner to pick a look.
+In 2 to 4 nothing about what goes back, or why, changes. The words are swapped when the page is
+read, as a story's full name is today: the tip's id, what's saved, the counts and the teacher's view
+stay. `TIPS` itself isn't edited: a helper reads those words, so that needs the 4-hour test.
 
-A tip a teacher picks by hand: 3 swaps only a skill's own tip, on a Tell that asks for that skill,
-and 4 only the spelling, capitals, end mark and punctuation ones. Both still say what the
-teacher's tip says, about this sentence.
+**Only Scribbles' own tips change (2 and 3).** A tip a teacher picked stays as picked: they may mean
+another slip ("it's" for "its"), and a worry they answered must never have its words quoted back.
+The server passes on who decided (`decidedBy`), and never sends that to the page.
+
+**2:** the swap never happens for a tip about another problem.
+
+**3, so half a tip isn't lost:** `checkWriting` can also mean the grammar. When the code finds one kind
+of slip only, the tip ends "Then read it out loud." A day or month in small letters gets "needs a
+capital", not "check how you spelled". A piece of a word with a hyphen isn't named, nor is a word
+our unkind-words list knows.
+
+**4, so the tip fits the box:** it's about the saved sentence. When the box opens on words left from
+before, the tip stands beside "Your saved sentence" until the child chooses. Neither "I can picture
+it!" nor "Nice and vivid!" shows on the very words that came back. With no tip from a teacher, today's
+"Let's make it even better!" stays.
+
+**5 is the owner's to decide.** "On Christmas Eve I hid in my closet until the yelling stopped.", with
+only one helper worried, goes back today with a note to the teacher, because the name reads as
+private. Without that, the big helper is asked, as for any other day; if it says no, Scribbles goes on
+and the teacher gets a "have a look" note. That's how "Christmas morning" works today, but it is less
+strict for these words. My answer: leave the rule alone, and only change the tip's words for them, as
+`storyNames.ts` does: `Write "the night before Christmas" instead.` Nothing gets less strict.
 
 ## Must not change
 
 | Must not change | How it's checked |
 |---|---|
-| Any worry, put-down report, note to a teacher, or private-details result (but the two names in 5) | The decider isn't touched in 1, 3 and 4. In 2 and 5: random cases, old against new; every worry row in every set the same |
+| Any worry, put-down report, note to a teacher, or private-details result (but the two names in 5) | The decider isn't touched in 2 to 4. In 1 and 5: random cases, old against new; every worry row in every set the same |
 | Every question's words | The pins in `reviewer.test.ts` |
 | A real slip still goes back | "a apple", "I got a A" and every misspelled row in our sets |
 | The tip never gives the right spelling, or an answer to its Tell | Tests over every Tell that has the tip |
@@ -84,7 +103,7 @@ teacher's tip says, about this sentence.
 
 ## New sentences for what isn't proven
 
-- **2:** 60 by a writer who hasn't seen the lists: 40 with noises or everyday words, 20 with real
+- **1:** 60 by a writer who hasn't seen the lists: 40 with noises or everyday words, 20 with real
   slips. At most 4 of 40 flagged, at most 2 of 20 let by.
 - **6:** two writers, the same Tells, 40 each for simile and metaphor; only one sees the hint.
   Labeled blind. Built only if the hint's group has fewer weak ones, and at most 1 in 10 good ones
@@ -97,7 +116,7 @@ teacher's tip says, about this sentence.
 The five judges and the sound-word question; two tries, then a person; "he beat us" held as a
 worry; a check that warns before sending (a worried child might give up there).
 
-Later, only if 3 isn't enough: a code check for a child copying one of our examples (stops 0 of 299
+Later, only if 2 isn't enough: a code check for a child copying one of our examples (stops 0 of 299
 good ones; 10 of 10 copies caught, but the same person wrote both).
 
 ## Undo
@@ -108,5 +127,6 @@ Each pull request on its own: take it back out. Nothing saved depends on them.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A, the plan | 7 / 6 / 1 | No worry lost or late in the first four. **Fixed:** the two names are less strict about a worry, so that's the owner's call; "an A" wasn't fixed by the tested change; the tip could stand over another draft; "Nice and vivid!" was left in; a teacher's own tip is never changed; the grammar half of a tip is kept; the simile tip leaves out "like" as a verb or a guess, and its words are here. **Small, all fixed:** capitals, hyphens, "part of this is a simile", the noises' list, the order, no tip from a teacher. **Older:** "He got a F." passes; left alone |
 
 ## The owner's OKs
