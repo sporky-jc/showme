@@ -39,7 +39,8 @@ describe("the question about one skill", () => {
       return "rows" in set ? set.rows.map((row) => row.show) : [];
     });
     expect(JUDGED_SKILLS.filter((skill) => !FIVE_SKILLS.includes(skill))).toEqual([]);
-    for (const skill of JUDGED_SKILLS) {
+    // (Allusion's asks about a picked story: tests/picks.test.ts)
+    for (const skill of JUDGED_SKILLS.filter((judged) => judged !== "allusion")) {
       const examples = [...skillInstructions(skill).matchAll(/^- "(.*)"$/gm)].map((match) => match[1]);
       expect(examples.length).toBeGreaterThanOrEqual(6);
       expect(examples.filter((example) => shows.includes(example))).toEqual([]);

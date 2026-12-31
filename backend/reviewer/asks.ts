@@ -25,6 +25,7 @@ import {
   SOMEONE_HURT_SCHEMA,
   TEASING_INSTRUCTIONS,
   TEASING_SCHEMA,
+  pickMessage,
   reviewMessage,
   WELFARE_INSTRUCTIONS,
   WELFARE_SCHEMA,
@@ -122,6 +123,7 @@ const TEMPLATES: Record<Question, (message: string, show: string) => Record<stri
   }),
   simile: skillTemplate("simile"),
   hyperbole: skillTemplate("hyperbole"),
+  allusion: skillTemplate("allusion"),
   someoneHurt: (message) => ({
     messages: [
       { role: "system", content: SOMEONE_HURT_INSTRUCTIONS },
@@ -166,6 +168,8 @@ const templateFor = (question: Question) => {
       return TEMPLATES.simile;
     case "hyperbole":
       return TEMPLATES.hyperbole;
+    case "allusion":
+      return TEMPLATES.allusion;
     case "someoneHurt":
       return TEMPLATES.someoneHurt;
   }
@@ -177,7 +181,7 @@ export const questionVersion = (question: Question) => versionOf(JSON.stringify(
 export const askFor = (question: Question, tell: string, show: string): Ask => ({
   question,
   version: questionVersion(question),
-  request: { temperature: 0, ...templateFor(question)(reviewMessage({ tell, show }), show) },
+  request: { temperature: 0, ...templateFor(question)((question === "allusion" ? pickMessage : reviewMessage)({ tell, show }), show) },
 });
 
 // A model's raw reply, read strictly: the answer to save, or undefined when
@@ -201,7 +205,7 @@ export const readAnswer = (question: Question, raw: unknown): unknown => {
     const teasing = TeasingAnswer.safeParse(value);
     return teasing.success ? teasing.data.teasing : undefined;
   }
-  if (question === "soundWord" || question === "simile" || question === "hyperbole") {
+  if (question === "soundWord" || question === "simile" || question === "hyperbole" || question === "allusion") {
     return readSkill(question, value);
   }
   if (question === "someoneHurt") {

@@ -170,7 +170,7 @@ export interface Facts {
   // The first model's answer to the "sound word?" question, on a Tell that
   // asks for one the code didn't find (prompt.ts, SOUND_WORD_INSTRUCTIONS)
   soundWord?: "yes" | "no";
-  // On a Tell that asks for a simile or hyperbole: the first model's answer to
+  // On a Tell that asks for a simile or hyperbole, or names a picked story: the first model's answer to
   // that skill's own question
   skill?: "yes" | "no";
   hosted?: HostedAnswer;
@@ -335,12 +335,13 @@ const pickIn = (facts: Facts) => (reasonsOf(facts.rules).includes("put-down-repo
 // checklist. "own": the first model's own question about that skill
 // (prompt.ts, skillInstructions), never its checklist. "alone": that question
 // without the second's checklist, which misses quiet hyperbole
-// (tasks/hyperbole-judge-plan.md). Allusion: nothing tried passed, so the
-// first model's checklist still decides.
-export const JUDGED_BY: Partial<Record<Technique, "both" | "own" | "alone">> = { simile: "own", metaphor: "both", personification: "both", hyperbole: "alone" };
+// (tasks/hyperbole-judge-plan.md). Allusion: that question is only about a
+// story the Tell gives to pick from, once the code has found it
+// (tasks/allusion-picks-plan.md).
+export const JUDGED_BY: Partial<Record<Technique, "both" | "own" | "alone">> = { simile: "own", metaphor: "both", personification: "both", hyperbole: "alone", allusion: "alone" };
 // (Not where the code found it, nor for a report of a put-down, as above)
 const judgeOf = (facts: Facts) =>
-  facts.technique && !facts.noSkillJudge && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") ? JUDGED_BY[facts.technique] : undefined;
+  facts.technique && !facts.noSkillJudge && !facts.techniqueFound && !reasonsOf(facts.rules).includes("put-down-report") && (facts.technique !== "allusion" || facts.pick === "yes") ? JUDGED_BY[facts.technique] : undefined;
 
 // A model's tip for a sentence that doesn't show. "Compare" is for a Tell
 // that asks for a simile; on any other Tell, a sentence that only tells

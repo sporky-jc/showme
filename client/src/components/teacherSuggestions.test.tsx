@@ -108,7 +108,7 @@ describe("the parts under a card", () => {
     expect(screen.getByRole("list")).toHaveTextContent("Sound word? found none. This is why it's here.");
   });
 
-  it.each([["simile", "Simile?"], ["hyperbole", "Hyperbole?"]] as const)("names the %s question in the trail", (question, name) => {
+  it.each([["simile", "Simile?"], ["hyperbole", "Hyperbole?"], ["allusion", "Allusion fits?"]] as const)("names the %s question in the trail", (question, name) => {
     const trail = [step("helper", question, "no-skill", { model: "gemma4:e4b", version: "dc35e8d9", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
     render(<ScribblesNote suggestion={suggestion({ verdict: "redo", tip: KIND, trail })} firstName="Ava" />);
     fireEvent.click(screen.getByRole("button", { name: "How Scribbles decided" }));

@@ -14,8 +14,9 @@ const both = (a: Said, b: Said): Said => (a === "no" || b === "no" ? "no" : a &&
 // In the plan's order: the first to pass is used
 export const JUDGES = ["today", "both checklists", "own question", "own question and second checklist"] as const;
 type Judge = (typeof JUDGES)[number];
-// Only similes and hyperbole have a question of their own
-const judgesOf = (skill: string) => JUDGES.filter((judge) => !judge.startsWith("own") || (JUDGED_SKILLS as string[]).includes(skill));
+// Only similes and hyperbole have a question of their own here: allusion's is
+// about a picked story, and has sets of its own (picksReport.ts)
+const judgesOf = (skill: string) => JUDGES.filter((judge) => !judge.startsWith("own") || (skill !== "allusion" && (JUDGED_SKILLS as string[]).includes(skill)));
 
 export const skillJudgeRows = (set: DecideRow[], files: AnswerFile[]) => {
   const facts = factsOfRows(set, files);
@@ -55,7 +56,7 @@ export const judgeFor = (rows: Row[], skill: string) => judgesOf(skill).find((ju
 // that passes, so it's only measured (tasks/skill-judge-plan.md)
 const IN_USE: Record<NonNullable<(typeof JUDGED_BY)["simile"]>, Judge> = { both: "both checklists", own: "own question and second checklist", alone: "own question" };
 const inUse = (rows: Row[], skill: (typeof FIVE_SKILLS)[number]) => {
-  const by = JUDGED_BY[skill];
+  const by = skill === "allusion" ? undefined : JUDGED_BY[skill];
   const judge = by ? IN_USE[by] : "today";
   const { there, missing, unanswered, passes } = judged(rows, skill, judge);
   return `- ${by ? (passes ? "✅ " : "❌ ") : ""}${skill} (${judge}): ${there.wrong.length} of ${there.of} there, but sent back; ${missing.wrong.length} of ${missing.of} missing, but called there; ${unanswered} not answered${by ? "" : " (only measured)"}`;

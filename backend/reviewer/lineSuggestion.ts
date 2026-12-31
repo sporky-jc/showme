@@ -49,7 +49,7 @@ export interface LineRecord {
 
 const CHECK_OF_READER: Record<string, TrailStep["check"]> = { safety: "safety", first: "helper", second: "helper", hosted: "big-helper" };
 const READER_ORDER = ["safety", "first", "second", "hosted"];
-const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "someoneHurt"];
+const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "allusion", "someoneHurt"];
 
 // "gemma4:e4b@dc35e8d9c606" → name and short version; a name that starts
 // with "@" (the hosted model's) has no version
@@ -90,6 +90,7 @@ const saidOf = (question: string, value: unknown, without?: string): Pick<TrailS
       return value === "yes" ? { said: "sound-word" } : value === "no" ? { said: "no-sound-word" } : undefined;
     case "simile":
     case "hyperbole":
+    case "allusion":
       return value === "yes" ? { said: "has-skill" } : value === "no" ? { said: "no-skill" } : undefined;
     case "checklist": {
       const found = checklistFound(value)?.filter((problem) => problem !== without);
@@ -139,10 +140,11 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   const asked = [...latest.values()].sort(
     (a, b) => READER_ORDER.indexOf(a.reader) - READER_ORDER.indexOf(b.reader) || QUESTION_ORDER.indexOf(a.question) - QUESTION_ORDER.indexOf(b.question)
   );
-  // With the "sound word?" (or "simile?", "hyperbole?") question answered, the first model's checklist
+  // With the "sound word?" (or "simile?", "hyperbole?", "allusion?") question
+  // answered, the first model's checklist
   // doesn't decide the technique (decide.ts), nor when the word check did:
   // its word on it isn't shown
-  const ownQuestion = byWords || ["soundWord", "simile", "hyperbole"].some((question) => latest.has(`first ${question}`));
+  const ownQuestion = byWords || ["soundWord", "simile", "hyperbole", "allusion"].some((question) => latest.has(`first ${question}`));
   // Nor is any helper's word on it, once the sentence is settled another way:
   // on an approval or a writing tie the technique passed (the code found it,
   // or another answer counted), and a send-back for something else isn't for

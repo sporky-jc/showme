@@ -5,6 +5,9 @@ import { decide, RECHECK_AFTER, VOTERS, type Facts, type Step } from "../reviewe
 import { ALLUSION_SET } from "../reviewer/eval/allusionSet.js";
 import { formatPicksReport, picksJudged, picksRows } from "../reviewer/eval/picksReport.js";
 import { PICKS_1_SET, PICKS_2_SET } from "../reviewer/eval/picksSet.js";
+import { askFor, readAnswer } from "../reviewer/asks.js";
+import { skillAsked } from "../reviewer/eval/collect.js";
+import { skillInstructions } from "../reviewer/prompt.js";
 import { FIVE_SKILLS_SET } from "../reviewer/eval/fiveSkillsSet.js";
 import { setFor } from "../reviewer/eval/sets.js";
 import { SKILL_JUDGE_SET } from "../reviewer/eval/skillJudgeSet.js";
@@ -101,7 +104,7 @@ describe("the decider", () => {
   it("sends a sentence with no pick back, however often and whatever the helpers say", () => {
     for (const technique of [0, RECHECK_AFTER, 9]) expect(decide(facts({ pick: "no", sentBackFor: { technique } }))).toEqual(goesBack);
     expect(decide(facts({ pick: "no", checklist: { ...YES, onTopic: "no", shows: "no" } }))).toEqual(goesBack);
-    expect(decide(facts({ pick: "yes" })).step).toBe("approve");
+    expect(decide(facts({ pick: "yes", skill: "yes" })).step).toBe("approve");
   });
 
   it("asks if it's fine to share first, and keeps that note to the teacher", () => {
@@ -112,8 +115,39 @@ describe("the decider", () => {
   });
 
   it("gives the pick's tip where one is there but doesn't show the Tell, for the same check", () => {
-    expect(decide(facts({ pick: "yes", checklist: { ...YES, shows: "no" } }))).toEqual({ step: "send-back", tip: "allusion", check: "shows" });
+    expect(decide(facts({ pick: "yes", skill: "yes", checklist: { ...YES, shows: "no" } }))).toEqual({ step: "send-back", tip: "allusion", check: "shows" });
     expect(decide(facts({ checklist: { ...YES, shows: "no" } }))).toEqual({ step: "send-back", tip: "hear", check: "shows" });
+  });
+
+  // (prompt.ts, PICK_INSTRUCTIONS)
+  it("goes by the first helper's own question about the story, once the code found one", () => {
+    for (const second of [YES, { ...YES, technique: "no" } as const]) {
+      expect(decide(facts({ pick: "yes", second }))).toEqual({ step: "ask-skill" });
+      expect(decide(facts({ pick: "yes", second, skill: "yes" })).step).toBe("approve");
+      expect(decide(facts({ pick: "yes", second, skill: "no" }))).toEqual({ step: "send-back", tip: "allusion", check: "technique" });
+    }
+    expect(decide(facts({ pick: "yes", skill: "no", second: undefined }))).toEqual({ step: "ask-second" });
+    expect(decide(facts({ pick: "yes", skill: "no", second: { ...YES, suitable: "unkind" } }))).toMatchObject({ tip: "kindWords" });
+  });
+
+  it("asks with our reason for the story, in one of four answers, and only \"fits\" is a yes", () => {
+    const [row] = PICKS_1_SET;
+    const { request } = askFor("allusion", row.tell, row.show);
+    expect(JSON.stringify(request)).toContain("Scrooge: he says");
+    const said = (use: string) => readAnswer("allusion", JSON.stringify({ says: "he grumbles", use }));
+    expect(said("fits")).toBe("yes");
+    for (const use of ["opposite", "something else", "only the name"]) expect(said(use)).toBe("no");
+    for (const use of ["yes", ""]) expect(said(use)).toBeUndefined();
+    expect(skillAsked(row)).toBe("allusion");
+    expect(skillAsked({ tell: row.tell, show: "My uncle grumbled all day." })).toBeUndefined();
+  });
+
+  it("explains it with stories and Tells that are none of ours", () => {
+    const told = skillInstructions("allusion");
+    for (const { tell, picks } of tellList) {
+      expect(told).not.toContain(tell.replace(/ \(Use.*/, ""));
+      for (const { name } of picks ?? []) expect(told).not.toContain(name.replace(/^the /, ""));
+    }
   });
 
   // Every mix of answers: a teacher is told exactly when, and why, as before
@@ -137,7 +171,7 @@ describe("the decider", () => {
         rules: pickOne(rules), safety: pickOne(["safe", "safe", "unsafe", undefined] as const), welfare: { first: answer(), second: answer() },
         checklist: list(), second: list(), realRisk: pickOne([undefined, { first: "real", second: "not-real" }] as const), namesAPerson: pickOne([true, false]),
         teasing: { first: answer(), second: answer() }, someoneHurt: { first: answer(), second: answer() }, nameDetails: pickOne([true, false, false]),
-        hosted: pickOne([undefined, { concern: "yes" }, { concern: "no" }] as const), sentBackFor: { technique: pickOne([0, 3]), gallery: pickOne([0, 3]) },
+        hosted: pickOne([undefined, { concern: "yes" }, { concern: "no" }] as const), sentBackFor: { technique: pickOne([0, 3]), gallery: pickOne([0, 3]) }, skill: pickOne(["yes", "no", undefined] as const),
       });
       const before = decide(base);
       for (const pick of ["yes", "no"] as const) {
@@ -145,7 +179,7 @@ describe("the decider", () => {
         if (worry(before) || worry(after)) expect({ base, pick, after }).toEqual({ base, pick, after: before });
         // (With no pick, "is it fine to share?" is asked first: the privacy
         // tip follows, or a note the teacher wouldn't have had)
-        if (before.step === "send-back" && before.tip === "privateDetails" && after.step !== "ask-second" && !("teacher" in after && after.teacher === "review")) expect(after).toEqual(before);
+        if (before.step === "send-back" && before.tip === "privateDetails" && after.step !== "ask-second" && after.step !== "ask-skill" && !("teacher" in after && after.teacher === "review")) expect(after).toEqual(before);
         if (pick === "no") expect(after.step).not.toBe(base.rules.outcome === "pass" ? "approve" : "");
         expect(decide({ ...base, technique: "simile", pick: undefined })).toEqual(decide({ ...base, technique: "simile" }));
       }
