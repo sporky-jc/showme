@@ -69,7 +69,8 @@ stay. `TIPS` itself isn't edited: a helper reads those words, so that needs the 
 
 **Only Scribbles' own tips change (2 and 3).** A tip a teacher picked stays as picked: they may mean
 another slip ("it's" for "its"), and a worry they answered must never have its words quoted back.
-The server passes on who decided (`decidedBy`), and never sends that to the page.
+The server passes on who decided (`decidedBy`), and never sends that to the page. So 2 and 3 only
+show where Scribbles decides by himself; a tip a teacher clicks, even his suggested one, is theirs.
 
 **2:** the swap never happens for a tip about another problem.
 
@@ -88,7 +89,9 @@ only one helper worried, goes back today with a note to the teacher, because the
 private. Without that, the big helper is asked, as for any other day; if it says no, Scribbles goes on
 and the teacher gets a "have a look" note. That's how "Christmas morning" works today, but it is less
 strict for these words. My answer: leave the rule alone, and only change the tip's words for them, as
-`storyNames.ts` does: `Write "the night before Christmas" instead.` Nothing gets less strict.
+`storyNames.ts` does: `Write "the night before Christmas" instead. Leave out other private things
+too.`, and only when nothing else is private. "Snow White" has no good short name, so it keeps
+today's tip. Nothing gets less strict.
 
 ## Must not change
 
@@ -128,5 +131,6 @@ Each pull request on its own: take it back out. Nothing saved depends on them.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A, the plan | 7 / 6 / 1 | No worry lost or late in the first four. **Fixed:** the two names are less strict about a worry, so that's the owner's call; "an A" wasn't fixed by the tested change; the tip could stand over another draft; "Nice and vivid!" was left in; a teacher's own tip is never changed; the grammar half of a tip is kept; the simile tip leaves out "like" as a verb or a guess, and its words are here. **Small, all fixed:** capitals, hyphens, "part of this is a simile", the noises' list, the order, no tip from a teacher. **Older:** "He got a F." passes; left alone |
+| 2 | A, the fixes | 0 / 4 / 0 | All 13 fixed. **Small, fixed:** where 2 and 3 show, 5's tip keeps its last words, no words for Snow White. If the owner takes 5's answer, its row and "Must not change" are updated then |
 
 ## The owner's OKs
