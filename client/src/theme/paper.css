@@ -3309,6 +3309,8 @@ summary,
 }
 
 .paper-mine__tip-bubble {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 4px 0 0;
   padding: 10px 14px;
   border-radius: 6px 18px 18px 18px;

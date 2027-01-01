@@ -150,6 +150,14 @@ caught, as a word with a capital there is read as a name.
 **The owner's answer (Dec 31), after seeing the miss:** put it on staging, and keep growing the list only
 if it doesn't regress the spelling errors. So 197 known misspellings are now a test: a list word that
 lets one by fails it. 32 more words came in under it.
+## Measured: numbers 2 and 3
+
+On 689 send-backs from the saved answers, the new words show on 47 of 51 tips about a slip, 7 of 48
+metaphor tips, and the two Tells our examples answered. Alliteration always gets clearer words.
+
+**Dropped: the simile tip** ("You're comparing! Now pick something very different."). With "like" as
+a verb and guesses left out, it fit 8 of 152, and 4 of those were wrong or odd ("a secret for longer
+than a week"). Today's tip stays.
 
 ## Undo
 
@@ -158,7 +166,14 @@ Each pull request on its own: take it back out. Nothing saved depends on them.
 ## Audit C (Dec 31)
 
 - **1:** 6 important, all fixed (slips after "went", slow on long words, "stff" and "karing", joined
-  words, "an A. A apple"). **2 and 3:** see that pull request.
+  words, "an A. A apple"). 
+- **2 and 3:** 5 important: hurtful or unkind misspellings said back ("hitts", "stoopid"), wrong tips
+  for "i'm", "christmas", "5th" and words with a hyphen. Round 2 found more ("stabd", a last name), so
+  **it's turned around:** a slip is said back only when it's close to a word on a list of everyday
+  ones, and never when it's close to harm. Of 2,374 made-up slips of 85 harm words, 378 got out at first
+  and about 70 now, ones that read as "nose" or "when" slips. The cost: about 3 in 10 ordinary slips
+  get today's general words.
+- **4:** a returned sentence that may tell of harm keeps its calm words from the start.
 
 ## Audit log
 

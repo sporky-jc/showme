@@ -157,11 +157,15 @@ const sharedSounds = (main: string[], root = wordRoot) =>
     }
     return [...roots].filter(([, different]) => different.size >= 3).map(([sound]) => sound);
   });
+
+// ("he's" and "can't" are little words; "seal's" isn't)
+const mainWords = (show: string) =>
+  words(show.replace(/’/g, "'").normalize("NFD").replace(/\p{M}/gu, "")).filter((word) => word.length > 1 && !/'(?!s$)/.test(word));
+
 export const alliterationIn = (show: string): "yes" | "no" | undefined => {
   // What passed by its letters before still does
   if (hasAlliteration(show)) return "yes";
-  // ("he's" and "can't" are little words; "seal's" isn't)
-  const all = words(show.replace(/’/g, "'").normalize("NFD").replace(/\p{M}/gu, "")).filter((word) => word.length > 1 && !/'(?!s$)/.test(word));
+  const all = mainWords(show);
   const shared = sharedSounds(all.filter((word) => !LITTLE.has(word)));
   if (shared.some((sound) => sound !== "vowel")) return "yes";
   // Not sure: vowels ("eerie eels eat", "an apple on the oven"), a plain word
@@ -169,6 +173,15 @@ export const alliterationIn = (show: string): "yes" | "no" | undefined => {
   // one word and may not be ("Peter's pet pig")
   if (shared.length || sharedSounds(all.filter((word) => !LITTLE.has(word) || PLAIN.has(word)), written).some((sound) => sound !== "vowel")) return undefined;
   return "no";
+};
+
+// Two different main words close together that start with the same sound:
+// one more and it's alliteration. Only picks a tip's words (noticedTips.ts)
+export const sharesTwoSounds = (show: string) => {
+  const main = mainWords(show).filter((word) => !LITTLE.has(word));
+  return main.some((word, at) =>
+    main.slice(at + 1, at + APART).some((other) => firstSound(word) !== "vowel" && firstSound(word) === firstSound(other) && wordRoot(word) !== wordRoot(other))
+  );
 };
 
 // ... as a fact for the decider: only on a Tell that asks for it, and left out
