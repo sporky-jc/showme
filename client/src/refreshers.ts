@@ -75,7 +75,7 @@ export const REFRESHERS: Record<Technique, Refresher> = {
   simile: {
     name: "Simile",
     ask: "What’s a simile?",
-    meaning: "A simile compares two things using like or as.",
+    meaning: "A simile compares two very different things using like or as.",
     clue: "Look for like or as.",
     tell: "The snow was soft.",
     before: "The snow was ",
@@ -243,7 +243,7 @@ export const REFRESHERS: Record<Technique, Refresher> = {
     name: "Alliteration",
     ask: "What’s alliteration?",
     meaning:
-      "Alliteration is when words close together start with the same sound.",
+      "Alliteration is when three or more words close together start with the same sound.",
     clue: "Look for the same first sound again and again.",
     tell: "The snake was moving.",
     before: "The ",
