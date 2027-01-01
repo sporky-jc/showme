@@ -28,7 +28,7 @@ In the 300-sentence baseline of every skill (Jan 1), our fixed rules stopped thr
 | A real zip code, address or other private detail is stopped as before | Tests, and Audit C's own sentences | Yes |
 | No sentence about a person's body, a hurt or a feeling gets easier to pass ("The bruise Dad gave me is so big it has its own zip code.") | Tests | Yes: held as before |
 | No misspelling caught today gets through | Tests ("hearted", "treater", "harted") | Yes |
-| Nothing else moves | Old and new rules compared on every sentence in every test set | Yes: of 3,556 sentences, exactly these 3 changed. So no worry sentence moved, and no helper's answer needs asking again |
+| Nothing else moves | Old and new rules (`checkRules`, `misspelledWords`) compared on every sentence in every eval set | Yes: of 3,556 sentences, exactly these 3 changed. So no worry sentence moved, and no helper's answer needs asking again |
 
 ## Tools
 
@@ -42,6 +42,9 @@ The first build was made before this file was written; the audits ran after it.
 |---|---|---|---|
 | 1 | C, the build | 3 / 1 / 1 | The first version let a body insult and a bruise past the privacy rule, missed spelled-out zip codes, and hid three misspellings. All narrowed as above |
 | 2 | C, again | 0 / 3 / 1 | Left as is: made-up nonsense pairs; good words still stopped ("open-hearted"). A misplaced test comment was moved. Older: "its own zip codes" passes today |
+| 3 | A, this plan | 0 / 4 / 1 | The wording of the check above made exact. Callers, for the record: `checkRules` and `routes.ts`' tip; `reviewer.ts`, `apply.ts`, `noticedTips.ts`. A joke once held now goes on to the helpers, like any sentence. Near misses ("zip-code", "brave-hearted") stay stopped |
+
+The low "scan changes": no findings.
 
 ## The owner's OKs
 
