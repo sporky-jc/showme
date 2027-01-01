@@ -446,6 +446,23 @@ describe("stepping a version", () => {
   });
 
   it.each([
+    ["My sister is quicker than a lightning bolt.", { step: "send-back", tip: "compare", check: "technique", by: "words" }],
+    ["My sister is as quick as a lightning bolt.", { step: "approve" }],
+  ])("on a Tell that asks for a simile, takes \"as\" and not \"than\", and asks nothing about it: %s", async (show, settled) => {
+    const sentence = await sentenceSaying(show, { tell: "My sister runs fast. (Use a Simile)" });
+    await fillLine();
+    await noOneHurt(sentence);
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    for (const reader of ["first", "second"] as const) {
+      await answer(sentence, reader, "welfare", "no");
+      await answer(sentence, reader, "checklist", CHECKLIST_OK);
+    }
+    expect(await stepLine(_id)).toMatchObject(settled);
+    expect((await lineOf(sentence)).decided).toMatchObject(settled);
+  });
+
+  it.each([
     ["no", "Hungry people lined up at the bakery before the sun was high.", { step: "send-back", tip: "alliteration", check: "technique", by: "words" }],
     ["yes", "Bakers baked bread before breakfast.", { step: "ask-second" }],
   ])("on a Tell that asks for alliteration, goes by the code, not the checklist, and saves that it did: %s", async (heard, show, expected) => {

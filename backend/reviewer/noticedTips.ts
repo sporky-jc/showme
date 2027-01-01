@@ -11,7 +11,7 @@ import tellList from "../public/tellList.js";
 import { mechanicsIssues, type MechanicsIssue } from "./mechanics.js";
 import { checkRules } from "./rules.js";
 import { isNameWithCapitalOnly, misspelledWords } from "./spelling.js";
-import { alliterationIn, hasSimile, sharesTwoSounds } from "./techniques.js";
+import { alliterationIn, hasSimile, onlyThan, sharesTwoSounds } from "./techniques.js";
 import { CLEAN_UP_TIPS, type TipId } from "./tips.js";
 import { FIRST_NAMES, SENSITIVE_WORDS, UNKIND_ANYWHERE, UNKIND_WORDS, UNSAFE_WORDS } from "./words.js";
 
@@ -157,6 +157,9 @@ const slipTip = (show: string, tip: TipId): string | undefined => {
 const skillTip = (technique: Technique | undefined, show: string, tip: TipId): string | undefined => {
   if (technique === "metaphor" && tip === "metaphor" && hasSimile(show)) {
     return "Part of this is a simile. Say it is that thing, without \"like\" or \"as.\"";
+  }
+  if (technique === "simile" && tip === "compare" && onlyThan(show)) {
+    return "\"Than\" doesn't make a simile. Try \"as cold as…\" or \"like a…\"";
   }
   if (technique === "alliteration" && tip === "alliteration") {
     return alliterationIn(show) === "no" && sharesTwoSounds(show)

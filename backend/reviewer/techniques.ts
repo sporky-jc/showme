@@ -2,7 +2,8 @@
 // Tell asks for (contract/api.ts, TECHNIQUES): a simile, a sound word, or
 // alliteration. For the first two it only ever says "yes, it does": a sentence
 // it finds no sign of goes to a model to judge (decide.ts). For alliteration
-// it also says "no", and then the sentence goes back. No AI, nothing sent anywhere.
+// it also says "no", and then the sentence goes back, as it does for a simile
+// with only "than" (onlyThan). No AI, nothing sent anywhere.
 import type { Technique } from "../contract/api.js";
 import { firstSound } from "./firstSounds.js";
 import { SOUND_WORDS } from "./soundWords.js";
@@ -44,6 +45,16 @@ export const hasSimile = (show: string) =>
       return !HAPPENS.test(found[1]) && !NOT.test(before) && !(/^like/i.test(found[0]) && GUESS_BEFORE.test(before));
     })
   );
+
+// "Than" is the only comparing word ("quicker than a lightning bolt"): a
+// simile says "like" or "as" (the owner's choice, Jan 1:
+// tasks/than-simile-plan.md). Any "like", even inside a word ("catlike") or
+// misspelled ("liek"), or any "as" leaves it to a model.
+export const onlyThan = (show: string) => /\bthan\b/i.test(show) && !/like|\b(?:as|liek|lik|lke)\b/i.test(show);
+
+// ... as a fact for the decider: only on a Tell that asks for a simile
+export const onlyThanFact = (technique: Technique, show: string): { onlyThan?: true } =>
+  technique === "simile" && onlyThan(show) ? { onlyThan: true } : {};
 
 // As it was before: "looked like" and any "as ... as" count. Only for a
 // sentence the word check holds (a worry, or a child's report of a put-down),

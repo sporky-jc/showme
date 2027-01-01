@@ -122,7 +122,8 @@ const reviewLineSchema = new mongoose.Schema({
         check: { type: String },
         teacher: { type: String },
         because: { type: String },
-        // "words": the code decided the check, not a model (alliteration)
+        // "words": the code decided the check, not a model (alliteration,
+        // the picks, or only "than" for a simile)
         by: { type: String },
         // A helper kept failing on "is someone else hurt?"
         unchecked: { type: Boolean },

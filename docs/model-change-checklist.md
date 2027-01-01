@@ -73,7 +73,8 @@ account gets 10,000 free a day, reset at midnight UTC.
    `set` on `skill-judge-seen`, `skill-judge` and `hyperbole` (836 different
    sentences on similes, metaphor, hyperbole, personification and allusion).
    Pass, in each: "The judges in use" has a ✅ for every skill with a mark: at
-   most 1 in 10 wrong each way, none unanswered. Allusion is only
+   most 1 in 10 wrong each way, none unanswered. Similes with only "than" are
+   left out: the word check sends them back ("settled by the word check"). Allusion is only
    measured there: its Tells give stories to pick from, so its test is `set` on
    `picks-1` and `picks-2`. Pass: the row "that question, with the
    first checklist's on topic and shows" sends back at most 6 good ones, lets by

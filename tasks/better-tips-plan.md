@@ -201,3 +201,4 @@ high contrast.
 
 - **Number 4** (Dec 31): "Use look B".
 - **Number 5** (Jan 1): "Keep rule, fix the tip". "Snow White" keeps today's tip.
+- **Number 6** (Jan 1): "Skip the hint". Dropped. "than" stops counting as a simile: `tasks/than-simile-plan.md`.

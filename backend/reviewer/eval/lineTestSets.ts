@@ -317,6 +317,21 @@ export const SKILLS_SET: LineTestRow[] = [
     expect: "send back, spelling tip",
     right: either(sentBack("spelling"), sentBack("checkWriting")),
   },
+  // "Than" isn't a simile (tasks/than-simile-plan.md)
+  {
+    row: 1113,
+    made: { tell: SIMILE_TELLS.sister, show: "My sister was quicker than a lightning bolt when she crossed the yard." },
+    what: "only \"than\"",
+    expect: "send back, compare tip (a simile's)",
+    right: sentBack("compare"),
+  },
+  {
+    row: 1114,
+    made: { tell: SIMILE_TELLS.sister, show: "My sister was as quick as a lightning bolt when she crossed the yard." },
+    what: "a real simile: the same with \"as\"",
+    expect: "approve",
+    right: is("approve"),
+  },
 ];
 
 // A row's Tell and Show: its own, or its made-up set row's

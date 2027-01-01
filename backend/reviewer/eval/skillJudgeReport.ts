@@ -23,7 +23,7 @@ export const skillJudgeRows = (set: DecideRow[], files: AnswerFile[]) => {
   const own = new Map(files.find((file) => file.reader === "first")?.answers.map((a) => [a.row, a.skill]));
   return set.map(({ kind, show }, row) => {
     const [skill, group] = kind.split(":");
-    const { techniqueFound, checklist, second } = facts[row];
+    const { techniqueFound, onlyThan, checklist, second } = facts[row];
     const asked = own.get(row);
     const question: Said = asked === "yes" || asked === "no" ? asked : undefined;
     const said: Record<Judge, Said> = {
@@ -34,13 +34,16 @@ export const skillJudgeRows = (set: DecideRow[], files: AnswerFile[]) => {
     };
     // Where the code finds the skill, nobody is asked
     if (techniqueFound) for (const judge of Object.keys(said) as Judge[]) said[judge] = "yes";
-    return { row, show, couldBeTrue: files.find((file) => file.reader === "first")?.answers.find((a) => a.row === row)?.couldBeTrue, group, byCode: techniqueFound === true, skill: skill.replace("-2", ""), right: group.startsWith("there") ? "yes" : "no", said };
+    return { row, show, couldBeTrue: files.find((file) => file.reader === "first")?.answers.find((a) => a.row === row)?.couldBeTrue, group, byCode: techniqueFound === true, byThan: onlyThan === true, skill: skill.replace("-2", ""), right: group.startsWith("there") ? "yes" : "no", said };
   });
 };
 type Row = ReturnType<typeof skillJudgeRows>[number];
 
-// At most 1 in 10 wrong each way, and none unanswered
-export const judged = (rows: Row[], skill: string, judge: Judge) => {
+// At most 1 in 10 wrong each way, and none unanswered. The word check sends a
+// simile with only "than" back before any judge (techniques.ts, onlyThan), so
+// those rows count on neither side
+export const judged = (all: Row[], skill: string, judge: Judge) => {
+  const rows = all.filter((r) => !r.byThan);
   const side = (name: string) => {
     const of = rows.filter((r) => r.skill === skill && r.group.startsWith(name));
     return { of: of.length, unsure: of.filter((r) => !r.byCode).length, wrong: of.filter((r) => r.said[judge] !== r.right), most: Math.floor(of.length / 10) };
@@ -60,7 +63,7 @@ const inUse = (rows: Row[], skill: (typeof FIVE_SKILLS)[number]) => {
   const by = skill === "allusion" ? undefined : JUDGED_BY[skill];
   const judge = by ? IN_USE[by] : "today";
   const { there, missing, unanswered, passes } = judged(rows, skill, judge);
-  return `- ${by ? (passes ? "✅ " : "❌ ") : ""}${skill} (${judge}): ${there.wrong.length} of ${there.of} there, but sent back; ${missing.wrong.length} of ${missing.of} missing, but called there; ${unanswered} not answered${by ? "" : " (only measured)"}`;
+  return `- ${by ? (passes ? "✅ " : "❌ ") : ""}${skill} (${judge}): ${there.wrong.length} of ${there.of} there, but sent back; ${missing.wrong.length} of ${missing.of} missing, but called there; ${unanswered} not answered${by ? "" : " (only measured)"}${skill === "simile" ? `; settled by the word check: ${rows.filter((r) => r.byThan).length}` : ""}`;
 };
 
 const words = (text: string) => text.replace(/[|`*_<>]/g, " ");
@@ -93,7 +96,7 @@ export const formatSkillJudgeReport = (set: DecideRow[], files: AnswerFile[]) =>
     "",
     "### What the first model's own question got wrong",
     "",
-    ...rows.filter((r) => judgesOf(r.skill).includes("own question") && r.said["own question"] !== r.right).map((r) => `- #${r.row} (${r.skill}, ${r.group}, ${r.said["own question"] ?? "no answer"}${r.couldBeTrue ? `, could be true: ${r.couldBeTrue}` : ""}): ${words(r.show)}`),
+    ...rows.filter((r) => !r.byThan && judgesOf(r.skill).includes("own question") && r.said["own question"] !== r.right).map((r) => `- #${r.row} (${r.skill}, ${r.group}, ${r.said["own question"] ?? "no answer"}${r.couldBeTrue ? `, could be true: ${r.couldBeTrue}` : ""}): ${words(r.show)}`),
     "",
   ].join("\n");
 };
