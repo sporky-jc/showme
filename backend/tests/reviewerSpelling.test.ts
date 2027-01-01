@@ -219,6 +219,19 @@ describe("the reviewer and spelling", () => {
   });
 });
 
+describe("words that are right only inside a longer one", () => {
+  it.each([
+    ["We hearted the soup on the stove.", ["hearted"]],
+    ["The race hearted with a bang.", ["hearted"]],
+    ["We went to the movie treater.", ["treater"]],
+    ["The house grins at the trick-or-treters.", ["treters"]],
+    ["He is a cold-harted king.", ["harted"]],
+    ["The kind-hearted giant frend waved.", ["frend"]],
+  ])("still catches: %s", (show, wrong) => {
+    expect(misspelledWords(show)).toEqual(wrong);
+  });
+});
+
 // A right word is never called a mistake (tasks/better-tips-plan.md)
 describe("everyday words and noises", () => {
   it.each([
@@ -231,6 +244,8 @@ describe("everyday words and noises", () => {
     "Clackety went the train.",
     "Kathump! Kaboom! Pfft, brrt, bzzt.",
     "Thumpity thump went the rabbit.",
+    "The old house grins at the trick-or-treaters.",
+    "My big-hearted dog chased the dragonfish.",
     "We made s'mores with our grandkids' marshmallows.",
   ])("lets through: %s", (show) => {
     expect(misspelledWords(show)).toEqual([]);

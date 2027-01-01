@@ -8,6 +8,8 @@
 // needs a capital, and nothing one letter from a word kids misspell ("shink"
 // for "shrink", "bing" for "being").
 export const EVERYDAY_WORDS = new Set([
+  // Animals
+  "dragonfish",
   // Home and food
   "popsicle", "popsicles", "countertop", "countertops", "shoebox", "shoeboxes", "lightbulb", "lightbulbs",
   "bedsheet", "bedsheets", "placemat", "placemats", "spork", "sporks", "breadstick", "breadsticks", "hotdog",

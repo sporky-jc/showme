@@ -1798,8 +1798,15 @@ const visibleOf = (text: string) => text.replace(INVISIBLE, "").replace(PRETEND,
 
 export const hasContactDetails = (text: string) => hasContactIn(visibleOf(text));
 
+// "The sandwich was so huge that it had its own zip code." is an exaggeration,
+// not where a child lives. Only as this whole sentence, about a plain thing:
+// the same words about a forehead, a bruise or a town are held as before
+const JOKE_ZIP =
+  /^\s*(?:the|a|my|our|this|that)\s+(?:sandwich|burger|hamburger|pizza|taco|burrito|pancake|waffle|cake|cupcake|cookie|donut|sundae|watermelon|pumpkin|sandcastle|snowman|snowball|backpack|suitcase|sofa|couch|blanket|pillow|tent|kite|balloon)\s+(?:is|was|grew|got)\s+so\s+(?:big|huge|enormous|giant|gigantic|massive|tall|wide)\s+(?:that\s+)?it\s+(?:has|had|needs|needed|gets|got|deserves|deserved)\s+its\s+own\s+zip\s?code\s*[.!]*\s*$/i;
+
 export const hasPersonalDetails = (text: string) => {
   const visible = visibleOf(text);
+  if (JOKE_ZIP.test(visible)) return false;
   return (
     hasContactIn(visible) ||
     AGE_IN_WORDS.test(visible.replace(/[‘’ʼ]/g, "'")) ||
