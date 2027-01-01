@@ -89,6 +89,8 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | C (high) | 1 important: the Undo steps would break kids' pages and the Teacher queue. 6 nits | Undo rewritten. Nit 2 (a failing helper could bring in a teacher), 3, 4, 5 and 7 fixed. Nit 6 (the "Try again" list) kept, and written above |
+| 2 | C, fixes only | 0 important, 2 nits. Verdict: merge | Both fixed: the Undo names its tests, and the soften check's new line has one |
+| | Security scan, low | 0 findings (22784fa) | Nothing to do; only a test and this plan changed after it |
 
 ## The owner's OKs
 
@@ -101,6 +103,6 @@ Defaults.
 Don't just take the pull request back out. Saved sentences and lines may hold the three new tip
 names, and the old code can't read them: a child's page or the whole Teacher queue would fail.
 
-To switch it off: in `decide.ts`, `decide`, take out the line that calls `skillFits`. The decider
-then works as before, and the names stay known. A sentence waiting for one of the questions goes on at the
+To switch it off: in `decide.ts`, `decide`, take out the line that calls `skillFits`, and the
+tests that expect the question. The decider then works as before, and the names stay known. A sentence waiting for one of the questions goes on at the
 line keeper's next turn.
