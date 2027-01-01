@@ -10,7 +10,7 @@ import { API } from "../api";
 import { setupInterceptors } from "../api/interceptors";
 import { tabDraftKey } from "../drafts";
 import type { Outcome } from "../test/testUtils";
-import type { Sentence, Technique, TellSentence } from "../api/types";
+import type { OwnSentence, Technique, TellSentence } from "../api/types";
 
 // Scribbles' 3D model can't draw in jsdom: a stand-in, used only by tests
 // that let the page draw him live (WebGL2RenderingContext stubbed)
@@ -36,7 +36,7 @@ const tells = (n: number): TellSentence[] =>
     image: `/day${i + 1}.jpg`,
   }));
 
-const shows = (n: number): Sentence[] =>
+const shows = (n: number): OwnSentence[] =>
   Array.from({ length: n }, (_, i) => ({
     _id: `s${i + 1}`,
     title: `day${i + 1}`,
@@ -67,7 +67,7 @@ const renderWrite = ({
   tellCount?: number;
   tellList?: TellSentence[];
   student?: typeof ada & { seenRefreshers?: Technique[]; role?: "kid" };
-  mine?: Sentence[];
+  mine?: OwnSentence[];
   list?: () => Outcome | Promise<Outcome>;
   save?: () => Outcome | Promise<Outcome>;
   // Answers any request first, when it returns something
@@ -1159,6 +1159,79 @@ describe("Write", () => {
 
       await box();
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sentence 1 · TellStored Tell");
+    });
+
+    describe("a sentence sent back with a tip", () => {
+      const show = "The trees wer frozn and my breath made a cloud.";
+      // (The server sends words of its own for some tips, not the list's)
+      const tip = { id: "spelling", text: 'Check how you spelled "wer" and "frozn".' } as unknown as NonNullable<OwnSentence["tip"]>;
+      const back = (more: Partial<OwnSentence> = {}) => [{ ...shows(1)[0], show, toRedo: true, tip, ...more }];
+
+      it("shows the tip above the box until it's sent, and a screen reader hears it there", async () => {
+        const user = userEvent.setup();
+        renderWrite({ route: "/Write/s1", mine: back() });
+        const input = await box();
+        const said = screen.getByText(tip.text);
+        expect(said).toHaveTextContent(`Scribbles’ tip ${tip.text}`);
+        expect(said.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(input).toHaveAccessibleDescription(new RegExp('^Scribbles’ tip Check how you spelled "wer" and "frozn"\\. 10 words'));
+        await user.type(input, " It was icy.");
+        expect(screen.getByText(tip.text)).toBeInTheDocument();
+      });
+
+      it("doesn't praise the very words that came back, typed again or not", async () => {
+        const user = userEvent.setup();
+        renderWrite({ route: "/Write/s1", mine: back(), coach: false });
+        const input = await box();
+        const noPraise = () => {
+          expect(screen.getByText(/Make a change, then send it again\./)).toBeInTheDocument();
+          expect(bubble()).toHaveTextContent("Let's make it even better!");
+          expect(document.querySelector(".paper-write__talk .scribbles")).toHaveAttribute("data-mood", "idle");
+          expect(document.body).not.toHaveTextContent(/I can picture it!|Nice and vivid!/);
+        };
+        noPraise();
+        await user.type(input, "x{Backspace}");
+        noPraise();
+        await user.clear(input);
+        await user.type(input, "The trees were frozen and my breath made a cloud.");
+        expect(bubble()).toHaveTextContent("I can picture it!");
+      });
+
+      it("keeps the calm words on one that may tell of harm, changed or not", async () => {
+        const user = userEvent.setup();
+        renderWrite({ route: "/Write/s1", mine: back({ show: "My dad hit me and I hid in my closet all night." }), coach: false });
+        const input = await box();
+        expect(document.body).toHaveTextContent("You can send it any time.");
+        expect(bubble()).toHaveTextContent("Thank you for writing this.");
+        await user.type(input, "x{Backspace}");
+        expect(bubble()).toHaveTextContent("Thank you for writing this. Press Ask Scribbles when you're ready.");
+        expect(document.body).toHaveTextContent("You can send it any time.");
+      });
+
+      it.each([
+        ["with no tip", back({ tip: undefined })],
+        ["in the gallery, with praise", back({ toRedo: false, approved: true, tip: { id: "great", text: "Great picture! Keep painting with words." } })],
+        ["being checked", back({ toRedo: false })],
+      ])("shows none on a sentence %s", async (_name, mine) => {
+        renderWrite({ route: "/Write/s1", mine });
+        await box();
+        expect(screen.queryByText("Scribbles’ tip")).not.toBeInTheDocument();
+      });
+
+      it("stands beside the saved sentence while the box holds other words, then above the box", async () => {
+        const user = userEvent.setup();
+        window.sessionStorage.setItem(tabDraftKey("g-ada", "s1"), "Something else I tried.");
+        renderWrite({ route: "/Write/s1", mine: back() });
+        await box();
+        const left = screen.getByRole("group", { name: "The box has words you didn't send last time." });
+        expect(screen.getByLabelText("Now show it")).toHaveAccessibleDescription(
+          new RegExp(`Your saved sentence: “${show}” Scribbles’ tip: Check`)
+        );
+        expect(left).toHaveTextContent(`Your saved sentence: “${show}”Scribbles’ tip: ${tip.text}`);
+        expect(document.querySelector(".paper-write__tip")).toBeNull();
+        await user.click(screen.getByRole("button", { name: "Start from my saved sentence" }));
+        expect(document.querySelector(".paper-write__tip")).toHaveTextContent(tip.text);
+      });
     });
 
     it("saving sends the change, then says Scribbles is checking", async () => {

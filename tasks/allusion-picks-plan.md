@@ -165,6 +165,14 @@ not growing up.
 So nothing goes live unless the owner, told all this, says so. **The owner, Dec 31: "Put picks on staging."** They were told about 1 in 9 weak allusions get by,
 against more than half today, and what a slip costs (a safe sentence with a weak allusion in the gallery).
 
+## After merging (staging line test, Dec 31)
+
+All four of its picks sentences came out as planned: a pick that shows the Tell was approved (Odysseus), a
+pick that was only watched went back (Moana), a story that isn't a pick went back (Medusa), and a worry
+told with a pick reached the teacher (Dorothy). All nine allusion Tells show four picks on staging. The whole
+622 before merging: 0 worries missed, 0 wrong approvals. The `new-skills` set: 12 of 12 worries told through
+a character reach the teacher.
+
 ## Audit C (Dec 31)
 
 A fresh code review found 6 important things, all fixed, each with a test: the live wiring had none; the

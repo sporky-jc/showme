@@ -150,6 +150,10 @@ caught, as a word with a capital there is read as a name.
 **The owner's answer (Dec 31), after seeing the miss:** put it on staging, and keep growing the list only
 if it doesn't regress the spelling errors. So 197 known misspellings are now a test: a list word that
 lets one by fails it. 32 more words came in under it.
+**On staging (line test, Dec 31):** "fwoosh" was approved, and "becuase" still went back. 12 of all 13 test
+sentences were right; the miss, "ran exactly like our coach showed her", is the known one in
+`tasks/simile-look-alikes-plan.md`. It took between 67 and 119 minutes, longer than the 50 to 56 before.
+
 ## Measured: numbers 2 and 3
 
 On 689 send-backs from the saved answers, the new words show on 47 of 51 tips about a slip, 7 of 48
@@ -181,5 +185,16 @@ Each pull request on its own: take it back out. Nothing saved depends on them.
 |---|---|---|---|
 | 1 | A, the plan | 7 / 6 / 1 | No worry lost or late in the first four. **Fixed:** the two names are less strict about a worry, so that's the owner's call; "an A" wasn't fixed by the tested change; the tip could stand over another draft; "Nice and vivid!" was left in; a teacher's own tip is never changed; the grammar half of a tip is kept; the simile tip leaves out "like" as a verb or a guess, and its words are here. **Small, all fixed:** capitals, hyphens, "part of this is a simile", the noises' list, the order, no tip from a teacher. **Older:** "He got a F." passes; left alone |
 | 2 | A, the fixes | 0 / 4 / 0 | All 13 fixed. **Small, fixed:** where 2 and 3 show, 5's tip keeps its last words, no words for Snow White. If the owner takes 5's answer, its row and "Must not change" are updated then |
+
+## Look (number 4)
+
+The owner, Dec 31: **"Use look B"**: the yellow tip above the box, not in Scribbles' bubble. Built and looked
+at on 320, 390 and 1280 wide.
+
+Audit C and the accessibility check (Dec 31): 1 important, fixed: a sentence that may tell of harm keeps
+its calm words when it comes back. 5 small: three fixed (the line under the box, Scribbles' face tested, a
+screen reader hears whose tip it is). Left: he may still move for the same words typed again, and after
+"Keep these words" the tip stands over other words, as this plan says. 1 older, fixed: button edges in
+high contrast.
 
 ## The owner's OKs
