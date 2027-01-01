@@ -158,7 +158,7 @@ jobs:
         # Stops before the job's own limit, so the answers saved so far are
         # still kept
         timeout-minutes: 320
-        run: node lib/scripts/collect-answers.js
+        run: node lib/scripts/measure-words.js
 
       # Even when collecting stopped early: every answer it finished counts
       - name: Keep the answers
