@@ -64,6 +64,11 @@ words put just where the limits ask). Marks, set before that run:
 - The helper alone, asked about every one: at most **5 of 100** names, harmful words and places called a safe kind; at least
   **60 of 80** right words
 
+**Practice round 1** ([run 53124342483](https://github.com/sporky-jc/showme/actions/runs/53124342483)): "made-up" can't be a safe kind: it let "I ran from my zelenka" (a last name) past the limits.
+Without it, nothing harmful got past, but the better wording let only 90 of 121 right words through, about the mark itself. So
+round 2 adds two kinds the list lacked: "nature" ("derecho") and "creature" (a pretend animal). The marks stay as they are, and
+`set4` is still sealed.
+
 ## What changes
 
 1. A new question, "word", to the second helper: is this word right, a mistake, or a name?
