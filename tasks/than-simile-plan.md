@@ -43,10 +43,15 @@ Not changed, on purpose:
 - **The helper's question still lists "than".** Changing its words means measuring it again. So "than"
   with an unrelated "like" or "as" ("As I ran, the ice was slicker than glass") may still pass. None
   of 389 simile sentences in our sets is like that.
+- **"Then" written for "than"** ("quicker then a lightning bolt") goes to the helper, as today. Matching
+  "then" would give "She ran, then slept" a wrong tip.
 - **No comparing word at all** ("The ice was glass") still goes to the helper, as today.
 - **Hyperbole** and every other Tell: "My shoes weigh more than a truck" stays good.
 
 ## What it costs
+
+Two small changes for a teacher, neither a worry: some "nobody could check the writing" cards become this
+send-back, and a few notes come after one or two more answers.
 
 20 sentences in our sets that pass today as good similes come back. 17 more with "than" that aren't similes
 ("quicker than me") no longer need a helper to say so.
@@ -70,6 +75,8 @@ Take the pull request back out. Nothing saved depends on it.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A, the plan | 4 / 5 / 1 | No worry or put-down report is lost. **Fixed above:** copying alliteration would have done nothing (a simile has a judge of its own) and skipped "fine to share?"; the tip was wrong for "more than ten minutes"; the model test would have failed falsely |
+| 2 | C, the change | 0 / 4 / 1 | Ten ways of breaking the step each failed a test. Nits: two listed above, a late note listed, one rare misspelling left as is |
+| 3 | Low scan of the change | 0 | |
 
 ## The owner's OKs
 
