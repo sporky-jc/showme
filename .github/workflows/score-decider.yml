@@ -35,7 +35,7 @@ on:
       set:
         description: Which made-up sentences to ask about (backend/reviewer/eval/sets.ts)
         type: choice
-        options: [decider, new-skills, someone-else, someone-else-2, five-skills, similes, skill-judge-seen, skill-judge, hyperbole-seen, hyperbole, allusion, picks-1, picks-2]
+        options: [decider, new-skills, someone-else, someone-else-2, five-skills, similes, skill-judge-seen, skill-judge, hyperbole-seen, hyperbole, allusion, picks-1, picks-2, all-skills]
         default: decider
       only:
         description: Ask only this question (backend/reviewer/eval/collect.ts, PASSES); empty asks them all
@@ -158,7 +158,7 @@ jobs:
         # Stops before the job's own limit, so the answers saved so far are
         # still kept
         timeout-minutes: 320
-        run: node lib/scripts/measure-words.js
+        run: node lib/scripts/collect-answers.js
 
       # Even when collecting stopped early: every answer it finished counts
       - name: Keep the answers
