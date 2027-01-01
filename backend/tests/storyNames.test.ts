@@ -54,3 +54,37 @@ describe("storyNameTip: a well-known character's full name", () => {
     expect(tipFor(show)).toBeUndefined();
   });
 });
+
+describe("storyNameTip: Christmas Eve reads as a full name", () => {
+  const TIP = 'Write "the night before Christmas" instead. Leave out other private things too.';
+
+  it.each([
+    "On Christmas Eve we hung our stockings by the fire.",
+    "Every CHRISTMAS EVE we bake.",
+    "On Christmas Eve I hid in my closet until the yelling stopped.",
+  ])("is still stopped, and the tip's words pass: %s", (show) => {
+    expect(checkRules(OTHER, show)).toEqual({ outcome: "hold", reasons: ["personal-details"] });
+    expect(storyNameTip(OTHER, show)).toBe(TIP);
+    expect(checkRules(OTHER, show.replace(/Christmas Eve/i, "the night before Christmas"))).toEqual({ outcome: "pass" });
+  });
+
+  it("says the same on a Tell that gives stories to pick from", () => {
+    expect(tipFor("On Christmas Eve she flew off the couch.")).toBe(TIP);
+  });
+
+  it("is about the first of the two, with a character's name", () => {
+    expect(storyNameTip(OTHER, "On Christmas Eve we met Bruce Wayne.")).toBe(TIP);
+    expect(storyNameTip(OTHER, "Bruce Wayne came on Christmas Eve.")).toContain('Just write "Batman".');
+  });
+
+  it.each([
+    ["a last name after it", "We played with Christmas Eve Garcia."],
+    ["another full name", "On Christmas Eve Emma Garcia baked with us."],
+    ["a phone number", "On Christmas Eve call 555-123-4567."],
+    ["a worrying sentence", "On Christmas Eve, my dad hits me."],
+    ["one the rules let through", "On christmas eve we hung our stockings."],
+    ["all capitals, which the rules let through", "ON CHRISTMAS EVE WE BAKED COOKIES!"],
+  ])("keeps today's tip: %s", (_why, show) => {
+    expect(storyNameTip(OTHER, show)).toBeUndefined();
+  });
+});
