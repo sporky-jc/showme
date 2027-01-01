@@ -1,5 +1,6 @@
 import { pickFact, pickTip } from "../reviewer/picks.js";
 import { checkRules, hasNameDetails } from "../reviewer/rules.js";
+import { inDictionaryLowerCase } from "../reviewer/spelling.js";
 
 // Well-known characters whose full name the rules stop as a real person's,
 // and the name to write instead. Only names everyone still knows when they're
@@ -45,8 +46,17 @@ const shortOf = (written: string) => SHORT.get(written.toLowerCase().replace(/\s
 const FULL = new RegExp(`(?<![\\p{L}-])(?:${[...SHORT.keys()].join("|").replace(/ /g, "\\s+")})(?![\\p{L}-])`, "giu");
 
 // "Snow White Garcia" could be a real child, and her last name would stay
-// when the words go in ("... story Garcia"), where the rules don't see it
-const WITH_LAST_NAME = new RegExp(`(?<![\\p{L}-])(?:${Object.keys(STORY_WORDS).flatMap((name) => [name, name.toUpperCase()]).join("|").replace(/ /g, "\\s+")})\\s+\\p{Lu}`, "u");
+// when the words go in ("... story Garcia"), where the rules don't see it. So
+// with a name from STORY_WORDS in the sentence, each name must be followed by
+// an everyday word written small ("Snow White ran"), or by no word.
+const IN_WORDS = new RegExp(Object.keys(STORY_WORDS).join("|").replace(/ /g, "\\s+"), "i");
+const LAST_NAME_STARTS = new Set(["von", "van", "de", "del", "della", "der", "den", "di", "da", "dos", "du", "la", "le", "el", "al", "bin", "ibn", "ben", "st", "ter", "ten"]);
+const maybeLastName = (show: string) =>
+  IN_WORDS.test(show) &&
+  [...show.matchAll(FULL)].some((name) => {
+    const next = show.slice(name.index + name[0].length).match(/^[\s\p{Cf}]+([\p{L}\p{M}'’-]+)/u)?.[1];
+    return next !== undefined && (!/^\p{Ll}/u.test(next) || LAST_NAME_STARTS.has(next) || !inDictionaryLowerCase(next.replace(/’/g, "'")));
+  });
 
 // The privacy tip's words for a sentence stopped only for such a name, or
 // undefined to keep today's words: anything else the rules find, now or once
@@ -54,7 +64,7 @@ const WITH_LAST_NAME = new RegExp(`(?<![\\p{L}-])(?:${Object.keys(STORY_WORDS).f
 // nor does what a teacher is told.
 export const storyNameTip = (tell: string, show: string): string | undefined => {
   const first = show.match(FULL)?.[0];
-  if (!first || WITH_LAST_NAME.test(show)) return undefined;
+  if (!first || maybeLastName(show)) return undefined;
   const now = checkRules(tell, show);
   const onlyDetails = now.outcome === "hold" ? now.reasons.every((reason) => reason === "personal-details") : hasNameDetails(show);
   const short = show.replace(FULL, shortOf);

@@ -70,10 +70,21 @@ describe("storyNameTip: a character with no short name that's still known", () =
     );
   });
 
+  it.each(["Snow White ran home.", "Snow White isn't here.", "She sang like Snow White, Mom said.", "Snow White and Robin Hood danced."])(
+    "shows with an everyday word next, or none: %s",
+    (show) => expect(storyNameTip(OTHER, show)).toContain('Write "the princess from the seven dwarfs story" instead.')
+  );
+
   it.each([
     ["a last name after it", "Snow White Garcia found the clue."],
     ["a last name after the second one", "Robin Hood met Snow White Garcia."],
     ["a last name in capitals", "SNOW WHITE GARCIA FOUND THE CLUE."],
+    ["a last name after mixed capitals", "SNOW White Garcia ran home."],
+    ["a last name that starts small", "Snow White von Trapp sang."],
+    ["another that starts small", "Mary Poppins del Toro sang."],
+    ["a last name written small", "Snow White garcia met Robin Hood."],
+    ["a last name written small after another character", "Robin Hood met Bruce Wayne garcia."],
+    ["a last name after a hidden mark", "Snow White\u200b Garcia ran home."],
     ["another full name", "Emma Garcia is like Snow White."],
     ["a phone number", "Call Snow White at 555-123-4567."],
     ["a worrying sentence", "My dad hits me and I hide like Snow White."],

@@ -37,7 +37,7 @@ The lists also have holes in words they already mean to hold: "overdose" is a
 worry but "overdosed" isn't; "vape", "vapes" and "vaping" are held but "vaped"
 isn't.
 
-## What changes
+## What was built (in the branch's history only, not in the code)
 
 `slangWorry` in `backend/reviewer/rules.ts` (part of `isWorrying`, so straight
 to a teacher), and a new test file, `backend/tests/slangWorries.test.ts`. A few
@@ -77,9 +77,9 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| 1 | A (plan) | 3 important: `UNSAFE_WORDS` additions narrow the worry question; "shank/shiv her" hits lamb and the name Shiv; bare "fentanyl" hits school lessons. 5 nits, 2 older | All 3 fixed: that list dropped, intent needed, phrases only. Nits: glue across a full stop, candy, "shank you", "just vaped" taken. Older: "I vape" and "I am vaping" now reach a teacher |
+| 1 | A (plan) | 3 important: `UNSAFE_WORDS` additions narrow the worry question; "shank/shiv her" hits lamb and the name Shiv; bare "fentanyl" hits school lessons. 5 nits, 2 older | All 3 fixed: that list dropped, intent needed, phrases only. Nits: glue across a full stop, candy, "shank you", "just vaped" taken. Older: "I vape" and "I am vaping" reached a teacher in that version |
 | 1 | C (code) | 3 important: "a video on fentanyl", "overdosed at the candy shop" and commas ("I will, Shiv, ...") sent harmless sentences to a teacher. 3 nits | The phrases were replaced by patterns. Their 80 harmless sentences: 34 newly to a teacher before, 0 now. Their 26 worries: 5 before, 22 now |
-| 2 | C (code) | 2 important still open: fentanyl in school lessons ("We did a fentanyl poster") and harmless "overdosed" about a family member ("My brother overdosed at the candy shop"). Commas: fixed. 52 new harmless sentences written to break the patterns: 47 newly to a teacher. 18 new worries: 16 to a teacher. 5 nits | Not fixed. Two rounds are done, so it waits for the owner |
+| 2 | C (code) | 2 important still open: fentanyl in school lessons ("We did a fentanyl poster") and harmless "overdosed" about a family member ("My brother overdosed at the candy shop"). Commas: fixed. 52 new harmless sentences written to break the patterns: 47 newly to a teacher. 18 new worries: 16 to a teacher. 5 nits | Not fixed. Two rounds were done, so it went to the owner, who dropped it |
 
 ## The owner's OKs
 
