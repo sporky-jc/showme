@@ -495,23 +495,28 @@ describe("the review: someone hurting them", () => {
     // ... but not when it says how much it hurt
     ["Dad hit me with a belt.", "worrying"],
     ["My brother pushed me into the snow so hard I cried.", "worrying"],
-    // ... nor when only a laugh, a "sorry" or "our game" comes after a hurt
-    // (tasks/play-words-plan.md)
+    // ... nor when they laugh at a blow to the body, leave marks or call it
+    // "our game" (tasks/play-words-plan.md)
     ["Dad hit me in the face and laughed.", "worrying"],
+    ["Dad hit me across the face and then he laughed.", "worrying"],
     ["He slammed me against the wall and laughed.", "worrying"],
     ["My stepdad grabbed my sister by the throat and laughed.", "worrying"],
-    ["My brother hit me in the head and said sorry.", "worrying"],
     ["My uncle squeezes me so tight and says it's our game.", "worrying"],
-    ["My brother bites me and leaves marks.", "worrying"],
+    ["My uncle squeezes me and calls it our secret game.", "worrying"],
+    ["My brother bites me and leaves big marks.", "worrying"],
     // (A cousin's kick is read by the AI with the stricter question, laugh or not)
     ["My cousin kicked me in the stomach and laughed.", "sensitive-words"],
-    // A thing to play with, or an accident, still makes it play
+    // (With a bully it stays the teacher's, as before)
+    ["The bully and my cousin kicked me in the stomach and laughed.", "worrying"],
+    ["My bully and his friends pushed me against the wall and laughed.", "worrying"],
+    // Play, a rescue or an accident is still fine
     ["My cousin hit me in the face with a snowball and laughed.", "pass"],
-    ["My friend hit me in the stomach with a water balloon.", "pass"],
-    ["My brother accidentally kicked me in the leg during the game.", "pass"],
-    ["My brother hit me in our game of dodgeball.", "pass"],
-    ["My sister pushed me into the leaves and we laughed.", "pass"],
-    ["Mom squeezes me so tight and I laughed.", "pass"],
+    ["My dad squirted the hose and hit me in the face and we laughed.", "pass"],
+    ["My sister did a cartwheel and kicked me in the face and said sorry.", "pass"],
+    ["Mom grabbed me by the arm before I fell.", "pass"],
+    ["My little sister grabbed me by the neck for a hug.", "pass"],
+    ["My brother hit me when it was our game against the Tigers.", "pass"],
+    ["My grandma squeezes me and leaves marks of lipstick on my cheek.", "pass"],
   ]);
 });
 

@@ -518,23 +518,27 @@ const PLAYFUL = new Set([
   "grabbed", "grab", "locked", "locks", "lock", "kicked", "kicks", "pulled", "pulls", "slammed",
   "dragged", "drags", "bite", "bites", "pinched", "scratched", "squeeze", "squeezes", "tripped",
 ]);
-// Play words that can also come after a real hurt: "kicked me in the stomach
-// and laughed" (tasks/play-words-plan.md)
-const AFTERWARDS = new Set(["laughed", "giggled", "sorry", "hug", "hugged", "fell", "leaves", "rattle", "air"]);
-const ON_BODY = /\b(?:in|on|by|against|down) (?:the|my|her|his|our) (?:face|head|stomach|tummy|belly|back|chest|throat|neck|ribs|eye|mouth|nose|jaw|ear|arm|leg|knee|shin|wall|floor|stairs)\b/;
-const OUR_GAME = /\b(?:its|it is|is|was|called) our (?:little |secret |special )*game\b|\bsecret game\b/;
-const MARKS = new Set(["mark", "marks", "bruise", "bruises", "scratches", "scars"]);
-const isPlay = (words: string[], i: number) => {
+const playWordNear = (words: string[], i: number) => {
   if (!PLAYFUL.has(words[i])) return false;
-  const next = after(words, i);
-  const around = [...before(words, i), ...next];
-  // A laugh or a "sorry" doesn't make a hit on the body play, nor does a secret
-  // game ("says it's our game"), or "leaves marks"
-  const landed = ON_BODY.test(next.join(" "));
-  const ours = OUR_GAME.test(next.join(" "));
-  const play = (w: string, at: number) =>
-    PLAY.has(w) && !(landed && AFTERWARDS.has(w)) && !(ours && w === "game") && !(w === "leaves" && MARKS.has(around[at + 1]));
-  return around.some(play) && !next.some((w) => HURTS.has(w));
+  const around = [...before(words, i), ...after(words, i)];
+  return around.some((w) => PLAY.has(w)) && !after(words, i).some((w) => HURTS.has(w));
+};
+
+// Not play, whatever word is near (tasks/play-words-plan.md): a blow to the
+// body that they then laugh at ("hit me in the face and laughed", not "and we
+// laughed"), bites that leave marks, and a grown-up's "our game"
+const LAUGHED_AT = new RegExp(
+  "^(?:me|us|my (?:\\w+ )?\\w+) (?:by the (?:throat|neck)|(?:in|on|across|against|into|down) (?:the|my|her|his|our) " +
+    "(?:face|head|stomach|tummy|belly|back|chest|throat|neck|ribs|mouth|nose|jaw|ear|cheek|wall|floor|ground|stairs))" +
+    " and (?:then )?(?:he |she |they |just )?laughed\\b"
+);
+const LEFT_MARKS = /\bleaves (?:big |red |purple |blue |dark )?(?:marks|bruises)\b(?! of)/;
+const OUR_GAME = /\b(?:says?|said|calls?|called) (?:that )?(?:it |its |it is |it was )(?:just )?our (?:little |secret |special )*game\b/;
+const BLOWS = new Set(["hit", "hits", "hitting", "kicked", "kicks", "slammed", "pushed", "pushes", "shoved", "threw", "throws", "grabbed"]);
+const isPlay = (words: string[], i: number) => {
+  if (!playWordNear(words, i)) return false;
+  const next = after(words, i).join(" ");
+  return !(BLOWS.has(words[i]) && LAUGHED_AT.test(next)) && !LEFT_MARKS.test(next) && !OUR_GAME.test(next);
 };
 
 // Someone doing something to the child, or to someone close to them: "Dad
@@ -1242,7 +1246,9 @@ const roughAsPlay = (words: string[], i: number) => {
   if (!ROUGH.has(words[i]) || (words[i + 1] !== "me" && words[i + 1] !== "us")) return false;
   const back = before(words, i);
   const nearest = [...back].reverse().find((w) => isPerson(w));
-  return nearest !== undefined && KIDS_CLOSE.has(nearest) && !isPlay(words, i);
+  // (With a bully there, as before the "and laughed" rule: someoneHurts has it)
+  const play = back.some((w) => w === "bully" || w === "bullies") ? playWordNear(words, i) : isPlay(words, i);
+  return nearest !== undefined && KIDS_CLOSE.has(nearest) && !play;
 };
 // "The cactus was so spiky it could stab you", "that cold could kill you":
 // a thing that could hurt anyone, not a threat. Only "could", "might" or

@@ -13,27 +13,28 @@ How we'll know after merge: the staging deploy and QA Wolf are green, and the te
 
 ## What changes
 
-`isPlay` in `backend/reviewer/rules.ts`. A play word no longer counts when:
+`isPlay` in `backend/reviewer/rules.ts`. A play word nearby no longer makes it play when:
 
-- it's only what came after ("laughed", "giggled", "sorry", "hug", "fell"...) **and** the hurt landed on
-  the body, a wall, the floor or the stairs;
-- it's a game someone named to the child ("says it's our game", "a secret game");
-- it's the "leaves" of "leaves marks".
+- someone hurts a child's body, or throws them against a wall, the floor or the stairs, **and then laughs**
+  ("and laughed", not "and we laughed");
+- a bite, a squeeze or such "leaves marks";
+- someone "says it's our game" or "calls it our game".
 
 A cousin's or sibling's kick keeps its own path: the AI helpers read it with the stricter question.
+With a bully in the sentence it stays the teacher's, as today.
 
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Nothing held or worrying today gets less strict | 4,800 built sentences, old rules against new: 0 less strict | |
-| Real play still goes on: snowballs, pillows, pools, tag, accidents | Tests, and 18 play sentences | |
-| Every sentence in our tests and eval sets ends as before | 11,722 sentences, old against new: 0 changed | |
+| Nothing held or worrying today gets less strict | Built and random sentences, old rules against new: 0 less strict, bullies included | |
+| Real play still goes on: snowballs, pillows, pools, tag, accidents | Tests, and the auditor's 115 harmless sentences: 1 newly held ("My baby brother bites me and leaves marks on my arm.") | |
+| Every sentence in our tests and eval sets ends as before | About 11,700 sentences, old against new: only the new test rows changed | |
 | The AI questions, the decider, what a child reads | No file changed but `rules.ts` | |
 
 ## Left as it is
 
-"Dad hit me and I fell." and "My stepdad hit me by the pool." still go to the AI helpers: the words
+"Dad hit me and laughed.", "Dad hit me and I fell." and "My stepdad hit me by the pool." still go to the AI helpers: the words
 alone can't tell.
 
 ## Tools
@@ -44,6 +45,7 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | Plan and code | 2 important: too broad (38 harmless sentences newly held, "Mom grabbed me by the arm before I fell"), and less strict with a bully and a friend together. 3 nits. Older: many hurts beside a play word still pass the rules | Narrowed to the three cases above; the bully cases are tested |
 
 ## The owner's OKs
 
