@@ -27,10 +27,10 @@ With a bully in the sentence it stays the teacher's, as today.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Nothing held or worrying today gets less strict | Built and random sentences, old rules against new: 0 less strict, bullies included | |
-| Real play still goes on: snowballs, pillows, pools, tag, accidents | Tests, and the auditor's 115 harmless sentences: 1 newly held ("My baby brother bites me and leaves marks on my arm.") | |
-| Every sentence in our tests and eval sets ends as before | About 11,700 sentences, old against new: only the new test rows changed | |
-| The AI questions, the decider, what a child reads | No file changed but `rules.ts` | |
+| Nothing held or worrying today gets less strict | Built and random sentences, old rules against new: 0 less strict, bullies included | Yes |
+| Real play still goes on: snowballs, pillows, pools, tag, accidents | Tests, and the auditor's 115 harmless sentences: 1 newly held ("My baby brother bites me and leaves marks on my arm.") | Yes |
+| Every sentence in our tests and eval sets ends as before | About 11,700 sentences, old against new: only the new test rows changed | Yes |
+| The AI questions, the decider, what a child reads | No file changed but `rules.ts` | Yes |
 
 ## Left as it is
 
