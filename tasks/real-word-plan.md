@@ -1,0 +1,79 @@
+# Plan: ask the helper if a word is real
+
+## Size
+
+Big: `backend/reviewer`, and a new model question.
+
+## Goal
+
+A right word our small dictionary lacks ("pancit", "lehenga", "congee") is sent back as misspelled, and after two tries a
+teacher gets it, with no worry in it. The owner's idea (Jan 1): "What if we check the word or words with the AI models to see
+if it is a real word?"
+
+## What was measured first
+
+One question, to the second helper: "mistake" or "right"? The wording and the helper were chosen on one set of 120 sentences
+and judged once on a second. Marks set before any run: at most 2 of 60 slips let through, at least 45 of 60 right words.
+
+| | Right words let through | Slips let through |
+|---|---|---|
+| Set 1 (to choose) | 58 of 60 | 0 of 60 |
+| Set 2 (fresh, once) | **58 of 60** | **1 of 60** ("karasel") |
+
+**A gap to close first.** A word let through lets its sentence go further. "I saw raj smith by the gate." is stopped today only
+because "raj" counts as misspelled: the private-details check doesn't know that name. So the question gets a third answer,
+"name" (of a person, town, street, school or team), and the code asks only where a name can hardly be. Both are judged
+together, once, on a fresh sealed set (`set3`) before the rest is built.
+
+Marks, set before that run, with the code's limits in place:
+
+- **0 of 40** full names, **0 of 20** rude or unsafe words and **0 of 20** towns and schools let through
+- at most **2 of 60** slips let through
+- at least **36 of 60** right words let through (the limits alone ask about 48 and 47 of 60 on sets 1 and 2, so this is lower
+  than the helper's own mark of 45, which it must still meet when asked about all 60)
+
+If it misses any, spelling stays as today.
+
+## What changes
+
+1. A new question, "word", to the second helper: is this word right, a mistake, or a name?
+2. **When:** the decider works out today's step first. Only if that is a plain send-back with the "spelling" tip (no note for a
+   teacher, no check, and the rules passed the sentence) is the helper asked. So every worry, kindness, privacy, sharing and
+   skill step has had its say, and every other outcome is as today by construction.
+3. **Which words** (`realWord.ts`): one unknown word, four letters or more, all small, written once, right after "the", "my",
+   "a bowl of", "ate", "wore" and the like. Never with 's, a piece of a longer word, a name the dictionary knows with its
+   capital, slang, or a word near a harmful one.
+4. **"right":** the decider runs again with no writing tip. **Anything else**, a helper that fails, or an hour with no answer: as today.
+5. A failed try at this question isn't counted against the helper's other questions.
+6. `noticedTips.ts` doesn't tell a child how to spell a word when the tip isn't about spelling.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| No worry is let go: every worry row of every set ends as it did | Saved answers scored before and after, with "right" for every word asked (the worst case) | |
+| A surname, town or school never reaches an approval it doesn't reach today | `set3`; the limits' tests, with "right" for everything | |
+| A rude or unsafe slip is never let through | `set3`; the limits' tests | |
+| A misspelled word is still sent back with its tip | `set3`; tests | |
+| A note for a teacher still arrives within the hour | Test: a put-down report and a cleared worry with a right word | |
+| The helper failing on this question changes nothing else | Tests: a failure, a time-out with no name, an hour's wait | |
+| Every other question's saved answers still count | The question versions' test | |
+| The word is never stored or logged | Test: the line holds only the answer | |
+| Older scores read as before | No "word" fact means never ask | |
+| Both REVIEWER_MODEs | Not touched | |
+
+## Tools
+
+Defaults, and the low "scan changes" (`backend/reviewer`).
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A, the plan | 7 / 5 / 1 | **All fixed in the plan above:** asked only after the word before it ("raj smith", "my friend raj's"); slang list; worked out after today's step, so a teacher's note is never late; failures not counted; only for the "spelling" tip, so the child isn't told a right word is wrong; no fact means never ask. Older: "effing" and a few drug sentences pass today (their own plan) |
+
+## The owner's OKs
+
+- The idea: the owner's (Jan 1), measured first.
+- Plan: under "Standing permissions" once Audit A is clear. A sentence with a right word goes back to its normal path. Nothing
+  about a worry is less strict: each worry step comes before this one.

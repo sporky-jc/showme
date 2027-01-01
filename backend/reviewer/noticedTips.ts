@@ -106,13 +106,16 @@ const NEEDS_CAPITAL =
 export const onlyLacksCapital = (word: string) => NEEDS_CAPITAL.test(word) || /^i['’](?:m|ve|ll|d)$/.test(word);
 const ALL_CAPITALS = new Set(["tv", "usa", "ufo", "dvd"]);
 
+// Is this word near a harmful, unsafe or unkind one?
+export const nearHarm = (word: string) => near(plain(word), NOT_SAID_BACK);
+
 // May this misspelled word be said back? (Not right after a first name, or
 // if it's a name itself: "wong", which is near "wrong")
 const maySayBack = (show: string, word: string) =>
   NEEDS_CAPITAL.test(word) ||
   ALL_CAPITALS.has(word) ||
   (word.length <= 15 &&
-    !near(plain(word), NOT_SAID_BACK) &&
+    !nearHarm(word) &&
     near(plain(word), EVERYDAY_PLAIN) &&
     !isNameWithCapitalOnly(word) &&
     !new RegExp(`(?<!\\p{L})(?:${FIRST_NAMES.join("|")})(?:['’]s)?\\s+${word}(?!\\p{L})`, "iu").test(show));
