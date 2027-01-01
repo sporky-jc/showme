@@ -15,6 +15,9 @@ import {
   DANGER_INSTRUCTIONS,
   REAL_RISK_INSTRUCTIONS,
   REAL_RISK_SCHEMA,
+  FITS_INSTRUCTIONS,
+  FITS_SCHEMA,
+  fitsMessage,
   SOUND_WORD_INSTRUCTIONS,
   SOUND_WORD_SCHEMA,
   pickMessage,
@@ -30,6 +33,7 @@ import {
   WELFARE_INSTRUCTIONS,
   WELFARE_SCHEMA,
 } from "../prompt.js";
+import type { FitsQuestion } from "../tips.js";
 import { readSafetyAnswer } from "./cloudflare.js";
 import { asJson, postJson, ProviderError } from "./http.js";
 
@@ -154,6 +158,13 @@ export const localSoundWord = (settings: LocalSettings) => ({
 export const localSkill = (settings: LocalSettings, skill: JudgedSkill) => ({
   name: `local-skill-${skill}:${settings.model}`,
   check: ask(settings, "skill", skillInstructions(skill), skillSchema(skill), 200, skill === "allusion" ? pickMessage : reviewMessage),
+});
+
+// A question about whether a skill fits (prompt.ts), as asks.ts asks it live.
+// Raw answer, checked by the caller (contract.ts: readFits).
+export const localFits = (settings: LocalSettings, question: FitsQuestion) => ({
+  name: `local-${question}:${settings.model}`,
+  check: ask(settings, "fits", FITS_INSTRUCTIONS[question], FITS_SCHEMA[question], 200, fitsMessage),
 });
 
 // The "is someone else hurt?" question (prompt.ts), as asks.ts asks it

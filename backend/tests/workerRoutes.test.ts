@@ -205,6 +205,17 @@ describe("here are answers", () => {
     expect((await ReviewLine.findById(line._id))?.answers.map((a) => [a.question, a.answer])).toEqual([["soundWord", "yes"]]);
   });
 
+  it("hands out a question about whether a skill fits whole, so the worker needs no change, and reads its reply strictly", async () => {
+    const { line } = await waiting();
+    await ReviewLine.updateOne({ _id: line._id }, { $set: { needs: [{ reader: "second", question: "soundFits" }] } });
+    const work = await asWorker("/worker/work", { reader: "second", worker: "vm-1", limit: 1 });
+    expect(work.body.work[0].asks).toEqual([expect.objectContaining({ question: "soundFits", version: questionVersion("soundFits"), request: expect.objectContaining({ max_tokens: 200 }) })]);
+    const reply = (raw: string) => welfare(line, { question: "soundFits", questionVersion: questionVersion("soundFits"), raw });
+    const res = await asWorker("/worker/answers", { answers: [reply('{"fits":"yes"}'), reply('{"sound":"clang","makers":"pots","from":"bees","fits":"no"}')] });
+    expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "saved"]);
+    expect((await ReviewLine.findById(line._id))?.answers.map((a) => [a.question, a.answer])).toEqual([["soundFits", "no"]]);
+  });
+
   it.each(["simile", "hyperbole"] as const)("reads the \"%s?\" reply strictly too: no answer without its words", async (question) => {
     const { line } = await waiting();
     const reply = (raw: string) => welfare(line, { question, questionVersion: questionVersion(question), raw });

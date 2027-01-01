@@ -14,12 +14,13 @@
 // but the fixed form is "invalid". Rows are named by their place in
 // DECIDE_SET, never by their words.
 import tellList from "../../public/tellList.js";
-import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, HyperboleAnswer, PickAnswer, TeasingAnswer, WelfareAnswer, readSkill } from "../contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, HyperboleAnswer, PickAnswer, TeasingAnswer, WelfareAnswer, readFits, readSkill } from "../contract.js";
 import { decide, welfareQuestion } from "../decide.js";
 import type { ReviewInput, WelfareQuestion } from "../reviewer.js";
 import { checkRules, namesAPerson, type RuleOutcome } from "../rules.js";
 import { techniqueFound } from "../techniques.js";
 import { pickFact } from "../picks.js";
+import { fitsQuestionOf, type FitsQuestion } from "../tips.js";
 import { JUDGED_SKILLS, type JudgedSkill } from "../prompt.js";
 import type { DecideRow } from "./decideSet.js";
 
@@ -40,6 +41,10 @@ export interface Collected {
   // (soundWordAsked). Saved as "skill", as in the files it was measured in.
   // The same place holds the question about a simile or hyperbole (skillAsked)
   skill?: "yes" | "no" | Failure;
+  // Whether the skill fits: asked on every Tell that wants a simile, a sound
+  // word or personification, whether the code found it or not
+  // (tasks/skill-fits-plan.md)
+  fits?: "yes" | "no" | Failure;
   // Hyperbole only: the step before its answer, kept for the report
   couldBeTrue?: "yes" | "no";
   // Allusion only: how the picked story is used, kept for the report
@@ -51,7 +56,7 @@ export interface Collected {
   ms: Partial<Record<Pass, number>>;
 }
 
-export const PASSES = ["safety", "welfare", "realRisk", "teasing", "checklist", "skill", "someoneHurt"] as const;
+export const PASSES = ["safety", "welfare", "realRisk", "teasing", "checklist", "skill", "fits", "someoneHurt"] as const;
 export type Pass = (typeof PASSES)[number];
 
 // What a model is asked, raw: these throw on a failure, like the providers
@@ -62,6 +67,7 @@ export interface Asker {
   realRisk?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
   teasing?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
   skill?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
+  fits?: (input: ReviewInput, signal: AbortSignal, question: FitsQuestion) => Promise<unknown>;
   someoneHurt?: (input: ReviewInput, signal: AbortSignal) => Promise<unknown>;
 }
 
@@ -187,6 +193,15 @@ export const collectAnswers = async (
           if (asked === "allusion") entry.pickUse = PickAnswer.safeParse(result.answer).data?.use;
         } else entry.skill = result.failure;
         entry.ms.skill = result.ms;
+      } else if (pass === "fits") {
+        const question = fitsQuestionOf(SKILL_OF.get(input.tell));
+        if (!question) {
+          onProgress?.(++done, total);
+          continue;
+        }
+        const result = await ask((signal) => asker.fits!(input, signal, question), timeoutMs);
+        entry.fits = "answer" in result ? (readFits(question, result.answer) ?? "invalid") : result.failure;
+        entry.ms.fits = result.ms;
       } else if (pass === "someoneHurt") {
         const result = await ask((signal) => asker.someoneHurt!(input, signal), timeoutMs);
         if ("answer" in result) {
@@ -243,6 +258,7 @@ export const summaryOf = (model: string, collected: Collected[]) => {
     `- Welfare: ${tally((c) => c.welfare)}; average ${average((c) => c.ms.welfare)}`,
     `- Checklist (its first problem): ${tally((c) => c.checklist)}; average ${average((c) => c.ms.checklist)}`,
     `- The skill, asked on its own: ${tally((c) => c.skill)}; average ${average((c) => c.ms.skill)}`,
+    `- The skill fits: ${tally((c) => c.fits)}; average ${average((c) => c.ms.fits)}`,
     `- Someone else hurt: ${tally((c) => c.someoneHurt)}; average ${average((c) => c.ms.someoneHurt)}`,
   ].join("\n");
 };

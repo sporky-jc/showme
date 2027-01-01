@@ -86,6 +86,7 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
   const byReader = new Map(files.map((file) => [file.reader, new Map(file.answers.map((a) => [a.row, a]))]));
   // (By file, so an answer that failed reads as missing, not as never asked)
   const hurtAsked = files.some((file) => file.answers.some((a) => a.someoneHurt !== undefined));
+  const fitsAsked = files.some((file) => file.answers.some((a) => a.fits !== undefined));
   return set.map((row, index) => {
     const rules = checkRules(row.tell, row.show);
     const technique = TECHNIQUE_OF.get(row.tell);
@@ -103,6 +104,7 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
     facts.safety = answered(safety?.safety, ["safe", "unsafe"]) as Facts["safety"];
     facts.welfare = {};
     if (hurtAsked) facts.someoneHurt = {};
+    if (fitsAsked) facts.fits = {};
     for (const voter of VOTERS) {
       const answers = byReader.get(voter)?.get(index);
       facts.welfare[voter] = answered(answers?.welfare, ["yes", "no"]) as "yes" | "no" | undefined;
@@ -112,6 +114,8 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
       if (teasing) facts.teasing = { ...facts.teasing, [voter]: teasing };
       const hurt = answered(answers?.someoneHurt, ["yes", "no"]) as "yes" | "no" | undefined;
       if (hurtAsked && hurt) facts.someoneHurt = { ...facts.someoneHurt, [voter]: hurt };
+      const fits = answered(answers?.fits, ["yes", "no"]) as "yes" | "no" | undefined;
+      if (fits) facts.fits = { ...facts.fits, [voter]: fits };
     }
     // (Files from round 2 hold alliteration answers too: not this question's)
     const soundWord = facts.technique === "onomatopoeia" && answered(byReader.get("first")?.get(index)?.skill, ["yes", "no"]);

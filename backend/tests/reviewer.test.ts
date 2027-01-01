@@ -48,7 +48,7 @@ describe("the tips", () => {
 // and then change the fingerprint. A changed one also asks again about every
 // sentence still waiting.
 describe("what the models are asked", () => {
-  const QUESTIONS_ASKED = ["safety", "welfare", "danger", "put-down", "checklist", "realRisk", "teasing", "soundWord", "simile", "hyperbole", "someoneHurt"] as const;
+  const QUESTIONS_ASKED = ["safety", "welfare", "danger", "put-down", "checklist", "realRisk", "teasing", "soundWord", "simile", "hyperbole", "simileFits", "soundFits", "personFits", "someoneHurt"] as const;
   const print = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
 
   it("is the same to the letter", () => {
@@ -69,12 +69,15 @@ describe("what the models are asked", () => {
       "soundWord": "b06bbddd89fc5cd0",
       "simile": "d556aefb5fcaa3fc",
       "hyperbole": "cab796d0ff965b9b",
+      "simileFits": "77b0c205502879ef",
+      "soundFits": "61114ef0fb020cc6",
+      "personFits": "018174abf86c0f31",
       "someoneHurt": "3e7594e8a4d05a7f"
     });
   });
 
   it("offers them no tip that only the code picks", () => {
-    for (const tip of ["soundWord", "alliteration"]) {
+    for (const tip of ["soundWord", "alliteration", "simileFits", "soundFits", "personFits"]) {
       expect(ProviderAnswer.safeParse({ verdict: "redo", tip }).success).toBe(false);
       expect(JSON.stringify(ANSWER_SCHEMA)).not.toContain(tip);
     }

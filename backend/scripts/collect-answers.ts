@@ -20,7 +20,7 @@ import { questionVersion } from "../reviewer/asks.js";
 import { READERS, type Reader } from "../reviewer/decide.js";
 import { collectAnswers, PASSES, skillAsked, summaryOf, type Asker, type Pass } from "../reviewer/eval/collect.js";
 import { setFor } from "../reviewer/eval/sets.js";
-import { localChecklist, localRealRisk, localSafety, localSkill, localSomeoneHurt, localSoundWord, localTeasing, localWelfare } from "../reviewer/providers/local.js";
+import { localChecklist, localFits, localRealRisk, localSafety, localSkill, localSomeoneHurt, localSoundWord, localTeasing, localWelfare } from "../reviewer/providers/local.js";
 import { modelVersion, readTags } from "./modelVersion.js";
 
 const { LOCAL_AI_URL: url, LOCAL_MODEL: model, READER: reader, ANSWERS_FILE: file, PART: partSetting = "1/1" } = process.env;
@@ -66,6 +66,7 @@ const asker: Asker =
           const skill = skillAsked(input);
           return (skill ? localSkill(settings, skill) : localSoundWord(settings)).check(input, signal);
         },
+        fits: (input, signal, question) => localFits(settings, question).check(input, signal),
         someoneHurt: (input, signal) => localSomeoneHurt(settings).check(input, signal),
       };
 

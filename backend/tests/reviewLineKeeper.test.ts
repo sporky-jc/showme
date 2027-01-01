@@ -26,7 +26,7 @@ const sentenceSaying = async (show = GOOD, more = {}) => {
 const lineOf = async (sentence: { _id: Types.ObjectId }) => (await ReviewLine.findOne({ sentence: sentence._id, state: { $ne: "replaced" } }).lean())!;
 
 // A local model's answer to one question, as the worker posts it
-const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord" | "simile" | "hyperbole" | "allusion" | "someoneHurt", value: unknown, model: string = MODELS[reader]) => {
+const answer = async (sentence: { _id: Types.ObjectId; show: string }, reader: "safety" | "first" | "second", question: "safety" | "welfare" | "danger" | "checklist" | "realRisk" | "teasing" | "soundWord" | "simileFits" | "soundFits" | "personFits" | "simile" | "hyperbole" | "allusion" | "someoneHurt", value: unknown, model: string = MODELS[reader]) => {
   const line = await lineOf(sentence);
   return saveAnswer({ line: line._id, showHash: hashShow(sentence.show), reader, question, model, questionVersion: questionVersion(question), answer: value });
 };
@@ -389,6 +389,32 @@ describe("stepping a version", () => {
     expect(await stepLine(_id)).toEqual({ step: "send-back", tip: "soundWord", check: "technique" });
   });
 
+  it.each([
+    ["soundFits", "onomatopoeia", "Clang! The fuzzy bees flew around the purple flowers."],
+    ["simileFits", "simile", "It was all as slow as a snail."],
+    ["personFits", "personification", "The lamp winked at the rug."],
+  ] as const)("asks both helpers \"%s\" before an approval, and sends it back when one says no", async (question, technique, show) => {
+    const sentence = await sentenceSaying(show, { tell: tellList.find((tell) => tell.technique === technique)!.tell });
+    await fillLine();
+    await noOneHurt(sentence);
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    await answer(sentence, "first", "welfare", "no");
+    await answer(sentence, "first", "checklist", CHECKLIST_OK);
+    await answer(sentence, "second", "welfare", "no");
+    await answer(sentence, "second", "checklist", CHECKLIST_OK);
+    expect(await stepLine(_id)).toEqual({ step: "ask-fits", question });
+    expect((await lineOf(sentence)).needs).toEqual([{ reader: "first", question }, { reader: "second", question }]);
+    // (So a note owed to a teacher has its hour, even when nobody had to be asked "is someone else hurt?")
+    expect((await lineOf(sentence)).hurtAskedAt).toBeInstanceOf(Date);
+    await answer(sentence, "first", question, "yes");
+    expect(await stepLine(_id)).toEqual({ step: "ask-fits", question });
+    expect((await lineOf(sentence)).needs).toEqual([{ reader: "second", question }]);
+    await answer(sentence, "second", question, "no");
+    expect(await stepLine(_id)).toEqual({ step: "send-back", tip: question, check: "technique" });
+    expect((await lineOf(sentence)).decided).toMatchObject({ step: "send-back", tip: question, check: "technique" });
+  });
+
   it("asks the first model \"Simile?\" on a Tell that wants one, and goes by it, not its checklist", async () => {
     const [question, tip] = ["simile", "compare"] as const;
     const show = "It looked like rain, so the dog ate his food in four bites.";
@@ -448,7 +474,7 @@ describe("stepping a version", () => {
   it.each([
     ["My sister is quicker than a lightning bolt.", { step: "send-back", tip: "compare", check: "technique", by: "words" }],
     ["My sister is as quick as a lightning bolt.", { step: "approve" }],
-  ])("on a Tell that asks for a simile, takes \"as\" and not \"than\", and asks nothing about it: %s", async (show, settled) => {
+  ])("on a Tell that asks for a simile, takes \"as\" and not \"than\", and asks nothing about that: %s", async (show, settled) => {
     const sentence = await sentenceSaying(show, { tell: "My sister runs fast. (Use a Simile)" });
     await fillLine();
     await noOneHurt(sentence);
@@ -457,6 +483,8 @@ describe("stepping a version", () => {
     for (const reader of ["first", "second"] as const) {
       await answer(sentence, reader, "welfare", "no");
       await answer(sentence, reader, "checklist", CHECKLIST_OK);
+      // (Whether it fits is asked of both before any simile is approved: tasks/skill-fits-plan.md)
+      if (settled.step === "approve") await answer(sentence, reader, "simileFits", "yes");
     }
     expect(await stepLine(_id)).toMatchObject(settled);
     expect((await lineOf(sentence)).decided).toMatchObject(settled);

@@ -28,6 +28,10 @@ export const TIPS = {
   allusion: "Name a story or hero everyone knows, like Superman or Cinderella.",
   soundWord: "Add a word that sounds like the noise, like \"Vroom!\" or \"Moo!\"",
   alliteration: "Start a few words with the same sound, like \"big blue balloon.\"",
+  // ... and when it uses it, but in a way that doesn't fit (FITS_OF, below)
+  simileFits: "Is it really like that? Compare it to something that shows the Tell.",
+  soundFits: "Does it really make that sound? Pick a noise it makes.",
+  personFits: "Nice, it acts like a person! Now make what it does show the Tell.",
 
   // How it's written
   showNotTell: "Instead of saying how it is, show what makes it that way.",
@@ -60,11 +64,19 @@ export type TipId = keyof typeof TIPS;
 
 export const TIP_IDS = Object.keys(TIPS) as [TipId, ...TipId[]];
 
-// The tips a model may pick from. Not the two the code alone picks, when a
-// sentence misses what its Tell asks for (TECHNIQUE_TIP): the list is part of
+// The skills with a question about whether it fits, asked before an approval
+// (decide.ts, skillFits), and the one name of that question and its tip
+export const FITS_OF = { simile: "simileFits", onomatopoeia: "soundFits", personification: "personFits" } as const satisfies Partial<Record<Technique, TipId>>;
+export type FitsQuestion = (typeof FITS_OF)[keyof typeof FITS_OF];
+export const FITS_QUESTIONS = Object.values(FITS_OF);
+export const isFits = (name: unknown): name is FitsQuestion => (FITS_QUESTIONS as unknown[]).includes(name);
+export const fitsQuestionOf = (technique?: string): FitsQuestion | undefined => (FITS_OF as Partial<Record<string, FitsQuestion>>)[technique ?? ""];
+
+// The tips a model may pick from. Not the ones the code alone picks, when a
+// sentence misses what its Tell asks for (TECHNIQUE_TIP, FITS_OF): the list is part of
 // what the models read, so adding to it changes their questions, and with
 // them how they judge a worry.
-export const MODEL_TIP_IDS = TIP_IDS.filter((id) => id !== "soundWord" && id !== "alliteration") as [TipId, ...TipId[]];
+export const MODEL_TIP_IDS = TIP_IDS.filter((id) => id !== "soundWord" && id !== "alliteration" && !isFits(id)) as [TipId, ...TipId[]];
 
 // The tip that goes with "approve"; every other tip goes with "redo"
 export const PRAISE: TipId = "great";

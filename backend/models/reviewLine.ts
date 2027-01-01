@@ -23,7 +23,7 @@ export type LineReader = (typeof LINE_READERS)[number];
 // question, the welfare question (or its stricter "danger" form), the
 // writing checklist, the narrower questions, and the hosted model's own
 // "put-down" question (decide.ts, hostedQuestionFor)
-export const QUESTIONS = ["safety", "welfare", "danger", "checklist", "realRisk", "teasing", "put-down", "soundWord", "simile", "hyperbole", "allusion", "someoneHurt"] as const;
+export const QUESTIONS = ["safety", "welfare", "danger", "checklist", "realRisk", "teasing", "put-down", "soundWord", "simile", "hyperbole", "allusion", "simileFits", "soundFits", "personFits", "someoneHurt"] as const;
 export type Question = (typeof QUESTIONS)[number];
 
 export const LINE_STATES = ["waiting", "decided", "replaced"] as const;
