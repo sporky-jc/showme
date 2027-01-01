@@ -2,6 +2,7 @@
 // with nothing but types imported, so the Teacher page's route can apply it
 // too without loading the reviewer (its dictionary and providers).
 import type { Suggestion } from "./contract.js";
+import type { TipId } from "./tips.js";
 
 // How many times one sentence may be sent back with "Try again". A child
 // fixes one thing per try; after two, another "Try again" is more likely to
@@ -11,6 +12,23 @@ import type { Suggestion } from "./contract.js";
 // Teacher page shows it (controllers/routes.ts), for a suggestion saved
 // before the latest send-back.
 export const MAX_SEND_BACKS = 2;
+
+// When Scribbles decides (reviewer/apply.ts), a miss about the writing goes
+// back past that limit too, with bigger help for the child and a "Have a
+// look" card for the teacher (the owner's choice, Jan 1: only a real worry
+// waits for a teacher, tasks/third-miss-plan.md). Only these tips: any
+// other, and any new one, waits for a teacher. Left out on purpose: kind
+// words, private details and not in English (safety), and spelling, since a
+// right word our dictionary lacks ("pancit") would come back every time.
+const PAST_THE_LIMIT: ReadonlySet<TipId> = new Set<TipId>([
+  "see", "hear", "feel", "smell", "taste", "senses", "action", "compare", "more",
+  "metaphor", "personification", "hyperbole", "allusion", "soundWord", "alliteration",
+  "showNotTell", "ownWords", "readAloud", "capitals", "endMark", "punctuation", "onTopic",
+]);
+// "onTopic" with no check is the rules' own step for a trick (decide.ts,
+// h202): the safety model may have worried about it, with no note saying so
+export const mayGoBackAgain = ({ tip, check, teacher }: { tip?: string | null; check?: string | null; teacher?: string | null }) =>
+  !teacher && PAST_THE_LIMIT.has(tip as TipId) && (tip !== "onTopic" || Boolean(check));
 
 // A "redo" for a sentence already sent back MAX_SEND_BACKS times becomes
 // "unsure", for a person, whoever suggested it (the rules, the AI or the

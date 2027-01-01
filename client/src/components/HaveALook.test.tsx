@@ -71,6 +71,17 @@ describe("Have a look", () => {
     expect(onCount).toHaveBeenLastCalledWith(2);
   });
 
+  it("says a stuck one was sent back with more help, and never that a helper was worried", async () => {
+    renderLooks(() => ({ status: 200, data: [row(1), { ...row(2, false), stuck: true }] }));
+    const items = within(await findList()).getAllByRole("listitem");
+    const note = within(items[1]).getByRole("note");
+    expect(note).toHaveTextContent("Scribbles: Maya may be stuck on this one.");
+    expect(note).toHaveTextContent("Nothing is waiting for you, but read it when you can. If it worries you, press Undo send back.");
+    expect(note).not.toHaveTextContent(/helper/);
+    expect(within(items[1]).getByRole("button", { name: "Undo send back: Maya R's sentence" })).toBeInTheDocument();
+    expect(screen.getByText("Scribbles decided these. Each card says why it's here. Read them when you can.")).toBeInTheDocument();
+  });
+
   it("shows nothing when there's nothing to look at", async () => {
     const { onCount } = renderLooks(() => ({ status: 200, data: [] }));
     await waitFor(() => expect(onCount).toHaveBeenCalledWith(0));

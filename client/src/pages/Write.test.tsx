@@ -11,6 +11,7 @@ import { setupInterceptors } from "../api/interceptors";
 import { tabDraftKey } from "../drafts";
 import type { Outcome } from "../test/testUtils";
 import type { OwnSentence, Technique, TellSentence } from "../api/types";
+import { REFRESHERS } from "../refreshers";
 
 // Scribbles' 3D model can't draw in jsdom: a stand-in, used only by tests
 // that let the page draw him live (WebGL2RenderingContext stubbed)
@@ -1177,6 +1178,49 @@ describe("Write", () => {
         expect(input).toHaveAccessibleDescription(new RegExp('^Scribbles’ tip Check how you spelled "wer" and "frozn"\\. 10 words'));
         await user.type(input, " It was icy.");
         expect(screen.getByText(tip.text)).toBeInTheDocument();
+      });
+
+      describe("a few times, with more help", () => {
+        const stuck = (more: Partial<OwnSentence> = {}) =>
+          back({ tip: { id: "more", text: "Add one more detail." } as unknown as NonNullable<OwnSentence["tip"]>, moreHelp: true, ...more });
+
+        it("shows the skill's example after the tip, has the lesson in sight, and the box says both", async () => {
+          renderWrite({ route: "/Write/s1", mine: stuck() });
+          const input = await box();
+          const words = REFRESHERS.senses; // (the test list's technique)
+          const help = document.getElementById("show-more")!;
+          expect(help).toHaveTextContent(words.tell);
+          expect(within(help).getByText(words.phrase).tagName).toBe("MARK");
+          expect(help.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+          expect(input).toHaveAccessibleDescription(/^Scribbles’ tip Add one more detail\. See one done/);
+          expect(screen.getByRole("button", { name: "Need an idea?" })).toHaveAttribute("aria-expanded", "true");
+          expect(screen.getByRole("button", { name: words.ask })).toBeVisible();
+        });
+
+        it("says who can help with a clean-up tip, with no example", async () => {
+          renderWrite({ route: "/Write/s1", mine: stuck({ tip: { id: "readAloud", text: "Read it out loud." } as unknown as NonNullable<OwnSentence["tip"]> }) });
+          await box();
+          expect(document.getElementById("show-more")).toHaveTextContent("Stuck? That’s OK.Read it out loud to someone.");
+          expect(screen.queryByText("See one done")).not.toBeInTheDocument();
+        });
+
+        it("has no example for an allusion, whose tip lists the names", async () => {
+          const list = tells(12);
+          list[0] = { ...list[0], technique: "allusion" };
+          renderWrite({ route: "/Write/s1", mine: stuck(), tellList: list });
+          await box();
+          expect(document.getElementById("show-more")).toBeNull();
+          expect(screen.getByRole("button", { name: "What’s an allusion?" })).toBeVisible();
+        });
+
+        it.each([
+          ["sent back once or twice", stuck({ moreHelp: undefined })],
+          ["being checked again", stuck({ toRedo: false })],
+        ])("isn't there for one %s", async (_name, mine) => {
+          renderWrite({ route: "/Write/s1", mine });
+          await box();
+          expect(document.getElementById("show-more")).toBeNull();
+        });
       });
 
       it("doesn't praise the very words that came back, typed again or not", async () => {

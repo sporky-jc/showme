@@ -78,7 +78,8 @@ const sentenceSchema = new mongoose.Schema({
   // back (PATCH /Admin/undo), since the teacher changed their mind. Never
   // reset by the student's edit: it counts the tries for this day's
   // sentence, however its words change, so Scribbles never suggests a third
-  // (MAX_SEND_BACKS, reviewer/sendBacks.ts). Sentences sent back before this
+  // (MAX_SEND_BACKS, reviewer/sendBacks.ts), and one he sends back himself
+  // past that is marked stuck (below). Sentences sent back before this
   // was added have none, and count from 0. Only the reviewer reads it
   // (select: false), and it's in no answer the contract sends, so a student
   // never sees how many tries they've used.
@@ -141,6 +142,12 @@ const sentenceSchema = new mongoose.Schema({
     default: undefined,
     select: false,
   },
+  // Scribbles sent it back past the limit (MAX_SEND_BACKS) for its writing
+  // (tasks/third-miss-plan.md): "new" until a teacher presses Seen in "Have a
+  // look". While it's sent back, its page gives the child bigger help either
+  // way. Not a teacherMark: nothing worried, so it holds no deletion. Cleared by
+  // new words, any other decision, and Undo.
+  stuck: { type: String, enum: ["new", "seen"], select: false },
   // A teacher's decision keeps the mark it cleared here
   // (tasks/claude-undo-worry-and-race-plan.md), so taking the decision back
   // (routes.ts, undoDecision) puts it back as it was. Only a sentence a

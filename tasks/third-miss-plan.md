@@ -52,8 +52,12 @@ owner's switch only, so a real third miss is seen when they try "decide" with ma
 Known and left: a Teacher page opened before the deploy shows a stuck card in the old words until it's reloaded (it says a
 helper was worried, so it errs toward a look). A child who sends the very same words again still lands in the queue, as today.
 
-**Spelling, for the owner to choose:** a right word our dictionary lacks ("pancit", "glimmerfox") goes back every time, and no
-count lets it go. Today a teacher lets it through after two. Keep that for `spelling` and `checkWriting`, or send those back too.
+**Spelling** (`spelling` and `checkWriting` wait for a teacher after two, as today, until this is settled): a right word our
+dictionary lacks ("pancit", "glimmerfox") goes back every time. The owner's idea (Jan 1): ask the AI models whether it's a real
+word. Measured first, with both of our own helpers, on two sets of 120 made-up sentences by a writer who didn't see the code
+(60 right words, 60 slips, one each). The wording is chosen on set 1 and judged once on set 2. Marks, set before any run:
+a slip let through at most 2 of 60, and a right word let through at least 45 of 60. It passes only if both hold; if
+not, spelling stays as it is today. What it changes if it passes is planned and audited then.
 
 Not changed: "suggest" mode, where a teacher decides every sentence; the card there still says "Sent back twice already".
 
@@ -86,4 +90,4 @@ Defaults. Security: the low "scan changes" (`backend/reviewer`, `backend/control
 ## The owner's OKs
 
 - Plan: Jan 1, chat ("Build the third-miss fix"), with the trade-off above
-- Mockup:
+- Mockup: look A, Jan 1, asked card (and "I don't see Scribbles on the page?": he's on the real page, beside the picture; the mockup left him out)

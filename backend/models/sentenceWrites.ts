@@ -32,7 +32,7 @@ export const newWordsUpdate = (show: string, tell: string | undefined, now = new
   // ... and its sense highlights: found again once it's re-approved
   // (who decided goes with it, and the mark the decision kept; the undo
   // marks, undoneHashes, stay)
-  $unset: { tip: "", lastTriedAt: "", decidedAt: "", decidedBy: "", seenMark: "", look: "", senseTags: "", taggedShow: "" },
+  $unset: { tip: "", lastTriedAt: "", decidedAt: "", decidedBy: "", seenMark: "", look: "", stuck: "", senseTags: "", taggedShow: "" },
 });
 
 export type Decision = "approve" | "redo";
@@ -55,13 +55,18 @@ export const saveDecision = async (
     only = {},
     now = new Date(),
     look = false,
+    stuck = false,
     onRecordError = (_error: unknown) => {},
-  }: { only?: Record<string, unknown>; now?: Date; look?: boolean; onRecordError?: (error: unknown) => void } = {}
+  }: { only?: Record<string, unknown>; now?: Date; look?: boolean; stuck?: boolean; onRecordError?: (error: unknown) => void } = {}
 ) => {
   // No tip goes with a tipless send-back; and a teacher's decision is the
   // teacher seeing the sentence, so it clears the mark for them
   // (teacherMark, models/sentences.ts). Scribbles' never does.
+  // stuck: sent back past the limit (reviewer/apply.ts). Any other decision
+  // clears it
+  const isStuck = stuck && by === "scribbles" && status === "redo";
   const cleared = {
+    ...(isStuck ? {} : { stuck: "" }),
     ...(status === "redo" && !tip ? { tip: "" } : {}),
   };
   // ... and keeps it, so an undo can put it back (seenMark, models/sentences.ts)
@@ -71,7 +76,7 @@ export const saveDecision = async (
   // write (reviewer/apply.ts). Only Scribbles sets it, and never over a
   // worry mark.
   const marked = look && by === "scribbles";
-  const set = (fields: Record<string, unknown>) => ({ $set: { ...fields, ...(marked ? { "teacherMark.kind": "look" } : {}) } });
+  const set = (fields: Record<string, unknown>) => ({ $set: { ...fields, ...(isStuck ? { stuck: "new" } : {}), ...(marked ? { "teacherMark.kind": "look" } : {}) } });
   const markWords: Record<string, unknown> = marked ? { $min: { "teacherMark.at": now }, $push: { "teacherMark.words": { $each: [stored.show], $slice: MAX_MARKED } } } : {};
   const { matchedCount } = await Sentence.collection.updateOne(
     {

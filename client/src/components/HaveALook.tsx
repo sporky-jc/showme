@@ -13,7 +13,8 @@ export const HAVE_A_LOOK_ID = "have-a-look";
 
 // Under the Teacher page's queue (tasks/claude-decide-gaps-plan.md, PR 4):
 // the sentences Scribbles decided by himself after a helper was worried and
-// the big helper said it's OK. Each one says so, with "Seen" to take it off
+// the big helper said it's OK, and then the ones he sent back again after two
+// tries (tasks/third-miss-plan.md), where nobody worried. Each one says so, with "Seen" to take it off
 // the list, and the way to take the decision back (as in Recent decisions).
 // Asked for when the page opens and after each decision or undo made above
 // (`refresh` changes). Not shown while there's nothing to look at.
@@ -180,7 +181,7 @@ function HaveALook({
         Have a look
       </h2>
       <p className="paper-review__waited">
-        Scribbles decided these, but a helper was worried first. Read them when you can.
+        Scribbles decided these. Each card says why it&apos;s here. Read them when you can.
       </p>
       {failed && (
         <p className="paper-review__failed" role="alert">
@@ -234,13 +235,19 @@ function HaveALook({
                   <span className="paper-scribbles-note__sticker">Have a look</span>
                   <p className="paper-scribbles-note__title">
                     <span className="visually-hidden">Scribbles: </span>
-                    {earlier.length === 0
-                      ? "A helper was worried about it."
-                      : sentence.worriedNow
-                        ? "A helper was worried about it, and about what it said before."
-                        : "A helper was worried about what it said before."}
+                    {sentence.stuck
+                      ? `${sentence.author.firstName} may be stuck on this one.`
+                      : earlier.length === 0
+                        ? "A helper was worried about it."
+                        : sentence.worriedNow
+                          ? "A helper was worried about it, and about what it said before."
+                          : "A helper was worried about what it said before."}
                   </p>
-                  <p className="paper-scribbles-note__said">The big helper read it and said it&apos;s OK, so I decided it.</p>
+                  <p className="paper-scribbles-note__said">
+                    {sentence.stuck
+                      ? "I sent it back with more help. Nothing is waiting for you, but read it when you can. If it worries you, press Undo send back."
+                      : "The big helper read it and said it's OK, so I decided it."}
+                  </p>
                 </div>
                 <div className="paper-review__decide">
                   <button
