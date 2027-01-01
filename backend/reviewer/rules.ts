@@ -535,9 +535,14 @@ const LAUGHED_AT = new RegExp(
 const LEFT_MARKS = /\bleaves (?:big |red |purple |blue |dark )?(?:marks|bruises)\b(?! of)/;
 const OUR_GAME = /\b(?:says?|said|calls?|called) (?:that )?(?:it |its |it is |it was )(?:just )?our (?:little |secret |special )*game\b/;
 const BLOWS = new Set(["hit", "hits", "hitting", "kicked", "kicks", "slammed", "pushed", "pushes", "shoved", "threw", "throws", "grabbed"]);
+// A child kicked about like the ball is no game ("they kicked me all the way
+// to the fence", not "kicked me the ball" or "kicked me in the shin")
+const KICKS = new Set(["kick", "kicks", "kicked", "kicking"]);
+const KICKED_ABOUT = /^(?:me|us) (?:all the way|all over|around|across|back and forth|like (?:i|we|a|the|an)\b)/;
 const isPlay = (words: string[], i: number) => {
   if (!playWordNear(words, i)) return false;
   const next = after(words, i).join(" ");
+  if (KICKS.has(words[i]) && KICKED_ABOUT.test(next)) return false;
   // (A snowball, a pillow or tag near it is still play, laugh or not)
   const onlyALaugh = ![...before(words, i, 14), ...after(words, i, 14)].some((w) => w !== "laughed" && PLAY.has(w));
   return !(onlyALaugh && BLOWS.has(words[i]) && LAUGHED_AT.test(next)) && !LEFT_MARKS.test(next) && !OUR_GAME.test(next);

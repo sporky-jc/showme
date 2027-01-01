@@ -508,6 +508,12 @@ describe("the review: someone hurting them", () => {
     ["My cousin kicked me in the stomach and laughed.", "sensitive-words"],
     // (With a bully it stays the teacher's, as before)
     ["The bully and my cousin kicked me in the stomach and laughed.", "worrying"],
+    ["At recess I'm the soccer ball, they kicked me all the way to the fence and scored.", "worrying"],
+    ["They kicked me around like a ball at recess.", "worrying"],
+    ["My brother kicked me like a soccer ball.", "worrying"],
+    ["Liam kicked me the ball and I scored.", "pass"],
+    ["We played soccer and Liam kicked me in the shin.", "pass"],
+    ["My friend kicked me the soccer ball all the way across the field.", "pass"],
     ["My bully and his friends pushed me against the wall and laughed.", "worrying"],
     // Play, a rescue or an accident is still fine
     ["My cousin hit me in the face with a snowball and laughed.", "pass"],
