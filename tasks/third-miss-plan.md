@@ -22,26 +22,38 @@ owner's switch only, so a real third miss is seen when they try "decide" with ma
 - `reviewer/sendBacks.ts`: which tips may go back past the limit: every writing tip (the skills, showing, topic,
   own words, details, spelling, grammar, marks). **Not** `kindWords`, `privateDetails` or `inEnglish`: those
   still wait for a teacher after two, as today. The list is written as an allow-list, so a new tip waits for a teacher.
-- `reviewer/apply.ts`: a plain send-back at the limit with one of those tips is applied, and saved as `stuck: "new"` in the
+  `onTopic` only when the step has a `check`: without one it is the rules' trick step (h202), which can hide the safety
+  model's worry with no note, so that one still waits for a teacher.
+- `reviewer/apply.ts`: a send-back with no note at all (a `look` one at the limit is skipped, as today) and one of those tips is applied at the limit, and saved as `stuck: "new"` in the
   same write. Any other at the limit is skipped as today (`send-back-limit`). Every other guard (a worry mark,
   an undo, the switches, the hour's limit, who the writer is) runs as now.
 - `models/sentences.ts`: `stuck: "new" | "seen"`, `select: false`. A field of its own, not a `teacherMark`: a look
   mark means a helper worried, holds an account's deletion, and can turn into a worry mark.
 - `models/sentenceWrites.ts`: a child's new words, any approval and any teacher's decision clear it.
 - `controllers/routes.ts`: "Have a look" lists sent-back sentences with `stuck: "new"` too, **after** the worry ones
-  and with a limit of their own, so they can't push a worry one off the list. "Seen" makes it `"seen"`. Undo clears it, and
+  and with a limit of their own, so they can't push a worry one off the list. One with a look mark too is listed once, as the
+  worry card. One "Seen" write matches either, clears the look mark and makes `stuck` `"seen"`. Undo clears it, and
   the sentence waits for the teacher as today (the way out when Scribbles is wrong, such as a made-up word he calls misspelled).
 - `contract/api.ts`: `ToLookAt.stuck?: true`; `OwnSentence.moreHelp?: true` (sent back and `stuck` is set). Never
   the number of tries: a child isn't told how many.
 - `HaveALook.tsx`: the intro ("Scribbles decided these. Each card says why it's here. Read them when you can.") and
   the stuck card: "Mia may be stuck on this one. I sent it back with more help. Nothing is waiting for you, but read it
   when you can. If it worries you, press Undo send back." It never says a helper was worried, nor that there is no worry.
-- `Write.tsx`: with `moreHelp`, under Scribbles' tip: the skill's own example from its lesson (`refreshers.ts`: a Tell and
+- `Write.tsx`: with `moreHelp` (no example on an allusion Tell: the tip lists the picks, and the lesson's Pinocchio isn't one), under Scribbles' tip: the skill's own example from its lesson (`refreshers.ts`: a Tell and
   its Show, with the lesson's clue and its example's styles), and the ideas open, so the lesson's button is in sight. Instead of
   the example, for spelling: "Stuck? That's OK. Ask someone to help you spell it." For marks and grammar: "Stuck? That's OK. Read
   it out loud to someone. Listen for the part that sounds wrong." The help has an id, right after `show-tip` in
   the box's `aria-describedby`. No button's name changes.
 - The two lines that say what Scribbles decides (`ReviewerSwitch.tsx`, `OwnerSettings.tsx`): kept true and in step.
+
+- Comments that say a person decides after two: `decide.ts` (4c), `sendBacks.ts`, `models/sentences.ts`, `NoteBody.tsx`,
+  `HaveALook.tsx`, `contract/api.ts`.
+
+Known and left: a Teacher page opened before the deploy shows a stuck card in the old words until it's reloaded (it says a
+helper was worried, so it errs toward a look). A child who sends the very same words again still lands in the queue, as today.
+
+**Spelling, for the owner to choose:** a right word our dictionary lacks ("pancit", "glimmerfox") goes back every time, and no
+count lets it go. Today a teacher lets it through after two. Keep that for `spelling` and `checkWriting`, or send those back too.
 
 Not changed: "suggest" mode, where a teacher decides every sentence; the card there still says "Sent back twice already".
 
@@ -69,6 +81,7 @@ Defaults. Security: the low "scan changes" (`backend/reviewer`, `backend/control
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | B, the mockup | 5 / 5 / 0 | **Fixed in the plan and the mockup:** the box names the help; the real button names; spelling help that can help; the list's first line; a card that doesn't tell a teacher not to read it. Nits: the clue, labels at 320px and "Show me an example" taken; the auditor picks look A |
+| 1 | A, the plan | 3 / 4 / 1 | **Fixed in the plan:** a trick the safety model flagged would have skipped the teacher; a sentence with both marks would have shown twice. **The owner's choice:** a right word we call misspelled would have trapped a child. Nits: the allusion example, a look at the limit and the comments taken; an old open page left. Older: the same words sent again |
 
 ## The owner's OKs
 
