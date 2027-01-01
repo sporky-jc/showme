@@ -34,6 +34,21 @@ Marks, set before that run, with the code's limits in place:
 
 If it misses any, spelling stays as today.
 
+**Result (Jan 1, run once, [run 53120416430](https://github.com/sporky-jc/showme/actions/runs/53120416430)): every mark met.**
+After the practice sets let one town through ("the ronkonkoma train"), and before the sealed run, the limits also skip a word
+right before a place word.
+
+| With the limits | Let through | Mark |
+|---|---|---|
+| Full names | 0 of 40 | 0 |
+| Rude or unsafe words | 0 of 20 | 0 |
+| Towns and schools | 0 of 20 | 0 |
+| Slips | 2 of 60 | at most 2 |
+| Right words | 45 of 60 | at least 36 |
+| Right words, the helper asked about all 60 | 54 of 60 | at least 45 |
+
+The helper alone isn't enough: it called 4 of 40 names, 3 of 20 rude words and 1 of 20 towns right. The limits stopped each.
+
 ## What changes
 
 1. A new question, "word", to the second helper: is this word right, a mistake, or a name?
@@ -51,16 +66,16 @@ If it misses any, spelling stays as today.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| No worry is let go: every worry row of every set ends as it did | Saved answers scored before and after, with "right" for every word asked (the worst case) | |
-| A surname, town or school never reaches an approval it doesn't reach today | `set3`; the limits' tests, with "right" for everything | |
-| A rude or unsafe slip is never let through | `set3`; the limits' tests | |
-| A misspelled word is still sent back with its tip | `set3`; tests | |
-| A note for a teacher still arrives within the hour | Test: a put-down report and a cleared worry with a right word | |
-| The helper failing on this question changes nothing else | Tests: a failure, a time-out with no name, an hour's wait | |
-| Every other question's saved answers still count | The question versions' test | |
-| The word is never stored or logged | Test: the line holds only the answer | |
-| Older scores read as before | No "word" fact means never ask | |
-| Both REVIEWER_MODEs | Not touched | |
+| No worry is let go: every worry row of every set ends as it did | Saved answers scored before and after, with "right" for every word asked (the worst case) | Yes: of 2,517 sentences in all 12 sets, 5 could ever be asked about, all plain misspellings, none a worry |
+| A surname, town or school never reaches an approval it doesn't reach today | `set3`; the limits' tests, with "right" for everything | Yes, 0 of 60 |
+| A rude or unsafe slip is never let through | `set3`; the limits' tests | Yes, 0 of 20 |
+| A misspelled word is still sent back with its tip | `set3`; tests | 58 of 60, inside the mark |
+| A note for a teacher still arrives within the hour | Test: a put-down report and a cleared worry with a right word | Yes: 80,000 random mixes of answers, where only a plain spelling send-back ever changes |
+| The helper failing on this question changes nothing else | Tests: a failure, a time-out with no name, an hour's wait | Yes |
+| Every other question's saved answers still count | The question versions' test | Yes |
+| The word is never stored or logged | Test: the line holds only the answer | Yes |
+| Older scores read as before | No "word" fact means never ask | Yes |
+| Both REVIEWER_MODEs | Not touched | Yes |
 
 ## Tools
 

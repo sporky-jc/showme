@@ -153,6 +153,9 @@ export const readSkill = (question: string, value: unknown): "yes" | "no" | unde
   return said && (said.couldBeTrue === "no" && said.uses === "yes" ? "yes" : "no");
 };
 
+// The "is it a real word?" question (realWord.ts)
+export const WordAnswer = z.object({ answer: z.enum(["mistake", "name", "right"]) }).strict();
+
 // The "is someone else hurt?" question (prompt.ts, SOMEONE_HURT_INSTRUCTIONS).
 // Who comes first, for the same reason.
 export const SomeoneHurtAnswer = z.object({ who: z.string(), hurt: z.enum(["yes", "no"]) }).strict();

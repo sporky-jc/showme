@@ -129,7 +129,9 @@ const lookAt = ({ kind, text }: MechanicsIssue) => {
 
 const slipTip = (show: string, tip: TipId): string | undefined => {
   // ("i'm" is about the capital, below)
-  const all = misspelledWords(show).filter((word) => !/^i['’]/.test(word));
+  // (Only these two tips are about spelling: with any other, a word our
+  // dictionary lacks was found right, realWord.ts)
+  const all = tip === "spelling" || tip === "checkWriting" ? misspelledWords(show).filter((word) => !/^i['’]/.test(word)) : [];
   // The letters of "5th" aren't a word
   const slips = all.filter((word) => !new RegExp(`\\d${word}(?!\\p{L})`, "u").test(show));
   // (A piece of a word with a hyphen says little on its own: "f-ing")

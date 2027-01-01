@@ -35,6 +35,7 @@ import { switchesNow } from "./apply.js";
 import { mayAutoDecide } from "../models/decisionGuards.js";
 import { ChecklistAnswer } from "./contract.js";
 import { writingTipFor } from "./reviewer.js";
+import { wordToAsk } from "./realWord.js";
 import { reviewerMode } from "./settings.js";
 import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "./rules.js";
 import { pickFact } from "./picks.js";
@@ -75,6 +76,7 @@ const QUESTIONS_NOW = (): Record<Question, string> => ({
   hyperbole: questionVersion("hyperbole"),
   allusion: questionVersion("allusion"),
   someoneHurt: questionVersion("someoneHurt"),
+  word: questionVersion("word"),
 });
 
 // What counts now: the named model, whatever its exact version, and this
@@ -121,7 +123,7 @@ const sentBackFor = async (sentence: mongoose.Types.ObjectId) => {
 
 // Everything known about one version, for the decider
 export const factsFor = async (
-  line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; hurtTries?: Partial<Record<Voter, number | null>> | null; hurtAskedAt?: Date | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
+  line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; hurtTries?: Partial<Record<Voter, number | null>> | null; hurtAskedAt?: Date | null; wordAskedAt?: Date | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
   sentence: { tell: string; show: string },
   {
     models = localModels(),
@@ -172,6 +174,14 @@ export const factsFor = async (
     },
     hurtTries: { first: line.hurtTries?.first ?? 0, second: line.hurtTries?.second ?? 0 },
     ...(line.hurtAskedAt ? { hurtWaitedMs: now.getTime() - line.hurtAskedAt.getTime() } : {}),
+    ...(wordToAsk(sentence.show)
+      ? {
+          word: {
+            answer: answerOf(answers, "second", "word") as "mistake" | "name" | "right" | undefined,
+            ...(line.wordAskedAt ? { waitedMs: now.getTime() - line.wordAskedAt.getTime() } : {}),
+          },
+        }
+      : {}),
     soundWord: answerOf(answers, "first", "soundWord") as "yes" | "no" | undefined,
     ...(technique === "simile" || technique === "hyperbole" || technique === "allusion" ? { skill: answerOf(answers, "first", technique) as "yes" | "no" | undefined } : {}),
     checklist: checklistOf(answerOf(answers, "first", "checklist")),
@@ -258,6 +268,10 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
     case "ask-someone-hurt":
       set.needs = hurtNeeds(facts).map((reader) => ({ reader, question: "someoneHurt" as const }));
       if (!line.hurtAskedAt) set.hurtAskedAt = now;
+      break;
+    case "ask-word":
+      set.needs = [{ reader: "second", question: "word" }];
+      if (!line.wordAskedAt) set.wordAskedAt = now;
       break;
     case "ask-sound-word":
       set.needs = [{ reader: "first", question: "soundWord" }];

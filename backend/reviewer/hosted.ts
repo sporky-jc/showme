@@ -246,7 +246,7 @@ const waitingLines = async (test: boolean) => {
   const read = (question: object) =>
     ReviewLine.find(
       { state: "waiting", needs: { $elemMatch: { reader: "hosted", question } }, sentence: test ? { $in: testSentences } : { $nin: testSentences } },
-      { sentence: 1, showHash: 1, needs: 1, answers: 1, failedTries: 1, hurtTries: 1, hurtAskedAt: 1, worryRaisedAt: 1, writingTieAt: 1, createdAt: 1 }
+      { sentence: 1, showHash: 1, needs: 1, answers: 1, failedTries: 1, hurtTries: 1, hurtAskedAt: 1, wordAskedAt: 1, worryRaisedAt: 1, writingTieAt: 1, createdAt: 1 }
     )
       .sort({ createdAt: 1 })
       .limit(200)
