@@ -65,16 +65,16 @@ Not changed: "suggest" mode, where a teacher decides every sentence; the card th
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Every worry, put-down report and note to a teacher still waits for a teacher, at any number of tries | `decide.ts` isn't touched; apply tests for each kind at the limit | |
-| Kind words, private details and not-in-English still wait for a teacher after two | Tests, each tip by name | |
-| A worry "Have a look" card: its words, order and place | Its tests unchanged; a test with a full list of stuck ones | |
-| A look mark still holds an account's deletion, and a stuck one doesn't | Test | |
-| First and second send-backs | Apply tests unchanged | |
-| A child never sees how many tries, and never another child's | Contract test | |
-| Nothing is decided with a switch off, paused, past the hour's limit, or on words a teacher took back | Apply tests, also at the limit | |
-| Names QA Wolf finds ("Have a look", "Seen", "Undo send back", "Scribbles' tip", "What's a simile?") | Page tests; names unchanged | |
-| Every model question | No file with one is touched | |
-| Both REVIEWER_MODEs | Not touched | |
+| Every worry, put-down report and note to a teacher still waits for a teacher, at any number of tries | `decide.ts` isn't touched; apply tests for each kind at the limit | Yes |
+| Kind words, private details and not-in-English still wait for a teacher after two | Tests, each tip by name | Yes |
+| A worry "Have a look" card: its words, order and place | Its tests unchanged; a test with a full list of stuck ones | Yes |
+| A look mark still holds an account's deletion, and a stuck one doesn't | Test | Yes |
+| First and second send-backs | Apply tests unchanged | Yes |
+| A child never sees how many tries, and never another child's | Contract test | Yes |
+| Nothing is decided with a switch off, paused, past the hour's limit, or on words a teacher took back | Apply tests, also at the limit | Yes |
+| Names QA Wolf finds ("Have a look", "Seen", "Undo send back", "Scribbles' tip", "What's a simile?") | Page tests; names unchanged | Yes |
+| Every model question | No file with one is touched | Yes |
+| Both REVIEWER_MODEs | Not touched | Yes |
 
 ## Tools
 

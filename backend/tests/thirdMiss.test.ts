@@ -26,12 +26,11 @@ const stored = (id: unknown) => Sentence.findById(id).select("+redoCount +stuck 
 let n = 0;
 type Decided = { step?: string; tip: string; check?: string; teacher?: string };
 // A waiting sentence sent back `tries` times, which the line has settled
-const applied = async (decided: Decided, { tries = MAX_SEND_BACKS, kid }: { tries?: number; kid?: { _id: Types.ObjectId; id: string; firstName?: string } } = {}) => {
+const applied = async (decided: Decided, { tries = MAX_SEND_BACKS, kid, show = `Try nubmer ${n + 1}.` }: { tries?: number; show?: string; kid?: { _id: Types.ObjectId; id: string; firstName?: string } } = {}) => {
   n++;
   vi.stubEnv("REVIEWER_MODE", "decide");
   await OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecide: "on", autoDecideChangedAt: T0 } }, { upsert: true });
   const writer = kid ?? (await createUser({ id: `google-third-${n}`, email: `third${n}@example.com` }));
-  const show = `Try number ${n}.`;
   const sentence = await createSentence(writer as never, { show, title: `day-${n}` });
   await Sentence.collection.updateOne({ _id: sentence._id }, { $set: { redoCount: tries } });
   const line = await ReviewLine.create({ sentence: sentence._id, showHash: hashShow(show), state: "decided", decided: { mode: "decide", step: "send-back", ...decided }, decidedAt: at(5) });
@@ -67,6 +66,14 @@ describe("a third miss", () => {
     for (const tip of TIP_IDS.filter((id) => id !== "great" && !TEACHERS.includes(id))) {
       expect([tip, (await applied({ tip, check: "shows" })).now.toRedo]).toEqual([tip, true]);
     }
+  });
+
+  it.each([
+    ["two clean-up slips", "she ran home as fast as a cheetah", true],
+    ["a misspelled word too", "she ran hoem as fast as a cheetah", false],
+  ])("with the check-your-writing tip and %s", async (_what, show, back) => {
+    const { now } = await applied({ tip: "checkWriting" }, { show });
+    expect([now.toRedo, now.stuck]).toEqual(back ? [true, "new"] : [false, undefined]);
   });
 
   it("waits for a teacher when it's the rules' trick step, which has no check", async () => {

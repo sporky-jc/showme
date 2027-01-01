@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isWrittenSound, misspelledWords } from "../reviewer/spelling.js";
+import { FIRST_NAMES, PRETEND_NAMES } from "../reviewer/words.js";
 import { NOISES, SOUND_WORDS, formsOf } from "../reviewer/soundWords.js";
 import { EVERYDAY_WORDS, MORE_NOISES } from "../reviewer/everydayWords.js";
 import { reviewSentence, type ReviewProvider, type SafetyCheck, type WelfareCheck } from "../reviewer/reviewer.js";
@@ -282,6 +283,19 @@ describe("everyday words and noises", () => {
     "tuch untill upstares upstayrs vegatable wer wether whach wheep whent whisle wich wierd windoe wisper woud wrawng wsa wus yeh"
     ).split(" ");
     expect(slips.filter((slip) => misspelledWords(`My ${slip} was there.`).length === 0)).toEqual([]);
+    // With a capital, first in the sentence, where a first name is let through
+    const capital = (slip: string) => slip[0].toUpperCase() + slip.slice(1);
+    expect(slips.filter((slip) => misspelledWords(`${capital(slip)} was there.`).length === 0)).toEqual([]);
+  });
+
+  it("knows more first names at the start, only with a capital, and keeps them from the safety rules", () => {
+    for (const name of ["Isla", "Theo", "Raj", "Jada", "Zayn", "Ximena"]) {
+      expect(misspelledWords(`${name} ran home.`), name).toEqual([]);
+      expect(misspelledWords(`My ${name.toLowerCase()} ran home.`), name).toEqual([name.toLowerCase()]);
+      expect([...FIRST_NAMES, ...PRETEND_NAMES]).not.toContain(name.toLowerCase());
+    }
+    // Close to a word a child may mean
+    for (const name of ["Wes", "Mya", "Noa"]) expect(misspelledWords(`${name} ran home.`), name).toEqual([name]);
   });
 
   it("keeps the new noises away from the sound-word check, which asks no helper", () => {

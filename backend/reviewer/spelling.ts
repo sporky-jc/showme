@@ -175,7 +175,11 @@ const isSoundPair = (pair: string) => {
 // the first word of a sentence: later words with a capital are names
 // anyway (below), but the first word always has one, so a name there was
 // read as a misspelled word
-const NAMES = new Set([...FIRST_NAMES, ...PRETEND_NAMES.filter((name) => !name.includes(" "))]);
+// More first names, for this check only. Never add one to FIRST_NAMES or
+// PRETEND_NAMES for its spelling: the safety rules read those. Left out: names
+// a child may write for another word (Mya "my", Wes "was", Noa "no", Ren "ran")
+const SPELLING_NAMES = ["isla", "theo", "raj", "jada", "kiara", "jaxon", "maddie", "hailey", "zayn", "yusuf", "ximena", "siobhan", "kenji"];
+const NAMES = new Set([...SPELLING_NAMES, ...FIRST_NAMES, ...PRETEND_NAMES.filter((name) => !name.includes(" "))]);
 const isNameWithCapital = (word: string) => /^\p{Lu}/u.test(word) && NAMES.has(word.toLowerCase().replace(/'s$/, ""));
 
 // The misspelled words, each once, as written. Words written with a capital

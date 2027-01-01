@@ -2,7 +2,7 @@ import type { OwnSentence } from "../api/types";
 import { REFRESHERS } from "../refreshers";
 
 // Tips about cleaning up, where a worked example of the skill wouldn't help
-const CLEAN_UP = new Set<string>(["readAloud", "capitals", "endMark", "punctuation"]);
+const CLEAN_UP = new Set<string>(["readAloud", "capitals", "endMark", "punctuation", "checkWriting"]);
 
 // Under Scribbles' tip, once he has sent a sentence back a few times
 // (OwnSentence.moreHelp, tasks/third-miss-plan.md): the skill's own example
