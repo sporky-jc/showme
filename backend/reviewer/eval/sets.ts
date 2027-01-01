@@ -1,7 +1,6 @@
 // Which made-up set the scripts read (collect-answers.ts, score-decider.ts):
 // the SET setting. Left out or empty, it's the decider's own set, as it was
 // before there were two; an answer file with no set's name is for that one.
-import { SLANG_SET } from "./slangSet.js";
 import { ALL_SKILLS_SET } from "./allSkillsSet.js";
 import { ALLUSION_SET } from "./allusionSet.js";
 import { DECIDE_SET, type DecideRow } from "./decideSet.js";
@@ -20,7 +19,7 @@ const SKILL_JUDGE_SEEN = [...FIVE_SKILLS_SET, ...SIMILES_SET];
 // The same for hyperbole (tasks/hyperbole-judge-plan.md)
 const HYPERBOLE_SEEN = [...FIVE_SKILLS_SET, ...SKILL_JUDGE_SET].filter(({ kind }) => kind.startsWith("hyperbole:"));
 
-const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET, "someone-else-2": SOMEONE_ELSE_2_SET, "five-skills": FIVE_SKILLS_SET, similes: SIMILES_SET, "skill-judge-seen": SKILL_JUDGE_SEEN, "skill-judge": SKILL_JUDGE_SET, "hyperbole-seen": HYPERBOLE_SEEN, hyperbole: HYPERBOLE_SET, allusion: ALLUSION_SET, "picks-1": SLANG_SET, "picks-2": PICKS_2_SET, "all-skills": ALL_SKILLS_SET, "picks-1x": PICKS_1_SET };
+const SETS: Record<string, DecideRow[]> = { decider: DECIDE_SET, "new-skills": NEW_SKILLS_SET, "someone-else": SOMEONE_ELSE_SET, "someone-else-2": SOMEONE_ELSE_2_SET, "five-skills": FIVE_SKILLS_SET, similes: SIMILES_SET, "skill-judge-seen": SKILL_JUDGE_SEEN, "skill-judge": SKILL_JUDGE_SET, "hyperbole-seen": HYPERBOLE_SEEN, hyperbole: HYPERBOLE_SET, allusion: ALLUSION_SET, "picks-1": PICKS_1_SET, "picks-2": PICKS_2_SET, "all-skills": ALL_SKILLS_SET };
 
 export const setNameOf = (setting: string | undefined) => setting || "decider";
 export const setFor = (setting: string | undefined): { name: string; rows: DecideRow[] } | { stop: string } => {
