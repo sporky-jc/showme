@@ -66,6 +66,13 @@ send-back, and a few notes come after one or two more answers.
 | Every question's words | The pins in `reviewer.test.ts` | Yes |
 | A person decides after two send-backs (`MAX_SEND_BACKS`) | A test, as for the picks | Yes |
 
+## After merge (Jan 1, UTC)
+
+- QA Wolf on staging: passed, no failed tries.
+- Staging line test, `skills`: 14 of 15 right. Only "than" (#1113) came back with the simile tip; the same
+  with "as" (#1114) was approved. The miss is the known #1101, "ran exactly like our coach showed her",
+  approved as a simile in every run so far.
+
 ## Undo
 
 Take the pull request back out. Nothing saved depends on it.
