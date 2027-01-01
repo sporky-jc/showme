@@ -26,4 +26,11 @@ describe("REFRESHERS", () => {
       expect(words.ask).toMatch(/^What’s .+\?$/);
     }
   });
+
+  // What Scribbles checks (backend/reviewer): a lesson that leaves one out
+  // lets a child follow it and still be sent back
+  it("teaches the rules Scribbles checks", () => {
+    expect(REFRESHERS.simile.meaning).toContain("two very different things using like or as");
+    expect(REFRESHERS.alliteration.meaning).toContain("three or more words close together");
+  });
 });
