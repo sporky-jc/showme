@@ -46,7 +46,7 @@ const FULL = new RegExp(`(?<![\\p{L}-])(?:${[...SHORT.keys()].join("|").replace(
 
 // "Snow White Garcia" could be a real child, and her last name would stay
 // when the words go in ("... story Garcia"), where the rules don't see it
-const WITH_LAST_NAME = new RegExp(`(?<![\\p{L}-])(?:${Object.keys(STORY_WORDS).join("|").replace(/ /g, "\\s+")})\\s+\\p{Lu}`, "u");
+const WITH_LAST_NAME = new RegExp(`(?<![\\p{L}-])(?:${Object.keys(STORY_WORDS).flatMap((name) => [name, name.toUpperCase()]).join("|").replace(/ /g, "\\s+")})\\s+\\p{Lu}`, "u");
 
 // The privacy tip's words for a sentence stopped only for such a name, or
 // undefined to keep today's words: anything else the rules find, now or once

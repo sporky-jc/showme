@@ -73,6 +73,7 @@ describe("storyNameTip: a character with no short name that's still known", () =
   it.each([
     ["a last name after it", "Snow White Garcia found the clue."],
     ["a last name after the second one", "Robin Hood met Snow White Garcia."],
+    ["a last name in capitals", "SNOW WHITE GARCIA FOUND THE CLUE."],
     ["another full name", "Emma Garcia is like Snow White."],
     ["a phone number", "Call Snow White at 555-123-4567."],
     ["a worrying sentence", "My dad hits me and I hide like Snow White."],
