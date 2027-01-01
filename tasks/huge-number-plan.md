@@ -26,7 +26,7 @@ Big by its path (`backend/reviewer`), small in lines. No screen changes.
 |---|---|---|
 | No worry, note or kindness step moves; nothing new goes to a teacher | 40,000 random mixes of answers in `reviewerDecide.test.ts`, and 1.5 million by the auditor | Yes |
 | Plain facts with big numbers are still judged by the helper | Tests; every "...illion" sentence in the eval sets read by eye, and the auditor's 69 sentences | Yes: none of the plain facts in the sets counts |
-| No other sentence of the 300 moves | Saved answers (run 53112108846) scored with the new code | |
+| No other sentence of the 300 moves | Saved answers (run 53112108846) scored with the new code ([run 53154923737](https://github.com/sporky-jc/showme/actions/runs/53154923737)) | Yes: only this one moved, and the three from PR 682 |
 
 ## Left alone
 
