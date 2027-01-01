@@ -201,4 +201,6 @@ high contrast.
 
 - **Number 4** (Dec 31): "Use look B".
 - **Number 5** (Jan 1): "Keep rule, fix the tip". "Snow White" keeps today's tip.
+  Later on Jan 1, for "Snow White": "Keep rule, clearer tip". Its tip now gives words to write
+  instead, and so do Robin Hood, Iron Man and Mary Poppins (`STORY_WORDS`).
 - **Number 6** (Jan 1): "Skip the hint". Dropped. "than" stops counting as a simile: `tasks/than-simile-plan.md`.
