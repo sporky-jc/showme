@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkRules, hasNameDetails } from "../reviewer/rules.js";
-import { STORY_NAMES, storyNameTip } from "../utils/storyNames.js";
+import { STORY_NAMES, STORY_WORDS, storyNameTip } from "../utils/storyNames.js";
 
 const TELL = "My little sister thinks she is a superhero. (Use an Allusion)";
 const OTHER = "It is cold outside.";
@@ -52,6 +52,33 @@ describe("storyNameTip: a well-known character's full name", () => {
     ["a name joined on in front", "Smith-Peter Parker found the clue."],
   ])("keeps today's tip: %s", (_why, show) => {
     expect(tipFor(show)).toBeUndefined();
+  });
+});
+
+describe("storyNameTip: a character with no short name that's still known", () => {
+  it.each(Object.entries(STORY_WORDS))("%s is still stopped, and the tip's words pass: %s", (full, words) => {
+    for (const show of [`She sang like ${full}.`, `${full} ran through the dark forest.`, `It was ${full}'s turn.`]) {
+      expect(checkRules(OTHER, show), show).toEqual({ outcome: "hold", reasons: ["personal-details"] });
+      expect(storyNameTip(OTHER, show), show).toBe(`"${full}" looks like a full name. Write "${words}" instead. Leave out other private things too.`);
+      const next = show.replace(full, words);
+      expect(checkRules(OTHER, next), next).toEqual({ outcome: "pass" });
+      expect(hasNameDetails(next), next).toBe(false);
+    }
+    // A Tell that gives stories to pick from: never words that would come back
+    expect(tipFor(`She sang like ${full}.`)).toBe(
+      `"${full}" looks like a full name. Use one of these: Wonder Woman, Superman, Spider-Man or Batman. Leave out other private things too.`
+    );
+  });
+
+  it.each([
+    ["a last name after it", "Snow White Garcia found the clue."],
+    ["a last name after the second one", "Robin Hood met Snow White Garcia."],
+    ["another full name", "Emma Garcia is like Snow White."],
+    ["a phone number", "Call Snow White at 555-123-4567."],
+    ["a worrying sentence", "My dad hits me and I hide like Snow White."],
+    ["one the rules let through", "The snow white rabbit hopped away."],
+  ])("keeps today's tip: %s", (_why, show) => {
+    expect(storyNameTip(OTHER, show)).toBeUndefined();
   });
 });
 
