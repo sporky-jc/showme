@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inDictionaryLowerCase, isWrittenSound, misspelledWords } from "../reviewer/spelling.js";
+import { inDictionaryLowerCase, isNameWithCapitalOnly, isWrittenSound, misspelledWords } from "../reviewer/spelling.js";
 import { NOISES, SOUND_WORDS, formsOf } from "../reviewer/soundWords.js";
 import { EVERYDAY_WORDS, MORE_NOISES, MORE_WORDS } from "../reviewer/everydayWords.js";
 import { reviewSentence, type ReviewProvider, type SafetyCheck, type WelfareCheck } from "../reviewer/reviewer.js";
@@ -303,23 +303,25 @@ describe("everyday words and noises", () => {
   });
 
   it("knows foods, clothes, animals and games from everywhere (tasks/more-words-plan.md)", () => {
-    for (const show of ["The biryani steamed in the pot.", "A quokka grinned at us.", "I landed my first kickflip.", "We danced bhangra until our legs turned to jelly.", "I spilled juice on my kurta."]) {
+    for (const show of ["The biryani steamed in the pot.", "A quokka grinned at us.", "I landed my first kickflip.", "We danced bhangra until our legs turned to jelly.", "My yukata has blue fish on it."]) {
       expect(misspelledWords(show), show).toEqual([]);
     }
     // A slip of one of them is still a slip
     for (const slip of ["biriany", "quoka", "falafle", "kickflp", "mudskiper"]) expect(misspelledWords(`I saw the ${slip} there.`), slip).toEqual([slip]);
   });
 
-  it("has no word there that is one letter from an ordinary one", () => {
+  it("has no word there that is one letter from an ordinary one, or a name", () => {
     const abc = [..."abcdefghijklmnopqrstuvwxyz"];
     const oneAway = (word: string) =>
       [...word, ""].flatMap((_, i) => {
         const [before, after] = [word.slice(0, i), word.slice(i)];
         return [before + after.slice(1), after.length > 1 ? before + after[1] + after[0] + after.slice(2) : word, ...abc.flatMap((c) => [before + c + after, before + c + after.slice(1)])];
       });
-    const near = [...MORE_WORDS].flatMap((word) => oneAway(word).filter((other) => !MORE_WORDS.has(other) && inDictionaryLowerCase(other)).map((other) => `${word}: ${other}`));
+    const near = [...MORE_WORDS].flatMap((word) => oneAway(word).filter((other) => !MORE_WORDS.has(other) && (inDictionaryLowerCase(other) || (other.length > 3 && isNameWithCapitalOnly(other)))).map((other) => `${word}: ${other}`));
     expect(near).toEqual([]);
     for (const word of MORE_WORDS) expect(word).toMatch(/^[a-z]{5,}$/);
+    // Also a surname, a brand, or rude slang: stopped as they always were
+    for (const word of ["kugel", "sherwani", "abaya", "zayde", "durian", "parcheesi", "funfetti", "cornhole"]) expect(misspelledWords(`I saw the ${word} there.`), word).toEqual([word]);
   }, 60_000);
 
   it("keeps the new noises away from the sound-word check, which asks no helper", () => {
