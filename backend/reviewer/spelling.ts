@@ -13,7 +13,7 @@
 import nspell from "nspell";
 import dictionary from "dictionary-en";
 import britishDictionary from "dictionary-en-gb";
-import { EVERYDAY_WORDS, MORE_NOISES } from "./everydayWords.js";
+import { EVERYDAY_WORDS, MORE_NOISES, MORE_WORDS } from "./everydayWords.js";
 import { HOME_WORDS } from "./homeWords.js";
 import { SOUND_FORMS, SOUND_WORDS } from "./soundWords.js";
 import { FIRST_NAMES, PRETEND_NAMES } from "./words.js";
@@ -148,6 +148,7 @@ const isSpelledRight = (word: string) => {
     STORY_WORDS.has(listed) ||
     HOME_WORDS.has(listed) ||
     EVERYDAY_WORDS.has(listed) ||
+    MORE_WORDS.has(listed) ||
     inEitherDictionary(word) ||
     inEitherDictionary(plain) ||
     unstretched(plain).some(inEitherDictionary)

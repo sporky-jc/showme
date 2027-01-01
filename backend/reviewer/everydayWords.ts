@@ -44,6 +44,50 @@ export const EVERYDAY_WORDS = new Set([
   "hangry", "goopy", "gloopy", "slurpy", "snuggly", "sparklier", "scaredy",
 ]);
 
+// More of the same, kept apart so a test can hold this rule for each: none is
+// one letter from an ordinary word or a name the dictionary has, so none can
+// hide a slip of it. No word that's also a surname, a brand or rude slang
+// ("kugel", "cornhole"): those are stopped as before. They're right words our
+// "is it a real word?" tests turned up, and others like them
+// (tasks/more-words-plan.md).
+export const MORE_WORDS = new Set([
+  // Food
+  "injera", "biryani", "bibimbap", "bulgogi", "gyoza", "gyozas", "onigiri", "takoyaki", "okonomiyaki", "lumpia",
+  "pancit", "sinigang", "calamansi", "jollof", "egusi", "ugali", "pupusa", "pupusas", "tostones", "mofongo", "ceviche",
+  "taquito", "taquitos", "chimichanga", "chimichangas", "pakora", "pakoras", "jalebi", "falafel", "falafels",
+  "shawarma", "shawarmas", "knafeh", "halloumi", "fattoush", "shakshuka", "challah", "rugelach",
+  "pierogis", "varenyky", "syrniki", "stroopwafel", "stroopwafels", "panettone", "cannoli", "cannolis", "gelato", "biltong",
+  "lamington", "lamingtons", "rambutan", "rambutans", "mangosteen", "mangosteens",
+  "jackfruit", "spanakopita", "khachapuri", "tteokbokki", "banchan", "beignet", "beignets",
+  // Clothes
+  "hanbok", "hanboks", "yukata", "yukatas", "hakama", "lehenga", "lehengas", "dupatta", "dupattas",
+  "salwar", "keffiyeh", "keffiyehs", "kippah", "kippahs", "agbada", "agbadas",
+  "huipil", "huipils", "guayabera", "guayaberas", "cheongsam", "cheongsams", "lederhosen", "ushanka", "ushankas",
+  // Animals
+  "quokka", "quokkas", "pangolin", "pangolins", "binturong", "binturongs", "blobfish", "dugong", "dugongs", "gerenuk",
+  "gerenuks", "kinkajou", "kinkajous", "mudskipper", "mudskippers", "nudibranch", "nudibranches", "numbat", "numbats",
+  "shoebill", "shoebills", "tardigrade", "tardigrades", "aardwolf", "gharial", "gharials", "jerboa",
+  "jerboas", "kakapo", "kakapos", "pademelon", "pademelons", "tuatara", "tuataras", "capuchin",
+  "capuchins", "ankylosaurus", "spinosaurus", "pteranodon", "pteranodons", "ichthyosaur", "ichthyosaurs", "therizinosaurus",
+  "brachiosaurus", "allosaurus", "diplodocus", "parasaurolophus", "pachycephalosaurus", "plesiosaur", "plesiosaurs",
+  "mosasaur", "mosasaurs", "pterosaur", "pterosaurs", "ammonite", "ammonites", "maltipoo", "maltipoos",
+  // Nature
+  "derecho", "graupel", "petrichor", "bioluminescent", "mycelium", "plumeria", "frangipani", "rafflesia",
+  "ocotillo", "magnetar", "magnetars",
+  // Music and dance
+  "djembe", "djembes", "kalimba", "kalimbas", "guzheng", "shamisen", "shamisens", "steelpan", "steelpans",
+  "charango", "charangos", "euphonium", "euphoniums", "bhangra", "capoeira", "bachata", "dabke", "hopak",
+  // Play
+  "kendama", "kendamas", "pachisi", "mahjong", "shogi", "xiangqi", "petanque", "kabaddi", "aikido", "futsal",
+  "takraw", "bouldering", "slackline", "slacklines", "slacklining", "kickflip", "kickflips", "speedrunner", "speedrunners",
+  "cutscene", "cutscenes", "roguelike", "roguelikes", "diabolo", "diabolos", "jumpscare",
+  "jumpscares", "cosplayed", "wakeboard", "wakeboards", "wakeboarding", "paddleboard", "paddleboards", "paddleboarding",
+  // Everyday
+  "photobomb", "photobombed", "photobombing", "staycation", "staycations", "doomscrolling",
+  // People
+  "halmoni", "haraboji", "yiayia", "papou", "wujek",
+]);
+
 // More noises. Not in SOUND_WORDS (soundWords.ts): code alone would then say
 // a Tell that asks for a sound word has one, with no helper asked.
 export const MORE_NOISES = new Set([
