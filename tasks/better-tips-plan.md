@@ -59,7 +59,7 @@ tried and dropped, because it would stop good writing:
 | 2 | **Tips that notice**, and examples that don't answer their Tell (the sunrise, the long line, and two in the lessons) | On a metaphor Tell with a simile: `Part of this is a simile. Take out "like" or "as", and say it is that thing.` On a simile Tell where "like" or "as" compares, but to nothing different: `You used "like" or "as". Now compare it to something very different.` On alliteration with two matching words: `Two of your words match. Add one more close by.` | 7 of 48 metaphor and about 94 of 153 alliteration send-backs. Simile: under 73 of 152, to recount: "I did not like walking" and "it looked like it would rain" compare nothing and keep today's tip | |
 | 3 | **Name the slip** | `Check how you spelled "wer" and "frozn".` `Start with a capital letter. Put a mark at the end.` | New words on all 50 send-backs with a slip the code found | |
 | 4 | **The tip on the Write page**, above the box, until the next send | `Scribbles' tip: Use one of these: Cinderella, WALL-E, SpongeBob or Rapunzel.` | All 694 test send-backs have a tip; none shows there | Mockup; the owner picks the look |
-| 5 | **"Christmas Eve" and well-known story names aren't private** | Nothing: the sentence goes on | Both stopped today | **The owner's OK** (below); the low scan; new worry sentences with both |
+| 5 | **"Christmas Eve": the rule stays, and its tip says what to write** | `Write "the night before Christmas" instead. Leave out other private things too.` | The rules stop the first and pass the second | The owner, Jan 1: "Keep rule, fix the tip" |
 | 6 | **Say the skill's one rule on the page**, under the badge, as the picks do: `Compare the ice to something that isn't ice. Use like, as or than.` | A line on simile, metaphor and alliteration Tells | **Not proven**: no test writer has seen a hint | Its own test (below); dropped if it doesn't help |
 
 1 to 3 go first: My sentences shows tips already, and only 4 waits for the owner to pick a look.
@@ -97,7 +97,7 @@ today's tip. Nothing gets less strict.
 
 | Must not change | How it's checked |
 |---|---|
-| Any worry, put-down report, note to a teacher, or private-details result (but the two names in 5) | The decider isn't touched in 2 to 4. In 1 and 5: random cases, old against new; every worry row in every set the same |
+| Any worry, put-down report, note to a teacher, or private-details result | The decider isn't touched in 2 to 4. In 5 only the tip's words change. In 1: random cases, old against new; every worry row in every set the same |
 | Every question's words | The pins in `reviewer.test.ts` |
 | A real slip still goes back | "a apple", "I got a A" and every misspelled row in our sets |
 | The tip never gives the right spelling, or an answer to its Tell | Tests over every Tell that has the tip |
@@ -198,3 +198,6 @@ screen reader hears whose tip it is). Left: he may still move for the same words
 high contrast.
 
 ## The owner's OKs
+
+- **Number 4** (Dec 31): "Use look B".
+- **Number 5** (Jan 1): "Keep rule, fix the tip". "Snow White" keeps today's tip.

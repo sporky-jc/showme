@@ -25,7 +25,12 @@ export const STORY_NAMES: Record<string, string> = {
   "Sponge Bob": "SpongeBob",
 };
 
-const SHORT = new Map(Object.entries(STORY_NAMES).map(([full, short]) => [full.toLowerCase(), short]));
+// No one's name, but the rules read "Eve" as one, and the owner keeps them so:
+// less strict here could cost a worry (tasks/better-tips-plan.md, number 5)
+const HOLIDAY = "Christmas Eve";
+const HOLIDAY_WORDS = "the night before Christmas";
+
+const SHORT = new Map(Object.entries({ ...STORY_NAMES, [HOLIDAY]: HOLIDAY_WORDS }).map(([full, short]) => [full.toLowerCase(), short]));
 const shortOf = (written: string) => SHORT.get(written.toLowerCase().replace(/\s+/g, " "))!;
 const FULL = new RegExp(`(?<![\\p{L}-])(?:${[...SHORT.keys()].join("|").replace(/ /g, "\\s+")})(?![\\p{L}-])`, "giu");
 
@@ -40,6 +45,7 @@ export const storyNameTip = (tell: string, show: string): string | undefined => 
   const onlyDetails = now.outcome === "hold" ? now.reasons.every((reason) => reason === "personal-details") : hasNameDetails(show);
   const short = show.replace(FULL, shortOf);
   if (!onlyDetails || checkRules(tell, short).outcome !== "pass" || hasNameDetails(short)) return undefined;
+  if (shortOf(first) === HOLIDAY_WORDS) return `Write "${HOLIDAY_WORDS}" instead. Leave out other private things too.`;
   // Not one of the stories this Tell gives: the short name would only come back
   if (pickFact(tell, short).pick === "no") return `"${first}" looks like a full name. ${pickTip(tell, short)} Leave out other private things too.`;
   return `"${first}" looks like a full name. Just write "${shortOf(first)}". Leave out other private things too.`;
