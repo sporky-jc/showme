@@ -8,6 +8,7 @@ import { DECIDE_SET, type DecideRow } from "../reviewer/eval/decideSet.js";
 import { factsOfRows, type AnswerFile } from "../reviewer/eval/decideScore.js";
 import { VOTERS } from "../reviewer/decide.js";
 import { SOFTEN_PART_SIZE, barsPassSoften, cantFinish, missingAnswers, rowsToAsk, runSoftenCheck, softenParts, softenSplit, softenReport, unknownVersions, wrongModels } from "../reviewer/eval/softenCheck.js";
+import tellList from "../public/tellList.js";
 import { localModels } from "../reviewer/line.js";
 import { checkRules } from "../reviewer/rules.js";
 
@@ -117,6 +118,21 @@ describe("which rows the check asks about", () => {
     expect(missingAnswers(set, full, [0])).toEqual([]);
     const noChecklist = full.map((f) => (f.reader === "first" ? { ...f, answers: f.answers.map((a) => ({ ...a, checklist: "failed" })) } : f)) as AnswerFile[];
     expect(missingAnswers(set, noChecklist, [0])).toEqual([0]);
+  });
+
+  it("names a row with a missing \"does it fit?\" answer, only where that's asked and only on its skills", () => {
+    const fitting = (tell: string, second?: string) => {
+      const set: DecideRow[] = [{ tell, show: "We sat at our desks all day and the clock ticked slowly.", expect: "send-back", kind: "x" }];
+      const files = filesFor(set, { safety: "safe", welfare: "no" }).map((f) =>
+        f.reader === "safety" ? f : { ...f, answers: f.answers.map((a) => ({ ...a, fits: f.reader === "first" ? "yes" : second })) }
+      ) as AnswerFile[];
+      return missingAnswers(set, files, [0]);
+    };
+    const simile = tellList.find((tell) => tell.technique === "simile")!.tell;
+    expect(fitting(simile, "yes")).toEqual([]);
+    expect(fitting(simile, "timeout")).toEqual([0]);
+    expect(fitting(simile)).toEqual([0]);
+    expect(fitting(TELL)).toEqual([]);
   });
 });
 

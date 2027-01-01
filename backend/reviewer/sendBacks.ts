@@ -23,6 +23,7 @@ export const MAX_SEND_BACKS = 2;
 const PAST_THE_LIMIT: ReadonlySet<TipId> = new Set<TipId>([
   "see", "hear", "feel", "smell", "taste", "senses", "action", "compare", "more",
   "metaphor", "personification", "hyperbole", "allusion", "soundWord", "alliteration",
+  "simileFits", "soundFits", "personFits",
   "showNotTell", "ownWords", "readAloud", "capitals", "endMark", "punctuation", "onTopic",
 ]);
 // "onTopic" with no check is the rules' own step for a trick (decide.ts,

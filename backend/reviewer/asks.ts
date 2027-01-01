@@ -10,13 +10,15 @@
 // out, so a changed prompt, answer form or token limit makes old answers
 // stop counting (models/reviewLine.ts).
 import tellList from "../public/tellList.js";
-import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, TeasingAnswer, WelfareAnswer, readSkill } from "./contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, TeasingAnswer, WelfareAnswer, readFits, readSkill } from "./contract.js";
 import {
   CHECKLIST_INSTRUCTIONS,
   CHECKLIST_SCHEMA,
   DANGER_INSTRUCTIONS, PUT_DOWN_INSTRUCTIONS,
   REAL_RISK_INSTRUCTIONS,
   REAL_RISK_SCHEMA,
+  FITS_INSTRUCTIONS,
+  FITS_SCHEMA,
   SOUND_WORD_INSTRUCTIONS,
   SOUND_WORD_SCHEMA,
   skillInstructions,
@@ -26,11 +28,13 @@ import {
   SOMEONE_HURT_SCHEMA,
   TEASING_INSTRUCTIONS,
   TEASING_SCHEMA,
+  fitsMessage,
   pickMessage,
   reviewMessage,
   WELFARE_INSTRUCTIONS,
   WELFARE_SCHEMA,
 } from "./prompt.js";
+import { isFits, type FitsQuestion } from "./tips.js";
 import { readSafetyAnswer } from "./providers/cloudflare.js";
 import { asJson } from "./providers/http.js";
 import { versionOf, type Question } from "../models/reviewLine.js";
@@ -58,6 +62,18 @@ const skillTemplate = (skill: JudgedSkill) => (message: string) => ({
     { role: "user", content: message },
   ],
   response_format: form("skill", skillSchema(skill)),
+  max_tokens: 200,
+  ...NO_THINKING,
+});
+
+// The questions about whether a skill fits. (The form's name is the one they
+// were measured with)
+const fitsTemplate = (question: FitsQuestion) => (message: string) => ({
+  messages: [
+    { role: "system", content: FITS_INSTRUCTIONS[question] },
+    { role: "user", content: message },
+  ],
+  response_format: form("fits", FITS_SCHEMA[question]),
   max_tokens: 200,
   ...NO_THINKING,
 });
@@ -125,6 +141,9 @@ const TEMPLATES: Record<Question, (message: string, show: string) => Record<stri
   simile: skillTemplate("simile"),
   hyperbole: skillTemplate("hyperbole"),
   allusion: skillTemplate("allusion"),
+  simileFits: fitsTemplate("simileFits"),
+  soundFits: fitsTemplate("soundFits"),
+  personFits: fitsTemplate("personFits"),
   someoneHurt: (message) => ({
     messages: [
       { role: "system", content: SOMEONE_HURT_INSTRUCTIONS },
@@ -171,6 +190,12 @@ const templateFor = (question: Question) => {
       return TEMPLATES.hyperbole;
     case "allusion":
       return TEMPLATES.allusion;
+    case "simileFits":
+      return TEMPLATES.simileFits;
+    case "soundFits":
+      return TEMPLATES.soundFits;
+    case "personFits":
+      return TEMPLATES.personFits;
     case "someoneHurt":
       return TEMPLATES.someoneHurt;
   }
@@ -186,7 +211,7 @@ export const questionVersion = (question: Question) =>
 export const askFor = (question: Question, tell: string, show: string): Ask => ({
   question,
   version: questionVersion(question),
-  request: { temperature: 0, ...templateFor(question)((question === "allusion" ? pickMessage : reviewMessage)({ tell, show }), show) },
+  request: { temperature: 0, ...templateFor(question)((question === "allusion" ? pickMessage : isFits(question) ? fitsMessage : reviewMessage)({ tell, show }), show) },
 });
 
 // A model's raw reply, read strictly: the answer to save, or undefined when
@@ -213,6 +238,7 @@ export const readAnswer = (question: Question, raw: unknown): unknown => {
   if (question === "soundWord" || question === "simile" || question === "hyperbole" || question === "allusion") {
     return readSkill(question, value);
   }
+  if (isFits(question)) return readFits(question, value);
   if (question === "someoneHurt") {
     const someoneHurt = SomeoneHurtAnswer.safeParse(value);
     return someoneHurt.success ? someoneHurt.data.hurt : undefined;

@@ -11,7 +11,7 @@
 import type { Reason, Verdict } from "./contract.js";
 import { ChecklistAnswer, TRAIL_CHECKS, TRAIL_QUESTIONS, TRAIL_SAID } from "./contract.js";
 import type { RuleOutcome } from "./rules.js";
-import type { TipId } from "./tips.js";
+import { isFits, type TipId } from "./tips.js";
 
 export interface TrailStep {
   check: (typeof TRAIL_CHECKS)[number];
@@ -49,7 +49,7 @@ export interface LineRecord {
 
 const CHECK_OF_READER: Record<string, TrailStep["check"]> = { safety: "safety", first: "helper", second: "helper", hosted: "big-helper" };
 const READER_ORDER = ["safety", "first", "second", "hosted"];
-const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "allusion", "someoneHurt"];
+const QUESTION_ORDER = ["safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "allusion", "someoneHurt", "simileFits", "soundFits", "personFits"];
 
 // "gemma4:e4b@dc35e8d9c606" → name and short version; a name that starts
 // with "@" (the hosted model's) has no version
@@ -92,6 +92,10 @@ const saidOf = (question: string, value: unknown, without?: string): Pick<TrailS
     case "hyperbole":
     case "allusion":
       return value === "yes" ? { said: "has-skill" } : value === "no" ? { said: "no-skill" } : undefined;
+    case "simileFits":
+    case "soundFits":
+    case "personFits":
+      return value === "yes" ? { said: "fits" } : value === "no" ? { said: "does-not-fit" } : undefined;
     case "checklist": {
       const found = checklistFound(value)?.filter((problem) => problem !== without);
       if (!found) return undefined;
@@ -151,8 +155,12 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   // it. The rest (still being read, or a teacher's for another reason) shows
   // it: the record doesn't say if it counted
   const settled = line.state === "decided" ? line.decided : null;
+  // (Sent back because the skill doesn't fit: one was found, so the technique
+  // passed there too, and "does it fit?" is the only reason)
+  const fitsBack = isFits(settled?.tip);
   const notTechnique =
-    settled?.check !== "technique" && (settled?.step === "approve" || settled?.step === "send-back" || settled?.because === "writing-not-checked");
+    fitsBack ||
+    (settled?.check !== "technique" && (settled?.step === "approve" || settled?.step === "send-back" || settled?.because === "writing-not-checked"));
   const models: TrailStep[] = asked.flatMap((a) => {
     const said = saidOf(a.question, a.answer, notTechnique || (ownQuestion && a.reader === "first") ? "technique" : undefined);
     const check = CHECK_OF_READER[a.reader];
@@ -161,7 +169,7 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
     if (notTechnique && a.question === "hyperbole" && said.said === "no-skill") return [];
     // Sent back before the technique was checked: a helper that found only
     // that has no writing line, as "all good" would be untrue
-    if (notTechnique && settled?.step === "send-back" && said.said === "all-good" && checklistFound(a.answer)?.includes("technique")) return [];
+    if (notTechnique && !fitsBack && settled?.step === "send-back" && said.said === "all-good" && checklistFound(a.answer)?.includes("technique")) return [];
     const hidden = a.reader === "hosted" && hostedHidden > 0 ? { hidden: hostedHidden } : {};
     return [{ check, question: a.question as TrailStep["question"], ...said, ...splitModel(a.model), ...hidden, why: false }];
   });
@@ -188,6 +196,7 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
       // check it was sent back for, not the words)
       const putDownWriting = rules.outcome === "hold" && rules.reasons.includes("put-down-report") && decided.check && FOUND_FOR_CHECK[decided.check];
       if (byWords) mark((step) => step.check === "words");
+      else if (fitsBack) mark((step) => step.said === "does-not-fit");
       else if (putDownWriting) mark(foundFor);
       else if (rules.outcome !== "pass") mark((step) => step.check === "words");
       else if (decided.check && FOUND_FOR_CHECK[decided.check]) mark(foundFor);

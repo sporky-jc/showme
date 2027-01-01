@@ -29,11 +29,12 @@ import {
 } from "../models/reviewLine.js";
 import { questionVersion } from "./asks.js";
 import { CLOUDFLARE_WELFARE_MODEL } from "./providers/cloudflare.js";
-import { decide, hostedQuestionFor, hurtNeeds, tieWouldWait, welfareQuestion, type Facts, type Step, type Voter } from "./decide.js";
+import { MAX_FAILED_TRIES, decide, hostedQuestionFor, hurtNeeds, tieWouldWait, welfareQuestion, type Facts, type Step, type Voter } from "./decide.js";
 import { HOSTED_TRIES, prepareShow } from "./hostedSend.js";
 import { switchesNow } from "./apply.js";
 import { mayAutoDecide } from "../models/decisionGuards.js";
 import { ChecklistAnswer } from "./contract.js";
+import { fitsQuestionOf } from "./tips.js";
 import { writingTipFor } from "./reviewer.js";
 import { reviewerMode } from "./settings.js";
 import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "./rules.js";
@@ -74,6 +75,9 @@ const QUESTIONS_NOW = (): Record<Question, string> => ({
   simile: questionVersion("simile"),
   hyperbole: questionVersion("hyperbole"),
   allusion: questionVersion("allusion"),
+  simileFits: questionVersion("simileFits"),
+  soundFits: questionVersion("soundFits"),
+  personFits: questionVersion("personFits"),
   someoneHurt: questionVersion("someoneHurt"),
 });
 
@@ -121,7 +125,7 @@ const sentBackFor = async (sentence: mongoose.Types.ObjectId) => {
 
 // Everything known about one version, for the decider
 export const factsFor = async (
-  line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; hurtTries?: Partial<Record<Voter, number | null>> | null; hurtAskedAt?: Date | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
+  line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; hurtTries?: Partial<Record<Voter, number | null>> | null; fitsTries?: Partial<Record<Voter, number | null>> | null; hurtAskedAt?: Date | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
   sentence: { tell: string; show: string },
   {
     models = localModels(),
@@ -129,11 +133,12 @@ export const factsFor = async (
     now = new Date(),
     deciding = false,
   }: { models?: ReturnType<typeof localModels>; hostedModel?: string; now?: Date; deciding?: boolean } = {}
-): Promise<Facts & Required<Pick<Facts, "someoneHurt">>> => {
+): Promise<Facts & Required<Pick<Facts, "someoneHurt" | "fits">>> => {
   const rules = checkRules(sentence.tell, sentence.show);
   const answers = currentAnswers({ answers: named(line.answers) }, currentVersions(models, hostedModel));
   const question = welfareQuestion(rules);
   const technique = TECHNIQUE_OF.get(sentence.tell);
+  const fitsQuestion = fitsQuestionOf(technique);
   // (The hosted model may be asked a stricter question: hostedQuestionFor.
   // A "yes" it already gave to the ordinary question, such as one saved just
   // before that changed, still counts: a worry it saw is never dropped.)
@@ -174,6 +179,10 @@ export const factsFor = async (
     ...(line.hurtAskedAt ? { hurtWaitedMs: now.getTime() - line.hurtAskedAt.getTime() } : {}),
     soundWord: answerOf(answers, "first", "soundWord") as "yes" | "no" | undefined,
     ...(technique === "simile" || technique === "hyperbole" || technique === "allusion" ? { skill: answerOf(answers, "first", technique) as "yes" | "no" | undefined } : {}),
+    fits: fitsQuestion
+      ? { first: answerOf(answers, "first", fitsQuestion) as "yes" | "no" | undefined, second: answerOf(answers, "second", fitsQuestion) as "yes" | "no" | undefined }
+      : {},
+    fitsTries: { first: line.fitsTries?.first ?? 0, second: line.fitsTries?.second ?? 0 },
     checklist: checklistOf(answerOf(answers, "first", "checklist")),
     second: checklistOf(answerOf(answers, "second", "checklist")),
     ...(hostedWelfare === "yes" || hostedWelfare === "no" ? { hosted: { concern: hostedWelfare } } : {}),
@@ -264,6 +273,14 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
       break;
     case "ask-skill":
       set.needs = [{ reader: "first", question: facts.technique }];
+      break;
+    case "ask-fits":
+      set.needs = (["first", "second"] as const)
+        .filter((voter) => facts.fits[voter] === undefined && (facts.fitsTries?.[voter] ?? 0) < MAX_FAILED_TRIES)
+        .map((reader) => ({ reader, question: step.question }));
+      // (A teacher's note waits an hour at most, from here or from "is someone
+      // else hurt?" if that was asked first: decide.ts, skillFits)
+      if (!line.hurtAskedAt) set.hurtAskedAt = now;
       break;
     case "ask-hosted":
       set.needs = [{ reader: "hosted", question: step.about === "worry" ? step.question : "checklist" }];

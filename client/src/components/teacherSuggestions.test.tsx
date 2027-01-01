@@ -108,6 +108,14 @@ describe("the parts under a card", () => {
     expect(screen.getByRole("list")).toHaveTextContent("Sound word? found none. This is why it's here.");
   });
 
+  it.each([["simileFits", "Simile fits?"], ["soundFits", "Sound fits?"], ["personFits", "Personification fits?"]] as const)("names the %s question in the trail", (question, name) => {
+    const trail = [step("helper", question, "fits", { model: "gemma4:e4b" }), step("helper", question, "does-not-fit", { model: "qwen3.5:9b", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
+    render(<ScribblesNote suggestion={suggestion({ verdict: "redo", tip: KIND, trail })} firstName="Ava" />);
+    fireEvent.click(screen.getByRole("button", { name: "How Scribbles decided" }));
+    expect(screen.getByRole("list")).toHaveTextContent(`${name} yes.`);
+    expect(screen.getByRole("list")).toHaveTextContent(`${name} no. This is why it's here.`);
+  });
+
   it.each([["simile", "Simile?"], ["hyperbole", "Hyperbole?"], ["allusion", "Allusion fits?"]] as const)("names the %s question in the trail", (question, name) => {
     const trail = [step("helper", question, "no-skill", { model: "gemma4:e4b", version: "dc35e8d9", why: true })] as NonNullable<ScribblesSuggestion["trail"]>;
     render(<ScribblesNote suggestion={suggestion({ verdict: "redo", tip: KIND, trail })} firstName="Ava" />);

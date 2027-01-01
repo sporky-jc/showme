@@ -45,7 +45,9 @@
 //      models'). About 4 sentences in 100. Letting the second model veto
 //      the writing by itself sent good sentences back in the scores; never
 //      letting it let "The food was yummy." through.
-//   8. Approve.
+//   8. Approve. (On a Tell that asks for a simile, a sound word or
+//      personification, only when neither model says it doesn't fit:
+//      skillFits, below.)
 //   Last, before anything that isn't urgent goes on: is someone else in the
 //   sentence being hurt? A "yes" from either local model is a teacher
 //   (decide, below).
@@ -60,7 +62,7 @@
 import type { Technique } from "../contract/api.js";
 import { ChecklistAnswer, REASONS, YES_NO } from "./contract.js";
 import type { RuleOutcome } from "./rules.js";
-import { firstTip, PRAISE, TECHNIQUE_TIP, type TipId } from "./tips.js";
+import { firstTip, fitsQuestionOf, PRAISE, TECHNIQUE_TIP, type FitsQuestion, type TipId } from "./tips.js";
 import type { WelfareQuestion } from "./reviewer.js";
 
 // The two local models. "first" is the more accurate one (Gemma 4 E4B when
@@ -179,6 +181,14 @@ export interface Facts {
   // On a Tell that asks for a simile or hyperbole, or names a picked story: the first model's answer to
   // that skill's own question
   skill?: "yes" | "no";
+  // On a Tell that asks for a simile, a sound word or personification: both
+  // local models' answers to whether it fits (tips.ts, FITS_OF). Left out when
+  // the caller doesn't ask it (the scores of older answers), as for
+  // someoneHurt: then nothing here reads it. The live line always gives it
+  // (line.ts).
+  fits?: Partial<Record<Voter, "yes" | "no">>;
+  // Failed tries on that question, counted apart, as for someoneHurt
+  fitsTries?: Partial<Record<Voter, number>>;
   hosted?: HostedAnswer;
   // The hosted model's checklist, asked only when the two local models
   // disagree on the writing before an approval, and how long it's waited
@@ -256,6 +266,8 @@ export type Step =
   | { step: "ask-sound-word" }
   // The first model's own question about the skill the Tell asks for (JUDGED_BY)
   | { step: "ask-skill" }
+  // Both voters' answers to whether the skill fits, before an approval
+  | { step: "ask-fits"; question: FitsQuestion }
   // redact: the sentence has personal details: the worker must hide
   // contact details (phone, email, username, address, school), keeping
   // ages and every other word, before sending it
@@ -519,6 +531,28 @@ const decideAll = (given: Facts): Step => {
   return today;
 };
 
+// Last of all, when a sentence is about to be approved and its Tell asks for a
+// simile, a sound word or personification: does the one in it fit ("Clang! The
+// fuzzy bees flew around.")? Either model's "no" sends it back; after
+// RECHECK_AFTER send-backs for the skill, both must say no
+// (tasks/skill-fits-plan.md). Read here, once everything above is settled, so
+// it can only make a send-back of an approval: it never changes or holds up a
+// worry, a tie or any other tip, and a put-down report is a teacher's card by
+// now. A note for the teacher stays on the step, and waits an hour at most for
+// a missing answer, as it does for a skill's judge (noSkillJudge); a "have a
+// look" note waits as long as the answer does. A model that keeps failing on
+// this question is left out of it: the other's "no" still counts, and with
+// none the approval stands, as before there was a question. It's about the
+// writing, so a failure here is never a teacher's.
+const skillFits = (approved: Extract<Step, { step: "approve" }>, given: Facts, question: FitsQuestion): Step => {
+  const said = VOTERS.map((voter) => oneOf(given.fits?.[voter], YES_NO) ?? ((given.fitsTries?.[voter] ?? 0) >= MAX_FAILED_TRIES ? "yes" : undefined));
+  const often = sentBackOften("technique", given);
+  const count = (answer: "yes" | "no") => said.filter((one) => one === answer).length;
+  if (count("no") >= (often ? VOTERS.length : 1)) return { ...approved, step: "send-back", tip: question, check: "technique" };
+  if (count("yes") >= (often ? 1 : VOTERS.length)) return approved;
+  return told(approved) && (given.hurtWaitedMs ?? 0) >= WORRY_WAIT_MS ? approved : { step: "ask-fits", question };
+};
+
 // Then, only when a sentence the rules passed is about to go back for having
 // no hyperbole, with nothing for a teacher: a number nobody could count to ("a
 // million questions") is one, whatever the helper said
@@ -526,6 +560,8 @@ const decideAll = (given: Facts): Step => {
 // sharing has been answered by then, so none of them is skipped.
 export const decide = (given: Facts): Step => {
   const today = decideAll(given);
+  const fitsQuestion = given.fits && fitsQuestionOf(given.technique);
+  if (fitsQuestion && today.step === "approve") return skillFits(today, given, fitsQuestion);
   const onlyHyperbole = today.step === "send-back" && today.check === "technique" && !today.teacher && given.rules.outcome === "pass";
   if (!given.hugeNumber || given.technique !== "hyperbole" || !onlyHyperbole) return today;
   const counted = decideAll({ ...given, techniqueFound: true });

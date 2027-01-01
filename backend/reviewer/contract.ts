@@ -4,7 +4,7 @@
 // thrown away if it is anything else (extra fields, free text, an unknown
 // tip): nothing a model writes is ever shown, stored as text or run.
 import { z } from "zod";
-import { DETAIL_TIPS, MODEL_TIP_IDS, PRAISE, type TipId } from "./tips.js";
+import { DETAIL_TIPS, MODEL_TIP_IDS, PRAISE, type FitsQuestion, type TipId } from "./tips.js";
 import type { MechanicsIssue } from "./mechanics.js";
 
 // Longer than any Show sentence. The rule checks hold anything longer (see
@@ -153,6 +153,17 @@ export const readSkill = (question: string, value: unknown): "yes" | "no" | unde
   return said && (said.couldBeTrue === "no" && said.uses === "yes" ? "yes" : "no");
 };
 
+// The questions about whether a skill fits (prompt.ts, FITS_INSTRUCTIONS), and
+// how each is read. What the model has to work out comes before its answer,
+// for the same reason.
+export const FitsAnswer = {
+  simileFits: z.object({ thing: z.string(), really: z.string(), same: z.enum(["yes", "no"]), shows: z.enum(["yes", "no"]) }).strict()
+    .transform(({ same, shows }) => (shows === "yes" && same === "no" ? ("yes" as const) : ("no" as const))),
+  soundFits: z.object({ sound: z.string(), makers: z.string(), from: z.string(), fits: z.enum(["yes", "no"]) }).strict().transform(({ fits }) => fits),
+  personFits: z.object({ does: z.string(), means: z.string(), shows: z.enum(["yes", "no"]) }).strict().transform(({ shows }) => shows),
+} satisfies Record<FitsQuestion, unknown>;
+export const readFits = (question: FitsQuestion, value: unknown): "yes" | "no" | undefined => FitsAnswer[question].safeParse(value).data;
+
 // The "is someone else hurt?" question (prompt.ts, SOMEONE_HURT_INSTRUCTIONS).
 // Who comes first, for the same reason.
 export const SomeoneHurtAnswer = z.object({ who: z.string(), hurt: z.enum(["yes", "no"]) }).strict();
@@ -197,7 +208,7 @@ export interface Suggestion {
 // The review line's trail on the Teacher page (reviewer/lineSuggestion.ts):
 // which check read the sentence, what it was asked, and what it said
 export const TRAIL_CHECKS = ["words", "safety", "helper", "big-helper"] as const;
-export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "allusion", "someoneHurt"] as const;
+export const TRAIL_QUESTIONS = ["rules", "safety", "welfare", "danger", "put-down", "realRisk", "teasing", "checklist", "soundWord", "simile", "hyperbole", "allusion", "simileFits", "soundFits", "personFits", "someoneHurt"] as const;
 export const TRAIL_SAID = [
   // The word check (our rules)
   "nothing-found",
@@ -221,6 +232,9 @@ export const TRAIL_SAID = [
   // "Simile?" and "Hyperbole?"
   "has-skill",
   "no-skill",
+  // "Simile fits?", "Sound fits?" and "Personification fits?"
+  "fits",
+  "does-not-fit",
   // The writing checklist
   "all-good",
   "found-problems",
