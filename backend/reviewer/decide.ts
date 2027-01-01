@@ -134,6 +134,9 @@ export interface Facts {
   // On a Tell that gives stories to pick from: whether the sentence names one
   // (picks.ts). Left out on every other Tell.
   pick?: "yes" | "no";
+  // On a Tell that asks for a simile: "than" is the only comparing word
+  // (techniques.ts, onlyThan). Left out otherwise, and on every other Tell.
+  onlyThan?: true;
   // A teacher took Scribbles' decision on these words back: they're the
   // teacher's now
   undone?: boolean;
@@ -328,6 +331,12 @@ const heardAlliteration = (facts: Facts) =>
 // Whether one of the Tell's picks is there; never for a report of a put-down,
 // as above
 const pickIn = (facts: Facts) => (reasonsOf(facts.rules).includes("put-down-report") ? undefined : oneOf(facts.pick, YES_NO));
+
+// Whether "than" is all a simile Tell's sentence compares with; never for a
+// report of a put-down, as above. Not for a teacher's note that has waited
+// long enough either (noSkillJudge): that one goes as it did before.
+const comparesWithThan = (facts: Facts) =>
+  facts.technique === "simile" && facts.onlyThan === true && !facts.noSkillJudge && !reasonsOf(facts.rules).includes("put-down-report");
 
 // The skills one checklist gets wrong too often (it says a skill is there in
 // sentences without it), and whose word is needed as well as the second
@@ -781,6 +790,15 @@ const settleSteps = (given: Facts): Step => {
     if (!second) return { step: "ask-second" };
     if (second.suitable !== "yes") return notFineToShare(facts);
     return { step: "send-back", tip: "allusion", check: "technique", by: "words" };
+  }
+
+  // 4d. The Tell asks for a simile, and "than" is the only comparing word:
+  // sent back, however often and whatever the helpers say (the owner's
+  // choice, Jan 1). "Is it fine to share?" comes first, as above.
+  if (comparesWithThan(facts)) {
+    if (!second) return { step: "ask-second" };
+    if (second.suitable !== "yes") return notFineToShare(facts);
+    return { step: "send-back", tip: TECHNIQUE_TIP.simile, check: "technique", by: "words" };
   }
 
   // 5-6. The first model's checklist, first problem first. A "no" the
