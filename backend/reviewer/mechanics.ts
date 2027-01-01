@@ -42,6 +42,10 @@ const AN_BEFORE_CONSONANT = /^(hour|honest|honou?r|heir)/i;
 const AN_BEFORE_LETTER = /^[AEFHILMNORSX]$/;
 const A_BEFORE_VOWEL = /^(uni|use|usu|uti|ure|one|once|eu|ewe|u-|ufo)/i;
 
+// Right twice in a row in plain writing: "She had had enough", "I knew that
+// that dog was trouble"
+const RIGHT_TWICE = new Set(["had", "that"]);
+
 // Words someone calls out twice when they speak: "No no!", "Help help!"
 const CALLED_OUT = new Set([
   "no", "yes", "go", "help", "hey", "stop", "wait", "please", "run", "quick", "hurry", "come",
@@ -101,6 +105,7 @@ export const mechanicsIssues =(text: string): MechanicsIssue[] => {
   const isDeliberate = (i: number) => {
     const lower = words[i][0].toLowerCase();
     if (isWrittenSound(lower)) return true;
+    if (RIGHT_TWICE.has(lower) && !isSameWordAgain(i - 1) && !(i + 1 < words.length && isSameWordAgain(i + 1))) return true;
     if (!inDialogue(trimmed, words[i].index)) return false;
     let first = i - 1;
     while (isSameWordAgain(first)) first--;

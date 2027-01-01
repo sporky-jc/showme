@@ -13,7 +13,11 @@ function MoreHelp({ id, tip, technique }: { id: string; tip: OwnSentence["tip"];
     return (
       <div id={id} className="paper-write__more">
         <p className="paper-write__more-title">Stuck? That’s OK.</p>
-        <p>Read it out loud to someone. Listen for the part that sounds wrong.</p>
+        <p>
+          {tip.id === "readAloud"
+            ? "Read it out loud to someone. Listen for the part that sounds wrong."
+            : "Ask someone to look at it with you."}
+        </p>
       </div>
     );
   }

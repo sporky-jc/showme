@@ -86,6 +86,7 @@ Defaults. Security: the low "scan changes" (`backend/reviewer`, `backend/control
 |---|---|---|---|
 | 1 | B, the mockup | 5 / 5 / 0 | **Fixed in the plan and the mockup:** the box names the help; the real button names; spelling help that can help; the list's first line; a card that doesn't tell a teacher not to read it. Nits: the clue, labels at 320px and "Show me an example" taken; the auditor picks look A |
 | 1 | A, the plan | 3 / 4 / 1 | **Fixed in the plan:** a trick the safety model flagged would have skipped the teacher; a sentence with both marks would have shown twice. **The owner's choice:** a right word we call misspelled would have trapped a child. Nits: the allusion example, a look at the limit and the comments taken; an old open page left. Older: the same words sent again |
+| 1 | C, the code | 0 / 4 / 0 | **All four fixed:** "had had" and "that that" are right, so they're no longer sent back; "Ask someone to look at it with you" for a capital or a mark, which can't be heard; the two settings lines say a spelling miss waits; tests for the guards and the deletion past the limit |
 
 ## The owner's OKs
 

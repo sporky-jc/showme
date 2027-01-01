@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import type { Types } from "mongoose";
+import mongoose, { type Types } from "mongoose";
 import app from "../app.js";
 import { Sentence } from "../models/sentences.js";
 import { ReviewLine, hashShow } from "../models/reviewLine.js";
 import { OwnerSettings } from "../models/ownerSettings.js";
 import { editWords } from "../reviewer/worryMark.js";
 import { saveDecision } from "../models/sentenceWrites.js";
-import { applyLineDecisions } from "../reviewer/apply.js";
+import { setReviewerPaused } from "../models/reviewerSwitch.js";
+import { applyLineDecisions, DECIDE_PER_HOUR } from "../reviewer/apply.js";
 import { MAX_SEND_BACKS } from "../reviewer/sendBacks.js";
 import { TIP_IDS } from "../reviewer/tips.js";
 import { asReviewed, createAdmin, createSentence, createUser, sessionCookie, showsIn } from "./helpers.js";
@@ -77,6 +78,34 @@ describe("a third miss", () => {
     expect(now).toMatchObject({ toRedo: false, redoCount: MAX_SEND_BACKS });
     expect(now.stuck).toBeUndefined();
   });
+});
+
+// Every guard on a decision holds past the limit too
+describe("past the limit, nothing goes back", () => {
+  const LEFT = { toRedo: false, redoCount: MAX_SEND_BACKS };
+  const settledThen = async (before: (sentence: { _id: Types.ObjectId; show: string }) => Promise<unknown>) => {
+    vi.stubEnv("REVIEWER_MODE", "decide");
+    const writer = await createUser({ id: `google-guard-${++n}`, email: `guard${n}@example.com` });
+    const sentence = await createSentence(writer, { show: `Guarded ${n}.`, title: `g-${n}` });
+    await Sentence.collection.updateOne({ _id: sentence._id }, { $set: { redoCount: MAX_SEND_BACKS } });
+    await OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecide: "on", autoDecideChangedAt: T0 } }, { upsert: true });
+    await ReviewLine.create({ sentence: sentence._id, showHash: hashShow(sentence.show), state: "decided", decided: { mode: "decide", step: "send-back", ...SIMILE }, decidedAt: at(5) });
+    await before(sentence);
+    await applyLineDecisions({ now: at(6) });
+    const now = await stored(sentence._id);
+    expect(now).toMatchObject(LEFT);
+    expect(now.stuck).toBeUndefined();
+  };
+  it("with the Owner switch off", () => settledThen(() => OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecide: "off" } })));
+  it("in suggest", () => settledThen(async () => vi.stubEnv("REVIEWER_MODE", "suggest")));
+  it("while the teachers have paused him", () => settledThen(() => setReviewerPaused(true)));
+  it("on words a teacher took back", () =>
+    settledThen(({ _id, show }) => Sentence.collection.updateOne({ _id }, { $addToSet: { undoneHashes: hashShow(show) } })));
+  it("past the hour's count", () =>
+    settledThen(async () => {
+      const row = (i: number) => ({ sentence: new mongoose.Types.ObjectId(), showHash: `h${i}`, state: "decided", decided: { mode: "decide", ...SIMILE, step: "send-back" }, decidedAt: at(5), appliedBy: "scribbles", appliedAt: at(5) });
+      await ReviewLine.insertMany(Array.from({ length: DECIDE_PER_HOUR }, (_, i) => row(i)));
+    }));
 });
 
 describe("the mark goes", () => {
