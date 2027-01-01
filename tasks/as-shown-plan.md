@@ -37,6 +37,19 @@ One new wording, measured once, closes both:
 
 The examples are in no test set. No other question changes, and no code decides anything new.
 
+
+## Result: stopped at step 1, nothing changed (Jan 1)
+
+Today's question on the 80 sentences (runs 53105697640 and 53105706887):
+
+| Who is asked | "As shown" called a simile | Real similes sent back |
+|---|---|---|
+| The first helper's own question, used since Dec 30 | **0 of 40** | 0 of 40 |
+| The checklist it replaced | 23 of 40 | 0 of 40 |
+
+A simile needs that question's yes, so the live line would have sent all 40 back. #1101 is one odd sentence, not
+a kind Scribbles misses. The limit to go on was more than 4. The 90 unseen sentences were never used.
+
 ## Steps, each on GitHub's machines (free), and where it stops
 
 1. **Today's question on the 80 sentences** (now `as-shown-seen`). If it gets at most 4 of the 40 "as shown"
