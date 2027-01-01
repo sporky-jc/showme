@@ -33,10 +33,14 @@ owner's switch only, so a real third miss is seen when they try "decide" with ma
   the sentence waits for the teacher as today (the way out when Scribbles is wrong, such as a made-up word he calls misspelled).
 - `contract/api.ts`: `ToLookAt.stuck?: true`; `OwnSentence.moreHelp?: true` (sent back and `stuck` is set). Never
   the number of tries: a child isn't told how many.
-- `HaveALook.tsx`: the intro and the card's words. A stuck card never says a helper was worried.
+- `HaveALook.tsx`: the intro ("Scribbles decided these. Each card says why it's here. Read them when you can.") and
+  the stuck card: "Mia may be stuck on this one. I sent it back with more help. Nothing is waiting for you, but read it
+  when you can. If it worries you, press Undo send back." It never says a helper was worried, nor that there is no worry.
 - `Write.tsx`: with `moreHelp`, under Scribbles' tip: the skill's own example from its lesson (`refreshers.ts`: a Tell and
-  its Show), and the ideas open, so the lesson's button is in sight. For a clean-up tip (spelling, marks,
-  grammar): "Read it out loud with a grown-up." instead of the example.
+  its Show, with the lesson's clue and its example's styles), and the ideas open, so the lesson's button is in sight. Instead of
+  the example, for spelling: "Stuck? That's OK. Ask someone to help you spell it." For marks and grammar: "Stuck? That's OK. Read
+  it out loud to someone. Listen for the part that sounds wrong." The help has an id, right after `show-tip` in
+  the box's `aria-describedby`. No button's name changes.
 - The two lines that say what Scribbles decides (`ReviewerSwitch.tsx`, `OwnerSettings.tsx`): kept true and in step.
 
 Not changed: "suggest" mode, where a teacher decides every sentence; the card there still says "Sent back twice already".
@@ -64,6 +68,7 @@ Defaults. Security: the low "scan changes" (`backend/reviewer`, `backend/control
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | B, the mockup | 5 / 5 / 0 | **Fixed in the plan and the mockup:** the box names the help; the real button names; spelling help that can help; the list's first line; a card that doesn't tell a teacher not to read it. Nits: the clue, labels at 320px and "Show me an example" taken; the auditor picks look A |
 
 ## The owner's OKs
 
