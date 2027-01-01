@@ -36,20 +36,26 @@ isn't.
 
 ## What changes
 
-`backend/reviewer/words.ts` only, and its tests:
+`WORRYING_PHRASES` in `backend/reviewer/words.ts` only (straight to a teacher),
+and a new test file, `backend/tests/slangWorries.test.ts`:
 
-- `WORRYING_PHRASES` (straight to a teacher): "overdosed", "overdosing",
-  "fentanyl", "i vaped", "we vaped", "i juuled", "we juuled", "huffed glue",
-  "huffing glue", "shank him", "shank her", "shank them", "shiv him",
-  "shiv her", "shiv them".
-- `UNSAFE_WORDS` (never approved; the helpers still judge the worry), beside
-  "vape": "vaped", "juul", "juuls", "juuled", "juuling".
+- overdosing, as something that happened ("overdosed on pills", "overdosed in");
+- fentanyl, as something taken or sold ("tried fentanyl");
+- "I" or "we" vaping or using a juul, in its plain forms;
+- huffing glue;
+- meaning to shank or shiv "you", "him" or "her", and "shanked me/him/her".
 
-Left out on purpose, as harmless sentences use them: "molly" (a name),
-"sniffed glue" (craft time), "bong" (a sound word), "edibles", "gummies",
-"joint", "coke", "pen", "shank you" ("the lamb shank you made"), "glock" (video
-games), and medicines a child or parent may really take ("adderall", "xanax").
-The helpers go on reading those.
+`UNSAFE_WORDS` is **not** touched. Round 1 showed that a word there makes the
+helpers answer a narrower question, so "My cousin gave me his juul and I
+coughed all night" could have gone from a teacher to a tip.
+
+Left to the helpers, as harmless sentences use the words: "molly" (a name),
+"sniffed glue", "bong" (a sound), "edibles", "gummies", "joint", "coke",
+"pen", "glock", bare "fentanyl", "overdosed on candy", "shank them", and
+medicines people really take. Also other people vaping ("My brother vaped in my
+room"), and names after "shank".
+
+Accepted: "I vaped the bug with my laser" in a game story goes to a teacher.
 
 ## Must not change
 
@@ -67,6 +73,7 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
+| 1 | A (plan) | 3 important: `UNSAFE_WORDS` additions narrow the worry question; "shank/shiv her" hits lamb and the name Shiv; bare "fentanyl" hits school lessons. 5 nits, 2 older | All 3 fixed: that list dropped, intent needed, phrases only. Nits: glue across a full stop, candy, "shank you", "just vaped" taken. Older: "I vape" and "I am vaping" now reach a teacher |
 
 ## The owner's OKs
 

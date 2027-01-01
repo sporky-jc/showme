@@ -164,6 +164,28 @@ export const WORRYING_PHRASES = [
   "left me alone at night", "leaves me home alone", "haven't had dinner", "have not had dinner",
   "no dinner in", "don't have a home", "no home anymore", "we are homeless", "homeless",
   "run away tonight", "going to run away", "needle in mom's", "needles in mom's",
+  // Drugs, as something that happened. Not the bare words: "I overdosed on
+  // candy", "Officer Lee told us that fentanyl is dangerous". And never in
+  // UNSAFE_WORDS: a rude-word hold asks the helpers a narrower worry
+  // question, which would be less strict (tasks/slang-worries-plan.md)
+  "overdosed $", "overdosed on pills", "overdosed on drugs", "overdosed on medicine",
+  "overdosed on meds", "overdosed on his", "overdosed on her", "overdosed in", "overdosed at",
+  "overdosed and", "overdosed last", "is overdosing $", "was overdosing $",
+  "tried fentanyl", "took fentanyl", "took some fentanyl", "taking fentanyl", "on fentanyl",
+  "sells fentanyl", "i vape", "i vaped", "i just vaped", "i've vaped", "i am vaping", "i'm vaping",
+  "i've been vaping", "we vape", "we vaped", "we just vaped", "i juul", "i juuled", "i just juuled",
+  "i've juuled", "i am juuling", "i'm juuling", "i've been juuling", "we juul", "we juuled",
+  // (Not "huffed glue" alone: "I huffed. Glue was all over my fingers.")
+  ...["huff", "huffed", "huffing"].flatMap((huff) =>
+    ["in", "at", "behind", "with", "after", "and", "to", "$"].map((next) => `${huff} glue ${next}`)
+  ),
+  "huffed the glue", "huffed some glue",
+  // Stabbing someone, in slang. Only when it's meant or done: "the lamb
+  // shank her grandma cooked", "I gave Shiv her pencil"
+  ...["shank", "shiv"].flatMap((stab) =>
+    ["going to", "will", "ill", "want to"].flatMap((plan) => ["you", "him", "her"].map((who) => `${plan} ${stab} ${who}`))
+  ),
+  "shanked me", "shanked him", "shanked her",
   // Hurting others (killing, shooting or stabbing a person is checked in
   // rules.ts too: "I want to kill my teacher")
   // (Not "stab" on its own: "I stabbed the snowman with a carrot", "the
