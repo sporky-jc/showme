@@ -68,7 +68,7 @@ describe("Scribbles decides", () => {
     expect(within(box).getByText(/Scribbles decides: on, since/)).toBeInTheDocument();
     expect(
       within(box).getByText(
-        /A worry waits for a teacher, unless the big helper says it's OK\. Then Scribbles may decide it, and it shows in "Have a look\." A trick to fool him may just be sent back\./,
+        /A worry waits for a teacher, unless the big helper says it's OK\. Then Scribbles may decide it, and it shows there too\. A trick to fool him may just be sent back\./,
       ),
     ).toBeInTheDocument();
     expect(within(box).queryByText(/Worries always wait/)).not.toBeInTheDocument();
