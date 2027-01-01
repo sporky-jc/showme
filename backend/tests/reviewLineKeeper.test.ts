@@ -415,6 +415,27 @@ describe("stepping a version", () => {
     expect((await lineOf(sentence)).decided).toMatchObject({ step: "send-back", tip: question, check: "technique" });
   });
 
+  it("counts failed tries on \"does it fit?\" apart, then goes on without that helper, and with no teacher", async () => {
+    const sentence = await sentenceSaying("It was all as slow as a snail.", { tell: tellList.find((tell) => tell.technique === "simile")!.tell });
+    await fillLine();
+    await noOneHurt(sentence);
+    const { _id } = await lineOf(sentence);
+    await answer(sentence, "safety", "safety", "safe");
+    for (const reader of ["first", "second"] as const) {
+      await answer(sentence, reader, "welfare", "no");
+      await answer(sentence, reader, "checklist", CHECKLIST_OK);
+    }
+    expect(await stepLine(_id)).toMatchObject({ step: "ask-fits" });
+    await answer(sentence, "first", "simileFits", "yes");
+    await stepLine(_id);
+    // (Once named by the worker's answer, and otherwise by what the line needs)
+    await recordFailure(_id, "second", new Date(), { question: "simileFits" });
+    for (let i = 1; i < 3; i++) await recordFailure(_id, "second", new Date(Date.now() + i * (COOL_DOWN_MS + 1000)));
+    const line = await lineOf(sentence);
+    expect([line.fitsTries?.second, line.hurtTries?.second, line.failedTries?.second]).toEqual([3, 0, 0]);
+    expect(await stepLine(_id)).toEqual({ step: "approve", tip: "great" });
+  });
+
   it("asks the first model \"Simile?\" on a Tell that wants one, and goes by it, not its checklist", async () => {
     const [question, tip] = ["simile", "compare"] as const;
     const show = "It looked like rain, so the dog ate his food in four bites.";

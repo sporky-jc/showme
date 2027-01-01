@@ -131,6 +131,18 @@ describe.each(SKILLS)("does the %s fit?", (technique) => {
     expect(decide(ready(NO, unchecked))).toEqual({ ...BACK, teacher: "review", unchecked: true });
   });
 
+  it("leaves out a helper that keeps failing on it, and never tells a teacher", () => {
+    const failing = (...voters: (typeof VOTERS)[number][]) => ({ fitsTries: Object.fromEntries(voters.map((voter) => [voter, MAX_FAILED_TRIES])) });
+    expect(decide(ready({ first: "yes" }, failing("second")))).toEqual(APPROVE);
+    expect(decide(ready({ first: "no" }, failing("second")))).toEqual(BACK);
+    expect(decide(ready({}, failing("second")))).toEqual(ASK);
+    expect(decide(ready({}, failing("first", "second")))).toEqual(APPROVE);
+    expect(decide(ready({}, { fitsTries: { first: MAX_FAILED_TRIES - 1, second: MAX_FAILED_TRIES } }))).toEqual(ASK);
+    // Both had worried and cleared it: the note it had, not a card to act on
+    const cleared: Partial<Facts> = { welfare: BOTH_WORRIED, realRisk: { first: "not-real", second: "not-real" } };
+    expect(decide(ready({ first: "yes" }, { ...cleared, ...failing("second") }))).toEqual({ ...APPROVE, teacher: "review" });
+  });
+
   it("never keeps a teacher's note waiting longer than an hour", () => {
     const cleared: Partial<Facts> = { welfare: BOTH_WORRIED, realRisk: { first: "not-real", second: "not-real" } };
     for (const someoneHurt of [{}, { first: "no", second: "no" }] as const) {

@@ -187,6 +187,8 @@ export interface Facts {
   // someoneHurt: then nothing here reads it. The live line always gives it
   // (line.ts).
   fits?: Partial<Record<Voter, "yes" | "no">>;
+  // Failed tries on that question, counted apart, as for someoneHurt
+  fitsTries?: Partial<Record<Voter, number>>;
   hosted?: HostedAnswer;
   // The hosted model's checklist, asked only when the two local models
   // disagree on the writing before an approval, and how long it's waited
@@ -537,9 +539,13 @@ const decideAll = (given: Facts): Step => {
 // it can only make a send-back of an approval: it never changes or holds up a
 // worry, a tie or any other tip, and a put-down report is a teacher's card by
 // now. A note for the teacher stays on the step, and waits an hour at most for
-// a missing answer, as it does for a skill's judge (noSkillJudge).
+// a missing answer, as it does for a skill's judge (noSkillJudge); a "have a
+// look" note waits as long as the answer does. A model that keeps failing on
+// this question is left out of it: the other's "no" still counts, and with
+// none the approval stands, as before there was a question. It's about the
+// writing, so a failure here is never a teacher's.
 const skillFits = (approved: Extract<Step, { step: "approve" }>, given: Facts, question: FitsQuestion): Step => {
-  const said = VOTERS.map((voter) => oneOf(given.fits?.[voter], YES_NO));
+  const said = VOTERS.map((voter) => oneOf(given.fits?.[voter], YES_NO) ?? ((given.fitsTries?.[voter] ?? 0) >= MAX_FAILED_TRIES ? "yes" : undefined));
   const often = sentBackOften("technique", given);
   const count = (answer: "yes" | "no") => said.filter((one) => one === answer).length;
   if (count("no") >= (often ? VOTERS.length : 1)) return { ...approved, step: "send-back", tip: question, check: "technique" };

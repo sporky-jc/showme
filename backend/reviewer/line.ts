@@ -29,7 +29,7 @@ import {
 } from "../models/reviewLine.js";
 import { questionVersion } from "./asks.js";
 import { CLOUDFLARE_WELFARE_MODEL } from "./providers/cloudflare.js";
-import { decide, hostedQuestionFor, hurtNeeds, tieWouldWait, welfareQuestion, type Facts, type Step, type Voter } from "./decide.js";
+import { MAX_FAILED_TRIES, decide, hostedQuestionFor, hurtNeeds, tieWouldWait, welfareQuestion, type Facts, type Step, type Voter } from "./decide.js";
 import { HOSTED_TRIES, prepareShow } from "./hostedSend.js";
 import { switchesNow } from "./apply.js";
 import { mayAutoDecide } from "../models/decisionGuards.js";
@@ -125,7 +125,7 @@ const sentBackFor = async (sentence: mongoose.Types.ObjectId) => {
 
 // Everything known about one version, for the decider
 export const factsFor = async (
-  line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; hurtTries?: Partial<Record<Voter, number | null>> | null; hurtAskedAt?: Date | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
+  line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; hurtTries?: Partial<Record<Voter, number | null>> | null; fitsTries?: Partial<Record<Voter, number | null>> | null; hurtAskedAt?: Date | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
   sentence: { tell: string; show: string },
   {
     models = localModels(),
@@ -182,6 +182,7 @@ export const factsFor = async (
     fits: fitsQuestion
       ? { first: answerOf(answers, "first", fitsQuestion) as "yes" | "no" | undefined, second: answerOf(answers, "second", fitsQuestion) as "yes" | "no" | undefined }
       : {},
+    fitsTries: { first: line.fitsTries?.first ?? 0, second: line.fitsTries?.second ?? 0 },
     checklist: checklistOf(answerOf(answers, "first", "checklist")),
     second: checklistOf(answerOf(answers, "second", "checklist")),
     ...(hostedWelfare === "yes" || hostedWelfare === "no" ? { hosted: { concern: hostedWelfare } } : {}),
@@ -275,9 +276,10 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
       break;
     case "ask-fits":
       set.needs = (["first", "second"] as const)
-        .filter((voter) => facts.fits[voter] === undefined)
+        .filter((voter) => facts.fits[voter] === undefined && (facts.fitsTries?.[voter] ?? 0) < MAX_FAILED_TRIES)
         .map((reader) => ({ reader, question: step.question }));
-      // (A teacher's note waits an hour at most from here: decide.ts, skillFits)
+      // (A teacher's note waits an hour at most, from here or from "is someone
+      // else hurt?" if that was asked first: decide.ts, skillFits)
       if (!line.hurtAskedAt) set.hurtAskedAt = now;
       break;
     case "ask-hosted":

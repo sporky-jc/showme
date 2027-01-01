@@ -43,9 +43,15 @@ no. The limit, set beforehand: 1 in 20 each way.
 - **When:** last, once a sentence is about to be approved, and even where the code found the skill
   (the code only sees its shape). Both helpers are asked.
 - **Either "no"** sends it back, counted as "technique". After 3 send-backs for the skill, both
-  must say no, so a child is never stuck.
+  must say no, so one picky helper can't keep a child stuck.
 - **A missing answer** is asked for, never guessed. One exception, as for the other skill
-  questions: an approval that owes a teacher a note waits an hour at most, then goes on.
+  questions: an approval that owes a teacher a note to act on waits an hour at most, then goes on. (A "have a
+  look" FYI waits as long as the answer does.)
+- **A helper that fails 3 times on this question** is left out of it. The other's "no" still
+  counts; with none, it's approved, as today. Its failures are counted apart (`fitsTries`), so
+  they never bring in a teacher.
+- **The "Try again" list** teachers pick from has the three new tips too, on every Tell, as it has
+  every other tip.
 - **The questions** are the measured ones, word for word, with the Tell's "(Use ...)" left off.
 - **The teacher's trail** says "Sound fits? no", and that is the only reason it gives.
 - **The score run** asks all three, on every Tell that wants one of these skills.
@@ -66,18 +72,13 @@ takes longer too, by two questions on each such sentence.
 |---|---|---|
 | Any worry, gallery, teasing, topic, missing-skill, showing, grammar or spelling result | Read after all of them. `skillFits.test.ts` goes through 25 kinds of step for each skill, with every mix of answers; and 2 million random cases, old decider against new: only approvals (12,272 of them) could change, each to a send-back or a wait | Yes |
 | A report of a put-down | The same test: still the teacher's card, never asked | Yes |
-| A teacher's note on an approval | It stays on the send-back, and waits an hour at most; tests, and the random cases | Yes |
+| A teacher's note on an approval | It stays on the send-back, and one to act on waits an hour at most; tests, and the random cases | Yes |
 | Every other Tell | Tests; the random cases | Yes |
 | Every other question's words | The pins in `reviewer.test.ts`: three added, none changed. No model can pick the new tips | Yes |
 | The three questions as measured | Compared with the measuring script's requests on all 199 sentences: the same. Each text is pinned | Yes |
 | Old answer files | They score as before: the questions count only in files that asked them; a test | Yes |
 | Sentences already waiting or settled | A waiting one is asked at its next turn; a settled one isn't reopened | Yes |
 | Scribbles stays as it is on staging and production | No REVIEWER_MODE touched | Yes |
-
-**Known, and the same as for the other skill questions:** a helper that fails 3 times on the same
-words, on any question, sends the sentence back to reword with a note for the teacher. If both
-helpers had worried and then cleared it, it goes to the teacher. These questions count toward
-that too.
 
 ## Tools
 
@@ -87,7 +88,7 @@ Defaults.
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
-| | | | |
+| 1 | C (high) | 1 important: the Undo steps would break kids' pages and the Teacher queue. 6 nits | Undo rewritten. Nit 2 (a failing helper could bring in a teacher), 3, 4, 5 and 7 fixed. Nit 6 (the "Try again" list) kept, and written above |
 
 ## The owner's OKs
 
@@ -97,6 +98,9 @@ Defaults.
 
 ## Undo
 
-Take the pull request back out when no sentence waits for one of the three questions (as for sound
-words, `tasks/skill-question-plan.md`): the old code doesn't know their names, so until the line
-keeper's next run a waiting one would make the helpers' hand-out fail. Nothing is lost.
+Don't just take the pull request back out. Saved sentences and lines may hold the three new tip
+names, and the old code can't read them: a child's page or the whole Teacher queue would fail.
+
+To switch it off: in `decide.ts`, `decide`, take out the line that calls `skillFits`. The decider
+then works as before, and the names stay known. A sentence waiting for one of the questions goes on at the
+line keeper's next turn.

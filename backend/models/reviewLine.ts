@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import mongoose from "mongoose";
 import { READERS, type Reader } from "../reviewer/decide.js";
+import { FITS_QUESTIONS } from "../reviewer/tips.js";
 
 // The review line (tasks/scribbles-worker-spec.md, T8): each version of a
 // sentence waiting for Scribbles, who is reading it and until when, and
@@ -103,9 +104,11 @@ const reviewLineSchema = new mongoose.Schema({
   },
   // The same for "is someone else hurt?", counted apart: these never change
   // what the other questions lead to (reviewer/decide.ts). And when that
-  // question was first asked.
+  // question was first asked, or "does it fit?" where that one never was.
   hurtTries: { first: { type: Number, default: 0 }, second: { type: Number, default: 0 } },
   hurtAskedAt: { type: Date },
+  // The same for "does the skill fit?" (reviewer/decide.ts, skillFits)
+  fitsTries: { first: { type: Number, default: 0 }, second: { type: Number, default: 0 } },
   // When each local reader last failed on these words, counted or not
   // (recordFailure)
   triedAt: { safety: { type: Date }, first: { type: Date }, second: { type: Date } },
@@ -208,7 +211,7 @@ export const enterLine = async (sentence: Id, show: string, now = new Date()) =>
   const back = await ReviewLine.findOneAndUpdate(
     { sentence, showHash, state: "replaced" },
     {
-      $set: { state: "waiting", needs: [], createdAt: now, failedTries: { safety: 0, first: 0, second: 0, hosted: 0 }, hurtTries: { first: 0, second: 0 } },
+      $set: { state: "waiting", needs: [], createdAt: now, failedTries: { safety: 0, first: 0, second: 0, hosted: 0 }, hurtTries: { first: 0, second: 0 }, fitsTries: { first: 0, second: 0 } },
       $unset: { claims: "", hurtAskedAt: "", worryRaisedAt: "", writingTieAt: "", decided: "", decidedAt: "", steppedAt: "" },
     },
     { new: true }
@@ -330,10 +333,14 @@ export const recordFailure = async (line: Id, reader: LineReader, now = new Date
   if (reader === "hosted") {
     return ReviewLine.updateOne({ _id: idOf(line), state: "waiting" }, { $inc: { [failedField(reader)]: 1 }, $unset: { [claim]: "" } });
   }
-  // ("Is someone else hurt?" is only ever asked alone, so without the
-  // question's name, what the line needs now says which failed)
-  const onHurt = reader !== "safety" && (question ? question === "someoneHurt" : await ReviewLine.exists({ _id: idOf(line), needs: { $elemMatch: { reader: eq(reader), question: "someoneHurt" } } }));
-  const field = !onHurt ? failedField(reader) : reader === "first" ? "hurtTries.first" : "hurtTries.second";
+  // ("Is someone else hurt?" and "does the skill fit?" are only ever asked
+  // alone, so without the question's name, what the line needs now says which
+  // failed)
+  const on = async (names: readonly Question[]) =>
+    reader !== "safety" && (question ? names.includes(question) : (await ReviewLine.exists({ _id: idOf(line), needs: { $elemMatch: { reader: eq(reader), question: { $in: [...names] } } } })) !== null);
+  const field = (await on(["someoneHurt"]))
+    ? reader === "first" ? "hurtTries.first" : "hurtTries.second"
+    : (await on(FITS_QUESTIONS)) ? (reader === "first" ? "fitsTries.first" : "fitsTries.second") : failedField(reader);
   const counts = !ifWorking || (await worksOrWorried(line, reader, now));
   const notResting = { $or: [{ [`${claim}.worker`]: { $ne: COOL_DOWN } }, { [`${claim}.until`]: { $lte: now } }] };
   return ReviewLine.updateOne(

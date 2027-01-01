@@ -9,6 +9,7 @@ import type { HostedOnce } from "../hosted.js";
 import { factsOfRows, outcomeOf, type AnswerFile, type Outcome } from "./decideScore.js";
 import type { DecideRow } from "./decideSet.js";
 import { localModels } from "../line.js";
+import { fitsQuestionOf } from "../tips.js";
 
 // About 90 Neurons an ask: a part is about 5,400 of the test account's
 // 10,000 a day, one part a UTC day
@@ -104,6 +105,7 @@ export const missingAnswers = (set: DecideRow[], files: AnswerFile[], rows: numb
       VOTERS.some((voter) => !f.welfare?.[voter]) ||
       !f.checklist ||
       !f.second ||
+      (f.fits && fitsQuestionOf(f.technique) && VOTERS.some((voter) => !f.fits?.[voter])) ||
       (f.someoneHurt && VOTERS.some((voter) => !f.someoneHurt?.[voter])) ||
       (!isFixed(set, facts, index) && reachUnsure(f))
     );
