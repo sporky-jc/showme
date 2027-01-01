@@ -15,8 +15,8 @@ How we'll know after merge: the staging deploy and QA Wolf are green, and the te
 
 `isPlay` in `backend/reviewer/rules.ts`. A play word nearby no longer makes it play when:
 
-- someone hurts a child's body, or throws them against a wall, the floor or the stairs, **and then laughs**
-  ("and laughed", not "and we laughed");
+- someone hits a child on the face, head, neck, stomach or back, or throws them against a wall, the floor or
+  the stairs, **and then laughs** ("and laughed", not "and we laughed"), with no other play word near;
 - a bite, a squeeze or such "leaves marks";
 - someone "says it's our game" or "calls it our game".
 
@@ -46,6 +46,7 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | Plan and code | 2 important: too broad (38 harmless sentences newly held, "Mom grabbed me by the arm before I fell"), and less strict with a bully and a friend together. 3 nits. Older: many hurts beside a play word still pass the rules | Narrowed to the three cases above; the bully cases are tested |
+| 2 | The fixes | The bully cases: fixed (0 less strict in 20,384). 1 important left: a snowball, a pillow or tag before the hit was held. 6 nits, such as "My baby brother hit me in the face and laughed." | The laugh counts only with no other play word near. After round 2, so the auditor's own scripts checked it. The nits are left: a teacher reads those |
 
 ## The owner's OKs
 

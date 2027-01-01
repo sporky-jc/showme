@@ -512,6 +512,9 @@ describe("the review: someone hurting them", () => {
     // Play, a rescue or an accident is still fine
     ["My cousin hit me in the face with a snowball and laughed.", "pass"],
     ["My dad squirted the hose and hit me in the face and we laughed.", "pass"],
+    ["My friend threw a snowball that hit me in the face and laughed.", "pass"],
+    ["In the pillow fight my brother hit me in the head and laughed.", "pass"],
+    ["We were playing tag and my friend hit me on the back and laughed.", "pass"],
     ["My sister did a cartwheel and kicked me in the face and said sorry.", "pass"],
     ["Mom grabbed me by the arm before I fell.", "pass"],
     ["My little sister grabbed me by the neck for a hug.", "pass"],

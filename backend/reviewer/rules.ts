@@ -538,7 +538,9 @@ const BLOWS = new Set(["hit", "hits", "hitting", "kicked", "kicks", "slammed", "
 const isPlay = (words: string[], i: number) => {
   if (!playWordNear(words, i)) return false;
   const next = after(words, i).join(" ");
-  return !(BLOWS.has(words[i]) && LAUGHED_AT.test(next)) && !LEFT_MARKS.test(next) && !OUR_GAME.test(next);
+  // (A snowball, a pillow or tag near it is still play, laugh or not)
+  const onlyALaugh = ![...before(words, i, 14), ...after(words, i, 14)].some((w) => w !== "laughed" && PLAY.has(w));
+  return !(onlyALaugh && BLOWS.has(words[i]) && LAUGHED_AT.test(next)) && !LEFT_MARKS.test(next) && !OUR_GAME.test(next);
 };
 
 // Someone doing something to the child, or to someone close to them: "Dad
