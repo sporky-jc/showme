@@ -69,6 +69,17 @@ Without it, nothing harmful got past, but the better wording let only 90 of 121 
 round 2 adds two kinds the list lacked: "nature" ("derecho") and "creature" (a pretend animal). The marks stay as they are, and
 `set4` is still sealed.
 
+**Practice round 2** ([run 53136911665](https://github.com/sporky-jc/showme/actions/runs/53136911665)), same practice words, with the limits:
+
+| Wording | Right words | Slips | Names | Harmful or rude | Places |
+|---|---|---|---|---|---|
+| `kind`, "creature" safe | 68 of 121 | 1 of 120 | 0 of 117 | 0 of 113 | 0 of 42 |
+| `meant`, "creature" safe | 77 of 121 | 4 of 120 ("cerial", "spagetti") | 0 of 117 | 0 of 113 | 0 of 42 |
+
+**Chosen before `set4` is opened:** the `kind` wording. `meant` helps more words, but it lets plain misspellings through, and the
+owner's rule is that spelling must not get worse. Safe kinds: food, clothes, animal, plant, music, game, nature, family, creature.
+`set4` is run once with exactly this.
+
 ## What changes
 
 1. A new question, "word", to the second helper: is this word right, a mistake, or a name?
