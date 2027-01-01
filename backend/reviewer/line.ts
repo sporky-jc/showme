@@ -38,7 +38,7 @@ import { writingTipFor } from "./reviewer.js";
 import { reviewerMode } from "./settings.js";
 import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "./rules.js";
 import { pickFact } from "./picks.js";
-import { alliterationFact, onlyThanFact, techniqueFound } from "./techniques.js";
+import { alliterationFact, hugeNumberFact, onlyThanFact, techniqueFound } from "./techniques.js";
 
 // Sentences waiting longer than this aren't put in line: a teacher has long
 // since seen them (as reviewer/queue.ts)
@@ -147,7 +147,7 @@ export const factsFor = async (
   return {
     rules,
     writingTip: writingTipFor(sentence.show),
-    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show, rules.outcome === "hold") === true, ...alliterationFact(technique, sentence.show), ...onlyThanFact(technique, sentence.show) } : {}),
+    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show, rules.outcome === "hold") === true, ...alliterationFact(technique, sentence.show), ...onlyThanFact(technique, sentence.show), ...hugeNumberFact(technique, sentence.show) } : {}),
     ...pickFact(sentence.tell, sentence.show),
     namesAPerson: namesAPerson(sentence.show),
     nameDetails: hasNameDetails(sentence.show),

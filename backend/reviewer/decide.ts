@@ -137,6 +137,9 @@ export interface Facts {
   // On a Tell that asks for a simile: "than" is the only comparing word
   // (techniques.ts, onlyThan). Left out otherwise, and on every other Tell.
   onlyThan?: true;
+  // The Tell asks for hyperbole, and the Show has a number nobody could count
+  // to (techniques.ts, hugeNumber). Left out otherwise
+  hugeNumber?: true;
   // A teacher took Scribbles' decision on these words back: they're the
   // teacher's now
   undone?: boolean;
@@ -484,7 +487,7 @@ export const hurtNeeds = (facts: Facts): Voter[] =>
 // meanness (tasks/worry-about-someone-else-plan.md). It only ever makes a
 // worry of something that wasn't urgent. Being mean stays a kind tip and an
 // FYI (the owner's rule, Dec 28).
-export const decide = (given: Facts): Step => {
+const decideAll = (given: Facts): Step => {
   const today = decideWriter(given);
   if (!given.someoneHurt) return today;
   // Already the teacher's, or still on today's worry questions, which go
@@ -514,6 +517,20 @@ export const decide = (given: Facts): Step => {
   const unchecked = VOTERS.some((voter) => given.someoneHurt?.[voter] !== "no");
   if (unchecked && (today.step === "approve" || today.step === "send-back") && !told(today)) return { ...today, teacher: "review", unchecked: true };
   return today;
+};
+
+// Then, only when a sentence the rules passed is about to go back for having
+// no hyperbole, with nothing for a teacher: a number nobody could count to ("a
+// million questions") is one, whatever the helper said
+// (tasks/huge-number-plan.md). Every question about a worry, kindness and
+// sharing has been answered by then, so none of them is skipped.
+export const decide = (given: Facts): Step => {
+  const today = decideAll(given);
+  const onlyHyperbole = today.step === "send-back" && today.check === "technique" && !today.teacher && given.rules.outcome === "pass";
+  if (!given.hugeNumber || given.technique !== "hyperbole" || !onlyHyperbole) return today;
+  const counted = decideAll({ ...given, techniqueFound: true });
+  // A writing tie would wait, or end with a teacher: then it goes back as today
+  return counted.step === "approve" || counted.step === "send-back" ? counted : today;
 };
 
 // Whether a step settled without Scribbles deciding is a writing tie that

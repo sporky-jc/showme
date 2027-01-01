@@ -108,4 +108,13 @@ describe("the line keeper sets the fact", () => {
     expect((await factsFor(line, { tell: CLASS, show: "the class was loud and the teacher was mad" })).usesTellWords).toBe(true);
     expect((await factsFor(line, { tell: CLASS, show: "My dog has a loud bark and he loves bones." })).usesTellWords).toBe(false);
   });
+
+  it("... and hugeNumber, only on a hyperbole Tell (tasks/huge-number-plan.md)", async () => {
+    const { factsFor } = await import("../reviewer/line.js");
+    const { Types } = await import("mongoose");
+    const line = { sentence: new Types.ObjectId(), answers: [] };
+    const show = "My little brother asks a million questions before breakfast.";
+    expect((await factsFor(line, { tell: "My little brother asks too many questions. (Use Hyperbole)", show })).hugeNumber).toBe(true);
+    expect((await factsFor(line, { tell: CLASS, show })).hugeNumber).toBeUndefined();
+  });
 });
