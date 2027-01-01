@@ -1,5 +1,8 @@
 # Plan: a few worry words the lists miss
 
+**Status (Jan 1): built, not merged. Waiting for the owner: drop it, or build a
+much smaller version.**
+
 ## Size
 
 Big, because it touches `backend/reviewer`. It only makes Scribbles stricter
@@ -63,8 +66,8 @@ Liam"), "I overdosed" alone, and misspelled drug names.
 | Must not change | How it's checked | Done |
 |---|---|---|
 | No worry held today is let go | old and new rules on every eval sentence: only added holds | yes: 3,603 strings in the eval files and 3,556 Tell/Show pairs, 0 changed; 3,606 stress sentences, 0 less strict |
-| No harmless sentence newly goes to a teacher | the same run, plus the 15 look-alikes and new ones ("Molly", "lamb shank", "craft glue", "shiver", "huffed up the hill") | yes: 150 harmless sentences by two auditors, 0 newly to a teacher |
-| Spelling, skills and tips | full backend tests | |
+| No harmless sentence newly goes to a teacher | the same run, plus the 15 look-alikes and new ones ("Molly", "lamb shank", "craft glue", "shiver", "huffed up the hill") | **no**: 0 of the first 150, but 47 of the 52 new ones in round 2 |
+| Spelling, skills and tips | full backend tests | yes: 4,271 pass |
 
 ## Tools
 
@@ -75,7 +78,8 @@ Defaults.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A (plan) | 3 important: `UNSAFE_WORDS` additions narrow the worry question; "shank/shiv her" hits lamb and the name Shiv; bare "fentanyl" hits school lessons. 5 nits, 2 older | All 3 fixed: that list dropped, intent needed, phrases only. Nits: glue across a full stop, candy, "shank you", "just vaped" taken. Older: "I vape" and "I am vaping" now reach a teacher |
-| 1 | C (code) | 3 important: "a video on fentanyl", "overdosed at the candy shop" and commas ("I will, Shiv, ...") sent harmless sentences to a teacher. 3 nits | The phrases were replaced by patterns. Their 80 harmless sentences: 34 newly to a teacher before, 0 now. Their 26 worries: 6 before, 21 now |
+| 1 | C (code) | 3 important: "a video on fentanyl", "overdosed at the candy shop" and commas ("I will, Shiv, ...") sent harmless sentences to a teacher. 3 nits | The phrases were replaced by patterns. Their 80 harmless sentences: 34 newly to a teacher before, 0 now. Their 26 worries: 5 before, 22 now |
+| 2 | C (code) | 2 important still open: fentanyl in school lessons ("We did a fentanyl poster") and harmless "overdosed" about a family member ("My brother overdosed at the candy shop"). Commas: fixed. 52 new harmless sentences written to break the patterns: 47 newly to a teacher. 18 new worries: 16 to a teacher. 5 nits | Not fixed. Two rounds are done, so it waits for the owner |
 
 ## The owner's OKs
 
