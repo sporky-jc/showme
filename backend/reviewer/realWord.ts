@@ -23,6 +23,19 @@ const NEVER = new Set(
   ).split(" ")
 );
 
+// Right after the word, or one word later: it may be a town's, a street's, a
+// school's or a team's name ("the ronkonkoma train")
+const PLACES =
+  "school schools elementary middle high academy college university preschool kindergarten daycare classroom class campus library museum zoo aquarium theater " +
+  "theatre cinema mall market store stores shop shops supermarket bakery cafe diner restaurant hotel motel inn hospital clinic church temple mosque synagogue " +
+  "chapel street streets road roads avenue lane drive court boulevard highway freeway parkway alley trail trails path sidewalk crosswalk bridge tunnel tower " +
+  "building apartments apartment neighborhood block village town city county district state island islands valley hills hill mountain mountains canyon forest " +
+  "woods park parks playground garden gardens farm ranch orchard field fields stadium arena court courts gym rink pool pools beach beaches lake river creek " +
+  "bay harbor pier dock docks falls fountain pond station stations airport train trains bus buses subway ferry trolley tram stop line fair festival parade " +
+  "carnival camp club center centre plaza square mayor police firefighters fire post office team teams league tigers lions bears eagles hawks wildcats " +
+  "panthers bulldogs sharks dragons warriors knights rockets raiders cougars falcons wolves giants pirates family families twins brothers sisters kids";
+const PLACE_AFTER = new RegExp(`^[\\s,]+(?:\\p{L}+\\s+)?(?:${PLACES.split(" ").join("|")})(?![\\p{L}'’-])`, "iu");
+
 export const wordToAsk = (show: string): string | undefined => {
   const words = misspelledWords(show);
   if (words.length !== 1) return undefined;
@@ -34,5 +47,6 @@ export const wordToAsk = (show: string): string | undefined => {
   const places = [...text.matchAll(new RegExp(`(?<![\\p{L}\\p{M}\\d'’@#_.-])${word}(?![\\p{L}\\p{M}\\d'’@#_-])`, "gu"))];
   // Written once, as a word of its own (not a piece of "f-ing" or "@name")
   if (places.length !== 1 || [...text.matchAll(new RegExp(word, "gu"))].length !== 1) return undefined;
-  return BEFORE.test(text.slice(0, places[0].index)) ? word : undefined;
+  const [{ index }] = places;
+  return BEFORE.test(text.slice(0, index)) && !PLACE_AFTER.test(text.slice(index + word.length)) ? word : undefined;
 };
