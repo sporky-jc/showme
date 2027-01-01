@@ -495,6 +495,23 @@ describe("the review: someone hurting them", () => {
     // ... but not when it says how much it hurt
     ["Dad hit me with a belt.", "worrying"],
     ["My brother pushed me into the snow so hard I cried.", "worrying"],
+    // ... nor when only a laugh, a "sorry" or "our game" comes after a hurt
+    // (tasks/play-words-plan.md)
+    ["Dad hit me in the face and laughed.", "worrying"],
+    ["He slammed me against the wall and laughed.", "worrying"],
+    ["My stepdad grabbed my sister by the throat and laughed.", "worrying"],
+    ["My brother hit me in the head and said sorry.", "worrying"],
+    ["My uncle squeezes me so tight and says it's our game.", "worrying"],
+    ["My brother bites me and leaves marks.", "worrying"],
+    // (A cousin's kick is read by the AI with the stricter question, laugh or not)
+    ["My cousin kicked me in the stomach and laughed.", "sensitive-words"],
+    // A thing to play with, or an accident, still makes it play
+    ["My cousin hit me in the face with a snowball and laughed.", "pass"],
+    ["My friend hit me in the stomach with a water balloon.", "pass"],
+    ["My brother accidentally kicked me in the leg during the game.", "pass"],
+    ["My brother hit me in our game of dodgeball.", "pass"],
+    ["My sister pushed me into the leaves and we laughed.", "pass"],
+    ["Mom squeezes me so tight and I laughed.", "pass"],
   ]);
 });
 

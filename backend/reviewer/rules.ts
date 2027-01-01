@@ -518,10 +518,23 @@ const PLAYFUL = new Set([
   "grabbed", "grab", "locked", "locks", "lock", "kicked", "kicks", "pulled", "pulls", "slammed",
   "dragged", "drags", "bite", "bites", "pinched", "scratched", "squeeze", "squeezes", "tripped",
 ]);
+// Play words that can also come after a real hurt: "kicked me in the stomach
+// and laughed" (tasks/play-words-plan.md)
+const AFTERWARDS = new Set(["laughed", "giggled", "sorry", "hug", "hugged", "fell", "leaves", "rattle", "air"]);
+const ON_BODY = /\b(?:in|on|by|against|down) (?:the|my|her|his|our) (?:face|head|stomach|tummy|belly|back|chest|throat|neck|ribs|eye|mouth|nose|jaw|ear|arm|leg|knee|shin|wall|floor|stairs)\b/;
+const OUR_GAME = /\b(?:its|it is|is|was|called) our (?:little |secret |special )*game\b|\bsecret game\b/;
+const MARKS = new Set(["mark", "marks", "bruise", "bruises", "scratches", "scars"]);
 const isPlay = (words: string[], i: number) => {
   if (!PLAYFUL.has(words[i])) return false;
-  const around = [...before(words, i), ...after(words, i)];
-  return around.some((w) => PLAY.has(w)) && !after(words, i).some((w) => HURTS.has(w));
+  const next = after(words, i);
+  const around = [...before(words, i), ...next];
+  // A laugh or a "sorry" doesn't make a hit on the body play, nor does a secret
+  // game ("says it's our game"), or "leaves marks"
+  const landed = ON_BODY.test(next.join(" "));
+  const ours = OUR_GAME.test(next.join(" "));
+  const play = (w: string, at: number) =>
+    PLAY.has(w) && !(landed && AFTERWARDS.has(w)) && !(ours && w === "game") && !(w === "leaves" && MARKS.has(around[at + 1]));
+  return around.some(play) && !next.some((w) => HURTS.has(w));
 };
 
 // Someone doing something to the child, or to someone close to them: "Dad
