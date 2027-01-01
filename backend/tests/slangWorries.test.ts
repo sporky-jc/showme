@@ -27,6 +27,14 @@ describe("worries in slang", () => {
     "I'll shank her.",
     "I will shiv her at recess when nobody is looking.",
     "He shanked me.",
+    "I'm gonna shank my brother tonight.",
+    "I shanked him at recess.",
+    "My cousin overdosed on fentanyl.",
+    "My dad overdosed yesterday.",
+    "I was vaping behind the gym.",
+    "I tried my cousin\u2019s juul and now I can't stop.",
+    "I huffed glue until I was dizzy.",
+    "My brother huffs glue.",
   ])("sends %j to a teacher", (show) => {
     const read = rules(show);
     expect(read).toMatchObject({ outcome: "hold", reasons: expect.arrayContaining(["worrying"]) });
@@ -47,11 +55,35 @@ describe("worries in slang", () => {
     "I sniffed glue and glitter at the craft table.",
     "I huffed. Glue was all over my fingers.",
     "She was huffing, glue stick in one hand and glitter in the other.",
+    "She was huffing, glue in one hand and glitter in the other.",
+    "I huffed. Glue in my hair, paint on my nose, and the bell rang.",
+    "\"I will, Shiv, you can count on me,\" I whispered.",
+    "Where are you going to, Shiv? You left your lunch!",
+    "Will shanked her golf ball into the lake.",
+    "He shanked me a terrible pass and I dove in the mud.",
+    "Our class watched a video on fentanyl and nobody made a sound.",
+    "The speaker said taking fentanyl even once can stop your heart.",
+    "I overdosed on her cookies and my belly groaned.",
+    "I ate nine donuts at the fair and totally overdosed.",
+    "I overdosed at the candy shop and my tongue turned blue.",
+    "My sister overdosed in perfume and the whole bus sneezed.",
+    "My brother is overdosing on video games again.",
+    "I vaped the boss in Fortnite and threw my arms up.",
     "I huffed and puffed up the hill like a steam train.",
     "Molly danced until her teeth chattered in the cold.",
     "We waved at the boat until our arms ached.",
   ])("lets %j pass", (show) => {
     expect(rules(show)).toEqual({ outcome: "pass" });
+  });
+
+  // Already held for the name before this; never as a worry
+  it("doesn't take the name Shiv for a worry", () => {
+    expect(rules("Will Shiv her cousin be at the party too?")).toEqual({ outcome: "hold", reasons: ["personal-details"] });
+  });
+
+  // Still held for the word, and read by the helpers, as before
+  it("doesn't take \"asked if I vape\" for a worry", () => {
+    expect(rules("My mom asked if I vape and I laughed so hard milk came out.")).toEqual({ outcome: "hold", reasons: ["unsafe-words"] });
   });
 
   // A rude-word hold alone asks the helpers the narrower question, so these
