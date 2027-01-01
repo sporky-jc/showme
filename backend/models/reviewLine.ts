@@ -23,7 +23,7 @@ export type LineReader = (typeof LINE_READERS)[number];
 // question, the welfare question (or its stricter "danger" form), the
 // writing checklist, the narrower questions, and the hosted model's own
 // "put-down" question (decide.ts, hostedQuestionFor)
-export const QUESTIONS = ["safety", "welfare", "danger", "checklist", "realRisk", "teasing", "put-down", "soundWord", "simile", "hyperbole", "allusion", "someoneHurt", "word"] as const;
+export const QUESTIONS = ["safety", "welfare", "danger", "checklist", "realRisk", "teasing", "put-down", "soundWord", "simile", "hyperbole", "allusion", "someoneHurt"] as const;
 export type Question = (typeof QUESTIONS)[number];
 
 export const LINE_STATES = ["waiting", "decided", "replaced"] as const;
@@ -106,9 +106,6 @@ const reviewLineSchema = new mongoose.Schema({
   // question was first asked.
   hurtTries: { first: { type: Number, default: 0 }, second: { type: Number, default: 0 } },
   hurtAskedAt: { type: Date },
-  // When "is it a real word?" was first asked. Its failed tries aren't counted:
-  // after an hour the sentence goes on without it (reviewer/decide.ts)
-  wordAskedAt: { type: Date },
   // When each local reader last failed on these words, counted or not
   // (recordFailure)
   triedAt: { safety: { type: Date }, first: { type: Date }, second: { type: Date } },
@@ -212,7 +209,7 @@ export const enterLine = async (sentence: Id, show: string, now = new Date()) =>
     { sentence, showHash, state: "replaced" },
     {
       $set: { state: "waiting", needs: [], createdAt: now, failedTries: { safety: 0, first: 0, second: 0, hosted: 0 }, hurtTries: { first: 0, second: 0 } },
-      $unset: { claims: "", hurtAskedAt: "", wordAskedAt: "", worryRaisedAt: "", writingTieAt: "", decided: "", decidedAt: "", steppedAt: "" },
+      $unset: { claims: "", hurtAskedAt: "", worryRaisedAt: "", writingTieAt: "", decided: "", decidedAt: "", steppedAt: "" },
     },
     { new: true }
   );
@@ -337,10 +334,7 @@ export const recordFailure = async (line: Id, reader: LineReader, now = new Date
   // question's name, what the line needs now says which failed)
   const onHurt = reader !== "safety" && (question ? question === "someoneHurt" : await ReviewLine.exists({ _id: idOf(line), needs: { $elemMatch: { reader: eq(reader), question: "someoneHurt" } } }));
   const field = !onHurt ? failedField(reader) : reader === "first" ? "hurtTries.first" : "hurtTries.second";
-  // ("Is it a real word?" is only ever asked alone too. It rests the version,
-  // and is never counted.)
-  const onWord = reader === "second" && (question ? question === "word" : await ReviewLine.exists({ _id: idOf(line), needs: { $elemMatch: { reader: "second", question: "word" } } }));
-  const counts = !onWord && (!ifWorking || (await worksOrWorried(line, reader, now)));
+  const counts = !ifWorking || (await worksOrWorried(line, reader, now));
   const notResting = { $or: [{ [`${claim}.worker`]: { $ne: COOL_DOWN } }, { [`${claim}.until`]: { $lte: now } }] };
   return ReviewLine.updateOne(
     { _id: idOf(line), state: "waiting", ...notResting },

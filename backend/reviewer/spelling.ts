@@ -186,8 +186,9 @@ const isNameWithCapital = (word: string) => /^\p{Lu}/u.test(word) && NAMES.has(w
 // at an accent.
 export const misspelledWords = (given: string): string[] => {
   // (In these names every word is right in small letters; alone, "doo" is a
-  // slip for "do", and "oscar" may be a friend)
-  const text = given.normalize("NFC").replace(/\b(?:scooby[\s-]+doo|oscar the grouch|winnie the pooh)\b/gi, (name) => "pooh".padEnd(name.length));
+  // slip for "do", and "oscar" may be a friend. "Hearted" alone is a slip for
+  // "heated", and "treater" for "theater")
+  const text = given.normalize("NFC").replace(/\b(?:scooby[\s-]+doo|oscar the grouch|winnie the pooh|trick-or-treaters?|(?:big|kind|warm|soft|cold|light|heavy|good|half|lion|broken)-hearted)\b/gi, (name) => "pooh".padEnd(name.length));
   // Where the echoing sound pairs are, so their halves aren't checked
   const inPairs = new Set<number>();
   for (const pair of text.matchAll(/(?<![\p{L}'’-])\p{L}+-\p{L}+(?![\p{L}'’-])/gu)) {
