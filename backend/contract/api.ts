@@ -396,6 +396,9 @@ export const OwnSentence = Sentence.extend({
     .nullish()
     .transform((id) => (id ? tipWithWords(id) : undefined))
     .optional(),
+  // Sent back by Scribbles a few times now: its page shows bigger help
+  // (GET /MyPage). Never how many times.
+  moreHelp: z.literal(true).optional(),
 });
 
 // Who wrote a sentence, as the Teacher page (admins only) shows it: only the
@@ -556,8 +559,9 @@ export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisi
 // recent decision, with the words that worried a helper when the kid has
 // changed them since (shown under "Before ... changed it", as in the queue).
 // worriedNow: a helper also worried about the words shown now (only with
-// earlierShows; tasks/claude-look-note-plan.md)
-export const ToLookAt = RecentDecision.extend({ earlierShows: z.array(z.string()).optional(), worriedNow: z.boolean().optional() });
+// earlierShows; tasks/claude-look-note-plan.md). Then the ones he sent back
+// again after two tries (stuck), where nothing worried: an FYI.
+export const ToLookAt = RecentDecision.extend({ earlierShows: z.array(z.string()).optional(), worriedNow: z.boolean().optional(), stuck: z.literal(true).optional() });
 export const Looks = z.array(ToLookAt);
 export const SEEN_STALE = "This sentence changed or someone already looked at it. Here is the latest list.";
 export const SeenBody = z.object({

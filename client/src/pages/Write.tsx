@@ -15,6 +15,7 @@ import type { AppDispatch, RootState } from "../reducers/types";
 import { dayPicture } from "../dayPictures";
 import { askOf, nextTell, tellById, withoutAsk } from "../tells";
 import RefresherButton from "../components/RefresherButton";
+import MoreHelp from "../components/MoreHelp";
 import { standing } from "../components/standing";
 import { SENSE_KEYS, SENSE_NAMES, SENSE_TIPS, repeatedTellWord, senseWords } from "../senses";
 import { useFeature } from "../features";
@@ -321,7 +322,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const firstTime = !editing && technique !== undefined && seen !== undefined && !seen.includes(technique);
   // (It stops being the first time as soon as the profile remembers it.)
   if (firstTime && !metRefresher) setMetRefresher(true);
-  const ideasOpen = ideasPressed ?? metRefresher;
+  const ideasOpen = ideasPressed ?? (metRefresher || Boolean(editing?.toRedo && editing.moreHelp));
 
   if (id && !editing) {
     return (
@@ -371,6 +372,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const cameBack = Boolean(editing?.toRedo) && text.trim() === editing?.show.trim();
   // Why they came back, in the words My sentences shows (GET /MyPage)
   const tip = editing?.toRedo ? editing.tip?.text : undefined;
+  // Sent back a few times: an example too, and the lesson in sight
+  const moreHelp = Boolean(tip && editing?.moreHelp);
   const words = countWords(text);
   const charactersLeft = MAX_LENGTH - text.length;
   // Calm while the sentence may tell of harm (see staysCalm), worked out as
@@ -607,6 +610,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 <span className="paper-mine__tip-label">Scribbles’ tip</span> {tip}
               </p>
             )}
+            {moreHelp && <MoreHelp id="show-more" tip={editing?.tip} technique={technique} />}
             <label className="paper-write__label" htmlFor="show-sentence">
               Now show it
             </label>
@@ -621,6 +625,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 openedOnLeftWords && "show-left",
                 tip && openedOnLeftWords && "show-saved",
                 tip && "show-tip",
+                moreHelp && "show-more",
                 ask && "show-ask",
                 ...(picks.length > 0 ? ["show-choose", ...picks.map((_, i) => `show-pick-${i}`)] : []),
                 "show-count",

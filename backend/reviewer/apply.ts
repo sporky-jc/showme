@@ -29,7 +29,7 @@ import { mayAutoDecide } from "../models/decisionGuards.js";
 import { saveDecision } from "../models/sentenceWrites.js";
 import { TEST_SENTENCES } from "../config/testAccounts.js";
 import { LINE_TEST_STUDENT } from "../config/lineTestStudents.js";
-import { MAX_SEND_BACKS } from "./sendBacks.js";
+import { MAX_SEND_BACKS, mayGoBackAgain } from "./sendBacks.js";
 import { reviewerMode } from "./settings.js";
 import { TIP_IDS, type TipId } from "./tips.js";
 
@@ -73,7 +73,7 @@ export const switchesNow = async (env: NodeJS.ProcessEnv): Promise<{ on: true; s
 const TIPS = new Set<string>(TIP_IDS);
 const isTestWriter = (GID: string | undefined) => !GID || TEST_SENTENCES.test(GID) || LINE_TEST_STUDENT.test(GID);
 
-type Version = { _id: Types.ObjectId; sentence: Types.ObjectId; showHash: string; decidedAt: Date; decided: { step: string; tip?: string; teacher?: string | null } };
+type Version = { _id: Types.ObjectId; sentence: Types.ObjectId; showHash: string; decidedAt: Date; decided: { step: string; tip?: string; teacher?: string | null; check?: string | null } };
 type Stored = {
   _id: Types.ObjectId;
   GID?: string;
@@ -210,7 +210,10 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
         await skip(version, "worry-mark");
         continue;
       }
-      if (step === "send-back" && (sentence.redoCount ?? 0) >= MAX_SEND_BACKS) {
+      // Sent back twice already: a miss about the writing goes back once more,
+      // with bigger help (stuck, models/sentences.ts); the rest is a teacher's
+      const stuck = step === "send-back" && (sentence.redoCount ?? 0) >= MAX_SEND_BACKS;
+      if (stuck && !mayGoBackAgain(version.decided)) {
         await skip(version, "send-back-limit");
         continue;
       }
@@ -240,6 +243,7 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
           now,
           // Marked for the teacher's "have a look" list in the same write
           look: teacher === "look",
+          stuck,
           onRecordError: (error) => logger.warn(`Could not record Scribbles' decision (${error instanceof Error ? error.name : typeof error})`),
         }
       );

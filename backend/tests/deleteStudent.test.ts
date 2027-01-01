@@ -526,6 +526,12 @@ describe("a sentence that is still waiting", () => {
     expect((await run(at(5))).waiting).toBe(1);
   });
 
+  it("one sent back again with more help (stuck) holds nothing: nobody worried", async () => {
+    const student = await mia({ deleteAt: DUE });
+    await createSentence(student, { show: "stuck words", toRedo: true, stuck: "new" } as never);
+    expect((await run(at(0))).waiting).toBe(1);
+  });
+
   it("a test student doesn't wait, and theirs is deleted", async () => {
     const student = await mia({ id: `${TEST_ACCOUNT_PREFIX}student-delete`, deleteAt: DUE });
     await createSentence(student, { show: "a test's words" });

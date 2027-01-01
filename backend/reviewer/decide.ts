@@ -784,7 +784,7 @@ const settleSteps = (given: Facts): Step => {
 
   // 4c. The Tell gives stories to pick from, and none is there: sent back with
   // them, however often (the owner's choice, Dec 30: picks only), so no helper
-  // can let it through; after two send-backs a person decides. The second
+  // can let it through (sendBacks.ts says when a person decides). The second
   // model's "is it fine to share?" comes first, as it does before an approval.
   if (pickIn(facts) === "no") {
     if (!second) return { step: "ask-second" };

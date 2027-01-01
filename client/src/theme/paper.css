@@ -2888,6 +2888,27 @@ summary,
   overflow-wrap: anywhere;
 }
 
+/* More help under his tip, once he has sent it back a few times (MoreHelp.tsx) */
+.paper-write__more {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 14px;
+  padding: 12px 14px;
+  border: 2px dashed var(--paper-control-edge);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+
+.paper-write__more p {
+  margin: 0;
+}
+
+.paper-write__more-title {
+  font-family: var(--paper-font-display);
+  font-weight: 800;
+}
+
 /* An edit that opened on words not sent last time: the line, the saved
    sentence, and the two picks */
 .paper-write__left {

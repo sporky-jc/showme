@@ -85,7 +85,8 @@ const withNamedTip = (sentence: OwnSentence) => {
 // A student's sentence as their page reads it. Who chose the tip picks its
 // words (reviewer/noticedTips.ts: only Scribbles' own tips change), and is
 // never sent.
-const OwnSentenceToRead = OwnSentence.extend({ decidedBy: z.string().nullish() }).transform(({ decidedBy, ...sentence }) => {
+const OwnSentenceToRead = OwnSentence.extend({ decidedBy: z.string().nullish(), stuck: z.string().nullish() }).transform(({ decidedBy, stuck, ...own }) => {
+  const sentence: OwnSentence = own.toRedo && stuck ? { ...own, moreHelp: true } : own;
   const words =
     sentence.toRedo && sentence.tip && decidedBy === "scribbles" ? noticedTip(sentence.tell, sentence.show, sentence.tip.id) : undefined;
   return words ? { ...sentence, tip: { id: sentence.tip!.id, text: words } } : withNamedTip(sentence);
@@ -104,7 +105,7 @@ export const getTellSentences = (req: Request, res: Response) => {
 // (Not for another student's page: middlewares/pageOf.ts)
 export const getUserSentences = async (req: Request, res: Response) => {
   try {
-    const userSentences = await Sentence.find({ GID: req.userId }).sort({ _id: 1 });
+    const userSentences = await Sentence.find({ GID: req.userId }).select("+stuck").sort({ _id: 1 });
 
     answer(res, 200, z.array(OwnSentenceToRead), userSentences);
   } catch (error) {
@@ -821,11 +822,10 @@ export const getRecentDecisions = async (req: Request, res: Response) => {
 // shown now worried too; the mark itself is never sent.
 const looksFor = async (adminId: string | undefined) => {
   const paused = await pausedWriters();
-  const rows = await Sentence.find(
+  const listed = (which: object) => Sentence.find(
     {
       $and: [
-        { "teacherMark.kind": "look" },
-        { $or: [{ approved: true }, { toRedo: true }] },
+        which,
         { GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, ...notFromRemovedKid.GID } },
         paused.length > 0 ? { author: { $nin: paused } } : {},
       ],
@@ -835,9 +835,13 @@ const looksFor = async (adminId: string | undefined) => {
     .sort({ decidedAt: -1, _id: -1 })
     .limit(RECENT_DECISIONS)
     .populate("author", "firstName lastName -_id");
+  const rows = await listed({ "teacherMark.kind": "look", $or: [{ approved: true }, { toRedo: true }] });
+  // Then the stuck ones, with a limit of their own so they never push a
+  // worry off the list. One with a look mark too is the worry card above.
+  const stuck = await listed({ stuck: "new", toRedo: true, "teacherMark.kind": { $ne: "look" } });
   // (whole documents, not lean ones, so an early sentence with no stored
   // date gets one, as everywhere else it's read)
-  return rows.map((doc) => {
+  const worried = rows.map((doc) => {
     const { teacherMark, ...row } = doc.toObject() as { show: string; teacherMark?: { words?: string[] } } & Record<string, unknown>;
     const words = teacherMark?.words ?? [];
     const earlierShows = [...new Set(words)].filter((said) => said !== row.show);
@@ -847,6 +851,13 @@ const looksFor = async (adminId: string | undefined) => {
     if (earlierShows.length === 0) return row;
     return words.includes(row.show) ? { ...row, earlierShows, worriedNow: true } : { ...row, earlierShows };
   });
+  return [
+    ...worried,
+    ...stuck.map((doc) => {
+      const { teacherMark: _none, ...row } = doc.toObject() as { teacherMark?: unknown } & Record<string, unknown>;
+      return { ...row, stuck: true as const };
+    }),
+  ];
 };
 
 export const getLooks = async (req: Request, res: Response) => {
@@ -887,11 +898,15 @@ export const markSeen = async (req: Request, res: Response) => {
       {
         _id: { $eq: id },
         ...testOnly,
-        "teacherMark.kind": "look",
-        $or: [{ approved: true }, { toRedo: true }],
+        $or: [
+          { "teacherMark.kind": "look", approved: true },
+          { "teacherMark.kind": "look", toRedo: true },
+          { stuck: "new", toRedo: true, "teacherMark.kind": { $ne: "worry" } },
+        ],
         createdAt: stored.createdAt ?? { $exists: false },
       },
-      { $unset: { teacherMark: "" } }
+      // (A stuck one stays "seen", so the child keeps the bigger help)
+      [{ $set: { stuck: { $cond: [{ $eq: ["$stuck", "new"] }, "seen", "$stuck"] } } }, { $unset: "teacherMark" }]
     );
     if (matchedCount === 0) {
       return res.status(409).json({ message: SEEN_STALE });
@@ -972,7 +987,7 @@ export const undoDecision = async (req: Request, res: Response) => {
       // itself: the mark can't be lost while the undo stands
       {
         $set: { approved: false, toRedo: false },
-        $unset: { tip: "", decidedAt: "", decidedBy: "", senseTags: "", taggedShow: "" },
+        $unset: { tip: "", decidedAt: "", decidedBy: "", stuck: "", senseTags: "", taggedShow: "" },
         $addToSet: { undoneHashes: hashShow(stored.show) },
         // A teacher's decision kept the mark it cleared: it's back, as it
         // was (seenMark, models/sentences.ts)

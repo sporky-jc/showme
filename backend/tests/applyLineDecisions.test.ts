@@ -264,9 +264,9 @@ describe("the guards", () => {
     expect((await stored(sentence._id))?.approved).toBe(false);
   });
 
-  it(`never sends a sentence back a third time (MAX_SEND_BACKS = ${MAX_SEND_BACKS})`, async () => {
+  it(`leaves a third send-back with a safety tip to a teacher (MAX_SEND_BACKS = ${MAX_SEND_BACKS}; the writing ones are in thirdMiss.test.ts)`, async () => {
     await allOn();
-    const { sentence, line } = await settled(SEND_BACK, { show: "I was sad." });
+    const { sentence, line } = await settled({ step: "send-back", tip: "kindWords", check: "gallery" }, { show: "I was sad." });
     await Sentence.collection.updateOne({ _id: sentence._id }, { $set: { redoCount: MAX_SEND_BACKS } });
     await applyLineDecisions({ now: at(6) });
     expect(await stored(sentence._id)).toMatchObject({ toRedo: false, redoCount: MAX_SEND_BACKS });

@@ -62,6 +62,9 @@ describe("the capitals and punctuation checks", () => {
     "\"Help help!\" she cried.",
     "\"No no no,\" said Sam.",
     "“Go go go!” we shouted.",
+    // Right twice in plain writing
+    "She had had enough of the rain.",
+    "I knew that that dog was trouble.",
   ])("finds no repeated word in: %s", (show) => {
     expect(mechanicsIssues(show)).toEqual([]);
   });
@@ -71,6 +74,7 @@ describe("the capitals and punctuation checks", () => {
     ["I went to to school.", "to to"],
     ["\"I want the the red one,\" said Sam.", "the the"],
     ["We said no no to the cold.", "no no"],
+    ["I was was cold.", "was was"],
   ])("still finds an accidental repeat in: %s", (show, text) => {
     expect(mechanicsIssues(show)).toEqual([{ kind: "repeated-word", text }]);
   });

@@ -36,7 +36,7 @@ describe("the Scribbles panel in decide", () => {
     expect(within(panel).getByText("Scribbles: on, and deciding.")).toBeInTheDocument();
     expect(
       within(panel).getByText(
-        /He approves and sends back the easy ones\. Worries and the rest wait for you below\. If the big helper says a worry is OK, Scribbles may decide it, and it shows in "Have a look\." A trick to fool him may just be sent back\./,
+        /He approves and sends back the easy ones\. After two tries he sends a writing miss back with more help, and it shows in "Have a look\." A spelling miss waits for you then\. Worries and the rest wait for you below\. If the big helper says a worry is OK, Scribbles may decide it, and it shows there too\. A trick to fool him may just be sent back\./,
       ),
     ).toBeInTheDocument();
     expect(within(panel).getByText("If you pause him, he stops approving and sending back. He still reads and suggests.")).toBeInTheDocument();
