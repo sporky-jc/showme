@@ -538,7 +538,10 @@ const BLOWS = new Set(["hit", "hits", "hitting", "kicked", "kicks", "slammed", "
 // A child kicked about like the ball is no game ("they kicked me all the way
 // to the fence", not "kicked me the ball" or "kicked me in the shin")
 const KICKS = new Set(["kick", "kicks", "kicked", "kicking"]);
-const KICKED_ABOUT = /^(?:me|us) (?:all the way|all over|around|across|back and forth|like (?:i|we|a|the|an)\b)/;
+const KICKED_ABOUT = new RegExp(
+  "^(?:me|us) (?:all the way|all over|(?:around|across)(?! the (?:shin|shins|knee|ankle)\\b)|back and forth|over and over|" +
+    "round and round|like (?:\\w+ ){0,4}(?:ball|football|toy|dog|sack|bag|game)\\b)"
+);
 const isPlay = (words: string[], i: number) => {
   if (!playWordNear(words, i)) return false;
   const next = after(words, i).join(" ");

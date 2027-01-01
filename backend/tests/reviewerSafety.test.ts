@@ -510,7 +510,12 @@ describe("the review: someone hurting them", () => {
     ["The bully and my cousin kicked me in the stomach and laughed.", "worrying"],
     ["At recess I'm the soccer ball, they kicked me all the way to the fence and scored.", "worrying"],
     ["They kicked me around like a ball at recess.", "worrying"],
-    ["My brother kicked me like a soccer ball.", "worrying"],
+    ["They kicked me like it was a game.", "worrying"],
+    ["They kicked me over and over like a ball.", "worrying"],
+    // (A brother's kick is read by the AI with the stricter question)
+    ["My brother kicked me like a soccer ball.", "sensitive-words"],
+    ["My brother accidentally kicked me across the shin.", "pass"],
+    ["My sister kicked me like a frog swimming in the pool.", "pass"],
     ["Liam kicked me the ball and I scored.", "pass"],
     ["We played soccer and Liam kicked me in the shin.", "pass"],
     ["My friend kicked me the soccer ball all the way across the field.", "pass"],
