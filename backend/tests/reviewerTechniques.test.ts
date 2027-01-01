@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { firstSound } from "../reviewer/firstSounds.js";
-import { alliterationIn, hasAlliteration, hasSimile, hasSoundWord, techniqueFound } from "../reviewer/techniques.js";
+import { alliterationIn, hasAlliteration, hasSimile, hasSoundWord, hugeNumber, hugeNumberFact, techniqueFound } from "../reviewer/techniques.js";
 import tellList from "../public/tellList.js";
 import { factsOfRows } from "../reviewer/eval/decideScore.js";
 import { misspelledWords } from "../reviewer/spelling.js";
@@ -271,6 +271,46 @@ describe("alliteration by sound (tasks/alliteration-code-plan.md)", () => {
     ["words that only look like forms of one", "Peter's pet pig snored."],
     ["... and again", "The corner had corn and cake."],
   ])("can't tell: %s", (_, show) => expect(alliterationIn(show)).toBeUndefined());
+});
+
+describe("hugeNumber (tasks/huge-number-plan.md)", () => {
+  it.each([
+    "My little brother asks a million questions before breakfast.",
+    "We lost by a zillion goals.",
+    "I told him a million times to close the door.",
+    "The line was a billion miles long.",
+    "By halftime the Hawks had scored about a billion goals.",
+  ])("is one: %s", (show) => expect(hugeNumber(show)).toBe(true));
+
+  it.each([
+    "More than a million people live in our city.",
+    "A million stars came out over the lake.",
+    "Dinosaurs lived a million years ago.",
+    "The sun is a million times bigger than my house.",
+    "The prize was a million dollars.",
+    "He asked forty questions before breakfast.",
+    "My brother didn't ask a million questions today.",
+    "Nobody asked a million questions.",
+    "We left without him, and he never asked a million questions.",
+    "My little brother asked me if a zillion is a real number.",
+    "My little brother asked what a zillion is.",
+    "My brother asked how many zeros a zillion has.",
+    "The magic trick video has been watched a million times.",
+    "The quiz app has over a million questions in it.",
+    "Your heart beats about three billion times in your life.",
+    "People ask a billion questions every day.",
+    "We lost by two million points in the pinball contest.",
+    "Siri gets asked a billion questions every day.",
+    "We almost lost by a million points.",
+    "He wanted to ask a million questions, but he only asked two.",
+    "If I had a zillion dollars, I would buy a wig.",
+    "A light-year is about six trillion miles long.",
+  ])("could be true, so a model judges: %s", (show) => expect(hugeNumber(show)).toBe(false));
+
+  it("only counts on a Tell that asks for hyperbole", () => {
+    expect(hugeNumberFact("hyperbole", "He asks a million questions.")).toEqual({ hugeNumber: true });
+    expect(hugeNumberFact("metaphor", "He asks a million questions.")).toEqual({});
+  });
 });
 
 describe("techniqueFound", () => {

@@ -1194,6 +1194,54 @@ describe("hyperbole: the first model's own question alone (tasks/hyperbole-judge
   });
 });
 
+describe("a number nobody could count to is hyperbole (tasks/huge-number-plan.md)", () => {
+  const NOT_THERE = saying({ technique: "no" });
+  const HUGE = { technique: "hyperbole", techniqueFound: false, skill: "no" } as const;
+  const both = (more: Partial<Facts>) => [allIn({ ...HUGE, ...more }), allIn({ ...HUGE, ...more, hugeNumber: true })].map((facts) => decide(facts));
+
+  it("only the send-back for no hyperbole changes", () => {
+    expect(both({})).toEqual([{ step: "send-back", tip: "hyperbole", check: "technique" }, { step: "approve", tip: "great" }]);
+    // The rest of the writing is still judged
+    expect(both({ writingTip: "spelling" })[1]).toEqual({ step: "send-back", tip: "spelling" });
+    expect(both({ rules: hold("sensitive-words") }).map((step) => step.step)).toEqual(["send-back", "send-back"]);
+    expect(decide(allIn({ ...HUGE, technique: "metaphor", hugeNumber: true, checklist: NOT_THERE }))).toMatchObject({ step: "send-back", check: "technique" });
+  });
+
+  it("no worry, note, kindness step or wait moves, whatever the answers", () => {
+    const pick = <T,>(...of: T[]): T => of[Math.floor(Math.random() * of.length)];
+    const yesNo = () => pick("yes", "no", "no", undefined) as "yes" | "no" | undefined;
+    const list = () => pick(undefined, GOOD, GOOD, NOT_THERE, saying({ suitable: "unkind" }), saying({ shows: "no" }), saying({ grammar: "no" }), saying({ onTopic: "no" }));
+    let changed = 0;
+    for (let i = 0; i < 40_000; i++) {
+      const [before, after] = both({
+        rules: pick(PASS, PASS, PASS, hold("put-down-report"), hold("personal-details"), hold("sensitive-words")),
+        skill: yesNo(),
+        safety: pick("safe", "safe", "unsafe", undefined),
+        welfare: { first: yesNo(), second: yesNo() },
+        someoneHurt: pick(undefined, { first: yesNo(), second: yesNo() }),
+        checklist: list(),
+        second: list(),
+        hosted: pick(undefined, hosted("yes"), hosted("no")),
+        decidable: pick(true, false),
+        hostedFailed: pick(true, false),
+        writingTip: pick(null, null, "spelling"),
+        namesAPerson: pick(true, false),
+        teasing: pick(undefined, { first: yesNo(), second: yesNo() }),
+        realRisk: pick<Facts["realRisk"]>(undefined, REAL, { first: "not-real", second: "not-real" }),
+        sentBackFor: pick({}, { technique: RECHECK_AFTER }, { grammar: RECHECK_AFTER }),
+        hurtWaitedMs: pick(0, WORRY_WAIT_MS),
+        writingWaitedMs: pick(0, WRITING_WAIT_MS),
+      });
+      if (JSON.stringify(before) === JSON.stringify(after)) continue;
+      changed++;
+      expect(before).toEqual({ step: "send-back", tip: "hyperbole", check: "technique" });
+      expect(["approve", "send-back"]).toContain(after.step);
+      expect(after).not.toHaveProperty("teacher");
+    }
+    expect(changed).toBeGreaterThan(0);
+  });
+});
+
 // Nothing tried passed on the new sentences (tasks/skill-judge-plan.md)
 describe("allusion, as it was", () => {
   it.each(["allusion"] as const)("%s: goes by the first model's checklist alone, and no question of its own", (technique) => {

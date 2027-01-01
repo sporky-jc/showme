@@ -79,6 +79,14 @@ describe("a line record as a card's suggestion", () => {
     expect(seconds("simile")).toEqual([["found-problems", true]]);
   });
 
+  it("doesn't show \"none found\" for hyperbole once a huge number counted (tasks/huge-number-plan.md)", () => {
+    const answers = [...LOCAL, answer("first", "hyperbole", "gemma4:e4b@dc35e8d9c606", "no")];
+    const said = (step: Record<string, string>) => lineSuggestion(decided(step, answers), PASS).trail.filter((s) => s.question === "hyperbole").map((s) => [s.said, s.why]);
+    expect(said({ step: "approve", tip: "great" })).toEqual([]);
+    expect(said({ step: "send-back", tip: "spelling" })).toEqual([]);
+    expect(said({ step: "send-back", tip: "hyperbole", check: "technique" })).toEqual([["no-skill", true]]);
+  });
+
   it("shows \"is someone else hurt?\" as a worry, and why it's here", () => {
     const hurt = (value: string) => [...LOCAL, answer("first", "someoneHurt", "gemma4:e4b@dc35e8d9c606", value)];
     const said = (step: Record<string, string | boolean>, answers: LineRecord["answers"]) =>

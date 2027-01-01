@@ -8,7 +8,7 @@
 import tellList from "../../public/tellList.js";
 import type { ChecklistAnswer } from "../contract.js";
 import { pickFact } from "../picks.js";
-import { alliterationFact, onlyThanFact, techniqueFound } from "../techniques.js";
+import { alliterationFact, hugeNumberFact, onlyThanFact, techniqueFound } from "../techniques.js";
 import { decide, VOTERS, type Facts, type Step, type Voter } from "../decide.js";
 import { writingTipFor } from "../reviewer.js";
 import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "../rules.js";
@@ -96,7 +96,7 @@ export const factsOfRows = (set: DecideRow[], files: AnswerFile[]): Facts[] => {
       nameDetails: hasNameDetails(row.show),
       usesTellWords: usesTellWords(row.tell, row.show),
       onlyAboutSomeoneNamed: onlyAboutSomeoneNamed(row.show),
-      ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show, rules.outcome === "hold") === true, ...alliterationFact(technique, row.show), ...onlyThanFact(technique, row.show) } : {}),
+      ...(technique ? { technique, techniqueFound: techniqueFound(technique, row.show, rules.outcome === "hold") === true, ...alliterationFact(technique, row.show), ...onlyThanFact(technique, row.show), ...hugeNumberFact(technique, row.show) } : {}),
     ...pickFact(row.tell, row.show),
     };
     const safety = byReader.get("safety")?.get(index);

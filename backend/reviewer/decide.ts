@@ -137,6 +137,9 @@ export interface Facts {
   // On a Tell that asks for a simile: "than" is the only comparing word
   // (techniques.ts, onlyThan). Left out otherwise, and on every other Tell.
   onlyThan?: true;
+  // The Tell asks for hyperbole, and the Show has a number nobody could count
+  // to (techniques.ts, hugeNumber). Left out otherwise
+  hugeNumber?: true;
   // A teacher took Scribbles' decision on these words back: they're the
   // teacher's now
   undone?: boolean;
@@ -201,10 +204,6 @@ export interface Facts {
   // today's questions lead to, and how long ago it was first asked
   hurtTries?: Partial<Record<Voter, number>>;
   hurtWaitedMs?: number;
-  // The one word our dictionary lacks that the second model may be asked about
-  // (realWord.ts), its answer, and how long ago it was first asked. Left out
-  // when there's none, and by the scores: then it's never asked.
-  word?: { answer?: "mistake" | "name" | "right"; waitedMs?: number };
   // A teacher's note has waited long enough: the first model's checklist
   // decides the skill, not its judge (JUDGED_BY). Only decide() sets it
   noSkillJudge?: boolean;
@@ -253,8 +252,6 @@ export type Step =
   // Both voters' "is someone else hurt?" answers, before anything that isn't
   // urgent goes on
   | { step: "ask-someone-hurt" }
-  // The second model's "is it a real word?" answer, before a send-back for spelling
-  | { step: "ask-word" }
   // The first model's "sound word?" answer
   | { step: "ask-sound-word" }
   // The first model's own question about the skill the Tell asks for (JUDGED_BY)
@@ -522,19 +519,18 @@ const decideAll = (given: Facts): Step => {
   return today;
 };
 
-// Then, only when a sentence the rules passed is about to go back for its
-// spelling alone, with nothing for a teacher: is the word a right one our
-// dictionary lacks? "right" decides again with nothing misspelled. Any other
-// answer, or none in an hour, and it goes back as it would have: so nothing
-// about a worry, a note or a kindness step ever waits for this, or changes
-// (the owner's idea, Jan 1: tasks/real-word-plan.md).
+// Then, only when a sentence the rules passed is about to go back for having
+// no hyperbole, with nothing for a teacher: a number nobody could count to ("a
+// million questions") is one, whatever the helper said
+// (tasks/huge-number-plan.md). Every question about a worry, kindness and
+// sharing has been answered by then, so none of them is skipped.
 export const decide = (given: Facts): Step => {
   const today = decideAll(given);
-  const spellingOnly = today.step === "send-back" && today.tip === "spelling" && !today.check && !today.teacher && given.rules.outcome === "pass";
-  if (!given.word || !spellingOnly) return today;
-  const { answer, waitedMs = 0 } = given.word;
-  if (answer === "right") return decideAll({ ...given, writingTip: null });
-  return answer === undefined && waitedMs < WORRY_WAIT_MS ? { step: "ask-word" } : today;
+  const onlyHyperbole = today.step === "send-back" && today.check === "technique" && !today.teacher && given.rules.outcome === "pass";
+  if (!given.hugeNumber || given.technique !== "hyperbole" || !onlyHyperbole) return today;
+  const counted = decideAll({ ...given, techniqueFound: true });
+  // A writing tie would wait, or end with a teacher: then it goes back as today
+  return counted.step === "approve" || counted.step === "send-back" ? counted : today;
 };
 
 // Whether a step settled without Scribbles deciding is a writing tie that

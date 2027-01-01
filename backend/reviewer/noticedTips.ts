@@ -6,7 +6,6 @@
 //
 // Only for a tip Scribbles chose himself (controllers/routes.ts): a teacher
 // who picked "Check your spelling" may mean another word.
-import { wordToAsk } from "./realWord.js";
 import type { Technique } from "../contract/api.js";
 import tellList from "../public/tellList.js";
 import { mechanicsIssues, type MechanicsIssue } from "./mechanics.js";
@@ -85,7 +84,7 @@ const HARM = [
 const plain = (word: string) => word.toLowerCase().replace(/’/g, "'").replace(/([^'])\1+/g, "$1");
 const NOT_SAID_BACK = [...new Set([...HARM, ...UNSAFE_WORDS, ...SENSITIVE_WORDS, ...UNKIND_WORDS, ...UNKIND_ANYWHERE].map(plain))].filter((word) => word.length > 2);
 // Letters to add, drop, change or swap to get from one word to the other
-export const lettersApart = (a: string, b: string) => {
+const lettersApart = (a: string, b: string) => {
   const rows = [[...Array(b.length + 1).keys()]];
   for (let i = 1; i <= a.length; i++) {
     rows.push([i]);
@@ -107,16 +106,13 @@ const NEEDS_CAPITAL =
 export const onlyLacksCapital = (word: string) => NEEDS_CAPITAL.test(word) || /^i['’](?:m|ve|ll|d)$/.test(word);
 const ALL_CAPITALS = new Set(["tv", "usa", "ufo", "dvd"]);
 
-// Is this word near a harmful, unsafe or unkind one?
-export const nearHarm = (word: string) => near(plain(word), NOT_SAID_BACK);
-
 // May this misspelled word be said back? (Not right after a first name, or
 // if it's a name itself: "wong", which is near "wrong")
 const maySayBack = (show: string, word: string) =>
   NEEDS_CAPITAL.test(word) ||
   ALL_CAPITALS.has(word) ||
   (word.length <= 15 &&
-    !nearHarm(word) &&
+    !near(plain(word), NOT_SAID_BACK) &&
     near(plain(word), EVERYDAY_PLAIN) &&
     !isNameWithCapitalOnly(word) &&
     !new RegExp(`(?<!\\p{L})(?:${FIRST_NAMES.join("|")})(?:['’]s)?\\s+${word}(?!\\p{L})`, "iu").test(show));
@@ -130,10 +126,7 @@ const lookAt = ({ kind, text }: MechanicsIssue) => {
 
 const slipTip = (show: string, tip: TipId): string | undefined => {
   // ("i'm" is about the capital, below)
-  // (Only "spelling" and "checkWriting" are about spelling: with any other, the
-  // one word a helper may be asked about was found right, realWord.ts)
-  const right = tip === "spelling" || tip === "checkWriting" ? undefined : wordToAsk(show);
-  const all = misspelledWords(show).filter((word) => !/^i['’]/.test(word) && word !== right);
+  const all = misspelledWords(show).filter((word) => !/^i['’]/.test(word));
   // The letters of "5th" aren't a word
   const slips = all.filter((word) => !new RegExp(`\\d${word}(?!\\p{L})`, "u").test(show));
   // (A piece of a word with a hyphen says little on its own: "f-ing")

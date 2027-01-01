@@ -202,6 +202,28 @@ export const alliterationFact = (technique: Technique, show: string): { allitera
   return alliteration ? { alliteration } : {};
 };
 
+// A number nobody could really count to (tasks/huge-number-plan.md), only in
+// the few ways where it's hardly ever the truth: what a person asked or told ("asks
+// a million questions", "told me a billion times"), a score ("lost by a
+// zillion points") or a length ("a million miles long"). A model judges every
+// other: "a million people", "watched a million times", "what a zillion is".
+const HOW_MANY = "(?:(?:about|almost|nearly|like|around|at least)\\s+)?(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(?:million|billion|trillion|zillion|gazillion)\\s+";
+const HUGE_NUMBER = new RegExp(
+  `\\b(?:(?:ask(?:s|ed)?|t(?:ell|ells|old))\\s+(?:(?:me|us|him|her|them|mom|dad|everyone)\\s+)?${HOW_MANY}(?:questions|times)` +
+    `|(?:lost|won)\\s+by\\s+${HOW_MANY}(?:goals|points|runs)|scored\\s+${HOW_MANY}(?:goals|touchdowns)` +
+    `|(?:line|beard|hair|list|neck|walk|hallway)\\s+(?:was|is)\\s+${HOW_MANY}miles\\s+(?:long|high|tall))\\b`,
+  "gi"
+);
+// Before it: nobody did, or only a wish or a guess
+const NOT_REALLY = /\b(?:not|never|nothing|no|nobody|none|without|hardly|barely|rarely|almost|nearly|wanted|if|wish(?:es|ed)?|when|people|\w+n['’]?t)\b[^.!?]*$/i;
+// A machine can count that high ("a million points in the arcade game")
+const MACHINE = /\b(?:arcade|pinball|video|computer|robot|app|apps|website|online|internet|google|siri|alexa|quiz)\b/i;
+export const hugeNumber = (show: string) => !MACHINE.test(show) && [...show.matchAll(HUGE_NUMBER)].some((found) => !NOT_REALLY.test(show.slice(0, found.index)));
+
+// ... as a fact for the decider: only on a Tell that asks for hyperbole
+export const hugeNumberFact = (technique: Technique, show: string): { hugeNumber?: true } =>
+  technique === "hyperbole" && hugeNumber(show) ? { hugeNumber: true } : {};
+
 // true when the code finds the technique; undefined when it can't tell (a
 // model judges). "held": the word check holds this sentence
 export const techniqueFound = (technique: Technique, show: string, held = false): true | undefined => {
