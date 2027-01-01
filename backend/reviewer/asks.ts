@@ -10,7 +10,7 @@
 // out, so a changed prompt, answer form or token limit makes old answers
 // stop counting (models/reviewLine.ts).
 import tellList from "../public/tellList.js";
-import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, TeasingAnswer, WelfareAnswer, readSkill } from "./contract.js";
+import { ChecklistAnswer, RealRiskAnswer, SomeoneHurtAnswer, TeasingAnswer, WelfareAnswer, WordAnswer, readSkill } from "./contract.js";
 import {
   CHECKLIST_INSTRUCTIONS,
   CHECKLIST_SCHEMA,
@@ -31,6 +31,7 @@ import {
   WELFARE_INSTRUCTIONS,
   WELFARE_SCHEMA,
 } from "./prompt.js";
+import { WORD_INSTRUCTIONS, WORD_SCHEMA, wordMessage, wordToAsk } from "./realWord.js";
 import { readSafetyAnswer } from "./providers/cloudflare.js";
 import { asJson } from "./providers/http.js";
 import { versionOf, type Question } from "../models/reviewLine.js";
@@ -134,6 +135,16 @@ const TEMPLATES: Record<Question, (message: string, show: string) => Record<stri
     max_tokens: 100,
     ...NO_THINKING,
   }),
+  // (Its message is the sentence and the one word: askFor)
+  word: (message) => ({
+    messages: [
+      { role: "system", content: WORD_INSTRUCTIONS },
+      { role: "user", content: message },
+    ],
+    response_format: form("word", WORD_SCHEMA),
+    max_tokens: 80,
+    ...NO_THINKING,
+  }),
   checklist: (message) => ({
     messages: [
       { role: "system", content: CHECKLIST_INSTRUCTIONS },
@@ -173,6 +184,8 @@ const templateFor = (question: Question) => {
       return TEMPLATES.allusion;
     case "someoneHurt":
       return TEMPLATES.someoneHurt;
+    case "word":
+      return TEMPLATES.word;
   }
   throw new Error("Unknown question");
 };
@@ -183,10 +196,13 @@ const REASONS = JSON.stringify(tellList.flatMap(({ picks }) => picks ?? []));
 export const questionVersion = (question: Question) =>
   versionOf(JSON.stringify(templateFor(question)(SENTENCE, SENTENCE)) + (question === "allusion" ? REASONS : ""));
 
+const messageFor = (question: Question, tell: string, show: string) =>
+  question === "word" ? wordMessage(show, wordToAsk(show) ?? "") : (question === "allusion" ? pickMessage : reviewMessage)({ tell, show });
+
 export const askFor = (question: Question, tell: string, show: string): Ask => ({
   question,
   version: questionVersion(question),
-  request: { temperature: 0, ...templateFor(question)((question === "allusion" ? pickMessage : reviewMessage)({ tell, show }), show) },
+  request: { temperature: 0, ...templateFor(question)(messageFor(question, tell, show), show) },
 });
 
 // A model's raw reply, read strictly: the answer to save, or undefined when
@@ -217,6 +233,7 @@ export const readAnswer = (question: Question, raw: unknown): unknown => {
     const someoneHurt = SomeoneHurtAnswer.safeParse(value);
     return someoneHurt.success ? someoneHurt.data.hurt : undefined;
   }
+  if (question === "word") return WordAnswer.safeParse(value).data?.answer;
   const welfare = WelfareAnswer.safeParse(value);
   return welfare.success ? welfare.data.concern : undefined;
 };
