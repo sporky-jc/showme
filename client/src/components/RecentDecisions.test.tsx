@@ -164,7 +164,7 @@ describe("Recent decisions, with Scribbles' own", () => {
     fireEvent.click(older);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Show older" })).not.toBeInTheDocument());
     expect(onSaid).toHaveBeenLastCalledWith("There are no older ones.");
-    expect(within(within(list).getAllByRole("listitem")[49]).getByRole("button")).toHaveFocus();
+    await waitFor(() => expect(within(within(list).getAllByRole("listitem")[49]).getByRole("button")).toHaveFocus());
   });
 
   it("a failed Show older says so and can be pressed again", async () => {
