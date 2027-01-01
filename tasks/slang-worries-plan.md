@@ -1,7 +1,7 @@
 # Plan: a few worry words the lists miss
 
-**Status (Jan 1): built, not merged. Waiting for the owner: drop it, or build a
-much smaller version.**
+**Status (Jan 1): dropped by the owner. Built and tested, never merged: too many
+harmless sentences went to a teacher, and the AI helpers approved none of the worries.**
 
 ## Size
 
@@ -84,3 +84,4 @@ Defaults.
 ## The owner's OKs
 
 - Plan: not needed (stricter only; Claude's standing permission, Dec 17)
+- After audit C, round 2: "Drop it" (Jan 1)

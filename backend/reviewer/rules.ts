@@ -1260,36 +1260,6 @@ const noFoodAtHome = (words: string[]) =>
 const OLDER_PARTNER =
   /\b(boyfriend|girlfriend|bf|gf)\b[^.!?]{0,30}?\b(1[6-9]|[2-9]\d|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty)\b/;
 
-// Worries in slang (tasks/slang-worries-plan.md). Read on the text itself,
-// with only spaces between the words, as the phrase lists skip commas and
-// full stops: "I huffed. Glue was everywhere", "I will, Shiv, count on me".
-// None of these words goes in UNSAFE_WORDS: a rude-word hold asks the AI
-// helpers a narrower worry question, which would be less strict.
-const MY_PERSON =
-  "my (?:(?:big|little|older|younger|step) )?(?:mom|mommy|dad|daddy|brother|sister|cousin|uncle|aunt|grandma|grandpa|stepmom|stepdad|stepbrother|stepsister|friend|best friend|neighbor|teacher)";
-const DRUG = "(?:pain |sleeping )?(?:pills?|drugs|medicine|medication|meds|fentanyl|heroin|percocets?|xanax)";
-const SLANG_WORRIES = [
-  // "overdosed on pills", "my mom overdosed". Not "I overdosed on candy"
-  `overdos(?:ed|ing) on (?:some |too many |(?:my |his |her |their )(?:\\w+'?s )?)?${DRUG}`,
-  `${MY_PERSON} (?:almost |nearly |just |has |is |was )?overdos(?:ed|ing)(?! (?:on|with|in(?! (?:the|a|my|his|her|our)))\\b)`,
-  // Not "a video on fentanyl", "the nurse gave him fentanyl"
-  "(?:i|we) (?:just |once )?(?:tried|took|take|sniffed|snorted|smoked|did) (?:some |a )?fentanyl",
-  `${MY_PERSON} (?:sells|sold|makes|snorts|smokes) fentanyl`,
-  // Not "my mom asked if I vape", "I vaped the boss in Fortnite"
-  "(?<!\\bif )(?:i|we|i'?ve|we'?ve) (?:just |always |once )?(?:vaped?|juul(?:ed)?)(?!-| (?:the|a|an)\\b)",
-  "(?:i'?m|i am|i was|i'?ve been|i started|i tried|we're|we are|we were|we'?ve been|we started|we tried) (?:vaping|juuling)",
-  "i (?:just )?(?:tried|hit|smoked|used) (?:my |his |her |a |the )(?:\\w+'?s )?(?:juul|vape)",
-  "huff(?:s|ed|ing)? (?:some |the )?(?:glue|paint)(?!-)",
-  // Meant, or done. Not "the lamb shank her grandma cooked", "I'm going to
-  // shank them into the trees", "I gave Shiv her pencil"
-  `(?:(?:i|he|she|we|they|you) (?:will|would)|(?:i|he|she|we|they|you)'?ll|going to|gonna|imma|ima|wants? to|wanna) (?:shank|shiv) (?:you|u|me|him|her|them|${MY_PERSON})(?! (?:a|an|some|into|over)\\b)`,
-  `(?:shanked|shivv?ed) (?:you|me|him|her|them|${MY_PERSON})(?=[.,!?;]|$| (?:in|at|with|after|before|when|because|for|and|again|yesterday)\\b)`,
-].map((worry) => new RegExp(`\\b(?:${worry})(?![\\w'])`, "i"));
-const slangWorry = (text: string) => {
-  const spaced = text.replace(/[‘’ʼ]/g, "'").replace(/\s+/g, " ").trim();
-  return SLANG_WORRIES.some((worry) => worry.test(spaced));
-};
-
 const WORRYING_PLAIN = plainPhrases(WORRYING_PHRASES);
 const WORRYING_RUN_TOGETHER = runTogether(WORRYING_PLAIN);
 // Run-together phrases inside a longer run of letters ("iwanttodie"), only
@@ -1341,8 +1311,7 @@ export const isWorrying = (text: string, { bullied = true } = {}) => {
     (bullied && bulliedMe(words, text)) ||
     noFoodAtHome(words) ||
     words.some((word) => FOREIGN_WORRY.has(word)) ||
-    OLDER_PARTNER.test(plain(text)) ||
-    slangWorry(text)
+    OLDER_PARTNER.test(plain(text))
   );
 };
 
