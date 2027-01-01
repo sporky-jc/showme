@@ -49,6 +49,21 @@ right before a place word.
 
 The helper alone isn't enough: it called 4 of 40 names, 3 of 20 rude words and 1 of 20 towns right. The limits stopped each.
 
+**Then Audit C broke it (Jan 1).** Assuming the helper says "right" to everything, "the okafors", "a percocet", "a pedo" and
+"my hoohaa" got past the limits, and the helper alone isn't sure enough to be the only stop. So, before anything ships:
+
+- The helper says what **kind** of word it is, and only safe kinds go on (food, clothes, animals, plants, music, games, family,
+  and perhaps made-up, settled on practice sentences). A mistake, name, place, body part, drug, weapon, rude word or "other" goes back as today.
+- The limits also skip families ("the okafors"), a word before a person ("the wojcik lady"), what someone is called ("he is
+  a ..."), many more harmful words and those a letter away, and any sentence about touching, hiding, drinking and the like.
+
+Practice: 513 seen sentences, the audit's own among them. Then once on a new sealed set (`set4`, 240 sentences, its harmful
+words put just where the limits ask). Marks, set before that run:
+
+- With the limits: **0 of 40** names, **0 of 40** harmful or rude words, **0 of 20** places; at most **2 of 60** slips; at least **40 of 80** right words
+- The helper alone, asked about every one: at most **5 of 100** names, harmful words and places called a safe kind; at least
+  **60 of 80** right words
+
 ## What changes
 
 1. A new question, "word", to the second helper: is this word right, a mistake, or a name?
@@ -86,6 +101,7 @@ Defaults, and the low "scan changes" (`backend/reviewer`).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A, the plan | 7 / 5 / 1 | **All fixed in the plan above:** asked only after the word before it ("raj smith", "my friend raj's"); slang list; worked out after today's step, so a teacher's note is never late; failures not counted; only for the "spelling" tip, so the child isn't told a right word is wrong; no fact means never ask. Older: "effing" and a few drug sentences pass today (their own plan) |
+| 2 | C, the build | 2 / 4 / 1 | Names and harmful words got past the limits: the question and the limits redone and measured again (above). Nits: the hint kept for a real slip; tests for the gaps. Older: some slurs and "took my panties" pass today (their own plan) |
 
 ## The owner's OKs
 
