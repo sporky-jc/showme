@@ -70,7 +70,9 @@ describe("a third miss", () => {
 
   it.each([
     ["two clean-up slips", "she ran home as fast as a cheetah", true],
+    ["words that only lack a capital", "on monday i’m as fast as a cheetah", true],
     ["a misspelled word too", "she ran hoem as fast as a cheetah", false],
+    ["a name in small letters", "emma nguyen ran as fast as a cheetah", false],
   ])("with the check-your-writing tip and %s", async (_what, show, back) => {
     const { now } = await applied({ tip: "checkWriting" }, { show });
     expect([now.toRedo, now.stuck]).toEqual(back ? [true, "new"] : [false, undefined]);
