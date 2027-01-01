@@ -27,8 +27,10 @@ const PAST_THE_LIMIT: ReadonlySet<TipId> = new Set<TipId>([
 ]);
 // "onTopic" with no check is the rules' own step for a trick (decide.ts,
 // h202): the safety model may have worried about it, with no note saying so
-export const mayGoBackAgain = ({ tip, check, teacher }: { tip?: string | null; check?: string | null; teacher?: string | null }) =>
-  !teacher && PAST_THE_LIMIT.has(tip as TipId) && (tip !== "onTopic" || Boolean(check));
+// "checkWriting" is two clean-up slips at once: a teacher's only when one is
+// a misspelled word, and when nobody says whether one is
+export const mayGoBackAgain = ({ tip, check, teacher }: { tip?: string | null; check?: string | null; teacher?: string | null }, misspelled = true) =>
+  !teacher && (PAST_THE_LIMIT.has(tip as TipId) || (tip === "checkWriting" && !misspelled)) && (tip !== "onTopic" || Boolean(check));
 
 // A "redo" for a sentence already sent back MAX_SEND_BACKS times becomes
 // "unsure", for a person, whoever suggested it (the rules, the AI or the

@@ -282,6 +282,9 @@ describe("everyday words and noises", () => {
     "tuch untill upstares upstayrs vegatable wer wether whach wheep whent whisle wich wierd windoe wisper woud wrawng wsa wus yeh"
     ).split(" ");
     expect(slips.filter((slip) => misspelledWords(`My ${slip} was there.`).length === 0)).toEqual([]);
+    // With a capital, first in the sentence, where a first name is let through
+    const capital = (slip: string) => slip[0].toUpperCase() + slip.slice(1);
+    expect(slips.filter((slip) => misspelledWords(`${capital(slip)} was there.`).length === 0)).toEqual([]);
   });
 
   it("keeps the new noises away from the sound-word check, which asks no helper", () => {

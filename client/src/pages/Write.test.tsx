@@ -1204,8 +1204,8 @@ describe("Write", () => {
           expect(screen.queryByText("See one done")).not.toBeInTheDocument();
         });
 
-        it("says to look together for a capital or a mark, which can't be heard", async () => {
-          renderWrite({ route: "/Write/s1", mine: stuck({ tip: { id: "capitals", text: "Start with a capital letter." } as unknown as NonNullable<OwnSentence["tip"]> }) });
+        it.each(["capitals", "checkWriting"])("says to look together for what can't be heard (%s)", async (id) => {
+          renderWrite({ route: "/Write/s1", mine: stuck({ tip: { id, text: "Start with a capital letter." } as unknown as NonNullable<OwnSentence["tip"]> }) });
           await box();
           expect(document.getElementById("show-more")).toHaveTextContent("Stuck? That’s OK.Ask someone to look at it with you.");
         });

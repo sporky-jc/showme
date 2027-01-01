@@ -29,6 +29,8 @@ import { mayAutoDecide } from "../models/decisionGuards.js";
 import { saveDecision } from "../models/sentenceWrites.js";
 import { TEST_SENTENCES } from "../config/testAccounts.js";
 import { LINE_TEST_STUDENT } from "../config/lineTestStudents.js";
+import { misspelledWords } from "./spelling.js";
+import { onlyLacksCapital } from "./noticedTips.js";
 import { MAX_SEND_BACKS, mayGoBackAgain } from "./sendBacks.js";
 import { reviewerMode } from "./settings.js";
 import { TIP_IDS, type TipId } from "./tips.js";
@@ -213,7 +215,7 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
       // Sent back twice already: a miss about the writing goes back once more,
       // with bigger help (stuck, models/sentences.ts); the rest is a teacher's
       const stuck = step === "send-back" && (sentence.redoCount ?? 0) >= MAX_SEND_BACKS;
-      if (stuck && !mayGoBackAgain(version.decided)) {
+      if (stuck && !mayGoBackAgain(version.decided, misspelledWords(sentence.show).some((word) => !onlyLacksCapital(word)))) {
         await skip(version, "send-back-limit");
         continue;
       }

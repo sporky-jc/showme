@@ -102,6 +102,8 @@ const EVERYDAY_PLAIN = EVERYDAY.map(plain);
 // Right but for the capital, always
 const NEEDS_CAPITAL =
   /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|april|june|july|august|september|october|november|december|christmas|halloween|thanksgiving|easter|english|spanish|american)(?:['’]s)?$/;
+// Is this misspelled word right once it has its capital ("i'm", "monday")?
+export const onlyLacksCapital = (word: string) => NEEDS_CAPITAL.test(word) || /^i['’](?:m|ve|ll|d)$/.test(word);
 const ALL_CAPITALS = new Set(["tv", "usa", "ufo", "dvd"]);
 
 // May this misspelled word be said back? (Not right after a first name, or
