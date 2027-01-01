@@ -49,12 +49,14 @@ const FULL = new RegExp(`(?<![\\p{L}-])(?:${[...SHORT.keys()].join("|").replace(
 // when the words go in ("... story Garcia"), where the rules don't see it. So
 // with a name from STORY_WORDS in the sentence, each name must be followed by
 // an everyday word written small ("Snow White ran"), or by no word.
-const IN_WORDS = new RegExp(Object.keys(STORY_WORDS).join("|").replace(/ /g, "\\s+"), "i");
 const LAST_NAME_STARTS = new Set(["von", "van", "de", "del", "della", "der", "den", "di", "da", "dos", "du", "la", "le", "el", "al", "bin", "ibn", "ben", "st", "ter", "ten"]);
-const maybeLastName = (show: string) =>
-  IN_WORDS.test(show) &&
-  [...show.matchAll(FULL)].some((name) => {
-    const next = show.slice(name.index + name[0].length).match(/^[\s\p{Cf}]+([\p{L}\p{M}'’-]+)/u)?.[1];
+const inWords = (name: string) => Object.values(STORY_WORDS).includes(shortOf(name));
+// "snow white hills" is no one's name: those four need both capitals
+const isName = (name: string) => !inWords(name) || /^\p{Lu}.*\s\p{Lu}/u.test(name);
+const maybeLastName = (show: string, names: RegExpMatchArray[]) =>
+  names.some((name) => inWords(name[0])) &&
+  names.some((name) => {
+    const next = show.slice(name.index! + name[0].length).match(/^[\s\p{Cf}]+([\p{L}\p{M}'’-]+)/u)?.[1];
     return next !== undefined && (!/^\p{Ll}/u.test(next) || LAST_NAME_STARTS.has(next) || !inDictionaryLowerCase(next.replace(/’/g, "'")));
   });
 
@@ -63,15 +65,16 @@ const maybeLastName = (show: string) =>
 // the names are short, matters more. The rules themselves don't change, and
 // nor does what a teacher is told.
 export const storyNameTip = (tell: string, show: string): string | undefined => {
-  const first = show.match(FULL)?.[0];
-  if (!first || maybeLastName(show)) return undefined;
+  const names = [...show.matchAll(FULL)].filter((name) => isName(name[0]));
+  const first = names[0]?.[0];
+  if (!first || maybeLastName(show, names)) return undefined;
   const now = checkRules(tell, show);
   const onlyDetails = now.outcome === "hold" ? now.reasons.every((reason) => reason === "personal-details") : hasNameDetails(show);
-  const short = show.replace(FULL, shortOf);
+  const short = show.replace(FULL, (name) => (isName(name) ? shortOf(name) : name));
   if (!onlyDetails || checkRules(tell, short).outcome !== "pass" || hasNameDetails(short)) return undefined;
   if (shortOf(first) === HOLIDAY_WORDS) return `Write "${HOLIDAY_WORDS}" instead. Leave out other private things too.`;
   // Not one of the stories this Tell gives: the short name would only come back
   if (pickFact(tell, short).pick === "no") return `"${first}" looks like a full name. ${pickTip(tell, short)} Leave out other private things too.`;
-  const say = Object.values(STORY_WORDS).includes(shortOf(first)) ? `Write "${shortOf(first)}" instead.` : `Just write "${shortOf(first)}".`;
+  const say = inWords(first) ? `Write "${shortOf(first)}" instead.` : `Just write "${shortOf(first)}".`;
   return `"${first}" looks like a full name. ${say} Leave out other private things too.`;
 };

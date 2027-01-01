@@ -111,6 +111,11 @@ describe("storyNameTip: Christmas Eve reads as a full name", () => {
     expect(tipFor("On Christmas Eve she flew off the couch.")).toBe(TIP);
   });
 
+  it("isn't lost to \"snow white\" written small, which is no one's name", () => {
+    for (const show of ["On Christmas Eve I saw snow white hills.", "Snow white hills glowed on Christmas Eve.", "On Christmas Eve I ironed the iron manhole."]) expect(storyNameTip(OTHER, show), show).toBe(TIP);
+    expect(storyNameTip(OTHER, "Like Sherlock Holmes I found snow white prints.")).toContain('Just write "Sherlock".');
+  });
+
   it("is about the first of the two, with a character's name", () => {
     expect(storyNameTip(OTHER, "On Christmas Eve we met Bruce Wayne.")).toBe(TIP);
     expect(storyNameTip(OTHER, "Bruce Wayne came on Christmas Eve.")).toContain('Just write "Batman".');
