@@ -448,7 +448,7 @@ describe("Login, with the classCodes feature on", () => {
       </Routes>,
       {
         route,
-        state: { features: { senseHighlights: false, senseCoach: false, classCodes: true }, signUpCheckKey },
+        state: { features: { senseHighlights: false, senseCoach: false, classCodes: true, secondLook: false }, signUpCheckKey },
         respond: (config) => {
           requests.push(config);
           const own = respond?.(config);

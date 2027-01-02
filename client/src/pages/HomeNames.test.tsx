@@ -28,7 +28,7 @@ const open = ({
     route: "/",
     state: {
       user,
-      features: { senseHighlights: false, senseCoach: false, classCodes },
+      features: { senseHighlights: false, senseCoach: false, classCodes, secondLook: false },
       session: { checked, featuresAnswered: true },
     },
     respond: (config) => {

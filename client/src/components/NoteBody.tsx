@@ -48,6 +48,8 @@ export function NoteBody({ suggestion, firstName }: { suggestion: ScribblesSugge
     ...new Set((suggestion.mechanics ?? []).map((issue) => MECHANIC[issue.kind])),
   ];
 
+  const readByHelpers = suggestion.trail?.some((step) => step.check !== "words" && step.said !== "no-answer");
+
   let title: string;
   let said: string;
   switch (kind) {
@@ -61,12 +63,13 @@ export function NoteBody({ suggestion, firstName }: { suggestion: ScribblesSugge
       }
       title = `${firstName} may need help.`;
       // The kid changed words that worried (a worry mark): the card shows both.
-      // Held by the welfare check, an AI read it; held by the rules, none did
+      // Held by the welfare check, an AI read it; held by the rules, none did,
+      // but for a second look (backend/reviewer/secondLook.ts)
       said = suggestion.reasons.includes("words-changed")
         ? `${firstName} changed this sentence, but what it said before sounds worrying. Please read both and check in with ${firstName}.`
         : checkInFor
         ? `${CHECK_IN[checkInFor]} so I held it just for you. Please read it and check in with ${firstName}.`
-        : `This sounds worrying, so I held it just for you. Please read it and check in with ${firstName}. No AI saw it.`;
+        : `This sounds worrying, so I held it just for you. Please read it and check in with ${firstName}.${readByHelpers ? "" : " No AI saw it."}`;
       break;
     case "held":
       title = "Please read this one.";

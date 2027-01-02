@@ -24,7 +24,7 @@ const PARTS = [
 // `classCodes`: family sign-up, on for staging and off in production
 const renderPrivacy = (lit = false, classCodes = true) => {
   const respond = vi.fn(() => 200 as const);
-  const features = { senseHighlights: lit, senseCoach: false, classCodes };
+  const features = { senseHighlights: lit, senseCoach: false, classCodes, secondLook: false };
   const session = { checked: true, featuresAnswered: true, featuresKnown: true };
   const view = renderWithApp(<Privacy />, { state: { user: {}, features, session }, route: "/privacy", respond });
   return { respond, ...view };
@@ -236,7 +236,7 @@ describe("Privacy before the site knows whether family sign-up is on", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(container).not.toHaveTextContent("Google gives us");
 
-    outcome = { status: 200, data: { senseHighlights: false, senseCoach: false, classCodes: true } };
+    outcome = { status: 200, data: { senseHighlights: false, senseCoach: false, classCodes: true, secondLook: false } };
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "What we keep about your kid" })).toBeInTheDocument());
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toHaveFocus();

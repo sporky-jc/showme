@@ -63,12 +63,25 @@ describe("Have a look", () => {
     expect(items).toHaveLength(2);
     expect(within(items[0]).getByText("In the gallery")).toBeInTheDocument();
     expect(within(items[1]).getByText("Sent back")).toBeInTheDocument();
-    expect(within(items[0]).getByRole("note")).toHaveTextContent("Scribbles: A helper was worried about it.");
+    expect(within(items[0]).getByRole("note")).toHaveTextContent("Scribbles: It looked like a worry at first.");
+    expect(within(items[0]).getByRole("note")).toHaveTextContent("My helpers read it and said it's OK, so I decided it.");
     expect(within(items[0]).getByRole("button", { name: "Seen: Maya R's sentence" })).toHaveAccessibleDescription(
       "Scribbles decided"
     );
     expect(within(items[1]).getByRole("button", { name: "Undo send back: Maya R's sentence" })).toBeInTheDocument();
     expect(onCount).toHaveBeenLastCalledWith(2);
+  });
+
+  it("says how many more worries there are when the list is full", async () => {
+    renderLooks(() => ({ status: 200, data: [row(1), { ...row(2), more: 12 }, { ...row(3, false), stuck: true }] }));
+    await findList();
+    expect(screen.getByText("And 12 more.")).toBeInTheDocument();
+  });
+
+  it("says nothing of more when that's all of them", async () => {
+    renderLooks(() => ({ status: 200, data: [row(1)] }));
+    await findList();
+    expect(screen.queryByText(/more\.$/)).not.toBeInTheDocument();
   });
 
   it("says a stuck one was sent back with more help, and never that a helper was worried", async () => {
@@ -147,13 +160,13 @@ describe("Have a look, after the audits", () => {
     const [item] = within(await findList()).getAllByRole("listitem");
     expect(within(item).getByText("Before Maya changed it, it said:")).toBeInTheDocument();
     expect(within(item).getByText("The first words.")).toBeInTheDocument();
-    expect(within(item).getByRole("note")).toHaveTextContent("Scribbles: A helper was worried about what it said before.");
+    expect(within(item).getByRole("note")).toHaveTextContent("Scribbles: What it said before looked like a worry at first.");
   });
 
   it("says so when a helper also worried about the words shown now", async () => {
     renderLooks(() => ({ status: 200, data: [{ ...row(1), earlierShows: ["The first words."], worriedNow: true }] }));
     const [item] = within(await findList()).getAllByRole("listitem");
-    expect(within(item).getByRole("note")).toHaveTextContent("Scribbles: A helper was worried about it, and about what it said before.");
+    expect(within(item).getByRole("note")).toHaveTextContent("Scribbles: It looked like a worry at first, and so did what it said before.");
   });
 
   it("puts Saving on the button pressed, and after a failed undo the keyboard stays on it", async () => {

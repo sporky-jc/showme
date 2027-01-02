@@ -85,7 +85,7 @@ const renderWrite = ({
         user: student,
         tellsentences: tellList ?? tells(tellCount),
         usersentences: [],
-        features: { senseHighlights: false, senseCoach: coach, classCodes: false },
+        features: { senseHighlights: false, senseCoach: coach, classCodes: false, secondLook: false },
       },
       route,
       respond: (config) => {
@@ -1669,7 +1669,7 @@ describe("Write, for a kid", () => {
             user: otter,
             tellsentences: tells(12),
             usersentences: [],
-            features: { senseHighlights: false, senseCoach: true, classCodes: true },
+            features: { senseHighlights: false, senseCoach: true, classCodes: true, secondLook: false },
           },
           respond: (config) => {
             requests.push(config);

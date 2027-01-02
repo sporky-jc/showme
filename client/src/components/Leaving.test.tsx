@@ -42,7 +42,7 @@ const draw = async (page: "MyPage" | "Today", user: User, answers: Answers = {})
   // Whose page each press said it was from
   const pageOf: unknown[] = [];
   const view = renderWithApp(page === "MyPage" ? <MyPage /> : <Today />, {
-    state: { user, tellsentences: tells, usersentences: [], features: { senseHighlights: false, senseCoach: false, classCodes: false } },
+    state: { user, tellsentences: tells, usersentences: [], features: { senseHighlights: false, senseCoach: false, classCodes: false, secondLook: false } },
     route: page === "MyPage" ? "/MySentences" : "/",
     respond: (config: InternalAxiosRequestConfig) => {
       asked.push(`${config.method} ${config.url}`);

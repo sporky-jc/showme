@@ -23,7 +23,7 @@ describe("features", () => {
     await store.dispatch(getFeatures());
 
     await waitFor(() => expect(screen.getByText("on")).toBeInTheDocument());
-    expect(store.getState().features).toEqual({ senseHighlights: false, senseCoach: true, classCodes: false });
+    expect(store.getState().features).toEqual({ senseHighlights: false, senseCoach: true, classCodes: false, secondLook: false });
   });
 
   it("keeps everything off when the backend can't be asked", async () => {
@@ -50,7 +50,7 @@ describe("features", () => {
       const { store } = renderWithApp(<Shows name="senseHighlights" />, { respond: () => "offline" });
       await store.dispatch(getFeatures());
 
-      expect(store.getState().features).toEqual({ senseHighlights: true, senseCoach: false, classCodes: false });
+      expect(store.getState().features).toEqual({ senseHighlights: true, senseCoach: false, classCodes: false, secondLook: false });
       expect(store.getState().session.featuresAnswered).toBe(true);
       expect(window.earlyRequests?.["/features"]).toBeUndefined();
     });
@@ -89,13 +89,15 @@ describe("features", () => {
       senseHighlights: true,
       senseCoach: false,
       classCodes: false,
+      secondLook: false,
     });
     // The sign-up check's key rides in the same answer: the flags read as before
-    const withKey = { senseHighlights: true, senseCoach: false, classCodes: true, signUpCheckKey: "1x00000000000000000000AA" };
+    const withKey = { senseHighlights: true, senseCoach: false, classCodes: true, secondLook: false, signUpCheckKey: "1x00000000000000000000AA" };
     expect(reducer(undefined, { type: "FETCH_FEATURES", payload: withKey })).toEqual({
       senseHighlights: true,
       senseCoach: false,
       classCodes: true,
+      secondLook: false,
     });
     // An old backend's page for a missing address isn't flags at all
     expect(reducer(undefined, { type: "FETCH_FEATURES", payload: "<html>" as never })).toEqual(NO_FEATURES);

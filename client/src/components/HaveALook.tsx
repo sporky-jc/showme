@@ -106,6 +106,9 @@ function HaveALook({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh]);
 
+  // A full list: how many more worries wait behind it
+  const more = Array.isArray(looks) ? (looks.find((row) => row.more)?.more ?? 0) : 0;
+
   const left = (count: number) => (count === 0 ? " All looked at." : ` ${count} left to look at.`);
 
   // The list again after a change that didn't happen, so the out-of-date
@@ -238,15 +241,15 @@ function HaveALook({
                     {sentence.stuck
                       ? `${sentence.author.firstName} may be stuck on this one.`
                       : earlier.length === 0
-                        ? "A helper was worried about it."
+                        ? "It looked like a worry at first."
                         : sentence.worriedNow
-                          ? "A helper was worried about it, and about what it said before."
-                          : "A helper was worried about what it said before."}
+                          ? "It looked like a worry at first, and so did what it said before."
+                          : "What it said before looked like a worry at first."}
                   </p>
                   <p className="paper-scribbles-note__said">
                     {sentence.stuck
                       ? "I sent it back with more help. Nothing is waiting for you, but read it when you can. If it worries you, press Undo send back."
-                      : "The big helper read it and said it's OK, so I decided it."}
+                      : "My helpers read it and said it's OK, so I decided it."}
                   </p>
                 </div>
                 <div className="paper-review__decide">
@@ -278,6 +281,7 @@ function HaveALook({
           })}
         </ol>
       )}
+      {more > 0 && <p>And {more} more.</p>}
     </section>
   );
 }

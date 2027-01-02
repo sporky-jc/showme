@@ -132,6 +132,23 @@ describe("the parts under a card", () => {
     expect(screen.getByRole("list")).toHaveTextContent("Is someone else hurt? worried. This is why it's here.");
   });
 
+  it("says no AI saw a worrying word only when none did", () => {
+    const note = (trail?: NonNullable<ScribblesSuggestion["trail"]>) => {
+      const { unmount } = render(<ScribblesNote suggestion={suggestion({ verdict: "unsure", tip: null, reasons: ["worrying"], trail })} firstName="Ava" />);
+      const text = screen.getByRole("note").textContent;
+      unmount();
+      return text;
+    };
+    const words = step("words", "rules", "held");
+    expect(note()).toContain("No AI saw it.");
+    expect(note([words] as NonNullable<ScribblesSuggestion["trail"]>)).toContain("No AI saw it.");
+    for (const read of [step("safety", "safety", "safe"), step("helper", "welfare", "not-worried")]) {
+      const said = note([words, read] as NonNullable<ScribblesSuggestion["trail"]>);
+      expect(said).toContain("Please read it and check in with Ava.");
+      expect(said).not.toContain("No AI saw it.");
+    }
+  });
+
   it("says when a helper couldn't check if someone else is hurt", () => {
     const trail = [step("helper", "someoneHurt", "no-answer")] as NonNullable<ScribblesSuggestion["trail"]>;
     expect(fyiWhy(suggestion({ verdict: "approve", tip: KIND, teacher: "review", trail }))).toBe("My helpers couldn't check if someone else is hurt.");
@@ -192,6 +209,7 @@ describe("why the teacher is told (FYI)", () => {
     ["a worry the big helper cleared (have a look)", suggestion({ verdict: "approve", tip: GREAT, teacher: "look", trail: [step("helper", "welfare", "worried"), step("helper", "welfare", "not-worried"), step("big-helper", "welfare", "not-worried")] as NonNullable<ScribblesSuggestion["trail"]> }), "One of my helpers was worried, and the big helper said it's OK."],
     ["both helpers worried about private details, the big helper cleared it", suggestion({ verdict: "redo", tip: tip("privateDetails"), teacher: "look", trail: [step("helper", "welfare", "worried"), step("helper", "welfare", "worried"), step("big-helper", "welfare", "not-worried")] as NonNullable<ScribblesSuggestion["trail"]> }), "My helpers were worried, and the big helper said it's OK."],
     ["the safety model and a helper worried, the big helper cleared it", suggestion({ verdict: "approve", tip: GREAT, teacher: "look", trail: [step("safety", "safety", "unsafe"), step("helper", "welfare", "worried"), step("helper", "welfare", "not-worried"), step("big-helper", "welfare", "not-worried")] as NonNullable<ScribblesSuggestion["trail"]> }), "My helpers were worried, and the big helper said it's OK."],
+    ["a worrying word the helpers cleared (have a look)", suggestion({ verdict: "approve", tip: GREAT, teacher: "look", trail: [step("words", "rules", "held"), step("safety", "safety", "safe"), step("helper", "welfare", "not-worried")] as NonNullable<ScribblesSuggestion["trail"]> }), "It has words that can be a worry. My helpers read it and said it's OK."],
     ["a full name sent back, with a worry the big helper cleared", suggestion({ verdict: "redo", tip: tip("privateDetails"), teacher: "look" }), "One of my helpers was worried, and the big helper said it's OK."],
   ])("%s", (_, s, said) => expect(fyiWhy(s)).toBe(said));
 });

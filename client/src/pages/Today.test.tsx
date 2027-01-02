@@ -62,7 +62,7 @@ const renderToday = ({
 } = {}) => {
   const requests: string[] = [];
   const view = renderWithApp(<Today />, {
-    state: { user: who, tellsentences: tells(remembered), features: { senseHighlights: false, senseCoach: coach, classCodes: false } },
+    state: { user: who, tellsentences: tells(remembered), features: { senseHighlights: false, senseCoach: coach, classCodes: false, secondLook: false } },
     respond: (config) => {
       requests.push(`${config.method} ${config.url}`);
       if (respond) return respond(config);
