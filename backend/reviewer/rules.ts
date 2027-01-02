@@ -2331,7 +2331,11 @@ const unkindWord = (text: string) => {
   return [...reading.words, ...reading.swapped, ...plainWords(text)].some((word) => ANYWHERE.has(word));
 };
 
-export const checkRules = (tell: string, show: string): RuleOutcome => {
+export const checkRules = (storedTell: string, storedShow: string): RuleOutcome => {
+  // (A damaged record may hold no Tell or no words: read as none, so it never
+  // stops a removal, an edit or a run over many)
+  const tell = String(storedTell ?? "");
+  const show = String(storedShow ?? "");
   if (show.length > MAX_CHARACTERS) return { outcome: "hold", reasons: ["too-long"] };
 
   // Safety first: these are held, whatever else is true of the sentence

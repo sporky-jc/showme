@@ -333,8 +333,10 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
         mode: settledAlone(step, facts) ? "suggest" : reviewerMode(),
       };
   }
-  await ReviewLine.updateOne({ _id: line._id, state: "waiting" }, { $set: set });
-  return step;
+  // (An answer that came since the line was read may be a worry: it's read
+  // first, on the next run)
+  const { matchedCount } = await ReviewLine.updateOne({ _id: line._id, state: "waiting", answers: { $size: line.answers.length } }, { $set: set });
+  return matchedCount === 0 ? null : step;
 };
 
 // Put waiting sentences in line: not approved, not sent back, written or

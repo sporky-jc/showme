@@ -877,13 +877,15 @@ const looksFor = async (adminId: string | undefined) => {
     if (earlierShows.length === 0) return row;
     return words.includes(row.show) ? { ...row, earlierShows, worriedNow: true } : { ...row, earlierShows };
   });
-  return mendedRows(ToLookAt, [
-    ...worried.map((row, i) => (more > 0 && i === worried.length - 1 ? { ...row, more } : row)),
-    ...stuck.map((doc) => {
+  // (Mended first, so a row that can't be shown doesn't take the count along)
+  const shown = mendedRows(ToLookAt, worried);
+  return [
+    ...shown.map((row, i) => (more > 0 && i === shown.length - 1 ? { ...row, more } : row)),
+    ...mendedRows(ToLookAt, stuck.map((doc) => {
       const { teacherMark: _none, ...row } = doc.toObject() as { teacherMark?: unknown } & Record<string, unknown>;
       return { ...row, stuck: true as const };
-    }),
-  ]);
+    })),
+  ];
 };
 
 export const getLooks = async (req: Request, res: Response) => {

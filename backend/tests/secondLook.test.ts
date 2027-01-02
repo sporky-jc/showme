@@ -387,6 +387,23 @@ describe("the child changes a cleared sentence", { timeout: 30_000 }, () => {
     }
   });
 
+  it("a damaged look mark is not a teacher's Seen: Check in, with the old words", async () => {
+    await deciding();
+    const { kid, sentence } = await write(RAZOR);
+    await readAll();
+    await applyLineDecisions();
+    await Sentence.collection.updateOne({ _id: sentence._id }, { $unset: { "teacherMark.words": "" } });
+    await edit(kid, "The sun hums.");
+    expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [RAZOR] });
+  });
+
+  it("an old sentence with no Tell can still be changed", async () => {
+    const { kid, sentence } = await write("Rain drummed on the roof.");
+    await Sentence.collection.updateOne({ _id: sentence._id }, { $set: { title: "An old one", approved: true }, $unset: { tell: "" } });
+    await request(app).patch("/MyPage").set("Cookie", sessionCookie(kid)).send({ title: "An old one", show: "The sun hums." });
+    expect((await stored(sentence._id)).show).toBe("The sun hums.");
+  });
+
   it("a teacher decided the old words, or pressed Seen: no mark", async () => {
     await deciding();
     const decided = await write(RAZOR);
@@ -486,6 +503,30 @@ describe("a worry that comes while Scribbles is deciding", () => {
     expect(await count({ _id: line._id, appliedAt: { $exists: true } })).toBe(0);
     expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "teacher", because: "worry" });
     expect((await stored(sentence._id)).approved).toBe(false);
+  });
+});
+
+describe("a worry that comes while the line is settling", () => {
+  it("is never left behind: the line waits, then it's a teacher's", async () => {
+    const { sentence } = await write(RAZOR);
+    await keepLine();
+    const line = await lineOf(sentence._id);
+    const real = ReviewLine.updateOne.bind(ReviewLine);
+    // It lands after the line was read and before it's settled
+    let late: string | undefined;
+    const spy = vi.spyOn(ReviewLine, "updateOne").mockImplementation(((...args: Parameters<typeof ReviewLine.updateOne>) => {
+      if (late !== undefined || (args[1] as { $set?: { state?: string } }).$set?.state !== "decided") return real(...args);
+      late = "";
+      return (async () => {
+        late = await saveAnswer({ line: String(line._id), showHash: line.showHash, reader: "first", question: "welfare", model: "another", questionVersion: "x", answer: "yes" });
+        return real(...args);
+      })();
+    }) as typeof ReviewLine.updateOne);
+    await readAll();
+    spy.mockRestore();
+    expect(late).toBe("saved");
+    await keepLine();
+    expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "teacher", because: "worry" });
   });
 });
 
@@ -590,6 +631,21 @@ describe("a kid is removed", () => {
     expect(await Sentence.countDocuments()).toBe(0);
   });
 
+  it.each(["tell", "show"])("still removes everything when a waiting sentence has no %s", async (field) => {
+    const { kid, sentence } = await write("Rain drummed on the roof.");
+    await createSentence(kid, { show: "The sun hums.", title: "day2" });
+    await Sentence.collection.updateOne({ _id: sentence._id }, { $unset: { [field]: "" } });
+    await remove(kid);
+    expect(await Sentence.countDocuments({ GID: kid.id })).toBe(0);
+  });
+
+  it("keeps an unseen look whose words are gone, and removes the rest", async () => {
+    const { kid, sentence } = await write(RAZOR, { approved: true, teacherMark: { kind: "look", words: [RAZOR], at: new Date() } });
+    await Sentence.collection.updateOne({ _id: sentence._id }, { $unset: { show: "" } });
+    await remove(kid);
+    expect(await stored(sentence._id)).toMatchObject({ GID: REMOVED_KID_ID, approved: false, teacherMark: { kind: "worry", words: [RAZOR] } });
+  });
+
   it("doesn't delete one Scribbles cleared while the removal ran", async () => {
     const { kid, sentence } = await write("Rain drummed on the roof.", { approved: true });
     await clearSentences({ _id: kid._id, id: kid.id }, {
@@ -624,6 +680,13 @@ describe("the sense tagger", () => {
     expect(await tagged()).toEqual([]);
     // (None of them used up the day's count)
     expect(await Sentence.countDocuments({ taggedAt: { $exists: true } })).toBe(1);
+  });
+
+  it("one with no Tell doesn't stop the others", async () => {
+    const broken = (await write("The sun hums.", { approved: true })).sentence;
+    await write("Rain drummed on the roof.", { approved: true });
+    await Sentence.collection.updateOne({ _id: broken._id }, { $unset: { tell: "" } });
+    expect((await tagged()).sort()).toEqual(["Rain drummed on the roof.", "The sun hums."]);
   });
 
   it("still sends one held for sensitive words, as before, and a seen one with plain words", async () => {

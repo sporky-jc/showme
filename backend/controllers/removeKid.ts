@@ -131,7 +131,7 @@ export const clearSentences = async (kid: Ids, { note, keep }: How) => {
           // (A decision goes with everything it set, as when a teacher takes
           // one back: routes.ts, undoDecision)
           $unset: { dayKey: "", ...(look ? { tip: "", decidedAt: "", decidedBy: "", stuck: "", senseTags: "", taggedShow: "" } : {}) },
-          ...(look ? { $addToSet: { undoneHashes: hashShow(sentence.show) } } : {}),
+          ...(look ? { $addToSet: { undoneHashes: hashShow(String(sentence.show ?? "")) } } : {}),
         }
       );
       // (It changed since it was read: the next pass judges it afresh)
@@ -139,7 +139,7 @@ export const clearSentences = async (kid: Ids, { note, keep }: How) => {
       // Records about its older words go; those for these words stay
       await ReviewSuggestion.deleteMany({ sentence: sentence._id, show: { $ne: sentence.show } });
       await ReviewDecision.deleteMany({ sentence: sentence._id });
-      await ReviewLine.deleteMany({ sentence: sentence._id, showHash: { $ne: hashShow(sentence.show) } });
+      await ReviewLine.deleteMany({ sentence: sentence._id, showHash: { $ne: hashShow(String(sentence.show ?? "")) } });
     }
   }
 

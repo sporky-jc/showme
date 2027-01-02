@@ -75,7 +75,7 @@ type Mark = { kind?: string; words?: string[] };
 const markFor = async (old: Old & { decidedBy?: string; teacherMark?: Mark }, now: { tell: string; show: string }): Promise<"worry" | "look" | undefined> => {
   if (await worriedAbout(old)) return "worry";
   if (!heldForWorry(checkRules(old.tell, old.show))) return undefined;
-  if (old.decidedBy === "scribbles" && !old.teacherMark?.words?.includes(old.show)) return undefined;
+  if (old.decidedBy === "scribbles" && !old.teacherMark) return undefined;
   const rules = await rulesNow({ _id: old._id, ...now });
   return rules.outcome === "hold" && rules.secondLook && nothingTakenAway(old.show, now.show) ? "look" : "worry";
 };
