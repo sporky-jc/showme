@@ -419,3 +419,48 @@ flows, and a sentence that leaves the gallery at once when it's changed).
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 8: saving a sentence is one write, and only saved ones count
+
+## Size
+
+Big by its place (`backend/controllers`, student data), small by its lines.
+
+## Goal
+
+- After saving a sentence, the server wrote the student's whole profile back,
+  only to add the sentence to a list (`ownSentences`) that no page reads. If
+  that write failed, the student was told the save broke, though it hadn't.
+  And on an old profile it filled in missing fields, which could undo a
+  log-out that landed in that moment.
+- A kid's daily saves were counted before the save: several presses at once,
+  or a fault, used them up with nothing saved.
+
+How we'll know it worked after merge: staging's QA Wolf run (writing, and
+"trying again saves it exactly once").
+
+## What changes
+
+- `createSentence` in `controllers/routes.ts`: the second write is gone. The
+  field stays, with what old profiles hold; seed and test scripts use it.
+- `models/writingBudget.ts`: a save that didn't happen is given back.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| The daily limit, also for saves sent together | existing tests | yes |
+| One sentence a day for each Tell | existing tests | yes |
+| A student's sentences on My sentences, and in a deletion | both look sentences up by the student's id, not the list: read, existing tests | yes |
+| The version production runs now, on this data | it only adds to the list too: read | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, high | 0 / 4 / 0 | Fixed: a save given back just after midnight went to the new day. Left: a save is given back though it was kept, if the database loses its answer twice (one extra save); an edit that fails still counts |
+| - | Claude Security, low, this commit, plans 6 and 7 | 0 | |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)

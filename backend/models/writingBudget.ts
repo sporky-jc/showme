@@ -35,16 +35,18 @@ const familyIsKnown = async (classId: unknown) => {
   return true;
 };
 
-// Takes one save off a kid's budget for today. False when none is left.
+// Takes one save off a kid's budget for `today`. False when none is left.
 // Each step is one write that checks and counts together, so saves sent at
 // the same moment can't go past the budget.
 //
 // Only kids have a budget: Google students keep the limits they have, and
 // so do the staging test accounts (a test parent's kids among them), which
 // every run of the browser tests shares all day.
-export const spendSave = async (user: { _id: unknown; id: string; role?: string | null; classId?: unknown }) => {
-  if (user.role !== "kid" || isTestAccount(user.id)) return true;
-  const today = pacificDay();
+type Writer = { _id: unknown; id: string; role?: string | null; classId?: unknown };
+const hasBudget = (user: Writer) => user.role === "kid" && !isTestAccount(user.id);
+
+export const spendSave = async (user: Writer, today = pacificDay()) => {
+  if (!hasBudget(user)) return true;
   // A new day starts the count again
   await Profile.updateOne({ _id: user._id, savesDay: { $ne: today } }, { $set: { savesDay: today, savesToday: 0 } });
   const spend = async (budget: number) =>
@@ -56,4 +58,11 @@ export const spendSave = async (user: { _id: unknown; id: string; role?: string 
     ).modifiedCount === 1;
   if (await spend(SAVES_PER_DAY_NEW_FAMILY)) return true;
   return (await familyIsKnown(user.classId)) && (await spend(SAVES_PER_DAY));
+};
+
+// Puts back a save that was taken on `day`, when the sentence wasn't saved
+// after all
+export const giveSaveBack = async (user: Writer, day: string) => {
+  if (!hasBudget(user)) return;
+  await Profile.updateOne({ _id: user._id, savesDay: day, savesToday: { $gt: 0 } }, { $inc: { savesToday: -1 } });
 };

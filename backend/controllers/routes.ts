@@ -60,7 +60,7 @@ import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 import { answer, fitted } from "../utils/answer.js";
 import { mendedRows, rowsThatFit } from "../utils/rowsThatFit.js";
 import { shareReads } from "../utils/shareReads.js";
-import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
+import { BUDGET_SPENT, giveSaveBack, pacificDay, spendSave } from "../models/writingBudget.js";
 import { failed, firstProblem, messageOf } from "../utils/errors.js";
 import { storyNameTip } from "../utils/storyNames.js";
 import { pickTip } from "../reviewer/picks.js";
@@ -197,7 +197,8 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
     }
 
     // A kid's daily writing budget (models/writingBudget.ts)
-    if (!(await spendSave(user))) {
+    const day = pacificDay();
+    if (!(await spendSave(user, day))) {
       return res.status(429).json({ message: BUDGET_SPENT });
     }
 
@@ -215,13 +216,14 @@ export const createNewUserSentence = async (req: Request, res: Response) => {
     try {
       await newSentence.save();
     } catch (error) {
+      // Nothing was saved, so it doesn't count (if this fails too, the fault
+      // above is still the one that's told)
+      await giveSaveBack(user, day).catch(() => {});
       if (isDuplicateKey(error)) {
         return res.status(409).json({ message: DAY_ALREADY_WRITTEN });
       }
       throw error;
     }
-    user.ownSentences.push(newSentence._id);
-    await user.save();
     answer(res, 201, OwnSentence.transform(withNamedTip), newSentence);
   } catch (error) {
     // 500, not 409: the page reads 409 as "already sent for this day"
