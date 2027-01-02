@@ -4,6 +4,8 @@ import request from "supertest";
 import app from "../app.js";
 import { Sentence } from "../models/sentences.js";
 import { OwnerSettings } from "../models/ownerSettings.js";
+import { clearSentences } from "../controllers/removeKid.js";
+import { TEST_ACCOUNT_PREFIX } from "../config/testAccounts.js";
 import { REMOVED_KID_ID } from "../models/removedKid.js";
 import { ReviewLine, hashShow, recordFailure, saveAnswer, type Question } from "../models/reviewLine.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
@@ -388,5 +390,66 @@ describe("the feature is off", () => {
     await keepLine();
     expect(teacherOnly(checkRules(TELL, RAZOR))).toBe(false);
     expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
+  });
+});
+
+describe("a kid is removed", () => {
+  const remove = async (kid: { _id: Types.ObjectId; id: string }, keep: "worrying" | "waiting" = "worrying") =>
+    clearSentences({ _id: kid._id, id: kid.id }, { note: async () => {}, keep });
+
+  it.each(["worrying", "waiting"] as const)("keeps one Scribbles cleared that no teacher has seen, back in Check in (%s)", async (keep) => {
+    await deciding();
+    const { kid, sentence } = await write(RAZOR);
+    await readAll();
+    await applyLineDecisions();
+    await Sentence.updateOne({ _id: sentence._id }, { $set: { tip: "great", likedBy: [] } });
+    await remove(kid, keep);
+    const kept = await stored(sentence._id);
+    expect(kept).toMatchObject({ GID: REMOVED_KID_ID, approved: false, toRedo: false, undoneHashes: [hashShow(RAZOR)], teacherMark: { kind: "worry", words: [RAZOR] } });
+    for (const gone of ["tip", "decidedAt", "decidedBy", "dayKey"]) expect(kept).not.toHaveProperty(gone);
+    await isCheckIn(sentence._id);
+    const card = (await page()).card(sentence._id)!;
+    expect(card.earlierShows).toBeUndefined();
+    expect(card.suggestion!.reasons).not.toContain("words-changed");
+    await keepLine();
+    expect(await workOnce()).toBe(0);
+    await isCheckIn(sentence._id);
+  });
+
+  it("keeps a waiting one with a worry word, cleared or not, and one with an unseen look mark from an edit", async () => {
+    const clearedOne = await write(RAZOR);
+    await readAll();
+    await remove(clearedOne.kid);
+    await isCheckIn(clearedOne.sentence._id);
+    await Sentence.deleteMany({});
+    const edited = await write("Rain drummed on the roof.", { teacherMark: { kind: "look", words: [RAZOR], at: new Date() } });
+    await remove(edited.kid);
+    await isCheckIn(edited.sentence._id);
+    expect((await page()).card(edited.sentence._id)?.earlierShows).toEqual([RAZOR]);
+  });
+
+  it("deletes one a teacher has seen, a plain one, and a test kid's", async () => {
+    await deciding();
+    const { kid, sentence } = await write(RAZOR);
+    await readAll();
+    await applyLineDecisions();
+    await Sentence.updateOne({ _id: sentence._id }, { $unset: { teacherMark: "" } });
+    await createSentence(kid, { show: "Rain drummed on the roof.", title: "day2" });
+    await remove(kid);
+    const test = await createUser({ id: `${TEST_ACCOUNT_PREFIX}look`, email: "test-look@example.com" });
+    await createSentence(test, { show: RAZOR, approved: true, teacherMark: { kind: "look", words: [RAZOR], at: new Date() } } as never);
+    await remove(test);
+    expect(await Sentence.countDocuments()).toBe(0);
+  });
+
+  it("doesn't delete one Scribbles cleared while the removal ran", async () => {
+    const { kid, sentence } = await write("Rain drummed on the roof.", { approved: true });
+    await clearSentences({ _id: kid._id, id: kid.id }, {
+      keep: "worrying",
+      note: async () => {
+        await Sentence.updateOne({ _id: sentence._id }, { $set: { teacherMark: { kind: "look", words: [RAZOR], at: new Date() } } });
+      },
+    });
+    expect(await Sentence.countDocuments({ _id: sentence._id })).toBe(1);
   });
 });

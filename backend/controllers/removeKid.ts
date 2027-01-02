@@ -8,6 +8,7 @@ import { ReviewDecision } from "../models/reviewDecisions.js";
 import { hashShow, ReviewLine } from "../models/reviewLine.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { forgetReviewOf } from "../models/sentenceWrites.js";
+import { checkRules, heldForWorry } from "../reviewer/rules.js";
 import { Sentence } from "../models/sentences.js";
 import { endStartCodes } from "./classes.js";
 import { worryingAmong } from "./routes.js";
@@ -16,7 +17,8 @@ import { worryingAmong } from "./routes.js";
 // "Remove" waits 7 days, then a timed step carries it out here. The kid's
 // sign-ins end, and their profile, their sentences, the reviewer's records
 // of those sentences and the likes they gave are deleted, which frees a
-// place in the family. One thing stays: a waiting sentence held as worrying
+// place in the family. One thing stays: a waiting sentence held as worrying, or
+// one Scribbles cleared that no teacher has seen,
 // moves to the stand-in author (models/removedKid.ts) until a teacher has
 // decided it.
 //
@@ -85,36 +87,52 @@ const clearKid = (kid: Ids & Pick<Kid, "classId">) =>
 
 // Everything of the kid's that hangs on a sentence, by the kid's two ids
 // (so it also works once the profile is gone):
-// - a waiting sentence held as worrying moves to the stand-in author;
+// - a waiting sentence held as worrying moves to the stand-in author, and so
+//   does one Scribbles cleared that no teacher has seen: back to waiting, in
+//   Check in, and never read again (tasks/second-look-plan.md);
 // - every other sentence goes, with the reviewer's records of it;
 // - the kid's likes come off every sentence.
 // The ids of sentences about to be deleted are noted first.
 export const clearSentences = async (kid: Ids, { note, keep }: How) => {
   const theirs = { $or: [{ GID: kid.id }, { author: kid._id }] };
-  const read = await Sentence.find(theirs, { _id: 1, tell: 1, show: 1, approved: 1, toRedo: 1 }).lean<
-    { _id: Types.ObjectId; tell: string; show: string; approved?: boolean; toRedo?: boolean }[]
+  const read = await Sentence.find(theirs, { _id: 1, tell: 1, show: 1, approved: 1, toRedo: 1, teacherMark: 1 }).lean<
+    { _id: Types.ObjectId; tell: string; show: string; approved?: boolean; toRedo?: boolean; teacherMark?: { kind?: string } }[]
   >();
   const waiting = read.filter((sentence) => !sentence.approved && !sentence.toRedo);
+  const unseen = new Set(read.filter((sentence) => sentence.teacherMark?.kind === "look").map((sentence) => String(sentence._id)));
   const kept = new Set<string>();
   // A test kid's sentence is never kept: under the stand-in it would land in
   // the real teachers' queue, where the test teacher can't see it
-  if (!isTestAccount(kid.id) && waiting.length > 0) {
-    // Worrying by either source, whichever the Teacher page shows now
+  const test = isTestAccount(kid.id);
+  if (!test && (waiting.length > 0 || unseen.size > 0)) {
+    // Worrying by either source, whichever the Teacher page shows now, or by
+    // its words alone, cleared or not
     const ids =
       keep === "waiting"
         ? waiting.map((sentence) => String(sentence._id))
-        : [...(await worryingAmong(waiting, true)), ...(await worryingAmong(waiting, false))];
-    for (const id of ids) kept.add(id);
+        : [
+            ...(await worryingAmong(waiting, true)),
+            ...(await worryingAmong(waiting, false)),
+            ...waiting.filter((sentence) => heldForWorry(checkRules(sentence.tell, sentence.show))).map((sentence) => String(sentence._id)),
+          ];
+    for (const id of [...ids, ...unseen]) kept.add(id);
     const standIn = kept.size > 0 ? await removedKid() : null;
-    for (const sentence of waiting.filter((one) => kept.has(String(one._id)))) {
+    for (const sentence of read.filter((one) => kept.has(String(one._id)))) {
+      const look = unseen.has(String(sentence._id));
       // One write: the author and the id together, and only if it is still
       // waiting with the same words. The day key goes (not set to nothing:
       // the one-a-day index would count that). Nothing else changes, so the
       // reviewer has no reason to read it again. (A very old one may have no
       // marks: it gets them here, or the Teacher page wouldn't list it.)
       const move = await Sentence.collection.updateOne(
-        { _id: sentence._id, ...theirs, approved: { $ne: true }, toRedo: { $ne: true }, show: sentence.show },
-        { $set: { author: standIn!._id, GID: REMOVED_KID_ID, approved: false, toRedo: false }, $unset: { dayKey: "" } }
+        { _id: sentence._id, ...theirs, show: sentence.show, ...(look ? { "teacherMark.kind": "look" } : { approved: { $ne: true }, toRedo: { $ne: true } }) },
+        {
+          $set: { author: standIn!._id, GID: REMOVED_KID_ID, approved: false, toRedo: false, ...(look ? { "teacherMark.kind": "worry" } : {}) },
+          // (A decision goes with everything it set, as when a teacher takes
+          // one back: routes.ts, undoDecision)
+          $unset: { dayKey: "", ...(look ? { tip: "", decidedAt: "", decidedBy: "", stuck: "", senseTags: "", taggedShow: "" } : {}) },
+          ...(look ? { $addToSet: { undoneHashes: hashShow(sentence.show) } } : {}),
+        }
       );
       // (It changed since it was read: the next pass judges it afresh)
       if (move.matchedCount === 0) continue;
@@ -133,6 +151,7 @@ export const clearSentences = async (kid: Ids, { note, keep }: How) => {
     // left for the next pass to judge afresh, with its records.
     await Sentence.deleteMany({
       _id: { $in: rest },
+      ...(test ? {} : { "teacherMark.kind": { $ne: "look" } }),
       $and: [theirs, { $or: [{ approved: true }, { toRedo: true }, { _id: { $in: waiting.filter((sentence) => !kept.has(String(sentence._id))).map((sentence) => sentence._id) } }] }],
     });
     await forgetReviewOfGone(rest);
