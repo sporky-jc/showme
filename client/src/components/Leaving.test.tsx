@@ -76,7 +76,7 @@ describe("Delete my account, on My sentences", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Leaving Show ME" })).toBeInTheDocument();
     await userEvent.click(button("Delete my account"));
     const group = screen.getByRole("group", { name: "Delete my account?" });
-    expect(group).toHaveAccessibleDescription(/In 7 days.*deleted for good.*up to 30 more days.*without your name/);
+    expect(group).toHaveAccessibleDescription(/In 7 days.*are deleted\. You can.*still waiting to be checked or looked at\?.*up to 30 more days.*without your name/);
     expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["Keep my account", "Yes, delete it"]);
     expect(button("Keep my account")).toHaveFocus();
     await userEvent.click(button("Keep my account"));

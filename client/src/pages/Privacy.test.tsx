@@ -96,8 +96,8 @@ describe("Privacy", () => {
     const { container } = renderPrivacy();
     const words = container.textContent!;
     expect(words).toContain("Nothing changes for 7 days");
-    expect(words).toContain("a waiting sentence our checks held back");
-    expect(words).toContain("and sometimes earlier words of it. They stay with no name on them");
+    expect(words).toContain("a sentence our checks held back, or one a person still has to look at, and sometimes earlier words of it.");
+    expect(words).toContain("They stay with no name on them");
     expect(words).toContain("For 30 days after that we keep a scrambled copy of your Google account id");
     expect(words).toContain("The server's logs still hold account ids until they run out.");
     // The logs can hold more than ids in rare error lines: the page makes no promise about that

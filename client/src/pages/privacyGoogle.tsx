@@ -149,8 +149,8 @@ export const googleParts = (sensePicks: React.ReactNode) => [
           sentences leave the Gallery.
         </li>
         <li>
-          One thing is kept: any sentence still waiting to be checked when the account is deleted, and sometimes
-          earlier words of it. They stay with no name on them until the sentence is decided, then they are deleted.
+          One thing is kept: any sentence still waiting to be checked when the account is deleted, or one a person still
+          has to look at, and sometimes earlier words of it. They stay with no name on them until the sentence is decided, then they are deleted.
         </li>
         <li>
           What is deleted here stays in the nightly copies, usually for up to 9 days, or longer while we fix a problem.
@@ -184,6 +184,6 @@ export const googleParts = (sensePicks: React.ReactNode) => [
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 26, 2026.</p>,
+    body: <p>This page was last changed on January 2, 2027.</p>,
   },
 ];

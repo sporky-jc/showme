@@ -69,13 +69,13 @@ const Question = ({ leaving }: { leaving: Leaving }) => {
           <div id={warning}>
             <p>
               <strong>
-                Delete your account? In 7 days, your account and your sentences are deleted for good. You can change
-                your mind until then.
+                Delete your account? In 7 days, your account and your sentences are deleted. You can change your mind
+                until then.
               </strong>
             </p>
             <p>
-              Is a sentence still waiting to be checked? Then we wait for it, up to 30 more days. If it still
-              isn&apos;t checked, we keep that sentence, but without your name.
+              Is a sentence still waiting to be checked or looked at? Then we wait for it, up to 30 more days. If it
+              still is, we keep that sentence, but without your name.
             </p>
           </div>
           <button

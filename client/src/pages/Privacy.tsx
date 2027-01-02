@@ -229,9 +229,9 @@ const PARTS: Part[] = [
           likes are deleted, and their sentences leave the Gallery. We keep no scrambled copy.
         </li>
         <li>
-          One thing is kept: a waiting sentence our checks held back, and sometimes earlier words of it. They stay
-          with no name on them until the sentence is decided, then they are deleted. For a student who signs in with
-          Google, that is any sentence still waiting when their account is deleted.
+          One thing is kept: a sentence our checks held back, or one a person still has to look at, and sometimes
+          earlier words of it. They stay with no name on them until the sentence is decided, then they are deleted. For
+          a student who signs in with Google, that is also any sentence still waiting when their account is deleted.
         </li>
         <li>
           What is deleted here stays in the nightly copies, usually for up to 9 days, or longer while we fix a
@@ -275,7 +275,7 @@ const PARTS: Part[] = [
   {
     id: "changes",
     title: "Changes",
-    body: <p>This page was last changed on December 26, 2026.</p>,
+    body: <p>This page was last changed on January 2, 2027.</p>,
   },
 ];
 

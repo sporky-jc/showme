@@ -576,9 +576,9 @@ describe("My kids", () => {
 
       const ask = within(fox1).getByRole("group", { name: "Remove Quiet Fox?" });
       // The warning is read with the question
-      expect(ask).toHaveAccessibleDescription(/deleted for good/);
+      expect(ask).toHaveAccessibleDescription(/with no name on it/);
       expect(ask).toHaveTextContent(
-        "Remove Quiet Fox? In 7 days, Quiet Fox and all their sentences are deleted for good, and old badges stop working. You can change your mind until then."
+        "Remove Quiet Fox? In 7 days, Quiet Fox and all their sentences are deleted, and old badges stop working. You can change your mind until then. If a person still has to look at a sentence, we keep that one, with no name on it, until they have."
       );
       const keep = within(ask).getByRole("button", { name: "Keep Quiet Fox" });
       expect(keep).toHaveFocus();
@@ -601,7 +601,7 @@ describe("My kids", () => {
 
       expect(await within(fox1).findByText("Quiet Fox will be removed on Wednesday, December 16.")).toBeInTheDocument();
       await waitFor(() => expect(within(fox1).getByRole("button", { name: "Keep Quiet Fox" })).toHaveFocus());
-      expect(within(fox1).getByText("Until then nothing changes. After that, their sentences are deleted for good and old badges stop working.")).toBeInTheDocument();
+      expect(within(fox1).getByText("Until then nothing changes. After that, their sentences are deleted and old badges stop working. If a person still has to look at a sentence, we keep that one, with no name on it, until they have.")).toBeInTheDocument();
       expect(said()).toContain("Quiet Fox will be removed on Wednesday, December 16.");
       // The server only takes it with a JSON body
       expect(posts(requests).map((r) => [r.url, r.data])).toEqual([["/Family/kids/kid-2/remove", "{}"]]);
@@ -719,7 +719,7 @@ describe("My kids", () => {
 
       const ask = within(leaving()).getByRole("group", { name: "Delete my account?" });
       expect(ask).toHaveTextContent(
-        "Delete your account? In 7 days your kids, all their sentences and your account are deleted for good. You can't sign up again for 30 days. You can change your mind until then."
+        "Delete your account? In 7 days your kids, all their sentences and your account are deleted. You can't sign up again for 30 days. You can change your mind until then. If a person still has to look at a sentence, we keep that one, with no name on it, until they have."
       );
       fireEvent.click(within(ask).getByRole("button", { name: "Keep my account" }));
 
@@ -736,7 +736,7 @@ describe("My kids", () => {
       fireEvent.click(within(leaving()).getByRole("button", { name: "Yes, delete it" }));
 
       const notice = (await screen.findByText("Your account will be deleted on Wednesday, December 16.", { selector: "strong" })).closest("div")!;
-      expect(notice).toHaveTextContent("Until then nothing changes. After that, your kids, their sentences and your account are deleted for good.");
+      expect(notice).toHaveTextContent("Until then nothing changes. After that, your kids, their sentences and your account are deleted. If a person still has to look at a sentence, we keep that one, with no name on it, until they have.");
       expect(notice.compareDocumentPosition(screen.getByRole("region", { name: "My family" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(within(notice).getByRole("button", { name: "Keep my account" })).toHaveClass("paper-btn--action");
       // The pressed button is gone: the keyboard is on the one in its place

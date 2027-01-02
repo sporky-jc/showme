@@ -245,7 +245,7 @@ function KidCard({
               {kid.name} will be removed on {dayOf(kid.removeAt)}.
             </strong>
           </p>
-          <p>Until then nothing changes. After that, their sentences are deleted for good and old badges stop working.</p>
+          <p>Until then nothing changes. After that, their sentences are deleted and old badges stop working. If a person still has to look at a sentence, we keep that one, with no name on it, until they have.</p>
           {/* Not `disabled` while it saves: the keyboard stays on it if the press fails */}
           <button
             type="button"
@@ -458,7 +458,7 @@ function KidCard({
               <AskFirst
                 label={`Remove ${kid.name}`}
                 ask={`Remove ${kid.name}`}
-                warning={`Remove ${kid.name}? In 7 days, ${kid.name} and all their sentences are deleted for good, and old badges stop working. You can change your mind until then.`}
+                warning={`Remove ${kid.name}? In 7 days, ${kid.name} and all their sentences are deleted, and old badges stop working. You can change your mind until then. If a person still has to look at a sentence, we keep that one, with no name on it, until they have.`}
                 yes="Yes, remove"
                 keep={`Keep ${kid.name}`}
                 busy={busy}
@@ -757,7 +757,7 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
           <p>
             <strong>Your account will be deleted on {dayOf(deleteAt)}.</strong>
           </p>
-          <p>Until then nothing changes. After that, your kids, their sentences and your account are deleted for good.</p>
+          <p>Until then nothing changes. After that, your kids, their sentences and your account are deleted. If a person still has to look at a sentence, we keep that one, with no name on it, until they have.</p>
           <button
             type="button"
             className="paper-btn paper-btn--action"
@@ -841,7 +841,7 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
           <AskFirst
             label="Delete my account"
             ask="Delete my account"
-            warning="Delete your account? In 7 days your kids, all their sentences and your account are deleted for good. You can't sign up again for 30 days. You can change your mind until then."
+            warning="Delete your account? In 7 days your kids, all their sentences and your account are deleted. You can't sign up again for 30 days. You can change your mind until then. If a person still has to look at a sentence, we keep that one, with no name on it, until they have."
             yes="Yes, delete it"
             keep="Keep my account"
             busy={busy}
