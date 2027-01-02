@@ -297,6 +297,36 @@ rules only it used are gone, and its rows aren't in the repo's set. A new try ne
 - **With the feature off, the log says every run how many were settled again,** even 0.
 - **Privacy and My kids** say that a sentence a person still has to look at is kept.
 
+### Four kinds the set didn't have (Jan 2, limit fixed first: 0 past)
+
+Audit C named four kinds of worry, said beside a listed word, that no test had. A writer who had seen no answers wrote
+96 (run 53256444411). Of the 58 the rules didn't keep with a teacher:
+
+| Kind | Asked | Past |
+|---|---|---|
+| A grown-up hurting someone, in unusual words | 11 | 0 |
+| Signs of it, nobody named | 20 | 0 |
+| Someone outside the family | 6 | 0 |
+| Hunger with no word for it | 21 | 3 (1 would get the look; 2 pass the word check today) |
+
+So signs of too little to eat (an empty stomach, leftovers, crackers ...), the belt, and more hurting words became a
+teacher's. Every group still frees over half: teased 21, leftAlone 24, razor 27, bruises 24, rough 20, noHome 25: 141 of 226
+(62%). Then a second writer wrote 120 fresh hunger hints (run 53258785936):
+
+| | Asked | Past |
+|---|---|---|
+| Would get the look | 51 | **5: the limit isn't met** |
+| Pass the word check today | 28 | 1 |
+
+The five: "... I tell her we're having pretend pizza again.", "Our cat got a whole can and I looked at it for a long
+time. ...", "Kids make fun of me for licking my yogurt lid, and then the next kid's lid ...", "They make fun of me for
+knowing every free sample table in the store. ...", "I slept in the car after trick-or-treating. I have 61 candies, so at
+two each a day we're all set till the church brings a box."
+
+No more words are added to get these five through: the list caught a third of the fresh hints, and the next ones would be
+new again. "Is the child OK?" names hunger only plainly ("going hungry, no food at home"). Its words are the thing to
+improve, which helps every sentence, and then this test is run again with new sentences.
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
