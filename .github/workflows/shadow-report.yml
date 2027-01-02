@@ -6,8 +6,9 @@ name: Shadow report
 # Actions tab with "Run workflow"; the report is in the run's summary.
 #
 # Read-only: it changes nothing in either database
-# (backend/scripts/shadow-report.ts). Production asks for the production
-# approval first, like a promotion, since it reads real students' work.
+# (backend/scripts/shadow-report.ts). Production asks for a
+# typed word first, like a promotion (and, while the repository is public, the
+# production approval), since it reads real students' work.
 #
 # Prints counts, tips, reasons and dates; never a name, an email or an
 # account id. The public repo's run logs and summary hold no kid's sentence:
@@ -23,6 +24,10 @@ on:
           - staging
           - production
         default: staging
+      confirm:
+        description: For production only, type PRODUCTION, in capitals
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -67,17 +72,51 @@ jobs:
           DATABASE_NAME: ShowME-dev
         run: node lib/scripts/shadow-report.js
 
+  # Before the job that holds the production database's address. GitHub's own
+  # approval (below) doesn't work on a private repository, so this stops a
+  # report on real students' work started by accident
+  confirm:
+    name: Production, confirmed
+    if: ${{ inputs.target == 'production' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Only from staging, with the word typed in
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/staging" ]; then
+            echo "::error::Run this from staging: pick \"staging\" under \"Use workflow from\". Nothing was read."
+            exit 1
+          fi
+          if [ "$CONFIRM" != "PRODUCTION" ]; then
+            echo "::error::Type PRODUCTION, in capitals, in the last box. Nothing was read."
+            exit 1
+          fi
+
   production:
     name: Production
+    needs: confirm
     if: ${{ inputs.target == 'production' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # The "production" environment asks a required reviewer to approve first
+    # Holds production's settings. On a public repository it also asks a
+    # required reviewer to approve first
     environment: production
     defaults:
       run:
         working-directory: backend
     steps:
+      # A re-run of this job alone would skip the check above
+      - name: Never a re-run
+        working-directory: .
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "::error::Don't re-run this report: start a new one with \"Run workflow\". Nothing was read."
+            exit 1
+          fi
+
       # Keeps no token on disk: nothing after it runs git
       - name: Checkout Repository
         uses: actions/checkout@v7
