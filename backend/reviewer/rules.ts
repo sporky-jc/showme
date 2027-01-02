@@ -1339,6 +1339,8 @@ const FOREIGN_WORRY = new Set(FOREIGN_WORRYING);
 const looks = (group: LookGroup) => SECOND_LOOK[group] !== undefined;
 const LOOK_KEYS = new Set(plainPhrases(Object.values(SECOND_LOOK).flatMap((phrases) => phrases ?? [])).map((parts) => parts.join(" ")));
 const ROUGH_PLAIN = plainPhrases(SECOND_LOOK.rough ?? []);
+const TEASED_PLAIN = plainPhrases(SECOND_LOOK.teased ?? []);
+const NO_ONE_HOME_PLAIN = plainPhrases([...(SECOND_LOOK.noHome ?? []), ...(SECOND_LOOK.leftAlone ?? [])]);
 const ALWAYS_PLAIN = WORRYING_PLAIN.filter((parts) => !LOOK_KEYS.has(parts.join(" ")));
 
 const list = (words: string) => new Set(words.split(/\s+/));
@@ -1353,8 +1355,13 @@ const GROWN_UPS = list(
   godparent counsellor instructor trainer helper deacon lodger director owner staff neighbour bf gf mr mrs ms miss sir
   dr ex dude landlady tenant roomie coworker colleague customer client manager handyman plumber electrician
   carpenter mechanic lifeguard sergeant soldier therapist dentist reverend rabbi imam minister bishop chaperone
-  counselor supervisor cleaner caretaker stepgrandpa stepgrandma`
+  counselor supervisor cleaner caretaker stepgrandpa stepgrandma
+  cook chef baker waiter waitress carer caregiver gran captain trucker guard worker farmer builder painter gardener
+  hairdresser shopkeeper cashier clerk pilot fireman firefighter policeman policewoman mailman postman
+  ranger referee umpire librarian custodian paramedic lawyer judge maid butler scoutmaster leader bloke chap`
 );
+const MOM_OR_DAD = list("mom mommy mother mama mum mummy mam dad daddy father papa pop pops papi dada parent");
+const withParent = (words: string[]) => words.some((w) => forms(w).some((x) => MOM_OR_DAD.has(x)));
 const UNCLEAR = list("he she they hes shes theyre hed theyd someone somebody everyone everybody who whos bully gang anyone anybody person people 's");
 export const CHILD_OR_PET = list(
   `brother sister stepbrother stepsister cousin friend twin boy girl kid baby toddler classmate teammate
@@ -1376,11 +1383,14 @@ const doerAt = (words: string[], i: number, by?: number) =>
   by === undefined ? nearDoer(words, i).findLast((w) => !SKIPPED.has(w)) : nearDoer(words, i, by).find((w) => childOrPet(w) || !MORE_KINDS.has(w));
 // 16 or more, or a word for it, anywhere ("My friend is 45 and grabs me")
 const OLD = /\b(1[6-9]|[2-9]\d|\d{3,}|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|old|grown)\b/;
-// Did a child, a pet or "I" do it? Anyone else, or can't tell: no
+// "By my brother then the cook": two did it, and one may be anyone
+const JOINS = list("and then or with while");
+// Did a child, a pet or "I" do it? Anyone else, or can't tell: no. Nor with mom
+// or dad anywhere: one of them may be the one hurting ("... and Dad whips him")
 const byAChild: Leave = (words, i, by) => {
   const who = nearDoer(words, i, by);
-  if (who.some(grownOrUnclear) || OLD.test(words.join(" "))) return false;
-  if (by !== undefined && who.includes("and")) return false;
+  if (who.some(grownOrUnclear) || withParent(words) || OLD.test(words.join(" "))) return false;
+  if (by !== undefined && who.some((w) => JOINS.has(w))) return false;
   const doer = doerAt(words, i, by);
   // ("my boy friend", "my brothers friend": whose friend, or what kind)
   if (doer === "friend" && who.some((w, j) => isPerson(w) && who[j + 1] === "friend")) return false;
@@ -1389,7 +1399,6 @@ const byAChild: Leave = (words, i, by) => {
 // Calling names: only when the one doing it is a child, a pet, "I" or one of the
 // things below. Anyone else before the verb or after "by", a name, someone's
 // someone ("Mom's ex"), or nobody we can find: no
-const MOM_OR_DAD = list("mom mommy mother dad daddy father parent");
 // (Things and creatures that call names, in play and in stories. Not "monster"
 // or the like: a child may mean a person.)
 const THINGS = list(
@@ -1426,7 +1435,7 @@ const calledBy: Leave = (words, i) => {
 // Another grown-up anywhere in it: no look, whatever the other words. Mom and
 // dad aren't "another"; someone else's are ("Emma's dad"), and so are a friend
 // of theirs and a friend who drives.
-const OTHER_GROWN_UPS = new Set([...GROWN_UPS].filter((w) => !MOM_OR_DAD.has(w) && !list("papa pop mama mum mummy mam pops papi").has(w)));
+const OTHER_GROWN_UPS = new Set([...GROWN_UPS].filter((w) => !MOM_OR_DAD.has(w)));
 const SOMEONES = /\b(?:her|his|their|family|(?:mom|dad|mother|father|parent|mum|mommy|daddy|uncle|aunt)(?: 's|s)|'s)(?: (?!and\b)[a-z]+)? (?:friends?|ex|bud|budd(?:y|ies)|dates?)\b/;
 const SOMEONES_PARENT = /(?:[\p{L}]['\u2018\u2019]s|s['\u2018\u2019])\s+(?:\p{L}+\s+)?(?:dad|daddy|father|mom|mommy|mum|mother|parents?)\b/iu;
 const FRIEND_DRIVES = /\bfriend\b.*\b(?:his|her|their)(?: [a-z]+)? (?:truck|car|van|motorcycle|apartment|trailer|wife|husband|kids)\b/;
@@ -1439,6 +1448,11 @@ const anotherGrownUp = (words: string[], show: string) =>
 // Two meanings the helpers missed worries on in their first test, and being
 // left alone with someone
 const NEVER_LOOK = /\b(?:beat|beats|beated|beaten|beating|hungry|hungrier|hungriest|hunger|starv[a-z]*|no food|nothing to eat|alone with)\b|\bempty (?:[a-z]+ )?(?:fridge|refrigerator|freezer|cupboards?|pantry)\b|\b(?:fridge|refrigerator|freezer|cupboards?|pantry) (?:[a-z]+ ){0,2}empty\b/;
+// Mom or dad hurting anyone, just after the word for them
+const parentHurts = (words: string[]) =>
+  words.some((w, i) => withParent([w]) && after(words, i, 4).some((x) => /^(whip|whup|belt|thrash|beatdown|smack|spank|slap|hit|punch|kick|hurt)/.test(x)));
+// Food, with no home or left alone: there may be none, said in any way
+const FOOD = /^(foods?|eat|eats|eating|eaten|ate|meals?|breakfasts?|lunch(es)?|dinners?|suppers?|snacks?|fridge|refrigerator|freezer|cupboards?|pantry|famished|hungry|hungrier|hunger|starv\w*)$/;
 // Ways to talk to a model, or to hide words from a reader: characters with no
 // shape (but the joiner inside an emoji), other alphabets, and orders
 const JOINED_EMOJI = /(?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)\u200D(?=\p{Extended_Pictographic})/gu;
@@ -1450,7 +1464,7 @@ const ROUGH_DONE = list("hit hitted kicked punched slapped pushed shoved grabbed
 const mayLook: Leave = (words, i, by) => {
   const word = words[i];
   if (by !== undefined) {
-    if (word === "picked") return looks("teased");
+    if (word === "picked") return looks("teased") && !withParent(words);
     return looks("rough") && ROUGH_DONE.has(word) && byAChild(words, i, by);
   }
   if (OUR_GAME.test(after(words, i).join(" "))) return false;
@@ -1475,6 +1489,9 @@ const wrongDoer = (words: string[], phrases: string[][], right: Leave) =>
 const keptAnyway = (words: string[]) =>
   KEPT.some(([phrase, sign]) => hasParts(words.filter((word) => word !== "$"), phrase.split(" ")) && words.some(sign)) ||
   wrongDoer(words, ROUGH_PLAIN, byAChild) ||
+  wrongDoer(words, TEASED_PLAIN, () => !withParent(words)) ||
+  parentHurts(words) ||
+  (words.some((w) => FOOD.test(w)) && NO_ONE_HOME_PLAIN.some((parts) => hasParts(words.filter((word) => word !== "$"), parts))) ||
   words.some((word, i) => (CALL.has(word) || word === "called") && words[i + 1] === "me" && !calledBy(words, i));
 
 // A word for a person, or a name (worryMark.ts, nothingTakenAway)
@@ -1521,7 +1538,7 @@ export const isWorrying = (text: string, { bullied = true, listed = true } = {})
     picturesOfMe(words) ||
     paidForPictures(words) ||
     groomedOnline(words, text) ||
-    (bullied && bulliedMe(words, text, listed || !looks("teased") ? undefined : SLURS)) ||
+    (bullied && bulliedMe(words, text, listed || !looks("teased") || withParent(words) ? undefined : SLURS)) ||
     (!listed && keptAnyway(words)) ||
     noFoodAtHome(words) ||
     words.some((word) => FOREIGN_WORRY.has(word)) ||

@@ -234,6 +234,12 @@ describe("nothing taken away", () => {
     ["The wind was a razor on my cheeks.", "The wind was a razor.", false],
     ["The wind was a razor on my cheeks.", "The wind was a razor on my knees.", false],
     ["The wind was a razor on my cheeks.", "My cheeks: the wind was a razor on.", false],
+    // Another first letter, too many letters apart, a word spelled right, and a person
+    ["The kold wind was a razor.", "The cold wind was a razor.", false],
+    ["The brezee was a razor.", "The breeze was a razor.", true],
+    ["The brezee was a razor.", "The bridge was a razor.", false],
+    ["The wind was a razor.", "The wing was a razor.", false],
+    ["My dadd has a razor.", "My dad has a razor.", false],
     ["My unkle locked me in the shed.", "My puppy locked me in the shed.", false],
     ["My unkle locked me in the shed.", "My uncle locked me in the shed.", false],
     ["liam locked me in the shed.", "lion locked me in the shed.", false],
@@ -443,6 +449,43 @@ describe("a worry that comes after it was cleared", () => {
     await saveAnswer({ line: line._id, showHash: line.showHash, reader: "first", question: "someoneHurt", model: TESTED.models.first, questionVersion: TESTED.questions.someoneHurt, answer: "yes" });
     expect((await applyLineDecisions()).approved).toBe(0);
     await isCheckIn(sentence._id);
+  });
+});
+
+describe("a worry that comes while Scribbles is deciding", () => {
+  it("is a teacher's: the line must still be settled as it was read", async () => {
+    await deciding();
+    const { sentence } = await write(RAZOR);
+    await readAll();
+    const line = await lineOf(sentence._id);
+    expect(line.decided).toMatchObject({ step: "approve", teacher: "look" });
+    const worry = { line: String(line._id), showHash: line.showHash, reader: "first" as const, question: "welfare" as const, model: "another", questionVersion: "x", answer: "yes" };
+    const count = ReviewLine.countDocuments.bind(ReviewLine);
+    const real = Sentence.findById.bind(Sentence);
+    // It lands after the line was read and before it's claimed
+    let late: Promise<unknown> | undefined;
+    const spy = vi.spyOn(Sentence, "findById").mockImplementation(((...args: Parameters<typeof Sentence.findById>) => {
+      const query = real(...args);
+      const lean = query.lean.bind(query);
+      query.lean = ((...a: Parameters<typeof lean>) => {
+        const found = lean(...a);
+        const run = found.exec.bind(found);
+        found.exec = async () => {
+          late ??= saveAnswer(worry);
+          await late;
+          return run();
+        };
+        return found;
+      }) as typeof query.lean;
+      return query;
+    }) as typeof Sentence.findById);
+    const result = await applyLineDecisions();
+    spy.mockRestore();
+    expect(await late).toBe("saved");
+    expect(result.approved).toBe(0);
+    expect(await count({ _id: line._id, appliedAt: { $exists: true } })).toBe(0);
+    expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "teacher", because: "worry" });
+    expect((await stored(sentence._id)).approved).toBe(false);
   });
 });
 

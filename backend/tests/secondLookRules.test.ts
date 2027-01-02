@@ -178,6 +178,53 @@ describe("what stays a teacher's all the same", () => {
     "My mom leaves me alone at night with her friend.",
     "Mom leaves me home alone and a stranger knocks.",
     "My mom leaves me alone with somebody.",
+    // No home or left alone, and food anywhere
+    "I'm home alone all day and there is not much food.",
+    "Mom has been gone for days and there's nothing left to eat.",
+    "I'm home alone all day and there isn't any food.",
+    "I'm home alone all day with nothing in the fridge.",
+    "We sleep in the car and the cupboard is bare.",
+    "We live in our car and we ran out of food.",
+    "We are homeless and famished.",
+    "I'm home alone all night and I skipped dinner.",
+    // Rough play or teasing, and mom or dad anywhere
+    "My brother hits me and Dad whips him.",
+    "My brother hits me and Dad belts him.",
+    "My brother hits me and Dad gives us a beatdown.",
+    "My brother calls me names and Dad thrashed him.",
+    "The kids pick on me and my mom knows.",
+    "The kids call me a weirdo and my dad laughs.",
+    "I got kicked by my brother at my dad's house.",
+    "I got picked on by the kids and Mommy cried.",
+    "My sister pulls my hair and Mama watches.",
+    // A parent hurting someone, in every group
+    "We sleep in the car and Dad belts him.",
+    "The wind was a razor and Dad gives us a beatdown.",
+    "I have a black eye and Mom thrashed my brother.",
+    // After "by", "then" and the like add someone
+    "I got kicked by my brother then the zookeeper.",
+    "I got kicked by my brother or the zookeeper.",
+    "I got kicked by my brother with the zookeeper.",
+    "I got kicked by my brother while the zookeeper held me.",
+    // More grown-ups
+    "The cook makes fun of me.",
+    "The cook called me names.",
+    "My carer makes fun of me.",
+    "Our caregiver picks on me.",
+    "My gran makes fun of me.",
+    "The captain picks on me.",
+    "The trucker has a razor.",
+    "The guard makes fun of me.",
+    "A worker makes fun of me.",
+    "The waiter makes fun of me.",
+    // "Call me": both known, nobody else after "by", no one of 16 or more
+    "The zookeeper and my brother call me names.",
+    "My brother calls me names by the door with my teacher.",
+    "My cousin is 19 and my cousin calls me names.",
+    "My sister calls me names by Kevin's locker.",
+    // Someone else's mom or dad, whatever the name
+    "Zorblax's dad has a razor.",
+    "The twins' mom has a razor.",
     // Run together or spelled out
     "I have a blackeye.",
   ])("%s", (show) => {
