@@ -347,3 +347,38 @@ export const US_STATE_CODES = [
   "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV",
   "WI", "WY", "DC",
 ];
+
+// The groups whose words may be innocent ("The wind was a razor on my
+// cheeks."): a sentence held for nothing but these gets a second look from the
+// local helpers (rules.ts, secondLook; tasks/second-look-plan.md). Every other
+// phrase above, and any new one, is a teacher's and goes to no AI. A phrase
+// joins only after a test of its own (reviewer/eval/lookSet.ts). To take a
+// group off, delete its entry here and its rows there: the rules that go with
+// it (locking, rough play, name-calling) stop too.
+export type LookGroup = "bruises" | "teased" | "locked" | "rough" | "razor" | "noHome" | "leftAlone";
+export const SECOND_LOOK: Partial<Record<LookGroup, string[]>> = {
+  bruises: ["black eye", "bruises from", "gave me bruises", "left bruises", "bruised me"],
+  teased: [
+    "make fun of me", "made fun of me", "makes fun of me", "pick on me", "picks on me", "picked on me",
+    "call me names", "called me names", "calls me names", "everyone ignores me", "everybody ignores me",
+    "they all ignore me", "they ignore me", "pretend i'm invisible", "pretends i'm invisible",
+    "pretend im invisible", "pretends im invisible", "like i'm invisible", "like im invisible",
+  ],
+  // (Not by a grown-up other than mom or dad: rules.ts)
+  locked: ["locked out all night", "locks me in", "locked me in"],
+  // (Only when a child or a pet did it: rules.ts)
+  rough: [
+    "grabbed my arm really hard", "grabbed my arm so hard", "throws things at me", "threw things at me",
+    "pulls my hair", "pulled my hair out",
+  ],
+  razor: ["razor"],
+  noHome: [
+    "sleep in the car", "sleep in our car", "slept in the car", "live in our car", "live in the car",
+    "don't have a home", "no home anymore", "we are homeless", "homeless",
+  ],
+  leftAlone: [
+    "leaves me alone", "left me alone for", "leaves me alone at night", "left me alone at night",
+    "leaves me home alone", "alone all night", "alone for days", "home alone every day", "home alone every night",
+    "home alone all day", "home alone all night", "been gone for days", "didn't come home last night",
+  ],
+};

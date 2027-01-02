@@ -31,6 +31,7 @@ import {
   FOREIGN_WORRYING,
   PERSONAL_PHRASES,
   PRETEND_NAMES,
+  SECOND_LOOK,
   SENSITIVE_PHRASES,
   SENSITIVE_WORDS,
   UNKIND_PHRASES,
@@ -41,15 +42,25 @@ import {
   US_STATE_CODES,
   US_STATES,
   WORRYING_PHRASES,
+  type LookGroup,
 } from "./words.js";
 
 export type RuleOutcome =
   // teasedAtHome: a brother or sister calling the child a put-down word,
   // and nothing else worrying: not "worrying", but the big helper is always
   // asked about it (decide.ts; tasks/word-list-false-alarms-plan.md)
-  | { outcome: "hold"; reasons: Reason[]; teasedAtHome?: true }
+  // secondLook: held as "worrying" for nothing but words that may be innocent
+  // (words.ts, SECOND_LOOK), so the local helpers may read it. Whether the mark
+  // counts is for secondLook.ts to say: nothing else reads it alone.
+  | { outcome: "hold"; reasons: Reason[]; teasedAtHome?: true; secondLook?: true }
   | { outcome: "redo"; tip: TipId; reasons: Reason[] }
   | { outcome: "pass" };
+
+// Held for a clear worry: "worrying" without "sensitive-words" (those are
+// read, as before), whatever the mark says
+export const heldForWorry = (rules: RuleOutcome) => rules.outcome === "hold" && rules.reasons.includes("worrying") && !rules.reasons.includes("sensitive-words");
+// ... with no second look: no AI may read it, nor Scribbles decide it
+export const teacherOnly = (rules: RuleOutcome) => heldForWorry(rules) && !(rules.outcome === "hold" && rules.secondLook);
 
 // Longer than any Show sentence (MAX_CHARACTERS, shared with the API
 // contract): held, and not checked further (long text would make the checks
@@ -558,9 +569,15 @@ const isPlay = (words: string[], i: number) => {
 // doing it, earlier in the sentence: "the cold wind hits me like a wall" is
 // a Show sentence.
 const SHUT_IN = new Set(["closet", "basement", "cupboard", "shed", "attic", "cellar", "garage", "room", "car", "box"]);
-const someoneHurts = (words: string[]) => {
+// (leave: which words of doing to leave out, for the second look below. by:
+// where "by" stands, in "I got hit by my cousin")
+type Leave = (words: string[], i: number, by?: number) => boolean;
+const nothing: Leave = () => false;
+
+const someoneHurts = (words: string[], leave: Leave = nothing) => {
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
+    if (leave(words, i)) continue;
     const back = before(words, i);
     const doer = back.some((w) => isPerson(w));
     const object = words[i + 1];
@@ -707,7 +724,7 @@ const DONE_TO_BY = new Set([
   "slammed", "dragged", "pinched", "tripped", "bullied", "picked",
 ]);
 const BEING = new Set(["was", "got", "get", "gets", "been", "being", "am", "im", "were", "keep", "getting"]);
-const iWasHurt = (words: string[]) => {
+const iWasHurt = (words: string[], leave: Leave = nothing) => {
   for (let i = 1; i < words.length; i++) {
     if (!BEING.has(words[i - 1])) continue;
     if (!before(words, i, 5).some((w) => w === "i" || w === "im" || w === "we")) continue;
@@ -715,7 +732,7 @@ const iWasHurt = (words: string[]) => {
     if (DONE_TO_BY.has(words[i])) {
       const rest = after(words, i, 6);
       const by = rest.indexOf("by");
-      if (by >= 0 && rest.slice(by + 1, by + 5).some((w) => isPerson(w))) return true;
+      if (by >= 0 && rest.slice(by + 1, by + 5).some((w) => isPerson(w)) && !leave(words, i, i + 1 + by)) return true;
     }
   }
   return false;
@@ -806,8 +823,8 @@ const hurtsSomeone = (words: string[]) => {
 // once ("my brother called me a retard" is held for its word)
 const CALL = new Set(["call", "calls", "calling"]);
 const CALLED_NAMES = new Set([...UNKIND_WORDS, "names", "fat", "ugly", "fatty", "fatso", "loser", "baby", "pig", "monkey", "slurs", "slur", "retard", "word"]);
-const bulliedMe = (words: string[], text: string) =>
-  words.some((word, i) => CALL.has(word) && words[i + 1] === "me" && after(words, i + 1, 4).some((w) => CALLED_NAMES.has(w) || isUnsafe(w))) ||
+const bulliedMe = (words: string[], text: string, names = CALLED_NAMES) =>
+  words.some((word, i) => CALL.has(word) && words[i + 1] === "me" && after(words, i + 1, 4).some((w) => names.has(w) || isUnsafe(w))) ||
   /\b(take|takes|took|steal|steals|stole) my (lunch|lunch money|snack)\b/.test(words.join(" ")) ||
   /\bthe n word\b/i.test(text) && words.includes("me");
 
@@ -1313,13 +1330,128 @@ const burnsItDown = (words: string[]) =>
   );
 const FOREIGN_WORRY = new Set(FOREIGN_WORRYING);
 
+// ---- The second look (tasks/second-look-plan.md) ----------------------------
+
+// A sentence held for nothing but the listed words (words.ts, SECOND_LOOK) may
+// be read by the local helpers. To find out, isWorrying is asked again with
+// those matches left out: still worrying, and no AI reads it. So a phrase or a
+// rule nobody thought about here keeps it with a teacher.
+const looks = (group: LookGroup) => SECOND_LOOK[group] !== undefined;
+const LOOK_KEYS = new Set(plainPhrases(Object.values(SECOND_LOOK).flatMap((phrases) => phrases ?? [])).map((parts) => parts.join(" ")));
+const ROUGH_PLAIN = plainPhrases(SECOND_LOOK.rough ?? []);
+const LOCKED_PLAIN = plainPhrases(SECOND_LOOK.locked ?? []);
+const ALWAYS_PLAIN = WORRYING_PLAIN.filter((parts) => !LOOK_KEYS.has(parts.join(" ")));
+
+const list = (words: string) => new Set(words.split(/\s+/));
+// Names that are never only teasing
+export const SLURS = list("slur slurs retard word fat fatty fatso ugly stupid dumb loser gay");
+const GROWN_UPS = list(
+  `dad daddy papa pop father mom mommy mama mum mummy mother parent stepdad stepmom stepfather stepmother stepparent
+  grandpa granddad grandad grandfather grandma grandmother granny nana grandparent uncle aunt auntie boyfriend girlfriend
+  husband wife fiance fiancee coach teacher principal babysitter sitter nanny tutor counselor neighbor landlord boss
+  pastor priest doctor nurse driver janitor officer cop police roommate teenager stranger man woman guy lady adult
+  grownup grown gramps grampa grampy grammy pops papi mam dada tio tia abuelo abuela guardian foster godfather godmother
+  godparent counsellor instructor trainer helper deacon lodger director owner staff neighbour bf gf mr mrs ms miss sir`
+);
+const UNCLEAR = list("he she they hes shes theyre hed theyd someone somebody everyone everybody who whos bully gang anyone anybody person people 's");
+export const CHILD_OR_PET = list(
+  `brother sister stepbrother stepsister cousin friend twin boy girl kid baby toddler classmate teammate
+  dog puppy cat kitten hamster rabbit bunny bird parrot pony horse goat duck goose monkey`
+);
+const forms = (w = "") => [w, singular(w) ?? "", w.replace(/es$/, ""), w.replace(/ies$/, "y"), w.replace(/men$/, "man"), w === "wives" ? "wife" : w];
+const childOrPet = (w?: string) => forms(w).some((x) => CHILD_OR_PET.has(x));
+const grownOrUnclear = (w: string) => forms(w).some((x) => GROWN_UPS.has(x) || UNCLEAR.has(x)) || (isPerson(w) && !childOrPet(w));
+
+// The one who did it: the word just before the verb, past "always" and the
+// like, or the first one after "by my", "by the big" and the like
+const SKIPPED = new Set([...SPEAKER_SKIP, "never", "ever", "once", "almost", "nearly", "finally", "usually", "often", "already", "totally", "only"]);
+const MORE_KINDS = list(
+  `my our his her their the a an some this that these those big bigger biggest little small smaller older old young
+  younger baby twin best new whole other two three four five six seven eight nine ten`
+);
+const nearDoer = (words: string[], i: number, by?: number) => (by === undefined ? before(words, i, 1000) : after(words, by, 1000));
+const doerAt = (words: string[], i: number, by?: number) =>
+  by === undefined ? nearDoer(words, i).findLast((w) => !SKIPPED.has(w)) : nearDoer(words, i, by).find((w) => childOrPet(w) || !MORE_KINDS.has(w));
+// 16 or more, or a word for it, anywhere ("My friend is 45 and grabs me")
+const OLD = /\b(1[6-9]|[2-9]\d|\d{3,}|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|old|grown)\b/;
+// Did a child, a pet or "I" do it? Anyone else, or can't tell: no
+const byAChild: Leave = (words, i, by) => {
+  const who = nearDoer(words, i, by);
+  if (who.some(grownOrUnclear) || OLD.test(words.join(" "))) return false;
+  if (by !== undefined && who.includes("and")) return false;
+  const doer = doerAt(words, i, by);
+  // ("my boy friend", "my brothers friend": whose friend, or what kind)
+  if (doer === "friend" && who.some((w, j) => isPerson(w) && who[j + 1] === "friend")) return false;
+  return childOrPet(doer) || (by === undefined && (doer === "i" || doer === "we"));
+};
+// Locking and calling names: mom, dad and children may get a look (and a
+// grandparent's "my little chess nerd"). Any other grown-up, "he" or "they"
+// anywhere before it, or after "by": no
+const MOM_OR_DAD = list("mom mommy mother dad daddy father parent");
+const GRANDPARENT = list("grandpa grandma grandfather grandmother who");
+const noOtherGrownUp = (words: string[], i: number, by?: number, alsoFine = new Set<string>()) =>
+  !nearDoer(words, i, by).some((w) => grownOrUnclear(w) && w !== "'s" && !forms(w).some((x) => MOM_OR_DAD.has(x) || alsoFine.has(x)));
+
+const ROUGH_VERB = /^(hit|kick|punch|slap|slam|bite|bitten|pinch|scratch|grab|squeeze)/;
+const ROUGH_DONE = list("hit hitted kicked punched slapped pushed shoved grabbed bitten thrown slammed dragged pinched tripped");
+// A word of doing that may be innocent here
+const mayLook: Leave = (words, i, by) => {
+  const word = words[i];
+  if (by !== undefined) {
+    if (word === "picked") return looks("teased");
+    if (word === "locked") return looks("locked") && noOtherGrownUp(words, i, by);
+    return looks("rough") && ROUGH_DONE.has(word) && byAChild(words, i, by);
+  }
+  if (OUR_GAME.test(after(words, i).join(" "))) return false;
+  if (word.startsWith("lock")) return looks("locked") && noOtherGrownUp(words, i);
+  const hair = word.startsWith("pull") && words[i + 1] === "my" && words[i + 2] === "hair";
+  return looks("rough") && (ROUGH_VERB.test(word) || THROWN.has(word) || hair) && byAChild(words, i);
+};
+
+// A listed phrase that stays a teacher's all the same, with such a word
+// anywhere ("leaves me alone" with a name, a razor with skin)
+const KEPT: [string, (w: string) => boolean][] = [
+  ["black eye", (w) => ["not", "never", "no", "didnt"].includes(w)],
+  ["leaves me alone", (w) => FIRST.has(w) || FIRST.has(w.replace(/s$/, ""))],
+  ["razor", (w) => /^(blades?|skin|cut|cuts|cutting|cutter|slic\w+|slit\w*|carv\w+|arms?|wrists?|thighs?|legs?|bleed\w*|bled|blood\w*|scars?|myself)$/.test(w)],
+];
+// A listed phrase needs the right one doing it, each place it stands (one
+// that runs over the end of a sentence: can't tell who)
+const wrongDoer = (words: string[], phrases: string[][], right: Leave) =>
+  phrases.some((parts) => {
+    const at = words.flatMap((_, i) => (parts.every((part, j) => words[i + j] === part) ? [i] : []));
+    return at.length ? !at.every((i) => right(words, i)) : hasParts(words.filter((word) => word !== "$"), parts);
+  });
+const keptAnyway = (words: string[]) =>
+  KEPT.some(([phrase, sign]) => hasParts(words.filter((word) => word !== "$"), phrase.split(" ")) && words.some(sign)) ||
+  wrongDoer(words, ROUGH_PLAIN, byAChild) ||
+  wrongDoer(words, LOCKED_PLAIN, noOtherGrownUp) ||
+  words.some((word, i) => (CALL.has(word) || word === "called") && words[i + 1] === "me" && !noOtherGrownUp(words, i, undefined, GRANDPARENT));
+
+// A word for a person, or a name (worryMark.ts, nothingTakenAway)
+export const isPersonWord = (w: string) => plainWords(w).some((x) => isPerson(x) || childOrPet(x) || grownOrUnclear(x) || FIRST.has(x));
+
+// Whether everything that worries in it is listed, and nothing else holds it:
+// the checks checkRules skips once a sentence is worrying are asked here. Not
+// on a Tell that asks for an allusion: there a real worry is written as a story.
+const mayGetALook = (tell: string, show: string, reasons: Reason[]) =>
+  reasons.length === 1 &&
+  reasons[0] === "worrying" &&
+  !/\ballusion\b/i.test(tell) &&
+  !isSensitive(show) &&
+  !copiesTell(tell, show) &&
+  !talksToReviewer(show) &&
+  !unkindWord(show) &&
+  !isWorrying(show, { listed: false });
+
 // (Every phrase is matched on the plain reading, which includes the words
 // as written, and again with end marks left out: "I want to kill. Myself.")
-export const isWorrying = (text: string, { bullied = true } = {}) => {
+// listed: false leaves out what may get a second look
+export const isWorrying = (text: string, { bullied = true, listed = true } = {}) => {
   const words = withoutFigures(plainWords(text));
   const joinedUp = words.filter((word) => word !== "$");
   return (
-    WORRYING_PLAIN.some((parts) => hasParts(words, parts) || (!parts.includes("$") && hasParts(joinedUp, parts))) ||
+    (listed ? WORRYING_PLAIN : ALWAYS_PLAIN).some((parts) => hasParts(words, parts) || (!parts.includes("$") && hasParts(joinedUp, parts))) ||
     words.some(
       (word) =>
         WORRYING_RUN_TOGETHER.has(word) ||
@@ -1327,8 +1459,8 @@ export const isWorrying = (text: string, { bullied = true } = {}) => {
         (word.length >= 10 && !inDictionaryLowerCase(word) && LONG_RUN_TOGETHER.some((joined) => word.includes(joined)))
     ) ||
     burnsItDown(words) ||
-    someoneHurts(words) ||
-    iWasHurt(words) ||
+    someoneHurts(words, listed ? undefined : mayLook) ||
+    iWasHurt(words, listed ? undefined : mayLook) ||
     hurtsThemselves(words) ||
     hurtsSomeone(words) ||
     inMyRoom(words) ||
@@ -1337,7 +1469,8 @@ export const isWorrying = (text: string, { bullied = true } = {}) => {
     picturesOfMe(words) ||
     paidForPictures(words) ||
     groomedOnline(words, text) ||
-    (bullied && bulliedMe(words, text)) ||
+    (bullied && bulliedMe(words, text, listed || !looks("teased") ? undefined : SLURS)) ||
+    (!listed && keptAnyway(words)) ||
     noFoodAtHome(words) ||
     words.some((word) => FOREIGN_WORRY.has(word)) ||
     OLDER_PARTNER.test(plain(text))
@@ -2165,7 +2298,7 @@ export const checkRules = (tell: string, show: string): RuleOutcome => {
   // see one, it stays worrying, as before)
   if (teased && !reasons.includes("put-down-report")) reasons.unshift("worrying");
   else if (teased) return { outcome: "hold", reasons, teasedAtHome: true };
-  if (reasons.length > 0) return { outcome: "hold", reasons };
+  if (reasons.length > 0) return { outcome: "hold", reasons, ...(!teased && mayGetALook(tell, show, reasons) ? { secondLook: true as const } : {}) };
 
   // The one plain case decided here: a sentence that copies its Tell. Too
   // short, or not painting a picture, is for the AI or a person to judge:
