@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { logger } from "firebase-functions/logger";
 import app from "../app.js";
 import { jwtSecret } from "../config/session.js";
+import { GalleryAuthor } from "../contract/api.js";
 import Profile from "../models/profile.js";
 import {
   createSentence,
@@ -108,6 +109,29 @@ describe("POST /auth (exchange a Google ID token for our JWT)", () => {
     const saved = await Profile.findOne({ id: "google-new-user" }).orFail();
     expect(saved.firstName).toBe("Student");
     expect(saved.lastName).toBe("Torvalds");
+  });
+
+  // Some accounts hold the whole name in the first name. The gallery, which
+  // anyone can see, shows the first name as it is saved.
+  it.each([
+    ["the whole name, and no last name", { given_name: "maya torres lopez", family_name: undefined }, "Maya", "Torres lopez", "Maya T."],
+    ["part of the last name", { given_name: "Maya  Torres ", family_name: "Lopez" }, "Maya", "Torres Lopez", "Maya T."],
+    ["two first names", { given_name: "Mary Ann", family_name: "Smith" }, "Mary", "Ann Smith", "Mary A."],
+    ["a first name with a mark in it", { given_name: "Mary-Ann", family_name: "Smith" }, "Mary-Ann", "Smith", "Mary-Ann S."],
+    ["the last name first", { given_name: "Torres, Maya", family_name: undefined }, "Maya", "Torres", "Maya T."],
+    ["a dot between them", { given_name: "maya.torres", family_name: undefined }, "Maya", "Torres", "Maya T."],
+    ["an email address", { given_name: "maya.torres@school.example", family_name: undefined }, "Maya", "Torres", "Maya T."],
+    ["the last name in both", { given_name: "Maya Torres", family_name: "Torres" }, "Maya", "Torres", "Maya T."],
+    ["only spaces", { given_name: "  ", family_name: "Smith" }, "Student", "Smith", "Student S."],
+  ])("keeps one word as the first name when Google's has %s", async (_, names, firstName, lastName, shown) => {
+    verifyIdToken.mockResolvedValue({ getPayload: () => ({ ...googlePayload, ...names }) });
+
+    await request(app).post("/auth").send({ token: "t" });
+
+    const saved = await Profile.findOne({ id: "google-new-user" }).orFail();
+    expect([saved.firstName, saved.lastName]).toEqual([firstName, lastName]);
+    const inGallery = GalleryAuthor.parse({ firstName: saved.firstName, lastName: saved.lastName });
+    expect(`${inGallery.firstName} ${inGallery.lastName}.`).toBe(shown);
   });
 
   it("reuses the existing profile on later logins", async () => {

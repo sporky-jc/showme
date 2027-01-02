@@ -196,12 +196,18 @@ export const googleAuth = async (req: Request, res: Response) => {
       // Google doesn't always send a first name, and a profile needs one.
       // "Student" stands in, never part of the email: the name shows on
       // Collections, which anyone can see.
-      const fName = given_name
-        ? given_name.charAt(0).toUpperCase() + given_name.slice(1)
-        : "Student";
-      const lName = family_name
-        ? family_name.charAt(0).toUpperCase() + family_name.slice(1)
-        : "";
+      // Nor is the first name always only that: some accounts hold the whole
+      // name there. Only its first word is the first name here. The rest goes
+      // with the last name, which the gallery cuts to one letter. "Torres,
+      // Maya" is turned around, and an email or "maya.torres" is cut too.
+      // (A name written as one word, or last name first, can't be told apart.)
+      const [before, after = ""] = (given_name ?? "").replace(/@\S*/g, "").split(",", 2);
+      const [first = "", ...rest] = `${after} ${before}`.split(/[\s._]+/).filter(Boolean);
+      const restOfName = rest.join(" ");
+      const last = !family_name || restOfName.endsWith(family_name) ? restOfName : `${restOfName} ${family_name}`.trim();
+      const capital = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+      const fName = capital(first) || "Student";
+      const lName = capital(last);
 
       try {
         user = await new Profile({
