@@ -73,7 +73,8 @@ export const reviewer = onSchedule(
   {
     schedule: "every 5 minutes",
     region: "us-central1",
-    memory: "256MiB",
+    // (256 MiB ran out twice in a week on staging, and cost a backup try)
+    memory: "512MiB",
     timeoutSeconds: 300,
     // One run at a time (and one request per instance: decide mode applies
     // decisions, tasks/decide-mode-plan.md)

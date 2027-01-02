@@ -22,7 +22,7 @@ export const countsOf = (list: CopyList): Record<string, number> =>
 // Values as the database holds them: a number stays the kind it was
 const AS_STORED = { promoteValues: false, promoteLongs: false, promoteBuffers: false };
 // Documents asked for at a time. (MongoDB would send up to 16 MB at once, and
-// the timer has 256 MiB for everything.)
+// the timer has 512 MiB for everything.)
 const BATCH = 200;
 
 // Without one moment for the whole copy, a sentence is read before its
