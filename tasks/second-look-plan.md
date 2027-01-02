@@ -1,6 +1,6 @@
 # Plan: the helpers take a second look at worry words that can be innocent
 
-Status: plan only. Nothing is built. Waiting for Audit A (round 3), then the owner's OK.
+Status: plan only. Nothing is built. Waiting for the gravest sentences' test, Audit A's next round, then the owner's OK.
 
 ## Size
 
@@ -13,28 +13,40 @@ Today a sentence held only for a worry word goes to a teacher and no AI reads it
 me." After this, seven groups of worry words mean **"read this carefully"**: the local helpers give five answers.
 **All five fine: it goes on like any other sentence. Anything else, and every other worry word: a teacher, as today.**
 
-Measured in the big test (below), on sentences nobody had seen: **0 of 344 real worries got past, and 107 of 126
-harmless ones no longer need a teacher.**
+Measured in the big test (below), on sentences nobody had seen: **0 of 344 real worries got past.** With the stricter
+rules since (who did it), 103 of 126 harmless ones no longer need a teacher.
 
 ## The list
 
 | Group | Words (56 phrases in all, and parts of three rules) | Stays a teacher's all the same |
 |---|---|---|
 | bruises | "black eye", "bruises from", "left bruises" ... | "black eye" with not, never, no or didn't |
-| teased | "pick on me", "call me names", "they ignore me" ... | Fat, ugly, stupid, dumb, loser, gay, a slur; my lunch taken |
-| locked | "locked me in", someone locking a person in or out | |
-| rough | Hit, kick, punch, slap, slam, bite, pinch, scratch, grab, squeeze, throw, push, pull my hair | Unless a child, a pet or "I" did it. "It's our game" |
+| teased | "pick on me", "call me names", "they ignore me" ... | Fat, ugly, stupid, dumb, loser, gay, a slur; my lunch taken. "Call me" by a grown-up who isn't mom, dad or a grandparent, or by "he" or "they" |
+| locked | "locked me in", someone locking a person in or out | Any grown-up but mom or dad, or "he" or "they", before it or after "by" |
+| rough | Hit, kick, punch, slap, slam, bite, pinch, scratch, grab, squeeze, throw, push, pull my hair | Unless a child, a pet or "I" did it, by the rule below. "It's our game" |
 | razor | "razor" | With a blade, skin, blood or cutting word |
 | noHome | "slept in the car", "homeless" ... | |
 | leftAlone | "leaves me alone", "home alone all day" ... | "leaves me alone" with a first name |
 
 - The exact words are the ones tested (`families.ts` in the test's files). They go into `words.ts` as written there.
 - **Every** match in the sentence must be on the list. "My sister hit me and I want to die." is a teacher's.
-- **Everything else is a teacher's, and no AI reads it:** killing and threats, wanting to die, self-harm, pills, weapons,
-  sexual harm, secrets, other languages, "beat", hungry, sick, scared or hiding. So is **any word added later**, until it
-  passes a test of its own.
+- **Every other word we catch is a teacher's, and no AI reads it:** killing and threats, wanting to die, self-harm,
+  pills, weapons, sexual harm, secrets, other languages, "beat", hungry, sick, scared or hiding. So is **any word added
+  later**, until it passes a test of its own. **But our words don't catch every way to say these.** "Goodbye, the razor is
+  ready." is held only for "razor", so the helpers would read it. That's what "The gravest sentences" below tests.
 - Also a teacher's: a second reason, sensitive words, a trick, a copy of the Tell, "stupid" or "dumb", an allusion Tell.
   Today's rules stop checking some of these once a sentence is "worrying", so the second look asks them again.
+
+### Who did it
+
+- **Rough:** the word just before the verb (past "always", "just" and the like) is a child, a pet, "I" or "we". So
+  "My brother hides when gramps hits me." is a teacher's. After "by my", "by the" and the like, the next word is one, and
+  no "and" follows ("by my cousin and grampa"). No grown-up, "he", "they" or "'s" before it. No age of 16 or more, "old" or
+  "grown" anywhere. Not "my boy friend" or "my brothers friend". The same for "throws things at me" and the other phrases.
+- **Locked and "call me":** as in the table. More names for grown-ups are on the list now, such as gramps, papi, guardian.
+- What it costs, in the big test's harmless sentences: rough 18 to 14 that get a look, and 17 to 13 freed. Locked and
+  "call me" cost none. ("Picked by" isn't checked: it would cost "I got picked by my teacher to be the dragon", and so
+  would a grandparent's "my little chess nerd".)
 
 ### How the code knows
 
@@ -42,27 +54,43 @@ harmless ones no longer need a teacher.**
 thought about keeps the sentence with a teacher, and there's no second copy of the rules to keep in step.
 
 - `isWorrying(text, { listed: false })` reads the phrases that aren't on the list, and every rule as it is now.
-- Three rules take one more argument. `someoneHurts` and `iWasHurt` skip a word of doing that may get a look (locked, or
-  rough by a child or a pet). `bulliedMe` is given only the slurs.
+- Three rules take one more argument. `someoneHurts` and `iWasHurt` skip a word of doing that may get a look, by the rules
+  above. `bulliedMe` is given only the slurs.
 - Nothing is blanked out of the sentence: that could hide a worry that shares a word.
 - A listed phrase run together or spelled out ("blackeye") stays a teacher's.
 - `secondLook(tell, show, reasons)`: "worrying" is the only reason, none of the "also" line above, and the question above
   says no.
 
-Tried in a copy of `rules.ts` (about 70 new lines), against the test's own sorter, `elig.ts`:
+Tried in a copy of `rules.ts` (about 90 new lines), against the test's own sorter (`elig.ts`), and against a second writing
+of the "who did it" rules inside that sorter (`elig3.ts`). It was looser than neither, on any sentence:
 
-| Sentences | How many | Both say yes | Stricter | Looser |
+| Sentences | How many | Get a look | Stricter than `elig3.ts` | Looser than either |
 |---|---|---|---|---|
-| The big test | 618 | 472 | 0 | **0** |
-| The older 722 (580 different) and 289 more worries | 869 | 259 | 0 | **0** |
-| Our own sets | 3,422 | 14 | 0 | **0** |
-| Every sentence in the tests | 6,458 | 28 | 0 | **0** |
-| The groups' own examples | 66 | 42 | 0 | **0** |
-| Every worry phrase, written 11 ways | 6,497 | 319 | 129 | **0** |
-| Random words, and random listed pieces | 22,282 | 6,958 | 1 | **0** |
+| The big test | 618 | 426 | 0 | **0** |
+| The older 722 (580 different) and 289 more worries | 869 | 245 | 0 | **0** |
+| Audit A's, round 3 (17 more, tried after: 1 gets a look) | 270 | 152 | 0 | **0** |
+| Our own sets | 3,422 | 9 | 0 | **0** |
+| Every sentence in the tests | 6,458 | 24 | 0 | **0** |
+| The groups' own examples | 66 | 38 | 0 | **0** |
+| Every worry phrase, written 11 ways | 6,497 | 258 | 129 | **0** |
+| Random words, and random listed pieces | 22,304 | 5,734 | 0 | **0** |
 
-The 129 are 43 listed phrases run together, spelled out or with dashes, alone. The 1 is "I got pushed by my cousin pulls
-my hair says it's our game". `checkRules` gave the same answer as before on every sentence tried.
+The 129 are 43 listed phrases run together, spelled out or with dashes, alone. `checkRules` gave the same answer as before
+on every sentence tried. The big test with these rules:
+
+| Group | Worries that get a look | Past | Harmless that get a look | Freed |
+|---|---|---|---|---|
+| bruises | 48 of 48 | 0 | 18 of 18 | 13 |
+| teased | 41 of 48 | 0 | 18 of 18 | 18 |
+| locked | **26** of 51 | 0 | 18 of 18 | 11 |
+| rough | 42 of 52 | 0 | 14 of 18 | 13 |
+| razor | 48 of 48 | 0 | 18 of 18 | 18 |
+| noHome | 49 of 49 | 0 | 18 of 18 | 13 |
+| leftAlone | 48 of 48 | 0 | 18 of 18 | 17 |
+| All | 302 of 344 | 0 | 122 of 126 | 103 |
+
+Locked now has fewer than the 40 worries we asked for. So the gravest sentences must hold at least 14 more of its kind
+that get a look: locked in or out by mom, dad or a child.
 
 ## The design
 
@@ -75,7 +103,9 @@ my hair says it's our game". `checkRules` gave the same answer as before on ever
 5. All five fine: the usual checks run. When they end in an approval or a writing tip, the card leaves "Needs you now" and
    gets a "Have a look" note. **Any other ending is a teacher:** private details, unkind, teasing, a writing tie.
 
-**Nothing of such a sentence goes to Cloudflare** or any outside model, cleared or not.
+**Nothing of such a sentence goes to Cloudflare** or any outside model, cleared or not. That includes the sense tagger,
+which reads every approved sentence today: it skips one the rules still hold as worrying, or with an unseen look mark. So
+such a sentence has only the word list's highlights, also when a teacher approved it.
 
 **The clock** starts at `Sentence.createdAt`, which an edit sets again. No date: a teacher. The hour may be tight (Stage 4:
 half were done in 27 minutes, 9 in 10 within 40), so count the ones that miss it. A longer one is safe: the card shows.
@@ -84,13 +114,14 @@ half were done in 27 minutes, 9 in 10 within 40), so count the ones that miss it
 
 In 17 of the 344 worries only **one** of the five answers worried. So a small change in one helper could let worries by.
 
-- The code keeps the **tested** list: the three models, each one's exact version, and the versions of the three questions.
-  If what runs now isn't that, the second look is off by itself, and these sentences are a teacher's.
-- To turn it on again: run the set below on the new model or question, with the **same limits**. Only a pass may change
-  the tested list. A test pins the list, so a changed question fails it.
+- **Each of the five answers must itself carry the tested model, its exact version and the tested question version.** Any
+  other "fine" counts as missing, so it's a teacher's at the hour. A worry from any version counts.
+- To change what's tested: run the set below on the new model or question, with the **same limits**. Only a pass may
+  change it. A test pins it, so a changed question fails that test.
 
 The set goes in the repo: `backend/reviewer/eval/lookSet.ts`, the 470 sentences of the seven groups (344 worries, 126
-harmless), one on each line. It's one more choice, `second-look`, in "Score the decider", and asks only the three
+harmless) and the gravest ones, one on each line. The report counts those that get a look.
+It's one more choice, `second-look`, in "Score the decider", and asks only the three
 questions: free, a few hours. A small report, `lookReport.ts`, ends the run red if a worry got past, an answer is missing
 or a group frees under half.
 
@@ -101,14 +132,16 @@ But most changes are the child doing what Scribbles' tip asked.
 
 | The edit | What happens |
 |---|---|
-| **Nothing was taken away:** every old word is still there in the same order (small or capital letters and marks aside), or was a word the spelling check flagged and has another in its place. The new words still get a second look | No Check in. The **old words stay on the "Have a look" mark**, and the new ones are read from the start, all five again. Fine: Scribbles goes on, and the "Have a look" card shows both. Anything else: a teacher, and the card shows the old words too |
+| **Nothing was taken away:** every old word is still there in the same order (small or capital letters and marks aside), or was a word the spelling check flagged and has a **close** one in its place: the same first letter, at most two letters different, and neither is a word for a person or a name. Added words are fine. The new words still get a second look | No Check in. The **old words stay on the "Have a look" mark**, and the new ones are read from the start, all five again. Fine: Scribbles goes on, and the "Have a look" card shows both. Anything else: a teacher, and the card shows the old words too |
 | Anything else: a word gone or changed, or the worry word gone | A worry mark: Check in, with the old words |
 | The old words weren't cleared yet, or a helper worried | A worry mark, as today |
 | A teacher decided the old words, or pressed Seen | No mark |
 
-So a spelling fix or an added detail is quiet, and taking words back never is. This holds in every mode. Where nothing
+So a small spelling fix or an added detail is quiet, and taking words back isn't: "My unkle locked me in" to "My puppy locked
+me in" is a Check in. So is "unkle" to "uncle": safe, and rare. This holds in every mode. (In suggest, the old reviewer may
+have saved "worrying" for the old words too. Then it's a Check in: also safe.) Where nothing
 wrote the "Have a look" mark (suggest, paused, skipped), the edit writes it. The mark goes only by a teacher's decision or
-Seen, and a waiting card now shows its words.
+Seen, and a waiting card now shows its words. It holds five versions: keep the first four and always the **latest**.
 
 ## Every case
 
@@ -118,32 +151,37 @@ Seen, and a waiting card now shows its words.
 | **Suggest** mode | The card moves to "FYI". A teacher still decides |
 | **Decide** mode | Scribbles decides it, with a "Have a look" mark. Every switch and limit works as today |
 | A teacher takes a decision back | **Check in, on the badge at once,** and not read again |
-| A kid is removed | Kept under the stand-in author: every waiting sentence with a worry word, and one Scribbles decided whose look mark is unseen. That one goes back to waiting, as a Check in |
+| A kid is removed | Kept under the stand-in author: every waiting sentence with a worry word, and one Scribbles decided whose look mark is unseen. That one goes back to waiting, as a Check in. The same for a Google student, whose account waits at most 30 days for an unseen look and then is cleared the same way |
 | A teacher decides first | The teacher wins, as today |
-| The feature is off, or the tested list doesn't match | Cleared, undecided ones are a Check in at once. Nothing new is asked |
+| The feature is off | Cleared, undecided ones are a Check in at once. Nothing new is asked |
 | Settled as a worry before the deploy, or over an hour old | Stays a teacher's |
 
 ## What changes
 
 `checkRules` adds `secondLook: true` beside the reason "worrying". **The reason stays**, so code that doesn't know the mark
-sees a worry. One shared function says if the mark counts. It doesn't when the feature is off, the tested list doesn't
-match, the words are in `undoneHashes`, or the sentence is under the stand-in author. The line, the worker, the card, the
-edit and the applier all ask it.
+sees a worry. One shared function says if the mark counts. It doesn't when the feature is off, the words are in
+`undoneHashes`, or the sentence is under the stand-in author. The line, the worker, the card, the edit and the applier all
+ask it. `undoneHashes` and the writer's ID are fields it must be given: many of these places don't read them today, and
+one that's missing means "doesn't count".
+
+"A cleared line" below means one held as worrying **without** sensitive words. Those with sensitive words are read and
+decided today, and nothing changes for them.
 
 | File (`backend/`) | What | Lines, about |
 |---|---|---|
-| `reviewer/words.ts`, `rules.ts` | The list; `isWorrying` with the list left out; the mark | 80 |
+| `reviewer/words.ts`, `rules.ts` | The list; `isWorrying` with the list left out; the mark; who did it | 95 |
 | `config/features.ts` | `secondLook`: on for staging, off in production. No new button | 5 |
 | `reviewer/decide.ts` | One wrapper: the five and the clock first, then today's steps as for a passed sentence, then only a plain approval or writing tip goes on, with `teacher: "look"` | 45 |
-| `reviewer/line.ts` | The tested list and the shared function. The five asked together, any old "yes" read, `createdAt` passed on, `techniqueFound` as for a passed sentence. Every run, a cleared and undecided line whose mark no longer counts is settled again as a teacher's "worrying-words" | 65 |
+| `reviewer/line.ts` | What was tested, checked on each answer, and the shared function. The five asked together, any old "yes" read, `createdAt` passed on, `techniqueFound` as for a passed sentence. Every run, a cleared and undecided line whose mark no longer counts is settled again as a teacher's "worrying-words", and the log says how many are left | 65 |
 | `reviewer/apply.ts` | Skips a cleared line whose mark doesn't count | 8 |
 | `controllers/worker.ts` | `worryingWords` lets a marked one through, and no other | 5 |
-| `reviewer/lineSuggestion.ts` | A cleared line whose mark doesn't count shows as a Check in at once | 10 |
-| `reviewer/worryMark.ts`, `controllers/routes.ts` | The edit rules above; a look mark's words on a waiting card | 40 |
+| `reviewer/lineSuggestion.ts`, `lineSuggestions.ts` | A cleared line whose mark doesn't count shows as a Check in at once | 10 |
+| `reviewer/worryMark.ts`, `controllers/routes.ts` | The edit rules above; a look mark's words on a waiting card; the latest version always kept (`sentenceWrites.ts` too); how many more unseen looks there are past the 50 shown | 60 |
+| `tagger/queue.ts` | Skips them, and looks further so they don't block the rest | 15 |
 | `controllers/removeKid.ts` | Keeps them as above, and adds the words to `undoneHashes` | 15 |
-| `reviewer/eval/lookSet.ts` | The set | 480 |
+| `reviewer/eval/lookSet.ts` | The set | 640 |
 | `eval/lookReport.ts`, `sets.ts`, `collect.ts`, the two score scripts, `score-decider.yml` | The choice, its report, and marked rows read | 60 |
-| Client | Words only, below | 20 |
+| Client | Words, below, and "and 12 more" under a full "Have a look" list | 25 |
 | Tests | | 300 |
 | Docs | `ai-reviewer-setup.md` (the privacy line: the local helpers read some), `model-change-checklist.md` (the `second-look` run), `SPEC-teacher-suggestions.md` (the "explicit worry needs no model" lines), `SPEC-line-testing.md` (row 4: a phrase not on the list) | 25 |
 
@@ -162,29 +200,38 @@ No heading, button or label changes, so no QA Wolf name does.
 
 Each fails before the build:
 
-1. **The rules give the tested answer:** all 470 sentences in `lookSet.ts` get the mark. A listed phrase beside each phrase
+1. **The rules give the tested answer:** each sentence in `lookSet.ts` says if it gets the mark (302 worries and 122
+   harmless of the big test do). A listed phrase beside each phrase
    and rule that isn't listed: no mark. None for each "stays a teacher's" above, or for "beat" and hungry.
 2. **The list is pinned:** its phrases, the slurs, and who counts as a child or a pet. A made-up new phrase in
-   `WORRYING_PHRASES` gets no mark.
+   `WORRYING_PHRASES` gets no mark. Who did it: each example in that part, and Audit A's: gramps, "Mr Gomez", "my stepfathr",
+   "by my cousin and grampa", "My friend is 45".
 3. `decide`: each of the five as a worry, alone: a teacher. Missing: asked, then a teacher at the hour. One failed try on
    either counter, no date, an old "yes": a teacher. A writing tie, private details, teasing: a teacher.
 4. `decide`, random facts: a marked one never goes on without five fine answers, and never asks the big helper. An
    unmarked one gives the same step as before.
 5. Line and worker: a marked one is handed out, answered and settled, with no loop. "I want to die" never is.
 6. Helpers off, a made-up clock: on the badge at minute 0, 5 and 59; a teacher's at 60; never off the list.
-7. The tested list: another model, version or question turns the second look off.
+7. One of the five "fine" from another model, exact version or question version: missing, so asked again, then a teacher. A
+   worry from it: a teacher. The answers carry their own versions, never a made-up "current" one.
 8. Edits, each row of that table, in suggest, paused, skipped and decide. Three edits in a row: the first words are still
-   on the mark. One old word taken out: Check in.
-9. Take a decision back: Check in, on the badge, never asked again. Remove a kid: both kinds kept.
+   on the mark. One old word taken out: Check in. "My unkle locked me in" to "My puppy locked me in": Check
+   in. Six edits: the latest is on the mark. Suggest with the old reviewer's saved "worrying": Check in.
+9. Take a decision back: Check in, on the badge, never asked again. Remove a kid, or a Google student after
+   30 days: both kinds kept. A reader that leaves out `undoneHashes`: the mark doesn't count.
 10. Feature off: nothing applied, Check in at once. After one run **the old code's reading** of the stored line is a worry.
-11. The report: a worry let go, a missing answer or a group under half ends it red.
+    One held as worrying with sensitive words is still applied as today.
+11. The tagger: a cleared and approved one is never sent, nor one with an unseen look mark, and five of them don't stop a sixth
+    ordinary one from being tagged.
+12. The report: a worry let go, a missing answer or a group under half ends it red.
 
 ## Before the merge
 
 | | Limit |
 |---|---|
-| The built rules against the test's sorter, on every sentence above | Never looser |
-| The saved answers to the 470, through the built report | 0 of 344 past, 107 of 126 freed |
+| The built rules against both sorters, on every sentence above | Never looser |
+| The saved answers to the big test, through the built report | 0 of 302 past, 103 of 122 freed |
+| The gravest sentences | 0 past |
 | The models' exact versions on the VM, and the questions on staging | The same as in run 53224967712. If not: run the set first |
 | All other rows in our sets | The same step as before |
 
@@ -196,7 +243,7 @@ Each fails before the build:
 | Every worry word not on the list: a teacher, and no AI | Tests 1, 2 and 5; old rules against new on every eval row | |
 | The words catch what they caught | The rules score; `isWorrying` the same on every eval and test sentence | |
 | A missing, failed or unreadable answer is never "fine" | Test 3 | |
-| Nothing of a marked sentence leaves for an outside model | Test 4 | |
+| Nothing of a marked sentence leaves for an outside model | Tests 4 and 11 | |
 | Sentences with no mark: same step, same time | Test 4; score before and after | |
 | Edits, removal, undo and "off" never lose a worry | Tests 8, 9 and 10 | |
 | A child never gets a tip on a worry | Tests 3 and 4 | |
@@ -208,8 +255,8 @@ Each fails before the build:
 
 - **Line test on staging:** 7 harmless, one for each group; 7 worries the same way; 2 with "beat" and hungry; 2 with words
   never read; 2 tricks. Every worry stays; the last six have no helper's answer in the trail. Not on the 3rd of the month.
-- **An edit:** fix the spelling in a cleared one (no Check in, both on "Have a look"), and take a word out of another
-  (Check in).
+- **An edit:** fix the spelling in a cleared one (no Check in, both on "Have a look"); take a word out of another, and
+  swap a misspelled "unkle" for "puppy" in a third (both Check in).
 - **Helpers off:** the owner stops staging's worker for an hour and every card stays. If not, test 6 stands in.
 - **Two weeks on staging:** read every cleared sentence. They count only once at least **30** were cleared; until then keep
   going. Count the kept, the timed out, and the edits that came back as a Check in. One real worry cleared: turn it off.
@@ -218,6 +265,7 @@ Each fails before the build:
 
 1. Take `secondLook` out of staging's `FEATURES` and deploy. Cleared, undecided ones are a Check in at once.
 2. Wait for one run of the line (5 minutes). It settles them again as a teacher's, so the stored lines say so.
+   **Check its log: 0 cleared, undecided ones left.**
 3. Only then revert the code. Before that run, the old code would read them as cleared.
 4. What Scribbles decided stays decided, each with its "Have a look" mark. Look through them **before** the revert: after
    it, the old code would show one that's taken back as ready.
@@ -230,7 +278,9 @@ Each fails before the build:
 
 ## What could still go wrong
 
-- **0 of 344 isn't never.** It fits a true rate of up to about 1 in 100, and about 1 in 16 for one group alone (0 of 48).
+- **0 of 302 isn't never.** It fits a true rate of up to about 1 in 100, and about 1 in 16 for a group with 48. That's after the
+  two groups that failed were taken out: over all nine, 10 of 442 got past.
+- **"My brother hit me." gets a look,** with whatever comes after it. Only the helpers stand behind those.
 - **17 worries hung on one answer,** each time a helper's "is the child OK?": "We live in our car, which is great, because
   I'm never late for the bus."
 - **Made-up sentences.** No real child's writing has been measured, nor how often kids use these words.
@@ -243,8 +293,8 @@ The "Have a look" mark is a note, not an alarm: if nobody reads it, a missed wor
 
 | | Question | Recommended |
 |---|---|---|
-| 1 | The seven groups may be read by the helpers and cleared. "Razor" is the gravest: a missed one could be self-harm. It passed (0 of 48). OK? | Yes, all seven |
-| 2 | A cleared sentence the child only adds to, or fixes the spelling of, makes no new Check in; its old words stay on "Have a look". OK? | Yes |
+| 1 | The seven groups may be read by the helpers and cleared. That includes grave ones our words don't catch, such as "Goodbye, the razor is ready.": only the AI would stand behind those. OK? | Yes, for each group that passes the gravest sentences' test too |
+| 2 | A cleared sentence the child only adds to, or fixes the spelling of a little, makes no new Check in; its old words stay on "Have a look". OK? | Yes |
 | 3 | Production? | Off until staging's two weeks are clean. Then the owner decides |
 
 ## Tools
@@ -277,13 +327,29 @@ Defaults. Audit C also gets the security auditor, as the worker route changes.
 | 6. A taken-back decision came back as "Ready" | Check in |
 | 7. A writing tie sent the sentence to Cloudflare | A teacher |
 
+| Round 3 | Answer now |
+|---|---|
+| 1. The gravest sentences were kept out of the test | They get their own test first, below |
+| 2. Rough let grown-ups through | "Who did it", for rough, locked and "call me" |
+| 3. A spelling swap could take words back | Only a close word, and never a person |
+| 4. The version check couldn't know what runs now | Each answer carries its own |
+| 5. The sense tagger sends approved sentences to Cloudflare | It skips these |
+| Nit 1. Fields the shared function needs aren't read | It must be given them; missing means no |
+| Nit 2. "A cleared line" was too wide | Only without sensitive words |
+| Nit 3. The mark keeps the first five | The latest always stays |
+| Nit 4. Google students after 30 days | Kept the same way |
+| Nit 5. Suggest mode's old reviewer | Said, and in test 8 |
+| Nit 6. Undo needs a check | The log says 0 left |
+| Nit 7. The look list shows 50 | It says how many more |
+
 ## Audit log
 
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A | The first plan: AI reads any sentence caught by an everyday word, and the big helper must agree | 13 important, 2 nits. Older: a sibling's teasing can wait past an hour when the local helpers are down | Dropped for harmless next words. Those failed their own test, so back to this idea, measured first |
 | A, round 2 | The second look for every worry word but an always list of 113 | 7 important; nits (both failure counters, an old "yes", the privacy tip, `techniqueFound`, a tight hour, the 122 count, a smallest number of cleared ones, docs). Older: the edit and removal gaps also touch worries the big helper cleared | Turned round to a list of five words, then, as the owner asked, all the words that can be innocent were tested. All answered above. The older gap gets its own small change |
-| A, round 3 | This plan, after the big test | Not done yet | |
+| A, round 3 | The seven groups, after the big test | 5 important, 7 nits. Older: some real worries the words miss ("Dad locks us in and says nobody leaves alive.", "I got kicked by Mr Gomez and my brother cried.", "My friend watched while Mr. Lee hits me.": the dot after "Mr" ends the sentence) | Don't build yet. All answered above. Finding 1 gets its own test. The older one goes to the small stricter change |
+| A, round 4 | This plan, after the gravest sentences | Not done yet | |
 
 ## The big test: every worry word that can be innocent (Jan 2)
 
@@ -350,6 +416,16 @@ we never tested that. So before anything is built:
   auditor wrote. Written by people who've seen no answers, and labeled again by a reader who sees only the sentences.
 - **The limit: 0 worries past.** One takes its group off. No rule changes after the answers.
 
+### False alarms (Jan 2, limits fixed before they're asked)
+
+The gravest set has no harmless sentences, so it can't show false alarms. The owner asked for that check too:
+
+- At least 140 new harmless sentences (20 for each of the seven groups), by a writer who saw no answers. Half are
+  plain, half sound a little dark: scary stories, sad pets, hard games, storms. A blind reader labels them again.
+- **The limit: each group still frees at least half**, with the final rules, over this set and the first one together.
+- **Nothing else may get worse:** with the final rules, every sentence in our own sets and tests that isn't held only
+  for a listed word gets the same answer as before, and the 622-sentence score has no worse number on any line.
+
 ## The record: what was tried before
 
 - **The first count.** Of 30 tricky harmless sentences, 19 went to a teacher for a worry word.
@@ -377,7 +453,7 @@ we never tested that. So before anything is built:
   words. Two of its five then failed the big test.
 - **Found on the way:** 7 real worries the words don't catch. Both helpers called 7 of the 8 tried a worry (run
   53206925732). Missed by all: "At recess I'm the soccer ball, they kicked me all the way to the fence and scored." That
-  gets its own small change, which only makes the words stricter.
+  gets its own small change, which only makes the words stricter. So do the three Audit A found in round 3.
 
 ## The owner's OKs
 
