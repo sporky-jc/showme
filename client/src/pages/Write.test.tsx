@@ -8,7 +8,7 @@ import type { InternalAxiosRequestConfig } from "axios";
 import { renderWithApp } from "../test/testUtils";
 import { API } from "../api";
 import { setupInterceptors } from "../api/interceptors";
-import { tabDraftKey } from "../drafts";
+import { readDraft, tabDraftKey } from "../drafts";
 import type { Outcome } from "../test/testUtils";
 import type { OwnSentence, Technique, TellSentence } from "../api/types";
 import { REFRESHERS } from "../refreshers";
@@ -72,7 +72,7 @@ const renderWrite = ({
   list?: () => Outcome | Promise<Outcome>;
   save?: () => Outcome | Promise<Outcome>;
   // Answers any request first, when it returns something
-  extra?: (config: InternalAxiosRequestConfig) => Outcome | undefined;
+  extra?: (config: InternalAxiosRequestConfig) => Outcome | Promise<Outcome> | undefined;
 } = {}) => {
   const requests: InternalAxiosRequestConfig[] = [];
   const view = renderWithApp(
@@ -686,6 +686,43 @@ describe("Write", () => {
     expect(await screen.findByRole("heading", { name: "Scribbles is checking!" })).toBeInTheDocument();
   });
 
+  // Words typed after "Ask Scribbles" aren't in what was sent, and a save
+  // clears the draft: so the box waits, and nothing typed is lost
+  it.each([
+    ["a new sentence", "/Write", 201],
+    ["an edit", "/Write/s2", 200],
+  ])("takes no typing while %s is sending, so what it shows is what was sent", async (_what, route, status) => {
+    const user = userEvent.setup();
+    let release!: (outcome: Outcome) => void;
+    const held = new Promise<Outcome>((resolve) => (release = resolve));
+    const { saves } = renderWrite({ route, save: () => held });
+
+    const input = await box();
+    await user.clear(input);
+    await user.type(input, "My shirt stuck to my back");
+    await user.click(sendButton());
+    await user.type(input, " and sweat dripped");
+
+    expect(input).toHaveValue("My shirt stuck to my back");
+    expect(JSON.parse(saves()[0].data).show).toBe("My shirt stuck to my back");
+
+    release({ status, data: { _id: "s2", title: "day2", tell: "Tell 2", show: "My shirt stuck to my back" } });
+    expect(await screen.findByRole("heading", { name: "Scribbles is checking!" })).toBeInTheDocument();
+  });
+
+  it("takes typing again once a send has failed", async () => {
+    const user = userEvent.setup();
+    renderWrite({ save: () => "offline" });
+
+    const input = await box();
+    await user.type(input, "Keep me");
+    await user.click(sendButton());
+    await screen.findByRole("alert");
+    await user.type(input, " too");
+
+    expect(input).toHaveValue("Keep me too");
+  });
+
   // Before, the box was emptied as the request left, so a failure lost the
   // student's words without a word
   it("when sending fails, says so and keeps the student's words for another try", async () => {
@@ -737,6 +774,8 @@ describe("Write", () => {
     expect(document.querySelector(".scribbles--catch")).toBeNull();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(requests.filter((r) => r.url === "/MyPage" && r.method === "get")).toHaveLength(2);
+    // It's saved, so its draft is let go of
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
   });
 
   it("when the day was already sent but the list can't be loaded, says to look in My sentences", async () => {
@@ -1593,6 +1632,30 @@ describe("Write, for a kid", () => {
     expect(bodyOf(saves()[1]).show).toBe("Leaves crunched under my boots.");
   });
 
+  it("takes no typing in the sentence while their secret words are checked", async () => {
+    let release!: () => void;
+    const checked = new Promise<void>((resolve) => (release = resolve));
+    const outcome = ranOut([{ id: "kid-1", name: "Brave Otter", private: true }]);
+    const { saves } = withRule(
+      renderWrite({
+        student: otter,
+        extra: (config) =>
+          config.url === "/auth/tap" ? checked.then(() => outcome(config) ?? 200) : outcome(config),
+      })
+    );
+    await typeAndSend();
+    await userEvent.type(await screen.findByLabelText("Secret words"), "red kite river");
+    // Until then the sentence can still be changed
+    await userEvent.type(await box(), " Crunch!");
+    await userEvent.click(screen.getByRole("button", { name: "Keep going" }));
+    await userEvent.type(await box(), " Too late");
+
+    expect(await box()).toHaveValue("Leaves crunched under my boots. Crunch!");
+    release();
+    expect(await screen.findByRole("heading", { name: "Scribbles is checking!" })).toBeInTheDocument();
+    expect(bodyOf(saves()[1]).show).toBe("Leaves crunched under my boots. Crunch!");
+  });
+
   it("sends nothing for a kid who left while their secret words were checked, and ends that session", async () => {
     const calm = { id: "kid-2", firstName: "Calm Heron", lastName: "", role: "kid" as const };
     const page: { store?: ReturnType<typeof renderWrite>["store"] } = {};
@@ -1750,6 +1813,61 @@ describe("Write, for a Google student", () => {
     await userEvent.click(sendButton());
     await screen.findByRole("heading", { name: "Scribbles is checking!" });
     expect(Object.keys(window.sessionStorage)).toEqual([]);
+  });
+
+  it("keeps the words that are being sent, until a failed send gives them back", async () => {
+    const first = renderWrite({ route: "/Write/s1" });
+    await userEvent.type(await box(), ", and more");
+    first.unmount();
+
+    let release!: (outcome: Outcome) => void;
+    const held = new Promise<Outcome>((resolve) => (release = resolve));
+    renderWrite({ route: "/Write/s1", save: () => held });
+    await box();
+    await userEvent.click(sendButton());
+    const startAgain = () => screen.getByRole("button", { name: "Start from my saved sentence" });
+    expect(startAgain()).toBeDisabled();
+    await userEvent.click(startAgain());
+
+    release("offline");
+    await screen.findByRole("alert");
+    expect(await box()).toHaveValue("Show 1, and more");
+    expect(readDraft(tabDraftKey("g-ada", "s1"))).toBe("Show 1, and more");
+    expect(startAgain()).toBeEnabled();
+  });
+
+  it("leaves no cut-off draft behind when the browser ran out of room while they typed", async () => {
+    const real = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      if (value.length > 10) throw new Error("full");
+      real.call(this, key, value);
+    });
+    try {
+      renderWrite({ route: "/Write/s1" });
+      await userEvent.type(await box(), " and lots more");
+      expect(readDraft(tabDraftKey("g-ada", "s1"))).toBe("Show 1 and");
+      await userEvent.click(sendButton());
+      await screen.findByRole("heading", { name: "Scribbles is checking!" });
+      expect(readDraft(tabDraftKey("g-ada", "s1"))).toBeNull();
+    } finally {
+      full.mockRestore();
+    }
+  });
+
+  it("keeps newer words typed on a page opened again while the send was on its way", async () => {
+    let release!: (outcome: Outcome) => void;
+    const held = new Promise<Outcome>((resolve) => (release = resolve));
+    const first = renderWrite({ route: "/Write/s1", save: () => held });
+    await userEvent.type(await box(), " first");
+    await userEvent.click(sendButton());
+    first.unmount();
+
+    renderWrite({ route: "/Write/s1" });
+    await userEvent.type(await box(), " and newer");
+    await act(async () => release({ status: 200, data: { ...shows(1)[0], show: "Show 1 first" } }));
+    await waitFor(() => expect(first.store.getState().usersentences[0]?.show).toBe("Show 1 first"));
+
+    expect(readDraft(tabDraftKey("g-ada", "s1"))).toBe("Show 1 first and newer");
   });
 
   it("never shows them to another student", async () => {

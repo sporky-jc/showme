@@ -3052,7 +3052,8 @@ summary,
   border-radius: 18px;
 }
 
-.paper-write__send:disabled {
+.paper-write__send:disabled,
+.paper-write__left-picks .paper-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }

@@ -420,6 +420,13 @@ function WriteSentence({ id }: { id: string | undefined }) {
     if (!editing && !tellEntry) return;
     setSaving(true);
     setProblem(null);
+    // Saved: let go of the draft. Not of newer words, typed on a page that
+    // was opened again while this one's answer was on its way. (Compared with
+    // the draft, not the text: a full browser may have kept only part of it.)
+    const keptAtSend = readDraft(draftBox);
+    const letGo = () => {
+      if (readDraft(draftBox) === keptAtSend) keepDraft(draftBox, null);
+    };
     // The server sets the rest itself: the day's Tell (from the same list),
     // and an edit goes back to waiting to be checked, with a new date
     // A save says which student it is from: the server refuses it if
@@ -449,7 +456,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
       return;
     }
     if (result.kind === "saved") {
-      keepDraft(draftBox, null);
+      letGo();
       dispatch(fetchUser());
       // As the server saved it (trimmed), with the Tell it stored
       setSent({ sentence: { ...result.sentence, tell: result.sentence.tell ?? storedTell ?? tell }, again: false });
@@ -459,7 +466,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
       if (result.sentence.show === text.trim()) {
         // This same sentence, saved by an earlier press whose answer was
         // lost on the way back: show it as the server has it
-        keepDraft(draftBox, null);
+        letGo();
         setSent({ sentence: result.sentence, again: true });
         return;
       }
@@ -589,6 +596,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
                   <button
                     type="button"
                     className="paper-btn"
+                    // These words are on their way: a failed send needs them
+                    disabled={saving}
                     onClick={() => {
                       // With the kept words gone, the box shows the saved sentence
                       keepDraft(draftBox, null);
@@ -620,6 +629,10 @@ function WriteSentence({ id }: { id: string | undefined }) {
               className="paper-write__box"
               rows={4}
               value={text}
+              // What's typed after the send isn't in it, and a save lets go
+              // of the draft: nothing more goes in until the answer. (Not
+              // `disabled`, which would drop the keyboard.)
+              readOnly={saving}
               placeholder="Don't just tell me, instead SHOW ME!"
               aria-describedby={[
                 openedOnLeftWords && "show-left",

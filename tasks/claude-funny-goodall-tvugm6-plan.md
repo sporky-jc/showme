@@ -115,3 +115,68 @@ Defaults. PR 4: `claude-security` "scan changes" at low (CLAUDE.md's paths).
 - Mockup: none needed.
 - Left for the owner: what a teacher does after a worry (an "I've checked in"
   choice, the family's contact, a guide).
+
+# Plan 2: words typed while a sentence is sending are not lost
+
+## Size
+
+Normal: the Write page's box behaves differently for the moment a save takes.
+One file, `client/src/pages/Write.tsx`, and its test.
+
+## Goal
+
+Today the box can still be typed in while the button says "Sending…". If the
+save works, those extra words are gone: not saved, not shown, and the draft is
+cleared. This is most likely on slow school wifi. After this, while the page
+is open, what the box shows is what is sent, and a finished save never clears
+newer words.
+
+How we'll know after merge: staging's commit is the merge, its automatic QA
+Wolf run is green, and the review's own steps (hold the save, type more) leave
+the box as it was sent.
+
+(As changed after Audit A.)
+
+## What changes
+
+- `Write.tsx`: the box gets `readOnly={saving}`. Not `disabled`: that would
+  drop the keyboard and grey the words out. `saving` also covers the check of
+  a kid's secret words, which ends in the same send.
+- "Start from my saved sentence" is off while sending: it swaps the box and
+  drops the draft, so a failed send would have lost the words.
+- A save that worked lets go of the draft only if it hasn't changed since the
+  send. A child who left the page and came back during the save may
+  have typed newer ones.
+- `Write.test.tsx`: typing while sending changes nothing, for a new sentence
+  and an edit, and while secret words are checked. After a failed save the
+  box takes typing again, with the words kept.
+
+Left alone: saves have no time limit of their own, so a very slow one keeps
+the box locked as long as the button is off today. A reload opens the box
+again with the words kept.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| A failed save keeps the words, and they can be changed and sent again | existing tests, and a new check that the box takes typing | yes |
+| The focus and the cursor stay where they are in the box while sending (a phone may hide its on-screen keyboard) | a look in Chromium | yes |
+| A draft is kept until the save works, then let go of | existing tests | yes |
+| What is sent, and for which student and Tell | existing tests | yes |
+| Names QA Wolf uses: "Ask Scribbles", "Sending…", "Now show it" | no name changes; existing tests | yes |
+
+## Tools
+
+Defaults. No new look, so no mockup.
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| A1 | the plan | 1 / 2 / 2 | The important one taken: "Start from my saved sentence" is off while sending. Nit taken: the focus row promises only what was checked. Older, taken: a finished save never clears newer words. Left: no reason shown for the locked box besides "Sending…" on the button; "You're signed in!" can show by mistake if the student's details refresh during a save that needs a sign-in (no words lost, the next press puts it right). |
+| C1 | the code | 1 / 2 / 2 | All three taken: a full browser could leave a cut-off draft behind after a save (now compared with the draft as it was at the send, with a test); the "already sent" path is tested too; "Start from my saved sentence" looks off when it is. Older, left: newer words on a *new* sentence's page opened again mid-save stay under its Tell, not the sentence; a second tab on a kid's own device loses its kept-for-good copy when the first tab saves. |
+
+## The owner's OKs
+
+- "Fix the lost words next" (Jan 1, 2027, in the chat), with the standing
+  permissions in `CLAUDE.md`.
