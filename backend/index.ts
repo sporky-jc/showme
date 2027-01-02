@@ -34,6 +34,12 @@ if (databaseAccess) {
       dbName: process.env.DATABASE_NAME,
       // Give up on one attempt after 10s (default 30s), so a retry comes sooner
       serverSelectionTimeoutMS: 10000,
+      // Give up on a question the database leaves unanswered for 20s. (The
+      // driver asks most questions twice, so 40s, not a minute and a half.)
+      socketTimeoutMS: 20000,
+      // Each server's share of the connections the database allows: the 10
+      // servers below, and the scheduled jobs, must fit in 500
+      maxPoolSize: 20,
     })
   )
     // Then the profiles' email index and roles (models/profile.ts). A failure

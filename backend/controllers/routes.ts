@@ -57,8 +57,9 @@ import tellList, { tellForTitle } from "../public/tellList.js";
 import { readSession } from "../middlewares/auth.js";
 import { forSelf } from "./auth.js";
 import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
-import { answer } from "../utils/answer.js";
+import { answer, fitted } from "../utils/answer.js";
 import { mendedRows, rowsThatFit } from "../utils/rowsThatFit.js";
+import { shareReads } from "../utils/shareReads.js";
 import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
 import { failed, firstProblem, messageOf } from "../utils/errors.js";
 import { storyNameTip } from "../utils/storyNames.js";
@@ -750,17 +751,23 @@ export const updatePendingApprovalSentences = async (
   }
 };
 
+// The gallery's whole answer, all approved sentences, newest first. It is the
+// same for everyone, needs no sign-in and grows with every sentence, so calls
+// that come together share it, as the very bytes that are sent: 80 at once
+// used to build 80 copies, and could run a server out of memory.
+const galleryAnswer = shareReads(async () => {
+  const approvedSentences = await gallerySentences();
+  // GallerySentences, not the Teacher page's SentencesWithAuthor: anyone
+  // can read this answer, so each author goes out as a first name and a
+  // last initial only (see GalleryAuthor)
+  // (one broken record is left out, never the whole gallery)
+  return Buffer.from(JSON.stringify(fitted(GallerySentences, rowsThatFit(GallerySentence, approvedSentences))));
+});
+
 // fetch approved sentences from database
 export const fetchApprovedSentences = async (req: Request, res: Response) => {
   try {
-    // find all approved sentences, newest first
-    const approvedSentences = await gallerySentences();
-
-    // GallerySentences, not the Teacher page's SentencesWithAuthor: anyone
-    // can read this answer, so each author goes out as a first name and a
-    // last initial only (see GalleryAuthor)
-    // (one broken record is left out, never the whole gallery)
-    answer(res, 200, GallerySentences, rowsThatFit(GallerySentence, approvedSentences));
+    res.status(200).type("json").send(await galleryAnswer());
   } catch (error) {
     failed(res, error);
   }
