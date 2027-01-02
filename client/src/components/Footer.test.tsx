@@ -5,7 +5,7 @@ import Footer from "./Footer";
 import { renderWithApp } from "../test/testUtils";
 
 const renderFooter = (classCodes: boolean, user: object = {}) =>
-  renderWithApp(<Footer />, { state: { user, features: { senseHighlights: false, senseCoach: false, classCodes, secondLook: false } } });
+  renderWithApp(<Footer />, { state: { user, features: { senseHighlights: false, senseCoach: false, classCodes } } });
 
 describe("Footer", () => {
   it("keeps its copyright line", () => {
@@ -23,7 +23,7 @@ describe("Footer", () => {
       <Routes>
         <Route path="*" element={<><Where /><Footer /></>} />
       </Routes>,
-      { route: "/about", state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: false, secondLook: false } } }
+      { route: "/about", state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: false } } }
     );
     const link = screen.getByRole("link", { name: "Show ME" });
     // The href is the real guard: the old link's press also landed on "/"

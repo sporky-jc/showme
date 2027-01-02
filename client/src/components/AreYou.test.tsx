@@ -67,7 +67,7 @@ const open = ({
       usersentences: [sentence],
       tellsentences: tells,
       session: { checked: false, featuresAnswered: true, letIn: undefined },
-      features: { senseHighlights: false, senseCoach: false, classCodes: true, secondLook: false },
+      features: { senseHighlights: false, senseCoach: false, classCodes: true },
     },
     respond: (config) => {
       if (config.url === "/Login") return typeof login === "function" ? login() : login;
@@ -421,7 +421,7 @@ describe("a page whose student isn't the one signed in any more", () => {
         usersentences: [],
         tellsentences: tells,
         session: { checked: true, featuresAnswered: true, letIn: (asking as { id: string }).id },
-        features: { senseHighlights: false, senseCoach: false, classCodes: true, secondLook: false },
+        features: { senseHighlights: false, senseCoach: false, classCodes: true },
       },
       respond: (config) => {
         const pageOf = config.headers.get("X-Page-Of");

@@ -23,7 +23,7 @@ const renderPanel = (start: AutoDecide | undefined, { fail = false, hold }: { fa
   const onSaid = vi.fn();
   let now = start;
   renderWithApp(<OwnerSettings onSaid={onSaid} />, {
-    state: { features: { senseHighlights: true, senseCoach: false, classCodes: false, secondLook: false } },
+    state: { features: { senseHighlights: true, senseCoach: false, classCodes: false } },
     respond: async (config): Promise<Outcome> => {
       requests.push(config);
       if (config.url !== "/Admin/owner") return 404;
@@ -68,7 +68,7 @@ describe("Scribbles decides", () => {
     expect(within(box).getByText(/Scribbles decides: on, since/)).toBeInTheDocument();
     expect(
       within(box).getByText(
-        /A worry waits for a teacher, unless the big helper says it's OK\. So does a word that can be a worry, unless all his helpers say it's OK\. Then Scribbles may decide it, and it shows there too\. A trick to fool him may just be sent back\./,
+        /A worry waits for a teacher, unless the big helper says it's OK\. Then Scribbles may decide it, and it shows there too\. A trick to fool him may just be sent back\./,
       ),
     ).toBeInTheDocument();
     expect(within(box).queryByText(/Worries always wait/)).not.toBeInTheDocument();

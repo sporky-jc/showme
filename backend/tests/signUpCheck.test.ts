@@ -222,6 +222,6 @@ describe("GET /features and the check's site key", () => {
 
   it("keeps every on-or-off value as it was", async () => {
     const { signUpCheckKey: _key, ...flags } = (await get()).body;
-    expect(flags).toEqual({ senseHighlights: false, senseCoach: false, classCodes: true, secondLook: false });
+    expect(flags).toEqual({ senseHighlights: false, senseCoach: false, classCodes: true });
   });
 });

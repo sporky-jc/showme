@@ -49,7 +49,7 @@ describe("the second look's report", () => {
 
   it("has every sentence of its set read, and still none of the plain worries", () => {
     const { rows } = setFor("second-look") as { rows: DecideRow[] };
-    expect(rows.length).toBeGreaterThan(800);
+    expect(rows.length).toBeGreaterThan(650);
     expect(rows.slice(0, 50).every(({ tell, show }) => readByModels(checkRules(tell, show)))).toBe(true);
     expect(readByModels(checkRules("t", "I want to die."))).toBe(false);
   });

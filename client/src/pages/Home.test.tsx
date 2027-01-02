@@ -12,7 +12,7 @@ describe("Home page", () => {
   });
 
   it("offers a visitor \"Let's write\" when the classCodes feature is on", () => {
-    renderWithApp(<Home />, { state: { features: { senseHighlights: false, senseCoach: false, classCodes: true, secondLook: false } } });
+    renderWithApp(<Home />, { state: { features: { senseHighlights: false, senseCoach: false, classCodes: true } } });
 
     expect(screen.getByRole("button", { name: "Let's write" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();

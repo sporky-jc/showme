@@ -57,7 +57,7 @@ const open = ({ route = "/write", now = ada, hold }: { route?: string; now?: typ
       usersentences: [],
       tellsentences: tells,
       session: { checked: true, featuresAnswered: true, letIn: ada.id },
-      features: { senseHighlights: false, senseCoach: false, classCodes: false, secondLook: false },
+      features: { senseHighlights: false, senseCoach: false, classCodes: false },
     },
     respond: (config: InternalAxiosRequestConfig) => {
       // (Nobody is signed in: the hour is up)

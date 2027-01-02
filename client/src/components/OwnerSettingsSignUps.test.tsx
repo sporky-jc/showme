@@ -29,7 +29,7 @@ const renderSettings = ({
   const patches: unknown[] = [];
   let now = signUps;
   renderWithApp(<OwnerSettings onSaid={onSaid} />, {
-    state: { features: { senseHighlights: true, senseCoach: false, classCodes, secondLook: false } },
+    state: { features: { senseHighlights: true, senseCoach: false, classCodes } },
     respond: (config) => {
       if (config.url !== "/Admin/owner") return 404;
       if (config.method !== "patch") return { status: 200, data: answer(now) };

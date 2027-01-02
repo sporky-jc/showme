@@ -29,7 +29,7 @@ const approved = (n: number, prefix = "Show"): GallerySentence[] =>
 // turns it off
 const renderCards = (sentences: GallerySentence[], lit = true) =>
   renderWithApp(<Cards displaySentences={sentences} />, {
-    state: { tellsentences, features: { senseHighlights: lit, senseCoach: false, classCodes: false, secondLook: false } },
+    state: { tellsentences, features: { senseHighlights: lit, senseCoach: false, classCodes: false } },
   });
 
 const pictures = () => screen.queryAllByRole("img");
@@ -107,14 +107,14 @@ describe("Cards", () => {
     const [one] = approved(1);
     const iceCream = { ...one, show: "One lick of the cone was enough." };
     const { unmount } = renderWithApp(<Cards displaySentences={[iceCream]} />, {
-      state: { tellsentences, features: { senseHighlights: true, senseCoach: false, classCodes: false, secondLook: false } },
+      state: { tellsentences, features: { senseHighlights: true, senseCoach: false, classCodes: false } },
     });
     expect(document.querySelector("mark")?.className).toBe("paper-gallery__sense paper-gallery__sense--feel");
     expect(screen.getByText("Uses feel")).toBeInTheDocument();
     unmount();
 
     renderWithApp(<Cards displaySentences={[iceCream]} sense="taste" />, {
-      state: { tellsentences, features: { senseHighlights: true, senseCoach: false, classCodes: false, secondLook: false } },
+      state: { tellsentences, features: { senseHighlights: true, senseCoach: false, classCodes: false } },
     });
     expect(document.querySelector("mark")).toHaveTextContent("lick");
     expect(document.querySelector("mark")?.className).toBe("paper-gallery__sense paper-gallery__sense--taste");

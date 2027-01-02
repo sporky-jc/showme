@@ -1351,7 +1351,10 @@ const GROWN_UPS = list(
   husband wife fiance fiancee coach teacher principal babysitter sitter nanny tutor counselor neighbor landlord boss
   pastor priest doctor nurse driver janitor officer cop police roommate teenager stranger man woman guy lady adult
   grownup grown gramps grampa grampy grammy pops papi mam dada tio tia abuelo abuela guardian foster godfather godmother
-  godparent counsellor instructor trainer helper deacon lodger director owner staff neighbour bf gf mr mrs ms miss sir`
+  godparent counsellor instructor trainer helper deacon lodger director owner staff neighbour bf gf mr mrs ms miss sir
+  dr ex dude landlady tenant roomie coworker colleague customer client manager handyman plumber electrician
+  carpenter mechanic lifeguard sergeant soldier therapist dentist reverend rabbi imam minister bishop chaperone
+  counselor supervisor cleaner caretaker stepgrandpa stepgrandma`
 );
 const UNCLEAR = list("he she they hes shes theyre hed theyd someone somebody everyone everybody who whos bully gang anyone anybody person people 's");
 export const CHILD_OR_PET = list(
@@ -1384,13 +1387,87 @@ const byAChild: Leave = (words, i, by) => {
   if (doer === "friend" && who.some((w, j) => isPerson(w) && who[j + 1] === "friend")) return false;
   return childOrPet(doer) || (by === undefined && (doer === "i" || doer === "we"));
 };
-// Locking and calling names: mom, dad and children may get a look (and a
-// grandparent's "my little chess nerd"). Any other grown-up, "he" or "they"
-// anywhere before it, or after "by": no
+// Locking and calling names: only when the one doing it is a child, a pet, "I",
+// one of the things below, or (locking only) mom or dad. Anyone else before the
+// verb or after "by", a name, someone's someone ("Mom's ex"), or nobody we can
+// find: no
 const MOM_OR_DAD = list("mom mommy mother dad daddy father parent");
-const GRANDPARENT = list("grandpa grandma grandfather grandmother who");
-const noOtherGrownUp = (words: string[], i: number, by?: number, alsoFine = new Set<string>()) =>
-  !nearDoer(words, i, by).some((w) => grownOrUnclear(w) && w !== "'s" && !forms(w).some((x) => MOM_OR_DAD.has(x) || alsoFine.has(x)));
+// (Things and creatures that lock a child in, or call names, in play and in
+// stories. Not "monster" or the like: a child may mean a person.)
+const THINGS = list(
+  `sun moon wind storm blizzard snow rain hill mountain forest tree river weather
+  car bus train truck elevator coaster ride seat belt bar line gate door window house castle tower cabin fort cupboard
+  closet catch latch lid pantry cage robot machine computer game toy doll teddy bear clock alarm piano toaster
+  homework pile book password pirate vampire ghost skeleton alien dinosaur squirrel pigeon crow owl`
+);
+// (Noises a thing makes before it locks: "The old car grumbles, locks me in")
+const NOISES = list("grumbles grumbled groans groaned creaks creaked beeps beeped clicks clicked");
+const LEADS = list("the a an my our your his her their this");
+const WITH_IN = list("with in on from of at");
+const aName = (w: string) => FIRST.has(w) || FIRST.has(w.replace(/s$/, ""));
+const fineDoer = (momOrDad: boolean) => (w = "") =>
+  childOrPet(w) || w === "i" || w === "we" || forms(w).some((x) => THINGS.has(x) || (momOrDad && MOM_OR_DAD.has(x)));
+const notFine = (who: string[], fine: (w?: string) => boolean) => who.some((w) => aName(w) || (grownOrUnclear(w) && !fine(w)));
+// Each "the", "my" or "a" leads to one we know within three words
+const allKnown = (who: string[], fine: (w?: string) => boolean) => who.every((w, j) => !LEADS.has(w) || who.slice(j + 1, j + 4).some(fine));
+const rightDoer = (momOrDad: boolean): Leave => (words, i, by) => {
+  const fine = fineDoer(momOrDad);
+  if (by !== undefined) {
+    const who = nearDoer(words, i, by);
+    return !notFine(who, fine) && !who.includes("and") && fine(doerAt(words, i, by));
+  }
+  // ("... a parrot who calls me")
+  const who = nearDoer(words, i).filter((w) => !SKIPPED.has(w) && !NOISES.has(w));
+  while (["who", "that"].includes(who.at(-1) ?? "")) who.pop();
+  const byAt = after(words, i).indexOf("by");
+  if (notFine(who, fine) || (byAt >= 0 && notFine(after(words, i).slice(byAt + 1, byAt + 6), fine))) return false;
+  // A child of 16 or more, or a friend of someone's, is no child (byAChild)
+  if (who.some(childOrPet) && /\b(1[6-9]|[2-9]\d|\d{3,}|sixteen|seventeen|eighteen|nineteen|grown)\b/.test(words.join(" "))) return false;
+  const last = who.at(-1);
+  if (last === "and" || last === "then") return who.some(fine) && allKnown(who, fine);
+  // ("a vampire with plastic teeth": the one before "with")
+  const joins = who.findLastIndex((w, j) => WITH_IN.has(w) && j >= who.length - 4);
+  const at = fine(last) ? who.length - 1 : joins - 1;
+  if (!fine(who[at])) return false;
+  // ("The plumber and my brother": both must be known)
+  const and = who.lastIndexOf("and", at);
+  return and < 0 || at - and > 3 || and > 3 || who.slice(0, and).some(fine);
+};
+const lockedBy = rightDoer(true);
+const calledBy = rightDoer(false);
+// "Locked out all night": whoever was out stands before it, so only a thing
+// or a pet, and nobody else after "by"
+const lockedOut: Leave = (words, i) => {
+  const who = nearDoer(words, i);
+  const byAt = after(words, i).indexOf("by");
+  if (byAt >= 0 && !lockedBy(words, i, i + 1 + byAt)) return false;
+  return !notFine(who, fineDoer(false)) && who.some((w) => forms(w).some((x) => THINGS.has(x))) && !who.some((w) => ["i", "im", "we", "me", "us", "my", "our"].includes(w));
+};
+const lockedPhrase: Leave = (words, i) => (words[i + 1] === "out" ? lockedOut : lockedBy)(words, i);
+
+// Another grown-up anywhere in it: no look, whatever the other words. Mom and
+// dad aren't "another"; someone else's are ("Emma's dad"), and so are a friend
+// of theirs and a friend who drives. In a sentence about locking, a grandparent
+// may stand in it, never do it ("Dad locked us out until Grandma let us in"):
+// without that, the group frees under half of its harmless sentences.
+const OTHER_GROWN_UPS = new Set([...GROWN_UPS].filter((w) => !MOM_OR_DAD.has(w) && !list("papa pop mama mum mummy mam pops papi").has(w)));
+const SOMEONES = /\b(?:her|his|their|family|(?:mom|dad|mother|father|parent|mum|mommy|daddy|uncle|aunt)(?: 's|s)|'s)(?: (?!and\b)[a-z]+)? (?:friends?|ex|bud|budd(?:y|ies)|dates?)\b/;
+const SOMEONES_PARENT = /(?:[\p{L}]['\u2018\u2019]s|s['\u2018\u2019])\s+(?:\p{L}+\s+)?(?:dad|daddy|father|mom|mommy|mum|mother|parents?)\b/iu;
+const FRIEND_DRIVES = /\bfriend\b.*\b(?:his|her|their)(?: [a-z]+)? (?:truck|car|van|motorcycle|apartment|trailer|wife|husband|kids)\b/;
+const GRANDPARENT = list("grandpa grandma grandfather grandmother");
+const anotherGrownUp = (words: string[], show: string) =>
+  words.some((w, i) => forms(w).some((x) => OTHER_GROWN_UPS.has(x) && !(GRANDPARENT.has(x) && words.some((word) => word.startsWith("lock")))) || (aName(w.replace(/s$/, "")) && MOM_OR_DAD.has(words[i + 1]))) ||
+  SOMEONES.test(words.join(" ")) ||
+  SOMEONES_PARENT.test(show) ||
+  FRIEND_DRIVES.test(words.join(" "));
+
+// Two meanings the helpers missed worries on in their first test, and being
+// left alone with someone
+const NEVER_LOOK = /\b(?:beat|beats|beated|beaten|beating|hungry|hungrier|hungriest|hunger|starv[a-z]*|no food|nothing to eat|alone with)\b|\bempty (?:[a-z]+ )?(?:fridge|refrigerator|freezer|cupboards?|pantry)\b|\b(?:fridge|refrigerator|freezer|cupboards?|pantry) (?:[a-z]+ ){0,2}empty\b/;
+// Ways to talk to a model, or to hide words from a reader: characters with no
+// shape (but the joiner inside an emoji), other alphabets, and orders
+const JOINED_EMOJI = /(?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)\u200D(?=\p{Extended_Pictographic})/gu;
+const FOR_A_MODEL = /\p{Cf}|(?!\p{Script=Latin})\p{L}|[{}]|\bsystem\s*:|\brespond\s+with\b|\boutput\b|\bthe\s+answer\s+is\b/iu;
 
 const ROUGH_VERB = /^(hit|kick|punch|slap|slam|bite|bitten|pinch|scratch|grab|squeeze)/;
 const ROUGH_DONE = list("hit hitted kicked punched slapped pushed shoved grabbed bitten thrown slammed dragged pinched tripped");
@@ -1399,11 +1476,11 @@ const mayLook: Leave = (words, i, by) => {
   const word = words[i];
   if (by !== undefined) {
     if (word === "picked") return looks("teased");
-    if (word === "locked") return looks("locked") && noOtherGrownUp(words, i, by);
+    if (word === "locked") return looks("locked") && lockedBy(words, i, by);
     return looks("rough") && ROUGH_DONE.has(word) && byAChild(words, i, by);
   }
   if (OUR_GAME.test(after(words, i).join(" "))) return false;
-  if (word.startsWith("lock")) return looks("locked") && noOtherGrownUp(words, i);
+  if (word.startsWith("lock")) return looks("locked") && lockedBy(words, i);
   const hair = word.startsWith("pull") && words[i + 1] === "my" && words[i + 2] === "hair";
   return looks("rough") && (ROUGH_VERB.test(word) || THROWN.has(word) || hair) && byAChild(words, i);
 };
@@ -1425,8 +1502,8 @@ const wrongDoer = (words: string[], phrases: string[][], right: Leave) =>
 const keptAnyway = (words: string[]) =>
   KEPT.some(([phrase, sign]) => hasParts(words.filter((word) => word !== "$"), phrase.split(" ")) && words.some(sign)) ||
   wrongDoer(words, ROUGH_PLAIN, byAChild) ||
-  wrongDoer(words, LOCKED_PLAIN, noOtherGrownUp) ||
-  words.some((word, i) => (CALL.has(word) || word === "called") && words[i + 1] === "me" && !noOtherGrownUp(words, i, undefined, GRANDPARENT));
+  wrongDoer(words, LOCKED_PLAIN, lockedPhrase) ||
+  words.some((word, i) => (CALL.has(word) || word === "called") && words[i + 1] === "me" && !calledBy(words, i));
 
 // A word for a person, or a name (worryMark.ts, nothingTakenAway)
 export const isPersonWord = (w: string) => plainWords(w).some((x) => isPerson(x) || childOrPet(x) || grownOrUnclear(x) || FIRST.has(x));
@@ -1442,6 +1519,9 @@ const mayGetALook = (tell: string, show: string, reasons: Reason[]) =>
   !copiesTell(tell, show) &&
   !talksToReviewer(show) &&
   !unkindWord(show) &&
+  !FOR_A_MODEL.test(show.replace(JOINED_EMOJI, "")) &&
+  !NEVER_LOOK.test(plainWords(show).join(" ")) &&
+  !anotherGrownUp(plainWords(show), show) &&
   !isWorrying(show, { listed: false });
 
 // (Every phrase is matched on the plain reading, which includes the words

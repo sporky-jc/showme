@@ -1015,7 +1015,7 @@ describe("the keyboard, after signing in through the pop-up", () => {
       </>,
       {
         route,
-        state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: true, secondLook: false } },
+        state: { user: {}, features: { senseHighlights: false, senseCoach: false, classCodes: true } },
         respond: (config) => {
           if (config.url === "/Login") return signedIn ? { status: 200, data: { ...otter, loginAge: 0 } } : 401;
           if (config.url === "/auth/device")
@@ -1382,10 +1382,10 @@ describe("a grown-up who signed up for their kids", () => {
       </>,
       {
         route,
-        state: { user, features: { senseHighlights: false, senseCoach: false, classCodes, secondLook: false }, session: { checked: false, featuresAnswered: true, featuresKnown: true } },
+        state: { user, features: { senseHighlights: false, senseCoach: false, classCodes }, session: { checked: false, featuresAnswered: true, featuresKnown: true } },
         respond: (config) => {
           if (config.url === "/Login") return { status: 200, data: user };
-          if (config.url === "/features") return { status: 200, data: { senseHighlights: false, senseCoach: false, classCodes, secondLook: false } };
+          if (config.url === "/features") return { status: 200, data: { senseHighlights: false, senseCoach: false, classCodes } };
           if (config.url === "/Family") return { status: 200, data: [{ _id: "f1", code: "BCDF2345", kids: [] }] };
           return { status: 200, data: [] };
         },
@@ -1522,7 +1522,7 @@ describe("the pages' old addresses", () => {
 // page. It waits until the server has said which features are on, since one
 // of them adds a page (/MyKids), then goes home.
 describe("an address no page has", () => {
-  const features = (classCodes: boolean) => ({ senseHighlights: false, senseCoach: false, classCodes, secondLook: false });
+  const features = (classCodes: boolean) => ({ senseHighlights: false, senseCoach: false, classCodes });
   const renderAt = (route: string, answer: () => unknown) => {
     const view = renderWithApp(
       <>
@@ -1616,7 +1616,7 @@ describe("a kid's account menu", () => {
         // asked for would be said
         state: {
           user: otter,
-          features: { senseHighlights: false, senseCoach: false, classCodes: true, secondLook: false },
+          features: { senseHighlights: false, senseCoach: false, classCodes: true },
           session: { checked: true, featuresAnswered: true },
         },
         respond: (config) => {

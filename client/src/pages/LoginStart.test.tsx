@@ -52,7 +52,7 @@ const open = ({
     route,
     state: {
       user,
-      features: { senseHighlights: false, senseCoach: false, classCodes, secondLook: false },
+      features: { senseHighlights: false, senseCoach: false, classCodes },
       session: { checked, featuresAnswered: true },
     },
     respond: (config) => {
