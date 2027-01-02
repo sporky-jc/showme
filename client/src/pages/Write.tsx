@@ -147,6 +147,11 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const [problem, setProblem] = useState<{ message: string; open?: string } | null>(null);
   // The words that couldn't be sent: he doesn't cheer until they change
   const [unsent, setUnsent] = useState<string | null>(null);
+  // They pressed Ask Scribbles on the very words that are in the gallery
+  const [sameAgain, setSameAgain] = useState(false);
+  // ... and said to send them again: kept while they sign in or type their
+  // secret words, so they're asked once. Gone with a "no", or a key press.
+  const [sureOf, setSureOf] = useState<string | null>(null);
   const [sent, setSent] = useState<{ sentence: Sent; again: boolean } | null>(null);
   // The Tell a new sentence is for, held from the moment the page first
   // shows it. Either list can load again while the student is here (the Tells
@@ -413,9 +418,21 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // Send the sentence to the server. The words stay in the box until it
   // answers, so nothing is lost if it can't be reached; the button is off
   // meanwhile, so a double press can't send the same day twice.
-  async function send(event?: React.FormEvent) {
+  async function send(event?: React.FormEvent, sure = false) {
     event?.preventDefault();
     if (saving || !tell || text.trim() === "") return;
+    // The same words, in the gallery already: a press by mistake would take
+    // them out and start their likes over. Ask, but never refuse: a sentence
+    // sent again can reach a teacher.
+    if (sure) setSureOf(text);
+    else if (editing?.approved && text.trim() === editing.show.trim() && sureOf !== text) {
+      setSameAgain(true);
+      // The question stands alone
+      setProblem(null);
+      setWordsNeeded(null);
+      return;
+    }
+    setSameAgain(false);
     // A new sentence is for its Tell, named by the Tell's id
     if (!editing && !tellEntry) return;
     setSaving(true);
@@ -567,8 +584,9 @@ function WriteSentence({ id }: { id: string | undefined }) {
 
             {editing?.approved && (
               <p className="paper-write__notice">
-                This one is in the gallery. If you change it, Scribbles
-                checks it again first.
+                This one is in the gallery. If you change it, it leaves the
+                gallery, and its likes start over. It can come back once
+                it&apos;s checked.
               </p>
             )}
           </div>
@@ -648,6 +666,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
               onChange={(event) => {
                 setTyped(event.target.value);
                 setLeftWords(null);
+                setSameAgain(false);
+                setSureOf(null);
                 keepDraft(draftBox, event.target.value, ourDevice);
                 setAsking(false);
                 setPokeTip(null);
@@ -696,6 +716,29 @@ function WriteSentence({ id }: { id: string | undefined }) {
               >
                 {saving ? "Sending…" : "Ask Scribbles"}
               </button>
+            )}
+            {sameAgain && (
+              <div className="paper-write__notice paper-write__left" role="group" aria-labelledby="show-same">
+                <p id="show-same">You didn't change any words. Send it again anyway? It leaves the gallery, and its likes and frame start over.</p>
+                <div className="paper-write__left-picks">
+                  <button
+                    type="button"
+                    className="paper-btn"
+                    autoFocus
+                    aria-describedby="show-same"
+                    onClick={() => {
+                      setSameAgain(false);
+                      setSureOf(null);
+                      showBox.current?.focus();
+                    }}
+                  >
+                    Keep it in the gallery
+                  </button>
+                  <button type="button" className="paper-btn" onClick={() => send(undefined, true)}>
+                    Send it again
+                  </button>
+                </div>
+              </div>
             )}
             {backIn && (
               <p id="write-back-in" className="paper-write__words-title">

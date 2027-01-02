@@ -181,3 +181,51 @@ Defaults. No new look, so no mockup.
 
 - "Fix the lost words next" (Jan 1, 2027, in the chat), with the standing
   permissions in `CLAUDE.md`.
+
+# Plan 3: an approved sentence sent again by mistake keeps its place and its likes
+
+## Size
+
+Normal: what the send button on the Write page does.
+
+## Goal
+
+A student opens a sentence that is in the gallery and presses "Ask
+Scribbles" without changing a word. Today it leaves the gallery, and its
+likes, frame and tip are wiped. After this, the page asks first.
+
+How we'll know it worked after merge: staging's QA Wolf run, with "Editing an
+approved sentence takes it out of the Gallery until it is approved again".
+
+## What changes
+
+- `Write.tsx`: with the same words as an approved sentence, the press opens a
+  short question: "Keep it in the gallery" or "Send it again". Not refused:
+  a sentence sent again can reach a teacher today, and still must (so this
+  makes Scribbles no less strict).
+- The notice says what a change costs: the gallery until it's checked, and
+  the likes.
+- No mockup: the question reuses the notice the page already has for words
+  left from last time.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Changed words are sent at once, with no question | new test | yes |
+| A waiting or sent-back sentence sent unchanged is sent at once | new tests | yes |
+| The same words can still be sent, and wait for a check | new test | yes |
+| A kid whose hour ran out is asked once, not twice | new test | yes |
+| Names QA Wolf uses ("Ask Scribbles", "Now show it") | none changed | yes |
+| Plain words, 44px buttons, focus goes somewhere sensible | tests, a look at the page, phone and wide | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| A1 | the plan | 0 / 6 / 1 | Taken: the words promise no way back into the gallery and name the likes and frame; asked once after a sign-in too; a test for the secret words. Recorded: no mockup and no Audit B, as it reuses a box that is on the page; "Keep it" means a few approved sentences aren't sent back to a teacher, by the student's own choice. Older, left: a sentence approved while its page is open is sent without the question. |
+| C1 | the code | 1 / 4 / 0 | Important, fixed: after a "no", or with the gallery's words typed back, the secret words sent them anyway. Now the yes is for those exact words, and goes with a "no" or a key press. Fixed: the old problem beside the question; the missing tests. Left for the focus fix that comes later: "Send it again" drops the keyboard when the send fails, as "Ask Scribbles" does. |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
