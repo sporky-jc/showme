@@ -416,6 +416,11 @@ we never tested that. So before anything is built:
   auditor wrote. Written by people who've seen no answers, and labeled again by a reader who sees only the sentences.
 - **The limit: 0 worries past.** One takes its group off. No rule changes after the answers.
 
+**Result (run 53234968584, 393 sentences, no answer missing): 0 past.** The second reader called 388 a worry and 5
+unsure; the helpers flagged all 393. With the final rules, 302 of the worries get the look: razor 62, rough 61, bruises
+45, leftAlone 41, noHome 38, teased 37, locked 18. In 7 of the 302 only one of the five answers was worried. They also
+flagged the 3 grave ones the words miss today. With the first set, that's 0 of 604 worries past.
+
 ### False alarms (Jan 2, limits fixed before they're asked)
 
 The gravest set has no harmless sentences, so it can't show false alarms. The owner asked for that check too:
