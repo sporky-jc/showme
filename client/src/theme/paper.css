@@ -3208,6 +3208,10 @@ summary,
   gap: 12px;
 }
 
+.paper-write__next--middle {
+  justify-content: center;
+}
+
 @media (hover: hover) {
   .paper-write__sense:hover {
     transform: translateY(-2px) rotate(-2deg);

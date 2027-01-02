@@ -10,3 +10,7 @@ export const standing = (sentence: Pick<Sentence, "approved" | "toRedo">) =>
     : sentence.toRedo
     ? { note: "paper-note paper-note--retry", label: "Try again" }
     : { note: "paper-note paper-note--wait", label: "Scribbles is checking…" };
+
+// Every Tell is written for, but some sentences were sent back (Today, Write)
+export const allDoneBut = (count: number) =>
+  count === 1 ? "One sentence came back for another try." : `${count} sentences came back for another try.`;

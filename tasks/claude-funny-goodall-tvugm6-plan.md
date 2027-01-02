@@ -229,3 +229,48 @@ approved sentence takes it out of the Gallery until it is approved again".
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 4: sentences sent back for another try stay in sight
+
+## Size
+
+Normal: what Home and the "You showed every sentence!" page show a student.
+
+## Goal
+
+The newest two sentences sent back always show on Home. Today Home
+shows only the newest three, and a student who has written for every Tell is
+told "Nice work!" with no word of those sent back.
+
+How we'll know it worked after merge: staging's QA Wolf run ("Today leads the
+student into writing and shows their latest sentences").
+
+## What changes
+
+- `Today.tsx`: Home's three places go to the newest sentence, then any of
+  the newest three that is new to the gallery (its stamp plays once), then
+  the newest sent back, however old. The order stays newest first.
+- `Today.tsx` and `Write.tsx`: when every Tell is written for and some came
+  back, say how many, with "Try again" to the newest of them.
+- No mockup: the same notes and buttons, with one line of words changed.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| With nothing sent back, Home shows the newest three, newest first | existing and new tests | yes |
+| A note sent back opens ready to rewrite; the others open My sentences | existing test | yes |
+| "All done" with nothing sent back, its button in the middle | existing tests, a look | yes |
+| The "In the gallery!" stamp, which plays once | new test | yes |
+| A waiting sentence about being hurt looks like any other | existing test | yes |
+| Names QA Wolf uses ("Start showing", "See the gallery") | none changed | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| AC1 | the plan and the code | 2 / 4 / 0 | Fixed: the button on Write's "All done" had moved off the middle; a sentence new to the gallery could lose its place, and its one stamp. "Make it better" is now "Try again", kinder for a sad sentence. The goal's words, a test and a comment mended. Left: with three or more sent back, Home shows two; "See all" has the rest. |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)

@@ -7,7 +7,7 @@ import { useNewApprovals } from "../components/useNewApprovals";
 import { LeavingNote } from "../components/Leaving";
 import { useLeaving } from "../components/useLeaving";
 import PageLoading from "../components/PageLoading";
-import { standing } from "../components/standing";
+import { allDoneBut, standing } from "../components/standing";
 import { useStudentData } from "../components/useStudentData";
 import type { TellSet } from "../api/types";
 import type { AppDispatch, RootState } from "../reducers/types";
@@ -122,10 +122,17 @@ function Today() {
   // Something is waiting for review: Scribbles is "checking" it
   const checking = userSentences.some((sentence) => !sentence.approved && !sentence.toRedo);
   // Newest first, each with the Tell stored with it
-  const latest = userSentences
-    .map((sentence) => ({ sentence, tell: sentence.tell }))
-    .reverse()
-    .slice(0, LATEST);
+  const newest = [...userSentences].reverse();
+  const back = newest.filter((sentence) => sentence.toRedo);
+  // The newest always shows, and one new to the gallery, for its stamp. Then
+  // those sent back, however old: else a student who writes on never sees
+  // the tip.
+  const stamped = newest.slice(0, LATEST).filter(({ _id }) => fresh.has(_id));
+  const picks = new Set([...newest.slice(0, 1), ...stamped, ...back, ...newest].map(({ _id }) => _id));
+  const kept = new Set([...picks].slice(0, LATEST));
+  const latest = newest
+    .filter(({ _id }) => kept.has(_id))
+    .map((sentence) => ({ sentence, tell: sentence.tell }));
 
   return (
     <div className="paper-today">
@@ -221,8 +228,13 @@ function Today() {
               <div className="paper-today__tell">
                 <h2 className="paper-status paper-status--done">All done</h2>
                 <p className="paper-today__sentence">You showed every sentence!</p>
-                <p className="paper-today__hint">Nice work!</p>
-                <Link to="/Gallery" className="paper-btn paper-btn--action paper-today__start">
+                <p className="paper-today__hint">{back.length > 0 ? allDoneBut(back.length) : "Nice work!"}</p>
+                {back.length > 0 && (
+                  <Link to={`/Write/${back[0]._id}`} className="paper-btn paper-btn--action paper-today__start">
+                    Try again
+                  </Link>
+                )}
+                <Link to="/Gallery" className={back.length > 0 ? "paper-btn" : "paper-btn paper-btn--action paper-today__start"}>
                   See the gallery
                 </Link>
               </div>
