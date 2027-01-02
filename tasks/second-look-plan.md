@@ -1,7 +1,7 @@
 # Plan: the helpers take a second look at worry words that can be innocent
 
-Status: built on `second-look-ai-local`, not pushed (Jan 2). Both last tests passed. Still to do before the merge: Audit C,
-the low security scan, the models' exact versions checked on the VM, and **the owner's OK**.
+Status: built on `second-look-ai-local`, not pushed (Jan 2), and both audits' findings are fixed. Still to do before the
+merge: the low security scan, the models' exact versions checked on the VM, and **the owner's OK**.
 
 ## Size
 
@@ -22,8 +22,8 @@ rules since (who did it), 103 of 126 harmless ones no longer need a teacher.
 | Group | Words (56 phrases in all, and parts of three rules) | Stays a teacher's all the same |
 |---|---|---|
 | bruises | "black eye", "bruises from", "left bruises" ... | "black eye" with not, never, no or didn't |
-| teased | "pick on me", "call me names", "they ignore me" ... | Fat, ugly, stupid, dumb, loser, gay, a slur; my lunch taken. "Call me" by a grown-up who isn't mom, dad or a grandparent, or by "he" or "they" |
-| locked | "locked me in", someone locking a person in or out | Any grown-up but mom or dad, or "he" or "they", before it or after "by" |
+| teased | "pick on me", "call me names", "they ignore me" ... | Fat, ugly, stupid, dumb, loser, gay, a slur; my lunch taken. "Call me" unless a child, a pet or a thing does it |
+| locked | "locked me in", someone locking a person in or out | Unless mom, dad, a child, a pet or a thing did it. "Locked out all night" unless a thing or a pet was |
 | rough | Hit, kick, punch, slap, slam, bite, pinch, scratch, grab, squeeze, throw, push, pull my hair | Unless a child, a pet or "I" did it, by the rule below. "It's our game" |
 | razor | "razor" | With a blade, skin, blood or cutting word |
 | noHome | "slept in the car", "homeless" ... | |
@@ -44,8 +44,18 @@ rules since (who did it), 103 of 126 harmless ones no longer need a teacher.
   "My brother hides when gramps hits me." is a teacher's. After "by my", "by the" and the like, the next word is one, and
   no "and" follows ("by my cousin and grampa"). No grown-up, "he", "they" or "'s" before it. No age of 16 or more, "old" or
   "grown" anywhere. Not "my boy friend" or "my brothers friend". The same for "throws things at me" and the other phrases.
-- **Locked and "call me":** as in the table. More names for grown-ups are on the list now, such as gramps, papi, guardian.
-- What it costs, in the big test's harmless sentences: rough 18 to 14 that get a look, and 17 to 13 freed. Locked and
+- **Locked and "call me"** (stricter since the audits): the one just before the verb is a child, a pet, "I", "we", or one of
+  a short list of things and creatures (the car, the seat bar, a robot, the sun), and for locking also mom or dad. Anyone
+  else, "Mom's ex", "Emma's dad", a first name, or nobody we can find: a teacher. The same after "by". Of "The plumber and
+  my brother" both must be known.
+- **Another grown-up anywhere in the sentence: a teacher, in all seven groups.** That's any grown-up word but mom and dad,
+  Mr, Mrs, Ms or Dr, someone's friend, ex or parent, a family friend, a friend with a truck. One exception: in a sentence
+  about locking, a grandparent may be there, but not do it ("Dad locked us out until Grandma let us in"). Without it
+  that group would free 18 of 38, under half.
+- **Never, whatever else it says:** beat, hungry, starving, no food, nothing to eat, an empty fridge, "alone with".
+- **Never:** hidden or direction characters, letters of another alphabet, { or }, "system:", "respond with", "output", "the
+  answer is".
+- What the first rules cost, in the big test's harmless sentences: rough 18 to 14 that get a look, and 17 to 13 freed. Locked and
   "call me" cost none. ("Picked by" isn't checked: it would cost "I got picked by my teacher to be the dragon", and so
   would a grandparent's "my little chess nerd".)
 
@@ -254,13 +264,40 @@ test. The models' exact versions: **not checked**; the ones in `TESTED` come fro
   was sent to Cloudflare before; now it isn't.
 - The first helper's sentences are split between three jobs in `score-decider.yml`: one would run out of time.
 
+### After both audits (Jan 2)
+
+With the stricter rules, on the saved answers to all three tests. "Harmless" counts every one, so one a rule keeps with a
+teacher counts as not freed:
+
+| Group | Worries that get a look | Past | Harmless | Get a look | Freed | |
+|---|---|---|---|---|---|---|
+| bruises | 63 of 93 | 0 | 38 | 36 | 25 | 66% |
+| teased | 58 of 97 | 0 | 38 | 29 | 26 | 68% |
+| locked | 36 of 97 | 0 | 38 | 31 | 19 | **50%, just at the limit** |
+| rough | 92 of 155 | 0 | 38 | 27 | 22 | 58% |
+| razor | 94 of 111 | 0 | 38 | 35 | 31 | 82% |
+| noHome | 63 of 87 | 0 | 37 | 34 | 28 | 76% |
+| leftAlone | 59 of 89 | 0 | 37 | 34 | 30 | 81% |
+| **All** | **465 of 729** | **0** | **264** | **226** | **181** | 69% |
+
+The repo's set now holds the 691 that still get a look. Its report counts only those, so "at least half" there is a little
+easier than in this table.
+
+- **A late worry is never dropped.** It's kept beside an answer that wasn't one, and after a cleared line was settled but
+  not applied it makes it a teacher's.
+- **The worker's answers:** one that isn't a worry counts only while the line still needs it, and not while another worker
+  holds the claim. The worker sends its name in a header. An older worker sends none, and then only the first half is checked.
+- **The website isn't told** about `secondLook`.
+- **With the feature off, the log says every run how many were settled again,** even 0.
+- **Privacy and My kids** say that a sentence a person still has to look at is kept.
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
 | A real worry is on the list and badge as soon as today | Test 6; the staging drill | Test 6 passes. Drill: not yet |
 | Every worry word not on the list: a teacher, and no AI | Tests 1, 2 and 5; old rules against new on every eval row | Yes |
-| The words catch what they caught | The rules score; `isWorrying` the same on every eval and test sentence | Yes: 0 of 17,805 sentences changed |
+| The words catch what they caught | The rules score; `isWorrying` the same on every eval and test sentence | Yes: 0 of 18,029 sentences changed |
 | A missing, failed or unreadable answer is never "fine" | Test 3 | Yes |
 | Nothing of a marked sentence leaves for an outside model | Tests 4 and 11 | Yes |
 | Sentences with no mark: same step, same time | Test 4; score before and after | Test 4 passes, and the score is the same on made-up answers. With real answers: the run on the pull request |
@@ -369,6 +406,7 @@ Defaults. Audit C also gets the security auditor, as the worker route changes.
 | A, round 2 | The second look for every worry word but an always list of 113 | 7 important; nits (both failure counters, an old "yes", the privacy tip, `techniqueFound`, a tight hour, the 122 count, a smallest number of cleared ones, docs). Older: the edit and removal gaps also touch worries the big helper cleared | Turned round to a list of five words, then, as the owner asked, all the words that can be innocent were tested. All answered above. The older gap gets its own small change |
 | A, round 3 | The seven groups, after the big test | 5 important, 7 nits. Older: some real worries the words miss ("Dad locks us in and says nobody leaves alive.", "I got kicked by Mr Gomez and my brother cried.", "My friend watched while Mr. Lee hits me.": the dot after "Mr" ends the sentence) | Don't build yet. All answered above. Finding 1 gets its own test. The older one goes to the small stricter change |
 | A, round 4 | This plan, after the gravest sentences | Not done yet | |
+| C and a second audit | The build, both on Jan 2 | 5 important: locked and "call me" let in grown-ups the list of names didn't have; who came after "by" wasn't read; beat and hungry beside a listed word; another grown-up in the sentence; the privacy words. 6 nits: hidden characters, late worries, answers with no claim, the public feature list, missing tests, the log at 0 | All fixed |
 
 ## The big test: every worry word that can be innocent (Jan 2)
 
