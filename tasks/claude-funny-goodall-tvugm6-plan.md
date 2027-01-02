@@ -370,3 +370,52 @@ screen, and staging's QA Wolf run.
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 7: the Gallery holds up when many people open it at once
+
+## Size
+
+Big by its place (`backend/controllers`, `backend/index.ts`), small by its
+lines.
+
+## Goal
+
+`GET /Collections` needs no sign-in, and every call built its own copy of the
+whole gallery. On a test server with 400 MB, 80 at once ran it out of memory
+at about 6,400 sentences, and everything else on it was lost, a student's save
+included. Production has about 110 today, so this is for later.
+
+How we'll know it worked after merge: staging's QA Wolf run (the Gallery
+flows, and a sentence that leaves the gallery at once when it's changed).
+
+## What changes
+
+- `utils/shareReads.ts` (new): calls that come together share one read, and
+  the bytes it sends. A call that comes while a read is out shares the next
+  one, so nobody gets a list read before they asked.
+- `index.ts`: the server gives up on a question the database hasn't answered
+  in 20 seconds, asked twice (it was 90 or more in all), and opens at most 20 connections (it was
+  100; ten servers could ask for more than the database allows).
+- Left: the gallery still sends every sentence. Sending only the newest few
+  hundred changes what "Shuffle" can find: a choice for later.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| The answer: same sentences, same order, no surnames | existing tests | yes |
+| A sentence that is changed, sent back or deleted is gone for anyone who asks after | new test, existing tests | yes |
+| `no-store`, and the kind of answer (JSON) | existing and new tests | yes |
+| One broken sentence is left out, not the whole gallery | existing test | yes |
+| The nightly copy and the scheduled jobs, on the same connection | backup tests, run once with the new limits set in the test setup | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, high | 0 / 5 / 0 | Fixed: a stuck read held up everyone after it, now for 5 seconds at most; the "20 seconds" claim; the crowd test asks for under 10 reads, not 30. Left: two harmless ones |
+| - | Claude Security, low, this commit, plans 6 and 8 | 0 | |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
