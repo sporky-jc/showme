@@ -212,7 +212,7 @@ describe("what stays a teacher's all the same", () => {
     "I got kicked by my brother while the zookeeper held me.",
     // More grown-ups
     "The cook makes fun of me.",
-    "The cook called me names.",
+    "The cook called me names.", "Kevin called me names.", "The zookeeper called me names.",
     "My carer makes fun of me.",
     "Our caregiver picks on me.",
     "My gran makes fun of me.",
