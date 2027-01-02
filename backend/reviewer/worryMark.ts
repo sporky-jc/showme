@@ -26,6 +26,9 @@ export const worriedAbout = async (old: Old): Promise<boolean> => {
   const fromLine = (await lineSuggestionsFor([old])).get(String(old._id));
   if (fromLine) {
     if (fromLine.reasons.includes("worrying") || fromLine.teacher === "worry") return true;
+    // (An answer that can't be read may have been a worry: a mark too many
+    // is safer than one lost)
+    if (fromLine.waiting && fromLine.unread) return true;
     if (fromLine.waiting && fromLine.trail?.some((step) => WORRYING_SAID.has(step.said))) return true;
   }
   if (!fromLine || fromLine.waiting) {
@@ -99,21 +102,26 @@ export const worryMarksFor = async (ids: (Types.ObjectId | string)[]) => {
   const marked = await Sentence.find({ _id: { $in: ids }, "teacherMark.kind": "worry" })
     .select("_id +teacherMark")
     .lean<{ _id: Types.ObjectId; teacherMark: { words?: string[] } }[]>();
-  return new Map(marked.map((s) => [String(s._id), s.teacherMark.words ?? []]));
+  return new Map(marked.map((s) => [String(s._id), readableWords(s.teacherMark.words)]));
 };
+
+// A mark's words that can be shown: a broken record may hold something else
+// among them, which must not take the rest along
+export const readableWords = (words: unknown): string[] => (Array.isArray(words) ? words.filter((said) => typeof said === "string") : []);
 
 // What Scribbles says about a marked sentence, whatever he thinks of its new
 // words: Check in, and why (the card shows the earlier words too). What each
 // check said about the new words stays, for the teacher.
-export const markedSuggestion = (about: object | undefined) => {
+// With no earlier words left to show (a broken mark), it's still Check in.
+export const markedSuggestion = (about: object | undefined, earlierShows: string[]) => {
   const kept = (about ?? {}) as { misspelled?: unknown; mechanics?: unknown; trail?: { why?: boolean }[] };
   return {
     verdict: "unsure" as const,
     tip: null,
-    reasons: ["worrying", "words-changed"] satisfies Reason[],
+    reasons: (earlierShows.length > 0 ? ["worrying", "words-changed"] : ["worrying"]) satisfies Reason[],
     // The new words' spelling marks stay; no step is why it's sent back now
     ...(kept.misspelled ? { misspelled: kept.misspelled } : {}),
     ...(kept.mechanics ? { mechanics: kept.mechanics } : {}),
-    ...(kept.trail ? { trail: kept.trail.map((step) => ({ ...step, why: false })) } : {}),
+    ...(Array.isArray(kept.trail) ? { trail: kept.trail.map((step) => ({ ...step, why: false })) } : {}),
   };
 };

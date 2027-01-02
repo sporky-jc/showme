@@ -40,12 +40,13 @@ export const mayGoBackAgain = ({ tip, check, teacher }: { tip?: string | null; c
 // the send-back (the line's `teacher`) goes too: it's no longer a send-back
 // to tell them about, but the teacher's own call. An approval is still an
 // approval, and a hold is already "unsure", with its own reasons. Applying
-// it twice changes nothing more.
+// it twice changes nothing more. (A broken record may hold no reasons, or one
+// that isn't in a list: it must not stop the whole page.)
 export const withinSendBacks = <S extends Pick<Suggestion, "verdict" | "tip" | "reasons"> & { teacher?: unknown }>(
   suggestion: S,
   sentBack: number
 ): S => {
   if (suggestion.verdict !== "redo" || sentBack < MAX_SEND_BACKS) return suggestion;
   const { teacher: _note, ...rest } = suggestion;
-  return { ...rest, verdict: "unsure", tip: null, reasons: [...suggestion.reasons, "redo-limit"] } as S;
+  return { ...rest, verdict: "unsure", tip: null, reasons: [...[suggestion.reasons ?? []].flat(), "redo-limit"] } as S;
 };
