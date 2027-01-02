@@ -17,7 +17,9 @@ run-name: Promote ${{ inputs.commit || 'what staging runs' }} to production
 # Two jobs:
 #   1. "QA Wolf greenlight" checks, live, that QA Wolf greenlit this exact
 #      commit on staging (completed, zero blocking bugs, not replaced)
-#   2. "Promote" asks for the production approval only after that passes.
+#      and that PROMOTE was typed in. A re-run never promotes: start a new run
+#   2. "Promote" runs only after that passes (and, while the repository is
+#      public, after the production approval).
 #      It deploys the backend first, then moves `main` and waits for the live
 #      site, so the new site never calls a backend that lacks what it needs.
 #      (So for those few minutes, a backend change must keep working with the
@@ -25,6 +27,10 @@ run-name: Promote ${{ inputs.commit || 'what staging runs' }} to production
 on:
   workflow_dispatch:
     inputs:
+      confirm:
+        description: Type PROMOTE, in capitals, to go ahead
+        required: true
+        default: ""
       commit:
         description: >-
           Leave empty to promote what is on staging now. To roll back, enter an
@@ -76,6 +82,18 @@ jobs:
             exit 1
           fi
 
+      # GitHub's own approval (below) doesn't work on a private repository, so
+      # this stops a promote started by accident. It doesn't stop someone who
+      # types the word: only the owner promotes (CLAUDE.md)
+      - name: Only with the word typed in
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "PROMOTE" ]; then
+            echo "::error::Type PROMOTE, in capitals, in the first box. Nothing was promoted."
+            exit 1
+          fi
+
       - name: Checkout Repository
         uses: actions/checkout@v7
         with:
@@ -120,8 +138,9 @@ jobs:
     # Also here, in case the check above is ever moved
     if: github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04
-    # The "production" environment (repo Settings > Environments) asks a
-    # required reviewer to approve before this job starts
+    # The "production" environment (repo Settings > Environments) holds
+    # production's settings. On a public repository it also asks a required
+    # reviewer to approve before this job starts
     environment: production
     permissions:
       contents: write # to move the main branch
@@ -132,6 +151,16 @@ jobs:
         working-directory: backend
 
     steps:
+      # A re-run of this job alone would skip the checks in the job above and
+      # deploy that run's old commit again
+      - name: Never a re-run
+        working-directory: .
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "::error::Don't re-run a promote: start a new one with \"Run workflow\". Nothing was promoted by this re-run."
+            exit 1
+          fi
+
       - name: Checkout Repository
         uses: actions/checkout@v7
         with:
