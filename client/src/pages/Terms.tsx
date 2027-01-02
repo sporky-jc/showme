@@ -70,10 +70,9 @@ const Lines = ({ lines }: { lines: string[] }) => (
 const Terms = () => {
   const user = useSelector((state: RootState) => state.user);
 
-  // As on the Privacy page: start at the top, on the page's name
+  // As on the Privacy page: start on the page's name
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    window.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
   }, []);
 
