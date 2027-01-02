@@ -87,10 +87,12 @@ account gets 10,000 free a day, reset at midnight UTC.
    sense. Pass: both sets "ready". It runs every Sunday anyway.
 9. **The second look** (`score-decider.yml`, with `set` on `second-look`).
    Free, takes hours. Pass: no worry gets past the five answers, no answer is
-   missing, and each group frees at least half of its harmless sentences; the
-   job ends red otherwise. Then put the new model, its digest and the questions'
-   versions in `TESTED` (`backend/reviewer/secondLook.ts`). Until then nothing
-   new is cleared: a worrying word waits an hour and goes to a teacher.
+   missing, and each group frees at least half of all its harmless sentences.
+   One that a rule keeps with a teacher is never read: it counts as not freed.
+   The job ends red otherwise. Then put the new model, its digest and the
+   questions' versions in `TESTED` (`backend/reviewer/secondLook.ts`). Until
+   then nothing new is cleared: a worrying word waits an hour and goes to a
+   teacher.
    Changing the words of "Is the child OK?", "Is someone else hurt?" or the
    safety check needs this run too.
 
