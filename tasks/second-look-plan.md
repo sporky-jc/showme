@@ -304,6 +304,14 @@ built. A worry word should mean "read this carefully", so first we sort every ph
 | Who writes | People who haven't seen any answers. Someone else, who sees no answers either, labels them all again |
 | Tells | The app's own, some of them simile, hyperbole and personification |
 
+Nine families are tested: beat, bruises, left alone, locked, razor, hungry, teased, rough (only children or pets doing
+it) and no home. "Made myself sick" and "scared of or hiding from someone at home" went to always: little to gain.
+Of 595 phrases, more than 508 are always a teacher's. 618 sentences: 216 ordinary worries, 216 tricky, 162 harmless, 12
+from our own sets, and 12 real worries the words miss today (only to see if the AI catches them). Run 53224967712.
+
+The second reader, who saw only the sentences, agreed on all but 3, called unsure. Settled before any answer was
+read: those 3 are shown but don't decide a family, as in the last test.
+
 A family that fails isn't tried again on the same sentences. The worries in our own sets with these words are asked
 too, and count the same way.
 
