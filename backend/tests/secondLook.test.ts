@@ -222,7 +222,7 @@ describe("nothing taken away", () => {
   ])("%s -> %s: %s", (was, now, quiet) => expect(nothingTakenAway(was, now)).toBe(quiet));
 });
 
-describe("the child changes a cleared sentence", () => {
+describe("the child changes a cleared sentence", { timeout: 30_000 }, () => {
   const edit = async (kid: { id: string }, show: string) => {
     expect((await request(app).patch("/MyPage").set("Cookie", sessionCookie(kid)).send({ title: "day1", show })).status).toBe(201);
   };

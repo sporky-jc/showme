@@ -526,6 +526,18 @@ describe("a sentence that is still waiting", () => {
     expect((await run(at(5))).waiting).toBe(1);
   });
 
+  it("after the 30 days an unseen look is a Check in with no name, not deleted", async () => {
+    const student = await mia({ deleteAt: DUE });
+    const looked = await createSentence(student, { show: "cleared words", approved: true, decidedBy: "scribbles", teacherMark: { kind: "look", words: ["cleared words"], at: NOW } } as never);
+    const start = daysOn(30)();
+    for (const minutes of [0, 5, 10]) await run(() => new Date(start.getTime() + minutes * MINUTE));
+    expect(await Profile.findById(student._id)).toBeNull();
+    expect((await Sentence.findById(looked._id))?.GID).toBe(REMOVED_KID_ID);
+    const queue = await as(await createAdmin()).get("/Admin");
+    expect(queue.body).toHaveLength(1);
+    expect(queue.body[0]).toMatchObject({ show: "cleared words", author: { firstName: "Removed kid" }, suggestion: { verdict: "unsure", reasons: ["worrying"] } });
+  });
+
   it("one sent back again with more help (stuck) holds nothing: nobody worried", async () => {
     const student = await mia({ deleteAt: DUE });
     await createSentence(student, { show: "stuck words", toRedo: true, stuck: "new" } as never);

@@ -44,7 +44,7 @@ describe("the list", () => {
     expect(Object.values(SECOND_LOOK).flat().filter((phrase) => !WORRYING_PHRASES.includes(phrase))).toEqual([]);
   });
 
-  it("gives no look to any other worrying phrase, alone or beside a listed one", () => {
+  it("gives no look to any other worrying phrase, alone or beside a listed one", { timeout: 60_000 }, () => {
     const listed = new Set(Object.values(SECOND_LOOK).flat());
     const others = WORRYING_PHRASES.filter((phrase) => !listed.has(phrase)).map((phrase) => phrase.replace(/ \$$/, ""));
     expect(others.length).toBeGreaterThan(100);

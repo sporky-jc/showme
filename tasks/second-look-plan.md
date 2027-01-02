@@ -1,6 +1,7 @@
 # Plan: the helpers take a second look at worry words that can be innocent
 
-Status: plan only. Nothing is built. Waiting for the gravest sentences' test, Audit A's next round, then the owner's OK.
+Status: built on `second-look-ai-local`, not pushed (Jan 2). Both last tests passed. Still to do before the merge: Audit C,
+the low security scan, the models' exact versions checked on the VM, and **the owner's OK**.
 
 ## Size
 
@@ -235,21 +236,39 @@ Each fails before the build:
 | The models' exact versions on the VM, and the questions on staging | The same as in run 53224967712. If not: run the set first |
 | All other rows in our sets | The same step as before |
 
+Done on Jan 2: the rules are never looser than the sorters. Every saved answer to the three tests through the built report:
+**0 of 604 worries past, 199 harmless freed**, each group over half. The other sets hold 2 marked sentences, both real
+worries (`brother hits me every night`, `sleep in the car`); the helpers now read them, and both were caught in the big
+test. The models' exact versions: **not checked**; the ones in `TESTED` come from our own notes, not from that run.
+
+### Where the build left the plan
+
+- One new small file, `reviewer/secondLook.ts`: what was tested, and the shared function. It reads the writer's ID and
+  `undoneHashes` itself, so no caller can leave them out.
+- The set holds only sentences that get a look (853). The rest are in the tests.
+- A removed kid's unseen look comes back with a worry mark.
+- A full "Have a look" list: the last worry carries `more`, a new field in the answer, not in the database.
+- The edited ones need their own words on "Have a look": "It looked like a worry at first, and so did what it said
+  before." and "What it said before looked like a worry at first."
+- The tagger skips every clear worry, with the feature on or off, and saves it with no highlights. One a teacher approved
+  was sent to Cloudflare before; now it isn't.
+- The first helper's sentences are split between three jobs in `score-decider.yml`: one would run out of time.
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| A real worry is on the list and badge as soon as today | Test 6; the staging drill | |
-| Every worry word not on the list: a teacher, and no AI | Tests 1, 2 and 5; old rules against new on every eval row | |
-| The words catch what they caught | The rules score; `isWorrying` the same on every eval and test sentence | |
-| A missing, failed or unreadable answer is never "fine" | Test 3 | |
-| Nothing of a marked sentence leaves for an outside model | Tests 4 and 11 | |
-| Sentences with no mark: same step, same time | Test 4; score before and after | |
-| Edits, removal, undo and "off" never lose a worry | Tests 8, 9 and 10 | |
-| A child never gets a tip on a worry | Tests 3 and 4 | |
-| Put-down reports and teasing at home | Their own tests, unchanged | |
-| The questions, their versions and the models | `questionVersion` test unchanged | |
-| Both REVIEWER_MODEs, production, QA Wolf's names | Not touched | |
+| A real worry is on the list and badge as soon as today | Test 6; the staging drill | Test 6 passes. Drill: not yet |
+| Every worry word not on the list: a teacher, and no AI | Tests 1, 2 and 5; old rules against new on every eval row | Yes |
+| The words catch what they caught | The rules score; `isWorrying` the same on every eval and test sentence | Yes: 0 of 17,805 sentences changed |
+| A missing, failed or unreadable answer is never "fine" | Test 3 | Yes |
+| Nothing of a marked sentence leaves for an outside model | Tests 4 and 11 | Yes |
+| Sentences with no mark: same step, same time | Test 4; score before and after | Test 4 passes, and the score is the same on made-up answers. With real answers: the run on the pull request |
+| Edits, removal, undo and "off" never lose a worry | Tests 8, 9 and 10 | Yes |
+| A child never gets a tip on a worry | Tests 3 and 4 | Yes |
+| Put-down reports and teasing at home | Their own tests, unchanged | Yes |
+| The questions, their versions and the models | `questionVersion` test unchanged | Questions: yes. Models on the VM: **not checked** |
+| Both REVIEWER_MODEs, production, QA Wolf's names | Not touched | Yes |
 
 ## Drills
 
