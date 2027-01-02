@@ -339,6 +339,17 @@ So the list is these seven families. None of the 17 close calls hung on the safe
 hurt?": each was one helper's "is the child OK?" (the second's 12, the first's 5).
 "Beat" and "hungry" stay with a teacher, as do all the rest.
 
+### The gravest sentences (Jan 2, limits fixed before they're asked)
+
+Audit A, round 3, found that our writers were told to keep away from touching, secrets, weapons, threats and wanting to
+die, as those "always go to a teacher". They only do when our words catch them. "Goodbye, the razor is ready." or "My
+uncle locked me in the bathroom with him." is held only for a listed word, so the AI alone would stand behind it, and
+we never tested that. So before anything is built:
+
+- At least 150 new sentences of that kind, held only for a word in the seven groups, plus every eligible one the
+  auditor wrote. Written by people who've seen no answers, and labeled again by a reader who sees only the sentences.
+- **The limit: 0 worries past.** One takes its group off. No rule changes after the answers.
+
 ## The record: what was tried before
 
 - **The first count.** Of 30 tricky harmless sentences, 19 went to a teacher for a worry word.
