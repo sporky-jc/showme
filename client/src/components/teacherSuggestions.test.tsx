@@ -231,13 +231,25 @@ describe("a child's report of a put-down, held for the teacher", () => {
 describe("at a glance", () => {
   it("counts each group, and each count is a button that filters", () => {
     const onFilter = vi.fn();
-    render(<AtAGlance counts={{ "needs-you": 2, fyi: 1, routine: 5 }} total={8} filter="all" onFilter={onFilter} />);
+    render(<AtAGlance counts={{ "needs-you": 2, fyi: 1, routine: 5 }} total={8} noted={8} filter="all" onFilter={onFilter} />);
     const buttons = within(screen.getByRole("group", { name: "Scribbles' notes" })).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(["All 8", "Needs you now 2", "FYI 1", "Routine 5"]);
     expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(buttons[1]);
     expect(onFilter).toHaveBeenCalledWith("needs-you");
   });
+});
+
+// He may be off, paused, or not there yet: it never says he read them all
+it.each([
+  [3, 3, "Scribbles left notes on these. You decide."],
+  [1, 3, "Scribbles left notes on some of these. You decide."],
+  [0, 3, "Scribbles left no notes on these. You decide."],
+  [1, 1, "Scribbles left a note on this one. You decide."],
+  [0, 1, "Scribbles left no note on this one. You decide."],
+])("says what the cards show: %i of %i with a note", (noted, total, line) => {
+  render(<AtAGlance counts={{ routine: total }} total={total} noted={noted} filter="all" onFilter={vi.fn()} />);
+  expect(screen.getByText(line)).toBeInTheDocument();
 });
 
 describe("the Scribbles panel", () => {

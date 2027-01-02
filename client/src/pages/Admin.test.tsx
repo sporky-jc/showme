@@ -1257,6 +1257,20 @@ describe("Admin: Have a look", () => {
 
 // The whole-app review of Jan 1, 2027: an open page said "All caught up!"
 // while a new sentence waited, and pressing Teacher changed nothing
+// A worry the word check caught is in "Needs you now" while the helpers still
+// read it, but its card has no note yet
+it("doesn't count a card that's still being read as one with a note", async () => {
+  const note = { verdict: "approve", tip: null, reasons: ["ai"] } as const;
+  const early = { verdict: "unsure", tip: null, reasons: ["worrying"], waiting: true, trail: [] } as const;
+  renderAdmin({
+    queue: [
+      { ...waiting[0], suggestion: { ...note, reasons: [...note.reasons] } },
+      { ...waiting[1], suggestion: { ...early, reasons: [...early.reasons], trail: [] } },
+    ],
+  });
+  expect(await screen.findByText("Scribbles left notes on some of these. You decide.")).toBeInTheDocument();
+});
+
 describe("when the server counts more than the page shows", () => {
   const counts = (waitingNow: number, checkIn = 0) => () => ({ status: 200, data: { waiting: waitingNow, checkIn } });
   const latest = () => screen.findByRole("button", { name: "Show the latest" }, { timeout: 3000 });
