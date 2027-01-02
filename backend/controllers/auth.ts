@@ -81,6 +81,7 @@ export const NO_ACCOUNT = "No account yet. Grown-ups can sign up. Kids: tap 'I'm
 // Only a page from before the box had its words sends no yes: reloading gets
 // the new one
 export const TICK_THE_BOX = "We need your yes first. Reload this page, then tick the box.";
+export const WRITES_HERE = "This Google account is for writing here, so it can't sign up kids. Use another Google account.";
 export const DELETED_NOT_LONG_AGO = "This account was deleted. You can sign up again 30 days after that.";
 
 const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11000;
@@ -132,6 +133,13 @@ export const googleAuth = async (req: Request, res: Response) => {
     // can't get back in: it has minutes left
     if (user?.deletingSince) {
       return res.status(403).json({ message: BEING_DELETED });
+    }
+
+    // A student's account can't sign up kids, and never turns into a
+    // grown-up's by itself. Say so: signed in, they would land on a
+    // student's page with no word of why.
+    if (signUp && features().classCodes && user && user.role !== "grownUp" && !user.isAdmin) {
+      return res.status(409).json({ message: WRITES_HERE });
     }
 
     // With the classCodes feature on (spec/SPEC-family-sign-up.md), a Google

@@ -574,3 +574,37 @@ How we'll know it worked after merge: staging's QA Wolf run.
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 12: signing up with a student's Google account says why it can't
+
+## Size
+
+Big: it touches `backend/controllers`. A few lines.
+
+## Goal
+
+A parent's Google account may already be a student's here. Pressing "Sign
+up" with it signed them in to a student's page with no word of why. Now the
+pop-up says the account is for writing here, and to use another one.
+
+How we'll know it worked after merge: staging's QA Wolf run; the tests.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| "Sign in with Google" for a student | test | yes |
+| A teacher or a grown-up who presses "Sign up" again is signed in | test | yes |
+| A student's profile, sentences and sign-ins | test: profile unchanged, no cookie | yes |
+| With family sign-up off, nothing changes | tests | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, high | 0 / 2 / 0 | Fixed: a test with family sign-up off. Left: a guard for teachers that no test needs |
+| | Claude Security, "scan changes" at low | 0 findings | |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
