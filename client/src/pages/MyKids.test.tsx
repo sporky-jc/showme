@@ -438,7 +438,7 @@ describe("My kids", () => {
   it("asks again when someone signs in on the page", async () => {
     let signedIn = false;
     const { store } = renderKids((config) => (config.url === "/Family" && !signedIn ? 401 : undefined), undefined, { state: { user: {} } });
-    expect(await screen.findByText(/My kids is for grown-ups who have signed up/)).toBeInTheDocument();
+    expect(await screen.findByText(/You're signed out\. Sign in to see your kids/)).toBeInTheDocument();
 
     signedIn = true;
     act(() => void store.dispatch({ type: "FIND_USER", payload: { id: "g-parent", role: "grownUp" } as never }));
@@ -456,7 +456,8 @@ describe("My kids", () => {
     act(() => void store.dispatch({ type: "LOGOUT" }));
 
     expect(screen.queryByRole("heading", { name: "Brave Otter" })).not.toBeInTheDocument();
-    expect(await screen.findByText(/My kids is for grown-ups who have signed up/)).toBeInTheDocument();
+    expect(await screen.findByText(/You're signed out\. Sign in to see your kids/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
   });
 
   // A press that's saving leaves its button where it is, so the keyboard

@@ -26,10 +26,21 @@ describe("features", () => {
     expect(store.getState().features).toEqual({ senseHighlights: false, senseCoach: true, classCodes: false });
   });
 
+  it("asks again after a bad moment", async () => {
+    let asked = 0;
+    const { store } = renderWithApp(<Shows name="classCodes" />, {
+      respond: (config) => (config.url !== "/features" ? 200 : ++asked < 3 ? "offline" : { status: 200, data: { classCodes: true } }),
+    });
+    await store.dispatch(getFeatures([1, 1]));
+    expect(asked).toBe(3);
+    expect(store.getState().features.classCodes).toBe(true);
+    expect(store.getState().session.featuresAnswered).toBe(true);
+  });
+
   it("keeps everything off when the backend can't be asked", async () => {
     for (const respond of [() => "offline" as const, () => 404, () => 500]) {
       const { store, unmount } = renderWithApp(<Shows name="senseCoach" />, { respond });
-      await store.dispatch(getFeatures());
+      await store.dispatch(getFeatures([1]));
       expect(store.getState().features).toEqual(NO_FEATURES);
       unmount();
     }
@@ -66,7 +77,7 @@ describe("features", () => {
       expect(store.getState().session.featuresAnswered).toBe(true);
     });
 
-    it("is answered, all off, after a server error, as asking would have been", async () => {
+    it("asks again after a server error too", async () => {
       window.earlyRequests = { "/features": early(500, {}) };
       const requests: string[] = [];
       const { store } = renderWithApp(<Shows name="senseCoach" />, {
@@ -75,11 +86,11 @@ describe("features", () => {
           return config.url === "/features" ? { status: 200, data: { senseCoach: true } } : 200;
         },
       });
-      await store.dispatch(getFeatures());
+      await store.dispatch(getFeatures([1]));
 
-      expect(store.getState().features).toEqual(NO_FEATURES);
+      expect(store.getState().features).toMatchObject({ senseCoach: true });
       expect(store.getState().session.featuresAnswered).toBe(true);
-      expect(requests).not.toContain("get /features");
+      expect(requests).toContain("get /features");
     });
   });
 

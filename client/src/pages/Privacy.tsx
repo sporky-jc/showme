@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { getFeatures } from "../actions/features";
+import { useSelector } from "react-redux";
+import NoFeatures from "../components/NoFeatures";
 import PageLoading from "../components/PageLoading";
 import { useFeature } from "../features";
-import type { AppDispatch, RootState } from "../reducers/types";
+import type { RootState } from "../reducers/types";
 import { GOOGLE_LEAD, GOOGLE_SHORT, googleParts } from "./privacyGoogle";
 import { CONTACT_EMAIL } from "../contact";
 
@@ -363,36 +363,13 @@ const Words = ({ families }: { families: boolean }) => {
   );
 };
 
-// The features couldn't be asked, so which words are true isn't known:
-// better none than the wrong ones
-const NoAnswer = () => {
-  const dispatch = useDispatch<AppDispatch>();
-  const [trying, setTrying] = useState(false);
-  const tryAgain = async () => {
-    if (trying) return;
-    setTrying(true);
-    await dispatch(getFeatures());
-    setTrying(false);
-  };
-  return (
-    <div className="paper-privacy">
-      <h1 className="paper-privacy__title">Privacy</h1>
-      {!trying && <p role="alert">We couldn&apos;t load this page. Check your internet connection, then try again.</p>}
-      <p role="status">{trying && "Loading..."}</p>
-      <button type="button" className="paper-btn paper-btn--action" aria-disabled={trying || undefined} onClick={tryAgain}>
-        Try again
-      </button>
-    </div>
-  );
-};
-
 // Which words are true depends on whether family sign-up is on, so the page
 // waits for that answer
 const Privacy = () => {
   const { featuresKnown, featuresAnswered } = useSelector((state: RootState) => state.session);
   const families = useFeature("classCodes");
   if (featuresKnown) return <Words families={families} />;
-  return featuresAnswered ? <NoAnswer /> : <PageLoading />;
+  return featuresAnswered ? <NoFeatures title="Privacy" /> : <PageLoading />;
 };
 
 export default Privacy;

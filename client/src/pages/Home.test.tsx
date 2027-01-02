@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { getFeatures } from "../actions/features";
 import Home from "./Home";
 import { renderWithApp } from "../test/testUtils";
 
@@ -26,6 +28,25 @@ describe("Home page", () => {
 
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Hi Ada!");
     expect(screen.queryByRole("button", { name: "Sign in with Google" })).not.toBeInTheDocument();
+  });
+
+  // A parent, when the features couldn't be asked or the answer is late:
+  // never a student's page
+  it("never shows a grown-up a student's page while the features aren't known", async () => {
+    let ok = false;
+    const { store } = renderWithApp(<Home />, {
+      state: { user: { id: "g-1", role: "grownUp", isAdmin: false } },
+      respond: (config) => (config.url === "/features" ? (ok ? { status: 200, data: { classCodes: true } } : "offline") : { status: 200, data: [] }),
+    });
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
+
+    await act(() => store.dispatch(getFeatures([])));
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load this page.");
+    expect(screen.queryByText(/Start showing/)).not.toBeInTheDocument();
+
+    ok = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: /My kids/ })).toBeInTheDocument();
   });
 
   // In JSX, anything written after a tag is text on the page, so a stray
