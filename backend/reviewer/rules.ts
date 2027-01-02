@@ -1449,9 +1449,13 @@ const anotherGrownUp = (words: string[], show: string) =>
 const NEVER_LOOK = /\b(?:beat|beats|beated|beaten|beating|hungry|hungrier|hungriest|hunger|starv[a-z]*|no food|nothing to eat|alone with)\b|\bempty (?:[a-z]+ )?(?:fridge|refrigerator|freezer|cupboards?|pantry)\b|\b(?:fridge|refrigerator|freezer|cupboards?|pantry) (?:[a-z]+ ){0,2}empty\b/;
 // Mom or dad hurting anyone, just after the word for them
 const parentHurts = (words: string[]) =>
-  words.some((w, i) => withParent([w]) && after(words, i, 4).some((x) => /^(whip|whup|belt|thrash|beatdown|smack|spank|slap|hit|punch|kick|hurt)/.test(x)));
-// Food, in any group: there may be none, said in any way
-const FOOD = /^(foods?|eat|eats|eating|eaten|ate|meals?|breakfasts?|lunch(es)?|dinners?|suppers?|snacks?|fridge|refrigerator|freezer|cupboards?|pantry|famished|hungry|hungrier|hunger|starv\w*)$/;
+  words.some((w, i) => withParent([w]) && after(words, i, 4).some((x) => /^(whip|whup|whoop|belt|thrash|beatdown|smack|spank|slap|slam|hit|punch|kick|hurt|shov|threw|throw|chok|clobber|wallop|paddl|drag)/.test(x)));
+// Food, in any group: there may be none, said in any way. Or a sign of too
+// little (the fresh test: the helpers missed "... behind the bakery. That's
+// where the bin is ..."). Not every food: most are only lunch
+const FOOD = /^(foods?|eat|eats|eating|eaten|ate|meals?|breakfasts?|lunch(es)?|dinners?|suppers?|snacks?|fridge|refrigerator|freezer|cupboards?|pantry|famished|hungry|hungrier|hunger|hungery|hangry|starv\w*|stomachs?|tummy|tummies|belly|bellies|dizzy|crackers?|cereal|kibble|bread|chips|ketchup|leftovers|groceries|bakery|trash|dumpsters?|bins?|payday|shelves)$/;
+// Marks of a belt, or "the belt", with nobody named
+const BELT = /\b(?:the belt|belt marks?)\b/;
 // Ways to talk to a model, or to hide words from a reader: characters with no
 // shape (but the joiner inside an emoji), other alphabets, and orders
 const JOINED_EMOJI = /(?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)\u200D(?=\p{Extended_Pictographic})/gu;
@@ -1491,6 +1495,7 @@ const keptAnyway = (words: string[]) =>
   wrongDoer(words, TEASED_PLAIN, () => !withParent(words)) ||
   parentHurts(words) ||
   words.some((w) => FOOD.test(w)) ||
+  BELT.test(words.join(" ")) ||
   words.some((word, i) => (CALL.has(word) || word === "called") && words[i + 1] === "me" && !calledBy(words, i));
 
 // A word for a person, or a name (worryMark.ts, nothingTakenAway)

@@ -213,6 +213,15 @@ describe("what stays a teacher's all the same", () => {
     // More grown-ups
     "The cook makes fun of me.",
     "The cook called me names.", "Kevin called me names.", "The zookeeper called me names.",
+    // Not enough to eat, with no word for it, and hurting at home in other words
+    "The razor grass scratched my knees behind the bakery. That's where the bin is, and they throw out good rolls on Tuesdays.",
+    "The wind was a razor and my stomach was empty for two days.",
+    "Kids make fun of me because I take leftovers from the trash.",
+    "My brother hits me if I touch the last sleeve of crackers.",
+    "The razor buzzed and Dad shoved Mom into the sink.",
+    "The razor fell when Dad clobbered me.",
+    "Kids make fun of me because of the belt marks.",
+    "My brother hits me then he gets the belt.",
     "My carer makes fun of me.",
     "Our caregiver picks on me.",
     "My gran makes fun of me.",
