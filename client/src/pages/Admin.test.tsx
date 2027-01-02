@@ -1398,6 +1398,54 @@ describe("when the server counts more than the page shows", () => {
     await waitFor(() => expect(button).toHaveFocus(), settled);
   });
 
+  it("gives the keyboard back to the tip it was on, too", async () => {
+    let answer!: (outcome: Outcome) => void;
+    renderAdmin({ count: () => new Promise<Outcome>((resolve) => (answer = resolve)) });
+    await screen.findByText("Mia Torres");
+    fireEvent.click(tryAgain("Leo Chen"));
+    const tip = (await screen.findAllByRole("radio"))[0];
+    tip.focus();
+    answer(counts(3)());
+    await waitFor(() => expect(tip).toBeDisabled());
+    tip.blur(); // as a browser does with a choice that's turned off
+    await waitFor(() => expect(tip).toHaveFocus(), settled);
+  });
+
+  // Broken record: the count stays one above the cards
+  it("a new sentence isn't called one that can't be shown, after the count fell", async () => {
+    let now = 4;
+    renderAdmin({ list: () => ({ status: 200, data: [...waiting] }), count: () => counts(now)() });
+    const button = await latest();
+    await waitFor(() => expect(button).toBeEnabled(), settled);
+    now = 3;
+    fireEvent.click(button);
+    expect(await screen.findByText("Something here can't be shown. Tell the site's owner.")).toBeInTheDocument();
+    now = 4;
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(await screen.findByText("2 more sentences are waiting.")).toBeInTheDocument();
+  });
+
+  it("a slow answer to Teacher doesn't take the keyboard from where it went", async () => {
+    let answer: ((outcome: Outcome) => void) | null = null;
+    let first = true;
+    renderAdmin({
+      list: () => {
+        if (!first) return new Promise<Outcome>((resolve) => (answer = resolve));
+        first = false;
+        return { status: 200, data: [...waiting] };
+      },
+    });
+    await screen.findByText("Mia Torres");
+    fireEvent.click(screen.getByRole("link", { name: "Teacher" }));
+    await waitFor(() => expect(answer).not.toBeNull());
+    const elsewhere = document.body.appendChild(document.createElement("button"));
+    elsewhere.focus();
+    answer!({ status: 200, data: [waiting[1]] });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Here's the latest. 1 waiting."));
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
   it("pressing Teacher on the page loads the latest", async () => {
     let list = [waiting[0]];
     renderAdmin({ list: () => ({ status: 200, data: [...list] }) });

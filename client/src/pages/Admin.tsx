@@ -113,14 +113,17 @@ function Admin({ known = null }: { known?: CountsFor | null }) {
   const saving = deciding ?? (wanted && "the latest");
   const { key } = useLocation();
   const [visit, setVisit] = useState(key);
-  if (visit !== key) {
-    setVisit(key);
-    if (loaded === "ready") setWanted({ by: "link", counted: null });
+  const getLatest = (by: "link" | "source") => {
+    if (loaded === "ready") setWanted({ by, counted: null });
     // It never arrived: the same as its "Try again"
     if (loaded === "failed") {
       setLoaded("loading");
       setAttempt((n) => n + 1);
     }
+  };
+  if (visit !== key) {
+    setVisit(key);
+    getLatest("link");
   }
   const [said, setSaid] = useState("");
   // Why the last decision didn't count, if it didn't: it couldn't be saved,
@@ -161,8 +164,12 @@ function Admin({ known = null }: { known?: CountsFor | null }) {
   const [latest, setLatest] = useState<CountsFor | null>(null);
   const stuck =
     more && latest !== null && counted !== null && latest.queue === counted.queue && counted.waiting <= latest.waiting && counted.checkIn <= latest.checkIn;
-  // None missing any more: what comes later is new, and can be shown
-  if (latest !== null && !more && latest.queue === counted?.queue) setLatest(null);
+  // The count fell after it: what comes later is new, and can be shown
+  if (latest !== null && counted !== null && latest.queue === counted.queue) {
+    if (!more) setLatest(null);
+    else if (counted.waiting < latest.waiting || counted.checkIn < latest.checkIn)
+      setLatest({ ...latest, waiting: Math.min(counted.waiting, latest.waiting), checkIn: Math.min(counted.checkIn, latest.checkIn) });
+  }
   // The page as it was when its cards had been still long enough to press.
   // A new list, or a message above the cards that came or went, moves them.
   const above = `${failed} ${more} ${stuck}`;
@@ -290,12 +297,12 @@ function Admin({ known = null }: { known?: CountsFor | null }) {
   });
 
   // A hold that the teacher didn't start (the count came in) turns off the
-  // button the keyboard is on, which drops it: it goes back there after
-  const dropped = useRef<HTMLButtonElement | null>(null);
+  // button (or tip) the keyboard is on, which drops it: it goes back after
+  const dropped = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
   useLayoutEffect(() => {
     const at = document.activeElement;
     if (busy) {
-      if (at instanceof HTMLButtonElement && at.disabled) dropped.current = at;
+      if ((at instanceof HTMLButtonElement || at instanceof HTMLInputElement) && at.disabled) dropped.current = at;
       return;
     }
     const back = dropped.current;
@@ -353,6 +360,7 @@ function Admin({ known = null }: { known?: CountsFor | null }) {
   useEffect(() => {
     if (!wanted || deciding !== null || !isAdmin) return;
     let current = true;
+    const from = document.activeElement;
     // (Not fetchApprovalSentences: an answer that a newer ask has replaced
     // must not reach the store either)
     const ask = async () => {
@@ -379,8 +387,9 @@ function Admin({ known = null }: { known?: CountsFor | null }) {
       // Recent decisions and "Have a look" too
       setDecided((n) => n + 1);
       if (wanted.by === "source") return;
-      setSaid(queue.length === 0 ? "All caught up!" : `Here's the latest. ${queue.length} waiting.`);
-      heading.current?.focus();
+      setSaid(`Here's the latest. ${queue.length} waiting.`);
+      // (unless the teacher has gone somewhere else meanwhile)
+      if (document.activeElement === from || !movedOn()) heading.current?.focus();
     };
     void ask();
     return () => {
@@ -480,7 +489,7 @@ function Admin({ known = null }: { known?: CountsFor | null }) {
       </div>
       {/* Whether Scribbles is reading new sentences, and the button that
           pauses him (hidden if the server can't say) */}
-      <ReviewerSwitch onSaid={setSaid} onSourceChanged={() => setWanted({ by: "source", counted: null })} />
+      <ReviewerSwitch onSaid={setSaid} onSourceChanged={() => getLatest("source")} />
       <p className="visually-hidden" role="status">
         {said}
       </p>
@@ -517,7 +526,18 @@ function Admin({ known = null }: { known?: CountsFor | null }) {
       )}
 
       {loaded === "ready" && (
-        <MoreToRead {...missing} stuck={stuck} again={failed === "latest"} loading={saving === "the latest"} disabled={busy} onShow={() => setWanted({ by: "button", counted })} />
+        <MoreToRead
+          {...missing}
+          stuck={stuck}
+          again={failed === "latest" || wanted?.by === "button"}
+          loading={saving === "the latest"}
+          disabled={busy}
+          onShow={() => {
+            // (so a second failure is read out again)
+            if (failed === "latest") setFailed(false);
+            setWanted({ by: "button", counted });
+          }}
+        />
       )}
 
       {/* Above the queue, and above "All caught up!" too: the sentence that
