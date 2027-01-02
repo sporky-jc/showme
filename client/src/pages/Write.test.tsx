@@ -1349,14 +1349,82 @@ describe("Write", () => {
       renderWrite({ route: "/Write/s1", mine });
 
       await box();
-      expect(screen.getByText(/Scribbles checks it again first/)).toBeInTheDocument();
+      expect(screen.getByText(/leaves the gallery, and its likes start over/)).toBeInTheDocument();
+    });
+
+    // Sending the same words took the sentence out of the gallery and wiped
+    // its likes: a press by mistake. Asked, never refused: a sentence sent
+    // again can reach a teacher.
+    describe("the same words as in the gallery", () => {
+      const open = async () => {
+        const mine = shows(2);
+        mine[0].approved = true;
+        const view = renderWrite({ route: "/Write/s1", mine });
+        await userEvent.type(await box(), "  ");
+        await userEvent.click(sendButton());
+        return view;
+      };
+      const keep = () => screen.queryByRole("button", { name: "Keep it in the gallery" });
+
+      it("asks first, and keeping it sends nothing", async () => {
+        const { saves } = await open();
+        expect(saves()).toHaveLength(0);
+        expect(keep()).toHaveFocus();
+        expect(keep()).toHaveAccessibleDescription(/didn't change any words/);
+
+        await userEvent.click(keep()!);
+        expect(keep()).not.toBeInTheDocument();
+        expect(await box()).toHaveFocus();
+        expect(saves()).toHaveLength(0);
+      });
+
+      it("sends them when the student is sure", async () => {
+        const { saves } = await open();
+        await userEvent.click(screen.getByRole("button", { name: "Send it again" }));
+        await screen.findByRole("heading", { name: "Scribbles is checking!" });
+        expect(saves()).toHaveLength(1);
+      });
+
+      it("asks again after a no, with no old problem beside it", async () => {
+        const mine = shows(2);
+        mine[0].approved = true;
+        const { saves } = renderWrite({ route: "/Write/s1", mine, save: () => "offline" });
+        await box();
+        await userEvent.click(sendButton());
+        await userEvent.click(screen.getByRole("button", { name: "Send it again" }));
+        await screen.findByRole("alert");
+        await userEvent.type(await box(), "!{Backspace}");
+        await userEvent.click(sendButton());
+        expect(keep()).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(saves()).toHaveLength(1);
+      });
+
+      it("stops asking once they change a word, and sends that at once", async () => {
+        const { saves } = await open();
+        await userEvent.type(await box(), "!");
+        expect(keep()).not.toBeInTheDocument();
+        await userEvent.click(sendButton());
+        await screen.findByRole("heading", { name: "Scribbles is checking!" });
+        expect(saves()).toHaveLength(1);
+      });
+
+      it.each([["waiting", {}], ["sent back", { toRedo: true }]])("never asks about one that is %s", async (_name, state) => {
+        const mine = shows(2);
+        Object.assign(mine[0], state);
+        const { saves } = renderWrite({ route: "/Write/s1", mine });
+        await box();
+        await userEvent.click(sendButton());
+        await screen.findByRole("heading", { name: "Scribbles is checking!" });
+        expect(saves()).toHaveLength(1);
+      });
     });
 
     it("doesn't warn for a sentence that isn't in the gallery", async () => {
       renderWrite({ route: "/Write/s1", mine: shows(2) });
 
       await box();
-      expect(screen.queryByText(/Scribbles checks it again first/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/leaves the gallery/)).not.toBeInTheDocument();
     });
 
     it("an address for a sentence that isn't the student's says so", async () => {
@@ -1630,6 +1698,49 @@ describe("Write, for a kid", () => {
     ]);
     expect(saves()).toHaveLength(2);
     expect(bodyOf(saves()[1]).show).toBe("Leaves crunched under my boots.");
+  });
+
+  // The yes to "Send it again" is for those words only, and lasts while the
+  // kid types their secret words
+  describe("the gallery's own words, when the hour ran out", () => {
+    const mine = () => shows(2).map((sentence, i) => ({ ...sentence, approved: i === 0 }));
+    const openOne = async () => {
+      const view = withRule(
+        renderWrite({ route: "/Write/s1", mine: mine(), student: otter, extra: ranOut([{ id: "kid-1", name: "Brave Otter", private: true }]) })
+      );
+      await box();
+      return view;
+    };
+    const question = () => screen.queryByRole("button", { name: "Send it again" });
+    const sayWords = async () => {
+      await userEvent.type(await screen.findByLabelText("Secret words"), "red kite river");
+      await userEvent.click(screen.getByRole("button", { name: "Keep going" }));
+    };
+
+    it("asks once, not again after the secret words", async () => {
+      const { saves } = await openOne();
+      await userEvent.click(sendButton());
+      await userEvent.click(question()!);
+      await sayWords();
+      expect(await screen.findByRole("heading", { name: "Scribbles is checking!" })).toBeInTheDocument();
+      expect(saves()).toHaveLength(2);
+    });
+
+    it("asks when the words went back to the gallery's own before the secret words", async () => {
+      const { saves } = await openOne();
+      await userEvent.type(await box(), "!");
+      await userEvent.click(sendButton());
+      await screen.findByLabelText("Secret words");
+      await userEvent.type(await box(), "{Backspace}");
+      await sayWords();
+      await waitFor(() => expect(question()).toBeInTheDocument());
+      expect(screen.queryByLabelText("Secret words")).not.toBeInTheDocument();
+      expect(saves()).toHaveLength(1);
+
+      await userEvent.click(screen.getByRole("button", { name: "Keep it in the gallery" }));
+      expect(question()).not.toBeInTheDocument();
+      expect(saves()).toHaveLength(1);
+    });
   });
 
   it("takes no typing in the sentence while their secret words are checked", async () => {
