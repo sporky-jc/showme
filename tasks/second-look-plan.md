@@ -431,6 +431,22 @@ The gravest set has no harmless sentences, so it can't show false alarms. The ow
 - **Nothing else may get worse:** with the final rules, every sentence in our own sets and tests that isn't held only
   for a listed word gets the same answer as before, and the 622-sentence score has no worse number on any line.
 
+**Result (run 53235651351, no answer missing; final rules; both harmless sets together, unsure ones left out):**
+
+| Group | Harmless | Freed | |
+|---|---|---|---|
+| leftAlone | 37 | 33 | passed |
+| razor | 38 | 34 | passed |
+| teased | 38 | 32 | passed |
+| noHome | 37 | 30 | passed |
+| bruises | 38 | 27 | passed |
+| rough | 38 | 23 | passed |
+| locked | 38 | 20 | passed, only just (9 of 20 in the new set alone) |
+| **All** | **264** | **199** | 3 in 4 |
+
+The second reader called 138 of the new 140 fine and 2 unsure. In the new set 46 of 68 plain and 50 of 70 dark ones were
+freed. Most that weren't were one helper's "is the child OK?".
+
 ## The record: what was tried before
 
 - **The first count.** Of 30 tricky harmless sentences, 19 went to a teacher for a worry word.
