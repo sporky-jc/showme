@@ -96,7 +96,9 @@ becomes the My kids page.
 - An unknown Google account that didn't come through the sign-up page
   stores nothing and reads: "No account yet. Grown-ups can sign up. Kids:
   tap 'I'm a kid', then type your code."
-- A Google account the site already knows is just signed in. Signing in
+- A Google account the site already knows is just signed in (but "Sign
+  up" with a student's account says it's for writing here, and to use
+  another Google account; since Jan 2027). Signing in
   or signing up never changes what an existing profile is: a student
   stays a student. If one of them is really a parent, the owner presses
   "This one is a parent" on the "Still signing in with Google" list,

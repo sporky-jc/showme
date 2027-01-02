@@ -4,7 +4,7 @@ import app from "../app.js";
 import Class from "../models/class.js";
 import DeletedAccount, { DELETED_DAYS, hashOfAccount } from "../models/deletedAccount.js";
 import Profile from "../models/profile.js";
-import { DELETED_NOT_LONG_AGO, NO_ACCOUNT, TICK_THE_BOX } from "../controllers/auth.js";
+import { DELETED_NOT_LONG_AGO, NO_ACCOUNT, TICK_THE_BOX, WRITES_HERE } from "../controllers/auth.js";
 import { CODE_LENGTH } from "../utils/kidWords.js";
 import { Sentence } from "../models/sentences.js";
 import { GROWN_UPS_DONT_WRITE } from "../middlewares/writer.js";
@@ -246,7 +246,16 @@ describe("an account the site already knows", () => {
     await make();
     const before = await Profile.findOne({ id: "google-parent-new" }).lean();
 
-    for (const res of [await signIn(), await signUp(), await signUp({ signUp: true })]) {
+    const signUps = [await signUp(), await signUp({ signUp: true })];
+    // Signed in, a student would land on their own page with no word of why
+    // there are no kids on it. So "Sign up" says why instead.
+    if (role === "googleStudent") {
+      for (const res of signUps.splice(0)) {
+        expect([res.status, res.body]).toEqual([409, { message: WRITES_HERE }]);
+        expect(res.headers["set-cookie"]).toBeUndefined();
+      }
+    }
+    for (const res of [await signIn(), ...signUps]) {
       expect(res.status).toBe(200);
       expect(res.body.user).toMatchObject({ id: "google-parent-new", firstName: "Grace" });
     }
@@ -256,6 +265,12 @@ describe("an account the site already knows", () => {
     expect(await Profile.countDocuments()).toBe(1);
     // A student gets no family from pressing the sign-up button
     expect(await Class.countDocuments()).toBe(0);
+  });
+
+  it("just signs a student in, whatever else is sent, with family sign-up off", async () => {
+    vi.stubEnv("FEATURES", "");
+    await createUser({ id: "google-parent-new", firstName: "Grace", email: "grace.hopper@example.com" });
+    expect((await signUp()).status).toBe(200);
   });
 
   it("still sends a student their own email, and never a grown-up's", async () => {
