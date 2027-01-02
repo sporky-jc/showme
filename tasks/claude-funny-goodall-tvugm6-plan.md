@@ -105,6 +105,8 @@ Defaults. PR 4: `claude-security` "scan changes" at low (CLAUDE.md's paths).
 | C3 | PR 2's code | 6 / 5 / 0 | All 6 fixed: a linked `node_modules` left out of the commit; a count from before a refresh is forgotten; an older answer never reaches the page; a failed save still says so; a failed refresh offers its button again; a hold that starts by itself gives the keyboard back. Nits taken: the test's mock, one line for both counts, only the words are read out. Left: the recount after each decision with a broken record (PR 4 makes that rare), and "All caught up!" for the moment before the recount. |
 | C4 | PR 2's fixes | 1 / 5 / 0 | The important one fixed, with a test and a look in Chromium: the keyboard goes back to a tip too, not only to a button. Nits all taken: the source switch loads a page that never loaded; "Here's the latest. 0 waiting."; a second failure is read out; a slow answer doesn't take the keyboard; a count that fell after a refresh is remembered. |
 | C5 | PR 3's code | 1 / 2 / 0 | Fixed, with a test: a card still being read has no note, even when the word check caught a worry. Nit taken: "a note on this one" for one card. Left: the line counts every waiting card, whichever group is chosen. (PR 2 merged as #694; QA Wolf passed 44 of 44.) |
+| C6 | PR 4's code, round 1 | 4 / 5 / 2 | The 4 important fixed, with tests. (PR 3 merged as #696; QA Wolf passed 17 of 17.) |
+| C7 | PR 4's code, round 2 | 1 / 2 / 0 | Fixed, with tests: a child's edit could drop a worry if one of Scribbles' saved answers was broken. Now a broken answer counts as a worry. Not covered on purpose: an `author` that isn't an id (nothing in the app can write one). Security scan (changes, low): 0 findings. |
 
 ## The owner's OKs
 

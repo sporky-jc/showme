@@ -21,7 +21,11 @@ import {
   UNDO_STALE,
   UndoAnswer,
   UndoBody,
+  GallerySentence,
   Looks,
+  QueueSentence,
+  RecentDecision,
+  ToLookAt,
   SEEN_STALE,
   SeenBody,
   SetBody,
@@ -39,7 +43,7 @@ import { gallerySentences, newestFirst } from "../models/gallery.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
 import type { Reason, Verdict } from "../reviewer/contract.js";
 import { withinSendBacks } from "../reviewer/sendBacks.js";
-import { editWords, markedSuggestion, worryMarksFor } from "../reviewer/worryMark.js";
+import { editWords, markedSuggestion, worryMarksFor, readableWords } from "../reviewer/worryMark.js";
 import { hasPersonalDetails, nameDetailsIn } from "../reviewer/rules.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
@@ -54,6 +58,7 @@ import { readSession } from "../middlewares/auth.js";
 import { forSelf } from "./auth.js";
 import { SESSION_COOKIE, sessionCookieOptions } from "../config/session.js";
 import { answer } from "../utils/answer.js";
+import { mendedRows, rowsThatFit } from "../utils/rowsThatFit.js";
 import { BUDGET_SPENT, spendSave } from "../models/writingBudget.js";
 import { failed, firstProblem, messageOf } from "../utils/errors.js";
 import { storyNameTip } from "../utils/storyNames.js";
@@ -473,6 +478,15 @@ const familyTagsFor = async <T extends { _id: unknown }>(queue: T[], adminId: st
   );
 };
 
+// Whether a stored date is the one the page showed. One that's missing or
+// can't be read never was: the page got a stand-in (utils/rowsThatFit.ts),
+// so only the sentence's state is checked. Editing it gives it a real one.
+// (A write matches it as stored; null there finds a missing one too.)
+const sameDateAs = (stored: Date | string | null | undefined, shown: string) => {
+  const at = new Date(stored ?? NaN).getTime();
+  return Number.isNaN(at) || at === new Date(shown).getTime();
+};
+
 // How many times each of these sentences was sent back (redoCount,
 // models/sentences.ts): read only for a waiting "Try again", and only used
 // here, never sent
@@ -488,8 +502,11 @@ const sentBackCounts = async (ids: (Types.ObjectId | string)[]) =>
 // The review queue for this admin, each sentence with Scribbles' suggestion
 // for its current words (saved by the scheduled reviewer, reviewer/queue.ts),
 // when there is one. A suggestion for words the student has since changed
-// isn't shown: it's about the old words.
-export const reviewQueueFor = async (adminId: string | undefined) => {
+// isn't shown: it's about the old words. One broken record never hides the
+// rest (utils/rowsThatFit.ts).
+export const reviewQueueFor = async (adminId: string | undefined) => mendedRows(QueueSentence, await queueAsStored(adminId));
+
+const queueAsStored = async (adminId: string | undefined): Promise<object[]> => {
   const queue = await sentencesWithAuthorNames(await reviewQueue(adminId));
   const tags = await familyTagsFor(queue, adminId);
   // The review line's suggestions instead, when the Teacher page's switch
@@ -539,7 +556,7 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
 // those words, and Scribbles' note is Check in, whatever he made of the new
 // ones (reviewer/worryMark.ts)
 const marked = (earlierShows: string[] | undefined, suggestion: object | undefined) =>
-  !earlierShows?.length ? {} : { earlierShows, suggestion: markedSuggestion(suggestion) };
+  !earlierShows ? {} : { ...(earlierShows.length > 0 ? { earlierShows } : {}), suggestion: markedSuggestion(suggestion, earlierShows) };
 
 // The "allusion" tip in the words the student will see (withNamedTip)
 const withPickTip = <T extends { tip?: TipId | null }>(sentence: Waiting, suggestion: T) => {
@@ -659,7 +676,7 @@ export const updatePendingApprovalSentences = async (
       show: 1,
       author: 1,
       GID: 1,
-    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId; GID?: string }>();
+    }).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string | null; show: string; author?: Types.ObjectId; GID?: string }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
     }
@@ -670,9 +687,7 @@ export const updatePendingApprovalSentences = async (
     // read. A sentence with no stored date gets a new one each time it's read,
     // so its page can't send it back: only its state is checked (editing it
     // gives it a real date, so an edit still makes the page stale).
-    const sameDate =
-      stored.createdAt === undefined ||
-      new Date(stored.createdAt).getTime() === new Date(sentence.createdAt).getTime();
+    const sameDate = sameDateAs(stored.createdAt, sentence.createdAt);
     if (stored.approved || stored.toRedo || !sameDate) {
       return res.status(409).json({ message: REVIEW_STALE });
     }
@@ -701,7 +716,7 @@ export const updatePendingApprovalSentences = async (
           ...(stored.author ? { author: stored.author } : {}),
           approved: false,
           toRedo: false,
-          createdAt: stored.createdAt ?? { $exists: false },
+          createdAt: stored.createdAt ?? null,
           show: stored.show,
         },
         { $set: { toRedo: true, decidedAt: new Date() } }
@@ -744,7 +759,8 @@ export const fetchApprovedSentences = async (req: Request, res: Response) => {
     // GallerySentences, not the Teacher page's SentencesWithAuthor: anyone
     // can read this answer, so each author goes out as a first name and a
     // last initial only (see GalleryAuthor)
-    answer(res, 200, GallerySentences, approvedSentences);
+    // (one broken record is left out, never the whole gallery)
+    answer(res, 200, GallerySentences, rowsThatFit(GallerySentence, approvedSentences));
   } catch (error) {
     failed(res, error);
   }
@@ -767,7 +783,7 @@ export const RECENT_DECISIONS = 50;
 // `before`, only those after it in the list ("Show older"), paged on the
 // date and the id together, so two decided in the same moment at a page's
 // edge are both reached; the undated ones come after the last dated one.
-const recentDecisionsFor = (adminId: string | undefined, { by, before }: DecisionsQueryType = {}) => {
+const recentDecisionsFor = async (adminId: string | undefined, { by, before }: DecisionsQueryType = {}) => {
   const [beforeAt, beforeId] = before ? before.split("_") : [];
   // (null finds the undated ones: those with no decidedAt at all)
   const earlier = !before
@@ -781,7 +797,7 @@ const recentDecisionsFor = (adminId: string | undefined, { by, before }: Decisio
             { decidedAt: null },
           ],
         };
-  return Sentence.find(
+  const rows = await Sentence.find(
     {
       $and: [
         { $or: [{ approved: true }, { toRedo: true }] },
@@ -795,6 +811,7 @@ const recentDecisionsFor = (adminId: string | undefined, { by, before }: Decisio
     .sort({ decidedAt: -1, _id: -1 })
     .limit(RECENT_DECISIONS)
     .populate("author", "firstName lastName -_id");
+  return mendedRows(RecentDecision, rows);
 };
 
 // Route for the Teacher page's recent decisions
@@ -842,8 +859,8 @@ const looksFor = async (adminId: string | undefined) => {
   // (whole documents, not lean ones, so an early sentence with no stored
   // date gets one, as everywhere else it's read)
   const worried = rows.map((doc) => {
-    const { teacherMark, ...row } = doc.toObject() as { show: string; teacherMark?: { words?: string[] } } & Record<string, unknown>;
-    const words = teacherMark?.words ?? [];
+    const { teacherMark, ...row } = doc.toObject() as { show: string; teacherMark?: { words?: unknown } } & Record<string, unknown>;
+    const words = readableWords(teacherMark?.words);
     const earlierShows = [...new Set(words)].filter((said) => said !== row.show);
     // ... and whether the words shown now worried too (decided with a
     // look as well), so the card doesn't read as if only the old words did
@@ -851,13 +868,13 @@ const looksFor = async (adminId: string | undefined) => {
     if (earlierShows.length === 0) return row;
     return words.includes(row.show) ? { ...row, earlierShows, worriedNow: true } : { ...row, earlierShows };
   });
-  return [
+  return mendedRows(ToLookAt, [
     ...worried,
     ...stuck.map((doc) => {
       const { teacherMark: _none, ...row } = doc.toObject() as { teacherMark?: unknown } & Record<string, unknown>;
       return { ...row, stuck: true as const };
     }),
-  ];
+  ]);
 };
 
 export const getLooks = async (req: Request, res: Response) => {
@@ -882,15 +899,14 @@ export const markSeen = async (req: Request, res: Response) => {
     const id = new Types.ObjectId(body.data.sentence._id);
     const testOnly = isTestAccount(req.userId) ? { GID: TEST_SENTENCES } : {};
     const stored = await Sentence.findOne({ _id: { $eq: id }, ...testOnly }, { createdAt: 1, author: 1, GID: 1 }).lean<{
-      createdAt?: Date | string;
+      createdAt?: Date | string | null;
       author?: Types.ObjectId;
       GID?: string;
     }>();
     if (!stored || stored.GID === REMOVED_KID_ID) {
       return res.status(404).json({ message: "Sentence not found" });
     }
-    const sameDate =
-      stored.createdAt === undefined || new Date(stored.createdAt).getTime() === new Date(body.data.sentence.createdAt).getTime();
+    const sameDate = sameDateAs(stored.createdAt, body.data.sentence.createdAt);
     if (!sameDate || (await writerIsPaused(stored.author))) {
       return res.status(409).json({ message: SEEN_STALE });
     }
@@ -903,7 +919,7 @@ export const markSeen = async (req: Request, res: Response) => {
           { "teacherMark.kind": "look", toRedo: true },
           { stuck: "new", toRedo: true, "teacherMark.kind": { $ne: "worry" } },
         ],
-        createdAt: stored.createdAt ?? { $exists: false },
+        createdAt: stored.createdAt ?? null,
       },
       // (A stuck one stays "seen", so the child keeps the bigger help)
       [{ $set: { stuck: { $cond: [{ $eq: ["$stuck", "new"] }, "seen", "$stuck"] } } }, { $unset: "teacherMark" }]
@@ -942,7 +958,7 @@ export const undoDecision = async (req: Request, res: Response) => {
     const stored = await Sentence.findOne(
       { _id: { $eq: id }, ...testOnly },
       { approved: 1, toRedo: 1, createdAt: 1, show: 1, author: 1, GID: 1 }
-    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string; show: string; author?: Types.ObjectId; GID?: string }>();
+    ).lean<{ approved?: boolean; toRedo?: boolean; createdAt?: Date | string | null; show: string; author?: Types.ObjectId; GID?: string }>();
     if (!stored) {
       return res.status(404).json({ message: "Sentence not found" });
     }
@@ -956,9 +972,7 @@ export const undoDecision = async (req: Request, res: Response) => {
     // something new), and one already taken back has nothing to undo
     const decided =
       status === "approve" ? stored.approved === true : stored.toRedo === true && !stored.approved;
-    const sameDate =
-      stored.createdAt === undefined ||
-      new Date(stored.createdAt).getTime() === new Date(sentence.createdAt).getTime();
+    const sameDate = sameDateAs(stored.createdAt, sentence.createdAt);
     if (!decided || !sameDate) {
       return res.status(409).json({ message: UNDO_STALE });
     }
@@ -976,7 +990,7 @@ export const undoDecision = async (req: Request, res: Response) => {
         _id: { $eq: id },
         ...testOnly,
         ...(status === "approve" ? { approved: true } : { approved: false, toRedo: true }),
-        createdAt: stored.createdAt ?? { $exists: false },
+        createdAt: stored.createdAt ?? null,
         // The words read above are the words whose decision is taken back
         // (marked below)
         show: { $eq: stored.show },
@@ -988,7 +1002,7 @@ export const undoDecision = async (req: Request, res: Response) => {
       {
         $set: { approved: false, toRedo: false },
         $unset: { tip: "", decidedAt: "", decidedBy: "", stuck: "", senseTags: "", taggedShow: "" },
-        $addToSet: { undoneHashes: hashShow(stored.show) },
+        $addToSet: { undoneHashes: hashShow(stored.show ?? "") },
         // A teacher's decision kept the mark it cleared: it's back, as it
         // was (seenMark, models/sentences.ts)
         $rename: { seenMark: "teacherMark" },
