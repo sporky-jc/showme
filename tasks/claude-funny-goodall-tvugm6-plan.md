@@ -541,3 +541,36 @@ and `/Gallery` still open the app, `/api` still answers, and `/` says noindex.
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 14: a badge says who it signs out
+
+## Size
+
+Normal: the sign-in pop-up's behavior changes.
+
+## Goal
+
+- With someone signed in, a badge code says who is here now, and lets them
+  stay. Before, it signed them out with no word.
+- A pop-up closed while the secret words are sent still lets the kid in.
+
+How we'll know it worked after merge: staging's QA Wolf run.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| A badge with nobody signed in, and a kid's own badge, work as before | tests | yes |
+| Nobody is told they were "logged out" when they chose to switch | existing test for start codes; the same path | yes |
+| Names QA Wolf flows use | none changed with nobody signed in | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, medium | 1 / 2 / 1 | Fixed: a pop-up closed while the words were sent left the kid signed in on a page that said nobody was; the step changed its words mid-way. Left: a tapped name on "Who's writing?" switches at once; the quiet status line has no test |
+| 2 | The fixes | 0 / 1 / 0 | Good |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)

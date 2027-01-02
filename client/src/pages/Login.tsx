@@ -631,25 +631,42 @@ function WaysIn({
   // the paused box on "Who's writing?"
   const markPaused = (id: string) =>
     setKnown((names) => names.map((name) => (name.id === id ? { ...name, paused: true } : name)));
+  // The pop-up was closed while the answer was on its way
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const sendWords = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !kid) return;
     if (!words.trim()) return setSlipProblem("Type your secret words.");
     setBusy(true);
     setSlipProblem(null);
+    // (As with a start code: whoever was here isn't once it works)
+    const switching = !!user.id && user.id !== kid.id;
+    setPressed({ here: leaving });
+    if (switching) onSwitching("asked");
+    let worked = false;
     try {
-      if (tapped) {
-        await tapKid(kid.id, words);
-        return await onKid();
-      }
-      await kidSignIn(code, kid.id, words);
+      if (tapped) await tapKid(kid.id, words);
+      else await kidSignIn(code, kid.id, words);
+      worked = true;
+      if (switching) onSwitching("done");
+      if (tapped) return await onKid();
       // A first slip sign-in on a device that doesn't know the kid: one
       // question before they go on
       if (known.some((each) => each.id === kid.id)) return await onKid();
+      // Closed already: that is their "No", and they go on signed in
+      if (gone.current) return await onKid();
       onKidWaiting();
       setBusy(false);
       setStep("ourDevice");
     } catch (error) {
+      if (switching && !worked) onSwitching("failed");
+      setPressed(null);
       const wait = (error as { response?: { data?: KidLoginRefused } } | null)?.response?.data?.waitSeconds;
       setSlipProblem(
         typeof wait === "number" && wait > 0
@@ -721,6 +738,8 @@ function WaysIn({
   // so the old heading never flashes
   const names = listed(comers.map((each) => each.name));
   const here = pressed ? pressed.here : whoIsHere(user, known, comers);
+  // With a badge: who is signed in here besides the kid whose name was tapped
+  const leaving = pressed ? pressed.here : kid && user.id ? whoIsHere(user, known, [kid]) : null;
   let title: Title | null = null;
   if (step === "signUp" && checkKey) title = { words: "Sign up your kids", about: "signin-read-first" };
   else if (step === "slipCode") title = { words: "Type your code", about: "signin-code-what" };
@@ -908,6 +927,7 @@ function WaysIn({
         <p ref={top} tabIndex={-1}>
           <label htmlFor="signin-words">Hi, {kid.name}! Type your secret words</label>
         </p>
+        {leaving && <p id="signin-words-here">{leaving.line}</p>}
         <input
           id="signin-words"
           name="secret-words"
@@ -919,7 +939,7 @@ function WaysIn({
           maxLength={200}
           value={words}
           aria-invalid={slipWrong}
-          aria-describedby={slipProblem ? "signin-slip-help" : undefined}
+          aria-describedby={[leaving && "signin-words-here", slipProblem && "signin-slip-help"].filter(Boolean).join(" ") || undefined}
           onChange={(event) => setWords(event.target.value)}
         />
         {slipAlert}
@@ -929,8 +949,13 @@ function WaysIn({
           </p>
         )}
         <button type="submit" className="paper-btn paper-btn--action" disabled={busy}>
-          Start writing
+          {leaving ? `Switch to ${kid.name}` : "Start writing"}
         </button>
+        {leaving && (
+          <button type="button" className="paper-btn" disabled={busy} onClick={onHide}>
+            {leaving.stay}
+          </button>
+        )}
         <IForgot />
         <button type="button" className="paper-signin__later" onClick={() => toStep(tapped ? "start" : "slipName")}>
           Back

@@ -460,6 +460,100 @@ describe("the one box", () => {
     expect(await screen.findByText("Tap your name")).toHaveFocus();
   });
 
+  it("says who is signed in before a badge lets someone else in, and lets them stay", async () => {
+    const badge = {
+      user: { id: "g-9", firstName: "Maya", role: "googleStudent", isAdmin: false },
+      respond: (config: { url?: string }) =>
+        config.url === "/auth/start/look"
+          ? { status: 401, data: { message: REFUSED } }
+          : config.url === "/auth/class"
+            ? { status: 200, data: { kids: [OTTER, FOX] } }
+            : undefined,
+    };
+    const { store, sent } = open(badge as never);
+    await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+    const box = await screen.findByRole("textbox", { name: "Hi, Brave Otter! Type your secret words" });
+    expect(box).toHaveAccessibleDescription("Maya is signed in here now. They will be signed out, and words they didn't send will be gone.");
+
+    await press("Stay as Maya");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(sent("/auth/kid")).toEqual([]);
+    expect(store.getState().user.id).toBe("g-9");
+  });
+
+  it("signs out whoever was here as a badge lets someone else in", async () => {
+    let inNow = false;
+    const { store } = open({
+      user: { id: "g-9", firstName: "Maya", role: "googleStudent", isAdmin: false },
+      respond: (config) => {
+        if (config.url === "/auth/start/look") return { status: 401, data: { message: REFUSED } };
+        if (config.url === "/auth/class") return { status: 200, data: { kids: [OTTER, FOX] } };
+        if (config.url === "/auth/kid") {
+          inNow = true;
+          return 200;
+        }
+        if (config.url === "/Login" && inNow)
+          return { status: 200, data: { id: "kid-1", firstName: "Brave Otter", role: "kid", isAdmin: false, loginAge: 1 } };
+        return undefined;
+      },
+    });
+    store.dispatch({ type: "FETCH_ALL", payload: [{ _id: "s1", title: "day1" }] as never });
+    await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: /secret words/ }), "milk flag bump");
+    await press("Switch to Brave Otter");
+
+    // While the last question is up, nobody here is Maya any more
+    expect(await screen.findByText("Is this your family's computer or tablet?")).toBeInTheDocument();
+    expect(store.getState().user.id).toBeUndefined();
+    expect(store.getState().usersentences).toEqual([]);
+    await press("No, it's at school or a library");
+    await waitFor(() => expect(store.getState().user.id).toBe("kid-1"));
+  });
+
+  // Slow internet: the pop-up is closed before the server says yes
+  it("lets the kid in when the pop-up was closed while their words were sent", async () => {
+    let yes = () => {};
+    let inNow = false;
+    const { store } = open({
+      respond: (config) => {
+        if (config.url === "/auth/start/look") return { status: 401, data: { message: REFUSED } };
+        if (config.url === "/auth/class") return { status: 200, data: { kids: [OTTER, FOX] } };
+        if (config.url === "/auth/kid")
+          return new Promise((done) => {
+            yes = () => {
+              inNow = true;
+              done(200);
+            };
+          }) as never;
+        if (config.url === "/Login" && inNow)
+          return { status: 200, data: { id: "kid-1", firstName: "Brave Otter", role: "kid", isAdmin: false, loginAge: 1 } };
+        return undefined;
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+    await userEvent.type(await screen.findByRole("textbox", { name: /secret words/ }), "milk flag bump");
+    await press("Start writing");
+    await press("Close");
+    yes();
+    await waitFor(() => expect(store.getState().user.id).toBe("kid-1"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("has no question for a kid who types their own badge", async () => {
+    open({
+      user: { id: "kid-1", firstName: "Brave Otter", role: "kid", isAdmin: false },
+      respond: (config) =>
+        config.url === "/auth/start/look"
+          ? { status: 401, data: { message: REFUSED } }
+          : config.url === "/auth/class"
+            ? { status: 200, data: { kids: [OTTER, FOX] } }
+            : undefined,
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Brave Otter" }));
+    expect(await screen.findByRole("button", { name: "Start writing" })).toBeInTheDocument();
+    expect(screen.queryByText(/is signed in here now/)).not.toBeInTheDocument();
+  });
+
   it("has one answer for a code that is neither, tied to the box, and keeps it", async () => {
     open({
       route: "/",
