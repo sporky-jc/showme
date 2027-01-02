@@ -490,6 +490,31 @@ describe("Scribbles' notes", () => {
     await waitFor(() => expect(requests.filter((r) => r.method === "patch")).toHaveLength(2));
   });
 
+  it("leaves the keyboard alone if the teacher moved it while the buttons were off", async () => {
+    renderAdmin({ list: () => ({ status: 200, data: [waiting[0]] }), update: () => 500 });
+    await screen.findByText("Mia Torres");
+    fireEvent.click(approve("Mia Torres"));
+    await screen.findByRole("alert");
+    expect(approve("Mia Torres")).toBeDisabled();
+    const heading = screen.getByRole("heading", { level: 1 });
+    heading.focus();
+    await waitFor(() => expect(approve("Mia Torres")).toBeEnabled(), settled);
+    expect(heading).toHaveFocus();
+  });
+
+  it("switching where the notes come from holds the buttons too, since the cards can change places", async () => {
+    let list = [waiting[0], waiting[1]];
+    renderAdmin({
+      list: () => ({ status: 200, data: list }),
+      reviewer: { status: 200, data: { mode: "suggest", paused: false, suggestionsFrom: "old", suggestionsDefault: "old" } },
+    });
+    await screen.findByText("Mia Torres");
+    list = [waiting[1], waiting[0]];
+    fireEvent.click(await screen.findByRole("button", { name: /New review line/ }));
+    await waitFor(() => expect(approve("Mia Torres")).toBeDisabled());
+    await waitFor(() => expect(approve("Mia Torres")).toBeEnabled(), settled);
+  });
+
   describe("approving a card that may mean a kid needs help", () => {
     const yes = () => screen.getByRole("button", { name: "Yes, approve it" });
     const question = () => screen.queryByRole("group", { name: "Put this in the gallery?" });
@@ -523,6 +548,7 @@ describe("Scribbles' notes", () => {
       fireEvent.click(approve("Ava K"));
       fireEvent.keyDown(screen.getByRole("button", { name: "Not now" }), { key: "Escape" });
       expect(question()).not.toBeInTheDocument();
+      await waitFor(() => expect(approve("Ava K")).toHaveFocus());
       expect(sent(requests)).toHaveLength(0);
     });
 
@@ -548,6 +574,36 @@ describe("Scribbles' notes", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(/Here's the latest/);
       expect(question()).not.toBeInTheDocument();
       await waitFor(() => expect(cardName("Ava K")).toHaveFocus());
+    });
+
+    // The kid's new words came with the reload after a save that failed
+    it("a failed save that brings new words closes it, with the keyboard on the name", async () => {
+      let words = worrying;
+      renderAdmin({
+        list: () => ({ status: 200, data: [words] }),
+        update: () => {
+          words = { ...worrying, show: "New words.", createdAt: "2026-10-06T00:00:00.000Z" };
+          return 500;
+        },
+      });
+      await screen.findByText("Ava K");
+      fireEvent.click(approve("Ava K"));
+      await waitFor(() => expect(yes()).toBeEnabled(), settled);
+      fireEvent.click(yes());
+
+      expect(await screen.findByText("New words.")).toBeInTheDocument();
+      expect(question()).not.toBeInTheDocument();
+      await waitFor(() => expect(cardName("Ava K")).toHaveFocus());
+    });
+
+    it("picking a group closes it, so it can't take the keyboard later", async () => {
+      renderAdmin({ queue: [worrying, plain] });
+      await screen.findByText("Ava K");
+      fireEvent.click(approve("Ava K"));
+      fireEvent.click(screen.getByRole("button", { name: /^Your call/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+      expect(screen.getByText("Ava K")).toBeInTheDocument();
+      expect(question()).not.toBeInTheDocument();
     });
 
     // Kept after the kid was removed (backend/models/removedKid.ts): either

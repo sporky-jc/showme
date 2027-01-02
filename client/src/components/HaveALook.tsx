@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AxiosError } from "axios";
 import * as api from "../api";
+import { movedOn } from "./movedOn";
 import type { QueueSentence, SentenceWithAuthor, ToLookAt } from "../api/types";
 
 // Some accounts have no last name. The teacher sees the whole name, as on
@@ -71,14 +72,23 @@ function HaveALook({
   // Where the keyboard goes after a change: the name on the card now at this
   // place (never a button there, so a held Enter can't mark it unread), or
   // the heading with none left. After a change that didn't save: the same
-  // button again (`again`), so pressing it again never presses the other one.
-  const focusTo = useRef<{ place: number; again?: { id: string; action: "seen" | "undo" } } | null>(null);
+  // button again (`again`), so pressing it again never presses the other one; or, for a
+  // sentence that changed, its name, since its words may be new.
+  const focusTo = useRef<{ place: number; again?: { id: string; action: "seen" | "undo" | "name" } } | null>(null);
+  const waiting = useRef(false);
   useEffect(() => {
     if (saving !== null || focusTo.current === null) return;
+    // The teacher has moved on while the button was off: leave them there
+    if (waiting.current && movedOn()) focusTo.current = null;
+    waiting.current = false;
+    if (focusTo.current === null) return;
     const { place, again } = focusTo.current;
-    const same = again && list.current?.querySelector<HTMLButtonElement>(`[data-look="${again.id}"] button[data-${again.action}]`);
+    const same = again && list.current?.querySelector<HTMLElement>(`[data-look="${again.id}"] ${again.action === "name" ? "h3" : `button[data-${again.action}]`}`);
     // Off while the cards settle: the redraw that turns it on comes back here
-    if (same?.disabled) return;
+    if (same instanceof HTMLButtonElement && same.disabled) {
+      waiting.current = true;
+      return;
+    }
     focusTo.current = null;
     if (same) {
       same.focus();
@@ -154,7 +164,7 @@ function HaveALook({
       const stale = (error as AxiosError).response?.status === 409 || (error as AxiosError).response?.status === 404;
       setFailed(stale ? "stale" : "failed");
       if (stale) await reload();
-      focusTo.current = { place, again: { id: sentence._id, action: "seen" } };
+      focusTo.current = { place, again: { id: sentence._id, action: stale ? "name" : "seen" } };
     }
     setPressed(null);
     onSaving(null);
@@ -186,7 +196,7 @@ function HaveALook({
       const stale = (response?.status === 409 || response?.status === 404) && !pausedLine;
       setFailed(pausedLine ? { line: `${pausedLine}.` } : stale ? "stale" : "failed");
       if (stale) await reload();
-      focusTo.current = { place, again: { id: sentence._id, action: "undo" } };
+      focusTo.current = { place, again: { id: sentence._id, action: stale ? "name" : "undo" } };
     }
     setPressed(null);
     onSaving(null);

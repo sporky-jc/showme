@@ -100,6 +100,7 @@ Defaults. PR 4: `claude-security` "scan changes" at low (CLAUDE.md's paths).
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | A1 | the plan | 7 / 4 / 2 | All 7 taken: a fresh note for a broken worry; mend, don't leave out (and a last-resort message, so no endless notice); the hold whenever cards move; one `refresh()` that waits for a save; other words for a removed kid's sentence; "Have a look" too. Nits taken: where the keyboard goes after a failed Yes, tests to change listed (`Admin.test.tsx` 227, 872, 893), "more" not "new", PR 3 speaks of notes, not reading. Older, taken in PR 2: the source switch's refetch. |
+| C1 | PR 1's code | 3 / 3 / 1 | All 6 fixed, each with a test but the reopened question: the source switch holds too; a changed "Have a look" card, and a failed save that brings new words, put the keyboard on the name; a question closes with its card or its group; the keyboard isn't taken back once the teacher has moved it. Older, left as is: Recent decisions and Paused families get no hold (a second press there publishes nothing, and can be taken back). |
 
 ## The owner's OKs
 

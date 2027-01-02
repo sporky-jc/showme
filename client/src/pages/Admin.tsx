@@ -14,6 +14,7 @@ import AtAGlance, { type QueueFilter } from "../components/AtAGlance";
 import HaveALook, { HAVE_A_LOOK_ID } from "../components/HaveALook";
 import { groupOf, groupPlace, type GroupId } from "../components/queueGroups";
 import OwnerSettings from "../components/OwnerSettings";
+import { movedOn } from "../components/movedOn";
 import * as api from "../api";
 import {
   updatePendingApprovalSentences,
@@ -144,13 +145,16 @@ function Admin() {
   // the user is an admin. Only when that changes (or on Try again), not on
   // every update of the user or the login check: a second request answered
   // after an approval would bring back the queue from before it.
+  const shown = useRef(false);
   useEffect(() => {
     if (!isAdmin) return;
     let current = true;
     dispatch(fetchApprovalSentences()).then((arrived) => {
       if (!current) return;
-      // The first cards shown: nothing has moved
-      setSettled(store.getState().approvalsentences);
+      // The first cards shown: nothing has moved. Cards that were already on
+      // the page (the notes' source was switched) may have: they settle first.
+      if (!shown.current) setSettled(store.getState().approvalsentences);
+      shown.current = arrived;
       setLoaded(arrived ? "ready" : "failed");
     });
     return () => {
@@ -206,9 +210,14 @@ function Admin() {
   // (its words may be new), its "Pause Family …", or its question's "Yes".
   const focusNext = useRef<{ id: string; on?: "name" | "pause" | "yes" } | { place: number } | null>(null);
   const list = useRef<HTMLOListElement>(null);
+  const waiting = useRef(false);
   useEffect(() => {
     const target = focusNext.current;
     if (!target) return;
+    // The teacher has moved on while its button was off: leave them there
+    if (waiting.current && movedOn()) focusNext.current = null;
+    waiting.current = false;
+    if (!focusNext.current) return;
     const cards = list.current?.querySelectorAll("li[data-sentence]") ?? [];
     const card =
       "id" in target
@@ -228,7 +237,10 @@ function Admin() {
             : card?.querySelector<HTMLElement>("button:not([data-pause])");
     // Still off while the cards settle, and a button that's off can't take
     // the keyboard: the redraw that turns it on comes back here
-    if (spot instanceof HTMLButtonElement && spot.disabled) return;
+    if (spot instanceof HTMLButtonElement && spot.disabled) {
+      waiting.current = true;
+      return;
+    }
     focusNext.current = null;
     // No card left to go to (the queue is empty, or it couldn't be loaded):
     // the heading
@@ -250,9 +262,14 @@ function Admin() {
       // handled it) or changed (the student edited it, so it comes back with
       // its new words to read), and its old card shouldn't stay to fail again
       const reloaded = await dispatch(fetchApprovalSentences());
-      const stale = outcome === "stale" && reloaded;
-      // Changed words need reading, so the question about the old ones goes
-      if (stale) setAsking(null);
+      const now = store.getState().approvalsentences.find((each) => each._id === sentence._id);
+      const changed = now !== undefined && (now.show !== sentence.show || now.createdAt !== sentence.createdAt);
+      const stale = reloaded && (outcome === "stale" || changed);
+      // Changed words need reading, so what was open about the old ones
+      // goes. So does a question whose card is gone, or it would be open
+      // already if the sentence came back.
+      if (stale || !now) setAsking(null);
+      if (changed) setChoosing(null);
       focusNext.current = { id: sentence._id, on: stale ? "name" : asked ? "yes" : undefined };
       setSaving(null);
       // "Here's the latest" only if the latest did arrive
@@ -374,7 +391,17 @@ function Admin() {
       </p>
       {/* Right above the cards they filter */}
       {loaded === "ready" && count > 0 && (
-        <AtAGlance counts={counts} total={count} filter={showing} onFilter={setFilter} disabled={busy} />
+        <AtAGlance
+          counts={counts}
+          total={count}
+          filter={showing}
+          onFilter={(to) => {
+            setFilter(to);
+            // A question would take the keyboard when its card came back
+            setAsking(null);
+          }}
+          disabled={busy}
+        />
       )}
       {/* Down to "Have a look" under the queue (also when nothing waits):
           a link, so it reads as moving, not as one more filter */}
