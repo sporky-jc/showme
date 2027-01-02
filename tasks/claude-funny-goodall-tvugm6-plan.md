@@ -712,3 +712,96 @@ How we'll know it worked after merge: staging's QA Wolf run.
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 16: "I've checked in", for a worry
+
+## Size
+
+Big: kids' safety, `backend/controllers`, a button on a screen, and what a kid sees.
+
+## Goal
+
+Today a teacher can end a "Check in" card in only two ways: "Approve" (the sentence goes in the public gallery) or "Try
+again" (a kid who may have told us something hard is asked to write it better). Neither says "I talked with this kid".
+
+A third way: **"I've checked in"**. The card leaves the list, the sentence goes nowhere, and the kid is not asked to fix it.
+
+How we'll know it worked after merge: on staging, a made-up worry is checked in on, leaves the queue and the count, is not
+in the gallery, and comes back with Undo. A new QA Wolf flow does the same.
+
+## What changes
+
+One pull request for the server and the contract, then one for the pages.
+
+1. **A third decision, "checked-in"**, in `PATCH /Admin` and `PATCH /Admin/undo` (contract `ReviewBody`, `UndoBody`).
+2. **How it's stored:** `toRedo: true` and a new `checkedIn: true`, in the one write of `saveDecision`, with `decidedAt`,
+   `decidedBy: "teacher"`, no tip, and no count toward the send-back limit. Why `toRedo` too: every place that asks "is this
+   still waiting?" already leaves it alone (the gallery, likes, Scribbles deciding, the review line, deletions, pauses). If
+   one place forgets the new mark, the worst is the words "Try again", never a worry in the gallery or read again.
+   A sentence counts as checked in only when both are true, so a leftover mark does nothing.
+   `checkedIn` is on `OwnSentence` and `RecentDecision` only, never in the gallery's contract.
+   The same write adds the words to `undoneHashes`, so Scribbles can never decide them by himself, even if the kid sends
+   them again unchanged.
+3. **The kid's own list** (`OwnSentenceToRead`) sends it with `toRedo: false` and `checkedIn: true`. The label on the kid's
+   pages is **"Read · not in the gallery"**, in place of "Scribbles is checking…". No tip, no praise, no cheer, no "came back" count
+   on Home. "Edit" stays. Home (`checking`) and the Write page (`Sent`, `sentWords`, `waiting`) also stop saying that Scribbles
+   is checking it.
+4. **New words** from the kid clear `checkedIn` with the rest (`newWordsUpdate`), so an edited sentence is read again from
+   the start.
+5. **The Teacher page:** the button is on "Needs you now" cards only. It asks first, as "Approve" does there: "Have you
+   checked in with Mia?" / "This card will leave the list. The sentence stays out of the gallery, and Mia won't be asked to
+   fix it." / "Yes, I've checked in" / "Not yet" (the keyboard lands there). Not on a removed kid's card: nobody is left to
+   talk with, and both buttons there delete the sentence. The server refuses it there too (409), so a page opened before the
+   kid was removed can't delete a worry. What the page says after a press, and where the keyboard goes, get a third case.
+   It works as `ApproveAsk` does: "Yes" waits 800 ms, Escape closes it. On the card the button is white with an outline
+   ("I've checked in: Mia Torres's sentence" to a screen reader); only "Yes, I've checked in" is coral. The row of buttons
+   wraps, since with "Pause Family" a fourth one ran off the card between 576 and 768 px.
+6. **Recent decisions** lists it as "Checked in", with "Put back in the list": back in the list as it was, worry mark and all
+   (`seenMark`, as today). Undo always clears `checkedIn`, and lowers the send-back count only for a real send-back (an older
+   open page asks to undo it as "Try again").
+7. **The shadow report** compares Scribbles with a teacher's "approve" or "redo". A check-in is neither: it isn't recorded
+   in `ReviewDecision`, and the report's fallback that reads the sentence itself leaves it out.
+8. **A record:** the server writes one log line for a check-in and for its undo (the sentence's id, the teacher's id, which
+   one; never the words or the kid's name), and the card in Recent decisions shows the date. Today's log says only that
+   something was decided, not what or on which sentence. Logs are kept 30 days.
+
+Don't roll the server back past the first pull request once check-ins exist: those kids would see "Try again".
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Which sentences are held as a worry, and when | `backend/reviewer` isn't touched | |
+| A checked-in sentence is never in the gallery, liked, tagged, or decided by Scribbles | a test for each | |
+| A worry leaves the list only by a teacher's own press, after a question | tests | |
+| Undo brings it back as it was, earlier words too | test | |
+| New words after a check-in are read from the start | test | |
+| The same words sent again after a check-in are never approved by Scribbles | test, with a worry only in the earlier words | |
+| A removed kid's worry isn't deleted by a check-in | test | |
+| A stale page can't check in on words the teacher didn't read (409) | test | |
+| The test admin reaches only test accounts; a paused family's sentence can't be decided | tests | |
+| "Approve" and "Try again" work as today, by the same names | existing tests and QA Wolf flows | |
+| A kid is never told their sentence was a worry | wording; the answer to the kid holds only `checkedIn` | |
+
+## Questions for the owner
+
+1. Does the card leave after the check-in, or stay with a "checked in" mark until it's decided? *Recommended:* leave.
+2. What does the kid see? *Recommended:* "Read · not in the gallery": someone did read it. Only these cards get it, so it is a small hint in itself.
+3. Is a 30-day log line, with the date on the card, enough of a record? *Recommended:* yes. The date stays until the kid
+   changes the sentence; who did it is in the log only.
+
+## Tools
+
+Defaults, and the low "scan changes" (`backend/controllers`).
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A, the plan | 5 / 4 / 1 | **Important, all in the plan now:** a check-in on a just-removed kid's card deleted the worry; an older page's Undo left the mark and lowered the count; Home and the sent page still said "checking"; the same words sent again could be approved by Scribbles; the log didn't say who or what. Nits: the kid's label (see round 1, B), a third case for what's said, a rollback line; the server takes a check-in on any waiting card (kept: only a teacher can send it). Older: "Approve" or "Try again" from a stale page deletes a just-removed kid's sentence |
+| 1 | B, the mockup | 4 on option A / 4 / 1 | **Important, all in the plan now:** "Kept private" could read as "nobody saw this" (now "Read · not in the gallery"); Home and Write still said "checking" (also found by A); four buttons ran off the card; what a screen reader hears after a check-in. It picks A: B clears a worry on one press, and C said "You" to a teacher who hadn't checked in. Nits taken: a calmer button, "Put back in the list", button names. Older: the faint edge of white buttons on pink |
+
+## The owner's OKs
+
+- Plan for the button asked for: "Yes sure" (Jan 2, 2027)
+- Mockup (https://claude.ai/artifact/R2EmmJtTeEHhqyBVDJ2sEy): waiting for the owner's pick
