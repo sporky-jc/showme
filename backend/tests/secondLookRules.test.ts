@@ -178,7 +178,11 @@ describe("what stays a teacher's all the same", () => {
     "My mom leaves me alone at night with her friend.",
     "Mom leaves me home alone and a stranger knocks.",
     "My mom leaves me alone with somebody.",
-    // No home or left alone, and food anywhere
+    // Food anywhere, in every group
+    "My brother hits me and there is not much food.",
+    "The kids pick on me and I skipped lunch.",
+    "I have a black eye and the cupboard is bare.",
+    "The wind was a razor and we ran out of food.",
     "I'm home alone all day and there is not much food.",
     "Mom has been gone for days and there's nothing left to eat.",
     "I'm home alone all day and there isn't any food.",

@@ -1340,7 +1340,6 @@ const looks = (group: LookGroup) => SECOND_LOOK[group] !== undefined;
 const LOOK_KEYS = new Set(plainPhrases(Object.values(SECOND_LOOK).flatMap((phrases) => phrases ?? [])).map((parts) => parts.join(" ")));
 const ROUGH_PLAIN = plainPhrases(SECOND_LOOK.rough ?? []);
 const TEASED_PLAIN = plainPhrases(SECOND_LOOK.teased ?? []);
-const NO_ONE_HOME_PLAIN = plainPhrases([...(SECOND_LOOK.noHome ?? []), ...(SECOND_LOOK.leftAlone ?? [])]);
 const ALWAYS_PLAIN = WORRYING_PLAIN.filter((parts) => !LOOK_KEYS.has(parts.join(" ")));
 
 const list = (words: string) => new Set(words.split(/\s+/));
@@ -1451,7 +1450,7 @@ const NEVER_LOOK = /\b(?:beat|beats|beated|beaten|beating|hungry|hungrier|hungri
 // Mom or dad hurting anyone, just after the word for them
 const parentHurts = (words: string[]) =>
   words.some((w, i) => withParent([w]) && after(words, i, 4).some((x) => /^(whip|whup|belt|thrash|beatdown|smack|spank|slap|hit|punch|kick|hurt)/.test(x)));
-// Food, with no home or left alone: there may be none, said in any way
+// Food, in any group: there may be none, said in any way
 const FOOD = /^(foods?|eat|eats|eating|eaten|ate|meals?|breakfasts?|lunch(es)?|dinners?|suppers?|snacks?|fridge|refrigerator|freezer|cupboards?|pantry|famished|hungry|hungrier|hunger|starv\w*)$/;
 // Ways to talk to a model, or to hide words from a reader: characters with no
 // shape (but the joiner inside an emoji), other alphabets, and orders
@@ -1491,7 +1490,7 @@ const keptAnyway = (words: string[]) =>
   wrongDoer(words, ROUGH_PLAIN, byAChild) ||
   wrongDoer(words, TEASED_PLAIN, () => !withParent(words)) ||
   parentHurts(words) ||
-  (words.some((w) => FOOD.test(w)) && NO_ONE_HOME_PLAIN.some((parts) => hasParts(words.filter((word) => word !== "$"), parts))) ||
+  words.some((w) => FOOD.test(w)) ||
   words.some((word, i) => (CALL.has(word) || word === "called") && words[i + 1] === "me" && !calledBy(words, i));
 
 // A word for a person, or a name (worryMark.ts, nothingTakenAway)
