@@ -55,7 +55,7 @@ number of documents in every collection as the copy's own list says.
   that stops destroys its upload.
 - **Bounds:** 120 seconds in all, reading back included; streamed, so memory
   stays small. Measured in PR 1: 6 MB more memory for 84 MB of data
-  (151 MB of the 256 MiB in all), and about 32 seconds at the timer's speed.
+  (151 MB of the 256 MiB it had then), and about 32 seconds at the timer's speed.
 - **Only with `BACKUP_BUCKET` set.** Unset, it does nothing.
 - **The library:** `@google-cloud/storage` goes in `dependencies` (today it
   is only an optional part of `firebase-admin`). It is imported inside the
@@ -191,7 +191,8 @@ Production has no Privacy page today, with or without a copy.
 - Dec 30 was saved on the third try. At 10:00 UTC the timer ran out of memory
   (258 of 256 MiB); nothing was logged at 10:40, during a deploy. It ran out
   once more on Jan 1. So the timer now has 512 MiB. It runs about 4 minutes a
-  day in all (284 runs, 240 seconds), about 1% of Google's free allowance.
+  day in all (284 runs, 240 seconds), about 1% of Google's
+  free memory allowance and at most 4% of its processor one.
 
 ## The owner's OKs
 
