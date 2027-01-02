@@ -41,6 +41,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("the stand-in's profile", () => {
   it("is made once, fits a user, and can't be a family's kid or sign in", async () => {
+    await Profile.init(); // the index that keeps ids apart is built
     const [first, second] = await Promise.all([removedKid(), removedKid()]);
     const again = await removedKid();
 
