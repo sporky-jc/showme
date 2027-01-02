@@ -16,7 +16,7 @@ import { MAX_CHARACTERS, REASONS, REVIEWER_MODES, SUGGESTION_SOURCES, TRAIL_CHEC
 import { MECHANICS } from "../reviewer/mechanics.js";
 import { tellForTitle } from "../public/tellList.js";
 import { SENSE_KEYS } from "../tagger/senseTags.js";
-import { FEATURES } from "../config/features.js";
+import { SITE_FEATURES } from "../config/features.js";
 
 // ---- Requests --------------------------------------------------------------
 
@@ -758,9 +758,9 @@ export const SentenceLikes = z.object({
 export const SentencesLikes = z.array(SentenceLikes);
 
 // GET /features: which features being tried out are on here (see
-// config/features.ts). Every flag is always sent, on or off.
+// config/features.ts). Every flag the website uses is always sent, on or off.
 export const Features = z.object(
-  Object.fromEntries(FEATURES.map((name) => [name, z.boolean()])) as Record<(typeof FEATURES)[number], z.ZodBoolean>
+  Object.fromEntries(SITE_FEATURES.map((name) => [name, z.boolean()])) as Record<(typeof SITE_FEATURES)[number], z.ZodBoolean>
 );
 
 // GET /features: the flags, and the site key of the sign-up step's "are you

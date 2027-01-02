@@ -30,6 +30,10 @@ export const FEATURES = [
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];
+
+// What GET /features tells the website: not "secondLook", which is the
+// server's own
+export const SITE_FEATURES = FEATURES.filter((name): name is Exclude<Feature, "secondLook"> => name !== "secondLook");
 export type Features = Record<Feature, boolean>;
 
 // Which features are on here. A name FEATURES doesn't list is ignored.
