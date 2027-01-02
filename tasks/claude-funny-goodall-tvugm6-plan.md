@@ -274,3 +274,49 @@ student into writing and shows their latest sentences").
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 6: a whole name from Google never shows in the Gallery
+
+## Size
+
+Big by its place (`backend/controllers`, and a name anyone can see), small by
+its lines.
+
+## Goal
+
+Some Google accounts hold the whole name in the first-name box. The Gallery
+shows the first name as it is saved, so it would show the surname. Now the
+first word is the first name, and the rest goes with the last name, which the
+gallery cuts to one letter. (A whole name written as one word, or last name
+first with no comma, can't be told apart.) Nobody on either site is exposed today (looked at
+on Jan 1, 2027).
+
+How we'll know it worked after merge: staging's QA Wolf run (sign-in and the
+Gallery); no live account has such a name to look at.
+
+## What changes
+
+- `backend/controllers/auth.ts`, at a Google student's first sign-in only.
+- "Mary Ann Smith" becomes "Mary" here, and "Mary A." in the Gallery. We
+  can't tell a second first name from a surname, so the safe one wins. A
+  teacher still sees the whole name.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| One-word names, and "Student" for none | existing tests | yes |
+| A profile that is already saved | read: only a new one is made here | yes |
+| Kids' picked names ("Brave Otter") and grown-ups, who have no name | other code: read | yes |
+| Who may sign in, and the session | not touched, existing tests | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, high | 0 / 2 / 1 | Older: "Torres, Maya", "maya.torres" and an email as the name are cut too now. Nit: a last name sent twice is kept once. Left, a known choice: "Mary Ann" becomes "Mary" |
+| - | Claude Security, low, this commit, plans 7 and 8 | 0 | |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
