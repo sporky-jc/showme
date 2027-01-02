@@ -175,6 +175,7 @@ Defaults. No new look, so no mockup.
 |---|---|---|---|
 | A1 | the plan | 1 / 2 / 2 | The important one taken: "Start from my saved sentence" is off while sending. Nit taken: the focus row promises only what was checked. Older, taken: a finished save never clears newer words. Left: no reason shown for the locked box besides "Sending…" on the button; "You're signed in!" can show by mistake if the student's details refresh during a save that needs a sign-in (no words lost, the next press puts it right). |
 | C1 | the code | 1 / 2 / 2 | All three taken: a full browser could leave a cut-off draft behind after a save (now compared with the draft as it was at the send, with a test); the "already sent" path is tested too; "Start from my saved sentence" looks off when it is. Older, left: newer words on a *new* sentence's page opened again mid-save stay under its Tell, not the sentence; a second tab on a kid's own device loses its kept-for-good copy when the first tab saves. |
+| C2 | the fixes | 0 / 0 / 0 | All three fixed. The greyed button was seen in Chromium. Merged as #698; staging's backend tests then failed on an older test's timing, not this change: `removedKid.test.ts` now waits for the id index. |
 
 ## The owner's OKs
 
