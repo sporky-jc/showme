@@ -18,6 +18,62 @@ connects out: no port is opened on the VM, and nothing connects in.
 Nothing here runs until the owner runs these commands on the VM. Turning
 Scribbles on ("suggest" or "decide") is a separate step, the owner's call.
 
+## Let the VM read the code
+
+The VM gets this repository's code with a key of its own that can only read
+this one repository. It works while the repository is public, and it's the
+only way once it's private. Do this once, before anything below. Root keeps
+the key in `/root/.ssh`, which the workers can't open: never put it in
+`/opt/showme`.
+
+**1. Make the key, and tell root's git when to use it**
+
+```sh
+sudo install -d -m 0700 /root/.ssh
+sudo test -f /root/.ssh/showme_read || sudo ssh-keygen -q -t ed25519 -N '' -C showme-vm-read-only -f /root/.ssh/showme_read
+# GitHub's own key, from its docs ("GitHub's SSH key fingerprints")
+echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' | sudo tee /root/.ssh/showme_known_hosts >/dev/null
+sudo grep -qs '^Host github-showme$' /root/.ssh/config || sudo tee -a /root/.ssh/config >/dev/null <<'CONFIG'
+
+Host github-showme
+  HostName github.com
+  HostKeyAlias github.com
+  User git
+  IdentityFile /root/.ssh/showme_read
+  IdentitiesOnly yes
+  UserKnownHostsFile /root/.ssh/showme_known_hosts
+  StrictHostKeyChecking yes
+CONFIG
+sudo chmod 600 /root/.ssh/config
+sudo cat /root/.ssh/showme_read.pub   # the public half: safe to copy
+```
+
+**2. Give it to GitHub.** The repository → **Settings** → **Deploy keys** →
+**Add deploy key**. Title: `showme VM, read only`. Paste the line from step 1.
+Leave **Allow write access** off. **Add key**.
+
+**3. Try it** (on a new VM, `sudo apt-get install -y git` first)
+
+```sh
+sudo git ls-remote github-showme:sporky-jc/showme refs/heads/main   # one line: a commit, then refs/heads/main
+```
+
+**4. If the VM was set up before this**, point the folders it already has at
+the new address. It skips any that aren't there, and changes no file the
+workers use:
+
+```sh
+for folder in /opt/showme /opt/showme-production /opt/ollama-gate; do
+  sudo test -d "$folder/.git" || continue
+  sudo git -C "$folder" remote set-url origin github-showme:sporky-jc/showme
+  sudo git -C "$folder" fetch --quiet --dry-run origin && echo "$folder OK"
+done
+```
+
+Each folder should say `OK`. To undo it, run the same loop with
+`https://github.com/sporky-jc/showme` as the address (only works while the
+repository is public).
+
 ## Set up (Ubuntu 24.04, ARM)
 
 Run these on the VM as a user who can use `sudo`. They don't touch the
@@ -52,7 +108,7 @@ done
 
 ```sh
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin scribbles
-sudo git clone --depth 1 --filter=blob:none --sparse https://github.com/sporky-jc/showme /opt/showme
+sudo git clone --depth 1 --filter=blob:none --sparse github-showme:sporky-jc/showme /opt/showme
 sudo git -C /opt/showme sparse-checkout set worker
 /usr/bin/node --version   # v24 or newer (the services run this one)
 ```
@@ -161,6 +217,14 @@ sudo userdel scribbles
 sudo docker rm -f ollama && sudo docker volume rm ollama   # the models too
 ```
 
+If production's worker and the gate are gone too, nothing needs the key that
+reads the code. On GitHub, delete it (**Settings** → **Deploy keys**), then
+here delete it and its `Host github-showme` lines in `/root/.ssh/config`:
+
+```sh
+sudo rm -f /root/.ssh/showme_read /root/.ssh/showme_read.pub /root/.ssh/showme_known_hosts
+```
+
 ## Production's worker
 
 A second service on the same VM reads for production. It has its own user,
@@ -194,7 +258,7 @@ Claude to check first, and leave this service off until then.
 
 ```sh
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin scribbles-production
-sudo git clone --depth 1 --branch main --filter=blob:none --sparse https://github.com/sporky-jc/showme /opt/showme-production
+sudo git clone --depth 1 --branch main --filter=blob:none --sparse github-showme:sporky-jc/showme /opt/showme-production
 sudo git -C /opt/showme-production sparse-checkout set worker
 ```
 
@@ -390,7 +454,7 @@ commit's page), or a later one you've read.
 
 ```sh
 GATE_COMMIT=<the full 40-character commit hash>
-sudo git clone --filter=blob:none --no-checkout --sparse https://github.com/sporky-jc/showme /opt/ollama-gate
+sudo git clone --filter=blob:none --no-checkout --sparse github-showme:sporky-jc/showme /opt/ollama-gate
 sudo git -C /opt/ollama-gate sparse-checkout set worker
 sudo git -C /opt/ollama-gate checkout --quiet "$GATE_COMMIT"
 test "$(sudo git -C /opt/ollama-gate rev-parse HEAD)" = "$GATE_COMMIT" && echo "commit OK"
