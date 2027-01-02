@@ -16,7 +16,7 @@ import { dayPicture } from "../dayPictures";
 import { askOf, nextTell, tellById, withoutAsk } from "../tells";
 import RefresherButton from "../components/RefresherButton";
 import MoreHelp from "../components/MoreHelp";
-import { standing } from "../components/standing";
+import { allDoneBut, standing } from "../components/standing";
 import { SENSE_KEYS, SENSE_NAMES, SENSE_TIPS, repeatedTellWord, senseWords } from "../senses";
 import { useFeature } from "../features";
 import { cheerFor, coachFor, staysCalm } from "./writeCoach";
@@ -345,14 +345,22 @@ function WriteSentence({ id }: { id: string | undefined }) {
 
   if (!tell) {
     // Every Tell sentence there is has been written for
+    const back = userSentences.filter((sentence) => sentence.toRedo);
     return (
       <div className="paper-write">
         <h1 className="visually-hidden">Write</h1>
         <div className="page-message">
-          <p>You showed every sentence! Nice work!</p>
-          <Link to="/Gallery" className="paper-btn paper-btn--action">
-            See the gallery
-          </Link>
+          <p>You showed every sentence! {back.length > 0 ? allDoneBut(back.length) : "Nice work!"}</p>
+          <div className="paper-write__next paper-write__next--middle">
+            {back.length > 0 && (
+              <Link to={`/Write/${back[back.length - 1]._id}`} className="paper-btn paper-btn--action">
+                Try again
+              </Link>
+            )}
+            <Link to="/Gallery" className={back.length > 0 ? "paper-btn" : "paper-btn paper-btn--action"}>
+              See the gallery
+            </Link>
+          </div>
         </div>
       </div>
     );

@@ -302,6 +302,30 @@ describe("Today", () => {
     notes().forEach((note) => expect(note).toHaveAttribute("href", "/MySentences"));
   });
 
+  // A kid who wrote on never saw the tip: only the newest three were here
+  describe("sentences sent back long ago", () => {
+    const showing = () => notes().map((note) => note.querySelector(".paper-note__show")?.textContent);
+    const mine = (...back: number[]) => shows(9).map((s, i) => ({ ...s, approved: !back.includes(i + 1), toRedo: back.includes(i + 1) }));
+
+    it.each([
+      ["one", [2], ["Show 9", "Show 8", "Show 2"]],
+      ["three: the newest two, and their newest sentence", [1, 2, 3], ["Show 9", "Show 3", "Show 2"]],
+      ["the newest one too", [1, 9], ["Show 9", "Show 8", "Show 1"]],
+      ["none", [], ["Show 9", "Show 8", "Show 7"]],
+    ])("show among the latest: %s", async (_name, back, expected) => {
+      renderToday({ mine: mine(...back) });
+      await screen.findByText("“Tell 10”");
+      expect(showing()).toEqual(expected);
+    });
+
+    it("are offered once every Tell is written for", async () => {
+      renderToday({ tellCount: 9, mine: mine(2, 4) });
+      expect(await screen.findByText("2 sentences came back for another try.")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/Write/s4");
+      expect(screen.getByRole("link", { name: "See the gallery" })).toHaveAttribute("href", "/Gallery");
+    });
+  });
+
   it("says where each sentence stands: done, try again, or being checked", async () => {
     const [done, redo, waiting] = shows(3);
     renderToday({
@@ -584,6 +608,16 @@ describe("Today", () => {
       expect(notes()[0].querySelector(".paper-joined-stamp")).toHaveAttribute("aria-hidden", "true");
       expect(notes()[1]).not.toHaveClass("paper-note--fresh");
       expect(document.querySelector(".scribbles--cheer")).not.toBeNull();
+    });
+
+    it("keeps its place and its stamp beside sentences sent back", async () => {
+      window.localStorage.setItem(seenKey, JSON.stringify(["s3", "s4", "s5", "s6"]));
+      const mine = shows(9).map((s, i) => ({ ...s, approved: i >= 2 && i < 7, toRedo: i < 2 }));
+      renderToday({ who: maya, mine });
+
+      await screen.findByText("Yay! Your sentence is in the gallery!");
+      expect(notes().map((note) => note.querySelector(".paper-note__show")?.textContent)).toEqual(["Show 9", "Show 7", "Show 2"]);
+      expect(notes()[1]).toHaveClass("paper-note--fresh");
     });
 
     it("is not celebrated again on the next visit", async () => {

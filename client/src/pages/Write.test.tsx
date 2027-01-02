@@ -1137,6 +1137,14 @@ describe("Write", () => {
     expect(screen.getByRole("link", { name: "See the gallery" })).toHaveAttribute("href", "/Gallery");
   });
 
+  it("when every day is done but some came back, leads to the newest of them", async () => {
+    const mine = shows(3).map((sentence, i) => ({ ...sentence, toRedo: i < 2 }));
+    renderWrite({ tellCount: 3, mine });
+
+    expect(await screen.findByText("You showed every sentence! 2 sentences came back for another try.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/Write/s2");
+  });
+
   it("when the student's sentences can't be loaded, says so and loads them on Try again", async () => {
     const user = userEvent.setup();
     let online = false;
