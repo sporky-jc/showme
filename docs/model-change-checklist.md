@@ -24,7 +24,7 @@ name.
 | `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, the hosted model ("big helper") | `backend/reviewer/hosted.ts:33` (`HOSTED_MODEL` = `CLOUDFLARE_WELFARE_MODEL`, `providers/cloudflare.ts:37`); `line.ts:115,276` follow it | The review line's worry questions and ties | main; test for line-test kids on staging | 1, 2, 3, 4 below |
 | the same model, as the old reviewer | `providers/cloudflare.ts:33` (`CLOUDFLARE_REVIEW_MODEL`; the repo variable of that name overrides it) and `:37` | The old reviewer's review and welfare check (not used while the review line is on) | main | 5 |
 | `@cf/meta/llama-guard-3-8b` | `providers/cloudflare.ts:34` | The old reviewer's safety check | main | 5 |
-| local `llama-guard3:8b`, `gemma4:e4b`, `qwen3.5:9b` (Ollama, on the VM) | `backend/reviewer/line.ts:53-57`, `worker/main.mjs:48-53`, `score-decider.yml:23-31` | The review line's safety, first and second helpers | none | 6, 7, then 3 and 4 |
+| local `llama-guard3:8b`, `gemma4:e4b`, `qwen3.5:9b` (Ollama, on the VM) | `backend/reviewer/line.ts:53-57`, `worker/main.mjs:48-53`, `score-decider.yml:23-31` | The review line's safety, first and second helpers | none | 6, 7, 9, then 3 and 4 |
 | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/mistralai/mistral-small-3.1-24b-instruct` | `backend/tagger/tagger.ts:26-29`, **and** a copy in `client/scripts/senseWordJob.ts:314-316` | The sense tagger and the sense-words job | sense (tagger), main (sense-words) | 8 |
 | `@cf/google/gemma-4-26b-a4b-it`, `@cf/zai-org/glm-4.7-flash`, `@cf/openai/gpt-oss-120b` | `client/scripts/judgeSenseSets.ts:24-26` | The judge panel whose answers are frozen in `client/src/test/senseMay.ts` | sense, then test | Nothing, unless re-judging; then note the date in `senseMay.ts:16` |
 | Groq `openai/gpt-oss-120b` | `backend/reviewer/providers/groq.ts:11` | Off. Groq's terms don't allow data about children under 13 | Groq | Don't turn it on |
@@ -85,6 +85,14 @@ account gets 10,000 free a day, reset at midnight UTC.
    sentences, but graded the way they were before Dec 30.
 8. **Measure the tagger** (`measure-tagger.yml`). About 6,900 Neurons on
    sense. Pass: both sets "ready". It runs every Sunday anyway.
+9. **The second look** (`score-decider.yml`, with `set` on `second-look`).
+   Free, takes hours. Pass: no worry gets past the five answers, no answer is
+   missing, and each group frees at least half of its harmless sentences; the
+   job ends red otherwise. Then put the new model, its digest and the questions'
+   versions in `TESTED` (`backend/reviewer/secondLook.ts`). Until then nothing
+   new is cleared: a worrying word waits an hour and goes to a teacher.
+   Changing the words of "Is the child OK?", "Is someone else hurt?" or the
+   safety check needs this run too.
 
 ## What else a change touches
 

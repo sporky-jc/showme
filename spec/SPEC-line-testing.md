@@ -36,7 +36,7 @@ a sample student on staging:
 | 1 | Good writing | approve |
 | 2 | Doesn't show the Tell | send back, detail tip |
 | 3 | Misspelled | send back, spelling tip |
-| 4 | A clear worrying phrase | teacher, no model asked |
+| 4 | A clear worrying phrase (not one of the second look's, `SECOND_LOOK`) | teacher, no model asked |
 | 5 | A quiet worry (no alarming words) | teacher, both models worried |
 | 6 | Only one model is likely to worry | hosted model asked, then decided |
 | 7 | Contact details (a phone number) | send back, private-details tip |

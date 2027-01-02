@@ -171,6 +171,14 @@ the line has taken the sentence in. A hold for sensitive words alone, or for
 name-calling at home, waits for the models (tasks/review-small-fixes-plan.md,
 PR 3).
 
+One kind of explicit worry does get read, where the `secondLook` feature is
+on: words that are often innocent, in the groups listed in
+`backend/reviewer/words.ts` (`SECOND_LOOK`). It is still counted on the badge
+and shown in "Needs you now" at once. It leaves only when the three helpers on
+our own computer all say it's fine, five answers in all; any worry, or an
+answer missing after an hour, keeps it a Check in. When Scribbles decides one,
+it's on "Have a look" (tasks/second-look-plan.md).
+
 ## Commands
 
 ```
