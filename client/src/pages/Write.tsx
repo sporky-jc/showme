@@ -180,6 +180,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const busyElsewhere = signInAgain && askedToSignIn.busy;
   const backIn = askedToSignIn !== null && !signInAgain;
   const signInButton = useRef<HTMLButtonElement>(null);
+  const sendButton = useRef<HTMLButtonElement>(null);
   // "Ask Scribbles" had the keyboard, and it's gone: "Sign in" gets it (not
   // from someone typing in the box, whose next space would press it: a
   // screen reader is told instead, see "show-said")
@@ -547,6 +548,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
       await endSession().catch(() => {});
       return;
     }
+    // This form goes: the keyboard waits on the button it stood in for
+    sendButton.current?.focus();
     await send();
   }
 
@@ -715,8 +718,13 @@ function WriteSentence({ id }: { id: string | undefined }) {
             ) : (
               <button
                 type="submit"
+                ref={sendButton}
                 className="paper-btn paper-btn--action paper-write__send"
-                disabled={saving || text.trim() === ""}
+                // Not disabled while sending: the browser would take the
+                // keyboard off it, and "press Ask Scribbles again" comes next
+                // if it fails. (`send` ignores a press meanwhile.)
+                disabled={text.trim() === ""}
+                aria-disabled={saving || undefined}
                 aria-describedby={backIn ? "write-back-in" : undefined}
                 // Where the keyboard goes as the pop-up closes (NavbarComp):
                 // here, or to the box if it's empty
@@ -742,7 +750,15 @@ function WriteSentence({ id }: { id: string | undefined }) {
                   >
                     Keep it in the gallery
                   </button>
-                  <button type="button" className="paper-btn" onClick={() => send(undefined, true)}>
+                  <button
+                    type="button"
+                    className="paper-btn"
+                    onClick={() => {
+                      // This button goes: the keyboard waits on the other
+                      sendButton.current?.focus();
+                      void send(undefined, true);
+                    }}
+                  >
                     Send it again
                   </button>
                 </div>

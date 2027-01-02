@@ -678,8 +678,11 @@ describe("Write", () => {
     await user.dblClick(sendButton());
 
     const sending = screen.getByRole("button", { name: "Sending…" });
-    expect(sending).toBeDisabled();
+    // (Still there for the keyboard: "press Ask Scribbles again" may follow)
+    expect(sending).toHaveAttribute("aria-disabled", "true");
+    expect(sending).toHaveFocus();
     await user.click(sending);
+    await user.keyboard("{Enter}");
     expect(saves()).toHaveLength(1);
 
     release({ status: 201, data: { _id: "new", title: "day3", tell: "Tell 3", show: "First try" } });
@@ -721,6 +724,27 @@ describe("Write", () => {
     await user.type(input, " too");
 
     expect(input).toHaveValue("Keep me too");
+  });
+
+  // "Press Ask Scribbles again" works from the keyboard right away
+  it("keeps the keyboard on Ask Scribbles when a send fails", async () => {
+    const user = userEvent.setup();
+    let release!: (outcome: Outcome) => void;
+    const { saves } = renderWrite({ save: () => new Promise<Outcome>((resolve) => (release = resolve)) });
+
+    await user.type(await box(), "Keep me");
+    await user.tab();
+    while (document.activeElement !== sendButton()) await user.tab();
+    await user.keyboard("{Enter}");
+    // (A browser takes the keyboard off a button that is disabled; jsdom
+    // doesn't)
+    expect(screen.getByRole("button", { name: "Sending…" })).toBeEnabled();
+    release("offline");
+    await screen.findByRole("alert");
+
+    expect(sendButton()).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(saves()).toHaveLength(2));
   });
 
   // Before, the box was emptied as the request left, so a failure lost the
@@ -1393,7 +1417,7 @@ describe("Write", () => {
         expect(saves()).toHaveLength(1);
       });
 
-      it("asks again after a no, with no old problem beside it", async () => {
+      it("asks again after a failed send and a key press, with no old problem beside it", async () => {
         const mine = shows(2);
         mine[0].approved = true;
         const { saves } = renderWrite({ route: "/Write/s1", mine, save: () => "offline" });
@@ -1401,6 +1425,8 @@ describe("Write", () => {
         await userEvent.click(sendButton());
         await userEvent.click(screen.getByRole("button", { name: "Send it again" }));
         await screen.findByRole("alert");
+        // (That button is gone: the keyboard is on the one to press next)
+        expect(sendButton()).toHaveFocus();
         await userEvent.type(await box(), "!{Backspace}");
         await userEvent.click(sendButton());
         expect(keep()).toBeInTheDocument();

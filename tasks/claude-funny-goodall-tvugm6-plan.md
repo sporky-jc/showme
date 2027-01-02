@@ -464,3 +464,42 @@ How we'll know it worked after merge: staging's QA Wolf run (writing, and
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 9: small things for the keyboard, big text and high contrast
+
+## Size
+
+Normal: the app's behavior changes a little in a few places.
+
+## Goal
+
+- When a sentence fails to send, the keyboard stays on "Ask Scribbles", so
+  "press Ask Scribbles again" works. Before, it fell off the page.
+- A like that doesn't save says "That didn't save. Try again." on its card.
+- With big text on a small phone: Approve and Try again fit their words, the
+  note's sticker covers no words, and Close and the year box stay inside.
+- In high contrast, every main button and the account menu have an edge.
+- "See all tips" is 44px high. On My kids, each kid's name is an h2, not an h3
+  straight under the h1.
+
+How we'll know it worked after merge: staging's QA Wolf run.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Two quick presses send a sentence once | existing test, now with Enter too | yes |
+| The box takes no typing while sending | existing tests | yes |
+| A failed like goes back as it was | existing test | yes |
+| The Teacher page at normal text, phone and wide | looked at in Chromium | yes |
+| Names QA Wolf flows use | none changed; a flow that reads "Sending…" as disabled still can (aria-disabled) | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, medium | 0 / 7 / 1 | Fixed: the Teacher row between phone and wide; the like message could show to the next user; an extra gap under kids' names; a test that passed without the change; a stray comment; the secret-words form also dropped the keyboard. Left: one like message at a time; the account and order buttons have no edge in high contrast |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)

@@ -234,9 +234,9 @@ function KidCard({
 
   return (
     <li className="paper-card paper-kids__kid">
-      <h3 className="paper-kids__name" translate="no">
+      <h2 className="paper-kids__name" translate="no">
         {kid.name}
-      </h3>
+      </h2>
 
       {kid.removeAt && (
         <div ref={wait} className="paper-kids__paused paper-kids__wait">

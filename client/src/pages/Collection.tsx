@@ -52,7 +52,7 @@ function Collection() {
   // and the cards show none. They follow whoever is signed in, so logging
   // out hides them at once. Try again asks for them again too.
   const userId = useSelector((state: RootState) => state.user.id);
-  const { likes, toggle } = useLikes(userId, attempt);
+  const { likes, toggle, failed: likeFailed } = useLikes(userId, attempt);
 
   // Ask the server for the approved sentences, and shuffle them as soon as
   // they arrive. Only the server's answer is ever shown: an old list the
@@ -218,6 +218,7 @@ function Collection() {
               sense={sense}
               likes={likes}
               onToggleLike={toggle}
+              likeFailed={likeFailed}
               limit={limit}
             />
           )}

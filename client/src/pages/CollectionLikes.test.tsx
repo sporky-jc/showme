@@ -209,7 +209,8 @@ describe("Collections likes, signed in", () => {
 
   it("puts the like back as it was when the server refuses it", async () => {
     const user = userEvent.setup();
-    renderCollection({ user: alan, like: () => 500 });
+    let answers = 0;
+    renderCollection({ user: alan, like: () => (++answers === 1 ? 500 : { status: 200, data: { _id: "id-1", likes: 2, likedByMe: true, mine: false } }) });
     const first = await card("Sentence 1");
 
     await user.click(await within(first).findByRole("button", { name: "Like" }));
@@ -218,6 +219,11 @@ describe("Collections likes, signed in", () => {
       expect(within(first).getByRole("button", { name: "Like" })).toHaveAttribute("aria-pressed", "false")
     );
     expect(within(first).getByText("1 like")).toBeInTheDocument();
+    expect(within(first).getByRole("alert")).toHaveTextContent("That didn't save. Try again.");
+
+    await user.click(within(first).getByRole("button", { name: "Like" }));
+    expect(await within(first).findByText("2 likes")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("sends one request for a double click", async () => {
