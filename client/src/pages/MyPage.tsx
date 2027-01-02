@@ -25,6 +25,7 @@ function MyPage() {
 
   const { loaded, retry } = useStudentData();
   const [activePage, setActivePage] = useState(1);
+  const title = useRef<HTMLHeadingElement>(null);
   // Sentences approved since the student last looked: celebrated once
   const fresh = useNewApprovals(user.id, userSentences, loaded === "ready");
   // "Delete my account", for a student who signs in with Google
@@ -78,7 +79,7 @@ function MyPage() {
   return (
     <div className="paper-mine">
       <div className="paper-mine__top">
-        <h1>My sentences</h1>
+        <h1 ref={title} tabIndex={-1}>My sentences</h1>
         {more && (
           <Link to="/Write" className="paper-btn paper-btn--action">
             Write your next sentence
@@ -168,7 +169,11 @@ function MyPage() {
               key={number}
               aria-current={number === page ? "page" : undefined}
               aria-label={`Page ${number}`}
-              onClick={() => setActivePage(number)}
+              onClick={() => {
+                setActivePage(number);
+                // Up to the start of the new page, and the keyboard with it
+                title.current?.focus();
+              }}
             >
               {number}
             </button>

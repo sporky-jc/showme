@@ -217,6 +217,8 @@ describe("My sentences", () => {
     await user.click(within(pager).getByRole("button", { name: "Page 2" }));
 
     await waitFor(() => expect(listedShows()).toEqual(["Show 2", "Show 1"]));
+    // At its top, not as far down as the buttons are
+    expect(screen.getByRole("heading", { level: 1, name: "My sentences" })).toHaveFocus();
     // The edit link still belongs to the right day on the second page
     expect(screen.getByRole("link", { name: "Edit: sentence 2" })).toHaveAttribute("href", "/Write/s2");
   });
