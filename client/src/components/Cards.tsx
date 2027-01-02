@@ -28,6 +28,8 @@ function Cards(props: {
   // The signed-in user's view of each sentence's likes, or null for none
   likes?: LikesById | null;
   onToggleLike?: (id: string) => void;
+  // The sentence whose like (or unlike) just didn't save, if any
+  likeFailed?: string | null;
   // How many to show (Show more raises it)
   limit?: number;
   // The sense the sense finder is showing, if any: a word that uses it is
@@ -85,6 +87,11 @@ function Cards(props: {
                     likes={likes[sentence._id]}
                     onToggle={() => onToggleLike(sentence._id)}
                   />
+                )}
+                {likes && props.likeFailed === sentence._id && (
+                  <p className="paper-like__failed" role="alert">
+                    That didn&apos;t save. Try again.
+                  </p>
                 )}
               </div>
             </article>

@@ -24,7 +24,8 @@ const byId = (list: SentenceLikes[]): LikesById =>
 //
 // `toggle(id)` likes the sentence, or unlikes it if the user already does.
 // The heart changes at once; the server's answer then sets the count (others
-// may have liked it meanwhile), or, if the request fails, it's put back.
+// may have liked it meanwhile), or, if the request fails, it's put back, and
+// `failed` is that sentence's id until the next press.
 // While one request for a sentence is on its way, more clicks on it are
 // ignored, so a double click can't send a like and an unlike.
 //
@@ -34,6 +35,8 @@ export function useLikes(userId: string | undefined, reload = 0) {
   // The sentences with a like or unlike on its way. A ref, not state, so
   // it's up to date even between two quick clicks, before React has redrawn.
   const sending = useRef(new Set<string>());
+  // The sentence whose last press didn't save, and whose press it was
+  const [failed, setFailed] = useState<{ forUser: string; id: string } | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -72,6 +75,7 @@ export function useLikes(userId: string | undefined, reload = 0) {
 
       const like = !before.likedByMe;
       sending.current.add(id);
+      setFailed(null);
       put(userId, {
         ...before,
         likedByMe: like,
@@ -85,6 +89,7 @@ export function useLikes(userId: string | undefined, reload = 0) {
       } catch (error) {
         console.log((error as Error).message);
         put(userId, before);
+        setFailed({ forUser: userId, id });
       } finally {
         sending.current.delete(id);
       }
@@ -92,5 +97,5 @@ export function useLikes(userId: string | undefined, reload = 0) {
     [likes, userId, put]
   );
 
-  return { likes, toggle };
+  return { likes, toggle, failed: failed && failed.forUser === userId ? failed.id : null };
 }

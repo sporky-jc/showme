@@ -606,7 +606,7 @@ describe("My kids", () => {
       // The server only takes it with a JSON body
       expect(posts(requests).map((r) => [r.url, r.data])).toEqual([["/Family/kids/kid-2/remove", "{}"]]);
       // The notice comes right after the name; no Remove while it waits; the rest still works
-      expect(fox1.querySelector("h3")?.nextElementSibling).toHaveClass("paper-kids__wait");
+      expect(fox1.querySelector("h2")?.nextElementSibling).toHaveClass("paper-kids__wait");
       expect(within(fox1).queryByRole("button", { name: "Remove Quiet Fox" })).not.toBeInTheDocument();
       expect(within(fox1).getByRole("button", { name: "Show secret words for Quiet Fox" })).not.toHaveAttribute("aria-disabled");
       expect(within(await card("Brave Otter")).queryByText(/will be removed/)).not.toBeInTheDocument();
