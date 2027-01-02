@@ -114,6 +114,11 @@ const names = () =>
     .filter((h) => h.closest("li[data-sentence]"))
     .map((h) => h.textContent);
 const approve = (name: string) => screen.getByRole("button", { name: `Approve: ${name}'s sentence` });
+// The name on a card, where the keyboard goes when that card takes the place
+// of one just decided
+const cardName = (name: string) => screen.getAllByRole("heading", { level: 2, name }).find((h) => h.closest("li[data-sentence]"))!;
+// The buttons stay off for a moment after the cards move
+const settled = { timeout: 3000 };
 const tryAgain = (name: string) => screen.getByRole("button", { name: `Try again: ${name}'s sentence` });
 
 describe("Admin", () => {
@@ -222,9 +227,10 @@ describe("Admin", () => {
     await waitFor(() => expect(screen.queryByText("Mia Torres")).not.toBeInTheDocument());
     expect(cards()).toHaveLength(1);
     expect(screen.getByText("1 waiting")).toBeInTheDocument();
-    // For screen readers; the keyboard goes to the card that took its place
+    // For screen readers; the keyboard goes to the name on the card that took
+    // its place, not to its Approve
     expect(screen.getByRole("status")).toHaveTextContent("Approved Mia Torres's sentence. 1 waiting.");
-    await waitFor(() => expect(approve("Leo Chen")).toHaveFocus());
+    await waitFor(() => expect(cardName("Leo Chen")).toHaveFocus());
   });
 
   it("Try again, then Send back, sends 'redo' with that card's sentence and no tip", async () => {
@@ -260,7 +266,7 @@ describe("Admin", () => {
     expect(requests.filter((r) => r.method === "patch")).toHaveLength(1);
 
     release({ status: 201, data: [waiting[1]] });
-    await waitFor(() => expect(approve("Leo Chen")).toBeEnabled());
+    await waitFor(() => expect(approve("Leo Chen")).toBeEnabled(), settled);
   });
 
   // Before, a decision the server didn't take failed without a word
@@ -391,6 +397,10 @@ describe("Admin", () => {
     const newer = { _id: "c", title: "day1", tell: "It is cold outside.", show: "Ice cracked underfoot.", author: { firstName: "Ana", lastName: "Ruiz" }, ...pending };
     store.dispatch({ type: "FETCH_APPROVAL", payload: [newer, ...waiting] }); // Ana's arrives
     await waitFor(() => expect(cards()).toHaveLength(3)); // the queue has redrawn
+    // At once, with the cards just moved: nothing is decided
+    fireEvent.click(leosApprove);
+    expect(requests.some((r) => r.method === "patch")).toBe(false);
+    await waitFor(() => expect(leosApprove).toBeEnabled(), settled);
     fireEvent.click(leosApprove);
 
     const patch = await waitFor(() => {
@@ -461,6 +471,96 @@ describe("Scribbles' notes", () => {
     expect(notes).toHaveLength(3);
     // At a glance: a count for each group, each one a filter
     expect(screen.getByRole("group", { name: "Scribbles' notes" })).toHaveTextContent(/All 4.*Needs you now 1.*Your call 1.*Routine 2/);
+  });
+
+  // The whole-app review of Jan 1, 2027: two quick clicks on one spot
+  // published two children's sentences, the second unread
+  it("a second quick press decides nothing: the next card's buttons wait a moment", async () => {
+    const { requests } = renderAdmin({ afterUpdate: [waiting[1]] });
+    await screen.findByText("Mia Torres");
+    fireEvent.click(approve("Mia Torres"));
+    await waitFor(() => expect(screen.queryByText("Mia Torres")).not.toBeInTheDocument());
+
+    expect(approve("Leo Chen")).toBeDisabled();
+    fireEvent.click(approve("Leo Chen"));
+    expect(requests.filter((r) => r.method === "patch")).toHaveLength(1);
+
+    await waitFor(() => expect(approve("Leo Chen")).toBeEnabled(), settled);
+    fireEvent.click(approve("Leo Chen"));
+    await waitFor(() => expect(requests.filter((r) => r.method === "patch")).toHaveLength(2));
+  });
+
+  describe("approving a card that may mean a kid needs help", () => {
+    const yes = () => screen.getByRole("button", { name: "Yes, approve it" });
+    const question = () => screen.queryByRole("group", { name: "Put this in the gallery?" });
+    const sent = (requests: InternalAxiosRequestConfig[]) => requests.filter((r) => r.method === "patch");
+
+    it("asks first, with the keyboard on Not now, and Yes waits a moment", async () => {
+      const { requests } = renderAdmin({ queue: [worrying, plain], afterUpdate: [plain] });
+      await screen.findByText("Ava K");
+      fireEvent.click(approve("Ava K"));
+
+      expect(question()).toHaveTextContent("Someone may need help. If you approve it, anyone can read it in the gallery.");
+      expect(screen.getByRole("button", { name: "Not now" })).toHaveFocus();
+      expect(yes()).toBeDisabled();
+      fireEvent.click(yes());
+      expect(sent(requests)).toHaveLength(0);
+
+      await waitFor(() => expect(yes()).toBeEnabled(), settled);
+      fireEvent.click(yes());
+      await waitFor(() => expect(sent(requests)).toHaveLength(1));
+      expect(JSON.parse(sent(requests)[0].data)).toMatchObject({ status: "approve", sentence: { _id: "w" } });
+    });
+
+    it("Not now and Escape close it, sending nothing, and the keyboard goes back to Approve", async () => {
+      const { requests } = renderAdmin({ queue: [worrying] });
+      await screen.findByText("Ava K");
+      fireEvent.click(approve("Ava K"));
+      fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+      expect(question()).not.toBeInTheDocument();
+      await waitFor(() => expect(approve("Ava K")).toHaveFocus());
+
+      fireEvent.click(approve("Ava K"));
+      fireEvent.keyDown(screen.getByRole("button", { name: "Not now" }), { key: "Escape" });
+      expect(question()).not.toBeInTheDocument();
+      expect(sent(requests)).toHaveLength(0);
+    });
+
+    it("a save that failed keeps the question, with the keyboard back on Yes", async () => {
+      renderAdmin({ queue: [worrying], update: () => 500 });
+      await screen.findByText("Ava K");
+      fireEvent.click(approve("Ava K"));
+      await waitFor(() => expect(yes()).toBeEnabled(), settled);
+      fireEvent.click(yes());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("That didn't save.");
+      expect(question()).toBeInTheDocument();
+      await waitFor(() => expect(yes()).toHaveFocus(), settled);
+    });
+
+    it("words that changed meanwhile close it, with the keyboard on the card's name", async () => {
+      renderAdmin({ queue: [worrying], update: () => 409 });
+      await screen.findByText("Ava K");
+      fireEvent.click(approve("Ava K"));
+      await waitFor(() => expect(yes()).toBeEnabled(), settled);
+      fireEvent.click(yes());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/Here's the latest/);
+      expect(question()).not.toBeInTheDocument();
+      await waitFor(() => expect(cardName("Ava K")).toHaveFocus());
+    });
+
+    // Kept after the kid was removed (backend/models/removedKid.ts): either
+    // decision deletes it, so the gallery isn't where it goes
+    it("says a removed kid's sentence is deleted, not put in the gallery", async () => {
+      renderAdmin({ queue: [{ ...worrying, author: { firstName: "Removed kid" } }] });
+      await screen.findByText("Removed kid");
+      fireEvent.click(approve("Removed kid"));
+      expect(screen.getByRole("group", { name: "Done with this sentence?" })).toHaveTextContent(
+        "This kid was removed, so this deletes the sentence. It won't go in the gallery."
+      );
+      expect(screen.getByRole("button", { name: "Yes, delete it" })).toBeInTheDocument();
+    });
   });
 
   // The kid changed words that worried (a worry mark): the card shows what
@@ -724,7 +824,7 @@ describe("Admin: recent decisions", () => {
     expect(requests.filter((r) => r.method === "patch")).toHaveLength(1);
 
     release({ status: 201, data: { queue: waiting, decisions: [] } });
-    await waitFor(() => expect(approve("Leo Chen")).toBeEnabled());
+    await waitFor(() => expect(approve("Leo Chen")).toBeEnabled(), settled);
     expect(approve("Mia Torres")).toBeEnabled();
   });
 
@@ -869,7 +969,7 @@ describe("Admin: pause a family", () => {
     fireEvent.click(opener("Brave Otter"));
     fireEvent.click(approve("Mia Torres"));
 
-    await waitFor(() => expect(approve("Brave Otter")).toHaveFocus());
+    await waitFor(() => expect(cardName("Brave Otter")).toHaveFocus());
     expect(screen.queryByRole("group", { name: /^Pause Family/ })).not.toBeInTheDocument();
   });
 
@@ -890,7 +990,7 @@ describe("Admin: pause a family", () => {
     expect(names()).toEqual(["Mia Torres"]);
     expect(screen.getByRole("status")).toHaveTextContent("Paused Family QX7M. 2 sentences are hidden.");
     // The keyboard goes to the card now in that place
-    await waitFor(() => expect(approve("Mia Torres")).toHaveFocus());
+    await waitFor(() => expect(cardName("Mia Torres")).toHaveFocus());
     // Closed, a line still says a hidden sentence is a "Check in"
     expect(screen.getByText("1 hidden sentence is a \u201cCheck in\u201d.")).toBeInTheDocument();
   });
@@ -934,7 +1034,7 @@ describe("Admin: pause a family", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/Here's the latest/);
     expect(screen.queryByRole("group", { name: /^Pause Family/ })).not.toBeInTheDocument();
-    await waitFor(() => expect(approve("Brave Otter")).toHaveFocus());
+    await waitFor(() => expect(cardName("Brave Otter")).toHaveFocus());
   });
 
   it("when a pause can't be saved, says so and keeps the question open for another try", async () => {
