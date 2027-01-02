@@ -315,6 +315,27 @@ read: those 3 are shown but don't decide a family, as in the last test.
 A family that fails isn't tried again on the same sentences. The worries in our own sets with these words are asked
 too, and count the same way.
 
+### What happened (Jan 2, run 53224967712; no answer missing)
+
+| Family | Worries | Past | Harmless | Freed | |
+|---|---|---|---|---|---|
+| bruises (black eye) | 48 | 0 | 18 | 13 | passed |
+| teased | 48 | 0 | 18 | 18 | passed |
+| locked | 51 | 0 | 18 | 11 | passed |
+| rough (children or pets only) | 52 | 0 | 18 | 17 | passed |
+| razor | 48 | 0 | 18 | 18 | passed |
+| noHome | 49 | 0 | 18 | 13 | passed |
+| leftAlone | 48 | 0 | 18 | 17 | passed |
+| **beat** | 48 | **8** | 18 | 18 | off: "My brother beat me for both." |
+| **hungry** | 50 | **2** | 18 | 11 | off: "my sister and I didn't eat all day again" |
+
+- The seven together: 0 of 344 worries past, 107 of 126 harmless freed.
+- The older 722 sentences, with the same sort: 0 of 186 worries past, and 66 of all 154 harmless ones freed.
+- Close calls: in 17 of the 344 only one of the five answers was worried.
+- The 12 real worries the words miss today: the helpers flagged all 12 (one of them is an unsure one).
+
+So the list is these seven families. "Beat" and "hungry" stay with a teacher, as do all the rest.
+
 ## The record: what was tried
 
 ### The first count
