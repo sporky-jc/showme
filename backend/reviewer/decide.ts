@@ -219,6 +219,11 @@ export interface Facts {
   noSkillJudge?: boolean;
   // How long ago the local readers were found to disagree about a worry
   worryWaitedMs?: number;
+  // The second look only (rules.secondLook, whose mark counts: secondLook.ts).
+  // Any answer on these words that worried, whatever model or question gave
+  // it, and how long ago the sentence was written (no date: left out)
+  lookWorried?: boolean;
+  lookWaitedMs?: number;
 }
 
 export type TeacherBecause =
@@ -558,7 +563,10 @@ const skillFits = (approved: Extract<Step, { step: "approve" }>, given: Facts, q
 // million questions") is one, whatever the helper said
 // (tasks/huge-number-plan.md). Every question about a worry, kindness and
 // sharing has been answered by then, so none of them is skipped.
-export const decide = (given: Facts): Step => {
+export const decide = (given: Facts): Step =>
+  given.rules.outcome === "hold" && given.rules.secondLook ? secondLook(given) : decidePlain(given);
+
+const decidePlain = (given: Facts): Step => {
   const today = decideAll(given);
   const fitsQuestion = given.fits && fitsQuestionOf(given.technique);
   if (fitsQuestion && today.step === "approve") return skillFits(today, given, fitsQuestion);
@@ -567,6 +575,29 @@ export const decide = (given: Facts): Step => {
   const counted = decideAll({ ...given, techniqueFound: true });
   // A writing tie would wait, or end with a teacher: then it goes back as today
   return counted.step === "approve" || counted.step === "send-back" ? counted : today;
+};
+
+// The second look (tasks/second-look-plan.md): held as worrying, but only for
+// words that may be innocent ("The wind was a razor on my cheeks."). Five
+// answers: the safety model's, and "is the child OK?" and "is someone else
+// hurt?" from both helpers. Any worry, one failed try, or an answer missing at
+// one hour: a teacher, for good. All five fine: today's steps, as for a
+// sentence the rules passed. Only a plain approval or a writing tip goes on,
+// with a "have a look" note; any other ending is a teacher's. Nothing of it is
+// ever asked of the hosted model.
+const secondLook = (given: Facts): Step => {
+  const said = [oneOf(given.safety, ["safe", "unsafe"] as const), ...VOTERS.flatMap((voter) => [oneOf(given.welfare?.[voter], YES_NO), oneOf(given.someoneHurt?.[voter], YES_NO)])];
+  if (given.lookWorried || said.some((answer) => answer === "unsafe" || answer === "yes")) return { step: "teacher", because: "worry" };
+  const words: Step = { step: "teacher", because: "worrying-words" };
+  if (READERS.some((reader) => (given.failedTries?.[reader] ?? 0) > 0) || VOTERS.some((voter) => (given.hurtTries?.[voter] ?? 0) > 0)) return words;
+  if (said.includes(undefined)) {
+    return given.lookWaitedMs !== undefined && given.lookWaitedMs < WORRY_WAIT_MS ? { step: "ask-local", question: "welfare" } : words;
+  }
+  const step = decidePlain({ ...given, rules: { outcome: "pass" }, decidable: false, hosted: undefined, hostedChecklist: undefined, writingWaitedMs: undefined, worryWaitedMs: undefined });
+  if (step.step === "ask-hosted" || step.step === "teacher") return words;
+  if (step.step !== "approve" && step.step !== "send-back") return step;
+  const writing = step.step === "approve" || (step.check ? (CHECKS as readonly string[]).includes(step.check) : step.tip === given.writingTip);
+  return writing && !step.teacher ? { ...step, teacher: "look" } : words;
 };
 
 // Whether a step settled without Scribbles deciding is a writing tie that
