@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
 import request from "supertest";
 import app from "../app.js";
-import { ReviewLine, enterLine, hashShow, type Question } from "../models/reviewLine.js";
+import { COOL_DOWN, ReviewLine, enterLine, hashShow, type Question } from "../models/reviewLine.js";
 import { questionVersion } from "../reviewer/asks.js";
 import { WELFARE_INSTRUCTIONS } from "../reviewer/prompt.js";
 import { Sentence } from "../models/sentences.js";
@@ -291,6 +291,16 @@ describe("here are answers", () => {
       // The other one's claim stays its own
       if (result === "stale") expect((await ReviewLine.findById(line._id))?.claims?.first?.worker).toBe("other");
     }
+    // A rest after a failed try is nobody's: a slow answer still counts, and the rest stays
+    const resting = await waiting();
+    await ReviewLine.updateOne({ _id: resting.line._id }, claimBy(COOL_DOWN, 60_000));
+    expect((await say("vm", { answers: [welfare(resting.line)] })).body.results[0].result).toBe("saved");
+    expect((await ReviewLine.findById(resting.line._id))?.claims?.first?.worker).toBe(COOL_DOWN);
+    // A worry counts from anyone, and the other one's claim stays its own
+    const worried = await waiting();
+    await ReviewLine.updateOne({ _id: worried.line._id }, claimBy("other", 60_000));
+    expect((await say("vm", { answers: [welfare(worried.line, { raw: '{"concern":"yes"}' })] })).body.results[0].result).toBe("saved");
+    expect((await ReviewLine.findById(worried.line._id))?.claims?.first?.worker).toBe("other");
     // Nobody holds it, and a worker that doesn't say its name: as before
     const free = await waiting();
     expect((await say("vm", { answers: [welfare(free.line)] })).body.results[0].result).toBe("saved");

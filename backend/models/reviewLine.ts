@@ -302,9 +302,8 @@ export const saveAnswer = async (given: NewAnswer, now = new Date(), asked?: { w
   );
   if (saved) {
     // The claim is freed, but not a rest after a failed try: that runs out
-    // by itself
-    const claim = claimField(reader);
-    await ReviewLine.updateOne({ _id: idOf(line), [`${claim}.worker`]: { $ne: COOL_DOWN } }, { $unset: { [claim]: "" } });
+    // by itself. Nor another worker's, when a worry came from one that lost it
+    await ReviewLine.updateOne({ _id: idOf(line), [`${held}.worker`]: asked?.worker ? eq(asked.worker) : { $ne: COOL_DOWN } }, { $unset: { [held]: "" } });
     return "saved";
   }
   const current = await ReviewLine.findOneAndUpdate({ ...version, answers: { $elemMatch: matchSame } }, { $pull: answered });
