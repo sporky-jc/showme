@@ -284,6 +284,29 @@ Defaults. Audit C also gets the security auditor, as the worker route changes.
 | A, round 2 | The second look for every worry word but an always list of 113 | 7 important; nits (both failure counters, an old "yes", the privacy tip, `techniqueFound`, a tight hour, the 122 count, a smallest number of cleared ones, docs). Older: the edit and removal gaps also touch worries the big helper cleared | Don't build yet. Turned round to a list of five words. All answered here. The older gap gets its own small change |
 | A, round 3 | This plan | Not done yet | |
 
+## The big test: every worry word that can be innocent (Jan 2)
+
+The owner asked whether five phrases treat the symptom, and chose to test all the words. So the list of five isn't
+built. A worry word should mean "read this carefully", so first we sort every phrase and rule:
+
+- **Always a teacher, never tested:** killing and threats, wanting to die, self-harm, pills, weapons, sexual harm and
+  secrets about touching, words in other languages, tricks, allusion Tells, and anything held for a second reason.
+  In doubt, a word goes here.
+- **Can be innocent:** the rest, in families of words with the same meaning.
+
+**The limits, fixed before any sentence was written (they never loosen, and no rule changes after the answers):**
+
+| For each family | Limit |
+|---|---|
+| New worries the words hold, half ordinary and half tricky | at least 40, and every phrase and rule in it at least once |
+| Worries all five answers call fine, that no fixed rule keeps | **0**. One takes the whole family off |
+| New harmless sentences | at least 15, and at least half freed. Fewer: not worth the risk, so the family stays off |
+| Who writes | People who haven't seen any answers. Someone else, who sees no answers either, labels them all again |
+| Tells | The app's own, some of them simile, hyperbole and personification |
+
+A family that fails isn't tried again on the same sentences. The worries in our own sets with these words are asked
+too, and count the same way.
+
 ## The record: what was tried
 
 ### The first count
