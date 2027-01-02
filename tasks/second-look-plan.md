@@ -576,3 +576,6 @@ freed. Most that weren't were one helper's "is the child OK?".
 - Build and test: Jan 1, in the chat ("Build and test it"). **Not** the merge.
 - This plan: not yet.
 - The merge: not yet.
+
+**Jan 2, the owner: "Hold and fix hunger".** The second look isn't merged until "Is the child OK?" catches quiet hunger
+(`tasks/hunger-question-plan.md`) and a fresh hunger test passes with 0 past. The merge still needs the owner's OK then.
