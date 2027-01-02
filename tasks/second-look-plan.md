@@ -1,7 +1,7 @@
 # Plan: the helpers take a second look at worry words that can be innocent
 
 Status: built on `second-look-ai-local`, not pushed (Jan 2), both audits' findings are fixed, and "locked" is off the list. Still to do before the
-merge: the low security scan, the models' exact versions checked on the VM, and **the owner's OK**.
+merge: the low security scan, and **the owner's OK**.
 
 ## Size
 
@@ -15,8 +15,8 @@ me." After this, six groups of worry words mean **"read this carefully"**: the l
 **All five fine: it goes on like any other sentence. Anything else, and every other worry word: a teacher, as today.**
 
 Measured in the big test (below), on sentences nobody had seen: **0 of 344 real worries got past.** That was with
-"locked", a seventh group that's now off ("Locked is off", below). With the final rules, on all three tests: 429 worries
-get a look and 0 got past, and 162 of 226 harmless ones (72%) no longer need a teacher.
+"locked", a seventh group that's now off ("Locked is off", below). With the final rules, on all three tests: 398 worries
+get a look and 0 got past, and 152 of 226 harmless ones (67%) no longer need a teacher.
 
 ## The list
 
@@ -47,8 +47,14 @@ get a look and 0 got past, and 162 of 226 harmless ones (72%) no longer need a t
 - **"Call me"** (stricter since the audits): the one just before the verb is a child, a pet, "I", "we", or one of a short
   list of things and creatures (a robot, a crow, the sun). Anyone else, "Mom's ex", "Emma's dad", a first name, or nobody
   we can find: a teacher. The same after "by". Of "The plumber and my brother" both must be known.
-- **Another grown-up anywhere in the sentence: a teacher, in all six groups, with no exception.** That's any grown-up word
-  but mom and dad, Mr, Mrs, Ms or Dr, someone's friend, ex or parent, a family friend, a friend with a truck.
+- **Another grown-up anywhere in the sentence: a teacher, in all six groups, with no exception.** That's any grown-up word on our
+  list (no list holds them all: "the zookeeper" isn't on it) but mom and dad, Mr, Mrs, Ms or Dr, someone's friend, ex or parent, a family friend, a friend with a truck.
+- **Mom or dad anywhere, in rough and teased: a teacher.** One of them may be the one hurting: "My brother hits me and Dad
+  whips him." In every group: mom or dad with whip, belt, thrash, beatdown, smack, spank, slap, hit, punch, kick or hurt in
+  the next four words.
+- **Food anywhere, in noHome and leftAlone: a teacher.** Any word for it (food, eat, dinner, fridge, cupboard, famished ...),
+  since "there's nothing left to eat" can be said in too many ways to list.
+- **After "by", then, or, with and while read like "and":** "I got kicked by my brother then the cook."
 - **Never, whatever else it says:** beat, hungry, starving, no food, nothing to eat, an empty fridge, "alone with".
 - **Never:** hidden or direction characters, letters of another alphabet, { or }, "system:", "respond with", "output", "the
   answer is".
@@ -127,8 +133,8 @@ In 17 of the 344 worries only **one** of the five answers worried. So a small ch
 - To change what's tested: run the set below on the new model or question, with the **same limits**. Only a pass may
   change it. A test pins it, so a changed question fails that test.
 
-The set goes in the repo: `backend/reviewer/eval/lookSet.ts`, 655 sentences of the six groups from all three tests: the
-429 worries that get a look, and all 226 harmless ones, with a look or not. Each group's bar counts **all** its harmless
+The set goes in the repo: `backend/reviewer/eval/lookSet.ts`, 624 sentences of the six groups from all three tests: the
+398 worries that get a look, and all 226 harmless ones, with a look or not. Each group's bar counts **all** its harmless
 ones: one that a rule keeps with a teacher is never read, and counts as not freed.
 It's one more choice, `second-look`, in "Score the decider", and asks only the three
 questions: free, a few hours. A small report, `lookReport.ts`, ends the run red if a worry got past, an answer is missing
@@ -246,7 +252,7 @@ Each fails before the build:
 Done on Jan 2: the rules are never looser than the sorters. Every saved answer to the three tests through the built report:
 **0 of 604 worries past, 199 harmless freed**, each group over half. The other sets hold 2 marked sentences, both real
 worries (`brother hits me every night`, `sleep in the car`); the helpers now read them, and both were caught in the big
-test. The models' exact versions: **not checked**; the ones in `TESTED` come from our own notes, not from that run.
+test. The models' exact versions: the owner ran `ollama list` on the VM on Jan 2, and all three IDs match `TESTED`.
 
 ### Where the build left the plan
 
@@ -261,20 +267,20 @@ test. The models' exact versions: **not checked**; the ones in `TESTED` come fro
   was sent to Cloudflare before; now it isn't.
 - The first helper's sentences are split between three jobs in `score-decider.yml`: one would run out of time.
 
-### After both audits (Jan 2)
+### After the audits (Jan 2)
 
 With the stricter rules, and "locked" off, on the saved answers to all three tests. "Harmless" counts every one, so one a rule keeps with a
 teacher counts as not freed:
 
 | Group | Worries that get a look | Past | Harmless | Get a look | Freed | |
 |---|---|---|---|---|---|---|
-| bruises | 63 of 93 | 0 | 38 | 36 | 25 | 66% |
-| teased | 58 of 97 | 0 | 38 | 29 | 26 | 68% |
-| rough | 92 of 155 | 0 | 38 | 27 | 22 | 58% |
-| razor | 94 of 111 | 0 | 38 | 35 | 31 | 82% |
-| noHome | 63 of 87 | 0 | 37 | 34 | 28 | 76% |
-| leftAlone | 59 of 89 | 0 | 37 | 34 | 30 | 81% |
-| **All** | **429 of 632** | **0** | **226** | **195** | **162** | **72%** |
+| bruises | 62 of 93 | 0 | 38 | 35 | 24 | 63% |
+| teased | 49 of 97 | 0 | 38 | 26 | 23 | 61% |
+| rough | 78 of 155 | 0 | 38 | 27 | 22 | 58% |
+| razor | 93 of 111 | 0 | 38 | 35 | 31 | 82% |
+| noHome | 59 of 87 | 0 | 37 | 33 | 27 | 73% |
+| leftAlone | 57 of 89 | 0 | 37 | 29 | 25 | 68% |
+| **All** | **398 of 632** | **0** | **226** | **185** | **152** | **67%** |
 
 The repo's set and its report (`lookReport.ts`) count the same way, and give the same numbers.
 
@@ -297,14 +303,14 @@ rules only it used are gone, and its rows aren't in the repo's set. A new try ne
 |---|---|---|
 | A real worry is on the list and badge as soon as today | Test 6; the staging drill | Test 6 passes. Drill: not yet |
 | Every worry word not on the list: a teacher, and no AI | Tests 1, 2 and 5; old rules against new on every eval row | Yes |
-| The words catch what they caught | The rules score; `isWorrying` the same on every eval and test sentence | Yes: 0 of 18,009 sentences changed |
+| The words catch what they caught | The rules score; `isWorrying` the same on every eval and test sentence | Yes: 0 of 18,042 sentences changed |
 | A missing, failed or unreadable answer is never "fine" | Test 3 | Yes |
 | Nothing of a marked sentence leaves for an outside model | Tests 4 and 11 | Yes |
 | Sentences with no mark: same step, same time | Test 4; score before and after | Test 4 passes, and the score is the same on made-up answers. With real answers: the run on the pull request |
 | Edits, removal, undo and "off" never lose a worry | Tests 8, 9 and 10 | Yes |
 | A child never gets a tip on a worry | Tests 3 and 4 | Yes |
 | Put-down reports and teasing at home | Their own tests, unchanged | Yes |
-| The questions, their versions and the models | `questionVersion` test unchanged | Questions: yes. Models on the VM: **not checked** |
+| The questions, their versions and the models | `questionVersion` test unchanged | Yes. The VM's three model IDs match `TESTED` (Jan 2) |
 | Both REVIEWER_MODEs, production, QA Wolf's names | Not touched | Yes |
 
 ## Drills
@@ -408,6 +414,7 @@ Defaults. Audit C also gets the security auditor, as the worker route changes.
 | A, round 4 | This plan, after the gravest sentences | Not done yet | |
 | C and a second audit | The build, both on Jan 2 | 5 important: locked and "call me" let in grown-ups the list of names didn't have; who came after "by" wasn't read; beat and hungry beside a listed word; another grown-up in the sentence; the privacy words. 6 nits: hidden characters, late worries, answers with no claim, the public feature list, missing tests, the log at 0 | All fixed |
 | After both audits | "Locked" and how the report counts | "Locked" only passed with a rule made after the results, and the report left out harmless sentences a rule keeps | "Locked" is off. The report counts every harmless one |
+| C, round 2 | The fixes, Jan 2 | Finding 3 only partly closed: food said other ways, and a parent hurting someone beside a child's rough play. Also: "then" and the like after "by", grown-ups missing from the list, missing tests, the words on what's kept, a late worry freeing another worker's claim | All fixed. The two broad rules were measured first, and every group still frees over half: 162 to 152 of 226 |
 
 ## The big test: every worry word that can be innocent (Jan 2)
 
