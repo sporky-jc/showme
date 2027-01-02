@@ -1,5 +1,5 @@
-import React, { useEffect, useId, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useSelector, useDispatch, useStore } from "react-redux";
 import Scribbles from "../scribbles";
 import ScribblesNote from "../components/ScribblesNote";
@@ -14,6 +14,9 @@ import AtAGlance, { type QueueFilter } from "../components/AtAGlance";
 import HaveALook, { HAVE_A_LOOK_ID } from "../components/HaveALook";
 import { groupOf, groupPlace, type GroupId } from "../components/queueGroups";
 import OwnerSettings from "../components/OwnerSettings";
+import MoreToRead from "../components/MoreToRead";
+import type { CountsFor } from "../components/useReviewCount";
+import { movedOn } from "../components/movedOn";
 import * as api from "../api";
 import {
   updatePendingApprovalSentences,
@@ -58,6 +61,15 @@ const withMisspellings = (show: string, misspelled: string[] = []) => {
   });
 };
 
+// How long the buttons stay off after the cards have moved: a double press,
+// or a press on its way down, must not decide the card that took the place
+// of the one it was meant for
+const SETTLE_MS = 800;
+
+// The author of a sentence kept after its kid was removed
+// (backend/models/removedKid.ts). Only the question's words lean on this.
+const REMOVED_KID = "Removed kid";
+
 // How many tips "Try again" offers before "See all tips"
 const TIPS_SHOWN = 3;
 
@@ -67,7 +79,9 @@ const TIPS_SHOWN = 3;
 // first (the AI reviewer, backend/reviewer/), his note says what he
 // suggests; the teacher still decides. A sentence that may mean a student
 // needs help comes first, then the longest wait.
-function Admin() {
+// `known`: how many sentences the server says wait, for the same teacher (the
+// Teacher link's badge asks). Nothing to compare with until it has answered.
+function Admin({ known = null }: { known?: CountsFor | null }) {
   // grab global state from redux store
   const user = useSelector((state: RootState) => state.user);
   // Whether the server has said who is logged in since the page opened. Until
@@ -90,11 +104,31 @@ function Admin() {
   // and a decision the server didn't take.
   const [loaded, setLoaded] = useState<"loading" | "ready" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
-  const [saving, setSaving] = useState<string | null>(null);
+  const [deciding, setSaving] = useState<string | null>(null);
+  // The latest queue is wanted: by "Show the latest" (with the counts that
+  // said there's more), by pressing "Teacher" while on the page, or by
+  // switching where the notes come from ("source", which keeps the keyboard
+  // on that switch). Nothing can be pressed until it has come.
+  const [wanted, setWanted] = useState<{ by: "button" | "link" | "source"; counted: CountsFor | null } | null>(null);
+  const saving = deciding ?? (wanted && "the latest");
+  const { key } = useLocation();
+  const [visit, setVisit] = useState(key);
+  const getLatest = (by: "link" | "source") => {
+    if (loaded === "ready") setWanted({ by, counted: null });
+    // It never arrived: the same as its "Try again"
+    if (loaded === "failed") {
+      setLoaded("loading");
+      setAttempt((n) => n + 1);
+    }
+  };
+  if (visit !== key) {
+    setVisit(key);
+    getLatest("link");
+  }
   const [said, setSaid] = useState("");
   // Why the last decision didn't count, if it didn't: it couldn't be saved,
   // or the sentence had changed or was already reviewed ("stale")
-  const [failed, setFailed] = useState<false | "failed" | "stale">(false);
+  const [failed, setFailed] = useState<false | "failed" | "stale" | "latest">(false);
   // "Now", for how long each sentence has waited: read once, when the page
   // opens, so the cards don't change while they're being read
   const [now] = useState(() => Date.now());
@@ -113,10 +147,48 @@ function Admin() {
   // still being read are unfolded
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [showReading, setShowReading] = useState(false);
+  // What the server counts (the badge's numbers, NavbarComp.tsx), against
+  // what this page shows. Only counts asked for with this very queue on the
+  // page: older ones are about the cards before a decision.
+  const counted = loaded === "ready" && known?.queue === sentencesAwaitingApproval ? known : null;
+  const missing = {
+    waiting: Math.max(0, (counted?.waiting ?? 0) - sentencesAwaitingApproval.length),
+    checkIn: Math.max(
+      0,
+      (counted?.checkIn ?? 0) - sentencesAwaitingApproval.filter((each) => groupOf(each.suggestion) === "needs-you").length
+    ),
+  };
+  const more = missing.waiting > 0 || missing.checkIn > 0;
+  // The counts when the latest was last asked for, and the queue it brought:
+  // no more than that and still missing some, they can't be shown
+  const [latest, setLatest] = useState<CountsFor | null>(null);
+  const stuck =
+    more && latest !== null && counted !== null && latest.queue === counted.queue && counted.waiting <= latest.waiting && counted.checkIn <= latest.checkIn;
+  // The count fell after it: what comes later is new, and can be shown
+  if (latest !== null && counted !== null && latest.queue === counted.queue) {
+    if (!more) setLatest(null);
+    else if (counted.waiting < latest.waiting || counted.checkIn < latest.checkIn)
+      setLatest({ ...latest, waiting: Math.min(counted.waiting, latest.waiting), checkIn: Math.min(counted.checkIn, latest.checkIn) });
+  }
+  // The page as it was when its cards had been still long enough to press.
+  // A new list, or a message above the cards that came or went, moves them.
+  const above = `${failed} ${more} ${stuck}`;
+  const [settled, setSettled] = useState({ queue: sentencesAwaitingApproval, above });
+  const holding = settled.queue !== sentencesAwaitingApproval || settled.above !== above;
+  useEffect(() => {
+    if (!holding) return;
+    const timer = setTimeout(() => setSettled({ queue: sentencesAwaitingApproval, above }), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [holding, sentencesAwaitingApproval, above]);
+  const busy = saving !== null || holding;
   // The families paused now, for the teacher who may pause (nobody else is
-  // sent any), and the card whose "Pause Family …?" is open
+  // sent any), and the card whose question is open: "Pause Family …?", or
+  // "Put this in the gallery?" for a "Check in"
   const [paused, setPaused] = useState<PausedFamily[]>([]);
-  const [asking, setAsking] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ id: string; createdAt: string; about: "pause" | "approve" } | null>(null);
+  // (About the words it was opened on: a new date is new words to read)
+  const asks = (sentence: QueueSentence, about: "pause" | "approve") =>
+    asking?.id === sentence._id && asking.createdAt === sentence.createdAt && asking.about === about;
   // How many are in "Have a look" (HaveALook.tsx), for the glance row
   const [looks, setLooks] = useState(0);
 
@@ -128,12 +200,15 @@ function Admin() {
     if (!isAdmin) return;
     let current = true;
     dispatch(fetchApprovalSentences()).then((arrived) => {
-      if (current) setLoaded(arrived ? "ready" : "failed");
+      if (!current) return;
+      // The first cards shown: nothing has moved
+      setSettled({ queue: store.getState().approvalsentences, above: "false false false" });
+      setLoaded(arrived ? "ready" : "failed");
     });
     return () => {
       current = false;
     };
-  }, [isAdmin, dispatch, attempt]);
+  }, [isAdmin, dispatch, store, attempt]);
 
   // The tips for "Try again". Without them, only Scribbles' pick and "No
   // tip" are offered.
@@ -175,53 +250,92 @@ function Admin() {
     if (sessionChecked && !isAdmin) navigate("/");
   }, [sessionChecked, isAdmin, navigate]);
 
-  // Where the keyboard goes once a decision has been answered: back to the
-  // pressed button if it didn't save, or to the card that took its place.
-  // Set just before the redraw that turns the buttons back on, and used
-  // (once) right after it.
-  // `pause`: to that card's "Pause Family …" button, which opened the
-  // question that just closed.
-  const focusNext = useRef<{ id: string; pause?: true } | { place: number } | null>(null);
+  // Where the keyboard goes once a decision has been answered. Used (once)
+  // after the redraw that turns the buttons back on.
+  // `place`: the name on the card that took its place, never a button there,
+  // so a held Enter can't decide a sentence nobody has read.
+  // `id`: that card's first button, to press again. Or with `on`: its name
+  // (its words may be new), its "Pause Family …", or its question's "Yes".
+  const focusNext = useRef<{ id: string; on?: "name" | "pause" | "yes" } | { place: number } | null>(null);
   const list = useRef<HTMLOListElement>(null);
+  const waiting = useRef(false);
   useEffect(() => {
     const target = focusNext.current;
     if (!target) return;
-    focusNext.current = null;
-    const cards = list.current?.querySelectorAll("li") ?? [];
+    // The teacher has moved on while its button was off: leave them there
+    if (waiting.current && movedOn()) focusNext.current = null;
+    waiting.current = false;
+    if (!focusNext.current) return;
+    const cards = list.current?.querySelectorAll("li[data-sentence]") ?? [];
     const card =
       "id" in target
         ? list.current?.querySelector(`li[data-sentence="${CSS.escape(target.id)}"]`)
         : cards[Math.min(target.place, cards.length - 1)];
-    // After a pause that didn't save the question is still open: back to
-    // its "Yes, pause" button
-    const button =
-      "pause" in target
-        ? (card?.querySelector<HTMLElement>("button[data-pause]") ??
-          card?.querySelector<HTMLElement>(".paper-review__ask button"))
-        : card?.querySelector<HTMLElement>("button:not([data-pause])");
+    const on = "id" in target ? target.on : "name";
+    const yes = () => card?.querySelector<HTMLElement>(".paper-review__ask button");
+    const spot =
+      on === "name"
+        ? card?.querySelector<HTMLElement>("h2")
+        : on === "yes"
+          ? yes()
+          : on === "pause"
+            ? // After a pause that didn't save the question is still open: back
+              // to its "Yes, pause" button
+              (card?.querySelector<HTMLElement>("button[data-pause]") ?? yes())
+            : card?.querySelector<HTMLElement>("button:not([data-pause])");
+    // Still off while the cards settle, and a button that's off can't take
+    // the keyboard: the redraw that turns it on comes back here
+    if (spot instanceof HTMLButtonElement && spot.disabled) {
+      waiting.current = true;
+      return;
+    }
+    focusNext.current = null;
     // No card left to go to (the queue is empty, or it couldn't be loaded):
     // the heading
-    if (button) button.focus();
+    if (spot) spot.focus();
     else heading.current?.focus();
   });
+
+  // A hold that the teacher didn't start (the count came in) turns off the
+  // button (or tip) the keyboard is on, which drops it: it goes back after
+  const dropped = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (busy) {
+      if ((at instanceof HTMLButtonElement || at instanceof HTMLInputElement) && at.disabled) dropped.current = at;
+      return;
+    }
+    const back = dropped.current;
+    dropped.current = null;
+    if (back?.isConnected && focusNext.current === null && !movedOn()) back.focus();
+  }, [busy]);
 
   // `sentence` is the one on the card that was pressed, passed in directly:
   // looking it up by position could pick another one if the queue changed
   // between drawing the card and the press. `place` is where its card was.
   async function decide(sentence: QueueSentence, status: ReviewDecision, place: number, tip: ReviewTipId | null = null) {
-    if (saving) return;
+    if (busy) return;
     setSaving(sentence._id);
     setFailed(false);
+    const asked = asks(sentence, "approve");
     const outcome = await dispatch(updatePendingApprovalSentences(status, sentence, tip));
     if (outcome !== "saved") {
       // Ask for the queue again: the sentence may be gone (someone else
       // handled it) or changed (the student edited it, so it comes back with
       // its new words to read), and its old card shouldn't stay to fail again
       const reloaded = await dispatch(fetchApprovalSentences());
-      focusNext.current = { id: sentence._id };
+      const now = store.getState().approvalsentences.find((each) => each._id === sentence._id);
+      const changed = now !== undefined && (now.show !== sentence.show || now.createdAt !== sentence.createdAt);
+      const stale = reloaded && (outcome === "stale" || changed);
+      // Changed words need reading, so what was open about the old ones
+      // goes. So does a question whose card is gone, or it would be open
+      // already if the sentence came back.
+      if (stale || !now) setAsking(null);
+      if (changed) setChoosing(null);
+      focusNext.current = { id: sentence._id, on: stale ? "name" : asked ? "yes" : undefined };
       setSaving(null);
       // "Here's the latest" only if the latest did arrive
-      setFailed(outcome === "stale" && reloaded ? "stale" : "failed");
+      setFailed(stale ? "stale" : "failed");
       return;
     }
     focusNext.current = { place };
@@ -241,6 +355,48 @@ function Admin() {
     );
   }
 
+  // The latest queue, when it's wanted (above). Asked for once a save has
+  // finished, so an old answer never lands after a decision.
+  useEffect(() => {
+    if (!wanted || deciding !== null || !isAdmin) return;
+    let current = true;
+    const from = document.activeElement;
+    // (Not fetchApprovalSentences: an answer that a newer ask has replaced
+    // must not reach the store either)
+    const ask = async () => {
+      let queue: QueueSentence[] | null = null;
+      try {
+        ({ data: queue } = await api.fetchApprovalSentences());
+      } catch (error) {
+        console.error((error as Error).message);
+      }
+      if (!current) return;
+      setWanted(null);
+      if (queue === null) {
+        setFailed("latest");
+        // Its button was off, which drops the keyboard
+        if (wanted.by === "button") heading.current?.focus();
+        return;
+      }
+      dispatch({ type: "FETCH_APPROVAL", payload: queue });
+      // (why a decision didn't save stays on the page)
+      setFailed((why) => (why === "latest" ? false : why));
+      setLatest(wanted.counted && { ...wanted.counted, queue });
+      setChoosing(null);
+      setAsking(null);
+      // Recent decisions and "Have a look" too
+      setDecided((n) => n + 1);
+      if (wanted.by === "source") return;
+      setSaid(`Here's the latest. ${queue.length} waiting.`);
+      // (unless the teacher has gone somewhere else meanwhile)
+      if (document.activeElement === from || !movedOn()) heading.current?.focus();
+    };
+    void ask();
+    return () => {
+      current = false;
+    };
+  }, [wanted, deciding, isAdmin, dispatch]);
+
   // The queue and the paused list as the server has them after a pause or
   // an unpause
   const afterPause = ({ queue, paused: now }: PauseAnswer, nowSaid: string) => {
@@ -254,7 +410,7 @@ function Admin() {
   // Pause the family of the sentence on this card. `hidden` is how many of
   // its sentences the page showed waiting.
   async function pause(sentence: QueueSentence, place: number, hidden: number) {
-    if (saving) return;
+    if (busy) return;
     setSaving(sentence._id);
     setFailed(false);
     try {
@@ -284,7 +440,7 @@ function Admin() {
       // the sentence comes back
       const here = store.getState().approvalsentences.some((each) => each._id === sentence._id);
       if ((gone && reloaded) || !here) setAsking(null);
-      focusNext.current = gone && reloaded ? { id: sentence._id } : { id: sentence._id, pause: true };
+      focusNext.current = { id: sentence._id, on: gone && reloaded ? "name" : "pause" };
       setFailed(gone && reloaded ? "stale" : "failed");
     }
     setSaving(null);
@@ -323,7 +479,7 @@ function Admin() {
     <div className="paper-review">
       <div className="paper-review__top">
         {/* With nothing waiting he moves down to the "All caught up!" card */}
-        {!(loaded === "ready" && count === 0) && <Scribbles prop="check" size={70} decorative />}
+        {!(loaded === "ready" && count === 0 && !more) && <Scribbles prop="check" size={70} decorative />}
         <h1 ref={heading} tabIndex={-1}>
           Needs your eyes
         </h1>
@@ -333,13 +489,24 @@ function Admin() {
       </div>
       {/* Whether Scribbles is reading new sentences, and the button that
           pauses him (hidden if the server can't say) */}
-      <ReviewerSwitch onSaid={setSaid} onSourceChanged={() => setAttempt((n) => n + 1)} />
+      <ReviewerSwitch onSaid={setSaid} onSourceChanged={() => getLatest("source")} />
       <p className="visually-hidden" role="status">
         {said}
       </p>
       {/* Right above the cards they filter */}
       {loaded === "ready" && count > 0 && (
-        <AtAGlance counts={counts} total={count} filter={showing} onFilter={setFilter} disabled={saving !== null} />
+        <AtAGlance
+          counts={counts}
+          total={count}
+          noted={all.filter((each) => each.suggestion && !each.suggestion.waiting).length}
+          filter={showing}
+          onFilter={(to) => {
+            setFilter(to);
+            // A question would take the keyboard when its card came back
+            setAsking(null);
+          }}
+          disabled={busy}
+        />
       )}
       {/* Down to "Have a look" under the queue (also when nothing waits):
           a link, so it reads as moving, not as one more filter */}
@@ -359,13 +526,30 @@ function Admin() {
         </a>
       )}
 
+      {loaded === "ready" && (
+        <MoreToRead
+          {...missing}
+          stuck={stuck}
+          again={failed === "latest" || wanted?.by === "button"}
+          loading={saving === "the latest"}
+          disabled={busy}
+          onShow={() => {
+            // (so a second failure is read out again)
+            if (failed === "latest") setFailed(false);
+            setWanted({ by: "button", counted });
+          }}
+        />
+      )}
+
       {/* Above the queue, and above "All caught up!" too: the sentence that
           didn't count may have been the last one */}
       {failed && loaded !== "failed" && (
         <p className="paper-review__failed" role="alert">
           {failed === "stale"
             ? "This sentence changed or someone already reviewed it. Here's the latest."
-            : "That didn't save. If the sentence is still here, press the button again."}
+            : failed === "latest"
+              ? "We couldn't get the latest. Check your internet connection, then try again."
+              : "That didn't save. If the sentence is still here, press the button again."}
         </p>
       )}
 
@@ -386,7 +570,7 @@ function Admin() {
             Try again
           </button>
         </div>
-      ) : count === 0 ? (
+      ) : count === 0 && more ? null : count === 0 ? (
         <div className="paper-review__done">
           <Scribbles mood="happy" prop="check" size={130} decorative />
           <p className="paper-review__caught-up">All caught up!</p>
@@ -407,7 +591,7 @@ function Admin() {
                 <li className="paper-review__card" key={sentence._id} data-sentence={sentence._id}>
                   <div className="paper-review__who">
                     <div className="paper-review__name">
-                      <h2>{name}</h2>
+                      <h2 tabIndex={-1}>{name}</h2>
                       {sentence.familyTag && <span className="paper-review__family">{sentence.familyTag}</span>}
                     </div>
                     <span className="paper-review__waited">
@@ -442,7 +626,7 @@ function Admin() {
                       chosen={choosing.tip}
                       all={choosing.all}
                       saving={saving === sentence._id}
-                      disabled={saving !== null}
+                      disabled={busy}
                       onChoose={(tip) => setChoosing({ ...choosing, tip })}
                       onShowAll={() => setChoosing({ ...choosing, all: true })}
                       onCancel={() => {
@@ -451,7 +635,7 @@ function Admin() {
                       }}
                       onSend={() => decide(sentence, "redo", place, choosing.tip)}
                     />
-                  ) : asking === sentence._id && sentence.mayPause && sentence.familyTag ? (
+                  ) : asks(sentence, "pause") && sentence.mayPause && sentence.familyTag ? (
                     <PauseAsk
                       tag={sentence.familyTag}
                       kids={sentence.familyKids ?? []}
@@ -464,10 +648,22 @@ function Admin() {
                       )}
                       isCheckIn={(each) => groupFor(each) === "needs-you"}
                       saving={saving === sentence._id}
-                      disabled={saving !== null}
+                      disabled={busy}
                       onYes={(hidden) => pause(sentence, place, hidden)}
                       onKeep={() => {
-                        focusNext.current = { id: sentence._id, pause: true };
+                        focusNext.current = { id: sentence._id, on: "pause" };
+                        setAsking(null);
+                      }}
+                    />
+                  ) : asks(sentence, "approve") && groupFor(sentence) === "needs-you" ? (
+                    <ApproveAsk
+                      name={name}
+                      removed={sentence.author.firstName === REMOVED_KID && !sentence.author.lastName}
+                      saving={saving === sentence._id}
+                      disabled={busy}
+                      onYes={() => decide(sentence, "approve", place)}
+                      onNo={() => {
+                        focusNext.current = { id: sentence._id };
                         setAsking(null);
                       }}
                     />
@@ -479,10 +675,10 @@ function Admin() {
                         data-pause
                         className="paper-btn paper-review__cancel paper-review__pause"
                         aria-label={`Pause ${sentence.familyTag}: ${name}'s sentence`}
-                        disabled={saving !== null}
+                        disabled={busy}
                         onClick={() => {
                           setChoosing(null);
-                          setAsking(sentence._id);
+                          setAsking({ id: sentence._id, createdAt: sentence.createdAt, about: "pause" });
                         }}
                       >
                         Pause {sentence.familyTag}
@@ -498,8 +694,13 @@ function Admin() {
                       aria-label={
                         saving === sentence._id ? `Saving: ${name}'s sentence` : `Approve: ${name}'s sentence`
                       }
-                      disabled={saving !== null}
-                      onClick={() => decide(sentence, "approve", place)}
+                      disabled={busy}
+                      onClick={() => {
+                        // One that may mean a kid needs help is asked about first
+                        if (groupFor(sentence) !== "needs-you") return decide(sentence, "approve", place);
+                        setChoosing(null);
+                        setAsking({ id: sentence._id, createdAt: sentence.createdAt, about: "approve" });
+                      }}
                     >
                       {saving === sentence._id ? "Saving…" : "Approve"}
                     </button>
@@ -511,7 +712,7 @@ function Admin() {
                           : "paper-btn paper-review__again"
                       }
                       aria-label={`Try again: ${name}'s sentence`}
-                      disabled={saving !== null}
+                      disabled={busy}
                       onClick={() => {
                         // Scribbles' tip is chosen to start with, when he has one
                         const suggested = sentence.suggestion;
@@ -551,6 +752,7 @@ function Admin() {
           onSaid={setSaid}
           saving={saving}
           onSaving={setSaving}
+          holding={holding}
         />
       )}
       {loaded === "ready" && (
@@ -668,6 +870,78 @@ function PauseAsk({
           onClick={onKeep}
         >
           Keep it as it is
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// "Approve", pressed on a "Check in" card: the card asks first, since the
+// kid may need help and an approved sentence is public. The keyboard lands on
+// "Not now", and "Yes" waits a moment, so a double press can't answer it.
+function ApproveAsk({
+  name,
+  removed,
+  saving,
+  disabled,
+  onYes,
+  onNo,
+}: {
+  name: string;
+  // Kept after its kid was removed: either decision deletes it
+  removed: boolean;
+  saving: boolean;
+  disabled: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  const no = useRef<HTMLButtonElement>(null);
+  useEffect(() => no.current?.focus(), []);
+  const [early, setEarly] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setEarly(false), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const lines = useId();
+  const title = removed ? "Done with this sentence?" : "Put this in the gallery?";
+
+  return (
+    <div
+      className="paper-review__ask"
+      role="group"
+      aria-label={title}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !disabled) onNo();
+      }}
+    >
+      <p className="paper-review__ask-title" aria-hidden="true">
+        {title}
+      </p>
+      <p id={lines}>
+        {removed
+          ? "Someone may need help. This kid was removed, so this deletes the sentence. It won't go in the gallery."
+          : "Someone may need help. If you approve it, anyone can read it in the gallery."}
+      </p>
+      <div className="paper-review__decide">
+        <button
+          type="button"
+          className="paper-btn paper-review__send"
+          aria-label={saving ? `Saving: ${name}'s sentence` : undefined}
+          aria-describedby={lines}
+          disabled={disabled || early}
+          onClick={onYes}
+        >
+          {saving ? "Saving…" : removed ? "Yes, delete it" : "Yes, approve it"}
+        </button>
+        <button
+          ref={no}
+          type="button"
+          className="paper-btn paper-review__cancel"
+          aria-describedby={lines}
+          disabled={disabled}
+          onClick={onNo}
+        >
+          Not now
         </button>
       </div>
     </div>

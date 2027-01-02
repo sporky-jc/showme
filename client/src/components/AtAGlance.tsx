@@ -19,12 +19,15 @@ const LOOK: Record<GroupId, string> = {
 function AtAGlance({
   counts,
   total,
+  noted,
   filter,
   onFilter,
   disabled = false,
 }: {
   counts: Partial<Record<GroupId, number>>;
   total: number;
+  // How many cards have a note from Scribbles (not "still reading")
+  noted: number;
   filter: QueueFilter;
   onFilter: (filter: QueueFilter) => void;
   // Off while a decision is being saved, like every button on the page
@@ -33,7 +36,7 @@ function AtAGlance({
   const shown = QUEUE_GROUPS.filter((group) => (counts[group.id] ?? 0) > 0);
   return (
     <div className="paper-review__summary">
-      <p>Scribbles read them first. You decide.</p>
+      <p>{notesLine(noted, total)} You decide.</p>
       <div className="paper-review__filters" role="group" aria-label="Scribbles' notes">
         <button type="button" className="paper-review__filter" aria-pressed={filter === "all"} disabled={disabled} onClick={() => onFilter("all")}>
           All {total}
@@ -54,5 +57,12 @@ function AtAGlance({
     </div>
   );
 }
+
+// Only what the cards show: he may be off, paused, or not there yet
+const notesLine = (noted: number, total: number) => {
+  if (total === 1) return noted === 0 ? "Scribbles left no note on this one." : "Scribbles left a note on this one.";
+  if (noted === 0) return "Scribbles left no notes on these.";
+  return noted < total ? "Scribbles left notes on some of these." : "Scribbles left notes on these.";
+};
 
 export default AtAGlance;

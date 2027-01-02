@@ -47,7 +47,7 @@ export type Decision = "approve" | "redo";
 // or was decided meanwhile. Who decided (`by`) goes on both, and must be
 // given: no caller can leave it out by mistake.
 export const saveDecision = async (
-  stored: { _id: Types.ObjectId | string; createdAt?: Date | string; show: string },
+  stored: { _id: Types.ObjectId | string; createdAt?: Date | string | null; show: string },
   status: Decision,
   tip: TipId | null | undefined,
   by: Decider,
@@ -85,7 +85,7 @@ export const saveDecision = async (
       ...(marked ? { "teacherMark.kind": { $ne: "worry" } } : {}),
       approved: false,
       toRedo: false,
-      createdAt: stored.createdAt ?? { $exists: false },
+      createdAt: stored.createdAt ?? null,
       // The words read are the words decided on (recorded below)
       show: stored.show,
     },

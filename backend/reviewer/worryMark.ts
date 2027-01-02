@@ -28,6 +28,9 @@ export const worriedAbout = async (old: Old): Promise<boolean> => {
   const fromLine = (await lineSuggestionsFor([old])).get(String(old._id));
   if (fromLine) {
     if (fromLine.reasons.includes("worrying") || fromLine.teacher === "worry") return true;
+    // (An answer that can't be read may have been a worry: a mark too many
+    // is safer than one lost)
+    if (fromLine.waiting && fromLine.unread) return true;
     if (fromLine.waiting && fromLine.trail?.some((step) => WORRYING_SAID.has(step.said))) return true;
   }
   if (!fromLine || fromLine.waiting) {
@@ -142,14 +145,19 @@ export const marksFor = async (ids: (Types.ObjectId | string)[], kinds: ("worry"
   if (ids.length === 0) return new Map<string, Required<Mark>>();
   const marked = await Sentence.find({ _id: { $in: ids }, "teacherMark.kind": { $in: kinds } })
     .select("_id +teacherMark")
-    .lean<{ _id: Types.ObjectId; teacherMark: { kind: string; words?: string[] } }[]>();
-  return new Map(marked.map((s) => [String(s._id), { kind: s.teacherMark.kind, words: s.teacherMark.words ?? [] }]));
+    .lean<{ _id: Types.ObjectId; teacherMark: { kind: string; words?: unknown } }[]>();
+  return new Map(marked.map((s) => [String(s._id), { kind: s.teacherMark.kind, words: readableWords(s.teacherMark.words) }]));
 };
+
+// A mark's words that can be shown: a broken record may hold something else
+// among them, which must not take the rest along
+export const readableWords = (words: unknown): string[] => (Array.isArray(words) ? words.filter((said) => typeof said === "string") : []);
 
 // What Scribbles says about a marked sentence, whatever he thinks of its new
 // words: Check in, and why (the card shows the earlier words too). What each
 // check said about the new words stays, for the teacher.
-// (changed: false for a removed kid's, kept with a mark on the words it has now)
+// (changed: false when there are no earlier words to show: a broken mark, or a
+// removed kid's, kept with a mark on the words it has now)
 export const markedSuggestion = (about: object | undefined, changed = true) => {
   const kept = (about ?? {}) as { misspelled?: unknown; mechanics?: unknown; trail?: { why?: boolean }[] };
   return {
@@ -159,6 +167,6 @@ export const markedSuggestion = (about: object | undefined, changed = true) => {
     // The new words' spelling marks stay; no step is why it's sent back now
     ...(kept.misspelled ? { misspelled: kept.misspelled } : {}),
     ...(kept.mechanics ? { mechanics: kept.mechanics } : {}),
-    ...(kept.trail ? { trail: kept.trail.map((step) => ({ ...step, why: false })) } : {}),
+    ...(Array.isArray(kept.trail) ? { trail: kept.trail.map((step) => ({ ...step, why: false })) } : {}),
   };
 };

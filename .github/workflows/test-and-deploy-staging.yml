@@ -177,14 +177,18 @@ jobs:
         id: check
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          GH_TOKEN: ${{ github.token }}
         run: |
           # "Run workflow" on another branch deploys that branch, to try it out
           if [ "$GITHUB_REF" != "refs/heads/staging" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # No login needed: the repository is public
-          tip=$(git ls-remote "$REPO_URL" refs/heads/staging | cut -f1)
+          # Signed in with this run's own read-only token, for this one command:
+          # a private repository can't be read without it
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          tip=$(git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" ls-remote "$REPO_URL" refs/heads/staging | cut -f1)
           if [ -z "$tip" ]; then
             echo "::error::Couldn't read the tip of staging, so nothing is deployed. Re-run this job."
             exit 1
@@ -220,8 +224,11 @@ jobs:
         working-directory: .
         env:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          GH_TOKEN: ${{ github.token }}
         run: |
-          tip=$(git ls-remote "$REPO_URL" refs/heads/staging | cut -f1)
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          tip=$(git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" ls-remote "$REPO_URL" refs/heads/staging | cut -f1)
           if [ -z "$tip" ]; then
             echo "::error::Couldn't read the tip of staging, so nothing is deployed. Re-run this job."
             exit 1

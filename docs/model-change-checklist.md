@@ -24,7 +24,7 @@ name.
 | `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, the hosted model ("big helper") | `backend/reviewer/hosted.ts:33` (`HOSTED_MODEL` = `CLOUDFLARE_WELFARE_MODEL`, `providers/cloudflare.ts:37`); `line.ts:115,276` follow it | The review line's worry questions and ties | main; test for line-test kids on staging | 1, 2, 3, 4 below |
 | the same model, as the old reviewer | `providers/cloudflare.ts:33` (`CLOUDFLARE_REVIEW_MODEL`; the repo variable of that name overrides it) and `:37` | The old reviewer's review and welfare check (not used while the review line is on) | main | 5 |
 | `@cf/meta/llama-guard-3-8b` | `providers/cloudflare.ts:34` | The old reviewer's safety check | main | 5 |
-| local `llama-guard3:8b`, `gemma4:e4b`, `qwen3.5:9b` (Ollama, on the VM) | `backend/reviewer/line.ts:53-57`, `worker/main.mjs:48-53`, `score-decider.yml:23-31` | The review line's safety, first and second helpers | none | 6, 7, 9, then 3 and 4 |
+| local `llama-guard3:8b`, `gemma4:e4b`, `qwen3.5:9b` (Ollama, on the VM) | `backend/reviewer/line.ts:53-57`, `worker/main.mjs:48-53`, `score-decider.yml` (its inputs) | The review line's safety, first and second helpers | none | 6, 7, 9, then 3 and 4 |
 | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/mistralai/mistral-small-3.1-24b-instruct` | `backend/tagger/tagger.ts:26-29`, **and** a copy in `client/scripts/senseWordJob.ts:314-316` | The sense tagger and the sense-words job | sense (tagger), main (sense-words) | 8 |
 | `@cf/google/gemma-4-26b-a4b-it`, `@cf/zai-org/glm-4.7-flash`, `@cf/openai/gpt-oss-120b` | `client/scripts/judgeSenseSets.ts:24-26` | The judge panel whose answers are frozen in `client/src/test/senseMay.ts` | sense, then test | Nothing, unless re-judging; then note the date in `senseMay.ts:16` |
 | Groq `openai/gpt-oss-120b` | `backend/reviewer/providers/groq.ts:11` | Off. Groq's terms don't allow data about children under 13 | Groq | Don't turn it on |
@@ -59,10 +59,12 @@ account gets 10,000 free a day, reset at midnight UTC.
 5. **Measure the reviewer** (`measure-reviewer.yml`). About 1,300 Neurons on
    main. No bar: compare "agreed with the teacher" with the last run.
 6. **Measure small models** (`measure-small-models.yml`), to pick a local
-   model. Free (runs in the job). No bar: compare agreement, wrong
+   model. Runs in the job: free while the repo is public. No bar: compare agreement, wrong
    approvals, unsafe held.
 7. **Score the decider** (`score-decider.yml`, live, not
-   `answers_from_run`). Free, takes hours. Pass: Checkpoint A
+   `answers_from_run`). Takes hours. Free while the repo is public; on a
+   private repo it costs about $5 a run, on a machine half the size, and the
+   slowest reader may be cut off (then it has no pass). Pass: Checkpoint A
    (`decideScore.ts:222-233`): every reader answered, no wrong approvals, no
    missed worries, at most 1 in 8 sent to the hosted model. Then again with
    `set` on `new-skills`, the only set with Tells that ask for a sound word.
@@ -96,6 +98,11 @@ account gets 10,000 free a day, reset at midnight UTC.
    Changing the words of "Is the child OK?", "Is someone else hurt?" or the
    safety check needs this run too.
 
+Steps 6 and 7 never start by themselves, on a pull request or otherwise. A
+pull request that changes the questions or how the local models are asked
+(the files named at the top of `score-decider.yml`) needs step 7 run on its
+branch before it's merged, even when no model changes.
+
 ## What else a change touches
 
 - **Saved answers.** A saved answer counts only if its model and question
@@ -118,7 +125,7 @@ account gets 10,000 free a day, reset at midnight UTC.
   change. A prompt changed after seeing fresh rows needs a new fresh set.
 - **Names to keep the same in two places:**
   - the tagger's two models, in `tagger.ts` and `senseWordJob.ts`;
-  - the default lists in `measure-small-models.yml:26` and `:50`;
+  - the default lists in `measure-small-models.yml` (its inputs and its matrix);
   - the model in `check-cloudflare-key.sh` and `checkCloudflareKey.test.ts`;
   - display names in `client/src/components/modelName.ts`.
 

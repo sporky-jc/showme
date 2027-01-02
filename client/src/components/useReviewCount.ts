@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import * as api from "../api";
-import type { ReviewCounts } from "../api/types";
+import type { QueueSentence, ReviewCounts } from "../api/types";
 import type { RootState } from "../reducers/types";
 
 // How often a teacher's open tab asks again how many sentences wait for
 // them, while the tab is showing: a worrying sentence gets noticed within a
 // few minutes, without every open tab asking all day long.
 export const REVIEW_COUNT_EVERY_MS = 3 * 60 * 1000;
+
+// The counts, with the queue that was on the page when they were asked for:
+// the Teacher page compares them only with that one (pages/Admin.tsx)
+export type CountsFor = ReviewCounts & { queue: QueueSentence[] };
 
 // A real answer, not something else: until the backend with GET
 // /Admin/count is deployed (and on pull request previews, which use the
@@ -29,7 +33,7 @@ const isCounts = (data: unknown): data is ReviewCounts =>
 // decision or undo there. A failed request is silent: the last count stays,
 // or there's no badge.
 export default function useReviewCount(isAdmin: boolean) {
-  const [counts, setCounts] = useState<ReviewCounts | null>(null);
+  const [counts, setCounts] = useState<CountsFor | null>(null);
   // The Teacher page's queue in the store: a new list after every decision
   const queue = useSelector((state: RootState) => state.approvalsentences);
   const [tick, setTick] = useState(0);
@@ -42,7 +46,7 @@ export default function useReviewCount(isAdmin: boolean) {
     api
       .fetchReviewCounts()
       .then(({ data }) => {
-        if (current && isCounts(data)) setCounts({ checkIn: data.checkIn, waiting: data.waiting });
+        if (current && isCounts(data)) setCounts({ checkIn: data.checkIn, waiting: data.waiting, queue });
       })
       .catch(() => {});
     return () => {

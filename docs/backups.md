@@ -81,7 +81,21 @@ Needed once: the first copy, before the first promote, because production's
 code can't save its own yet. In Cloud Shell, in **production's** project:
 
 ```bash
-git clone --depth 1 -b staging https://github.com/sporky-jc/showme.git && cd showme/backend && npm ci
+gh auth login --hostname github.com --git-protocol https --web
+```
+
+(This signs you in to GitHub, which a private repository needs. If it says
+`gh` isn't found: `sudo apt-get update && sudo apt-get install -y gh`, then
+again.)
+
+```bash
+gh repo clone sporky-jc/showme -- --depth 1 -b staging && cd showme/backend && npm ci
+```
+
+Then sign out again, so Cloud Shell doesn't keep a key to your GitHub:
+
+```bash
+gh auth logout --hostname github.com
 ```
 
 ```bash
@@ -155,8 +169,8 @@ teachers the site is down for now.
    mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/showme-restored?retryWrites=true
    ```
 
-5. Promote the version production already runs: in "commit", type the commit
-   `main` points to. (Left empty, it would put staging's version on
+5. Promote the version production already runs: type `PROMOTE` in the first box, and
+   in "commit", the commit `main` points to. (Left empty, it would put staging's version on
    production.) If it stops because QA Wolf has no pass for that commit, tick
    **skip-qawolf-check**.
 6. Straight away, go through "What comes back" below. Then try the site by

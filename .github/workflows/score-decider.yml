@@ -9,10 +9,16 @@ name: Score the decider
 # can be scored on them without asking the models again.
 #
 # No real student's writing, no keys, no database, nothing paid: the models
-# run inside the jobs (Ollama, in a container), on GitHub's free ARM runner,
-# the same kind of machine as the VM they'd run on. A run takes a few hours.
-# Run it from the Actions tab with "Run workflow". It also runs on a pull
-# request that changes this file or the code that asks the models.
+# run inside the jobs (Ollama, in a container), on GitHub's ARM runner, the
+# same kind of machine as the VM they'd run on. A run takes a few hours.
+#
+# It only starts by hand: from the Actions tab, with "Run workflow". Run it on
+# your branch before merging a change to this file or the code that asks the
+# models (backend/reviewer/prompt.ts, backend/reviewer/providers/local.ts,
+# backend/reviewer/eval/collect.ts, backend/scripts/collect-answers.ts).
+# Free while this repository is public. On a private one each run costs money,
+# on a machine half the size, so it may not finish
+# (docs/model-change-checklist.md, step 7).
 #
 # To score a change to the decider or the scoring alone, give "Run workflow"
 # an earlier run's number in "answers_from_run": no model is asked, and the
@@ -42,22 +48,14 @@ on:
         type: choice
         options: ['', skill, checklist]
         default: ''
-  pull_request:
-    paths:
-      - .github/workflows/score-decider.yml
-      - backend/scripts/collect-answers.ts
-      - backend/reviewer/eval/collect.ts
-      - backend/reviewer/providers/local.ts
-      - backend/reviewer/prompt.ts
 
 permissions:
   contents: read
 
 concurrency:
-  # A new push stops a pull request's older run; runs started by hand never
-  # stop each other
-  group: score-decider-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: true
+  # Runs never stop each other
+  group: score-decider-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   collect:

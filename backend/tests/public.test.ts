@@ -117,9 +117,10 @@ describe("GET /Collections (approved sentences)", () => {
   });
 
   // Stored data that doesn't fit the contract (here a sentence missing its
-  // text, written straight to the database) fails the request: it's logged
-  // as an error, and nothing unchecked is sent.
-  it("fails, sending no sentences, when stored data doesn't fit the contract", async () => {
+  // text, written straight to the database) is left out and logged
+  // as an error (utils/rowsThatFit.ts). Nothing unchecked is sent, and the
+  // other sentences still are. (Before, it failed the whole gallery.)
+  it("leaves out a sentence that doesn't fit the contract, and sends the rest", async () => {
     const ada = await createUser();
     await createSentence(ada, { approved: true, show: "A fine sentence." });
     await Sentence.collection.insertOne({
@@ -134,10 +135,8 @@ describe("GET /Collections (approved sentences)", () => {
 
     const res = await request(app).get("/Collections");
 
-    expect(res.status).toBe(500);
-    expect(Object.keys(res.body)).toEqual(["message"]);
-    expect(JSON.stringify(res.body)).not.toContain("A fine sentence.");
-    expect((await logLineFor("/Collections")).severity).toBe("ERROR");
+    expect(res.status).toBe(200);
+    expect(showsIn(res)).toEqual(["A fine sentence."]);
   });
 
   // A few old sentences have no stored date, and one can still be approved.

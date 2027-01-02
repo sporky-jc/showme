@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { AxiosError } from "axios";
 import * as api from "../api";
+import { movedOn } from "./movedOn";
 import type { QueueSentence, SentenceWithAuthor, ToLookAt } from "../api/types";
 
 // Some accounts have no last name. The teacher sees the whole name, as on
 // the queue's cards.
 const nameOf = ({ author }: SentenceWithAuthor) =>
   author.lastName ? `${author.firstName} ${author.lastName}` : author.firstName;
+
+// How long the buttons stay off after the cards here have moved, as on the
+// queue (pages/Admin.tsx): a press must not mark the next one, unread
+const SETTLE_MS = 800;
 
 // The list's heading, which the glance row's "Have a look" link goes to
 export const HAVE_A_LOOK_ID = "have-a-look";
@@ -25,6 +30,7 @@ function HaveALook({
   onSaid,
   saving,
   onSaving,
+  holding = false,
 }: {
   refresh: number;
   // How many there are now, for the glance row's link
@@ -37,6 +43,8 @@ function HaveALook({
   // waits for it, so two changes can't cross
   saving: string | null;
   onSaving: (id: string | null) => void;
+  // The cards above have just moved, and these with them
+  holding?: boolean;
 }) {
   // null until it first arrives; "failed" if it couldn't be loaded the
   // first time (a later failed ask keeps the list shown)
@@ -52,27 +60,49 @@ function HaveALook({
   const [failed, setFailed] = useState<false | "failed" | "stale" | { line: string }>(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLOListElement>(null);
-  // Where the keyboard goes once the buttons are turned back on. After a
-  // change: the card now at this place (its Seen button), or the heading
-  // with none left. After a change that didn't save: the same button again
-  // (`again`), so pressing it again never presses the other one.
-  const focusTo = useRef<{ place: number; again?: { id: string; action: "seen" | "undo" } } | null>(null);
+  // The list whose cards have been still long enough to press
+  const [settled, setSettled] = useState(looks);
+  const moved = settled !== looks;
+  useEffect(() => {
+    if (!moved) return;
+    const timer = setTimeout(() => setSettled(looks), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [moved, looks]);
+  const off = saving !== null || moved || holding;
+  // Where the keyboard goes after a change: the name on the card now at this
+  // place (never a button there, so a held Enter can't mark it unread), or
+  // the heading with none left. After a change that didn't save: the same
+  // button again (`again`), so pressing it again never presses the other one; or, for a
+  // sentence that changed, its name, since its words may be new.
+  const focusTo = useRef<{ place: number; again?: { id: string; action: "seen" | "undo" | "name" } } | null>(null);
+  const waiting = useRef(false);
   useEffect(() => {
     if (saving !== null || focusTo.current === null) return;
+    // The teacher has moved on while the button was off: leave them there
+    if (waiting.current && movedOn()) focusTo.current = null;
+    waiting.current = false;
+    if (focusTo.current === null) return;
     const { place, again } = focusTo.current;
+    const same = again && list.current?.querySelector<HTMLElement>(`[data-look="${again.id}"] ${again.action === "name" ? "h3" : `button[data-${again.action}]`}`);
+    // Off while the cards settle: the redraw that turns it on comes back here
+    if (same instanceof HTMLButtonElement && same.disabled) {
+      waiting.current = true;
+      return;
+    }
     focusTo.current = null;
-    const same = again && list.current?.querySelector<HTMLButtonElement>(`[data-look="${again.id}"] button[data-${again.action}]`);
     if (same) {
       same.focus();
       return;
     }
-    const buttons = list.current?.querySelectorAll<HTMLButtonElement>("button[data-seen]") ?? [];
-    const button = buttons[Math.min(place, buttons.length - 1)];
-    if (button) button.focus();
+    const names = list.current?.querySelectorAll<HTMLElement>("li[data-look] h3") ?? [];
+    const name = names[Math.min(place, names.length - 1)];
+    if (name) name.focus();
     else heading.current?.focus();
   });
 
   const show = (rows: ToLookAt[]) => {
+    // The first cards shown: nothing has moved
+    if (!arrived.current) setSettled(rows);
     arrived.current = true;
     setLooks(rows);
     if (rows.length > 0) setHad(true);
@@ -123,7 +153,7 @@ function HaveALook({
   };
 
   async function seen(sentence: ToLookAt, place: number) {
-    if (saving !== null) return;
+    if (off) return;
     setPressed({ id: sentence._id, action: "seen" });
     onSaving(sentence._id);
     setFailed(false);
@@ -137,14 +167,14 @@ function HaveALook({
       const stale = (error as AxiosError).response?.status === 409 || (error as AxiosError).response?.status === 404;
       setFailed(stale ? "stale" : "failed");
       if (stale) await reload();
-      focusTo.current = { place, again: { id: sentence._id, action: "seen" } };
+      focusTo.current = { place, again: { id: sentence._id, action: stale ? "name" : "seen" } };
     }
     setPressed(null);
     onSaving(null);
   }
 
   async function undo(sentence: ToLookAt, place: number) {
-    if (saving !== null) return;
+    if (off) return;
     setPressed({ id: sentence._id, action: "undo" });
     onSaving(sentence._id);
     setFailed(false);
@@ -169,7 +199,7 @@ function HaveALook({
       const stale = (response?.status === 409 || response?.status === 404) && !pausedLine;
       setFailed(pausedLine ? { line: `${pausedLine}.` } : stale ? "stale" : "failed");
       if (stale) await reload();
-      focusTo.current = { place, again: { id: sentence._id, action: "undo" } };
+      focusTo.current = { place, again: { id: sentence._id, action: stale ? "name" : "undo" } };
     }
     setPressed(null);
     onSaving(null);
@@ -215,7 +245,7 @@ function HaveALook({
             return (
               <li className="paper-review__card" key={sentence._id} data-look={sentence._id}>
                 <div className="paper-review__who">
-                  <h3>{name}</h3>
+                  <h3 tabIndex={-1}>{name}</h3>
                   <span className="paper-review__waited">{sentence.approved ? "In the gallery" : "Sent back"}</span>
                   <span className="paper-review__by-scribbles" id={decidedId}>
                     Scribbles decided
@@ -259,7 +289,7 @@ function HaveALook({
                     className="paper-btn paper-review__cancel"
                     aria-label={savingSeen ? `Saving: ${name}'s sentence` : `Seen: ${name}'s sentence`}
                     aria-describedby={decidedId}
-                    disabled={saving !== null}
+                    disabled={off}
                     onClick={() => seen(sentence, place)}
                   >
                     {savingSeen ? "Saving…" : "Seen"}
@@ -270,7 +300,7 @@ function HaveALook({
                     className="paper-btn paper-review__cancel"
                     aria-label={savingUndo ? `Saving: ${name}'s sentence` : `${undoLabel}: ${name}'s sentence`}
                     aria-describedby={decidedId}
-                    disabled={saving !== null}
+                    disabled={off}
                     onClick={() => undo(sentence, place)}
                   >
                     {savingUndo ? "Saving…" : undoLabel}

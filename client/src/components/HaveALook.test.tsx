@@ -101,7 +101,18 @@ describe("Have a look", () => {
     expect(screen.queryByRole("heading", { name: "Have a look" })).not.toBeInTheDocument();
   });
 
-  it("Seen takes it off, says so, and puts the keyboard on the next Seen", async () => {
+  it("a sentence that changed puts the keyboard on its name, never back on Seen over new words", async () => {
+    let asked = 0;
+    renderLooks((config) =>
+      config.method === "patch" ? 409 : { status: 200, data: [asked++ === 0 ? row(1) : { ...row(1), show: "New words." }] }
+    );
+    const list = await findList();
+    fireEvent.click(within(list).getByRole("button", { name: /^Seen/ }));
+    await screen.findByText("New words.");
+    await waitFor(() => expect(within(list).getByRole("heading", { level: 3 })).toHaveFocus());
+  });
+
+  it("Seen takes it off, says so, and puts the keyboard on the next name, with its buttons off a moment", async () => {
     const { onSaid, onCount, requests } = renderLooks((config) =>
       config.method === "patch" ? { status: 201, data: [row(2)] } : { status: 200, data: [row(1), row(2)] }
     );
@@ -110,7 +121,12 @@ describe("Have a look", () => {
     await waitFor(() => expect(within(list).queryByText("Sentence 1 sparkled.")).not.toBeInTheDocument());
     expect(onSaid).toHaveBeenLastCalledWith("Seen Maya R's sentence. 1 left to look at.");
     expect(onCount).toHaveBeenLastCalledWith(1);
-    await waitFor(() => expect(within(list).getByRole("button", { name: /^Seen/ })).toHaveFocus());
+    await waitFor(() => expect(within(list).getByRole("heading", { level: 3 })).toHaveFocus());
+    const next = within(list).getByRole("button", { name: /^Seen/ });
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(requests.filter((r) => r.method === "patch")).toHaveLength(1);
+    await waitFor(() => expect(next).toBeEnabled(), { timeout: 3000 });
     const patch = requests.find((r) => r.method === "patch");
     expect(patch?.url).toBe("/Admin/seen");
     expect(JSON.parse(patch?.data)).toEqual({ sentence: { _id: row(1)._id, createdAt: row(1).createdAt } });

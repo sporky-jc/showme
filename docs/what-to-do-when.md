@@ -12,9 +12,11 @@ Before real kids, also read `tasks/claude-before-real-kids-plan.md`.
    below). The first time, do "Before the first promote"
    there.
 3. GitHub → **Actions** → **Promote to production** → **Run workflow**, with
-   **staging** picked under "Use workflow from". Leave "commit" empty.
-4. It checks that QA Wolf passed that exact version on staging, then asks
-   for your approval. Approve it.
+   **staging** picked under "Use workflow from". Type `PROMOTE` in the first
+   box. Leave "commit" empty.
+4. It checks that QA Wolf passed that exact version on staging. If it then
+   asks for your approval, approve it. (GitHub only asks while the repo is
+   public.) If it fails, start a new run: a re-run never promotes.
 5. When it's done, try production by hand: sign in, write a sentence,
    approve it as a teacher, see it in the Gallery.
 6. Open `/api/health` on the production site: it should say
@@ -28,13 +30,13 @@ More: the comments at the top of `.github/workflows/promote-production.yml`.
 ## …production is broken after a promote (roll back)
 
 1. GitHub → **Actions** → **Promote to production** → **Run workflow**, from
-   **staging**.
+   **staging**. Type `PROMOTE` in the first box.
 2. In "commit", enter the commit production ran before. It's the commit
    `main` pointed to before the promote; the last good run's summary names
    it too.
 3. If QA Wolf never tested that commit, tick **skip-qawolf-check**
    (emergency only).
-4. Approve it, then try production by hand as above, and update
+4. Approve it if it asks, then try production by hand as above, and update
    production's worker the same way.
 
 The database is not rolled back. If the promote damaged data, restore the
@@ -51,8 +53,7 @@ Fastest first:
 2. **The owner, if he is deciding:** Teacher page → Owner settings →
    **Stop Scribbles deciding**. Only the owner can turn deciding back on.
 3. **All the way off:** set the GitHub variable `PRODUCTION_REVIEWER_MODE`
-   to `off`, then promote again (the same version is fine). This takes a
-   promote and your approval.
+   to `off`, then promote again (the same version is fine), as above.
 
 Nothing a kid wrote is lost: their sentences wait for a teacher.
 

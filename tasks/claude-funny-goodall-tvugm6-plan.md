@@ -1,0 +1,117 @@
+# Plan: the Teacher page never publishes, hides or misstates a sentence
+
+From the whole-app review of Jan 1, 2027. Four small pull requests, in this
+order, each from the latest staging.
+
+## Size
+
+PRs 1 to 3: Normal (behavior on the Teacher page, client only). PR 4: Big
+(`backend/controllers`, student data). None touches what Scribbles thinks of
+a sentence, and none makes him less strict about a worry: PR 1 only adds a
+step before one is published.
+
+No mockup: PR 1 asks with the same box "Pause Family" already uses, PR 2 uses
+the page's own message and button styles, PR 3 is one line of words.
+
+## Goal
+
+1. **A press decides only the sentence the teacher was looking at.** Today two
+   clicks 0.3 s apart on "Approve" publish two children's sentences (run on a
+   local copy), and holding Enter approves one after another. And approving a
+   "Check in" card asks first.
+2. **An open page says when there's more.** Today it can say "All caught up!"
+   while a new sentence waits, and pressing "Teacher" changes nothing.
+3. **The page never says Scribbles read a sentence he didn't.** Today "Scribbles
+   read them first. You decide." shows even where he's off.
+4. **One broken record never hides the rest.** Today one sentence with no
+   author, or a note with an unknown tip, makes the whole queue, Recent
+   decisions or the Gallery answer 500.
+
+How we'll know after merge: staging's commit is the merge, its automatic QA
+Wolf run is green, and the review's own scripts, run on the built app, show
+each finding gone.
+
+## What changes
+
+(As changed after Audit A.)
+
+- **PR 1** `Admin.tsx`, `HaveALook.tsx`
+  - After a saved decision or pause, the keyboard goes to the next card's
+    name (`h2`, `tabIndex={-1}`), not its "Approve". The same when the
+    sentence changed or is gone. After a plain failed save it still goes back
+    to the pressed button. "Have a look" does the same after "Seen".
+  - For 0.8 s after the cards may have moved (a decision, a pause, an unpause,
+    an undo, a "Seen", a stale answer, the notes' source switched), the
+    buttons stay `disabled`, as they are while saving.
+  - "Approve" on a card in "Needs you now" asks in the card first. The
+    keyboard lands on "Not now", Escape closes it, and "Yes, approve it" is
+    off for the same 0.8 s. A stale answer closes it; a plain failure keeps it
+    open with the keyboard on "Yes, approve it". One question or tip list at a
+    time.
+  - A removed kid's sentence gets other words: either choice deletes it.
+- **PR 2** `useReviewCount.ts`, `NavbarComp.tsx`, `Admin.tsx`
+  - The hook also says which queue its counts were asked for; `NavbarComp`
+    hands them to `<Admin counts>`.
+  - When the counts for the queue now shown are higher than it, the page says
+    "1 more sentence is waiting." (or "to check in on") with "Show the
+    latest". The 0.8 s hold starts when it comes or goes, since it moves the
+    cards. "All caught up!" doesn't show while there's more. If it's still
+    higher straight after a refresh: "1 sentence can't be shown here. Tell the
+    site's owner." with no button.
+  - One `refresh()` for that button, for pressing "Teacher" on the page (a
+    new `location.key`) and for the notes' source: it waits for a save to
+    finish, turns the buttons off meanwhile, then holds. If it fails, the
+    cards stay and a message says so.
+  - Known limit: one decided elsewhere and one new at once shows no notice.
+- **PR 3** `AtAGlance.tsx`, `Admin.tsx`: says only what the cards show.
+  "Scribbles left notes on these. You decide.", "... on some of these. ...",
+  or "Scribbles left no notes on these. You decide."
+- **PR 4** `backend/controllers/routes.ts` and a helper
+  - Queue, Recent decisions and "Have a look": a row that doesn't fit the
+    contract is mended, not left out. No readable author becomes "No name", a
+    missing Tell becomes "", an optional field that doesn't fit is dropped. A
+    note that doesn't fit is dropped too, unless it says "worrying": then it
+    becomes a fresh note (unsure, no tip, only the reasons that fit). Only a
+    row that still doesn't fit is left out.
+  - The Gallery: a row that doesn't fit is left out.
+  - Each is logged as an error with the sentence's id and field names only.
+  - `npm run check:contract` still sees the raw data and still reports it.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| A decision is sent for the card that was pressed, with its id, date and tip | existing tests | |
+| "Approve" on a card that isn't a Check in is one press | test | |
+| Button names QA Wolf uses: "Approve: …", "Try again: …", "Send back: …", "Needs your eyes", "All caught up!" | existing tests; grep | |
+| A failed save keeps the card and the keyboard on its button | existing test | |
+| A worry comes first, is counted, and keeps its Check in note | tests; PR 4: a broken note that says worrying | |
+| The badge's numbers and timing | its tests in `NavbarComp.test.tsx` | |
+| Rows that fit are sent exactly as today; no new field reaches anyone | existing "exactly the contract's fields" tests | |
+| No surname or email in the Gallery or logs | tests | |
+| Dark ink on coral, 44px, reduced motion, plain words | `wording.test.ts`, `contrast.test.ts`, a look | |
+
+## Tools
+
+Defaults. PR 4: `claude-security` "scan changes" at low (CLAUDE.md's paths).
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| A1 | the plan | 7 / 4 / 2 | All 7 taken: a fresh note for a broken worry; mend, don't leave out (and a last-resort message, so no endless notice); the hold whenever cards move; one `refresh()` that waits for a save; other words for a removed kid's sentence; "Have a look" too. Nits taken: where the keyboard goes after a failed Yes, tests to change listed (`Admin.test.tsx` 227, 872, 893), "more" not "new", PR 3 speaks of notes, not reading. Older, taken in PR 2: the source switch's refetch. |
+| C1 | PR 1's code | 3 / 3 / 1 | All 6 fixed, each with a test but the reopened question: the source switch holds too; a changed "Have a look" card, and a failed save that brings new words, put the keyboard on the name; a question closes with its card or its group; the keyboard isn't taken back once the teacher has moved it. Older, left as is: Recent decisions and Paused families get no hold (a second press there publishes nothing, and can be taken back). |
+| C2 | PR 1's fixes | 0 / 1 / 0 | Nit taken in PR 2. Merged as #692. QA Wolf: 16 of 17 passed; the last expected the keyboard on the next Approve, was changed with the owner's OK to expect the next card's name, and then passed. |
+| C3 | PR 2's code | 6 / 5 / 0 | All 6 fixed: a linked `node_modules` left out of the commit; a count from before a refresh is forgotten; an older answer never reaches the page; a failed save still says so; a failed refresh offers its button again; a hold that starts by itself gives the keyboard back. Nits taken: the test's mock, one line for both counts, only the words are read out. Left: the recount after each decision with a broken record (PR 4 makes that rare), and "All caught up!" for the moment before the recount. |
+| C4 | PR 2's fixes | 1 / 5 / 0 | The important one fixed, with a test and a look in Chromium: the keyboard goes back to a tip too, not only to a button. Nits all taken: the source switch loads a page that never loaded; "Here's the latest. 0 waiting."; a second failure is read out; a slow answer doesn't take the keyboard; a count that fell after a refresh is remembered. |
+| C5 | PR 3's code | 1 / 2 / 0 | Fixed, with a test: a card still being read has no note, even when the word check caught a worry. Nit taken: "a note on this one" for one card. Left: the line counts every waiting card, whichever group is chosen. (PR 2 merged as #694; QA Wolf passed 44 of 44.) |
+| C6 | PR 4's code, round 1 | 4 / 5 / 2 | The 4 important fixed, with tests. (PR 3 merged as #696; QA Wolf passed 17 of 17.) |
+| C7 | PR 4's code, round 2 | 1 / 2 / 0 | Fixed, with tests: a child's edit could drop a worry if one of Scribbles' saved answers was broken. Now a broken answer counts as a worry. Not covered on purpose: an `author` that isn't an id (nothing in the app can write one). Security scan (changes, low): 0 findings. |
+
+## The owner's OKs
+
+- Plan: "Fix Teacher page first" (Jan 1, 2027, in the chat), with the
+  standing permissions in `CLAUDE.md`.
+- Mockup: none needed.
+- Left for the owner: what a teacher does after a worry (an "I've checked in"
+  choice, the family's contact, a guide).

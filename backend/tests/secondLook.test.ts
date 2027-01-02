@@ -521,6 +521,18 @@ describe("the feature is off", () => {
     for (const { _id } of [sentence, fresh]) expect((await lineOf(_id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
   });
 
+  it("a broken record doesn't stop the others from going back to a teacher", async () => {
+    const broken = (await write(RAZOR)).sentence;
+    const { sentence } = await write(RAZOR);
+    await readAll();
+    await keepLine();
+    for (const { _id } of [broken, sentence]) expect((await lineOf(_id)).decided).toMatchObject({ teacher: "look" });
+    await Sentence.collection.updateOne({ _id: broken._id }, { $set: { show: 7 } });
+    vi.stubEnv("FEATURES", "");
+    expect(await settleLooksAgain()).toEqual({ again: 1, left: 1 });
+    expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
+  });
+
   it("no mark counts under the stand-in author", async () => {
     const { sentence } = await write(RAZOR, { GID: REMOVED_KID_ID });
     await keepLine();

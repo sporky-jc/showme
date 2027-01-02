@@ -402,8 +402,10 @@ export const settleLooksAgain = async (now = new Date()) => {
   let left = 0;
   for (const line of looks) {
     const sentence = sentences.get(String(line.sentence));
-    if (!sentence || hashShow(sentence.show) !== line.showHash || !teacherOnly(await rulesNow(sentence))) continue;
+    if (!sentence) continue;
     try {
+      // (A broken record throws here, and never stops the others)
+      if (hashShow(sentence.show) !== line.showHash || !teacherOnly(await rulesNow(sentence))) continue;
       await ReviewLine.updateOne({ _id: line._id, state: "decided" }, { $set: { decided: { step: "teacher", because: "worrying-words", mode: reviewerMode() }, decidedAt: now } });
       again++;
     } catch {
