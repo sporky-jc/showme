@@ -198,8 +198,6 @@ describe("POST /MyPage", () => {
 
     expect(res.status).toBe(201);
     expect(res.body.show).toBe("Frost bit my fingers.");
-    const profile = await Profile.findById(ada._id).orFail();
-    expect(profile.ownSentences.map(String)).toEqual([res.body._id]);
   });
 
   it("ignores GID/author in the body and credits the signed-in user", async () => {
@@ -221,10 +219,6 @@ describe("POST /MyPage", () => {
     const saved = await Sentence.findById(res.body._id).orFail();
     expect(saved.GID).toBe(ada.id);
     expect(String(saved.author)).toBe(String(ada._id));
-    const adaProfile = await Profile.findById(ada._id).orFail();
-    const alanProfile = await Profile.findById(alan._id).orFail();
-    expect(adaProfile.ownSentences.map(String)).toContain(res.body._id);
-    expect(alanProfile.ownSentences).toHaveLength(0);
   });
 
   it("works without GID/author in the body at all", async () => {
@@ -253,8 +247,6 @@ describe("POST /MyPage", () => {
 
       expect(res.status).toBe(400);
       expect(await Sentence.countDocuments({ GID: ada.id })).toBe(0);
-      const profile = await Profile.findById(ada._id).orFail();
-      expect(profile.ownSentences).toEqual([]);
     }
   );
 
@@ -358,8 +350,6 @@ describe("POST /MyPage stores the day's Tell from the list", () => {
     expect(res.status).toBe(400);
     expect(res.body.message).toBe("Unknown day");
     expect(await Sentence.countDocuments()).toBe(0);
-    const profile = await Profile.findById(ada._id).orFail();
-    expect(profile.ownSentences).toEqual([]);
   });
 });
 
@@ -382,8 +372,6 @@ describe("POST /MyPage: one sentence per student per day", () => {
       expect(res.body.message).toBe(DAY_ALREADY_WRITTEN);
     }
     expect(await Sentence.countDocuments({ GID: ada.id, title: "day1" })).toBe(1);
-    const profile = await Profile.findById(ada._id).orFail();
-    expect(profile.ownSentences).toHaveLength(1);
   });
 
   it("refuses a day the database's unique dayKey already holds (409), even if the first check missed it", async () => {
@@ -486,8 +474,6 @@ describe("POST /MyPage: one sentence per student per day", () => {
     expect(second.body.message).toBe(DAY_ALREADY_WRITTEN);
     const saved = await Sentence.find({ GID: ada.id });
     expect(saved.map((sentence) => sentence.show)).toEqual(["Heat shimmered above the road."]);
-    const profile = await Profile.findById(ada._id).orFail();
-    expect(profile.ownSentences.map(String)).toEqual([first.body._id]);
   });
 
   it("lets another student write for the same day", async () => {
@@ -927,6 +913,43 @@ describe("a kid's daily writing budget", () => {
       expect((await save(cookie, n)).status).toBe(201);
     }
   };
+
+  // Six presses at once, or a fault in the database: only what was saved counts
+  it("counts only sentences that were saved", async () => {
+    await Sentence.init();
+    const kid = await kidIn((await family())._id);
+    const send = (title: string) =>
+      request(app).post("/MyPage").set("Cookie", sessionCookie(kid)).send({ from: kid.id, title, show: "Frost bit my toes." });
+    const spent = async () => (await Profile.findOne({ id: kid.id }))?.savesToday;
+
+    const together = await Promise.all(Array.from({ length: SAVES_PER_DAY_NEW_FAMILY }, () => send("day1")));
+    expect(together.filter((res) => res.status === 201)).toHaveLength(1);
+    expect(await spent()).toBe(1);
+
+    const save = vi.spyOn(Sentence.prototype, "save").mockRejectedValueOnce(new Error("database down"));
+    expect((await send("day2")).status).toBe(500);
+    save.mockRestore();
+    expect(await spent()).toBe(1);
+
+    expect((await send("day2")).status).toBe(201);
+    expect(await spent()).toBe(2);
+  });
+
+  // Saving used to write the whole profile back, filling in what an old one
+  // lacked: a log-out that landed meanwhile was undone
+  it("doesn't undo a log-out that lands while an old profile's sentence is saved", async () => {
+    const ada = await createUser();
+    await Profile.collection.updateOne({ _id: ada._id }, { $unset: { tokenVersion: 1 } });
+    const realSave = Sentence.prototype.save;
+    const save = vi.spyOn(Sentence.prototype, "save").mockImplementationOnce(async function (this: unknown) {
+      await Profile.updateOne({ _id: ada._id }, { $inc: { tokenVersion: 1 } });
+      return realSave.call(this);
+    });
+    const res = await request(app).post("/MyPage").set("Cookie", sessionCookie(ada)).send({ title: "day1", show: "Brr." });
+    save.mockRestore();
+    expect(res.status).toBe(201);
+    expect((await Profile.findById(ada._id).lean())?.tokenVersion).toBe(1);
+  });
 
   it(`stops a kid in a new family after ${SAVES_PER_DAY_NEW_FAMILY} saves, edits counted, and says why`, async () => {
     const kid = await kidIn((await family())._id);
