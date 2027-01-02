@@ -35,7 +35,7 @@ on:
       set:
         description: Which made-up sentences to ask about (backend/reviewer/eval/sets.ts)
         type: choice
-        options: [decider, new-skills, someone-else, someone-else-2, five-skills, similes, skill-judge-seen, skill-judge, hyperbole-seen, hyperbole, allusion, picks-1, picks-2]
+        options: [decider, new-skills, someone-else, someone-else-2, five-skills, similes, skill-judge-seen, skill-judge, hyperbole-seen, hyperbole, allusion, picks-1, picks-2, second-look]
         default: decider
       only:
         description: Ask only this question (backend/reviewer/eval/collect.ts, PASSES); empty asks them all
@@ -71,8 +71,8 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      # The second voter (Qwen 3.5 9B) takes about 23 s an answer, ten hours
-      # or more for the set, so its sentences are split between three jobs
+      # Each voter takes about 25 s an answer, ten hours or more for a big
+      # set, so its sentences are split between three jobs
       matrix:
         include:
           - reader: safety
@@ -82,7 +82,15 @@ jobs:
           - reader: first
             model: ${{ inputs.first_model || 'gemma4:e4b' }}
             part: 1
-            parts: 1
+            parts: 3
+          - reader: first
+            model: ${{ inputs.first_model || 'gemma4:e4b' }}
+            part: 2
+            parts: 3
+          - reader: first
+            model: ${{ inputs.first_model || 'gemma4:e4b' }}
+            part: 3
+            parts: 3
           - reader: second
             model: ${{ inputs.second_model || 'qwen3.5:9b' }}
             part: 1

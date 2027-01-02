@@ -86,8 +86,9 @@ export const soundWordAsked = ({ tell, show }: ReviewInput) => SOUND_TELLS.has(t
 
 // The sentences a model reads: all but the ones the decider sends straight
 // to a teacher from the rule checks alone (an explicit worrying phrase, or
-// far too long), which go to no AI
-export const readByModels = (rules: RuleOutcome) => decide({ rules, writingTip: null }).step === "ask-local";
+// far too long), which go to no AI. (One marked for a second look is read:
+// lookWaitedMs, just written)
+export const readByModels = (rules: RuleOutcome) => decide({ rules, writingTip: null, lookWaitedMs: 0 }).step === "ask-local";
 
 // Ask once, within the time limit. A failure is a value, never a throw:
 // "timeout", "invalid" (it answered, but not in the fixed form: the

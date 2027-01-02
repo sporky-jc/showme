@@ -15,6 +15,7 @@
 // between jobs; the score script joins the files back up. SET is which
 // made-up set (reviewer/eval/sets.ts), the decider's own when left out. ONLY
 // is one question to ask (reviewer/eval/collect.ts, PASSES), all when left out.
+// The "second-look" set is only ever asked the questions that may clear it.
 import { appendFileSync, renameSync, writeFileSync } from "node:fs";
 import { questionVersion } from "../reviewer/asks.js";
 import { READERS, type Reader } from "../reviewer/decide.js";
@@ -84,7 +85,8 @@ const save = (answers: unknown[]) => {
 };
 
 let lastShown = 0;
-const collected = await collectAnswers(chosen.rows, only ? { [only]: asker[only as Pass] } : asker, {
+const lookOnly = chosen.name === "second-look" ? { safety: asker.safety, welfare: asker.welfare, someoneHurt: asker.someoneHurt } : asker;
+const collected = await collectAnswers(chosen.rows, only ? { [only]: asker[only as Pass] } : lookOnly, {
   part: { index, of },
   // Saved after each answer, so a job that runs out of time still keeps
   // every answer it finished

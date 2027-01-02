@@ -27,6 +27,7 @@ import {
 } from "../reviewer/eval/decideScore.js";
 import { formatAllSkillsReport } from "../reviewer/eval/allSkillsReport.js";
 import { formatFiveSkillsReport, formatSimilesReport } from "../reviewer/eval/fiveSkillsReport.js";
+import { lookReport } from "../reviewer/eval/lookReport.js";
 import { formatNewSkillsReport } from "../reviewer/eval/newSkillsReport.js";
 import { formatPicksReport } from "../reviewer/eval/picksReport.js";
 import { formatSkillJudgeReport } from "../reviewer/eval/skillJudgeReport.js";
@@ -88,6 +89,15 @@ for (const reader of READERS) {
     }
   }
   files.push({ ...parts[0].file, answers: parts.flatMap(({ file }) => file.answers) });
+}
+
+// The second look has a report of its own, and ends red when it fails
+if (chosen.name === "second-look") {
+  const { ok, text } = lookReport(rows, files);
+  const report = [...leftOut, text].join("\n\n");
+  console.log(report);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
+  process.exit(ok && !leftOut.length ? 0 : 1);
 }
 
 const scored = scoreDecider(rows, files);
