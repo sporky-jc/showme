@@ -1,5 +1,5 @@
-import React, { useEffect, useId, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useSelector, useDispatch, useStore } from "react-redux";
 import Scribbles from "../scribbles";
 import ScribblesNote from "../components/ScribblesNote";
@@ -14,6 +14,8 @@ import AtAGlance, { type QueueFilter } from "../components/AtAGlance";
 import HaveALook, { HAVE_A_LOOK_ID } from "../components/HaveALook";
 import { groupOf, groupPlace, type GroupId } from "../components/queueGroups";
 import OwnerSettings from "../components/OwnerSettings";
+import MoreToRead from "../components/MoreToRead";
+import type { CountsFor } from "../components/useReviewCount";
 import { movedOn } from "../components/movedOn";
 import * as api from "../api";
 import {
@@ -77,7 +79,9 @@ const TIPS_SHOWN = 3;
 // first (the AI reviewer, backend/reviewer/), his note says what he
 // suggests; the teacher still decides. A sentence that may mean a student
 // needs help comes first, then the longest wait.
-function Admin() {
+// `known`: how many sentences the server says wait, for the same teacher (the
+// Teacher link's badge asks). Nothing to compare with until it has answered.
+function Admin({ known = null }: { known?: CountsFor | null }) {
   // grab global state from redux store
   const user = useSelector((state: RootState) => state.user);
   // Whether the server has said who is logged in since the page opened. Until
@@ -100,11 +104,31 @@ function Admin() {
   // and a decision the server didn't take.
   const [loaded, setLoaded] = useState<"loading" | "ready" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
-  const [saving, setSaving] = useState<string | null>(null);
+  const [deciding, setSaving] = useState<string | null>(null);
+  // The latest queue is wanted: by "Show the latest" (with the counts that
+  // said there's more), by pressing "Teacher" while on the page, or by
+  // switching where the notes come from ("source", which keeps the keyboard
+  // on that switch). Nothing can be pressed until it has come.
+  const [wanted, setWanted] = useState<{ by: "button" | "link" | "source"; counted: CountsFor | null } | null>(null);
+  const saving = deciding ?? (wanted && "the latest");
+  const { key } = useLocation();
+  const [visit, setVisit] = useState(key);
+  const getLatest = (by: "link" | "source") => {
+    if (loaded === "ready") setWanted({ by, counted: null });
+    // It never arrived: the same as its "Try again"
+    if (loaded === "failed") {
+      setLoaded("loading");
+      setAttempt((n) => n + 1);
+    }
+  };
+  if (visit !== key) {
+    setVisit(key);
+    getLatest("link");
+  }
   const [said, setSaid] = useState("");
   // Why the last decision didn't count, if it didn't: it couldn't be saved,
   // or the sentence had changed or was already reviewed ("stale")
-  const [failed, setFailed] = useState<false | "failed" | "stale">(false);
+  const [failed, setFailed] = useState<false | "failed" | "stale" | "latest">(false);
   // "Now", for how long each sentence has waited: read once, when the page
   // opens, so the cards don't change while they're being read
   const [now] = useState(() => Date.now());
@@ -123,21 +147,48 @@ function Admin() {
   // still being read are unfolded
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [showReading, setShowReading] = useState(false);
-  // The queue whose cards have been still long enough to press. Any other
-  // list in the store is a new one: its cards may just have moved.
-  const [settled, setSettled] = useState(sentencesAwaitingApproval);
-  const holding = settled !== sentencesAwaitingApproval;
+  // What the server counts (the badge's numbers, NavbarComp.tsx), against
+  // what this page shows. Only counts asked for with this very queue on the
+  // page: older ones are about the cards before a decision.
+  const counted = loaded === "ready" && known?.queue === sentencesAwaitingApproval ? known : null;
+  const missing = {
+    waiting: Math.max(0, (counted?.waiting ?? 0) - sentencesAwaitingApproval.length),
+    checkIn: Math.max(
+      0,
+      (counted?.checkIn ?? 0) - sentencesAwaitingApproval.filter((each) => groupOf(each.suggestion) === "needs-you").length
+    ),
+  };
+  const more = missing.waiting > 0 || missing.checkIn > 0;
+  // The counts when the latest was last asked for, and the queue it brought:
+  // no more than that and still missing some, they can't be shown
+  const [latest, setLatest] = useState<CountsFor | null>(null);
+  const stuck =
+    more && latest !== null && counted !== null && latest.queue === counted.queue && counted.waiting <= latest.waiting && counted.checkIn <= latest.checkIn;
+  // The count fell after it: what comes later is new, and can be shown
+  if (latest !== null && counted !== null && latest.queue === counted.queue) {
+    if (!more) setLatest(null);
+    else if (counted.waiting < latest.waiting || counted.checkIn < latest.checkIn)
+      setLatest({ ...latest, waiting: Math.min(counted.waiting, latest.waiting), checkIn: Math.min(counted.checkIn, latest.checkIn) });
+  }
+  // The page as it was when its cards had been still long enough to press.
+  // A new list, or a message above the cards that came or went, moves them.
+  const above = `${failed} ${more} ${stuck}`;
+  const [settled, setSettled] = useState({ queue: sentencesAwaitingApproval, above });
+  const holding = settled.queue !== sentencesAwaitingApproval || settled.above !== above;
   useEffect(() => {
     if (!holding) return;
-    const timer = setTimeout(() => setSettled(sentencesAwaitingApproval), SETTLE_MS);
+    const timer = setTimeout(() => setSettled({ queue: sentencesAwaitingApproval, above }), SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [holding, sentencesAwaitingApproval]);
+  }, [holding, sentencesAwaitingApproval, above]);
   const busy = saving !== null || holding;
   // The families paused now, for the teacher who may pause (nobody else is
   // sent any), and the card whose question is open: "Pause Family …?", or
   // "Put this in the gallery?" for a "Check in"
   const [paused, setPaused] = useState<PausedFamily[]>([]);
-  const [asking, setAsking] = useState<{ id: string; about: "pause" | "approve" } | null>(null);
+  const [asking, setAsking] = useState<{ id: string; createdAt: string; about: "pause" | "approve" } | null>(null);
+  // (About the words it was opened on: a new date is new words to read)
+  const asks = (sentence: QueueSentence, about: "pause" | "approve") =>
+    asking?.id === sentence._id && asking.createdAt === sentence.createdAt && asking.about === about;
   // How many are in "Have a look" (HaveALook.tsx), for the glance row
   const [looks, setLooks] = useState(0);
 
@@ -145,16 +196,13 @@ function Admin() {
   // the user is an admin. Only when that changes (or on Try again), not on
   // every update of the user or the login check: a second request answered
   // after an approval would bring back the queue from before it.
-  const shown = useRef(false);
   useEffect(() => {
     if (!isAdmin) return;
     let current = true;
     dispatch(fetchApprovalSentences()).then((arrived) => {
       if (!current) return;
-      // The first cards shown: nothing has moved. Cards that were already on
-      // the page (the notes' source was switched) may have: they settle first.
-      if (!shown.current) setSettled(store.getState().approvalsentences);
-      shown.current = arrived;
+      // The first cards shown: nothing has moved
+      setSettled({ queue: store.getState().approvalsentences, above: "false false false" });
       setLoaded(arrived ? "ready" : "failed");
     });
     return () => {
@@ -248,6 +296,20 @@ function Admin() {
     else heading.current?.focus();
   });
 
+  // A hold that the teacher didn't start (the count came in) turns off the
+  // button (or tip) the keyboard is on, which drops it: it goes back after
+  const dropped = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (busy) {
+      if ((at instanceof HTMLButtonElement || at instanceof HTMLInputElement) && at.disabled) dropped.current = at;
+      return;
+    }
+    const back = dropped.current;
+    dropped.current = null;
+    if (back?.isConnected && focusNext.current === null && !movedOn()) back.focus();
+  }, [busy]);
+
   // `sentence` is the one on the card that was pressed, passed in directly:
   // looking it up by position could pick another one if the queue changed
   // between drawing the card and the press. `place` is where its card was.
@@ -255,7 +317,7 @@ function Admin() {
     if (busy) return;
     setSaving(sentence._id);
     setFailed(false);
-    const asked = asking?.id === sentence._id && asking.about === "approve";
+    const asked = asks(sentence, "approve");
     const outcome = await dispatch(updatePendingApprovalSentences(status, sentence, tip));
     if (outcome !== "saved") {
       // Ask for the queue again: the sentence may be gone (someone else
@@ -292,6 +354,48 @@ function Admin() {
         (left === 0 ? " All caught up!" : ` ${left} waiting.`)
     );
   }
+
+  // The latest queue, when it's wanted (above). Asked for once a save has
+  // finished, so an old answer never lands after a decision.
+  useEffect(() => {
+    if (!wanted || deciding !== null || !isAdmin) return;
+    let current = true;
+    const from = document.activeElement;
+    // (Not fetchApprovalSentences: an answer that a newer ask has replaced
+    // must not reach the store either)
+    const ask = async () => {
+      let queue: QueueSentence[] | null = null;
+      try {
+        ({ data: queue } = await api.fetchApprovalSentences());
+      } catch (error) {
+        console.error((error as Error).message);
+      }
+      if (!current) return;
+      setWanted(null);
+      if (queue === null) {
+        setFailed("latest");
+        // Its button was off, which drops the keyboard
+        if (wanted.by === "button") heading.current?.focus();
+        return;
+      }
+      dispatch({ type: "FETCH_APPROVAL", payload: queue });
+      // (why a decision didn't save stays on the page)
+      setFailed((why) => (why === "latest" ? false : why));
+      setLatest(wanted.counted && { ...wanted.counted, queue });
+      setChoosing(null);
+      setAsking(null);
+      // Recent decisions and "Have a look" too
+      setDecided((n) => n + 1);
+      if (wanted.by === "source") return;
+      setSaid(`Here's the latest. ${queue.length} waiting.`);
+      // (unless the teacher has gone somewhere else meanwhile)
+      if (document.activeElement === from || !movedOn()) heading.current?.focus();
+    };
+    void ask();
+    return () => {
+      current = false;
+    };
+  }, [wanted, deciding, isAdmin, dispatch]);
 
   // The queue and the paused list as the server has them after a pause or
   // an unpause
@@ -375,7 +479,7 @@ function Admin() {
     <div className="paper-review">
       <div className="paper-review__top">
         {/* With nothing waiting he moves down to the "All caught up!" card */}
-        {!(loaded === "ready" && count === 0) && <Scribbles prop="check" size={70} decorative />}
+        {!(loaded === "ready" && count === 0 && !more) && <Scribbles prop="check" size={70} decorative />}
         <h1 ref={heading} tabIndex={-1}>
           Needs your eyes
         </h1>
@@ -385,7 +489,7 @@ function Admin() {
       </div>
       {/* Whether Scribbles is reading new sentences, and the button that
           pauses him (hidden if the server can't say) */}
-      <ReviewerSwitch onSaid={setSaid} onSourceChanged={() => setAttempt((n) => n + 1)} />
+      <ReviewerSwitch onSaid={setSaid} onSourceChanged={() => getLatest("source")} />
       <p className="visually-hidden" role="status">
         {said}
       </p>
@@ -421,13 +525,30 @@ function Admin() {
         </a>
       )}
 
+      {loaded === "ready" && (
+        <MoreToRead
+          {...missing}
+          stuck={stuck}
+          again={failed === "latest" || wanted?.by === "button"}
+          loading={saving === "the latest"}
+          disabled={busy}
+          onShow={() => {
+            // (so a second failure is read out again)
+            if (failed === "latest") setFailed(false);
+            setWanted({ by: "button", counted });
+          }}
+        />
+      )}
+
       {/* Above the queue, and above "All caught up!" too: the sentence that
           didn't count may have been the last one */}
       {failed && loaded !== "failed" && (
         <p className="paper-review__failed" role="alert">
           {failed === "stale"
             ? "This sentence changed or someone already reviewed it. Here's the latest."
-            : "That didn't save. If the sentence is still here, press the button again."}
+            : failed === "latest"
+              ? "We couldn't get the latest. Check your internet connection, then try again."
+              : "That didn't save. If the sentence is still here, press the button again."}
         </p>
       )}
 
@@ -448,7 +569,7 @@ function Admin() {
             Try again
           </button>
         </div>
-      ) : count === 0 ? (
+      ) : count === 0 && more ? null : count === 0 ? (
         <div className="paper-review__done">
           <Scribbles mood="happy" prop="check" size={130} decorative />
           <p className="paper-review__caught-up">All caught up!</p>
@@ -513,7 +634,7 @@ function Admin() {
                       }}
                       onSend={() => decide(sentence, "redo", place, choosing.tip)}
                     />
-                  ) : asking?.id === sentence._id && asking.about === "pause" && sentence.mayPause && sentence.familyTag ? (
+                  ) : asks(sentence, "pause") && sentence.mayPause && sentence.familyTag ? (
                     <PauseAsk
                       tag={sentence.familyTag}
                       kids={sentence.familyKids ?? []}
@@ -533,7 +654,7 @@ function Admin() {
                         setAsking(null);
                       }}
                     />
-                  ) : asking?.id === sentence._id && asking.about === "approve" && groupFor(sentence) === "needs-you" ? (
+                  ) : asks(sentence, "approve") && groupFor(sentence) === "needs-you" ? (
                     <ApproveAsk
                       name={name}
                       removed={sentence.author.firstName === REMOVED_KID && !sentence.author.lastName}
@@ -556,7 +677,7 @@ function Admin() {
                         disabled={busy}
                         onClick={() => {
                           setChoosing(null);
-                          setAsking({ id: sentence._id, about: "pause" });
+                          setAsking({ id: sentence._id, createdAt: sentence.createdAt, about: "pause" });
                         }}
                       >
                         Pause {sentence.familyTag}
@@ -577,7 +698,7 @@ function Admin() {
                         // One that may mean a kid needs help is asked about first
                         if (groupFor(sentence) !== "needs-you") return decide(sentence, "approve", place);
                         setChoosing(null);
-                        setAsking({ id: sentence._id, about: "approve" });
+                        setAsking({ id: sentence._id, createdAt: sentence.createdAt, about: "approve" });
                       }}
                     >
                       {saving === sentence._id ? "Saving…" : "Approve"}

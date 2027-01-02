@@ -753,7 +753,7 @@ function NavbarComp() {
                 <OpenLoginContext.Provider value={handleShowLoginModal}>
                 <LoginIsOpenContext.Provider value={showLoginModal}>
                   <Routes>
-                    <Route path="/admin" element={<Admin />} />
+                    <Route path="/admin" element={<Admin known={counts} />} />
                     <Route path="/Gallery" element={<Collection />} />
                     <Route path="/about" element={<About />} />
                     <Route
