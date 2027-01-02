@@ -229,7 +229,7 @@ const PARTS: Part[] = [
           likes are deleted, and their sentences leave the Gallery. We keep no scrambled copy.
         </li>
         <li>
-          One thing is kept: a sentence our checks held back, or one a person still has to look at, and sometimes
+          One thing is kept: a sentence that worried our checks and that a person still has to look at, and sometimes
           earlier words of it. They stay with no name on them until the sentence is decided, then they are deleted. For
           a student who signs in with Google, that is also any sentence still waiting when their account is deleted.
         </li>
