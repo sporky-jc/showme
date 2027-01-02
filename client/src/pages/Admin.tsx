@@ -498,6 +498,7 @@ function Admin({ known = null }: { known?: CountsFor | null }) {
         <AtAGlance
           counts={counts}
           total={count}
+          noted={all.filter((each) => each.suggestion && !each.suggestion.waiting).length}
           filter={showing}
           onFilter={(to) => {
             setFilter(to);
