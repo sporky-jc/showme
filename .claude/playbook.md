@@ -45,7 +45,9 @@ touches, not from a feeling. When unsure, take the bigger one.
 - **Build:** tests first, small steps, `ponytail` at `lite`.
 - **Check:** every item on the "must not change" list, ticked with its
   proof. For a screen, look at the page. For reviewer changes, numbers
-  before and after.
+  before and after: "Score the decider" only starts by hand, so run it on
+  the branch if the change touches the files named at the top of
+  `score-decider.yml`.
 - **Audit C** also runs the accessibility auditor on a built screen, and
   checks that QA Wolf names are unchanged (or listed in the PR).
 - **PR:** into `staging`, with the plan file's size, list, audit log and the
