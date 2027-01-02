@@ -677,3 +677,38 @@ How we'll know it worked after merge: staging's QA Wolf run.
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 15: a long paste, words written twice, and paging
+
+## Size
+
+Normal: the Write page and My sentences.
+
+## Goal
+
+- A paste over 600 characters isn't cut without a word: the page says only
+  the first part fit.
+- Words typed for a Tell already written in another tab go along to that
+  sentence, whose page offers them.
+- "For this Tell", not "for this day". My sentences' page buttons go to the
+  top of the new page.
+
+How we'll know it worked after merge: staging's QA Wolf run.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Words a kid hasn't sent are never lost | tests (drafts) | yes |
+| What can be sent, and so what Scribbles and a teacher can see | the 600 limit on the box is as it was | yes |
+| The server's own 600 limit | untouched | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, medium | 2 / 4 / 0 | Fixed: words let go of before they were kept in the new place; a promise that wasn't always true. The first try let the box take more than 600 and refused to send it: dropped, since a worrying paste that is sent today might not have been, and the other findings went with it |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)

@@ -387,8 +387,9 @@ describe("Write", () => {
   }, 15_000);
 
   // The server refuses anything longer than 600 characters
-  it("stops at 600 characters, and says how many are left near the end", async () => {
+  it("stops at 600 characters, says how many are left near the end, and when a paste didn't all fit", async () => {
     const user = userEvent.setup();
+    const CUT = "That was too long. Only the first part fit.";
     renderWrite();
     const count = () => document.getElementById("show-count")!;
 
@@ -396,9 +397,15 @@ describe("Write", () => {
     await user.click(await box());
     await user.paste("a".repeat(560));
     expect(count()).toHaveTextContent("1 word · Keep going, add a detail! · 40 characters left");
+    expect(count()).not.toHaveTextContent(CUT);
     await user.paste("b".repeat(60));
     expect(await box()).toHaveValue("a".repeat(560) + "b".repeat(40));
     expect(count()).toHaveTextContent("0 characters left");
+    expect(count()).toHaveTextContent(CUT);
+    expect(document.getElementById("show-said")).toHaveTextContent(CUT);
+
+    await user.keyboard("{Backspace}");
+    expect(count()).not.toHaveTextContent(CUT);
   });
 
   it("pressing a sense makes Scribbles ask about it; pressing it again asks something else", async () => {
@@ -817,7 +824,7 @@ describe("Write", () => {
     await user.click(sendButton());
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "You already sent a sentence for this day! Open My sentences to see it."
+      "You already sent a sentence for this Tell! Open My sentences to see it."
     );
   });
 
@@ -871,11 +878,47 @@ describe("Write", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(
-      "You already wrote a sentence for this day. Open it in My sentences to change it."
+      "You already wrote a sentence for this Tell. Open it to change it. Your new words will be there too."
     );
     expect(within(alert).getByRole("link", { name: "Open my sentence" })).toHaveAttribute("href", "/Write/s3");
     expect(await box()).toHaveValue("Written on the laptop.");
     expect(screen.queryByRole("heading", { name: /already sent this one/ })).not.toBeInTheDocument();
+
+    // Opened, it offers the words typed here
+    await user.click(within(alert).getByRole("link", { name: "Open my sentence" }));
+    expect(await screen.findByRole("group", { name: "The box has words you didn't send last time." })).toBeInTheDocument();
+    expect(await box()).toHaveValue("Written on the laptop.");
+  });
+
+  // Their own unsent edit of that sentence isn't written over, and words that
+  // couldn't be kept there aren't let go of here
+  it.each(["an unsent edit", "a full browser"])("keeps the new words here when that sentence has %s", async (why) => {
+    const user = userEvent.setup();
+    const other = { ...shows(3)[2], _id: "s3", show: "Written on the tablet." };
+    const there = `${tabDraftKey(ada.id, "s3")}`;
+    if (why === "an unsent edit") window.sessionStorage.setItem(there, "My edit.");
+    else {
+      const real = Storage.prototype.setItem;
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+        if (key === there) throw new Error("full");
+        real.call(this, key, value);
+      });
+    }
+    let posted = false;
+    renderWrite({
+      list: () => ({ status: 200, data: posted ? [...shows(2), other] : shows(2) }),
+      save: () => {
+        posted = true;
+        return 409;
+      },
+    });
+    await user.type(await box(), "Written on the laptop.");
+    await user.click(sendButton());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Copy your new words first.");
+    expect(window.sessionStorage.getItem(there)).toBe(why === "an unsent edit" ? "My edit." : null);
+    expect(Object.values({ ...window.sessionStorage })).toContain("Written on the laptop.");
+    vi.restoreAllMocks();
   });
 
   // The page then stays on that day. (It used to move on to the next Tell

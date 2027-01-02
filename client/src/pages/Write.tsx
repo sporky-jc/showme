@@ -68,11 +68,13 @@ const sentWords = (sentence: Sent, again: boolean) => {
   };
 };
 
+const PASTE_CUT = "That was too long. Only the first part fit.";
+
 // What the page says when a sentence wasn't saved (see SaveResult)
 function problemFor(result: SaveResult, text: string): string {
   switch (result.kind) {
     case "already-sent":
-      return "You already sent a sentence for this day! Open My sentences to see it.";
+      return "You already sent a sentence for this Tell! Open My sentences to see it.";
     case "missing":
       return "We couldn't find that sentence anymore. Open My sentences to see your sentences.";
     case "too-many":
@@ -132,6 +134,11 @@ function WriteSentence({ id }: { id: string | undefined }) {
   // An edit that opened on words not sent last time: what the kid picked
   // ("kept" or "saved"), said once to a screen reader. null: not picked.
   const [leftWords, setLeftWords] = useState<"kept" | "saved" | null>(null);
+  // The last paste didn't all fit
+  const [pasteCut, setPasteCut] = useState(false);
+  const pasting = useRef(false);
+  // Words that went along to another sentence (takeWords)
+  const wentAlong = useRef<string | null>(null);
   const showBox = useRef<HTMLTextAreaElement>(null);
   // Where Scribbles stands
   const talk = useRef<HTMLDivElement>(null);
@@ -371,6 +378,20 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const draftBox = user.id
     ? (isKid ? kidDraftKey : tabDraftKey)(user.id, editing ? editing._id : (tellEntry?.id ?? ""))
     : null;
+  // The words typed here go along to the sentence there already is: its page
+  // offers them ("words you didn't send last time"), and nothing else would.
+  // Not over other unsent words there, and never let go of here before they
+  // are kept there. Returns whether they went.
+  const takeWords = (id: string) => {
+    const there = user.id ? (isKid ? kidDraftKey : tabDraftKey)(user.id, id) : null;
+    const now = readDraft(there);
+    if (now && now !== wentAlong.current) return false;
+    keepDraft(there, text, ourDevice);
+    if (readDraft(there) !== text) return false;
+    wentAlong.current = text;
+    keepDraft(draftBox, null);
+    return true;
+  };
   // After "Start from my saved sentence" the kept words don't count, even on
   // a device that wouldn't let go of them. Nor does an edit left empty: the
   // saved sentence shows.
@@ -400,7 +421,8 @@ function WriteSentence({ id }: { id: string | undefined }) {
   const found = senseCoach ? senseWords(text) : NO_SENSES;
   const used = SENSES.filter(({ key }) => found[key]);
   const tellWord = repeatedTellWord(text, tell);
-  const cheer = cameBack && !calm && !tellWord ? "Make a change, then send it again." : cheerFor(words, calm, tellWord);
+  const cheer =
+    cameBack && !calm && !tellWord ? "Make a change, then send it again." : cheerFor(words, calm, tellWord);
   // What Scribbles says and how he looks (see writeCoach.ts)
   const coach = coachFor({
     tip: sense && asking ? SENSES[sense.index].tips[sense.turn % SENSES[sense.index].tips.length] : null,
@@ -499,8 +521,9 @@ function WriteSentence({ id }: { id: string | undefined }) {
       // A different one for this day (another tab or device): keep what the
       // student typed, and point to the one already there
       setProblem({
-        message:
-          "You already wrote a sentence for this day. Open it in My sentences to change it.",
+        message: `You already wrote a sentence for this Tell. Open it to change it. ${
+          takeWords(result.sentence._id) ? "Your new words will be there too." : "Copy your new words first."
+        }`,
         open: result.sentence._id,
       });
       return;
@@ -641,6 +664,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
             )}
             <p id="show-said" className="visually-hidden" role="status">
               {leftWords === "kept" ? "These words stay." : leftWords === "saved" ? "Your saved sentence is in the box." : ""}
+              {pasteCut && PASTE_CUT}
               {busyElsewhere && whySignIn?.said}
             </p>
             {tip && !openedOnLeftWords && (
@@ -673,9 +697,18 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 "show-count",
               ].filter(Boolean).join(" ")}
               maxLength={MAX_LENGTH}
+              // The browser cuts a long paste at maxLength with no word of it
+              onPaste={(event) => {
+                const { selectionStart, selectionEnd } = event.currentTarget;
+                const pasted = event.clipboardData.getData("text").replace(/\r\n/g, "\n").length;
+                pasting.current = true;
+                setPasteCut(text.length - (selectionEnd - selectionStart) + pasted > MAX_LENGTH);
+              }}
               data-after-sign-in={(backIn && text.trim() === "") || undefined}
               onChange={(event) => {
                 setTyped(event.target.value);
+                if (!pasting.current) setPasteCut(false);
+                pasting.current = false;
                 setLeftWords(null);
                 setSameAgain(false);
                 setSureOf(null);
@@ -693,6 +726,7 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 (charactersLeft >= 0
                   ? ` · ${charactersLeft} ${charactersLeft === 1 ? "character" : "characters"} left`
                   : ` · ${-charactersLeft} too many characters`)}
+              {pasteCut && ` · ${PASTE_CUT}`}
             </p>
           </div>
 
@@ -775,7 +809,9 @@ function WriteSentence({ id }: { id: string | undefined }) {
                 {problem.open && (
                   <>
                     {" "}
-                    <Link to={`/Write/${problem.open}`}>Open my sentence</Link>
+                    <Link to={`/Write/${problem.open}`} onClick={() => problem.open && takeWords(problem.open)}>
+                      Open my sentence
+                    </Link>
                   </>
                 )}
               </p>
