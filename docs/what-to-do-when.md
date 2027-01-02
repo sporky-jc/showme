@@ -34,6 +34,12 @@ More: the comments at the top of `.github/workflows/promote-production.yml`.
 2. In "commit", enter the commit production ran before. It's the commit
    `main` pointed to before the promote; the last good run's summary names
    it too.
+
+   **After the first promote, not the version from Nov 24 (`a607691a`).** It
+   doesn't know the newer tips: a student whose sentence was sent back with
+   one would get an error in place of My sentences. Enter `2ba9d979` (Jan 1,
+   tested on staging), or a later commit that staging ran and QA Wolf passed.
+   If those are broken too, the Nov 24 one still works for everyone else.
 3. If QA Wolf never tested that commit, tick **skip-qawolf-check**
    (emergency only).
 4. Approve it if it asks, then try production by hand as above, and update
@@ -147,8 +153,12 @@ first: keep the old copies safe.**
 
 1. Set up production's bucket (`docs/backups.md`, part 1).
 2. Save the first copy by hand, and try a restore of it.
-3. Set the variable `PRODUCTION_BACKUP_BUCKET`, then promote.
-4. The next morning, look for a copy from that night in the bucket.
+3. Check the real data: in `backend/`, with production's `.env`, run
+   `npm run check:contract:production`. It only reads, and prints counts. It
+   should find no problems: one sentence that doesn't fit can stop a whole
+   page for everyone. If it finds any, don't promote: ask Claude first.
+4. Set the variable `PRODUCTION_BACKUP_BUCKET`, then promote.
+5. The next morning, look for a copy from that night in the bucket.
 
 ## Where things are
 
