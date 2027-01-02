@@ -15,6 +15,7 @@ import { Sentence } from "../models/sentences.js";
 import { TEST_SENTENCES } from "../config/testAccounts.js";
 import { isModelGone } from "../reviewer/providers/cloudflare.js";
 import { ProviderError } from "../reviewer/providers/http.js";
+import { checkRules, heldForWorry } from "../reviewer/rules.js";
 import { addTaggerNeurons, taggerNeuronsToday } from "../models/taggerUsage.js";
 import { tagShow, type TaggerSettings } from "./tagger.js";
 import type { SenseTag } from "./senseTags.js";
@@ -75,18 +76,33 @@ export async function tagApprovedSentences(
   const spentBefore = await taggerNeuronsToday(now());
   if (spentBefore >= neuronsPerDay) return { tagged: 0, unreadable: 0, gaveUp: 0, neurons: 0, stopped: "neuron-budget" };
 
-  // Approved, not a test account's, and no highlights for these exact words
-  const waiting = await Sentence.find(
-    {
-      approved: true,
-      GID: { $not: TEST_SENTENCES },
-      $expr: { $ne: ["$taggedShow", "$show"] },
-    },
-    { _id: 1, show: 1, tagFailures: 1, tagFailedShow: 1 }
-  )
-    .sort({ decidedAt: -1, createdAt: -1 })
-    .limit(room)
-    .lean<{ _id: mongoose.Types.ObjectId; show: string; tagFailures?: number; tagFailedShow?: string }[]>();
+  // Approved, not a test account's, and no highlights for these exact words.
+  // Nothing held for a clear worry goes to an outside model, whoever approved
+  // it, nor one a teacher still has to look at (tasks/second-look-plan.md): the
+  // first kind is saved with no AI highlights, so it's passed over once and
+  // never takes another sentence's place.
+  const waiting: { _id: mongoose.Types.ObjectId; tell: string; show: string; tagFailures?: number; tagFailedShow?: string }[] = [];
+  while (waiting.length < room) {
+    const found = await Sentence.find(
+      {
+        _id: { $nin: waiting.map(({ _id }) => _id) },
+        approved: true,
+        GID: { $not: TEST_SENTENCES },
+        "teacherMark.kind": { $ne: "look" },
+        $expr: { $ne: ["$taggedShow", "$show"] },
+      },
+      { _id: 1, tell: 1, show: 1, tagFailures: 1, tagFailedShow: 1 }
+    )
+      .sort({ decidedAt: -1, createdAt: -1 })
+      .limit(room - waiting.length)
+      .lean<typeof waiting>();
+    if (found.length === 0) break;
+    for (const sentence of found) {
+      if (heldForWorry(checkRules(sentence.tell, sentence.show))) {
+        await Sentence.updateOne({ _id: sentence._id, show: { $eq: sentence.show } }, { $set: { senseTags: [], taggedShow: sentence.show } });
+      } else waiting.push(sentence);
+    }
+  }
 
   let tagged = 0;
   let unreadable = 0;

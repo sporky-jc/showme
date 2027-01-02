@@ -817,8 +817,9 @@ export const getRecentDecisions = async (req: Request, res: Response) => {
 };
 
 // "Have a look" (tasks/claude-decide-gaps-plan.md, PR 4): the sentences
-// Scribbles decided after the big helper cleared a helper's worry (a "look"
-// mark, set by reviewer/apply.ts), newest decision first, each with its
+// Scribbles decided after the big helper cleared a helper's worry, or the
+// helpers a worrying word (reviewer/secondLook.ts): a "look"
+// mark, set by reviewer/apply.ts, newest decision first, each with its
 // author's whole name. The same rules as the recent decisions and the
 // queue: the test admin sees only test accounts' sentences, a real teacher
 // everyone's but theirs; never the stand-in's; never a paused family's.
@@ -828,20 +829,21 @@ export const getRecentDecisions = async (req: Request, res: Response) => {
 // shown now worried too; the mark itself is never sent.
 const looksFor = async (adminId: string | undefined) => {
   const paused = await pausedWriters();
-  const listed = (which: object) => Sentence.find(
-    {
-      $and: [
-        which,
-        { GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, ...notFromRemovedKid.GID } },
-        paused.length > 0 ? { author: { $nin: paused } } : {},
-      ],
-    },
-    "-GID -likedBy +teacherMark"
-  )
+  const theirs = (which: object) => ({
+    $and: [
+      which,
+      { GID: isTestAccount(adminId) ? TEST_SENTENCES : { $not: TEST_SENTENCES, ...notFromRemovedKid.GID } },
+      paused.length > 0 ? { author: { $nin: paused } } : {},
+    ],
+  });
+  const listed = (which: object) => Sentence.find(theirs(which), "-GID -likedBy +teacherMark")
     .sort({ decidedAt: -1, _id: -1 })
     .limit(RECENT_DECISIONS)
     .populate("author", "firstName lastName -_id");
-  const rows = await listed({ "teacherMark.kind": "look", $or: [{ approved: true }, { toRedo: true }] });
+  const unseen = { "teacherMark.kind": "look", $or: [{ approved: true }, { toRedo: true }] };
+  const rows = await listed(unseen);
+  // The last one shown says how many more worries wait behind it
+  const more = rows.length < RECENT_DECISIONS ? 0 : Math.max(0, (await Sentence.countDocuments(theirs(unseen))) - rows.length);
   // Then the stuck ones, with a limit of their own so they never push a
   // worry off the list. One with a look mark too is the worry card above.
   const stuck = await listed({ stuck: "new", toRedo: true, "teacherMark.kind": { $ne: "look" } });
@@ -858,7 +860,7 @@ const looksFor = async (adminId: string | undefined) => {
     return words.includes(row.show) ? { ...row, earlierShows, worriedNow: true } : { ...row, earlierShows };
   });
   return [
-    ...worried,
+    ...worried.map((row, i) => (more > 0 && i === worried.length - 1 ? { ...row, more } : row)),
     ...stuck.map((doc) => {
       const { teacherMark: _none, ...row } = doc.toObject() as { teacherMark?: unknown } & Record<string, unknown>;
       return { ...row, stuck: true as const };

@@ -4,6 +4,8 @@ import request from "supertest";
 import app from "../app.js";
 import { Sentence } from "../models/sentences.js";
 import { OwnerSettings } from "../models/ownerSettings.js";
+import { RECENT_DECISIONS } from "../controllers/routes.js";
+import { TAGS_PER_RUN, tagApprovedSentences } from "../tagger/queue.js";
 import { clearSentences } from "../controllers/removeKid.js";
 import { TEST_ACCOUNT_PREFIX } from "../config/testAccounts.js";
 import { REMOVED_KID_ID } from "../models/removedKid.js";
@@ -451,5 +453,51 @@ describe("a kid is removed", () => {
       },
     });
     expect(await Sentence.countDocuments({ _id: sentence._id })).toBe(1);
+  });
+});
+
+describe("the sense tagger", () => {
+  const TAGGER = { accountId: "a", token: "t" };
+  const tagged = async () => {
+    const asked: string[] = [];
+    const tag = async (show: string) => {
+      asked.push(show);
+      return { tags: [], neurons: 1 };
+    };
+    await tagApprovedSentences(TAGGER, { tag });
+    return asked;
+  };
+
+  it("never sends a cleared one, a worry a teacher approved, or one with an unseen look mark, and they don't block the rest", async () => {
+    const now = Date.now();
+    await write("Rain drummed on the roof.", { approved: true, decidedAt: new Date(now - 60 * MIN) });
+    for (let i = 0; i < TAGS_PER_RUN; i++) await write(RAZOR, { approved: true, decidedAt: new Date(now + i) });
+    await write(DIE, { approved: true, decidedAt: new Date(now + 10) });
+    await write("The wind blew.", { approved: true, decidedAt: new Date(now + 20), teacherMark: { kind: "look", words: [RAZOR], at: new Date() } });
+    expect(await tagged()).toEqual(["Rain drummed on the roof."]);
+    expect(await tagged()).toEqual([]);
+    // (None of them used up the day's count)
+    expect(await Sentence.countDocuments({ taggedAt: { $exists: true } })).toBe(1);
+  });
+
+  it("still sends one held for sensitive words, as before, and a seen one with plain words", async () => {
+    await write(SENSITIVE, { approved: true });
+    const look = (await write("The wind blew.", { approved: true, teacherMark: { kind: "look", words: [RAZOR], at: new Date() } })).sentence;
+    expect(await tagged()).toEqual([SENSITIVE]);
+    await Sentence.updateOne({ _id: look._id }, { $unset: { teacherMark: "" } });
+    expect(await tagged()).toEqual(["The wind blew."]);
+  });
+});
+
+describe("a long \"Have a look\" list", () => {
+  it("says how many more there are past the ones shown", async () => {
+    const kid = await newKid();
+    const look = (i: number) => ({ title: `day${i}`, show: `Sentence ${i}.`, tell: TELL, author: kid._id, GID: kid.id, approved: true, decidedAt: new Date(Date.now() - i * MIN), teacherMark: { kind: "look", words: [`Sentence ${i}.`], at: new Date() } });
+    await Sentence.insertMany(Array.from({ length: RECENT_DECISIONS }, (_, i) => look(i)));
+    expect((await page()).looks.some((row) => "more" in row)).toBe(false);
+    await Sentence.insertMany([look(100), look(101)]);
+    const { looks } = await page();
+    expect(looks).toHaveLength(RECENT_DECISIONS);
+    expect(looks.map((row) => row.more)).toEqual([...Array(RECENT_DECISIONS - 1).fill(undefined), 2]);
   });
 });

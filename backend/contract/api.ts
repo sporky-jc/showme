@@ -552,7 +552,7 @@ export const DecisionsQuery = z
 export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisions });
 
 // GET /Admin/looks: the sentences Scribbles decided after the big helper
-// cleared a helper's worry ("Have a look", tasks/claude-decide-gaps-plan.md,
+// cleared a helper's worry, or the helpers a worrying word ("Have a look", tasks/claude-decide-gaps-plan.md,
 // PR 4), newest decision first. PATCH /Admin/seen clears one sentence's
 // mark, for the decision on the words the page showed (its id and date, as
 // for an undo), and answers with the list as it is after it. Each is a
@@ -560,8 +560,9 @@ export const UndoAnswer = z.object({ queue: ReviewQueue, decisions: RecentDecisi
 // changed them since (shown under "Before ... changed it", as in the queue).
 // worriedNow: a helper also worried about the words shown now (only with
 // earlierShows; tasks/claude-look-note-plan.md). Then the ones he sent back
-// again after two tries (stuck), where nothing worried: an FYI.
-export const ToLookAt = RecentDecision.extend({ earlierShows: z.array(z.string()).optional(), worriedNow: z.boolean().optional(), stuck: z.literal(true).optional() });
+// again after two tries (stuck), where nothing worried: an FYI. more: on the
+// last worry of a full list, how many others wait behind it.
+export const ToLookAt = RecentDecision.extend({ earlierShows: z.array(z.string()).optional(), worriedNow: z.boolean().optional(), stuck: z.literal(true).optional(), more: z.number().int().positive().optional() });
 export const Looks = z.array(ToLookAt);
 export const SEEN_STALE = "This sentence changed or someone already looked at it. Here is the latest list.";
 export const SeenBody = z.object({
