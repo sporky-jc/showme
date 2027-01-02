@@ -3,7 +3,8 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { askFor, questionVersion, readAnswer } from "../reviewer/asks.js";
 import { READERS } from "../reviewer/decide.js";
-import { checkRules } from "../reviewer/rules.js";
+import { teacherOnly } from "../reviewer/rules.js";
+import { rulesNow } from "../reviewer/secondLook.js";
 import { Sentence } from "../models/sentences.js";
 import {
   QUESTIONS,
@@ -25,7 +26,7 @@ import { failed } from "../utils/errors.js";
 // exact request for each question this reader still has to answer
 // (reviewer/asks.ts), which hold its Tell and its words: never who wrote
 // it. An explicit worrying phrase is never handed out (it goes to a
-// teacher and to no AI). The worker posts each model's raw reply back, and
+// teacher and to no AI), but for a second look (reviewer/secondLook.ts). The worker posts each model's raw reply back, and
 // it's read strictly here: anything not in the question's exact form is a
 // failed try, never an answer.
 
@@ -65,12 +66,6 @@ const AnswersRequest = z
   })
   .strict();
 
-// An explicit worrying phrase: never handed to any model
-const worryingWords = (tell: string, show: string) => {
-  const rules = checkRules(tell, show);
-  return rules.outcome === "hold" && rules.reasons.includes("worrying") && !rules.reasons.includes("sensitive-words");
-};
-
 export const getWork = async (req: Request, res: Response) => {
   try {
     const parsed = WorkRequest.safeParse(req.body);
@@ -85,7 +80,9 @@ export const getWork = async (req: Request, res: Response) => {
         await ReviewLine.updateOne({ _id: line._id }, { $set: { state: "replaced" }, $unset: { [`claims.${reader}`]: "" } });
         continue;
       }
-      if (worryingWords(sentence.tell, sentence.show)) {
+      // An explicit worrying phrase: never handed to any model, but for a
+      // second look (secondLook.ts)
+      if (teacherOnly(await rulesNow(sentence))) {
         await ReviewLine.updateOne({ _id: line._id }, { $set: { needs: [] }, $unset: { [`claims.${reader}`]: "" } });
         continue;
       }

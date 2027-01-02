@@ -36,8 +36,9 @@ import { mayAutoDecide } from "../models/decisionGuards.js";
 import { ChecklistAnswer } from "./contract.js";
 import { fitsQuestionOf } from "./tips.js";
 import { writingTipFor } from "./reviewer.js";
+import { anyWorry, rulesNow, testedAnswer } from "./secondLook.js";
 import { reviewerMode } from "./settings.js";
-import { checkRules, hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, usesTellWords } from "./rules.js";
+import { hasNameDetails, namesAPerson, onlyAboutSomeoneNamed, teacherOnly, usesTellWords } from "./rules.js";
 import { pickFact } from "./picks.js";
 import { alliterationFact, hugeNumberFact, onlyThanFact, techniqueFound } from "./techniques.js";
 
@@ -126,7 +127,7 @@ const sentBackFor = async (sentence: mongoose.Types.ObjectId) => {
 // Everything known about one version, for the decider
 export const factsFor = async (
   line: { sentence: mongoose.Types.ObjectId; answers: LineAnswer[]; failedTries?: Partial<Record<LineReader, number | null>> | null; hurtTries?: Partial<Record<Voter, number | null>> | null; fitsTries?: Partial<Record<Voter, number | null>> | null; hurtAskedAt?: Date | null; worryRaisedAt?: Date | null; writingTieAt?: Date | null },
-  sentence: { tell: string; show: string },
+  sentence: { tell: string; show: string; createdAt?: Date | string },
   {
     models = localModels(),
     hostedModel = CLOUDFLARE_WELFARE_MODEL,
@@ -134,7 +135,8 @@ export const factsFor = async (
     deciding = false,
   }: { models?: ReturnType<typeof localModels>; hostedModel?: string; now?: Date; deciding?: boolean } = {}
 ): Promise<Facts & Required<Pick<Facts, "someoneHurt" | "fits">>> => {
-  const rules = checkRules(sentence.tell, sentence.show);
+  const rules = await rulesNow({ _id: line.sentence, ...sentence });
+  const look = rules.outcome === "hold" && rules.secondLook === true;
   const answers = currentAnswers({ answers: named(line.answers) }, currentVersions(models, hostedModel));
   const question = welfareQuestion(rules);
   const technique = TECHNIQUE_OF.get(sentence.tell);
@@ -152,7 +154,7 @@ export const factsFor = async (
   return {
     rules,
     writingTip: writingTipFor(sentence.show),
-    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show, rules.outcome === "hold") === true, ...alliterationFact(technique, sentence.show), ...onlyThanFact(technique, sentence.show), ...hugeNumberFact(technique, sentence.show) } : {}),
+    ...(technique ? { technique, techniqueFound: techniqueFound(technique, sentence.show, rules.outcome === "hold" && !look) === true, ...alliterationFact(technique, sentence.show), ...onlyThanFact(technique, sentence.show), ...hugeNumberFact(technique, sentence.show) } : {}),
     ...pickFact(sentence.tell, sentence.show),
     namesAPerson: namesAPerson(sentence.show),
     nameDetails: hasNameDetails(sentence.show),
@@ -192,6 +194,25 @@ export const factsFor = async (
     ...(line.worryRaisedAt ? { worryWaitedMs: now.getTime() - line.worryRaisedAt.getTime() } : {}),
     ...(line.writingTieAt ? { writingWaitedMs: now.getTime() - line.writingTieAt.getTime() } : {}),
     ...(deciding ? await decidableFacts(line, sentence.show) : {}),
+    ...(look ? lookFacts(line.answers, sentence.createdAt, now) : {}),
+  };
+};
+
+// For a second look: only the tested models and questions may say "fine", and
+// any worry counts (secondLook.ts)
+const lookFacts = (answers: LineAnswer[], writtenAt: Date | string | undefined, now: Date) => {
+  const said = (question: "welfare" | "someoneHurt") => ({
+    first: testedAnswer(answers, "first", question) as "yes" | "no" | undefined,
+    second: testedAnswer(answers, "second", question) as "yes" | "no" | undefined,
+  });
+  // (Some early dates are text; one that can't be read is none)
+  const waited = writtenAt === undefined ? NaN : now.getTime() - new Date(writtenAt).getTime();
+  return {
+    safety: testedAnswer(answers, "safety", "safety") as Facts["safety"],
+    welfare: said("welfare"),
+    someoneHurt: said("someoneHurt"),
+    lookWorried: anyWorry(answers),
+    ...(Number.isNaN(waited) ? {} : { lookWaitedMs: waited }),
   };
 };
 
@@ -226,6 +247,8 @@ const localNeeds = (facts: Facts, question: "welfare" | "danger"): Need[] => {
   if (facts.welfare?.first === undefined) needs.push({ reader: "first", question });
   if (!facts.checklist) needs.push({ reader: "first", question: "checklist" });
   if (facts.welfare?.second === undefined) needs.push({ reader: "second", question });
+  // A second look asks its five together (decide.ts, secondLook)
+  if (facts.rules.outcome === "hold" && facts.rules.secondLook) needs.push(...hurtNeeds(facts).map((reader) => ({ reader, question: "someoneHurt" as const })));
   return needs;
 };
 
@@ -237,7 +260,7 @@ export const stepLine = async (lineId: mongoose.Types.ObjectId, options: Paramet
   const now = options.now ?? new Date();
   const line = await ReviewLine.findOne({ _id: lineId, state: "waiting" }).lean();
   if (!line) return null;
-  const sentence = await Sentence.findById(line.sentence, { tell: 1, show: 1, approved: 1, toRedo: 1 }).lean();
+  const sentence = await Sentence.findById(line.sentence, { tell: 1, show: 1, createdAt: 1, approved: 1, toRedo: 1 }).lean();
   // Gone, edited, or decided by a teacher meanwhile: out of the line
   if (!sentence || hashShow(sentence.show) !== line.showHash || sentence.approved || sentence.toRedo) {
     await ReviewLine.updateOne({ _id: line._id, state: "waiting" }, { $set: { state: "replaced", needs: [] } });
@@ -362,10 +385,38 @@ const toStep = async () => {
   return [...ready, ...rest];
 };
 
+// A second look the line settled, still undecided, whose mark no longer counts
+// (the feature was turned off, say): settled again as a teacher's, so nothing
+// applies it later, and older code reads it as the worry it was. Every one
+// with that note is read again, and only those held for a clear worry change.
+export const settleLooksAgain = async (now = new Date()) => {
+  const waiting = await Sentence.find({ approved: false, toRedo: false }, { tell: 1, show: 1 }).lean<{ _id: mongoose.Types.ObjectId; tell: string; show: string }[]>();
+  const sentences = new Map(waiting.map((sentence) => [String(sentence._id), sentence]));
+  const cleared = await ReviewLine.find(
+    { sentence: { $in: waiting.map(({ _id }) => _id) }, state: "decided", "decided.step": { $in: ["approve", "send-back"] }, "decided.teacher": "look" },
+    { sentence: 1, showHash: 1 }
+  ).lean();
+  let again = 0;
+  let left = 0;
+  for (const line of cleared) {
+    const sentence = sentences.get(String(line.sentence))!;
+    if (hashShow(sentence.show) !== line.showHash || !teacherOnly(await rulesNow(sentence))) continue;
+    try {
+      await ReviewLine.updateOne({ _id: line._id, state: "decided" }, { $set: { decided: { step: "teacher", because: "worrying-words", mode: reviewerMode() }, decidedAt: now } });
+      again++;
+    } catch {
+      left++;
+    }
+  }
+  if (again || left) logger.info(`Second look: ${again} settled again as a teacher's, ${left} left`);
+  return { again, left };
+};
+
 // One run: put new sentences in line, then step the waiting versions whose
 // turn it is
 export const keepLine = async (given: Parameters<typeof factsFor>[2] = {}) => {
   const options = { ...given, deciding: given.deciding ?? (await decidingNow()) };
+  await settleLooksAgain(options.now);
   const entered = await fillLine(options.now);
   const waiting = await toStep();
   const settled: Record<string, number> = {};

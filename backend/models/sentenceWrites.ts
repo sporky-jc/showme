@@ -5,7 +5,7 @@
 // (who may ask, the request's form, the test admin's limits) and call these
 // for the write itself.
 import { Types } from "mongoose";
-import { MAX_MARKED, Sentence } from "./sentences.js";
+import { Sentence, keepWords } from "./sentences.js";
 import { ReviewDecision, type Decider } from "./reviewDecisions.js";
 import { ReviewLine } from "./reviewLine.js";
 import { ReviewSuggestion } from "./reviewSuggestions.js";
@@ -77,7 +77,7 @@ export const saveDecision = async (
   // worry mark.
   const marked = look && by === "scribbles";
   const set = (fields: Record<string, unknown>) => ({ $set: { ...fields, ...(isStuck ? { stuck: "new" } : {}), ...(marked ? { "teacherMark.kind": "look" } : {}) } });
-  const markWords: Record<string, unknown> = marked ? { $min: { "teacherMark.at": now }, $push: { "teacherMark.words": { $each: [stored.show], $slice: MAX_MARKED } } } : {};
+  const markWords: Record<string, unknown> = marked ? { $min: { "teacherMark.at": now }, $push: { "teacherMark.words": keepWords(stored.show) } } : {};
   const { matchedCount } = await Sentence.collection.updateOne(
     {
       _id: new Types.ObjectId(String(stored._id)),

@@ -31,6 +31,8 @@ import { TEST_SENTENCES } from "../config/testAccounts.js";
 import { LINE_TEST_STUDENT } from "../config/lineTestStudents.js";
 import { misspelledWords } from "./spelling.js";
 import { onlyLacksCapital } from "./noticedTips.js";
+import { teacherOnly } from "./rules.js";
+import { rulesNow } from "./secondLook.js";
 import { MAX_SEND_BACKS, mayGoBackAgain } from "./sendBacks.js";
 import { reviewerMode } from "./settings.js";
 import { TIP_IDS, type TipId } from "./tips.js";
@@ -80,6 +82,7 @@ type Stored = {
   _id: Types.ObjectId;
   GID?: string;
   author?: Types.ObjectId;
+  tell: string;
   show: string;
   createdAt?: Date;
   approved?: boolean;
@@ -169,7 +172,7 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
         continue;
       }
       sentence = await Sentence.findById(version.sentence)
-        .select("GID author show createdAt approved toRedo +redoCount +undoneHashes +teacherMark")
+        .select("GID author tell show createdAt approved toRedo +redoCount +undoneHashes +teacherMark")
         .lean<Stored>();
       // Test accounts and the line test's students: set aside before the
       // claim, so they never use up the hour
@@ -179,6 +182,11 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
       }
       if (isTestWriter(sentence.GID)) {
         await setAside(version, "test");
+        continue;
+      }
+      // A second look whose mark no longer counts: a teacher's
+      if (teacherOnly(await rulesNow(sentence))) {
+        await setAside(version, "second-look");
         continue;
       }
     } catch (error) {

@@ -10,7 +10,7 @@
 // so a new model shows its own name the day it starts answering.
 import type { Reason, Verdict } from "./contract.js";
 import { ChecklistAnswer, TRAIL_CHECKS, TRAIL_QUESTIONS, TRAIL_SAID } from "./contract.js";
-import type { RuleOutcome } from "./rules.js";
+import { heldForWorry, teacherOnly, type RuleOutcome } from "./rules.js";
 import { isFits, type TipId } from "./tips.js";
 
 export interface TrailStep {
@@ -116,10 +116,8 @@ const FOUND_FOR_CHECK: Record<string, string> = { gallery: "gallery", onTopic: "
 // test as the line's first step (decide.ts): "worrying" without
 // "sensitive-words". Sensitive words alone, or name-calling at home, wait
 // for the models.
-const wordsWorry = (rules: RuleOutcome): Reason[] =>
-  rules.outcome === "hold" && rules.reasons.includes("worrying") && !rules.reasons.includes("sensitive-words")
-    ? ["worrying"]
-    : [];
+// (One getting a second look too, until it's settled)
+const wordsWorry = (rules: RuleOutcome): Reason[] => (heldForWorry(rules) ? ["worrying"] : []);
 
 // A sentence the line hasn't taken in yet: the same card as one waiting in
 // the line with no answers, but only when the word check holds it as
@@ -179,6 +177,12 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
   const decided = line.state === "decided" ? line.decided : null;
   if (!decided) return { verdict: "unsure", tip: null, reasons: wordsWorry(rules), waiting: true, trail };
 
+  // A second look whose mark no longer counts (secondLook.ts): a worry again
+  if (decided.step !== "teacher" && teacherOnly(rules)) {
+    trail.forEach((step) => (step.why = step.check === "words"));
+    return { verdict: "unsure", tip: null, reasons: ["worrying"], trail };
+  }
+
   const teacher = decided.teacher === "worry" || decided.teacher === "review" || decided.teacher === "look" ? decided.teacher : undefined;
   const tip = (decided.tip ?? null) as TipId | null;
   // On hyperbole and allusion, the first model's own answer is the reason, never a
@@ -198,7 +202,7 @@ export const lineSuggestion = (line: LineRecord, rules: RuleOutcome, hostedHidde
       if (byWords) mark((step) => step.check === "words");
       else if (fitsBack) mark((step) => step.said === "does-not-fit");
       else if (putDownWriting) mark(foundFor);
-      else if (rules.outcome !== "pass") mark((step) => step.check === "words");
+      else if (rules.outcome !== "pass" && !heldForWorry(rules)) mark((step) => step.check === "words");
       else if (decided.check && FOUND_FOR_CHECK[decided.check]) mark(foundFor);
       else mark((step) => step.said === "found-problems");
       return { verdict: "redo", tip, reasons: ["ai"], ...(teacher ? { teacher } : {}), trail };

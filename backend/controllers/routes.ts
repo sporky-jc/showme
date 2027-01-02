@@ -39,7 +39,7 @@ import { gallerySentences, newestFirst } from "../models/gallery.js";
 import { PRAISE, TIP_IDS, TIPS, type TipId } from "../reviewer/tips.js";
 import type { Reason, Verdict } from "../reviewer/contract.js";
 import { withinSendBacks } from "../reviewer/sendBacks.js";
-import { editWords, markedSuggestion, worryMarksFor } from "../reviewer/worryMark.js";
+import { editWords, markedSuggestion, marksFor } from "../reviewer/worryMark.js";
 import { hasPersonalDetails, nameDetailsIn } from "../reviewer/rules.js";
 import { Types } from "mongoose";
 import { dayKeyOf, Sentence } from "../models/sentences.js";
@@ -498,14 +498,14 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
     const fromLine = await lineSuggestionsFor(queue);
     // A line's "Try again" after two send-backs is for a person too
     const sentBack = await sentBackCounts([...fromLine].filter(([, s]) => s.verdict === "redo").map(([id]) => id));
-    const marks = await worryMarksFor(queue.map((sentence) => sentence._id));
+    const marks = await marksFor(queue.map((sentence) => sentence._id));
     return queue.map((sentence) => {
       const suggestion = fromLine.get(String(sentence._id));
       return {
         ...sentence.toObject(),
         suggestion: suggestion && withPickTip(sentence, withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0)),
         ...tags.get(String(sentence._id)),
-        ...marked(marks.get(String(sentence._id)), suggestion),
+        ...marked(marks.get(String(sentence._id)), sentence.show, suggestion),
       };
     });
   }
@@ -523,23 +523,29 @@ export const reviewQueueFor = async (adminId: string | undefined) => {
   // sentence's count is read only if a "Try again" is waiting, and only
   // used here: it's never sent (redoCount, models/sentences.ts).
   const sentBack = await sentBackCounts(suggestions.filter((s) => s.verdict === "redo").map((s) => s.sentence));
-  const marks = await worryMarksFor(queue.map((sentence) => sentence._id));
+  const marks = await marksFor(queue.map((sentence) => sentence._id));
   return queue.map((sentence) => {
     const suggestion = forWords.get(`${String(sentence._id)} ${sentence.show}`);
     return {
       ...sentence.toObject(),
       suggestion: suggestion && withPickTip(sentence, withinSendBacks(suggestion, sentBack.get(String(sentence._id)) ?? 0)),
       ...tags.get(String(sentence._id)),
-      ...marked(marks.get(String(sentence._id)), suggestion),
+      ...marked(marks.get(String(sentence._id)), sentence.show, suggestion),
     };
   });
 };
 
 // A sentence whose earlier words worried (a worry mark): its card shows
 // those words, and Scribbles' note is Check in, whatever he made of the new
-// ones (reviewer/worryMark.ts)
-const marked = (earlierShows: string[] | undefined, suggestion: object | undefined) =>
-  !earlierShows?.length ? {} : { earlierShows, suggestion: markedSuggestion(suggestion) };
+// ones (reviewer/worryMark.ts). A "have a look" mark shows them too, and his
+// note is about the new words.
+const marked = (mark: { kind: string; words: string[] } | undefined, show: string, suggestion: object | undefined) => {
+  if (!mark?.words.length) return {};
+  // (Words it has now are no earlier ones, but a worry mark on those alone still holds it)
+  const earlier = mark.words.filter((words) => words !== show);
+  const earlierShows = earlier.length ? { earlierShows: mark.kind === "worry" ? mark.words : earlier } : {};
+  return mark.kind === "worry" ? { ...earlierShows, suggestion: markedSuggestion(suggestion, earlier.length > 0) } : earlierShows;
+};
 
 // The "allusion" tip in the words the student will see (withNamedTip)
 const withPickTip = <T extends { tip?: TipId | null }>(sentence: Waiting, suggestion: T) => {
@@ -580,7 +586,7 @@ export const worryingAmong = async (queue: Waiting[], fromLine: boolean) => {
   if (queue.length === 0) return new Set<string>();
   // A sentence whose earlier words worried counts too, whatever its new
   // words are (reviewer/worryMark.ts)
-  const marks = await worryMarksFor(queue.map((s) => s._id));
+  const marks = await marksFor(queue.map((s) => s._id), ["worry"]);
   const withMarks = (ids: string[]) => new Set([...marks.keys(), ...ids]);
   if (fromLine) {
     const suggestions = await lineSuggestionsFor(queue);

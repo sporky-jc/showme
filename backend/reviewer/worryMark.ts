@@ -5,11 +5,13 @@
 // words it replaces and, if anything worried, marks the sentence with them
 // (teacherMark, models/sentences.ts).
 import type { Types } from "mongoose";
-import { MAX_MARKED, Sentence } from "../models/sentences.js";
+import { Sentence, keepWords } from "../models/sentences.js";
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { newWordsUpdate } from "../models/sentenceWrites.js";
 import { lineSuggestionsFor } from "./lineSuggestions.js";
-import { checkRules } from "./rules.js";
+import { checkRules, heldForWorry, isPersonWord } from "./rules.js";
+import { rulesNow } from "./secondLook.js";
+import { misspelledWords } from "./spelling.js";
 import type { Reason } from "./contract.js";
 
 // What a model said that counts as a worry (lineSuggestion.ts)
@@ -35,6 +37,46 @@ export const worriedAbout = async (old: Old): Promise<boolean> => {
   return (await ReviewSuggestion.exists({ sentence: old._id, show: { $eq: old.show }, reasons: { $eq: "worrying" } })) !== null;
 };
 
+const wordsOf = (text: string) => text.normalize("NFC").toLowerCase().replace(/[’‘]/g, "'").match(/[\p{L}\p{N}]+(?:'[\p{L}]+)*/gu) ?? [];
+// Letters to add, take out or change to get from one word to the other
+const apart = (a: string, b: string): number => {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+};
+// Whether an edit only added words or fixed spelling: every old word is still
+// there, in order, or was flagged by the spelling check and has a close one in
+// its place (the same first letter, at most two letters different), neither of
+// them a word for a person or a name: "My unkle locked me in" to "My puppy
+// locked me in" took something away.
+export const nothingTakenAway = (was: string, now: string): boolean => {
+  const old = wordsOf(was);
+  const flagged = new Set(misspelledWords(was).flatMap(wordsOf));
+  const fits = (a: string, b: string) => a === b || (flagged.has(a) && a[0] === b[0] && apart(a, b) <= 2 && !isPersonWord(a) && !isPersonWord(b));
+  // How many of the old words can be matched so far, one new word at a time
+  let done = new Set([0]);
+  for (const word of wordsOf(now)) done = new Set([...done].flatMap((n) => (n < old.length && fits(old[n], word) ? [n, n + 1] : [n])));
+  return done.has(old.length);
+};
+
+// The mark an edit of these words leaves. Words the helpers cleared (a second
+// look) may still hide a worry they missed, so a teacher sees them whatever the
+// kid does next: as a "have a look" when nothing was taken away and the new
+// words get a second look too, as a Check in otherwise. None when a teacher
+// pressed Seen: Scribbles decided them, and their look mark is gone.
+type Mark = { kind?: string; words?: string[] };
+const markFor = async (old: Old & { decidedBy?: string; teacherMark?: Mark }, now: { tell: string; show: string }): Promise<"worry" | "look" | undefined> => {
+  if (await worriedAbout(old)) return "worry";
+  if (!heldForWorry(checkRules(old.tell, old.show))) return undefined;
+  if (old.decidedBy === "scribbles" && !old.teacherMark?.words?.includes(old.show)) return undefined;
+  const rules = await rulesNow({ _id: old._id, ...now });
+  return rules.outcome === "hold" && rules.secondLook && nothingTakenAway(old.show, now.show) ? "look" : "worry";
+};
+
 // A kid's new words for one of their sentences (PATCH /MyPage, and the class
 // week's second tries), in one write. When the words it replaces worried and
 // no teacher decided them, the write also adds them to the sentence's mark,
@@ -52,16 +94,17 @@ export const editWords = async (filter: { GID: string; title: string; _id?: stri
   for (let tries = 0; tries < 3; tries++) {
     const old = await Sentence.findOne({ GID: { $eq: filter.GID }, title: { $eq: filter.title }, ...(filter._id === undefined ? {} : { _id: { $eq: filter._id } }) })
       .select("_id tell show decidedBy +teacherMark")
-      .lean<Old & { decidedBy?: string; teacherMark?: { kind?: string; words?: string[] } }>();
-    const mark =
+      .lean<Old & { decidedBy?: string; teacherMark?: Mark }>();
+    const marking =
       old &&
       old.show !== show &&
       old.decidedBy !== "teacher" &&
       !(old.teacherMark?.kind === "worry" && old.teacherMark.words?.includes(old.show)) &&
-      (await worriedAbout(old));
+      (await markFor(old, { tell: tell ?? old.tell, show }));
     // A "have a look" mark (reviewer/apply.ts) with these words already
     // becomes a worry mark: its words aren't kept twice
     const kept = old?.teacherMark?.words?.includes(old.show) ?? false;
+    const mark = marking && !(marking === "look" && kept);
     if (!mark) {
       if (!old || tries === 2) return Sentence.findOneAndUpdate(filter, update, { returnDocument: "after" as const });
       // (no decider read matches none: decidedBy null)
@@ -80,9 +123,10 @@ export const editWords = async (filter: { GID: string; title: string; _id?: stri
       { ...filter, decidedBy: { $ne: "teacher" }, ...(tries < 2 ? { show: { $eq: old.show }, ...(kept ? {} : { "teacherMark.words": { $ne: old.show } }) } : {}) },
       {
         ...update,
-        $set: { ...update.$set, "teacherMark.kind": "worry" },
+        // (A worry mark stays one, and the last try, which matches less, marks a worry)
+        $set: { ...update.$set, "teacherMark.kind": marking === "look" && tries < 2 && old.teacherMark?.kind !== "worry" ? "look" : "worry" },
         $min: { "teacherMark.at": now },
-        ...(kept ? {} : { $push: { "teacherMark.words": { $each: [old.show], $slice: MAX_MARKED } } }),
+        ...(kept ? {} : { $push: { "teacherMark.words": keepWords(old.show) } }),
       },
       { returnDocument: "after" as const }
     );
@@ -92,25 +136,26 @@ export const editWords = async (filter: { GID: string; title: string; _id?: stri
   return Sentence.findOneAndUpdate(filter, update, { returnDocument: "after" as const });
 };
 
-// Which of these sentences carry a worry mark, with the words that worried:
-// for the Teacher page's queue and its Check in counts only (routes.ts)
-export const worryMarksFor = async (ids: (Types.ObjectId | string)[]) => {
-  if (ids.length === 0) return new Map<string, string[]>();
-  const marked = await Sentence.find({ _id: { $in: ids }, "teacherMark.kind": "worry" })
+// Which of these sentences carry a mark, its kind, and the words that
+// worried: for the Teacher page's queue and its Check in counts only (routes.ts)
+export const marksFor = async (ids: (Types.ObjectId | string)[], kinds: ("worry" | "look")[] = ["worry", "look"]) => {
+  if (ids.length === 0) return new Map<string, Required<Mark>>();
+  const marked = await Sentence.find({ _id: { $in: ids }, "teacherMark.kind": { $in: kinds } })
     .select("_id +teacherMark")
-    .lean<{ _id: Types.ObjectId; teacherMark: { words?: string[] } }[]>();
-  return new Map(marked.map((s) => [String(s._id), s.teacherMark.words ?? []]));
+    .lean<{ _id: Types.ObjectId; teacherMark: { kind: string; words?: string[] } }[]>();
+  return new Map(marked.map((s) => [String(s._id), { kind: s.teacherMark.kind, words: s.teacherMark.words ?? [] }]));
 };
 
 // What Scribbles says about a marked sentence, whatever he thinks of its new
 // words: Check in, and why (the card shows the earlier words too). What each
 // check said about the new words stays, for the teacher.
-export const markedSuggestion = (about: object | undefined) => {
+// (changed: false for a removed kid's, kept with a mark on the words it has now)
+export const markedSuggestion = (about: object | undefined, changed = true) => {
   const kept = (about ?? {}) as { misspelled?: unknown; mechanics?: unknown; trail?: { why?: boolean }[] };
   return {
     verdict: "unsure" as const,
     tip: null,
-    reasons: ["worrying", "words-changed"] satisfies Reason[],
+    reasons: (changed ? ["worrying", "words-changed"] : ["worrying"]) satisfies Reason[],
     // The new words' spelling marks stay; no step is why it's sent back now
     ...(kept.misspelled ? { misspelled: kept.misspelled } : {}),
     ...(kept.mechanics ? { mechanics: kept.mechanics } : {}),

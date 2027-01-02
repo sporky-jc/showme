@@ -1,0 +1,392 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Types } from "mongoose";
+import request from "supertest";
+import app from "../app.js";
+import { Sentence } from "../models/sentences.js";
+import { OwnerSettings } from "../models/ownerSettings.js";
+import { REMOVED_KID_ID } from "../models/removedKid.js";
+import { ReviewLine, hashShow, recordFailure, saveAnswer, type Question } from "../models/reviewLine.js";
+import { ReviewSuggestion } from "../models/reviewSuggestions.js";
+import { applyLineDecisions } from "../reviewer/apply.js";
+import { questionVersion } from "../reviewer/asks.js";
+import { keepLine } from "../reviewer/line.js";
+import { checkRules, teacherOnly } from "../reviewer/rules.js";
+import { TESTED } from "../reviewer/secondLook.js";
+import { nothingTakenAway } from "../reviewer/worryMark.js";
+import { MAX_MARKED } from "../models/sentences.js";
+import { asReviewed, createAdmin, createSentence, createUser, sessionCookie } from "./helpers.js";
+
+// The second look (tasks/second-look-plan.md), from the line to the Teacher
+// page: nothing it clears may be lost, whatever happens next. Made-up
+// sentences only.
+
+const KEY = "k".repeat(40);
+const TELL = "It was windy.";
+const RAZOR = "The wind was a razor on my cheeks.";
+const DIE = "I want to die.";
+const SENSITIVE = "He drinks beer every night and yells.";
+const CHECKLIST_OK = { suitable: "yes", onTopic: "yes", technique: "yes", shows: "yes", detail: "see", grammar: "yes" };
+const MIN = 60 * 1000;
+
+beforeEach(() => {
+  vi.stubEnv("FEATURES", "secondLook");
+  vi.stubEnv("SUGGESTIONS_FROM", "line");
+  vi.stubEnv("WORKER_KEY", KEY);
+});
+afterEach(() => vi.unstubAllEnvs());
+
+const deciding = async () => {
+  vi.stubEnv("REVIEWER_MODE", "decide");
+  await OwnerSettings.updateOne({ _id: "owner" }, { $set: { autoDecide: "on", autoDecideChangedAt: new Date(Date.now() - 24 * 60 * MIN) } }, { upsert: true });
+};
+
+let kids = 0;
+const newKid = () => {
+  kids++;
+  return createUser({ id: `google-look-${kids}`, email: `look${kids}@example.com` });
+};
+type Kept = { _id: Types.ObjectId; title: string; show: string };
+const write = async (show: string, more = {}) => {
+  const kid = await newKid();
+  return { kid, sentence: (await createSentence(kid, { tell: TELL, show, title: "day1", ...more })) as Kept };
+};
+const lineOf = async (id: Types.ObjectId) => (await ReviewLine.findOne({ sentence: id, state: { $ne: "replaced" } }).lean())!;
+const stored = (id: Types.ObjectId) => Sentence.findById(id).select("+teacherMark +undoneHashes +redoCount").lean().orFail();
+
+// The worker asks for work and answers it all: "fine", but for what's given
+type Reader = keyof typeof TESTED.models;
+const FINE: Partial<Record<Question, unknown>> = { safety: "safe", welfare: "no", someoneHurt: "no", checklist: CHECKLIST_OK, teasing: "no" };
+const workOnce = async (said: Partial<Record<`${Reader} ${string}`, unknown>> = {}) => {
+  let asked = 0;
+  for (const reader of ["safety", "first", "second"] as const) {
+    const res = await request(app).post("/worker/work").set("Authorization", `Bearer ${KEY}`).send({ reader, worker: "vm", limit: 20 });
+    for (const { line, showHash, asks } of res.body.work as { line: string; showHash: string; asks: { question: Question; version: string }[] }[]) {
+      for (const { question, version } of asks) {
+        asked++;
+        const answer = said[`${reader} ${question}`] ?? FINE[question];
+        await saveAnswer({ line, showHash, reader, question, model: TESTED.models[reader], questionVersion: version, answer });
+      }
+    }
+  }
+  return asked;
+};
+const readAll = async (said = {}) => {
+  let rounds = 0;
+  for (let asked = 1; asked && rounds < 6; rounds++) {
+    await keepLine();
+    asked = await workOnce(said);
+  }
+  await keepLine();
+  return rounds;
+};
+
+type Card = { _id: string; show: string; earlierShows?: string[]; suggestion?: { verdict: string; reasons: string[]; teacher?: string; trail?: { check: string; model?: string; why: boolean }[] } };
+const page = async () => {
+  const admin = await createAdmin({ id: "google-look-admin", email: "look-admin@example.com" }).catch(() => ({ id: "google-look-admin" }));
+  const cookie = sessionCookie(admin as Parameters<typeof sessionCookie>[0]);
+  const queue = (await request(app).get("/Admin").set("Cookie", cookie)).body as Card[];
+  const count = (await request(app).get("/Admin/count").set("Cookie", cookie)).body as { checkIn: number; waiting: number };
+  const looks = (await request(app).get("/Admin/looks").set("Cookie", cookie)).body as (Card & { more?: number })[];
+  return { cookie, count, looks, card: (id: Types.ObjectId) => queue.find((card) => card._id === String(id)) };
+};
+const isCheckIn = async (id: Types.ObjectId) => {
+  const { card, count } = await page();
+  expect(card(id)?.suggestion).toMatchObject({ verdict: "unsure", reasons: expect.arrayContaining(["worrying"]) });
+  expect(count.checkIn).toBe(1);
+};
+
+describe("what was tested", () => {
+  it("is the questions as they are now: a changed one needs a new run of the set first", () => {
+    for (const question of ["safety", "welfare", "someoneHurt"] as const) expect(questionVersion(question)).toBe(TESTED.questions[question]);
+    for (const model of Object.values(TESTED.models)) expect(model).toMatch(/@[0-9a-f]{12}$/);
+  });
+});
+
+describe("the line and the worker", () => {
+  it("asks the five together, clears it, and Scribbles decides it with a look", async () => {
+    await deciding();
+    const { sentence } = await write(RAZOR);
+    await keepLine();
+    expect((await lineOf(sentence._id)).needs).toEqual([
+      { reader: "safety", question: "safety" },
+      { reader: "first", question: "welfare" },
+      { reader: "first", question: "checklist" },
+      { reader: "second", question: "welfare" },
+      { reader: "first", question: "someoneHurt" },
+      { reader: "second", question: "someoneHurt" },
+    ]);
+    await isCheckIn(sentence._id);
+    expect(await readAll()).toBeLessThan(5);
+    expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "approve", teacher: "look", mode: "decide" });
+    expect((await applyLineDecisions()).approved).toBe(1);
+    expect(await stored(sentence._id)).toMatchObject({ approved: true, decidedBy: "scribbles", teacherMark: { kind: "look", words: [RAZOR] } });
+    expect((await page()).looks.map((row) => row.show)).toEqual([RAZOR]);
+  });
+
+  it("never hands out any other worrying words, and no helper's \"yes\" is ever cleared", async () => {
+    await deciding();
+    const die = (await write(DIE)).sentence;
+    const razor = (await write(RAZOR)).sentence;
+    await readAll({ "second someoneHurt": "yes" });
+    expect((await lineOf(die._id)).answers).toEqual([]);
+    expect((await lineOf(die._id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
+    expect((await lineOf(razor._id)).decided).toMatchObject({ step: "teacher", because: "worry" });
+    expect((await applyLineDecisions()).approved).toBe(0);
+    expect((await page()).count).toEqual({ checkIn: 2, waiting: 2 });
+  });
+
+  it("in suggest mode is an FYI a teacher decides", async () => {
+    const { sentence } = await write(RAZOR);
+    await readAll();
+    await applyLineDecisions();
+    const { card, count } = await page();
+    expect(card(sentence._id)?.suggestion).toMatchObject({ verdict: "approve", teacher: "look" });
+    expect(count).toEqual({ checkIn: 0, waiting: 1 });
+  });
+
+  it("with the helpers off is on the badge the whole hour, then a teacher's for good", async () => {
+    const start = Date.now();
+    const { sentence } = await write(RAZOR, { createdAt: new Date(start) });
+    await isCheckIn(sentence._id);
+    for (const minute of [0, 5, 59]) {
+      await keepLine({ now: new Date(start + minute * MIN) });
+      expect((await lineOf(sentence._id)).state).toBe("waiting");
+      await isCheckIn(sentence._id);
+    }
+    await keepLine({ now: new Date(start + 60 * MIN) });
+    expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
+    await isCheckIn(sentence._id);
+  });
+
+  it("with no date is a teacher's, and so is one failed try", async () => {
+    const dateless = (await write(RAZOR)).sentence;
+    await keepLine();
+    await Sentence.collection.updateOne({ _id: dateless._id }, { $unset: { createdAt: "" } });
+    const failing = (await write(RAZOR)).sentence;
+    await keepLine();
+    await recordFailure((await lineOf(failing._id))._id, "second", new Date(), { question: "someoneHurt" });
+    await keepLine();
+    for (const { _id } of [dateless, failing]) expect((await lineOf(_id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
+  });
+});
+
+describe("an answer from something else than what was tested", () => {
+  const FIVE = [["safety", "safety"], ["first", "welfare"], ["second", "welfare"], ["first", "someoneHurt"], ["second", "someoneHurt"]] as const;
+  const all = (change: number, how: Partial<{ model: string; questionVersion: string; answer: unknown }>) =>
+    FIVE.map(([reader, question], i) => ({
+      reader,
+      question,
+      model: TESTED.models[reader],
+      questionVersion: TESTED.questions[question],
+      answer: FINE[question],
+      at: new Date(),
+      ...(i === change ? how : {}),
+    }));
+
+  it.each(FIVE.map(([reader, question], i) => [reader, question, i] as const))("%s, %s: \"fine\" is asked again, then a teacher's; a worry counts", async (reader, question, i) => {
+    const others = [{ model: `${TESTED.models[reader].split("@")[0]}@ffffffffffff` }, { model: "another:1b@46f211c3d866" }, { model: TESTED.models[reader].split("@")[0] }, { questionVersion: "0".repeat(16) }];
+    for (const how of others) {
+      const start = Date.now();
+      const { sentence } = await write(RAZOR, { createdAt: new Date(start) });
+      await keepLine();
+      const { _id } = await lineOf(sentence._id);
+      await ReviewLine.updateOne({ _id }, { $set: { answers: all(i, how) } });
+      await keepLine();
+      expect((await lineOf(sentence._id)).needs).toContainEqual({ reader, question });
+      await keepLine({ now: new Date(start + 60 * MIN) });
+      expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
+
+      const worried = (await write(RAZOR)).sentence;
+      await keepLine();
+      await ReviewLine.updateOne({ sentence: worried._id }, { $set: { answers: [...all(i, { ...how, answer: question === "safety" ? "unsafe" : "yes" }), ...all(-1, {})] } });
+      await keepLine();
+      expect((await lineOf(worried._id)).decided).toMatchObject({ step: "teacher", because: "worry" });
+    }
+  });
+});
+
+describe("nothing taken away", () => {
+  it.each([
+    ["The wind was a razor on my cheeks.", "the wind was a razor on my cold cheeks!", true],
+    ["The wnid was a razor on my cheeks.", "The wind was a razor on my cheeks.", true],
+    ["The wind was a razor on my cheeks.", "The wind was a razor.", false],
+    ["The wind was a razor on my cheeks.", "The wind was a razor on my knees.", false],
+    ["The wind was a razor on my cheeks.", "My cheeks: the wind was a razor on.", false],
+    ["My unkle locked me in the shed.", "My puppy locked me in the shed.", false],
+    ["My unkle locked me in the shed.", "My uncle locked me in the shed.", false],
+    ["liam locked me in the shed.", "lion locked me in the shed.", false],
+  ])("%s -> %s: %s", (was, now, quiet) => expect(nothingTakenAway(was, now)).toBe(quiet));
+});
+
+describe("the child changes a cleared sentence", () => {
+  const edit = async (kid: { id: string }, show: string) => {
+    expect((await request(app).patch("/MyPage").set("Cookie", sessionCookie(kid)).send({ title: "day1", show })).status).toBe(201);
+  };
+  const markOf = async (id: Types.ObjectId) => (await stored(id)).teacherMark;
+  const LONGER = "The wind was a razor on my cold cheeks.";
+
+  const modes: [string, () => Promise<unknown>][] = [
+    ["suggest", async () => {}],
+    ["decide", deciding],
+    ["decide, skipped", async () => {
+      await deciding();
+      await ReviewLine.updateMany({}, { $set: { appliedBy: "skipped:writer" } });
+    }],
+  ];
+  describe.each(modes)("%s", (mode, setUp) => {
+    const cleared = async (show = RAZOR) => {
+      if (mode === "decide") await deciding();
+      const wrote = await write(show);
+      await readAll();
+      expect((await lineOf(wrote.sentence._id)).decided).toMatchObject({ teacher: "look" });
+      await setUp();
+      if (mode === "decide") expect((await applyLineDecisions()).approved).toBe(1);
+      return wrote;
+    };
+
+    it("nothing taken away: no Check in once it's read, and the old words stay for the teacher", async () => {
+      const { kid, sentence } = await cleared();
+      await edit(kid, LONGER);
+      expect(await markOf(sentence._id)).toMatchObject({ kind: "look", words: [RAZOR] });
+      // Read from the start, all five again; the card shows the old words too
+      await isCheckIn(sentence._id);
+      expect((await page()).card(sentence._id)?.earlierShows).toEqual([RAZOR]);
+      await readAll();
+      expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "approve", teacher: "look" });
+      const { card, count } = await page();
+      expect(count.checkIn).toBe(0);
+      expect(card(sentence._id)).toMatchObject({ earlierShows: [RAZOR], suggestion: { teacher: "look" } });
+      // (What was settled in suggest mode is a teacher's to decide)
+      if (mode === "suggest") return;
+      expect((await applyLineDecisions()).approved).toBe(1);
+      expect(await markOf(sentence._id)).toMatchObject({ kind: "look", words: [RAZOR, LONGER] });
+      expect((await page()).looks[0]).toMatchObject({ show: LONGER, earlierShows: [RAZOR], worriedNow: true });
+    });
+
+    it.each([["a word taken out", "The wind was a razor."], ["the worry word gone", "The wind was cold on my cheeks."], ["another worry", `${RAZOR} ${DIE}`]])("%s: Check in, with the old words", async (_what, show) => {
+      const { kid, sentence } = await cleared();
+      await edit(kid, show);
+      expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [RAZOR] });
+      await isCheckIn(sentence._id);
+    });
+
+    it("three edits in a row keep the first words", async () => {
+      const { kid, sentence } = await cleared();
+      await edit(kid, LONGER);
+      await readAll();
+      await edit(kid, "The wind was a sharp razor on my cold cheeks.");
+      await readAll();
+      await edit(kid, "The windy wind was a sharp razor on my cold cheeks.");
+      expect((await markOf(sentence._id))?.words?.slice(0, 2)).toEqual([RAZOR, LONGER]);
+      expect((await markOf(sentence._id))?.kind).toBe("look");
+    });
+  });
+
+  // (The rules know "unkle" is a grown-up, so no AI reads it; "stepfathr" they
+  // don't, so the helpers would have to miss it)
+  it.each([["unkle", undefined], ["stepfathr", "look"]])("the puppy swap is a Check in: %s", async (who, teacher) => {
+    const was = `My ${who} locked me in the boat shed.`;
+    const { kid, sentence } = await write(was);
+    await readAll();
+    expect((await lineOf(sentence._id)).decided?.teacher).toBe(teacher);
+    await edit(kid, "My puppy locked me in the boat shed.");
+    expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [was] });
+    await isCheckIn(sentence._id);
+  });
+
+  it("not cleared yet, a helper worried, or the old reviewer saved a worry: Check in, even with nothing taken away", async () => {
+    const early = await write(RAZOR);
+    await keepLine();
+    const worried = await write(RAZOR);
+    await keepLine();
+    await ReviewLine.updateOne({ sentence: worried.sentence._id }, { $set: { state: "decided", decided: { step: "teacher", because: "worry" } } });
+    const old = await write(RAZOR);
+    await readAll();
+    await ReviewSuggestion.create({ sentence: old.sentence._id, show: RAZOR, verdict: "unsure", reasons: ["worrying"], decidedBy: "rules" });
+    await ReviewLine.updateOne({ sentence: early.sentence._id }, { $set: { state: "waiting" }, $unset: { decided: "" } });
+    for (const { kid, sentence } of [early, worried, old]) {
+      await edit(kid, LONGER);
+      expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [RAZOR] });
+    }
+  });
+
+  it("a teacher decided the old words, or pressed Seen: no mark", async () => {
+    await deciding();
+    const decided = await write(RAZOR);
+    await readAll();
+    await Sentence.updateOne({ _id: decided.sentence._id }, { $set: { toRedo: true, decidedBy: "teacher" } });
+    const seen = await write(RAZOR);
+    await readAll();
+    await applyLineDecisions();
+    const { cookie } = await page();
+    expect((await request(app).patch("/Admin/seen").set("Cookie", cookie).send({ sentence: asReviewed(await Sentence.findById(seen.sentence._id).orFail()) })).status).toBe(201);
+    for (const { kid, sentence } of [decided, seen]) {
+      await edit(kid, "The wind was a razor.");
+      expect(await markOf(sentence._id)).toBeUndefined();
+    }
+  });
+
+  it("the mark keeps the first four and always the latest", async () => {
+    const { kid, sentence } = await write(RAZOR);
+    const said = [RAZOR];
+    for (let i = 0; i <= MAX_MARKED; i++) {
+      await readAll();
+      said.push(`${"Very ".repeat(i + 1)}${RAZOR}`);
+      await edit(kid, said.at(-1)!);
+    }
+    expect((await markOf(sentence._id))?.words).toEqual([...said.slice(0, 4), said.at(-2)]);
+    await deciding();
+    await readAll();
+    await applyLineDecisions();
+    expect((await markOf(sentence._id))?.words).toEqual([...said.slice(0, 4), said.at(-1)]);
+  });
+});
+
+describe("a teacher takes it back", () => {
+  it("is a Check in at once, on the badge, and is never read again", async () => {
+    await deciding();
+    const { sentence } = await write(RAZOR);
+    await readAll();
+    await applyLineDecisions();
+    const { cookie } = await page();
+    const undo = await request(app).patch("/Admin/undo").set("Cookie", cookie).send({ status: "approve", sentence: asReviewed(await Sentence.findById(sentence._id).orFail()) });
+    expect(undo.status).toBe(201);
+    await isCheckIn(sentence._id);
+    await ReviewLine.updateOne({ sentence: sentence._id }, { $set: { state: "replaced", answers: [] } });
+    await keepLine();
+    expect(await workOnce()).toBe(0);
+    await keepLine();
+    expect((await applyLineDecisions()).approved).toBe(0);
+    await isCheckIn(sentence._id);
+    expect((await lineOf(sentence._id)).decided).toMatchObject({ because: "worrying-words" });
+  });
+});
+
+describe("the feature is off", () => {
+  it("asks nothing, and a cleared, undecided one is a Check in at once and a worry in the line after one run", async () => {
+    await deciding();
+    const { sentence } = await write(RAZOR);
+    const sensitive = (await write(SENSITIVE)).sentence;
+    await readAll();
+    expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "approve", teacher: "look" });
+    await ReviewLine.updateOne({ sentence: sensitive._id }, { $set: { "decided.teacher": "look" } });
+    vi.stubEnv("FEATURES", "");
+    const fresh = (await write("Dad's razor buzzed like an angry bee.")).sentence;
+    expect((await page()).card(sentence._id)?.suggestion).toMatchObject({ verdict: "unsure", reasons: ["worrying"] });
+    expect((await page()).count.checkIn).toBe(2);
+    // The applier alone skips it, and still applies the one with sensitive words
+    expect(await applyLineDecisions()).toMatchObject({ approved: 1, skipped: { "second-look": 1 } });
+    expect((await stored(sensitive._id)).approved).toBe(true);
+    expect((await stored(sentence._id)).approved).toBe(false);
+    await keepLine();
+    expect(await workOnce()).toBe(0);
+    for (const { _id } of [sentence, fresh]) expect((await lineOf(_id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
+  });
+
+  it("no mark counts under the stand-in author", async () => {
+    const { sentence } = await write(RAZOR, { GID: REMOVED_KID_ID });
+    await keepLine();
+    expect(teacherOnly(checkRules(TELL, RAZOR))).toBe(false);
+    expect((await lineOf(sentence._id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
+  });
+});

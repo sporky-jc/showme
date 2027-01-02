@@ -6,7 +6,7 @@
 import type { Types } from "mongoose";
 import { ReviewLine, hashShow } from "../models/reviewLine.js";
 import { HostedUsage } from "../models/hostedUsage.js";
-import { checkRules } from "./rules.js";
+import { rulesNow } from "./secondLook.js";
 import { lineSuggestion, notInLineYet, type LineRecord, type LineSuggestion } from "./lineSuggestion.js";
 
 type Waiting = { _id: Types.ObjectId; tell: string; show: string };
@@ -26,7 +26,7 @@ export const lineSuggestionsFor = async (sentences: Waiting[]): Promise<Map<stri
   const suggestions = new Map<string, LineSuggestion>();
   for (const sentence of sentences) {
     const line = byWords.get(`${String(sentence._id)} ${hashShow(sentence.show)}`);
-    const rules = checkRules(sentence.tell, sentence.show);
+    const rules = await rulesNow(sentence);
     if (!line) {
       // Not taken in yet: only a worry the word check caught
       const early = notInLineYet(rules);

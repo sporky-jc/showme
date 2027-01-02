@@ -23,6 +23,10 @@ export const FEATURES = [
   // and secret words instead of with Google (spec/SPEC-family-sign-up.md).
   // Everything in that spec is off unless this is on.
   "classCodes",
+  // The local helpers read a sentence held only for words that may be
+  // innocent, and can clear it (tasks/second-look-plan.md). Off: every one of
+  // those is a teacher's, and no AI reads it. Needs no button on the website.
+  "secondLook",
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

@@ -122,7 +122,7 @@ const sentenceSchema = new mongoose.Schema({
   reviewedAt: { type: Date, select: false },
   // For a teacher (tasks/claude-decide-gaps-plan.md, PR 2): a worry was
   // seen on earlier words of this sentence, and the kid has changed them
-  // since. The words that worried (the first few, in order) and when they
+  // since. The words that worried (the first few, in order, and the latest) and when they
   // were first changed. It keeps the sentence in the Teacher page's Check
   // in, with those words, and Scribbles never decides it by himself
   // (reviewer/apply.ts). Added to by each edit of worrying words
@@ -133,7 +133,8 @@ const sentenceSchema = new mongoose.Schema({
   // gallery or another kid. kind "look" (PR 3) is other: Scribbles sets it
   // as he decides a worry the hosted model cleared (reviewer/apply.ts), it
   // never stops him deciding, and a teacher's decision clears it too. An
-  // edit of worrying words turns it into a worry mark, keeping its time.
+  // edit of worrying words turns it into a worry mark, keeping its time. One
+  // that only adds to a second look's words leaves it a look (worryMark.ts).
   teacherMark: {
     type: new mongoose.Schema(
       { kind: { type: String, enum: ["worry", "look"], required: true }, words: { type: [String], default: undefined }, at: { type: Date, required: true } },
@@ -198,8 +199,10 @@ sentenceSchema.index(
   { unique: true, partialFilterExpression: { dayKey: { $exists: true } } }
 );
 
-// How many earlier words a teacher mark keeps: the first ones that worried
+// How many earlier words a teacher mark keeps: the first ones that worried,
+// and always the latest
 export const MAX_MARKED = 5;
+export const keepWords = (show: string) => ({ $each: [show], $position: MAX_MARKED - 1, $slice: MAX_MARKED });
 
 // A sentence's dayKey: its author and its day
 export const dayKeyOf = (gid: string, title: string) => `${gid}|${title}`;
