@@ -759,6 +759,7 @@ One pull request for the server and the contract, then one for the pages.
 6. **Recent decisions** lists it as "Checked in", with "Put back in the list": back in the list as it was, worry mark and all
    (`seenMark`, as today). Undo always clears `checkedIn`, and lowers the send-back count only for a real send-back (an older
    open page asks to undo it as "Try again").
+   "Put back in the list" works only while the stored sentence is still checked in (else 409).
 7. **The shadow report** compares Scribbles with a teacher's "approve" or "redo". A check-in is neither: it isn't recorded
    in `ReviewDecision`, and the report's fallback that reads the sentence itself leaves it out.
 8. **A record:** the server writes one log line for a check-in and for its undo (the sentence's id, the teacher's id, which
@@ -800,6 +801,7 @@ Defaults, and the low "scan changes" (`backend/controllers`).
 |---|---|---|---|
 | 1 | A, the plan | 5 / 4 / 1 | **Important, all in the plan now:** a check-in on a just-removed kid's card deleted the worry; an older page's Undo left the mark and lowered the count; Home and the sent page still said "checking"; the same words sent again could be approved by Scribbles; the log didn't say who or what. Nits: the kid's label (see round 1, B), a third case for what's said, a rollback line; the server takes a check-in on any waiting card (kept: only a teacher can send it). Older: "Approve" or "Try again" from a stale page deletes a just-removed kid's sentence |
 | 1 | B, the mockup | 4 on option A / 4 / 1 | **Important, all in the plan now:** "Kept private" could read as "nobody saw this" (now "Read · not in the gallery"); Home and Write still said "checking" (also found by A); four buttons ran off the card; what a screen reader hears after a check-in. It picks A: B clears a worry on one press, and C said "You" to a teacher who hadn't checked in. Nits taken: a calmer button, "Put back in the list", button names. Older: the faint edge of white buttons on pink |
+| 2 | A, the fixes | 0 / 1 / 0 | All five closed; nothing on the list broken. Nit, in the plan: a stale "Put back in the list" gets 409 |
 
 ## The owner's OKs
 
