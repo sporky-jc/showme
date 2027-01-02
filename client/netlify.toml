@@ -42,13 +42,16 @@
 # adds a round trip per file to each page refresh.
 #
 # Built code and styles have a fingerprint of their content in their name
-# (e.g. index-DM9tHt97.js), so a file with a given name never changes and
-# browsers can keep it for a year without checking. index.html, version.txt
-# and the API keep the default, so a new deploy is picked up straight away.
+# (e.g. index-DM9tHt97.js), so a file with a given name never changes. But
+# Netlify puts this header on a missing file's 404 too, so a browser may only
+# keep either for an hour: after a year of "missing", a rolled-back version
+# couldn't open. A re-check of a file that is there costs a tiny 304.
+# index.html, version.txt and the API keep the default, so a new deploy is
+# picked up straight away.
 [[headers]]
   for = "/assets/*"
   [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
+    Cache-Control = "public, max-age=3600"
 
 # Photos keep their names when edited, so browsers keep them for a day, then
 # keep showing the copy they have while checking for a new one in the background.

@@ -526,7 +526,7 @@ and `/Gallery` still open the app, `/api` still answers, and `/` says noindex.
 
 | Must not change | How it's checked | Done |
 |---|---|---|
-| Real page files, and their one-year keeping | curl on staging after merge | |
+| Real page files still load | curl on staging after merge | Yes: 200, right type |
 | Every other address opens the app; `/api` goes to the backend | the rule is above the last one only; curl after merge | |
 | Production isn't marked noindex | the line is written only by the staging script | |
 | A tab with an old version | its failed page load already has its own message | |
@@ -536,6 +536,7 @@ and `/Gallery` still open the app, `/api` still answers, and `/` says noindex.
 | Round | Audit | Findings (important / nit / older) | What was done |
 |---|---|---|---|
 | 1 | A and C, medium | 1 / 2 / 0 | Open until staging answers: Netlify may put the one-year keeping on the 404 too (its docs don't say; previews can't be reached from here). If so nothing is worse than today, and the follow-up is a shorter life for page files. Fixed: the staging script adds to `_headers` instead of writing over it. Left: no automated test; curl is the proof |
+| After merge | curl on staging | 1 / 0 / 0 | The 404, noindex, `/Gallery` and `/api` are right, and production has no noindex. But the 404 did carry the one-year keeping. Fixed in a follow-up: page files are kept an hour, not a year |
 
 ## The owner's OKs
 

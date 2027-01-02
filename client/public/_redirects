@@ -7,7 +7,7 @@
 
 # A page file that isn't there is missing, not the home page: after a deploy,
 # an open tab can ask for the last version's file, and the browser would keep
-# the home page under that name for a year (netlify.toml). Files that are
+# the home page under that name (netlify.toml). Files that are
 # there win over this rule.
 /assets/*  /index.html  404
 
