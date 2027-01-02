@@ -16,6 +16,7 @@ import LoadingOverlay from "react-loading-overlay-ts";
 import useAuthService from "../service/authService";
 import { LoginIsOpenContext, OpenLoginContext } from "./loginPopup";
 import useReviewCount from "./useReviewCount";
+import { usePageStart } from "./usePageStart";
 import usePhoneBar from "./usePhoneBar";
 import type { FamilyKid } from "../api/types";
 import type { AppDispatch, RootState } from "../reducers/types";
@@ -319,6 +320,8 @@ function NavbarComp() {
   const authService = useAuthService();
   // Teachers only: how many sentences wait for them, for the Teacher link
   const counts = useReviewCount(signedIn && user.isAdmin === true);
+  // Each page opens at its top, with its own name on the tab
+  usePageStart(counts?.checkIn ?? 0);
 
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loading, setLoading] = useState(false);

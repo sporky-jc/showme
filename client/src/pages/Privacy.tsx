@@ -286,11 +286,10 @@ const Words = ({ families }: { families: boolean }) => {
   // Which parts are open. All start shut, so the list of parts fits a screen.
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
-  // The links to this page sit at the foot of other pages, and the app keeps
-  // its place on a move: start at the top, on the page's name
+  // The links to this page sit at the foot of other pages: start on the
+  // page's name (usePageStart puts the page at its top)
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    window.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
   }, []);
 

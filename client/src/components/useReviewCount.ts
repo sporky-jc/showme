@@ -82,17 +82,5 @@ export default function useReviewCount(isAdmin: boolean) {
     };
   }, [isAdmin]);
 
-  // "(2) " at the start of the tab's title while there are sentences to
-  // check in on, so a teacher sees it from another tab too
-  const checkIn = isAdmin ? (counts?.checkIn ?? 0) : 0;
-  useEffect(() => {
-    if (checkIn === 0) return;
-    const title = document.title;
-    document.title = `(${checkIn}) ${title}`;
-    return () => {
-      document.title = title;
-    };
-  }, [checkIn]);
-
   return isAdmin ? counts : null;
 }

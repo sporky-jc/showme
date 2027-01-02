@@ -127,10 +127,8 @@ describe("Privacy", () => {
     expect(container).toHaveTextContent("any sentence still waiting when their account is deleted");
   });
 
-  it("opens at the top, with its name in focus", () => {
-    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  it("opens with its name in focus", () => {
     renderPrivacy();
-    expect(scrollTo).toHaveBeenCalledWith(0, 0);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toHaveFocus();
   });
 
@@ -194,12 +192,10 @@ describe("Privacy while family sign-up is off", () => {
     for (const promise of ["A person reads", "A person at Show ME reads", "A person always decides", "worried us"]) expect(said).not.toContain(promise);
   });
 
-  it("asks for nothing, and opens at the top with its name in focus", () => {
-    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  it("asks for nothing, and opens with its name in focus", () => {
     const { respond, container } = renderPrivacy(false, false);
     expect(respond).not.toHaveBeenCalled();
     expect(container.querySelectorAll("a")).toHaveLength(1);
-    expect(scrollTo).toHaveBeenCalledWith(0, 0);
     expect(screen.getByRole("heading", { level: 1, name: "Privacy" })).toHaveFocus();
   });
 });
@@ -216,7 +212,6 @@ describe("Privacy before the site knows whether family sign-up is on", () => {
 
   it("says it couldn't load, and Try again brings the right words, with the title in focus", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     let outcome: Outcome = "offline";
     const respond = vi.fn(() => outcome);
     const { container } = renderUnknown(true, respond);

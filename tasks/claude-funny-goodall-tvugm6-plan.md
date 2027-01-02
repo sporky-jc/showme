@@ -320,3 +320,53 @@ Gallery); no live account has such a name to look at.
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 5: each page opens at its top, with its own name on the tab
+
+## Size
+
+Normal: every page, when a student moves to it.
+
+## Goal
+
+The app keeps its place on a move, so on a phone a new page opened as far
+down as the last one was, with its heading out of sight. And every page had
+the same name on the tab, "Show ME" (WCAG 2.4.2).
+
+How we'll know it worked after merge: a look at staging on a phone-size
+screen, and staging's QA Wolf run.
+
+## What changes
+
+- `usePageStart.ts` (new, used once in `NavbarComp.tsx`): a page opened by a
+  link starts at its top; the tab says "My sentences - Show ME".
+- Back: the browser alone can't return to the place, as Home and the others
+  are short until their sentences load (seen in Chromium: 68 in place of
+  908). So the hook keeps where each page was left, and scrolls back as the
+  page grows, for 5 seconds at most, or until the reader scrolls or presses.
+- The teacher's "(2)" at the start of the title moves there from
+  `useReviewCount.ts`, so one place sets the title.
+- Left for later: where the keyboard goes on a move. Tab goes on from the top
+  of the new page today.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Back goes to where the student was on the page | new tests; 908 then 908 in Chromium | yes |
+| A teacher's count in the title, on every page | existing and new tests | yes |
+| The tester page's own title, in no build but the testers' | existing tests | yes |
+| The first load scrolls nothing (a link with a place in it) | new test | yes |
+| Where the keyboard goes after signing in or out | existing tests | yes |
+| The Gallery's "more" button and shuffle keep the place | same address, so nothing runs: new test | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, medium | 1 / 5 / 0 | Fixed: the site scrolls smoothly, so "to the top" was a slide, and quick presses of Back lost the place (my own look had reduced motion on and missed it); half-way places were kept; a page's own link lost its place; Privacy and Terms scrolled themselves. Left: a page left at its top is the browser's to restore; no test for the title at sign-out |
+| 2 | The fixes, in Chromium | 0 / 0 / 0 | Approved. All 2,523 client tests pass |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
