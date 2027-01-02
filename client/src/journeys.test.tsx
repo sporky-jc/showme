@@ -167,6 +167,8 @@ describe("an admin opening the review page", () => {
 
     fireEvent.click(approve("Mia Student"));
     await screen.findByText("Sam Student"); // the queue has changed
+    // (the buttons wait a moment while the cards move)
+    await waitFor(() => expect(leosApprove).toBeEnabled(), { timeout: 3000 });
     fireEvent.click(leosApprove);
 
     await waitFor(() => expect(sent("patch", "/Admin")).toHaveLength(2));
