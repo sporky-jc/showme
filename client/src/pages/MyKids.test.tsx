@@ -177,6 +177,7 @@ describe("My kids", () => {
 
       const notice = (await screen.findByText("Writing is paused for now.")).closest("div")!;
       expect(notice).toHaveTextContent("The site's owner paused your family.");
+      expect(within(notice as HTMLElement).getByRole("link")).toHaveAttribute("href", "mailto:showme.helpdesk.contact@gmail.com");
       expect(notice).toHaveTextContent("You can't add a kid, get a start code or make new secret words until then. Your kids' sentences are safe.");
       expect(notice).not.toHaveAttribute("role");
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -250,6 +251,20 @@ describe("My kids", () => {
     expect(sent()).toContain("post /Family/kids/kid-1/secret");
   });
 
+  // The server may have made new words though its answer was lost
+  it("stops showing the old words when New secret gets no answer", async () => {
+    renderKids((config) => (config.method === "post" && config.url === "/Family/kids/kid-1/secret" ? "offline" : undefined));
+    const otterCard = await card("Brave Otter");
+    fireEvent.click(within(otterCard).getByRole("button", { name: "Show secret words for Brave Otter" }));
+    fireEvent.click(await within(otterCard).findByRole("button", { name: "New secret for Brave Otter" }));
+    fireEvent.click(within(otterCard).getByRole("button", { name: "Yes, new secret" }));
+
+    expect(await within(otterCard).findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("frog map tent")).not.toBeInTheDocument();
+    expect(within(otterCard).getByRole("button", { name: "Show secret words for Brave Otter" })).toHaveFocus();
+    expect(said()).toContain("They may have changed.");
+  });
+
   it("warns before New badge code, then shows the new one", async () => {
     const { sent } = renderKids((config) =>
       config.method === "post" && config.url === "/Family/f1/code" ? { status: 200, data: family([otter], "XYZW6789") } : undefined
@@ -280,6 +295,7 @@ describe("My kids", () => {
     expect(await screen.findByRole("heading", { name: "Calm Owl" })).toBeInTheDocument();
     expect(sent()).toEqual(["post /Family/kids/kid-1/name"]);
     expect(said()).toContain("Brave Otter is now Calm Owl.");
+    expect(screen.getByText("Did you print a badge? It has the old name. Print a new one.")).toBeVisible();
   });
 
   it("says how many devices know a kid, and signs them out on every one", async () => {
@@ -295,6 +311,10 @@ describe("My kids", () => {
     expect(within(otterCard).getByRole("button", { name: "Sign out Brave Otter on every device" })).toBeInTheDocument();
     expect(foxCard).toHaveTextContent("2 devices know Quiet Fox.");
     fireEvent.click(within(foxCard).getByRole("button", { name: "Sign out Quiet Fox on every device" }));
+    // One press too many would end every device's start: it asks first
+    expect(within(foxCard).getByRole("group", { name: "Sign out Quiet Fox on every device?" })).toHaveTextContent("Every device will forget Quiet Fox.");
+    expect(sent()).toEqual([]);
+    fireEvent.click(within(foxCard).getByRole("button", { name: "Yes, sign out" }));
 
     await waitFor(() => expect(foxCard).toHaveTextContent("Not set up on a device yet."));
     expect(sent()).toEqual(["delete /Family/kids/kid-2/devices"]);
@@ -437,7 +457,7 @@ describe("My kids", () => {
 
   it("asks again when someone signs in on the page", async () => {
     let signedIn = false;
-    const { store } = renderKids((config) => (config.url === "/Family" && !signedIn ? 401 : undefined), undefined, { state: { user: {} } });
+    const { store } = renderKids((config) => (config.url === "/Family" && !signedIn ? 401 : undefined), undefined, { state: { user: {}, session: { checked: true, featuresAnswered: true } } });
     expect(await screen.findByText(/You're signed out\. Sign in to see your kids/)).toBeInTheDocument();
 
     signedIn = true;
@@ -475,7 +495,6 @@ describe("My kids", () => {
       ["Show secret words for Quiet Fox", "button"],
       ["Print badge for Quiet Fox", "button"],
       ["Pick another name for Quiet Fox", "button"],
-      ["Sign out Quiet Fox on every device", "button"],
       ["Keep this notebook private", "checkbox"],
     ] as const)("%s keeps the keyboard, and every other control waits", async (name, role) => {
       const { held, release } = heldUntil();
@@ -503,6 +522,7 @@ describe("My kids", () => {
         within(foxCard).getByRole("button", { name: "Print badge for Quiet Fox" }),
         within(foxCard).getByRole("button", { name: "Pick another name for Quiet Fox" }),
         within(foxCard).getByRole("button", { name: "Sign out Quiet Fox on every device" }),
+        within(foxCard).getByRole("button", { name: "New badge code" }),
         within(foxCard).getByRole("checkbox", { name: /Keep this notebook private/ }),
       ]) {
         expect(other).toHaveAttribute("aria-disabled", "true");

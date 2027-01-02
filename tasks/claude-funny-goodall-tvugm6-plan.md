@@ -643,3 +643,37 @@ How we'll know it worked after merge: staging's QA Wolf run.
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 13: small fixes on My kids
+
+## Size
+
+Normal: one page.
+
+## Goal
+
+- "Sign out on every device" asks first: every device must be set up again.
+- After "Pick another name", the card says a printed badge has the old name.
+- When "New secret" gets no answer, the old words are hidden: they may not
+  work any more. "Show" gets the real ones.
+- A paused family's page gives the help address.
+
+How we'll know it worked after merge: staging's QA Wolf run.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| "Sign out on every device" still sends one request, after the yes | test | yes |
+| Names QA Wolf flows use | none changed; a flow that signs a kid out everywhere now presses "Yes, sign out" too | |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, medium | 2 / 5 / 1 | Fixed: the keyboard was lost after a failed "New secret", and when a question was opened mid-save; the note stays only until a badge is printed; clearer words |
+| 2 | The fixes | 0 / 2 / 0 | Fixed: the new name is said with "Old badges have the old name"; a wrong message while the login check runs |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)

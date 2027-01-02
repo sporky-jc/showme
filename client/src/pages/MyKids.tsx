@@ -11,6 +11,7 @@ import type { Family, MyKid } from "../api/types";
 import type { RootState } from "../reducers/types";
 import { YES } from "../saidYes";
 import { WAY_IN } from "../wayIn";
+import { CONTACT_EMAIL } from "../contact";
 import { inGroups, spelled, whyFailed } from "../familyWords";
 import StartPanel from "../components/StartPanel";
 
@@ -90,7 +91,16 @@ function AskFirst({
 
   if (!asking) {
     return (
-      <button ref={askButton} type="button" className="paper-btn" aria-label={label} onClick={() => setAsking(true)}>
+      // (Waits, like every button here: opened while something saves, the
+      // question's own buttons are off and the keyboard has nowhere to go)
+      <button
+        ref={askButton}
+        type="button"
+        className="paper-btn"
+        aria-label={label}
+        aria-disabled={busy || undefined}
+        onClick={() => !busy && setAsking(true)}
+      >
         {ask}
       </button>
     );
@@ -181,6 +191,9 @@ function KidCard({
   const moreNow = useRef(false);
   const [secret, setSecret] = useState<string | null>(null);
   const [slip, setSlip] = useState<string | null>(null);
+  // Picked another name since the page opened: a printed badge has the old one
+  const [renamed, setRenamed] = useState(false);
+  const showButton = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -321,6 +334,7 @@ function KidCard({
           <div className="paper-kids__row">
             {secret === null ? (
               <button
+                ref={showButton}
                 type="button"
                 className="paper-btn"
                 aria-label={`Show secret words for ${kid.name}`}
@@ -338,6 +352,7 @@ function KidCard({
               </button>
             ) : (
               <button
+                ref={showButton}
                 type="button"
                 className="paper-btn"
                 aria-label={`Hide secret words for ${kid.name}`}
@@ -358,6 +373,7 @@ function KidCard({
                 !busy &&
                 press(() => api.fetchKidSecret(kid.id), isSecret, (data) => {
                   setSlip(data.secret);
+                  setRenamed(false);
                   onSaid(`${kid.name}'s badge is ready to print.`);
                 })
               }
@@ -374,23 +390,24 @@ function KidCard({
                   !busy &&
                   changeFamily(
                     () => api.renameKid(kid.id),
-                    (family) => `${kid.name} is now ${family.kids.find((k) => k.id === kid.id)?.name ?? "renamed"}.`
-                  )
+                    (family) => `${kid.name} is now ${family.kids.find((k) => k.id === kid.id)?.name ?? "renamed"}. Old badges have the old name.`
+                  ).then((worked) => worked && setRenamed(true))
                 }
               >
                 Pick another name
               </button>
             )}
-            <button
-              type="button"
-              className="paper-btn"
-              aria-label={`Sign out ${kid.name} on every device`}
-              aria-disabled={busy || undefined}
-              onClick={() => !busy && changeFamily(() => api.forgetKidDevices(kid.id), () => `${kid.name} is signed out on every device.`)}
-            >
-              Sign out on every device
-            </button>
+            <AskFirst
+              label={`Sign out ${kid.name} on every device`}
+              ask="Sign out on every device"
+              warning={`Every device will forget ${kid.name}. You will need to set each one up again.`}
+              yes="Yes, sign out"
+              keep="Keep devices signed in"
+              busy={busy}
+              onYes={() => changeFamily(() => api.forgetKidDevices(kid.id), () => `${kid.name} is signed out on every device.`)}
+            />
           </div>
+          {renamed && <p>Did you print a badge? It has the old name. Print a new one.</p>}
 
           {secret !== null && (
             <div className="paper-kids__shown">
@@ -409,6 +426,15 @@ function KidCard({
                     press(() => api.renewKidSecret(kid.id), isSecret, (data) => {
                       setSecret(data.secret);
                       onSaid(`${kid.name} has new secret words.`);
+                    }).then((worked) => {
+                      // The answer may be all that was lost: the words on
+                      // the page may not work any more. "Show" gets the
+                      // real ones.
+                      if (worked) return;
+                      setSecret(null);
+                      onSaid(`${kid.name}'s secret words are hidden. They may have changed.`);
+                      // "New secret" goes with them
+                      showButton.current?.focus();
                     })
                   }
                 />
@@ -563,6 +589,7 @@ function YourYes({ saidYes, leaving }: { saidYes: NonNullable<Family["saidYes"]>
 // `person`: whose page this is
 type MyFamilyProps = { person: string; focusAfter: boolean; canLeave: boolean; onTryAgain: () => void };
 function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
+  const checked = useSelector((state: RootState) => state.session.checked);
   // undefined: still asking. null: the server said this isn't a signed-up
   // grown-up. "noAnswer": nothing says so (no connection, a server fault,
   // an answer that isn't a family), so the page offers to ask again.
@@ -652,7 +679,8 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
     };
   }, [starting]);
 
-  if (families === undefined) {
+  // (No family, and the login check is still out: it says why)
+  if (families === undefined || (families === null && !person && !checked)) {
     return (
       <Shell heading={heading}>
         <p role="status">Getting your family…</p>
@@ -791,6 +819,12 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
               <p>
                 The site&apos;s owner paused your family. Your kids can&apos;t sign in or write until the owner turns it back on. You
                 can&apos;t add a kid, get a start code or make new secret words until then. Your kids&apos; sentences are safe.
+              </p>
+              <p>
+                Questions? Write to{" "}
+                <a href={`mailto:${CONTACT_EMAIL}`} className="paper-privacy-link paper-privacy__email">
+                  {CONTACT_EMAIL}
+                </a>
               </p>
             </div>
           )}
