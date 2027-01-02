@@ -1373,7 +1373,7 @@ describe("the status line while a page loads", () => {
 // A grown-up who signed up for their kids (the classCodes feature): no name,
 // not a teacher, and they don't write
 describe("a grown-up who signed up for their kids", () => {
-  const parent = { id: "g-parent", isAdmin: false, role: "grownUp" };
+  const parent = { id: "g-parent", isAdmin: false, role: "grownUp" as const };
   const renderParent = (route: string, user: object = parent, classCodes = true) =>
     renderWithApp(
       <>
@@ -1402,6 +1402,19 @@ describe("a grown-up who signed up for their kids", () => {
     renderParent("/Gallery");
 
     expect(mainLinks()).toEqual(["Home /", "Gallery /Gallery", "My kids /MyKids"]);
+  });
+
+  // Before the features are known, or when they never come: not a student's page
+  it.each(["/MySentences", "/Write"])("never opens %s while the features aren't known", async (route) => {
+    const { store } = renderWithApp(<NavbarComp />, {
+      route,
+      state: { user: parent, session: { checked: true, featuresAnswered: false, featuresKnown: false } },
+      respond: (config) => (config.url === "/Login" ? { status: 200, data: parent } : config.url === "/features" ? "offline" : { status: 200, data: [] }),
+    });
+    expect(mainLinks()).toEqual(["Home /", "Gallery /Gallery"]);
+    await act(() => store.dispatch(getFeatures([])));
+    expect(await screen.findByText(/We couldn't load this page\./)).toBeInTheDocument();
+    expect(screen.queryByText(/haven't written a sentence yet|You showed every sentence/)).not.toBeInTheDocument();
   });
 
   it("has an account button that says Grown-up, since no name is kept", async () => {
@@ -1541,7 +1554,7 @@ describe("an address no page has", () => {
       }
     );
     // The app asks as it opens (App.tsx)
-    void view.store.dispatch(getFeatures());
+    void view.store.dispatch(getFeatures([]));
     return view;
   };
   const where = () => screen.getByTestId("where");

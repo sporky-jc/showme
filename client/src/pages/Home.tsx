@@ -2,8 +2,9 @@ import React from "react";
 import { useSelector } from "react-redux";
 import Today from "./Today";
 import Welcome from "./Welcome";
+import { WaitForFeatures } from "../components/NoFeatures";
 import { useFeature } from "../features";
-import { useIsParent } from "../grownUp";
+import { useIsParent, useMaybeParent } from "../grownUp";
 import type { RootState } from "../reducers/types";
 
 // The first page: Welcome for a visitor, Today for a signed-in student. A
@@ -14,6 +15,8 @@ function Home() {
   const signedIn = Object.keys(user).length !== 0;
   const parent = useIsParent();
   const slips = useFeature("classCodes");
+  const maybeParent = useMaybeParent();
+  if (maybeParent && !parent) return <WaitForFeatures />;
   return <div className="contenthome">{signedIn && !parent ? <Today /> : <Welcome parent={parent} slips={slips} />}</div>;
 }
 

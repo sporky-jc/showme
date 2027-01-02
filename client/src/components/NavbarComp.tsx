@@ -4,7 +4,8 @@ import Logo from "./Logo";
 import Home from "../pages/Home";
 import PageErrorBoundary from "./PageErrorBoundary";
 import { useFeature } from "../features";
-import { isParent } from "../grownUp";
+import { isParent, useMaybeParent } from "../grownUp";
+import { WaitForFeatures } from "./NoFeatures";
 import PageLoading from "./PageLoading";
 import AreYou from "./AreYou";
 import { forgetKidDrafts } from "../drafts";
@@ -352,8 +353,9 @@ function NavbarComp() {
   // A grown-up who signed up doesn't write: the pages for writers lead them to
   // My kids. Only once the login check is over: until then `user` is who this
   // browser remembers, and the page may be a kid's.
+  const maybeParent = useMaybeParent() && !parent;
   const forWriters = (page: React.ReactElement) =>
-    !parent ? page : checked ? <Navigate to="/MyKids" replace /> : <PageLoading />;
+    maybeParent ? <WaitForFeatures /> : !parent ? page : checked ? <Navigate to="/MyKids" replace /> : <PageLoading />;
   // With the question up, a reload must ask again
   useEffect(() => {
     if (asking) forgetLetIn();
@@ -635,7 +637,7 @@ function NavbarComp() {
           <NavLink to="/" end>
             Home
           </NavLink>
-          {!parent && <NavLink to="/MySentences">My sentences</NavLink>}
+          {!parent && !maybeParent && <NavLink to="/MySentences">My sentences</NavLink>}
           <NavLink to="/Gallery">Gallery</NavLink>
           {parent && <NavLink to="/MyKids">My kids</NavLink>}
           {user.isAdmin && <TeacherLink checkIn={counts?.checkIn ?? 0} waiting={counts?.waiting ?? 0} />}

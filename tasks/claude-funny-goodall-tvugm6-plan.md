@@ -608,3 +608,38 @@ How we'll know it worked after merge: staging's QA Wolf run; the tests.
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 11: parents never land on a student's page
+
+## Size
+
+Normal: the app's behavior changes for grown-ups.
+
+## Goal
+
+- When the site's settings are slow or don't come, a signed-in parent waits,
+  or gets "We couldn't load this page" with Try again. Before, they got a
+  student's Home page. The app now asks up to three times.
+- A parent whose sign-in ran out on My kids is told so and can sign in.
+  Before, the page said it was for people who had signed up.
+
+How we'll know it worked after merge: staging's QA Wolf run.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| A kid's or visitor's Home doesn't wait for the settings | existing tests | yes |
+| Teachers who are grown-ups still get Today | test | yes |
+| Names QA Wolf flows use | none changed with nobody signed in | yes |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, medium | 1 / 3 / 0 | Fixed: My sentences, Write and their like still opened for a parent while the settings weren't known. Left: the "My kids" heading on Home |
+| 2 | The fixes | 0 / 0 / 0 | Good |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)

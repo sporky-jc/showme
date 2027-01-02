@@ -4,6 +4,7 @@ import { createPortal, flushSync } from "react-dom";
 import { useSelector } from "react-redux";
 import { Link } from "react-router";
 import * as api from "../api";
+import SignInPrompt from "../components/SignInPrompt";
 import KidSet from "../components/KidSet";
 import { setChanged } from "../components/kidSetWords";
 import type { Family, MyKid } from "../api/types";
@@ -678,10 +679,18 @@ function MyFamily({ person, focusAfter, canLeave, onTryAgain }: MyFamilyProps) {
       </Shell>
     );
   }
+  // Nobody is signed in: most often their hour ran out on this page
+  if (families === null && !person) {
+    return (
+      <Shell heading={heading}>
+        <SignInPrompt>You&apos;re signed out. Sign in to see your kids.</SignInPrompt>
+      </Shell>
+    );
+  }
   if (families === null) {
     return (
       <Shell heading={heading}>
-        <p>My kids is for grown-ups who have signed up. Sign in, then come back to this page.</p>
+        <p>My kids is for grown-ups who have signed up. This account isn&apos;t signed up.</p>
         <p>
           <Link to="/" className="paper-btn">
             Back to home
