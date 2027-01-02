@@ -3510,6 +3510,23 @@ summary,
   font-weight: 800;
 }
 
+/* More sentences wait than the page shows (MoreToRead.tsx) */
+.paper-review__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--paper-retry-bg);
+  color: var(--paper-retry-ink);
+  font-weight: 800;
+}
+
+.paper-review__more p {
+  margin: 0;
+}
+
 /* Scribbles' off switch, near the top (ReviewerSwitch.tsx): what he's
    doing, and the button that pauses him or turns him back on */
 .paper-review__switch {

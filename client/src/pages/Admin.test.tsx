@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { Route, Routes, useLocation } from "react-router";
+import { Link, Route, Routes, useLocation } from "react-router";
 import Admin from "./Admin";
+import useReviewCount from "../components/useReviewCount";
 import { checkSession } from "../actions/user";
 import type { InternalAxiosRequestConfig } from "axios";
 import { renderWithApp } from "../test/testUtils";
@@ -50,6 +51,7 @@ const renderAdmin = ({
   pause,
   unpause,
   looks = [],
+  count,
 }: {
   user?: UserState;
   sessionChecked?: boolean;
@@ -69,11 +71,13 @@ const renderAdmin = ({
   unpause?: () => Outcome | Promise<Outcome>;
   // GET /Admin/looks, "Have a look" (components/HaveALook.tsx)
   looks?: unknown[];
+  // GET /Admin/count, the Teacher link's badge (components/useReviewCount.ts)
+  count?: () => Outcome | Promise<Outcome>;
 } = {}) => {
   const requests: InternalAxiosRequestConfig[] = [];
   const view = renderWithApp(
     <Routes>
-      <Route path="*" element={<><Admin /><Where /></>} />
+      <Route path="*" element={<><Page /><Where /></>} />
     </Routes>,
     {
       state: { user, session: { checked: sessionChecked, featuresAnswered: true }, approvalsentences: [] },
@@ -81,6 +85,7 @@ const renderAdmin = ({
       respond: (config) => {
         requests.push(config);
         if (config.url === "/Login") return login;
+        if (config.url === "/Admin/count") return count ? count() : 404;
         if (config.url === "/Admin/tips") return { status: 200, data: tips };
         if (config.url === "/Admin/decisions") return decisions ? decisions() : { status: 200, data: [] };
         if (config.url === "/Admin/looks") return { status: 200, data: looks };
@@ -101,6 +106,17 @@ const renderAdmin = ({
   );
   return { ...view, requests };
 };
+
+// The page with the badge's counts, as the site draws it (NavbarComp.tsx),
+// and the Teacher link
+function Page() {
+  return (
+    <>
+      <Link to="/admin">Teacher</Link>
+      <Admin known={useReviewCount(true)} />
+    </>
+  );
+}
 
 const student = { firstName: "Test", isAdmin: false };
 const admin = { firstName: "Test", isAdmin: true };
@@ -1236,5 +1252,172 @@ describe("Admin: Have a look", () => {
     await screen.findAllByRole("button", { name: /^Approve/ });
     expect(screen.queryByRole("link", { name: /Have a look/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Have a look" })).not.toBeInTheDocument();
+  });
+});
+
+// The whole-app review of Jan 1, 2027: an open page said "All caught up!"
+// while a new sentence waited, and pressing Teacher changed nothing
+describe("when the server counts more than the page shows", () => {
+  const counts = (waitingNow: number, checkIn = 0) => () => ({ status: 200, data: { waiting: waitingNow, checkIn } });
+  const latest = () => screen.findByRole("button", { name: "Show the latest" }, { timeout: 3000 });
+
+  it("says so instead of 'All caught up!', and Show the latest brings it, with the keyboard on the heading", async () => {
+    let list: typeof waiting = [];
+    renderAdmin({ list: () => ({ status: 200, data: [...list] }), count: counts(1) });
+    expect(await screen.findByText("1 more sentence is waiting.")).toBeInTheDocument();
+    expect(screen.queryByText("All caught up!")).not.toBeInTheDocument();
+    list = [waiting[0]];
+    const button = await latest();
+    await waitFor(() => expect(button).toBeEnabled(), settled);
+    fireEvent.click(button);
+
+    expect(await screen.findByText("Mia Torres")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/more sentence/)).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Here's the latest. 1 waiting.");
+  });
+
+  it("holds the cards' buttons when the line comes, since it moves the cards", async () => {
+    let answer!: (outcome: Outcome) => void;
+    renderAdmin({ count: () => new Promise<Outcome>((resolve) => (answer = resolve)) });
+    await screen.findByText("Mia Torres");
+    expect(approve("Mia Torres")).toBeEnabled();
+    answer(counts(3)());
+    await screen.findByText("1 more sentence is waiting.");
+    expect(approve("Mia Torres")).toBeDisabled();
+    await waitFor(() => expect(approve("Mia Torres")).toBeEnabled(), settled);
+  });
+
+  it("says when there's one more to check in on", async () => {
+    renderAdmin({ count: counts(2, 1) });
+    expect(await screen.findByText("1 more to check in on.")).toBeInTheDocument();
+  });
+
+  it("says nothing when the counts agree", async () => {
+    const { requests } = renderAdmin({ count: counts(2) });
+    await screen.findByText("Mia Torres");
+    await waitFor(() => expect(requests.filter((r) => r.url === "/Admin/count").length).toBeGreaterThan(1));
+    expect(screen.queryByText(/more/)).not.toBeInTheDocument();
+  });
+
+  it("one that still doesn't come can't be shown: it says so, with no button to press forever", async () => {
+    renderAdmin({ list: () => ({ status: 200, data: [...waiting] }), count: counts(3) });
+    const button = await latest();
+    await waitFor(() => expect(button).toBeEnabled(), settled);
+    fireEvent.click(button);
+    expect(await screen.findByText("Something here can't be shown. Tell the site's owner.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show the latest" })).not.toBeInTheDocument();
+  });
+
+  it("when the latest can't be loaded, keeps the cards and says so", async () => {
+    let broken = false;
+    renderAdmin({ list: () => (broken ? 500 : { status: 200, data: waiting }), count: counts(3) });
+    const button = await latest();
+    await waitFor(() => expect(button).toBeEnabled(), settled);
+    broken = true;
+    fireEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't get the latest.");
+    expect(screen.getByText("Mia Torres")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    await waitFor(() => expect(approve("Mia Torres")).toBeEnabled(), settled);
+  });
+
+  it("a Teacher press that fails leaves a button to try again, even with no more to read", async () => {
+    let broken = false;
+    renderAdmin({ list: () => (broken ? 500 : { status: 200, data: [...waiting] }) });
+    await screen.findByText("Mia Torres");
+    broken = true;
+    fireEvent.click(screen.getByRole("link", { name: "Teacher" }));
+    await screen.findByRole("alert");
+    broken = false;
+    await waitFor(() => expect(screen.getByRole("button", { name: "Show the latest" })).toBeEnabled(), settled);
+    fireEvent.click(screen.getByRole("button", { name: "Show the latest" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Show the latest" })).not.toBeInTheDocument();
+  });
+
+  // The counts fell with the refresh; one that came after it is new
+  it("a sentence that comes after a refresh is more to read, not one that can't be shown", async () => {
+    let now = 4;
+    renderAdmin({ list: () => ({ status: 200, data: [...waiting] }), count: () => counts(now)() });
+    const button = await latest();
+    await waitFor(() => expect(button).toBeEnabled(), settled);
+    now = 2;
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByText(/more sentences/)).not.toBeInTheDocument());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    now = 3;
+    act(() => void document.dispatchEvent(new Event("visibilitychange"))); // the tab shows again: it asks
+    expect(await screen.findByText("1 more sentence is waiting.")).toBeInTheDocument();
+  });
+
+  it("pressing Teacher twice: the older answer never lands", async () => {
+    const answers: ((outcome: Outcome) => void)[] = [];
+    let first = true;
+    renderAdmin({
+      list: () => {
+        if (first) {
+          first = false;
+          return { status: 200, data: [...waiting] };
+        }
+        return new Promise<Outcome>((resolve) => answers.push(resolve));
+      },
+    });
+    await screen.findByText("Mia Torres");
+    fireEvent.click(screen.getByRole("link", { name: "Teacher" }));
+    fireEvent.click(screen.getByRole("link", { name: "Teacher" }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]({ status: 200, data: [waiting[1]] });
+    await waitFor(() => expect(screen.queryByText("Mia Torres")).not.toBeInTheDocument());
+    answers[0]({ status: 200, data: [...waiting] });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByText("Mia Torres")).not.toBeInTheDocument();
+  });
+
+  it("a decision that didn't save still says so after a Teacher press", async () => {
+    let release!: (outcome: Outcome) => void;
+    renderAdmin({ list: () => ({ status: 200, data: [...waiting] }), update: () => new Promise<Outcome>((resolve) => (release = resolve)) });
+    await screen.findByText("Mia Torres");
+    fireEvent.click(approve("Mia Torres"));
+    await screen.findByRole("button", { name: "Saving: Mia Torres's sentence" });
+    fireEvent.click(screen.getByRole("link", { name: "Teacher" }));
+    release(500);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Here's the latest."));
+    expect(screen.getByRole("alert")).toHaveTextContent("That didn't save.");
+  });
+
+  it("gives the keyboard back to the button it was on when the line came by itself", async () => {
+    let answer!: (outcome: Outcome) => void;
+    renderAdmin({ count: () => new Promise<Outcome>((resolve) => (answer = resolve)) });
+    await screen.findByText("Mia Torres");
+    const button = tryAgain("Leo Chen");
+    button.focus();
+    answer(counts(3)());
+    await waitFor(() => expect(button).toBeDisabled());
+    button.blur(); // as a browser does with a button that's turned off
+    await waitFor(() => expect(button).toHaveFocus(), settled);
+  });
+
+  it("pressing Teacher on the page loads the latest", async () => {
+    let list = [waiting[0]];
+    renderAdmin({ list: () => ({ status: 200, data: [...list] }) });
+    await screen.findByText("Mia Torres");
+    list = waiting;
+    fireEvent.click(screen.getByRole("link", { name: "Teacher" }));
+    expect(await screen.findByText("Leo Chen")).toBeInTheDocument();
+  });
+
+  it("pressing Teacher while a decision saves waits for it, so an old answer can't land last", async () => {
+    let release!: (outcome: Outcome) => void;
+    const { requests } = renderAdmin({ update: () => new Promise<Outcome>((resolve) => (release = resolve)) });
+    await screen.findByText("Mia Torres");
+    const asked = () => requests.filter((r) => r.method === "get" && r.url === "/Admin").length;
+    fireEvent.click(approve("Mia Torres"));
+    await screen.findByRole("button", { name: "Saving: Mia Torres's sentence" });
+    fireEvent.click(screen.getByRole("link", { name: "Teacher" }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(asked()).toBe(1);
+    release({ status: 201, data: [waiting[1]] });
+    await waitFor(() => expect(asked()).toBe(2));
   });
 });
