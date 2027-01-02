@@ -25,7 +25,7 @@ const failuresOf = (f) => f.calls.posted.flatMap((p) => p.failures);
 // string, or "timeout", "error", "hang", or "down" for Ollama not
 // reachable at all). The canary is the worker's own test question.
 const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guard3:8b", "gemma4:e4b", "qwen3.5:9b"], backendDown = false, loads = () => true, version = () => ({ version: "local" }), digest = (name) => `${name.length}`.padStart(12, "0") + "ffff", running = null, workError = null } = {}) => {
-  const calls = { posted: [], asked: [], workAsks: [], auth: [], loaded: [], versionAsks: [], events: [] };
+  const calls = { posted: [], asked: [], workAsks: [], auth: [], names: [], loaded: [], versionAsks: [], events: [] };
   const queues = Object.fromEntries(Object.entries(work).map(([reader, batches]) => [reader, [...batches]]));
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
   // A slow model: never answers, until the worker's own timer gives up
@@ -47,6 +47,7 @@ const fake = ({ work = {}, reply = () => '{"concern":"no"}', tags = ["llama-guar
         return json(said);
       }
       calls.auth.push(init.headers?.authorization);
+      calls.names.push(init.headers?.["x-worker"]);
       const body = JSON.parse(init.body);
       if (url.endsWith("/worker/work")) {
         if (workError?.(calls.workAsks.length)) throw new TypeError("fetch failed");
@@ -140,6 +141,8 @@ describe("reading", () => {
     const f = fake({ work: { first: [[item("L1")]] } });
     await worker(f).runOnce();
     assert.ok(f.calls.auth.every((a) => a === `Bearer ${KEY}`));
+    // ... and its name with every call, so its answers count as its own
+    assert.ok(f.calls.names.length > 1 && f.calls.names.every((n) => n === "vm"));
     assert.ok(f.calls.workAsks.every((w) => w.limit === 10 && w.worker === "vm"));
   });
 

@@ -200,7 +200,8 @@ export const applyLineDecisions = async ({ now = new Date(), env = process.env }
 
       // The claim: only the run that wins it goes on, and it's never cleared
       const { modifiedCount } = await ReviewLine.updateOne(
-        { _id: version._id, appliedAt: { $exists: false } },
+        // (Still settled as it was read: a worry that came late makes it a teacher's)
+        { _id: version._id, appliedAt: { $exists: false }, state: "decided", "decided.step": step, decidedAt: version.decidedAt },
         { $set: { appliedAt: now, appliedBy: "scribbles" } }
       );
       if (modifiedCount === 0) continue;

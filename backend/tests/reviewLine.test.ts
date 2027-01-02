@@ -297,6 +297,34 @@ describe("answers", () => {
     expect((await ReviewLine.findById(line._id))?.answers).toHaveLength(1);
   });
 
+  it("keeps a worry that comes after an answer that wasn't one, and never the other way round", async () => {
+    const line = await waitingFor();
+    const said = async () => (await ReviewLine.findById(line._id))?.answers.map((a) => a.answer);
+    await saveAnswer(answer(line));
+    expect(await saveAnswer(answer(line, { answer: "yes" }))).toBe("saved");
+    expect(await said()).toEqual(["no", "yes"]);
+    expect(await saveAnswer(answer(line, { answer: "yes" }))).toBe("duplicate");
+    expect(await saveAnswer(answer(line, { answer: "no" }))).toBe("duplicate");
+    expect(await said()).toEqual(["no", "yes"]);
+  });
+
+  it("a worry that comes after a look was settled makes it a teacher's, unless it was known or Scribbles already decided", async () => {
+    const look = { state: "decided", decided: { step: "approve", tip: "great", teacher: "look", mode: "decide" }, decidedAt: new Date(0) };
+    const line = await waitingFor();
+    await ReviewLine.updateOne({ _id: line._id }, { $set: { ...look, answers: [] } });
+    expect(await saveAnswer(answer(line))).toBe("stale");
+    expect(await saveAnswer(answer(line, { answer: "yes" }))).toBe("saved");
+    const after = (await ReviewLine.findById(line._id).lean())!;
+    expect(after.decided).toEqual({ step: "teacher", because: "worry", mode: "decide" });
+    expect(after.answers).toHaveLength(1);
+    // The same worry again (a post sent twice): the big helper cleared that one
+    await ReviewLine.updateOne({ _id: line._id }, { $set: look });
+    expect(await saveAnswer(answer(line, { answer: "yes" }))).not.toBe("saved");
+    await ReviewLine.updateOne({ _id: line._id }, { $set: { ...look, answers: [], appliedAt: new Date() } });
+    expect(await saveAnswer(answer(line, { answer: "yes" }))).toBe("stale");
+    expect((await ReviewLine.findById(line._id).lean())?.decided).toMatchObject({ step: "approve" });
+  });
+
   it("refuses an answer for words that have since changed", async () => {
     const line = await waitingFor();
     await enterLine(SENTENCE, EDITED);

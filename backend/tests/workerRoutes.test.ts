@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
 import request from "supertest";
 import app from "../app.js";
-import { ReviewLine, enterLine, hashShow } from "../models/reviewLine.js";
+import { ReviewLine, enterLine, hashShow, type Question } from "../models/reviewLine.js";
 import { questionVersion } from "../reviewer/asks.js";
 import { WELFARE_INSTRUCTIONS } from "../reviewer/prompt.js";
 import { Sentence } from "../models/sentences.js";
@@ -20,12 +20,12 @@ const asWorker = (path: string, body: object, key = KEY) =>
   request(app).post(path).set("Authorization", `Bearer ${key}`).send(body);
 
 // A sentence in line, waiting for the first model's welfare answer
-const waiting = async (show = "Clothes carpeted the floor.") => {
+const waiting = async (show = "Clothes carpeted the floor.", question: Question = "welfare") => {
   const n = Math.random().toString(36).slice(2);
   const user = await createUser({ id: `google-${n}`, email: `${n}@example.com` });
   const sentence = await createSentence(user, { show });
   const line = await enterLine(sentence._id, show);
-  line.needs.push({ reader: "first", question: "welfare" });
+  line.needs.push({ reader: "first", question });
   await line.save();
   return { sentence, line };
 };
@@ -190,7 +190,7 @@ describe("here are answers", () => {
   });
 
   it("reads the \"teasing?\" reply strictly too", async () => {
-    const { line } = await waiting();
+    const { line } = await waiting(undefined, "teasing");
     const teasing = (raw: string) => welfare(line, { question: "teasing", questionVersion: questionVersion("teasing"), raw });
     const res = await asWorker("/worker/answers", { answers: [teasing('{"teasing":"maybe"}'), teasing('{"teasing":"yes","why":"x"}'), teasing('{"teasing":"yes"}')] });
     expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "saved"]);
@@ -198,7 +198,7 @@ describe("here are answers", () => {
   });
 
   it("reads the \"sound word?\" reply strictly too: no answer without its words", async () => {
-    const { line } = await waiting();
+    const { line } = await waiting(undefined, "soundWord");
     const soundWord = (raw: string) => welfare(line, { question: "soundWord", questionVersion: questionVersion("soundWord"), raw });
     const res = await asWorker("/worker/answers", { answers: [soundWord('{"uses":"yes"}'), soundWord('{"words":"buzz","uses":"maybe"}'), soundWord('{"words":"buzz","uses":"yes"}')] });
     expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "saved"]);
@@ -207,7 +207,7 @@ describe("here are answers", () => {
 
   it("hands out a question about whether a skill fits whole, so the worker needs no change, and reads its reply strictly", async () => {
     const { line } = await waiting();
-    await ReviewLine.updateOne({ _id: line._id }, { $set: { needs: [{ reader: "second", question: "soundFits" }] } });
+    await ReviewLine.updateOne({ _id: line._id }, { $set: { needs: [{ reader: "second", question: "soundFits" }, { reader: "first", question: "soundFits" }] } });
     const work = await asWorker("/worker/work", { reader: "second", worker: "vm-1", limit: 1 });
     expect(work.body.work[0].asks).toEqual([expect.objectContaining({ question: "soundFits", version: questionVersion("soundFits"), request: expect.objectContaining({ max_tokens: 200 }) })]);
     const reply = (raw: string) => welfare(line, { question: "soundFits", questionVersion: questionVersion("soundFits"), raw });
@@ -217,7 +217,7 @@ describe("here are answers", () => {
   });
 
   it.each(["simile", "hyperbole"] as const)("reads the \"%s?\" reply strictly too: no answer without its words", async (question) => {
-    const { line } = await waiting();
+    const { line } = await waiting(undefined, question);
     const reply = (raw: string) => welfare(line, { question, questionVersion: questionVersion(question), raw });
     const step = question === "hyperbole" ? ',"couldBeTrue":"yes"' : "";
     const res = await asWorker("/worker/answers", { answers: [reply('{"uses":"yes"}'), reply(`{"words":"none"${step},"uses":"maybe"}`), reply(`{"words":"none"${step},"uses":"no"}`)] });
@@ -226,7 +226,7 @@ describe("here are answers", () => {
   });
 
   it("reads the \"is someone else hurt?\" reply strictly too: no answer without who it means", async () => {
-    const { line } = await waiting();
+    const { line } = await waiting(undefined, "someoneHurt");
     const hurt = (raw: string) => welfare(line, { question: "someoneHurt", questionVersion: questionVersion("someoneHurt"), raw });
     const res = await asWorker("/worker/answers", { answers: [hurt('{"hurt":"no"}'), hurt('{"who":"Noah","hurt":"maybe"}'), hurt('{"who":"Noah","hurt":"yes"}')] });
     expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["invalid", "invalid", "saved"]);
@@ -271,6 +271,40 @@ describe("here are answers", () => {
     const { line } = await waiting();
     await asWorker("/worker/answers", { failures: [{ line: String(line._id), reader: "first" }] });
     expect((await ReviewLine.findById(line._id))?.failedTries?.first).toBe(1);
+  });
+
+  it("counts an answer only to what the version still needs from that reader, but never drops a worry", async () => {
+    const { line } = await waiting();
+    await ReviewLine.updateOne({ _id: line._id }, { $set: { needs: [{ reader: "second", question: "welfare" }] } });
+    expect((await asWorker("/worker/answers", { answers: [welfare(line)] })).body.results[0].result).toBe("stale");
+    expect((await ReviewLine.findById(line._id))?.answers).toHaveLength(0);
+    expect((await asWorker("/worker/answers", { answers: [welfare(line, { raw: '{"concern":"yes"}' })] })).body.results[0].result).toBe("saved");
+  });
+
+  it("counts an answer only from the worker that holds the sentence, or held it until its claim ran out", async () => {
+    const say = (worker: string, body: object) => asWorker("/worker/answers", body).set("X-Worker", worker);
+    const claimBy = (worker: string, until: number) => ({ $set: { "claims.first": { worker, until: new Date(Date.now() + until) } } });
+    for (const [worker, until, result] of [["vm", 60_000, "saved"], ["other", 60_000, "stale"], ["other", -1, "saved"]] as const) {
+      const { line } = await waiting();
+      await ReviewLine.updateOne({ _id: line._id }, claimBy(worker, until));
+      expect((await say("vm", { answers: [welfare(line)] })).body.results[0].result).toBe(result);
+      // The other one's claim stays its own
+      if (result === "stale") expect((await ReviewLine.findById(line._id))?.claims?.first?.worker).toBe("other");
+    }
+    // Nobody holds it, and a worker that doesn't say its name: as before
+    const free = await waiting();
+    expect((await say("vm", { answers: [welfare(free.line)] })).body.results[0].result).toBe("saved");
+    const older = await waiting();
+    await ReviewLine.updateOne({ _id: older.line._id }, claimBy("vm", 60_000));
+    expect((await asWorker("/worker/answers", { answers: [welfare(older.line)] })).body.results[0].result).toBe("saved");
+  });
+
+  it("takes both answers of one post: the first frees the claim, the second still counts", async () => {
+    const { line } = await waiting();
+    await ReviewLine.updateOne({ _id: line._id }, { $push: { needs: { reader: "first", question: "someoneHurt" } } });
+    await asWorker("/worker/work", { reader: "first", worker: "vm", limit: 1 });
+    const res = await asWorker("/worker/answers", { answers: [welfare(line), welfare(line, { question: "someoneHurt", questionVersion: questionVersion("someoneHurt"), raw: '{"who":"none","hurt":"no"}' })] }).set("X-Worker", "vm");
+    expect(res.body.results.map((r: { result: string }) => r.result)).toEqual(["saved", "saved"]);
   });
 
   it("refuses answers from the hosted model: the backend asks it itself", async () => {

@@ -102,6 +102,10 @@ export const postAnswers = async (req: Request, res: Response) => {
     const parsed = AnswersRequest.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Send answers and failures in their exact form." });
     const results = [];
+    // Which worker this is, if it says so (an older worker doesn't): in a
+    // header, since an older server refuses a body with more in it
+    const named = WorkerName.safeParse(req.get("x-worker"));
+    const asked = named.success ? { worker: named.data } : {};
     // A nonsense reply is a failed try, counted only if the model has read
     // another sentence since the last try (recordFailure, ifWorking). At most the first in a
     // post counts: it rests the version, so the others don't
@@ -119,7 +123,7 @@ export const postAnswers = async (req: Request, res: Response) => {
         results.push({ ...said, result: "invalid" });
         continue;
       }
-      results.push({ ...said, result: await saveAnswer({ ...item, answer }) });
+      results.push({ ...said, result: await saveAnswer({ ...item, answer }, new Date(), asked) });
     }
     for (const failure of parsed.data.failures) await recordFailure(failure.line, failure.reader);
     return res.json({ results });

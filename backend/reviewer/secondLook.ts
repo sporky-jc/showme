@@ -3,7 +3,7 @@
 import type { Types } from "mongoose";
 import { features } from "../config/features.js";
 import { REMOVED_KID_ID } from "../models/removedKid.js";
-import { hashShow, type LineReader, type Question } from "../models/reviewLine.js";
+import { hashShow, isWorry, type LineReader } from "../models/reviewLine.js";
 import { Sentence } from "../models/sentences.js";
 import { checkRules, type RuleOutcome } from "./rules.js";
 
@@ -11,7 +11,9 @@ import { checkRules, type RuleOutcome } from "./rules.js";
 // run with (reviewer/eval/lookSet.ts). In 17 of its 344 first worries only one
 // of the five answers worried, so a "fine" from anything else doesn't count:
 // it's a missing answer. Only a new run of the set that passes may change these
-// (docs/model-change-checklist.md).
+// (docs/model-change-checklist.md). The worker says itself which model it asked,
+// so this guards against mistakes (a model updated, a question reworded): it's
+// no proof against someone who holds the worker's key.
 export const TESTED = {
   models: { safety: "llama-guard3:8b@46f211c3d866", first: "gemma4:e4b@dc35e8d9c606", second: "qwen3.5:9b@56671c2ab938" },
   questions: { safety: "cc70516e29970412", welfare: "83c61325e7f1c696", someoneHurt: "3e7594e8a4d05a7f" },
@@ -24,8 +26,7 @@ export const testedAnswer = (answers: Answer[], reader: Exclude<LineReader, "hos
   answers.filter((a) => a.reader === reader && a.question === question && a.model === TESTED.models[reader] && a.questionVersion === TESTED.questions[question]).at(-1)?.answer;
 
 // Any answer that worried, from whatever model and question: never dropped
-const WORRIES: Partial<Record<Question, string>> = { safety: "unsafe", welfare: "yes", danger: "yes", "put-down": "yes", someoneHurt: "yes", realRisk: "real" };
-export const anyWorry = (answers: Answer[]) => answers.some((a) => a.answer === WORRIES[a.question as Question]);
+export const anyWorry = (answers: Answer[]) => answers.some((a) => isWorry(a.question, a.answer));
 
 type Marked = { _id: Types.ObjectId | string; tell: string; show: string };
 

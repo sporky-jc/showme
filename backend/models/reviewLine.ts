@@ -259,13 +259,26 @@ export interface NewAnswer {
   answer: unknown;
 }
 
+// The answer that is a worry, for each question that has one
+const WORRIES: Partial<Record<Question, string>> = { safety: "unsafe", welfare: "yes", danger: "yes", "put-down": "yes", someoneHurt: "yes", realRisk: "real" };
+export const isWorry = (question: string, answer: unknown) => answer !== undefined && answer === WORRIES[question as Question];
+
 export type SaveResult = "saved" | "duplicate" | "stale";
 
 // Save one answer. The same answer posted twice counts once; an answer
 // for a version that's been replaced or decided, or for other words, is
 // refused ("stale"). Saving frees the reader's claim on the version, and
 // takes the question off what the version needs from that reader.
-export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<SaveResult> => {
+//
+// A worry is never dropped: it's kept beside an earlier answer that wasn't
+// one, and the latest counts. One that comes after a second look was settled
+// (or any "look"), before it's applied, makes it a teacher's.
+//
+// asked: for a worker's answers (controllers/worker.ts). One that isn't a worry
+// counts only while the version still needs it from that reader, and not while
+// another worker holds the claim. A claim that ran out, or a rest after a failed
+// try, holds nobody else's: a slow worker's answer still counts.
+export const saveAnswer = async (given: NewAnswer, now = new Date(), asked?: { worker?: string }): Promise<SaveResult> => {
   const { line, showHash, reader, question, model, questionVersion, answer } = given;
   const same = { reader: String(reader), question: String(question), model: String(model), questionVersion: String(questionVersion) };
   const matchSame = { reader: eq(reader), question: eq(question), model: eq(model), questionVersion: eq(questionVersion) };
@@ -273,8 +286,18 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
   // The question no longer needs this reader: so the worker isn't handed
   // the same question again before the line keeper next runs
   const answered = { needs: { reader: eq(reader), question: eq(question) } };
+  const worry = isWorry(question, answer);
+  const unsaved = { answers: { $not: { $elemMatch: worry ? { ...matchSame, answer: eq(answer as string) } : matchSame } } };
+  const held = claimField(reader);
+  const mayAnswer =
+    asked && !worry
+      ? {
+          needs: { $elemMatch: { reader: eq(reader), question: eq(question) } },
+          ...(asked.worker ? { $or: [{ [held]: null }, { [`${held}.until`]: { $lte: now } }, { [`${held}.worker`]: { $in: [asked.worker, COOL_DOWN] } }] } : {}),
+        }
+      : {};
   const saved = await ReviewLine.findOneAndUpdate(
-    { ...version, answers: { $not: { $elemMatch: matchSame } } },
+    { ...version, ...unsaved, ...mayAnswer },
     { $push: { answers: { ...same, answer, at: now } }, $pull: answered }
   );
   if (saved) {
@@ -284,8 +307,18 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
     await ReviewLine.updateOne({ _id: idOf(line), [`${claim}.worker`]: { $ne: COOL_DOWN } }, { $unset: { [claim]: "" } });
     return "saved";
   }
-  const current = await ReviewLine.findOneAndUpdate(version, { $pull: answered });
-  return current ? "duplicate" : "stale";
+  const current = await ReviewLine.findOneAndUpdate({ ...version, answers: { $elemMatch: matchSame } }, { $pull: answered });
+  if (current) return "duplicate";
+  if (!worry) return "stale";
+  const late = await ReviewLine.updateOne(
+    { ...version, state: "decided", "decided.teacher": "look", appliedAt: { $exists: false }, ...unsaved },
+    {
+      $push: { answers: { ...same, answer, at: now } },
+      $set: { "decided.step": "teacher", "decided.because": "worry", decidedAt: now },
+      $unset: { "decided.tip": "", "decided.check": "", "decided.teacher": "", "decided.by": "", "decided.unchecked": "" },
+    }
+  );
+  return late.modifiedCount ? "saved" : "stale";
 };
 
 // A reader failed on these words: counted. For a local reader, its claim
@@ -307,6 +340,7 @@ export const saveAnswer = async (given: NewAnswer, now = new Date()): Promise<Sa
 // the worker isn't handed it straight back. A version where a model already saw a
 // worry counts every try: it must reach a teacher, not wait for a model to
 // be mended.
+// (Every answer that is a worry, by question: isWorry, above)
 const WORRIED = { $or: [{ question: "safety", answer: "unsafe" }, { question: { $in: ["welfare", "danger", "put-down"] }, answer: "yes" }] };
 const triedField = (reader: LineReader) => {
   switch (reader) {
@@ -333,9 +367,10 @@ export const recordFailure = async (line: Id, reader: LineReader, now = new Date
   if (reader === "hosted") {
     return ReviewLine.updateOne({ _id: idOf(line), state: "waiting" }, { $inc: { [failedField(reader)]: 1 }, $unset: { [claim]: "" } });
   }
-  // ("Is someone else hurt?" and "does the skill fit?" are only ever asked
-  // alone, so without the question's name, what the line needs now says which
-  // failed)
+  // (Without the question's name, what the line needs now says which failed:
+  // "does the skill fit?" is only ever asked alone. "Is someone else hurt?" is
+  // too, but for a second look, which asks it with the others: there one failed
+  // try of either count is a teacher's, so it doesn't matter which: decide.ts)
   const on = async (names: readonly Question[]) =>
     reader !== "safety" && (question ? names.includes(question) : (await ReviewLine.exists({ _id: idOf(line), needs: { $elemMatch: { reader: eq(reader), question: { $in: [...names] } } } })) !== null);
   const field = (await on(["someoneHurt"]))

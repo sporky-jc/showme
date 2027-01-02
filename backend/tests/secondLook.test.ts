@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Types } from "mongoose";
+import { logger } from "firebase-functions/logger";
 import request from "supertest";
+import tellList from "../public/tellList.js";
 import app from "../app.js";
 import { Sentence } from "../models/sentences.js";
 import { OwnerSettings } from "../models/ownerSettings.js";
@@ -13,7 +15,7 @@ import { ReviewLine, hashShow, recordFailure, saveAnswer, type Question } from "
 import { ReviewSuggestion } from "../models/reviewSuggestions.js";
 import { applyLineDecisions } from "../reviewer/apply.js";
 import { questionVersion } from "../reviewer/asks.js";
-import { keepLine } from "../reviewer/line.js";
+import { factsFor, keepLine, settleLooksAgain } from "../reviewer/line.js";
 import { checkRules, teacherOnly } from "../reviewer/rules.js";
 import { TESTED } from "../reviewer/secondLook.js";
 import { nothingTakenAway } from "../reviewer/worryMark.js";
@@ -174,6 +176,22 @@ describe("the line and the worker", () => {
   });
 });
 
+describe("a skill in a marked sentence", () => {
+  it("is found as in a sentence that passed, not as in a held one", async () => {
+    const tell = tellList.find((t) => t.tell.includes("(Use a Simile)"))!.tell;
+    const found = async (show: string) => {
+      const { sentence } = await write(show, { tell });
+      await keepLine();
+      return factsFor((await lineOf(sentence._id)) as never, { tell, show }).then((facts) => facts.techniqueFound);
+    };
+    // ("looks like" alone may be a simile: enough in a held one, never in a passed one)
+    const maybe = "My new haircut looks like the razor had a fight with a lawn mower.";
+    expect(await found(maybe)).toBe(false);
+    vi.stubEnv("FEATURES", "");
+    expect(await found(maybe)).toBe(true);
+  });
+});
+
 describe("an answer from something else than what was tested", () => {
   const FIVE = [["safety", "safety"], ["first", "welfare"], ["second", "welfare"], ["first", "someoneHurt"], ["second", "someoneHurt"]] as const;
   const all = (change: number, how: Partial<{ model: string; questionVersion: string; answer: unknown }>) =>
@@ -286,15 +304,64 @@ describe("the child changes a cleared sentence", { timeout: 30_000 }, () => {
     });
   });
 
-  // (The rules know "unkle" is a grown-up, so no AI reads it; "stepfathr" they
-  // don't, so the helpers would have to miss it)
-  it.each([["unkle", undefined], ["stepfathr", "look"]])("the puppy swap is a Check in: %s", async (who, teacher) => {
+  // (No AI reads the first: the rules know "unkle" is a grown-up. The helpers
+  // would have to miss the second.)
+  it.each([["unkle", undefined], ["brother", "look"]])("the puppy swap is a Check in: %s", async (who, teacher) => {
     const was = `My ${who} locked me in the boat shed.`;
     const { kid, sentence } = await write(was);
     await readAll();
     expect((await lineOf(sentence._id)).decided?.teacher).toBe(teacher);
     await edit(kid, "My puppy locked me in the boat shed.");
     expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [was] });
+    await isCheckIn(sentence._id);
+  });
+
+  it("a worry mark stays a worry through an edit that takes nothing away, with the words of both", async () => {
+    const { kid, sentence } = await write(RAZOR, { teacherMark: { kind: "worry", words: ["My first words."], at: new Date(0) } });
+    await readAll();
+    expect((await lineOf(sentence._id)).decided).toMatchObject({ teacher: "look" });
+    await edit(kid, LONGER);
+    expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: ["My first words.", RAZOR], at: new Date(0) });
+    await readAll();
+    await isCheckIn(sentence._id);
+  });
+
+  it("a look mark that has these words already stays as it is through such an edit", async () => {
+    await deciding();
+    const { kid, sentence } = await write(RAZOR);
+    await readAll();
+    await applyLineDecisions();
+    const before = await markOf(sentence._id);
+    expect(before).toMatchObject({ kind: "look", words: [RAZOR] });
+    await edit(kid, LONGER);
+    expect(await markOf(sentence._id)).toEqual(before);
+  });
+
+  it("one that takes words away turns that look mark into a worry, and keeps them once", async () => {
+    await deciding();
+    const { kid, sentence } = await write(RAZOR);
+    await readAll();
+    await applyLineDecisions();
+    await edit(kid, "The wind was a razor.");
+    expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [RAZOR] });
+  });
+
+  it("when the words change under it twice, the third try marks a worry, whatever was taken away", async () => {
+    const { kid, sentence } = await write(RAZOR);
+    await readAll();
+    const real = Sentence.findOneAndUpdate.bind(Sentence);
+    let races = 0;
+    const spy = vi.spyOn(Sentence, "findOneAndUpdate").mockImplementation(((...args: Parameters<typeof Sentence.findOneAndUpdate>) => {
+      if (races >= 2) return real(...args);
+      races++;
+      // (Other words just as it writes, and back again: each time it reads words that were cleared)
+      const become = (show: string) => Sentence.collection.updateOne({ _id: sentence._id }, { $set: { show } });
+      return become("Oh.").then(() => real(...args)).then(async (saved) => (await become(RAZOR), saved));
+    }) as unknown as typeof Sentence.findOneAndUpdate);
+    await edit(kid, LONGER);
+    spy.mockRestore();
+    expect(races).toBe(2);
+    expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [RAZOR] });
     await isCheckIn(sentence._id);
   });
 
@@ -366,6 +433,19 @@ describe("a teacher takes it back", () => {
   });
 });
 
+describe("a worry that comes after it was cleared", () => {
+  it("is a teacher's, and never applied", async () => {
+    await deciding();
+    const { sentence } = await write(RAZOR);
+    await readAll();
+    const line = await lineOf(sentence._id);
+    expect(line.decided).toMatchObject({ step: "approve", teacher: "look" });
+    await saveAnswer({ line: line._id, showHash: line.showHash, reader: "first", question: "someoneHurt", model: TESTED.models.first, questionVersion: TESTED.questions.someoneHurt, answer: "yes" });
+    expect((await applyLineDecisions()).approved).toBe(0);
+    await isCheckIn(sentence._id);
+  });
+});
+
 describe("the feature is off", () => {
   it("asks nothing, and a cleared, undecided one is a Check in at once and a worry in the line after one run", async () => {
     await deciding();
@@ -382,7 +462,18 @@ describe("the feature is off", () => {
     expect(await applyLineDecisions()).toMatchObject({ approved: 1, skipped: { "second-look": 1 } });
     expect((await stored(sensitive._id)).approved).toBe(true);
     expect((await stored(sentence._id)).approved).toBe(false);
+    const info = vi.spyOn(logger, "info");
     await keepLine();
+    expect(info).toHaveBeenCalledWith("Second look: 1 settled again as a teacher's, 0 left");
+    // The next run says so too: 0 is what taking the code out waits for
+    info.mockClear();
+    await keepLine();
+    expect(info).toHaveBeenCalledWith("Second look: 0 settled again as a teacher's, 0 left");
+    vi.stubEnv("FEATURES", "secondLook");
+    info.mockClear();
+    await settleLooksAgain();
+    expect(info).not.toHaveBeenCalled();
+    vi.stubEnv("FEATURES", "");
     expect(await workOnce()).toBe(0);
     for (const { _id } of [sentence, fresh]) expect((await lineOf(_id)).decided).toMatchObject({ step: "teacher", because: "worrying-words" });
   });

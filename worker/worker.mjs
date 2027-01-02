@@ -129,7 +129,8 @@ export const createWorker = ({
     try {
       res = await fetch(`${backend.replace(/\/+$/, "")}${path}`, {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+        // (Its name, so the backend knows whose claim an answer is for)
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}`, "x-worker": name },
         body: JSON.stringify(body),
         // The key goes only where it was sent, never on to another address
         redirect: "error",

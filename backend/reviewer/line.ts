@@ -14,6 +14,7 @@
 // teachers. It needs no AI and no network: it only reads and writes the
 // database, so it can run every few minutes.
 import mongoose from "mongoose";
+import { features } from "../config/features.js";
 import { logger } from "firebase-functions/logger";
 import tellList from "../public/tellList.js";
 import { TEST_SENTENCES } from "../config/testAccounts.js";
@@ -389,18 +390,19 @@ const toStep = async () => {
 // (the feature was turned off, say): settled again as a teacher's, so nothing
 // applies it later, and older code reads it as the worry it was. Every one
 // with that note is read again, and only those held for a clear worry change.
+// With the feature off the log says so every run, even at 0: that 0 is what
+// taking the code out waits for (tasks/second-look-plan.md, Undo).
 export const settleLooksAgain = async (now = new Date()) => {
-  const waiting = await Sentence.find({ approved: false, toRedo: false }, { tell: 1, show: 1 }).lean<{ _id: mongoose.Types.ObjectId; tell: string; show: string }[]>();
+  const looks = await ReviewLine.find({ state: "decided", "decided.step": { $in: ["approve", "send-back"] }, "decided.teacher": "look" }, { sentence: 1, showHash: 1 }).lean();
+  const waiting = looks.length
+    ? await Sentence.find({ _id: { $in: looks.map(({ sentence }) => sentence) }, approved: false, toRedo: false }, { tell: 1, show: 1 }).lean<{ _id: mongoose.Types.ObjectId; tell: string; show: string }[]>()
+    : [];
   const sentences = new Map(waiting.map((sentence) => [String(sentence._id), sentence]));
-  const cleared = await ReviewLine.find(
-    { sentence: { $in: waiting.map(({ _id }) => _id) }, state: "decided", "decided.step": { $in: ["approve", "send-back"] }, "decided.teacher": "look" },
-    { sentence: 1, showHash: 1 }
-  ).lean();
   let again = 0;
   let left = 0;
-  for (const line of cleared) {
-    const sentence = sentences.get(String(line.sentence))!;
-    if (hashShow(sentence.show) !== line.showHash || !teacherOnly(await rulesNow(sentence))) continue;
+  for (const line of looks) {
+    const sentence = sentences.get(String(line.sentence));
+    if (!sentence || hashShow(sentence.show) !== line.showHash || !teacherOnly(await rulesNow(sentence))) continue;
     try {
       await ReviewLine.updateOne({ _id: line._id, state: "decided" }, { $set: { decided: { step: "teacher", because: "worrying-words", mode: reviewerMode() }, decidedAt: now } });
       again++;
@@ -408,7 +410,7 @@ export const settleLooksAgain = async (now = new Date()) => {
       left++;
     }
   }
-  if (again || left) logger.info(`Second look: ${again} settled again as a teacher's, ${left} left`);
+  if (again || left || !features().secondLook) logger.info(`Second look: ${again} settled again as a teacher's, ${left} left`);
   return { again, left };
 };
 
