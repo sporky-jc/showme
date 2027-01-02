@@ -181,6 +181,18 @@ Production has no Privacy page today, with or without a copy.
 | C1 (PR 3) | Fresh agent | 0 / 2 / 0 | Both fixed: tests for the bucket's name in the deploy script, and "small letters" in the guide. |
 | Scan (PR 3) | Claude Security, "scan changes", low | 0 findings | Run on the workflow change, before the two nit fixes (a test and a word). |
 
+## Part 4: staging's nights
+
+- A good copy every night from Dec 27 to Jan 1. Dec 27 had two: the timer ran
+  a minute early (fixed in #637).
+- Dec 27: the owner's practice restore. All 16 collections matched the copy's
+  list, and the sentences looked right. The practice project was deleted the
+  same day.
+- Dec 30 was saved on the third try. At 10:00 UTC the timer ran out of memory
+  (258 of 256 MiB); nothing was logged at 10:40, during a deploy. It ran out
+  once more on Jan 1. So the timer now has 512 MiB. It runs about 4 minutes a
+  day in all (284 runs, 240 seconds), about 1% of Google's free allowance.
+
 ## The owner's OKs
 
 - Asked for on Dec 25 PT, in the chat: "Open PR & plan backup".
