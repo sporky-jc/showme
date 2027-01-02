@@ -503,3 +503,40 @@ How we'll know it worked after merge: staging's QA Wolf run.
 ## The owner's OKs
 
 - "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
+
+# Plan 10: missing page files, and the practice site in search engines
+
+## Size
+
+Normal: two lines of Netlify rules.
+
+## Goal
+
+- After a deploy, a tab left open can ask for a page file of the last
+  version. Netlify answered with the home page, as a good answer to keep for
+  a year: that browser could not open that page again, even after a reload
+  of a rolled-back version. Now a missing file is a plain 404.
+- Search engines are told not to list staging and the previews.
+
+How we'll know it worked after merge, on staging with curl: a made-up
+`/assets/` file is a 404 and isn't kept for a year, a real one still is, `/`
+and `/Gallery` still open the app, `/api` still answers, and `/` says noindex.
+
+## Must not change
+
+| Must not change | How it's checked | Done |
+|---|---|---|
+| Real page files, and their one-year keeping | curl on staging after merge | |
+| Every other address opens the app; `/api` goes to the backend | the rule is above the last one only; curl after merge | |
+| Production isn't marked noindex | the line is written only by the staging script | |
+| A tab with an old version | its failed page load already has its own message | |
+
+## Audit log
+
+| Round | Audit | Findings (important / nit / older) | What was done |
+|---|---|---|---|
+| 1 | A and C, medium | 1 / 2 / 0 | Open until staging answers: Netlify may put the one-year keeping on the 404 too (its docs don't say; previews can't be reached from here). If so nothing is worse than today, and the follow-up is a shorter life for page files. Fixed: the staging script adds to `_headers` instead of writing over it. Left: no automated test; curl is the proof |
+
+## The owner's OKs
+
+- "Be autonomous, take care of the list of issues if logical and verified" (Jan 1, 2027)
