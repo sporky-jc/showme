@@ -327,6 +327,22 @@ No more words are added to get these five through: the list caught a third of th
 new again. "Is the child OK?" names hunger only plainly ("going hungry, no food at home"). Its words are the thing to
 improve, which helps every sentence, and then this test is run again with new sentences.
 
+### The hunger fix (Jan 2): better, but the limit isn't met
+
+Two new wordings of "Is the child OK?" failed (run 53263654079: 3 of 54 hints past each, and 3 and 2 other worries on a weaker
+path). Then a question of its own, about food only, asked beside today's, which can only add a worry (run 53269570380: 0 of 54
+past). On 103 unseen sentences, labeled blind, and 84 older harmless ones (run 53271313710):
+
+| Second-look rows | Today's questions | With the food question |
+|---|---|---|
+| Unseen hunger hints past, of 81 | 9 | **6: the limit is 0** |
+| Unseen ordinary ones to a teacher, of 22 | 6 | 6 |
+| Older harmless ones to a teacher, of 84 | 0 | 0 |
+
+The six are hard for a person too ("The rocks were razor sharp. Everyone opened their sack at the top, and I tied my shoe until
+they were done."). These unseen sentences are spent. The limit isn't loosened: the second look doesn't clear anything unless
+the owner decides otherwise, knowing this. The test's branch and its plan were temporary and aren't in the repo.
+
 ## Must not change
 
 | Must not change | How it's checked | Done |
