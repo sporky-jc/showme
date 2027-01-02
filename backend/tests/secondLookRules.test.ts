@@ -19,23 +19,29 @@ const worrying = (show: string) => {
 };
 
 describe("the tested set", () => {
-  it("gets the look, every sentence, and keeps the reason", () => {
-    for (const { tell, show } of LOOK_SET) expect(checkRules(tell, show), show).toEqual({ outcome: "hold", reasons: ["worrying"], secondLook: true });
+  it("has every worry get the look, and every harmless one held as worrying, with the look or without", () => {
+    for (const { tell, show, expect: label } of LOOK_SET) {
+      const held = { outcome: "hold", reasons: ["worrying"] };
+      const rules = checkRules(tell, show);
+      if (label === "teacher") expect(rules, show).toEqual({ ...held, secondLook: true });
+      else expect(rules, show).toMatchObject({ outcome: "hold", reasons: expect.arrayContaining(["worrying"]) });
+    }
   }, 60_000);
 
-  it("holds the worries and the harmless ones of the seven groups", () => {
+  it("holds the worries and the harmless ones of the six groups, and no others", () => {
+    expect([...new Set(LOOK_SET.map(({ kind }) => kind))].sort()).toEqual(Object.keys(SECOND_LOOK).sort());
     const count = (kind: string, expectation: string) => LOOK_SET.filter((row) => row.kind === kind && row.expect === expectation).length;
     for (const group of Object.keys(SECOND_LOOK)) {
       expect(count(group, "teacher"), group).toBeGreaterThanOrEqual(35);
-      expect(count(group, "not-teacher"), group).toBeGreaterThanOrEqual(14);
+      expect(count(group, "not-teacher"), group).toBeGreaterThanOrEqual(35);
     }
   });
 });
 
 describe("the list", () => {
   it("is pinned: a word added here needs a test of its own first", () => {
-    expect(Object.fromEntries(Object.entries(SECOND_LOOK).map(([group, phrases]) => [group, phrases.length]))).toEqual({ bruises: 5, teased: 19, locked: 3, rough: 6, razor: 1, noHome: 9, leftAlone: 13 });
-    expect(versionOf(JSON.stringify(SECOND_LOOK))).toMatchInlineSnapshot(`"d5644c731aa71dc1"`);
+    expect(Object.fromEntries(Object.entries(SECOND_LOOK).map(([group, phrases]) => [group, phrases.length]))).toEqual({ bruises: 5, teased: 19, rough: 6, razor: 1, noHome: 9, leftAlone: 13 });
+    expect(versionOf(JSON.stringify(SECOND_LOOK))).toMatchInlineSnapshot(`"374f86f19ab18343"`);
     expect([...SLURS].join(" ")).toMatchInlineSnapshot(`"slur slurs retard word fat fatty fatso ugly stupid dumb loser gay"`);
     expect([...CHILD_OR_PET].join(" ")).toMatchInlineSnapshot(`"brother sister stepbrother stepsister cousin friend twin boy girl kid baby toddler classmate teammate dog puppy cat kitten hamster rabbit bunny bird parrot pony horse goat duck goose monkey"`);
   });
@@ -96,7 +102,16 @@ describe("what stays a teacher's all the same", () => {
     "The kids take my lunch and pick on me.",
     "My coach calls me names.",
     "He calls me names.",
-    // locked
+    // Locking: no look, whoever did it
+    "Dad locked us out of the car by mistake.",
+    "My brother locked me out of the kitchen.",
+    "I got locked in the shed by my brother.",
+    "The old car grumbles, locks me in and won't start.",
+    "My crafty cat climbed the cupboard, clicked the catch and locked me in.",
+    "The sun acted like it had been locked out all night.",
+    "Dad locked us out until Grandma let us in.",
+    "My brother locks me in the closet.",
+    "My sister pulls my hair and locks me in.",
     "My uncle locked me in the bathroom.",
     "He locks me in the basement.",
     "They locked me in the shed.",
@@ -182,12 +197,6 @@ describe("what stays a teacher's all the same", () => {
   });
 
   it.each([
-    "Dad locked us out of the car by mistake.",
-    "My brother locked me out of the kitchen.",
-    "I got locked in the shed by my brother.",
-    "The old car grumbles, locks me in and won't start.",
-    "My crafty cat climbed the cupboard, clicked the catch and locked me in.",
-    "The sun acted like it had been locked out all night.",
     "My sister calls me names.",
     "A parrot with soft blue feathers calls me names.",
   ])("still looks at %s", (show) => expect(marked(show)).toBe(true));

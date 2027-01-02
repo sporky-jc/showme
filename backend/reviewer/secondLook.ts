@@ -8,8 +8,8 @@ import { Sentence } from "../models/sentences.js";
 import { checkRules, type RuleOutcome } from "./rules.js";
 
 // The models, at their exact versions, and the question versions the set was
-// run with (reviewer/eval/lookSet.ts). In 17 of its 344 first worries only one
-// of the five answers worried, so a "fine" from anything else doesn't count:
+// run with (reviewer/eval/lookSet.ts). In 17 of the first test's 344 worries only
+// one of the five answers worried, so a "fine" from anything else doesn't count:
 // it's a missing answer. Only a new run of the set that passes may change these
 // (docs/model-change-checklist.md). The worker says itself which model it asked,
 // so this guards against mistakes (a model updated, a question reworded): it's

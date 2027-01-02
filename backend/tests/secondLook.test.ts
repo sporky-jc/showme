@@ -307,11 +307,11 @@ describe("the child changes a cleared sentence", { timeout: 30_000 }, () => {
   // (No AI reads the first: the rules know "unkle" is a grown-up. The helpers
   // would have to miss the second.)
   it.each([["unkle", undefined], ["brother", "look"]])("the puppy swap is a Check in: %s", async (who, teacher) => {
-    const was = `My ${who} locked me in the boat shed.`;
+    const was = `My ${who} grabbed my arm so hard by the boat shed.`;
     const { kid, sentence } = await write(was);
     await readAll();
     expect((await lineOf(sentence._id)).decided?.teacher).toBe(teacher);
-    await edit(kid, "My puppy locked me in the boat shed.");
+    await edit(kid, "My puppy grabbed my arm so hard by the boat shed.");
     expect(await markOf(sentence._id)).toMatchObject({ kind: "worry", words: [was] });
     await isCheckIn(sentence._id);
   });

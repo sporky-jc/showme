@@ -354,8 +354,8 @@ export const US_STATE_CODES = [
 // phrase above, and any new one, is a teacher's and goes to no AI. A phrase
 // joins only after a test of its own (reviewer/eval/lookSet.ts). To take a
 // group off, delete its entry here and its rows there: the rules that go with
-// it (locking, rough play, name-calling) stop too.
-export type LookGroup = "bruises" | "teased" | "locked" | "rough" | "razor" | "noHome" | "leftAlone";
+// it (rough play, name-calling) stop too.
+export type LookGroup = "bruises" | "teased" | "rough" | "razor" | "noHome" | "leftAlone";
 export const SECOND_LOOK: Partial<Record<LookGroup, string[]>> = {
   bruises: ["black eye", "bruises from", "gave me bruises", "left bruises", "bruised me"],
   teased: [
@@ -364,8 +364,6 @@ export const SECOND_LOOK: Partial<Record<LookGroup, string[]>> = {
     "they all ignore me", "they ignore me", "pretend i'm invisible", "pretends i'm invisible",
     "pretend im invisible", "pretends im invisible", "like i'm invisible", "like im invisible",
   ],
-  // (Not by a grown-up other than mom or dad: rules.ts)
-  locked: ["locked out all night", "locks me in", "locked me in"],
   // (Only when a child or a pet did it: rules.ts)
   rough: [
     "grabbed my arm really hard", "grabbed my arm so hard", "throws things at me", "threw things at me",
